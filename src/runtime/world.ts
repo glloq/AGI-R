@@ -19,6 +19,7 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly plates: Entity[];
+  private readonly facingSensors: Entity[];
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
     id: string;
@@ -42,6 +43,7 @@ export class World {
     this.player = [...this.room.spawn];
     this.graph = new SignalGraph(this.room);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
+    this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     for (const { id, mechanism } of this.room.entities) {
       if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
       if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
@@ -72,6 +74,7 @@ export class World {
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
+    for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     this.refreshSignals();
     for (const { id, mechanism } of this.room.entities) {
       if (mechanism?.type !== 'sequence') continue;
@@ -156,6 +159,20 @@ export class World {
       Math.abs(this.player[2] - entity.position[2]) <= entity.size[2] / 2;
   }
 
+  private facesSensor(entity: Entity) {
+    const sensor = entity.mechanism;
+    if (sensor?.type !== 'facing-sensor') return false;
+    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const dx = entity.position[0] - eye[0];
+    const dy = entity.position[1] - eye[1];
+    const dz = entity.position[2] - eye[2];
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance > sensor.range || distance === 0) return false;
+    const alignment = (-Math.sin(this.heading) * dx - Math.cos(this.heading) * dz) / distance;
+    return alignment >= Math.cos(sensor.halfAngle) &&
+      this.obstruction(eye, entity.position, 0, entity.id) >= 1;
+  }
+
   step(x: number, z: number, seconds: number) {
     const length = Math.hypot(x, z);
     this.moving = false;
@@ -173,6 +190,9 @@ export class World {
       }
     }
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    if (this.facingSensors.length) {
+      this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
+    }
     this.time += seconds;
     for (const [id, deadline] of this.timers) {
       if (this.time + 1e-9 < deadline) continue;

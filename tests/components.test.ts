@@ -93,16 +93,16 @@ it('transporte simultanément deux modules et les affecte aux bons socles', asyn
   const world = new World(room);
   world.player.splice(0, 3, -0.4, 0, 1.5);
   expect(world.interact('amber')).toBe(true);
-  world.player.splice(0, 3, 0.55, 0, 0.05);
+  world.player.splice(0, 3, 0.55, 0, 0.6);
   expect(world.interact('blue-socket')).toBe(false);
   world.player.splice(0, 3, 0.4, 0, 1.5);
   expect(world.interact('blue')).toBe(true);
   expect(world.carriedCount).toBe(2);
-  world.player.splice(0, 3, -0.55, 0, 0.05);
+  world.player.splice(0, 3, -0.55, 0, 0.6);
   expect(world.interact('amber-socket')).toBe(true);
   expect(world.carriedCount).toBe(1);
   expect(world.active('gate')).toBe(false);
-  world.player.splice(0, 3, 0.55, 0, 0.05);
+  world.player.splice(0, 3, 0.55, 0, 0.6);
   expect(world.interact('blue-socket')).toBe(true);
   expect(world.carriedCount).toBe(0);
   expect(world.active('gate')).toBe(true);
@@ -126,4 +126,30 @@ it('refuse un cinquième module sans le consommer', async () => {
   expect(world.interact('item-4')).toBe(false);
   expect(world.carriedCount).toBe(4);
   expect(world.visible(world.room.entities[4]!)).toBe(true);
+});
+
+it('détecte le robot orienté à portée et exige une ligne de vue', async () => {
+  const { default: room } = await import('../src/content/facing-lab.json');
+  const world = new World(room);
+  world.step(0, 0, 1 / 30);
+  expect(world.active('target')).toBe(false);
+  world.player[2] = 0.95;
+  world.heading = Math.PI / 2;
+  world.step(0, 0, 1 / 30);
+  expect(world.active('target')).toBe(false);
+  world.heading = 0;
+  for (let i = 0; i < 31; i++) world.step(0, 0, 1 / 30);
+  expect(world.active('target')).toBe(true);
+  expect(world.active('gate')).toBe(true);
+  world.heading = Math.PI;
+  world.step(0, 0, 1 / 30);
+  expect(world.active('target')).toBe(false);
+  expect(world.active('gate')).toBe(true);
+
+  const blocked = new World({ ...room, spawn: [0, 0, 0.95], entities: [...room.entities, {
+    id: 'screen', label: 'Écran', position: [0, 0.4, 0.5], size: [0.5, 0.8, 0.1],
+    solid: true, color: '#000000',
+  }] });
+  blocked.step(0, 0, 1 / 30);
+  expect(blocked.active('target')).toBe(false);
 });

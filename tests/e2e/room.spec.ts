@@ -369,8 +369,13 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
   await page.keyboard.press('e');
   await expect(status).toContainText('2 modules transportés');
   await page.keyboard.down('w');
-  await expect(status).toContainText('Socle bleu');
+  await expect(status).toContainText(/Socle (ambre|bleu)/);
   await page.keyboard.up('w');
+  if (!(await status.textContent())?.includes('Socle bleu')) {
+    await page.keyboard.down('d');
+    await expect(status).toContainText('Socle bleu');
+    await page.keyboard.up('d');
+  }
   await page.keyboard.press('e');
   await expect(trace).toContainText('blue-socket · actif');
   await expect(trace).not.toContainText('gate · actif');
@@ -379,4 +384,18 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
   await page.keyboard.up('a');
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · actif');
+});
+
+test('maintient le robot face à la balise pour déverrouiller la porte', async ({ page }) => {
+  await page.goto('./#/lab?scene=facing');
+  const trace = page.locator('[data-trace]');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('w');
+  await expect(trace).toContainText('target · actif');
+  await page.keyboard.up('w');
+  await expect(trace).toContainText('gate · actif');
+  await page.keyboard.down('d');
+  await expect(trace).toContainText('target · inactif');
+  await page.keyboard.up('d');
+  await expect(trace).not.toContainText('gate · inactif');
 });

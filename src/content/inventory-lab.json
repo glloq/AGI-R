@@ -15,8 +15,8 @@
     {"id":"indicator","label":"Voyant","position":[0.0,1.125,-0.9],"size":[0.225,0.13,0.18],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}},
     {"id":"amber","label":"Module ambre","position":[-0.4,0.4,1.28],"size":[0.22,0.16,0.18],"color":"#f0ad73","solid":false,"mechanism":{"type":"item"}},
     {"id":"blue","label":"Module bleu","position":[0.4,0.4,1.28],"size":[0.22,0.16,0.18],"color":"#88cbdf","solid":false,"mechanism":{"type":"item"}},
-    {"id":"amber-socket","label":"Socle ambre","position":[-0.55,0.4,0.05],"size":[0.22,0.16,0.18],"color":"#f0ad73","solid":false,"mechanism":{"type":"socket","item":"amber"}},
-    {"id":"blue-socket","label":"Socle bleu","position":[0.55,0.4,0.05],"size":[0.22,0.16,0.18],"color":"#88cbdf","solid":false,"mechanism":{"type":"socket","item":"blue"}},
+    {"id":"amber-socket","label":"Socle ambre","position":[-0.55,0.4,0.6],"size":[0.22,0.16,0.18],"color":"#f0ad73","solid":false,"mechanism":{"type":"socket","item":"amber"}},
+    {"id":"blue-socket","label":"Socle bleu","position":[0.55,0.4,0.6],"size":[0.22,0.16,0.18],"color":"#88cbdf","solid":false,"mechanism":{"type":"socket","item":"blue"}},
     {"id":"both","label":"Validation des deux socles","position":[0,0.4,-0.9],"size":[0.22,0.16,0.18],"color":"#56d9ac","solid":false,"mechanism":{"type":"and"}}
   ],
   "links": [{"from":"amber-socket","to":"both","input":"a"},{"from":"blue-socket","to":"both","input":"b"},{"from":"both","to":"gate"},{"from":"both","to":"indicator"}]

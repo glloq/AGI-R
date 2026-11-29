@@ -29,6 +29,10 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-sum') }),
   z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
+  z.strictObject({
+    type: z.literal('facing-sensor'), range: z.number().positive().max(20),
+    halfAngle: z.number().positive().max(Math.PI / 2),
+  }),
   z.strictObject({ type: z.literal('signal-timer'), seconds: z.number().min(0.1).max(120) }),
   z.strictObject({ type: z.literal('latch'), initial: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('tick-delay'), initial: z.boolean().default(false) }),
@@ -77,6 +81,7 @@ export const ports: Record<MechanismType, Ports> = {
   'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   sequence: { inputs: { ...booleanPair, c: 'boolean', reset: 'boolean' }, output: 'boolean' },
   plate: { output: 'boolean' },
+  'facing-sensor': { output: 'boolean' },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
 };

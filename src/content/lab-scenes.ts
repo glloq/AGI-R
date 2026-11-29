@@ -1,3 +1,4 @@
+import facing from './facing-lab.json';
 import inventory from './inventory-lab.json';
 import relay from './relay-lab.json';
 import shutter from './shutter-lab.json';
@@ -28,4 +29,5 @@ export const labScenes = [
   { key: 'shutter', label: shutter.title, room: shutter, guide: 'Allumez le projecteur, puis levez l’obturateur d’un cran. Le rayon doit atteindre le détecteur.' },
   { key: 'relay', label: relay.title, room: relay, guide: 'Activez la minuterie et attendez deux secondes. Coupez la commande : la porte reste ouverte. Réinitialisez la bascule pour la refermer.' },
   { key: 'inventory', label: inventory.title, room: inventory, guide: 'Ramassez les deux modules avant de les poser sur les socles de même couleur. La porte exige les deux modules.' },
+  { key: 'facing', label: facing.title, room: facing, guide: 'Avancez droit vers la balise orange, puis arrêtez-vous face à elle. Après une seconde d’alignement, la porte reste ouverte.' },
 ];
