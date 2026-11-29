@@ -2,6 +2,7 @@ import angle from './angle-lab.json';
 import optics from './optics-lab.json';
 import plate from './plate-lab.json';
 import reference from './reference.json';
+import sequence from './sequence-lab.json';
 import socket from './socket-lab.json';
 import timed from './timed-lab.json';
 
@@ -12,4 +13,5 @@ export const labScenes = [
   { key: 'angle', label: angle.title, room: angle },
   { key: 'timed', label: timed.title, room: timed },
   { key: 'plate', label: plate.title, room: plate },
+  { key: 'sequence', label: sequence.title, room: sequence },
 ];

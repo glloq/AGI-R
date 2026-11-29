@@ -192,3 +192,20 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   for await (const chunk of stream) chunks.push(chunk);
   expect(JSON.parse(Buffer.concat(chunks).toString()).properties.links).toBeDefined();
 });
+
+test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('sequence');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Commande B');
+  await page.locator('canvas').focus();
+  for (const [key, button] of [['a', 'A'], ['d', 'C'], ['a', 'B']]) {
+    await page.keyboard.down(key!);
+    await expect(status).toContainText(`Commande ${button}`);
+    await page.keyboard.up(key!);
+    await page.keyboard.press('e');
+    await expect(trace).toContainText(`button-${button!.toLowerCase()} · actif`);
+  }
+  await expect(trace).toContainText('gate · actif');
+});

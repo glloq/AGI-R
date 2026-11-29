@@ -1,3 +1,4 @@
+import { Sequence } from './sequence';
 import { SignalGraph, type Signal } from './signals';
 import { traceBeams } from './optics';
 import { intersectBox } from '../core/segment';
@@ -19,6 +20,11 @@ export class World {
   private readonly graph: SignalGraph;
   private readonly plates: Entity[];
   private readonly counts = new Map<string, number>();
+  private readonly sequences: {
+    id: string;
+    sequence: Sequence;
+    sources: Map<string, string>;
+  }[] = [];
   private readonly timers = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
@@ -37,10 +43,17 @@ export class World {
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
+      if (mechanism?.type === 'sequence') this.outputs.set(id, false);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     this.refreshSignals();
+    for (const { id, mechanism } of this.room.entities) {
+      if (mechanism?.type !== 'sequence') continue;
+      const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
+      const sequence = new Sequence(mechanism.steps, port => this.signals.get(sources.get(port) ?? '') === true);
+      this.sequences.push({ id, sequence, sources });
+    }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
   }
 
@@ -124,6 +137,13 @@ export class World {
     for (const [id, deadline] of this.timers) {
       if (this.time + 1e-9 < deadline) continue;
       if (this.commitOutput(id, false, this.carried)) this.timers.delete(id);
+    }
+    const sampledSignals = this.signals;
+    for (const { id, sequence, sources } of this.sequences) {
+      sequence.sample(
+        port => sampledSignals.get(sources.get(port) ?? '') === true,
+        value => this.commitOutput(id, value, this.carried),
+      );
     }
     this.events.flush();
   }

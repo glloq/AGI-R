@@ -21,6 +21,7 @@
 
 | Type | Entrées | Sortie ou effet |
 |---|---|---|
+| `sequence` | `a`, `b`, `c`, `reset` | Mémorise l’ordre des fronts montants défini dans `steps`. Sortie maintenue jusqu’au reset |
 | `switch` | | Booléen alterné avec E |
 | `timed-button` | | Booléen actif pendant `seconds` de simulation. Une nouvelle pression relance le délai |
 | `counter` | | Actif après `presses` interactions. L’interaction suivante remet le compteur à zéro |
@@ -35,6 +36,10 @@
 | `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
 
 Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une branche angulaire absente vaut zéro pour la somme. Le seuil et la fenêtre restent inactifs sans angle. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
+
+## Séquences
+
+Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier trois boutons aux entrées correspondantes. Un appui maintenu compte une seule fois. Une erreur conserve le plus long préfixe valide, et deux nouveaux appuis au même tick annulent la progression en cours. Un signal vrai sur `reset` revient à l’état initial et prend la priorité. Les séquences lisent les entrées au tick de simulation. Elles restent soumises à la validation des cycles.
 
 ## Étendre le moteur
 

@@ -5,6 +5,8 @@ const coordinate = z.number().min(-100).max(100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
 const dimension = z.number().positive().max(100);
 
+export const sequencePorts = ['a', 'b', 'c'] as const;
+
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('door'), travel: position }),
@@ -18,6 +20,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-sum') }),
   z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
+  z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
   z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
   z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension }),
@@ -52,6 +55,7 @@ export const ports: Record<MechanismType, Ports> = {
   xor: { inputs: booleanPair, output: 'boolean' },
   'angle-sum': { inputs: { a: 'angle', b: 'angle' }, output: 'angle' },
   'angle-window': { inputs: { in: 'angle' }, output: 'boolean' },
+  sequence: { inputs: { ...booleanPair, c: 'boolean', reset: 'boolean' }, output: 'boolean' },
   plate: { output: 'boolean' },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },

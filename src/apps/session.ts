@@ -79,13 +79,14 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const begin = performance.now();
       view.draw(world, yaw, binoculars ? zoom : 52, scale, clock.ticks, lamp);
       metrics.record(time, performance.now() - begin);
+      const target = world.nearestInteractable();
+      const cargo = world.carriedItem ? ' · Module transporté' : '';
+      const prompt = (target ? `E · ${target.label}` : '') + cargo;
+      if (status.textContent !== prompt) status.textContent = prompt;
       if (time >= nextUpdate) {
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
         hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;
-        const target = world.nearestInteractable();
-        const cargo = world.carriedItem ? ' · Module transporté' : '';
-        status.textContent = (target ? `E · ${target.label}` : '') + cargo;
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
