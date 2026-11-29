@@ -642,3 +642,35 @@ test('compose deux grilles sur la photo et conserve le cap en reculant', async (
   await expect(canvas).toHaveAttribute('data-projection-mode', 'moire');
   await expect(page.locator('[data-trace]')).toContainText('moire-1-door · actif');
 });
+
+test('superpose la photo et la trame du lecteur puis saisit le chiffre au terminal', async ({ page }) => {
+  await page.goto('./#/lab?scene=cipher');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(page.locator('[data-status]')).toContainText('Molette des trames');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.down('d');
+  await expect(canvas).toHaveAttribute('data-robot-heading', '-1.571');
+  await page.keyboard.up('d');
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection-mode', 'cipher');
+  const trace = page.locator('[data-trace]');
+  await expect(trace).toContainText('cipher-1-reader · actif');
+  await expect(trace).not.toContainText('cipher-1-door · actif');
+  await page.keyboard.press('p');
+  await page.keyboard.press('a');
+  await page.keyboard.down('w');
+  await expect(page.locator('[data-status]')).toContainText('Terminal du chiffre');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: 'Terminal du chiffre' });
+  await dialog.getByLabel('Réponse').fill('4');
+  await dialog.getByRole('button', { name: 'Valider' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
+  await page.keyboard.press('Escape');
+  await expect(trace).toContainText('cipher-1-door · actif');
+});

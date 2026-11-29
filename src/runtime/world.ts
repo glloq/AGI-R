@@ -287,10 +287,12 @@ export class World {
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
     if (reader?.type !== 'photo-reader' || reader.code !== code) return false;
-    if (reader.moire) {
-      const delta = this.photoAngle(target) - reader.moire.target;
-      const wrapped = Math.atan2(Math.sin(2 * delta), Math.cos(2 * delta)) / 2;
-      if (Math.abs(wrapped) > reader.moire.tolerance) return false;
+    const preset = reader.cipher ?? reader.moire;
+    if (preset) {
+      const delta = this.photoAngle(target) - preset.target;
+      const symmetry = reader.cipher ? 1 : 2;
+      const wrapped = Math.atan2(Math.sin(symmetry * delta), Math.cos(symmetry * delta)) / symmetry;
+      if (Math.abs(wrapped) > preset.tolerance) return false;
     }
     return this.commitOutput(target.id, true);
   }

@@ -25,6 +25,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
   z.strictObject({
     type: z.literal('photo-reader'), code: id,
+    cipher: z.strictObject({
+      glyph: z.enum(['4', '7']),
+      target: z.number().min(-7).max(7),
+      tolerance: z.number().positive().max(Math.PI / 2),
+    }).optional(),
     moire: z.strictObject({
       target: z.number().min(-7).max(7),
       tolerance: z.number().positive().max(Math.PI / 2),

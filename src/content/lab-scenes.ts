@@ -33,6 +33,11 @@ const moire = insertPrefab(
   'moire', [0, 0, 0],
 );
 
+const cipher = insertPrefab(
+  { ...createClosedRoom('cipher-lab', 'Chiffre masqué', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] },
+  'cipher', [0, 0, 0],
+);
+
 export const labScenes = [
   { key: 'switch', label: 'Interrupteur et porte', room: reference, guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' },
   { key: 'socket', label: socket.title, room: socket, guide: 'Ramassez le module, déposez-le dans le socle et vérifiez que la porte s’ouvre. Retirez-le pour refermer la porte.' },
@@ -54,4 +59,5 @@ export const labScenes = [
   { key: 'vertical-light', label: verticalLight.title, room: verticalLight, guide: 'Inclinez le miroir d’un cran. Le faisceau doit monter vers le détecteur. Un cran de plus détourne le rayon.' },
   { key: 'photo-lock', label: photo.title, room: photo, guide: 'En vue robot (A), visez la plaque cyan et prenez-la en photo (E). Orientez-vous vers le lecteur orange sur la droite, puis projetez la photo (P).' },
   { key: 'moire', label: moire.title, room: moire, guide: 'Photographiez la plaque cyan. Alignez les deux grilles du lecteur avec la molette à gauche, puis visez le lecteur et projetez la photo.' },
+  { key: 'cipher', label: cipher.title, room: cipher, guide: 'Photographiez la plaque, puis projetez-la sur le lecteur à droite. Réglez la molette à gauche pour aligner les trames. Saisissez le chiffre obtenu au terminal.' },
 ];

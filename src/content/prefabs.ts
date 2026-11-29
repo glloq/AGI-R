@@ -63,6 +63,25 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     ],
     links: [{ from: 'reader', to: 'door' }, { from: 'crank', to: 'reader', input: 'angle' }],
   },
+  cipher: {
+    label: 'Banc de chiffre visuel',
+    entities: [
+      box('clue', 'Plaque à photographier', [0, 0.43, -1], [0.45, 0.54, 0.08], '#49ceca', true, { type: 'photo-clue', code: 'masked-digit' }),
+      box('reader', 'Lecteur de trames', [1.25, 0.46, 0.8], [0.11, 0.86, 0.78], '#e7a25d', true, {
+        type: 'photo-reader', code: 'masked-digit', cipher: { glyph: '4', target: Math.PI / 8, tolerance: 0.03 },
+      }),
+      box('crank', 'Molette des trames', [-0.49, 0.35, 0.8], [0.18, 0.15, 0.15], '#e2a65d', false, { type: 'crank', axis: 'z', stops: 16 }),
+      box('terminal', 'Terminal du chiffre', [-0.45, 0.34, 0.1], [0.28, 0.25, 0.12], '#58ad91', false, {
+        type: 'terminal', prompt: 'Quel chiffre apparaît quand les trames se superposent ?', answers: ['4'],
+      }),
+      box('check', 'Validation de l’indice et de la réponse', [-0.5, 1.02, -1.3], [0.1, 0.1, 0.1], '#58ad91', false, { type: 'and' }),
+      box('door', 'Porte du chiffre', [-0.85, 0.45, -1.3], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+    ],
+    links: [
+      { from: 'terminal', to: 'check', input: 'a' }, { from: 'reader', to: 'check', input: 'b' },
+      { from: 'check', to: 'door' }, { from: 'crank', to: 'reader', input: 'angle' },
+    ],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [

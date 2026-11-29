@@ -1,3 +1,4 @@
+import { paintCipher } from './visual-cipher';
 import { paintMoire } from './moire';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
 import { firstPhotoSurface } from '../runtime/photo-sight';
@@ -29,9 +30,9 @@ export class PhotoProjection {
   private readonly texture: CanvasTexture;
   private readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private loadedRevision = 0;
-  private loadedAngle: number | undefined;
+  private loadedRecipe = '';
   private readonly composite = document.createElement('canvas');
-  mode: 'plain' | 'moire' = 'plain';
+  mode: 'plain' | 'moire' | 'cipher' = 'plain';
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     this.texture = new CanvasTexture(photo.image);
@@ -68,16 +69,19 @@ export class PhotoProjection {
     const imageWidth = Math.min(width, height * aspect, 1.6);
     if (imageWidth < 0.06) return false;
     const reader = surface.entity.mechanism;
-    const angle = reader?.type === 'photo-reader' && reader.moire
-      ? world.photoAngle(surface.entity) - reader.moire.target
-      : undefined;
-    if (this.loadedRevision !== this.photo.revision || angle !== this.loadedAngle) {
-      const composite = angle !== undefined && paintMoire(this.composite, this.photo.image, angle);
-      this.texture.image = composite ? this.composite : this.photo.image;
-      this.mode = composite ? 'moire' : 'plain';
+    const pattern = reader?.type === 'photo-reader' ? reader.cipher ?? reader.moire : undefined;
+    const angle = pattern ? world.photoAngle(surface.entity) - pattern.target : 0;
+    const coded = reader?.type === 'photo-reader' && reader.cipher;
+    const recipe = pattern ? `${surface.entity.id}/${angle}` : '';
+    if (this.loadedRevision !== this.photo.revision || recipe !== this.loadedRecipe) {
+      const cipher = coded && paintCipher(this.composite, this.photo.image, this.photo.code,
+        { code: reader.code, glyph: coded.glyph }, angle);
+      const moire = !coded && pattern && paintMoire(this.composite, this.photo.image, angle);
+      this.texture.image = cipher || moire ? this.composite : this.photo.image;
+      this.mode = cipher ? 'cipher' : moire ? 'moire' : 'plain';
       this.texture.needsUpdate = true;
       this.loadedRevision = this.photo.revision;
-      this.loadedAngle = angle;
+      this.loadedRecipe = recipe;
     }
     this.mesh.scale.set(imageWidth, imageWidth / aspect, 1);
     this.mesh.position.copy(contact).addScaledVector(normal, 0.002);

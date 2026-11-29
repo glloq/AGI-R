@@ -80,4 +80,9 @@ Déclarer la structure et les ports d’un nouveau type dans `src/content/room.t
 Photographier en vue robot avec E en visant le centre de la plaque. La première surface solide rencontrée dans l’axe de la vue détermine l’indice enregistré. Projeter avec P sur un lecteur configuré avec le même code. La reconnaissance par la géométrie reste identique dans tous les profils. Une nouvelle photo remplace l’image et son éventuel indice. La reconnaissance reste active jusqu’à la réinitialisation de la salle.
 
 
-Un lecteur muni de `moire` combine la photo avec deux réseaux de bandes. Son port angulaire `angle` commande l’orientation relative des grilles. La lecture exige aussi que l’écart à `moire.target` soit inférieur ou égal à `moire.tolerance`, modulo un demi-tour. Le motif est recalculé uniquement quand la photo ou l’angle change. Cette première version sert à l’alignement optique. Les images-indices à décoder et la combinaison libre de plusieurs images restent à implémenter.
+Un lecteur muni de `moire` combine la photo avec deux réseaux de bandes. Son port angulaire `angle` commande l’orientation relative des grilles. La lecture exige aussi que l’écart à `moire.target` soit inférieur ou égal à `moire.tolerance`, modulo un demi-tour. Le motif est recalculé uniquement quand la photo ou l’angle change. Cette première version sert à l’alignement optique. La combinaison libre de plusieurs photos reste à implémenter.
+
+
+### Chiffre masqué
+
+Un lecteur peut employer `cipher` à la place de `moire`. Le prefab **Banc de chiffre visuel** utilise `glyph`, `target` et `tolerance`. Le code associé à la photo permet de reconstituer sa trame. Le lecteur fournit la seconde. Chaque trame seule a la même densité de points noirs sur tout le panneau. À l’angle cible, la superposition des points forme un chiffre. La démonstration relie la validation de la projection et celle du terminal à une porte logique ET.
