@@ -189,6 +189,7 @@ export class View {
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
     const lit = this.projection.place(world, eye, direction, look.projecting);
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
+    this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
     if (look.firstPerson) {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));

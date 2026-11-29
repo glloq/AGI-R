@@ -78,3 +78,6 @@ Déclarer la structure et les ports d’un nouveau type dans `src/content/room.t
 ## Indice photographique
 
 Photographier en vue robot avec E en visant le centre de la plaque. La première surface solide rencontrée dans l’axe de la vue détermine l’indice enregistré. Projeter avec P sur un lecteur configuré avec le même code. La reconnaissance par la géométrie reste identique dans tous les profils. Une nouvelle photo remplace l’image et son éventuel indice. La reconnaissance reste active jusqu’à la réinitialisation de la salle.
+
+
+Un lecteur muni de `moire` combine la photo avec deux réseaux de bandes. Son port angulaire `angle` commande l’orientation relative des grilles. La lecture exige aussi que l’écart à `moire.target` soit inférieur ou égal à `moire.tolerance`, modulo un demi-tour. Le motif est recalculé uniquement quand la photo ou l’angle change. Cette première version sert à l’alignement optique. Les images-indices à décoder et la combinaison libre de plusieurs images restent à implémenter.

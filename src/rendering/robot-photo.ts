@@ -1,3 +1,4 @@
+import { paintMoire } from './moire';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
 import { firstPhotoSurface } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
@@ -28,6 +29,9 @@ export class PhotoProjection {
   private readonly texture: CanvasTexture;
   private readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private loadedRevision = 0;
+  private loadedAngle: number | undefined;
+  private readonly composite = document.createElement('canvas');
+  mode: 'plain' | 'moire' = 'plain';
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     this.texture = new CanvasTexture(photo.image);
@@ -63,9 +67,17 @@ export class PhotoProjection {
     const aspect = this.photo.image.width / this.photo.image.height;
     const imageWidth = Math.min(width, height * aspect, 1.6);
     if (imageWidth < 0.06) return false;
-    if (this.loadedRevision !== this.photo.revision) {
+    const reader = surface.entity.mechanism;
+    const angle = reader?.type === 'photo-reader' && reader.moire
+      ? world.photoAngle(surface.entity) - reader.moire.target
+      : undefined;
+    if (this.loadedRevision !== this.photo.revision || angle !== this.loadedAngle) {
+      const composite = angle !== undefined && paintMoire(this.composite, this.photo.image, angle);
+      this.texture.image = composite ? this.composite : this.photo.image;
+      this.mode = composite ? 'moire' : 'plain';
       this.texture.needsUpdate = true;
       this.loadedRevision = this.photo.revision;
+      this.loadedAngle = angle;
     }
     this.mesh.scale.set(imageWidth, imageWidth / aspect, 1);
     this.mesh.position.copy(contact).addScaledVector(normal, 0.002);

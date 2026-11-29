@@ -619,3 +619,26 @@ test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', asy
   await page.keyboard.press('p');
   await expect(page.locator('[data-trace]')).not.toContainText('photo-lock-1-door · inactif');
 });
+
+test('compose deux grilles sur la photo et conserve le cap en reculant', async ({ page }) => {
+  await page.goto('./#/lab?scene=moire');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(page.locator('[data-status]')).toContainText('Molette de grille');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('moire-1-crank · 0.39 rad');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.down('d');
+  await expect(canvas).toHaveAttribute('data-robot-heading', '-1.571');
+  await page.keyboard.up('d');
+  await page.keyboard.down('s');
+  await page.waitForTimeout(130);
+  await page.keyboard.up('s');
+  await expect(canvas).toHaveAttribute('data-robot-heading', '-1.571');
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection-mode', 'moire');
+  await expect(page.locator('[data-trace]')).toContainText('moire-1-door · actif');
+});

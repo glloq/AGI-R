@@ -51,6 +51,18 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     ],
     links: [{ from: 'reader', to: 'door' }],
   },
+  moire: {
+    label: 'Lecteur photo à grille de moiré',
+    entities: [
+      box('clue', 'Plaque cyan à photographier', [0, 0.43, -1], [0.45, 0.54, 0.08], '#49ceca', true, { type: 'photo-clue', code: 'moire-panel' }),
+      box('reader', 'Lecteur à grille', [1.25, 0.46, 0.8], [0.11, 0.78, 0.68], '#e7a25d', true, {
+        type: 'photo-reader', code: 'moire-panel', moire: { target: Math.PI / 8, tolerance: 0.03 },
+      }),
+      box('crank', 'Molette de grille', [-0.49, 0.35, 0.8], [0.18, 0.15, 0.15], '#e2a65d', false, { type: 'crank', axis: 'z', stops: 16 }),
+      box('door', 'Porte de l’alignement', [-0.85, 0.45, -1.3], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+    ],
+    links: [{ from: 'reader', to: 'door' }, { from: 'crank', to: 'reader', input: 'angle' }],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [

@@ -23,7 +23,13 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-select') }),
   z.strictObject({ type: z.literal('lamp') }),
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
-  z.strictObject({ type: z.literal('photo-reader'), code: id }),
+  z.strictObject({
+    type: z.literal('photo-reader'), code: id,
+    moire: z.strictObject({
+      target: z.number().min(-7).max(7),
+      tolerance: z.number().positive().max(Math.PI / 2),
+    }).optional(),
+  }),
   z.strictObject({ type: z.literal('item') }),
   z.strictObject({ type: z.literal('socket'), item: id }),
   z.strictObject({ type: z.literal('not') }),
@@ -73,7 +79,7 @@ export const ports: Record<MechanismType, Ports> = {
   'angle-select': { inputs: { a: 'angle', b: 'angle', select: 'boolean' }, output: 'angle' },
   door: { inputs: { in: 'boolean' } },
   'photo-clue': {},
-  'photo-reader': { output: 'boolean' },
+  'photo-reader': { inputs: { angle: 'angle' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },

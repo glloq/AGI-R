@@ -181,13 +181,19 @@ export class World {
       this.obstruction(eye, entity.position, 0, entity.id) >= 1;
   }
 
-  step(x: number, z: number, seconds: number) {
+  reverse(lateral: number, seconds: number) {
+    const sine = Math.sin(this.heading);
+    const cosine = Math.cos(this.heading);
+    this.step(sine + lateral * cosine, cosine - lateral * sine, seconds, false);
+  }
+
+  step(x: number, z: number, seconds: number, turn = true) {
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
       const nextX = this.player[0] + x / length * robotDimensions.speed * seconds;
       const nextZ = this.player[2] + z / length * robotDimensions.speed * seconds;
-      this.heading = Math.atan2(-x, -z);
+      if (turn) this.heading = Math.atan2(-x, -z);
       if (!this.collides(nextX, this.player[2])) {
         this.moving ||= this.player[0] !== nextX;
         this.player[0] = nextX;
@@ -272,9 +278,21 @@ export class World {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
+  photoAngle(target: Entity) {
+    const link = this.room.links.find(link => link.to === target.id && link.input === 'angle');
+    if (!link) return 0;
+    return this.angle(link.from) * (link.factor ?? 1);
+  }
+
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
-    return reader?.type === 'photo-reader' && reader.code === code && this.commitOutput(target.id, true);
+    if (reader?.type !== 'photo-reader' || reader.code !== code) return false;
+    if (reader.moire) {
+      const delta = this.photoAngle(target) - reader.moire.target;
+      const wrapped = Math.atan2(Math.sin(2 * delta), Math.cos(2 * delta)) / 2;
+      if (Math.abs(wrapped) > reader.moire.tolerance) return false;
+    }
+    return this.commitOutput(target.id, true);
   }
 
   submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
