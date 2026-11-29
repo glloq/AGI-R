@@ -7,6 +7,7 @@ import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 
 type Position = [number, number, number];
+const INVENTORY_CAPACITY = 4;
 
 
 
@@ -18,18 +19,22 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly plates: Entity[];
+  private readonly facingSensors: Entity[];
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
     id: string;
     sequence: Sequence;
     sources: Map<string, string>;
   }[] = [];
-  private readonly delays: { id: string; source?: string }[] = [];
+  private readonly clocked: {
+    id: string;
+    sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => boolean;
+  }[] = [];
   private readonly timers = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
   private optics!: ReturnType<typeof traceBeams>;
-  private carried: string | null = null;
+  private readonly inventory = new Set<string>();
   heading = 0;
   moving = false;
 
@@ -38,18 +43,38 @@ export class World {
     this.player = [...this.room.spawn];
     this.graph = new SignalGraph(this.room);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
+    this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch' || mechanism?.type === 'tick-delay') this.outputs.set(id, mechanism.initial);
-      if (mechanism?.type === 'tick-delay') {
-        this.delays.push({ id, source: this.room.links.find(link => link.to === id)?.from });
+      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
+        const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
+        const read = (signals: ReadonlyMap<string, Signal>, input: string) =>
+          signals.get(sources.get(input) ?? '') === true;
+        if (mechanism.type === 'signal-timer') {
+          const duration = mechanism.seconds;
+          let elapsed = 0;
+          this.outputs.set(id, false);
+          this.clocked.push({ id, sample: (signals, seconds) => {
+            elapsed = read(signals, 'in') ? Math.min(duration, elapsed + seconds) : 0;
+            return elapsed + 1e-9 >= duration;
+          } });
+        } else {
+          this.outputs.set(id, mechanism.initial);
+          const sample = mechanism.type === 'tick-delay'
+            ? (signals: ReadonlyMap<string, Signal>) => read(signals, 'in')
+            : (signals: ReadonlyMap<string, Signal>) =>
+                !read(signals, 'reset') && (read(signals, 'set') || signals.get(id) === true);
+          this.clocked.push({ id, sample });
+        }
       }
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
-      if (mechanism?.type === 'sequence') this.outputs.set(id, false);
+      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence') this.outputs.set(id, false);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
+    for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     this.refreshSignals();
     for (const { id, mechanism } of this.room.entities) {
       if (mechanism?.type !== 'sequence') continue;
@@ -70,12 +95,16 @@ export class World {
   }
 
   get carriedItem() {
-    return this.carried;
+    return this.inventory.values().next().value ?? null;
+  }
+
+  get carriedCount() {
+    return this.inventory.size;
   }
 
   visible(entity: Entity) {
     return entity.mechanism?.type !== 'item' || (
-      this.carried !== entity.id && !this.room.entities.some(
+      !this.inventory.has(entity.id) && !this.room.entities.some(
         socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),
       )
     );
@@ -95,15 +124,22 @@ export class World {
 
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
-    // Boolean detector outputs cannot drive angular ports.
-    this.optics = traceBeams(this.room.entities, id => Number(direct.get(id) ?? 0));
+    // Validation excludes immediate feedback from detectors to optical controls.
+    this.optics = traceBeams(this.room.entities, id => direct.get(id), entity => this.position(entity, direct));
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
-  position(entity: Entity): Position {
+  position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
     const [x, y, z] = entity.position;
-    const travel = entity.mechanism?.type === 'door' && this.active(entity.id) ? entity.mechanism.travel : null;
-    return travel ? [x + travel[0], y + travel[1], z + travel[2]] : [x, y, z];
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'door' && values.get(entity.id) === true) {
+      return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
+    }
+    if (mechanism?.type === 'slider') {
+      const fraction = Math.max(0, Math.min(1, Number(values.get(entity.id) ?? 0) / mechanism.radians));
+      return [x + fraction * mechanism.travel[0], y + fraction * mechanism.travel[1], z + fraction * mechanism.travel[2]];
+    }
+    return [x, y, z];
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
@@ -123,6 +159,20 @@ export class World {
       Math.abs(this.player[2] - entity.position[2]) <= entity.size[2] / 2;
   }
 
+  private facesSensor(entity: Entity) {
+    const sensor = entity.mechanism;
+    if (sensor?.type !== 'facing-sensor') return false;
+    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const dx = entity.position[0] - eye[0];
+    const dy = entity.position[1] - eye[1];
+    const dz = entity.position[2] - eye[2];
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance > sensor.range || distance === 0) return false;
+    const alignment = (-Math.sin(this.heading) * dx - Math.cos(this.heading) * dz) / distance;
+    return alignment >= Math.cos(sensor.halfAngle) &&
+      this.obstruction(eye, entity.position, 0, entity.id) >= 1;
+  }
+
   step(x: number, z: number, seconds: number) {
     const length = Math.hypot(x, z);
     this.moving = false;
@@ -139,23 +189,25 @@ export class World {
         this.player[2] = nextZ;
       }
     }
-    for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate), this.carried);
+    for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    if (this.facingSensors.length) {
+      this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
+    }
     this.time += seconds;
     for (const [id, deadline] of this.timers) {
       if (this.time + 1e-9 < deadline) continue;
-      if (this.commitOutput(id, false, this.carried)) this.timers.delete(id);
+      if (this.commitOutput(id, false)) this.timers.delete(id);
     }
     const sampledSignals = this.signals;
     for (const { id, sequence, sources } of this.sequences) {
       sequence.sample(
         port => sampledSignals.get(sources.get(port) ?? '') === true,
-        value => this.commitOutput(id, value, this.carried),
+        value => this.commitOutput(id, value),
       );
     }
-    if (this.delays.length) {
-      const updates = this.delays.map(({ id, source }) =>
-        [id, source !== undefined && sampledSignals.get(source) === true] as const);
-      this.commitOutputs(updates, this.carried);
+    if (this.clocked.length) {
+      const updates = this.clocked.map(({ id, sample }) => [id, sample(sampledSignals, seconds)] as const);
+      this.commitOutputs(updates);
     }
     this.events.flush();
   }
@@ -176,9 +228,9 @@ export class World {
     const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
     for (const entity of this.room.entities) {
       if (!entity.mechanism || !ports[entity.mechanism.type].interactive || !this.visible(entity)) continue;
-      if (entity.mechanism.type === 'item' && this.carried !== null) continue;
+      if (entity.mechanism.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       if (entity.mechanism.type === 'socket' &&
-        (this.active(entity.id) ? this.carried !== null : this.carried !== entity.mechanism.item)) continue;
+        (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
       const candidate = Math.hypot(entity.position[0] - eye[0], entity.position[1] - eye[1], entity.position[2] - eye[2]);
       if (candidate <= distance && this.obstruction(eye, entity.position, 0, entity.id) >= 1) {
         distance = candidate;
@@ -211,6 +263,16 @@ export class World {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
+  submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
+    const entity = this.nearestInteractable();
+    if (entity?.id !== id || entity.mechanism?.type !== 'terminal') return 'unavailable';
+    const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
+    if (answer.length > 80 || !entity.mechanism.answers.some(value => normalize(value) === normalize(answer))) {
+      return 'incorrect';
+    }
+    return this.commitOutput(id, true) ? 'accepted' : 'unavailable';
+  }
+
   interact(entity: string): boolean {
     return this.commands.dispatch({ type: 'interact', entity });
   }
@@ -221,7 +283,7 @@ export class World {
     const mechanism = target.mechanism;
     if (!mechanism) return false;
     if (mechanism.type === 'item') {
-      this.carried = id;
+      this.inventory.add(id);
       this.events.emit({ entity: id, value: true });
       return true;
     }
@@ -229,32 +291,35 @@ export class World {
     if (prior === undefined) return false;
     if (mechanism.type === 'counter') {
       const count = ((this.counts.get(id) ?? 0) + 1) % (mechanism.presses + 1);
-      if (!this.commitOutput(id, count === mechanism.presses, this.carried)) return false;
+      if (!this.commitOutput(id, count === mechanism.presses)) return false;
       this.counts.set(id, count);
       return true;
     }
     if (mechanism.type === 'timed-button') {
-      if (!this.commitOutput(id, true, this.carried)) return false;
+      if (!this.commitOutput(id, true)) return false;
       this.timers.set(id, this.time + mechanism.seconds);
       return true;
     }
-    if (mechanism.type === 'switch' || mechanism.type === 'socket') {
-      const carried = mechanism.type === 'socket' ? (prior ? mechanism.item : null) : this.carried;
-      return this.commitOutput(id, !prior, carried);
+    if (mechanism.type === 'switch') return this.commitOutput(id, !prior);
+    if (mechanism.type === 'socket') {
+      if (!this.commitOutput(id, !prior)) return false;
+      if (prior) this.inventory.add(mechanism.item);
+      else this.inventory.delete(mechanism.item);
+      return true;
     }
     if (mechanism.type === 'crank' && typeof prior === 'number') {
       const step = Math.round(prior * mechanism.stops / (2 * Math.PI));
       const angle = ((step + 1) % mechanism.stops) * 2 * Math.PI / mechanism.stops;
-      return this.commitOutput(id, angle, this.carried);
+      return this.commitOutput(id, angle);
     }
     return false;
   }
 
-  private commitOutput(id: string, value: Signal, carried: string | null) {
-    return this.commitOutputs([[id, value]], carried);
+  private commitOutput(id: string, value: Signal) {
+    return this.commitOutputs([[id, value]]);
   }
 
-  private commitOutputs(updates: readonly (readonly [string, Signal])[], carried: string | null) {
+  private commitOutputs(updates: readonly (readonly [string, Signal])[]) {
     const changed = new Map<string, Signal>();
     for (const [id, value] of updates) {
       const prior = this.outputs.get(id);
@@ -262,15 +327,12 @@ export class World {
       if (!Object.is(prior, value)) changed.set(id, prior);
     }
     if (!changed.size) return true;
-    const oldCarried = this.carried;
     for (const [id, value] of updates) this.outputs.set(id, value);
-    this.carried = carried;
     const previousSignals = this.signals;
     const previousOptics = this.optics;
     this.refreshSignals();
     if (this.collides(this.player[0], this.player[2])) {
       for (const [id, prior] of changed) this.outputs.set(id, prior);
-      this.carried = oldCarried;
       this.signals = previousSignals;
       this.optics = previousOptics;
       return false;
