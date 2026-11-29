@@ -30,7 +30,7 @@ it('reconnaît les fronts, préserve le préfixe utile et respecte le reset', ()
 
 it('combine des impulsions du monde pour ouvrir la porte après A, C, B', () => {
   const world = new World(fixture);
-  for (const [key, x] of [['a', -1.5], ['c', 1.5], ['b', 0]] as const) {
+  for (const [key, x] of [['a', -0.75], ['c', 0.75], ['b', 0]] as const) {
     world.player[0] = x;
     expect(world.interact(`button-${key}`)).toBe(true);
     expect(world.active('gate')).toBe(false);

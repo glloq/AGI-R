@@ -5,6 +5,10 @@ AGI-R : Artificial General Intelligence Research, jeu de mots AGI / agir. Petit 
 
 Le robot se réveille sans mission connue, dans un complexe abandonné. L'IA pense mais ne peut agir physiquement. Les énigmes pourraient constituer des expériences de raisonnement ; des chercheurs ou robots antérieurs ont laissé des indices analogiques que l'IA ne peut pas interpréter. Révélations progressives, contradictions et possibilité future de désobéir. Lore provisoire : ne pas coder de fin ou de campagne définitive avant validation.
 
+## Échelle
+
+Le robot mesure entre 30 et 40 cm de haut. Le modèle provisoire fait 38 cm. Une unité du moteur représente un mètre. Les salles sont conçues à l’échelle humaine ou plus petites. Le Lab utilise un atelier de 6 × 6 m au maximum, avec des murs de 2,40 m et une coupe côté caméra. Les commandes du robot et ses passages dédiés restent à sa portée.
+
 ## Boucle de jeu
 Entrer → explorer → observer/zoomer → manipuler/collecter → rapprocher les indices → valider par état physique ou terminal → franchir la porte. Une énigme principale par salle possible, secrets facultatifs et pistes plus longues. Progression principalement salle par salle, graphe autorisant branches, retours, raccourcis et méta-énigmes. Aucun retour obligatoire impossible : conserver les accès ou rendre les indices nécessaires récupérables.
 

@@ -2,15 +2,15 @@
   "schemaVersion": 1,
   "id": "angle-lab",
   "title": "Manivelle et miroir",
-  "spawn": [0, 0, 2.8],
+  "spawn": [0.0,0.0,1.4],
   "entities": [
-    {"id":"floor","label":"Sol","position":[0,-0.15,0],"size":[12,0.3,12],"color":"#263c48","solid":false},
-    {"id":"wall-left","label":"Mur ouest","position":[-6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
-    {"id":"wall-right","label":"Mur est","position":[6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
-    {"id":"wall-back","label":"Mur sud","position":[0,0.5,6],"size":[12,1,0.25],"color":"#426370","solid":true},
-    {"id":"wall-front","label":"Mur nord","position":[0,1,-6],"size":[12,2,0.25],"color":"#426370","solid":true},
-    {"id":"crank","label":"Manivelle","position":[0,0.8,1.4],"size":[0.75,0.16,0.18],"color":"#eeae61","solid":false,"mechanism":{"type":"crank","axis":"z","stops":12}},
-    {"id":"mirror","label":"Miroir","position":[0,1,-0.6],"size":[1.4,1.4,0.12],"color":"#88cbdf","solid":false,"mechanism":{"type":"mirror","axis":"y"}}
+    {"id":"floor","label":"Sol","position":[0.0,-0.075,0.0],"size":[6.0,0.15,6.0],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true},
+    {"id":"wall-right","label":"Mur est","position":[3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true},
+    {"id":"wall-back","label":"Mur sud","position":[0.0,0.25,3.0],"size":[6.0,0.5,0.125],"color":"#426370","solid":true},
+    {"id":"wall-front","label":"Mur nord","position":[0.0,1.2,-3.0],"size":[6.0,2.4,0.125],"color":"#426370","solid":true},
+    {"id":"crank","label":"Manivelle","position":[0.0,0.4,0.7],"size":[0.375,0.08,0.09],"color":"#eeae61","solid":false,"mechanism":{"type":"crank","axis":"z","stops":12}},
+    {"id":"mirror","label":"Miroir","position":[0.0,0.5,-0.3],"size":[0.7,0.7,0.06],"color":"#88cbdf","solid":false,"mechanism":{"type":"mirror","axis":"y"}}
   ],
   "links": [{"from":"crank","to":"mirror","factor":2}]
 }
