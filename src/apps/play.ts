@@ -1,3 +1,4 @@
+import { openCheckpointStore, readCheckpoint, writeCheckpoint } from './checkpoint-store';
 import annex from '../content/connection.json';
 import overlay from '../content/connection-overlay.json';
 import manifest from '../content/connection-campaign.json';
@@ -13,12 +14,63 @@ export function mount(host: HTMLElement) {
     links: [...room.links, ...overlay.links],
   };
   const journey = new Journey([landing, annex], manifest);
-  const stage = layout(host, room.title, 'Player');
+  const stage = layout(host, room.title, 'Player', '<p data-checkpoint role="status">Lecture de la sauvegarde…</p>');
+  const notice = host.querySelector<HTMLElement>('[data-checkpoint]')!;
+  const lifecycle = new AbortController();
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const title = host.querySelector('h1')!;
-  let session = startSession(stage, journey.active, undefined, transition);
+  let session: ReturnType<typeof startSession> | undefined;
+  let database: IDBDatabase | undefined;
+  let queued = '';
+  let revision = 0;
+  function save() {
+    if (!database || !session) return;
+    const checkpoint = journey.checkpoint();
+    const signature = JSON.stringify(checkpoint);
+    if (signature === queued) return;
+    queued = signature;
+    const current = ++revision;
+    void writeCheckpoint(database, checkpoint).then(() => {
+      if (current === revision) notice.textContent = 'Progression sauvegardée.';
+    }).catch(() => {
+      if (current === revision) {
+        queued = '';
+        notice.textContent = 'Sauvegarde locale indisponible.';
+      }
+    });
+  }
+
+  async function start() {
+    try {
+      const opened = await openCheckpointStore();
+      if (lifecycle.signal.aborted) {
+        opened.close();
+        return;
+      }
+      database = opened;
+      const saved = await readCheckpoint(opened);
+      if (lifecycle.signal.aborted) return;
+      if (saved === undefined) notice.textContent = 'Nouvelle visite.';
+      else if (journey.restore(saved)) notice.textContent = 'Progression restaurée.';
+      else notice.textContent = 'Sauvegarde incompatible. Nouvelle visite.';
+      queued = JSON.stringify(journey.checkpoint());
+    } catch {
+      notice.textContent = 'Sauvegarde locale indisponible.';
+    }
+    if (lifecycle.signal.aborted) return;
+    try {
+      session = startSession(stage, journey.active, undefined, transition);
+      session.setProfile(profile.value);
+      title.textContent = journey.active.room.title;
+    } catch (error) {
+      notice.textContent = error instanceof Error ? error.message : String(error);
+      notice.setAttribute('role', 'alert');
+    }
+  }
+
 
   function transition(id: string) {
+    if (!session) return;
     const previous = journey.active;
     const next = journey.enter(id);
     if (!next) return;
@@ -29,12 +81,21 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       title.textContent = next.room.title;
       stage.querySelector('canvas')?.focus();
+      save();
     } catch {
       journey.active = previous;
       stage.querySelector<HTMLElement>('[data-status]')!.textContent = 'Impossible d’ouvrir la salle.';
     }
   }
 
-  profile.onchange = () => session.setProfile(profile.value);
-  return () => session.dispose();
+  profile.onchange = () => session?.setProfile(profile.value);
+  stage.addEventListener('diagnostic', save, { signal: lifecycle.signal });
+  window.addEventListener('pagehide', save, { signal: lifecycle.signal });
+  void start();
+  return () => {
+    save();
+    lifecycle.abort();
+    session?.dispose();
+    database?.close();
+  };
 }

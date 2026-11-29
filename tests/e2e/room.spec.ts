@@ -252,6 +252,12 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
   await expect(canvas).toHaveCount(1);
   await expect(status).toContainText('Retour vers l’atelier');
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  await page.reload();
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
+  await canvas.focus();
+  await expect(status).toContainText('Retour vers l’atelier');
   await page.keyboard.press('e');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   await page.keyboard.down('w');

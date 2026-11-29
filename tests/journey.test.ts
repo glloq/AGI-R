@@ -29,3 +29,20 @@ it('refuse une destination manquante ou un point d’arrivée bloqué', () => {
     ...manifest, routes: [{ from: 'annex', exit: 'return', to: 'reference', spawn: [0, 0, -0.9] }],
   })).toThrow(/Liaison invalide/);
 });
+
+it('recharge un point de reprise et ignore atomiquement un état incompatible', () => {
+  const source = new Journey([landing, annex], manifest);
+  source.active.player.splice(0, 3, 1.075, 0, 0.85);
+  expect(source.active.interact('control')).toBe(true);
+  source.active.player.splice(0, 3, 0, 0, -1.4);
+  expect(source.enter('annex-exit')).toBeDefined();
+  const saved = source.checkpoint();
+  const restored = new Journey([landing, annex], manifest);
+  const initial = restored.checkpoint();
+  expect(restored.restore({ ...saved, version: 2 })).toBe(false);
+  expect(restored.restore({ ...saved, position: [2, 0, 0] })).toBe(false);
+  expect(restored.checkpoint()).toEqual(initial);
+  expect(restored.restore(saved)).toBe(true);
+  expect(restored.checkpoint()).toEqual(saved);
+  expect(restored.enter('return')?.active('gate')).toBe(true);
+});

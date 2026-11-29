@@ -184,6 +184,21 @@ export class World {
     return closest;
   }
 
+  switchState(): Record<string, boolean> {
+    return Object.fromEntries(this.room.entities.flatMap(entity =>
+      entity.mechanism?.type === 'switch' ? [[entity.id, this.active(entity.id)]] : [],
+    ));
+  }
+
+  restoreSwitches(values: Record<string, boolean>) {
+    const switches = Object.keys(this.switchState());
+    if (switches.length !== Object.keys(values).length ||
+        switches.some(id => !Object.hasOwn(values, id))) return false;
+    for (const id of switches) this.outputs.set(id, values[id]!);
+    this.refreshSignals();
+    return true;
+  }
+
   canSpawn([x, y, z]: Position) {
     return !this.collides(x, z, y);
   }
