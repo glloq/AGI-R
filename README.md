@@ -64,3 +64,5 @@ npm run test:e2e
 Consulter [l’état des lots et les limites](docs/STATUS.md).
 
 Pour composer ou ajouter un mécanisme, consulter le [guide Studio et signaux](docs/10-mecanismes.md).
+
+Pour les parcours à tester et l’archive CI, consulter le [guide de la bêta](docs/11-beta.md).

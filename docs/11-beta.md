@@ -1,0 +1,19 @@
+# Tester la bêta du laboratoire
+
+Depuis le dépôt, lancer `npm ci` puis `npm run dev`. Ouvrir le Lab et choisir une scène. Le lien direct à côté du bouton de réinitialisation permet de partager la scène précise. Le panneau « Signaux en direct » montre l’état courant, et la trace liste les changements récents. Réinitialiser la scène avant de comparer deux profils.
+
+Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions. Pour essayer ce build, extraire son contenu dans un dossier nommé `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/#/lab`. L’archive utilise la même base statique que GitHub Pages.
+
+| Scène | Lien relatif | À vérifier |
+|---|---|---|
+| Interrupteur et porte | `#/lab?scene=switch` | Ouverture et voyant, puis fermeture |
+| Module et socle | `#/lab?scene=socket` | Ramassage, dépôt et retrait sans duplication |
+| Réflexion et détecteur | `#/lab?scene=optics` | Détection après un cran, extinction au suivant, y compris en profil économique |
+| Manivelle et miroir | `#/lab?scene=angle` | Rapport d’angle ×2 et retour à zéro |
+| Double commande temporisée | `#/lab?scene=timed` | La porte nécessite les deux sources et se referme après expiration |
+| Plaque et compteur | `#/lab?scene=plate` | Trois impulsions, passage sur la plaque, fermeture après franchissement |
+| Mémoire | `#/lab?scene=memory` | Maintien après la fin de l’impulsion, puis remise à zéro |
+| Séquence | `#/lab?scene=sequence` | Déverrouillage avec A → C → B |
+| Somme de deux manivelles | `#/lab?scene=alignment` | 0,79 rad après un cran sur une manivelle, 1,57 rad et voyant actif après un cran sur les deux |
+
+Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.

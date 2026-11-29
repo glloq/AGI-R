@@ -264,3 +264,32 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
 });
+
+test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
+  await page.goto('./#/lab?scene=alignment');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
+  await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
+  await page.getByText('Signaux en direct', { exact: true }).click();
+  const lamp = page.getByRole('row').filter({ hasText: 'Voyant d’alignement' });
+  const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
+  await expect(lamp).toContainText('inactif');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('a');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle gauche');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(sum).toContainText('0.79 rad');
+  await page.keyboard.down('d');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle droite');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(sum).toContainText('1.57 rad');
+  await expect(lamp.getByRole('cell').last()).toHaveText('actif');
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(sum).toContainText('0.00 rad');
+  await expect(lamp.getByRole('cell').last()).toHaveText('inactif');
+  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', '#/lab?scene=memory');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+});

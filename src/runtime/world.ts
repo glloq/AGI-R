@@ -81,6 +81,10 @@ export class World {
     );
   }
 
+  signalValue(id: string): Signal | undefined {
+    return this.signals.get(id);
+  }
+
   private signal(id: string): Signal {
     return this.signals.get(id) ?? false;
   }
