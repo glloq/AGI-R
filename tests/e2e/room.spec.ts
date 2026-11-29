@@ -549,3 +549,15 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(spectrum).toHaveValue('red');
 });
+
+test('incline le miroir et éclaire le détecteur en hauteur en profil économique', async ({ page }) => {
+  await page.goto('./#/lab?scene=vertical-light');
+  await page.locator('[data-profile]').selectOption('eco');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle d’inclinaison');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  const trace = page.locator('[data-trace]');
+  await expect(trace).toContainText('receiver · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('receiver · inactif');
+});

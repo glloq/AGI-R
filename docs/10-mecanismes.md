@@ -38,7 +38,7 @@
 | `angle-sum` | `a`, `b` | Somme des angles |
 | `threshold` | `in` | Actif si l’angle atteint `radians` |
 | `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
-| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace le rayon. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
+| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `optical-filter` | `in` booléen si commandé | Transmet les canaux RGB définis par `spectrum`. Un filtre commandé hors tension laisse passer le rayon |
 | `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |

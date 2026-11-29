@@ -43,7 +43,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
   z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension, controlled: z.boolean().default(false) }),
+  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), elevation: z.number().min(-Math.PI / 2).max(Math.PI / 2).optional(), range: dimension, controlled: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('receiver'), spectrum: spectrum.optional() }),
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
@@ -162,7 +162,7 @@ export const roomSchema = z.strictObject({
     inputs.add(key);
   });
   const opticalControls = room.entities.filter(({ mechanism, solid }) =>
-    (mechanism?.type === 'mirror' && mechanism.axis === 'y') ||
+    mechanism?.type === 'mirror' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
     (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
   );

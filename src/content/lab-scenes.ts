@@ -1,3 +1,4 @@
+import verticalLight from './vertical-light-lab.json';
 import { createClosedRoom } from './room-builder';
 import { insertPrefab } from './prefabs';
 import weight from './weight-lab.json';
@@ -40,4 +41,5 @@ export const labScenes = [
   { key: 'facing', label: facing.title, room: facing, guide: 'Avancez droit vers la balise orange, puis arrêtez-vous face à elle. Après une seconde d’alignement, la porte reste ouverte.' },
   { key: 'weight', label: weight.title, room: weight, guide: 'Poussez le bloc avec E, en vous rapprochant entre les deux poussées. Une fois le bloc sur la plaque, contournez-le et franchissez la porte.' },
   { key: 'filter', label: filter.title, room: filter, guide: 'Ramassez le filtre rouge, puis posez-le dans le support. Le rayon rouge doit activer le détecteur. Retirez le filtre pour revenir au faisceau blanc.' },
+  { key: 'vertical-light', label: verticalLight.title, room: verticalLight, guide: 'Inclinez le miroir d’un cran. Le faisceau doit monter vers le détecteur. Un cran de plus détourne le rayon.' },
 ];
