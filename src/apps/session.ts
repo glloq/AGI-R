@@ -1,3 +1,4 @@
+import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
@@ -80,21 +81,35 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   function run() {
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
+  function look() {
+    return { firstPerson, height: headHeight, yaw: clamp(headYaw + viewYaw, -1.4, 1.4), pitch, projecting };
+  }
+
+  function photoTarget() {
+    const { eye, direction } = robotSight(world, look());
+    return firstPhotoSurface(world, eye, direction)?.entity;
+  }
+
   function loop(time: number) {
     const render = clock.advance(time, rate, seconds => {
       const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
       const x = held('d', 'arrowright') - held('q', 'arrowleft');
       const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
       world.step(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
+      if (projecting && photo.code) {
+        const target = photoTarget();
+        if (target) world.readPhoto(target, photo.code);
+      }
     });
     if (render) {
       const begin = performance.now();
-      view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, {
-        firstPerson, height: headHeight, yaw: clamp(headYaw + viewYaw, -1.4, 1.4), pitch, projecting,
-      });
+      view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, look());
       if (capturePending) {
         capturePending = false;
-        if (firstPerson) photo.capture(canvas);
+        if (firstPerson) {
+          const marker = photoTarget()?.mechanism;
+          photo.capture(canvas, marker?.type === 'photo-clue' ? marker.code : undefined);
+        }
       }
       canvas.dataset.photos = String(photo.revision);
       canvas.dataset.viewZoom = String(viewZoom);

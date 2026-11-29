@@ -40,6 +40,8 @@
 | `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
 | `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `optical-filter` | `in` booléen si commandé | Transmet les canaux RGB définis par `spectrum`. Un filtre commandé hors tension laisse passer le rayon |
+| `photo-clue` | | Surface solide photographiable avec un identifiant `code` |
+| `photo-reader` | | Sortie maintenue après projection d’une photo dont le code correspond |
 | `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
 | `slider` | `in` angulaire | Translation linéaire de zéro à `travel`. `radians` définit la butée. Une coulisse solide avec `blocksLight: true` occulte le rayon |
@@ -71,3 +73,8 @@ La géométrie et les signaux des obturateurs, filtres et projecteurs commandés
 ## Étendre le moteur
 
 Déclarer la structure et les ports d’un nouveau type dans `src/content/room.ts`. Ajouter les opérateurs purs au registre dans `src/runtime/signals.ts`. Les sources qui dépendent des interactions ou de la simulation sont mises à jour dans `src/runtime/world.ts`, qui applique aussi les vérifications de collision. Le rendu dans `src/rendering/view.ts` est requis lorsqu’un type a une représentation dédiée. Ajouter une scène JSON à `src/content/lab-scenes.ts` pour la rendre accessible dans le Lab et Studio, puis couvrir le comportement dans les tests.
+
+
+## Indice photographique
+
+Photographier en vue robot avec E en visant le centre de la plaque. La première surface solide rencontrée dans l’axe de la vue détermine l’indice enregistré. Projeter avec P sur un lecteur configuré avec le même code. La reconnaissance par la géométrie reste identique dans tous les profils. Une nouvelle photo remplace l’image et son éventuel indice. La reconnaissance reste active jusqu’à la réinitialisation de la salle.

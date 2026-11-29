@@ -1,3 +1,4 @@
+import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel, RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
@@ -7,14 +8,11 @@ import type { RoomModel } from './glb';
 import type { World } from '../runtime/world';
 
 const emissiveMechanisms = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate',
+  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate', 'photo-reader',
 ]);
 
-export interface RobotLook {
+export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
-  height: number;
-  yaw: number;
-  pitch: number;
   projecting: boolean;
 }
 
@@ -180,14 +178,9 @@ export class View {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
     });
     const target = this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
-    const eye = target.clone();
-    const elevated = eye.clone().add(new T.Vector3(0, look.height, 0));
-    const clearance = world.obstruction(eye.toArray(), elevated.toArray(), 0.015);
-    eye.lerp(elevated, clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
-    const heading = world.heading + look.yaw;
-    const direction = new T.Vector3(
-      -Math.sin(heading) * Math.cos(look.pitch), Math.sin(look.pitch), -Math.cos(heading) * Math.cos(look.pitch),
-    );
+    const sight = robotSight(world, look);
+    const eye = new T.Vector3(...sight.eye);
+    const direction = new T.Vector3(...sight.direction);
     this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
     this.lamp.visible = lamp;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.

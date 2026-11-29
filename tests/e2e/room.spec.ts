@@ -601,3 +601,21 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'off');
 });
+
+test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', async ({ page }) => {
+  await page.goto('./#/lab?scene=photo-lock');
+  await page.locator('[data-profile]').selectOption('eco');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.down('d');
+  await page.keyboard.press('p');
+  await expect(page.locator('[data-trace]')).toContainText('photo-lock-1-door · actif');
+  await page.keyboard.up('d');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  await page.keyboard.press('p');
+  await expect(page.locator('[data-trace]')).not.toContainText('photo-lock-1-door · inactif');
+});

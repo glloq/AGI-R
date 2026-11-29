@@ -73,7 +73,7 @@ export class World {
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
-      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence') this.outputs.set(id, false);
+      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence' || mechanism?.type === 'photo-reader') this.outputs.set(id, false);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
@@ -270,6 +270,11 @@ export class World {
 
   canExit(entity: Entity) {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
+  }
+
+  readPhoto(target: Entity, code: string) {
+    const reader = target.mechanism;
+    return reader?.type === 'photo-reader' && reader.code === code && this.commitOutput(target.id, true);
   }
 
   submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {

@@ -1,22 +1,24 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
-import { intersectBox } from '../core/segment';
+import { firstPhotoSurface } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
 
 export class RobotPhoto {
   private readonly canvas = document.createElement('canvas');
   revision = 0;
+  code?: string;
 
   get image(): HTMLCanvasElement {
     return this.canvas;
   }
 
-  capture(source: HTMLCanvasElement) {
+  capture(source: HTMLCanvasElement, code?: string) {
     const context = this.canvas.getContext('2d');
     if (!context) return false;
     const scale = Math.min(1, 768 / Math.max(source.width, source.height));
     this.canvas.width = Math.max(1, Math.round(source.width * scale));
     this.canvas.height = Math.max(1, Math.round(source.height * scale));
     context.drawImage(source, 0, 0, this.canvas.width, this.canvas.height);
+    this.code = code;
     this.revision++;
     return true;
   }
@@ -38,27 +40,16 @@ export class PhotoProjection {
   place(world: World, origin: Vector3, direction: Vector3, enabled: boolean) {
     this.mesh.visible = false;
     if (!enabled || !this.photo.revision) return false;
-    const end = origin.clone().addScaledVector(direction, 6);
-    let fraction = 1;
-    let surface: { center: number[]; size: number[] } | undefined;
-    for (const entity of world.room.entities) {
-      if (!entity.solid) continue;
-      const center = world.position(entity);
-      const hit = intersectBox(origin.toArray(), end.toArray(), center, entity.size);
-      if (hit !== null && hit < fraction && hit > 0.001) {
-        fraction = hit;
-        surface = { center, size: entity.size };
-      }
-    }
+    const surface = firstPhotoSurface(world, origin.toArray(), direction.toArray());
     if (!surface) return false;
-    const contact = origin.clone().lerp(end, fraction);
-    const point = contact.toArray();
+    const { contact: point, center, entity: { size } } = surface;
+    const contact = new Vector3(...point);
     const directionValues = direction.toArray();
     let axis: 0 | 1 | 2 = 0;
     let error = Infinity;
     for (const candidate of [0, 1, 2] as const) {
       if (Math.abs(directionValues[candidate]) < 0.001) continue;
-      const faceError = Math.abs(Math.abs(point[candidate] - surface.center[candidate]!) - surface.size[candidate]! / 2);
+      const faceError = Math.abs(Math.abs(point[candidate] - center[candidate]) - size[candidate] / 2);
       if (faceError < error) {
         error = faceError;
         axis = candidate;
@@ -67,8 +58,8 @@ export class PhotoProjection {
     const normal = new Vector3().setComponent(axis, -Math.sign(directionValues[axis]));
     const horizontal = axis === 0 ? 2 : 0;
     const vertical = axis === 1 ? 2 : 1;
-    const width = Math.max(0, surface.size[horizontal]! - 2 * Math.abs(point[horizontal] - surface.center[horizontal]!));
-    const height = Math.max(0, surface.size[vertical]! - 2 * Math.abs(point[vertical] - surface.center[vertical]!));
+    const width = Math.max(0, size[horizontal] - 2 * Math.abs(point[horizontal] - center[horizontal]));
+    const height = Math.max(0, size[vertical] - 2 * Math.abs(point[vertical] - center[vertical]));
     const aspect = this.photo.image.width / this.photo.image.height;
     const imageWidth = Math.min(width, height * aspect, 1.6);
     if (imageWidth < 0.06) return false;

@@ -22,6 +22,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('boolean-select') }),
   z.strictObject({ type: z.literal('angle-select') }),
   z.strictObject({ type: z.literal('lamp') }),
+  z.strictObject({ type: z.literal('photo-clue'), code: id }),
+  z.strictObject({ type: z.literal('photo-reader'), code: id }),
   z.strictObject({ type: z.literal('item') }),
   z.strictObject({ type: z.literal('socket'), item: id }),
   z.strictObject({ type: z.literal('not') }),
@@ -70,6 +72,8 @@ export const ports: Record<MechanismType, Ports> = {
   'boolean-select': { inputs: { ...booleanPair, select: 'boolean' }, output: 'boolean' },
   'angle-select': { inputs: { a: 'angle', b: 'angle', select: 'boolean' }, output: 'angle' },
   door: { inputs: { in: 'boolean' } },
+  'photo-clue': {},
+  'photo-reader': { output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
@@ -176,6 +180,9 @@ export const roomSchema = z.strictObject({
   room.entities.forEach(({ mechanism, solid }, index) => {
     if ((mechanism?.type === 'plate' || mechanism?.type === 'weight-plate') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });
+    }
+    if ((mechanism?.type === 'photo-clue' || mechanism?.type === 'photo-reader') && !solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une surface photo doit être solide.' });
     }
     if (mechanism?.type === 'push-block' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un bloc poussable doit posséder une collision.' });
