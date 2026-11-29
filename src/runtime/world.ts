@@ -1,3 +1,4 @@
+import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { Sequence } from './sequence';
@@ -20,6 +21,7 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly blocks: PushBlocks;
+  private readonly traction = new TrackedDrive();
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
   private readonly leverSteps = new Map<string, number>();
@@ -183,6 +185,18 @@ export class World {
       this.obstruction(eye, entity.position, 0, entity.id) >= 1;
   }
 
+  stopDrive() {
+    this.traction.stop();
+  }
+
+  drive(throttle: number, steering: number, seconds: number) {
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds);
+    const middle = this.heading + turn / 2;
+    this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    const sign = Math.sign(speed);
+    this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
+  }
+
   reverse(steering: number, seconds: number) {
     const turn = Math.max(-1, Math.min(1, steering)) * 1.8 * seconds;
     const direction = this.heading + turn / 2;
@@ -190,12 +204,12 @@ export class World {
     this.step(Math.sin(direction), Math.cos(direction), seconds, false);
   }
 
-  step(x: number, z: number, seconds: number, turn = true) {
+  step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
-      const nextX = this.player[0] + x / length * robotDimensions.speed * seconds;
-      const nextZ = this.player[2] + z / length * robotDimensions.speed * seconds;
+      const nextX = this.player[0] + x / length * speed * seconds;
+      const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
       if (!this.collides(nextX, this.player[2])) {
         this.moving ||= this.player[0] !== nextX;

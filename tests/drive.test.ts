@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest';
+import { createClosedRoom } from '../src/content/room-builder';
+import { World } from '../src/runtime/world';
+
+const dt = 1 / 30;
+const room = () => new World(createClosedRoom('drive-test', 'Pilotage', { width: 4, depth: 4, height: 2.4 }));
+
+it('pivote progressivement sur place puis freine la rotation au relâchement', () => {
+  const world = room();
+  world.drive(0, 1, dt);
+  expect(world.heading).toBeCloseTo(-0.00667, 4);
+  expect(world.player).toEqual([0, 0, 0]);
+  for (let tick = 0; tick < 15; tick++) world.drive(0, 1, dt);
+  const heading = world.heading;
+  for (let tick = 0; tick < 15; tick++) world.drive(0, 0, dt);
+  expect(world.heading).toBeLessThan(heading);
+  expect(world.heading - heading).toBeGreaterThan(-0.2);
+  const stopped = world.heading;
+  world.drive(0, 0, dt);
+  expect(world.heading).toBeCloseTo(stopped);
+});
+
+it('avance puis recule dans son axe sans demi-tour et respecte un mur', () => {
+  const world = room();
+  world.heading = -Math.PI / 2;
+  for (let tick = 0; tick < 120; tick++) world.drive(1, 0, dt);
+  expect(world.player[0]).toBeGreaterThan(1.6);
+  expect(world.player[0]).toBeLessThanOrEqual(1.8);
+  const atWall = world.player[0];
+  for (let tick = 0; tick < 30; tick++) world.drive(-1, 0, dt);
+  expect(world.player[0]).toBeLessThan(atWall - 0.25);
+  expect(world.player[2]).toBeCloseTo(0);
+  expect(world.heading).toBeCloseTo(-Math.PI / 2);
+});

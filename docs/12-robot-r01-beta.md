@@ -37,3 +37,6 @@ Lancer `npm run dev`, puis ouvrir **Player** ou **Lab** pour déplacer le robot 
 
 
 La capture lit les pixels du framebuffer juste après le rendu de la vue embarquée et affiche une vignette de contrôle. Le projecteur remplace sa texture lorsque la taille de la photo change. En marche arrière, Q et D braquent progressivement le châssis pendant que le robot recule.
+
+
+En vue embarquée, la conduite suit les chenilles. Avec **Q/D**, le châssis peut pivoter à l’arrêt ou tourner en avançant ou en reculant. **Z/S** commandent la translation dans son axe. Les vitesses linéaire et angulaire montent progressivement et sont freinées au relâchement. La marche arrière est limitée à 65 % de la vitesse avant. Le mouvement de la tête à la souris est amorti indépendamment de la conduite. Les flèches offrent les mêmes commandes. En caméra extérieure, les déplacements latéraux restent relatifs à la caméra.

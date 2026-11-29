@@ -622,6 +622,8 @@ test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', asy
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await page.keyboard.down('d');
   await page.keyboard.press('p');
   await expect(page.locator('[data-trace]')).toContainText('photo-lock-1-door · actif');
@@ -642,6 +644,8 @@ test('compose deux grilles sur la photo et conserve le cap en reculant', async (
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await page.keyboard.down('d');
   await expect(canvas).toHaveAttribute('data-robot-heading', '-1.571');
   await page.keyboard.up('d');
@@ -664,6 +668,8 @@ test('superpose la photo et la trame du lecteur puis saisit le chiffre au termin
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await page.keyboard.down('d');
   await expect(canvas).toHaveAttribute('data-robot-heading', '-1.571');
   await page.keyboard.up('d');
@@ -673,7 +679,6 @@ test('superpose la photo et la trame du lecteur puis saisit le chiffre au termin
   await expect(trace).toContainText('cipher-1-reader · actif');
   await expect(trace).not.toContainText('cipher-1-door · actif');
   await page.keyboard.press('p');
-  await page.keyboard.press('a');
   await page.keyboard.down('w');
   await expect(page.locator('[data-status]')).toContainText('Terminal du chiffre');
   await page.keyboard.up('w');
@@ -718,4 +723,32 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
   await expect(trace).toContainText('transmission-1-door · actif');
   await page.keyboard.press('e');
   await expect(trace).toContainText('transmission-1-door · inactif');
+});
+
+test('pivote progressivement sur place en vue robot puis stabilise le cap', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  await page.goto('./#/lab');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.keyboard.press('a');
+  await page.clock.runFor(100);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  const heading = async () => Number(await canvas.getAttribute('data-robot-heading'));
+  await page.keyboard.down('d');
+  await page.clock.runFor(100);
+  const start = await heading();
+  expect(start).toBeLessThan(0);
+  expect(start).toBeGreaterThan(-0.12);
+  await page.clock.runFor(400);
+  const turning = await heading();
+  expect(turning).toBeLessThan(-0.35);
+  await page.keyboard.up('d');
+  await page.clock.runFor(300);
+  const settled = await heading();
+  expect(settled).toBeLessThan(turning);
+  await page.keyboard.down('s');
+  await page.clock.runFor(300);
+  await page.keyboard.up('s');
+  expect(await heading()).toBe(settled);
 });

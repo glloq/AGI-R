@@ -31,6 +31,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let headYaw = 0;
   let viewYaw = 0;
   let pitch = 0;
+  let smoothYaw = 0;
+  let smoothPitch = 0;
   let projecting = false;
   let capturePending = false;
   let captureFailed = false;
@@ -81,6 +83,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let terminal: HTMLDialogElement | undefined;
   function suspend() {
     pressed.clear();
+    world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
     metrics.reset();
@@ -89,7 +92,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
   function look() {
-    return { firstPerson, height: headHeight, yaw: clamp(headYaw + viewYaw, -1.4, 1.4), pitch, projecting };
+    return { firstPerson, height: headHeight, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
   }
 
   function photoTarget() {
@@ -102,7 +105,11 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
       const x = held('d', 'arrowright') - held('q', 'arrowleft');
       const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
-      if (z > 0) world.reverse(x, seconds);
+      const damping = 1 - Math.exp(-18 * seconds);
+      smoothYaw += (viewYaw - smoothYaw) * damping;
+      smoothPitch += (pitch - smoothPitch) * damping;
+      if (firstPerson) world.drive(-z, x, seconds);
+      else if (z > 0) world.reverse(x, seconds);
       else world.step(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
       if (projecting && photo.code) {
         const target = photoTarget();
@@ -150,7 +157,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   }
 
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
-  window.addEventListener('blur', () => pressed.clear(), { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); }, { signal });
   window.addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()), { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
@@ -159,11 +166,12 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       event.preventDefault();
       pressed.add(key);
     }
-    if (key === 'escape') { binoculars = false; firstPerson = false; }
+    if (key === 'escape') { binoculars = false; firstPerson = false; world.stopDrive(); }
     if (key === 'a' && !event.repeat) {
       firstPerson = !firstPerson;
-      viewYaw = 0;
-      pitch = 0;
+      viewYaw = smoothYaw = 0;
+      pitch = smoothPitch = 0;
+      world.stopDrive();
     }
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
