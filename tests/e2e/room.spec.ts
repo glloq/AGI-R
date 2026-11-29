@@ -706,3 +706,16 @@ test('édite le matériau, duplique et supprime un élément depuis l’atelier 
   await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
   await expect(page.getByLabel('Entité', { exact: true }).locator('option[value="block-1-copy-1"]')).toHaveCount(0);
 });
+
+test('règle le levier sur le cran qui aligne la transmission', async ({ page }) => {
+  await page.goto('./#/lab?scene=transmission');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Levier à trois crans');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('transmission-1-gear · 0.20 rad');
+  await expect(trace).toContainText('transmission-1-door · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('transmission-1-door · inactif');
+});

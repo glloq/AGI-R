@@ -82,6 +82,20 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       { from: 'check', to: 'door' }, { from: 'crank', to: 'reader', input: 'angle' },
     ],
   },
+  transmission: {
+    label: 'Levier et transmission inversée',
+    entities: [
+      box('lever', 'Levier à trois crans', [0, 0.34, 0.1], [0.32, 0.09, 0.1], '#e1a555', false, { type: 'lever', axis: 'z', detents: [-0.5, 0, 0.5] }),
+      box('gear', 'Transmission inversée', [0.5, 0.42, -0.4], [0.38, 0.09, 0.12], '#75d9af', false, { type: 'gear', axis: 'z', ratio: -2, phase: 0.2 }),
+      box('alignment', 'Fenêtre d’alignement', [0.48, 0.72, -0.4], [0.12, 0.12, 0.12], '#486572', false, { type: 'angle-window', target: 0.2, tolerance: 0.04 }),
+      box('lamp', 'Voyant d’alignement', [0.42, 0.84, -0.75], [0.14, 0.14, 0.14], '#78cdb1', false, { type: 'lamp' }),
+      box('door', 'Porte de transmission', [0, 0.43, -0.75], [0.9, 0.86, 0.14], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+    ],
+    links: [
+      { from: 'lever', to: 'gear' }, { from: 'gear', to: 'alignment' },
+      { from: 'alignment', to: 'lamp' }, { from: 'alignment', to: 'door' },
+    ],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [

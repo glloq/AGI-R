@@ -38,6 +38,11 @@ const cipher = insertPrefab(
   'cipher', [0, 0, 0],
 );
 
+const transmission = insertPrefab(
+  { ...createClosedRoom('transmission-lab', 'Levier et transmission', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.75] },
+  'transmission', [0, 0, 0],
+);
+
 export const labScenes = [
   { key: 'switch', label: 'Interrupteur et porte', room: reference, guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' },
   { key: 'socket', label: socket.title, room: socket, guide: 'Ramassez le module, déposez-le dans le socle et vérifiez que la porte s’ouvre. Retirez-le pour refermer la porte.' },
@@ -60,4 +65,5 @@ export const labScenes = [
   { key: 'photo-lock', label: photo.title, room: photo, guide: 'En vue robot (A), visez la plaque cyan et prenez-la en photo (E). Orientez-vous vers le lecteur orange sur la droite, puis projetez la photo (P).' },
   { key: 'moire', label: moire.title, room: moire, guide: 'Photographiez la plaque cyan. Alignez les deux grilles du lecteur avec la molette à gauche, puis visez le lecteur et projetez la photo.' },
   { key: 'cipher', label: cipher.title, room: cipher, guide: 'Photographiez la plaque, puis projetez-la sur le lecteur à droite. Réglez la molette à gauche pour aligner les trames. Saisissez le chiffre obtenu au terminal.' },
+  { key: 'transmission', label: transmission.title, room: transmission, guide: 'Actionnez le levier avec E. Le cran central aligne la transmission et ouvre la porte. Passez au cran suivant puis revenez vers le cran central.' },
 ];

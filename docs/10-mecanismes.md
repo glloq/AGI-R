@@ -33,6 +33,8 @@
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |
+| `lever` | | Angle choisi parmi des crans croissants `detents`. E avance d’un cran puis inverse le parcours aux butées |
+| `gear` | `in` angulaire | Angle de sortie égal à l’entrée multipliée par `ratio`, puis décalée de `phase` |
 | `crank` | | Angle avec `stops` crans sur un tour |
 | `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
 | `angle-sum` | `a`, `b` | Somme des angles |
@@ -86,3 +88,5 @@ Un lecteur muni de `moire` combine la photo avec deux réseaux de bandes. Son po
 ### Chiffre masqué
 
 Un lecteur peut employer `cipher` à la place de `moire`. Le prefab **Banc de chiffre visuel** utilise `glyph`, `target` et `tolerance`. Le code associé à la photo permet de reconstituer sa trame. Le lecteur fournit la seconde. Chaque trame seule a la même densité de points noirs sur tout le panneau. À l’angle cible, la superposition des points forme un chiffre. La démonstration relie la validation de la projection et celle du terminal à une porte logique ET.
+
+Les leviers et transmissions tournent autour de leur centre sur l’axe configuré. Pour leurs collisions, ajouter un support fixe séparé. Les angles et la phase sont en radians. Un rapport négatif inverse le sens.

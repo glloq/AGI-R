@@ -67,6 +67,16 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
     stops: z.int().min(2).max(32),
   }),
+  z.strictObject({
+    type: z.literal('lever'), axis: z.enum(['x', 'y', 'z']),
+    detents: z.array(z.number().min(-Math.PI).max(Math.PI)).min(2).max(12)
+      .refine(values => values.every((value, i) => i === 0 || value > values[i - 1]!), 'Crans strictement croissants requis.'),
+  }),
+  z.strictObject({
+    type: z.literal('gear'), axis: z.enum(['x', 'y', 'z']),
+    ratio: z.number().min(-16).max(16).refine(value => value !== 0),
+    phase: z.number().min(-Math.PI).max(Math.PI).default(0),
+  }),
   z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
 ]);
 
@@ -86,6 +96,8 @@ export const ports: Record<MechanismType, Ports> = {
   'photo-clue': {},
   'photo-reader': { inputs: { angle: 'angle' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
+  lever: { output: 'angle', interactive: true },
+  gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
   item: { interactive: true },
@@ -195,6 +207,9 @@ export const roomSchema = z.strictObject({
     }
     if ((mechanism?.type === 'photo-clue' || mechanism?.type === 'photo-reader') && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une surface photo doit être solide.' });
+    }
+    if ((mechanism?.type === 'lever' || mechanism?.type === 'gear') && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Utiliser un support fixe séparé pour la collision de ces pièces rotatives.' });
     }
     if (mechanism?.type === 'push-block' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un bloc poussable doit posséder une collision.' });

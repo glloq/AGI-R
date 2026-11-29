@@ -22,6 +22,7 @@ export class World {
   private readonly blocks: PushBlocks;
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
+  private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
     id: string;
@@ -74,6 +75,7 @@ export class World {
         this.outputs.set(id, false);
       }
       if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence' || mechanism?.type === 'photo-reader') this.outputs.set(id, false);
+      if (mechanism?.type === 'lever') this.outputs.set(id, mechanism.detents[0]!);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
@@ -344,6 +346,14 @@ export class World {
       if (!this.commitOutput(id, !prior)) return false;
       if (prior) this.inventory.add(mechanism.item);
       else this.inventory.delete(mechanism.item);
+      return true;
+    }
+    if (mechanism.type === 'lever') {
+      const end = mechanism.detents.length - 1;
+      const cycle = (this.leverSteps.get(id) ?? 0) + 1;
+      const index = cycle > end ? 2 * end - cycle : cycle;
+      if (!this.commitOutput(id, mechanism.detents[index]!)) return false;
+      this.leverSteps.set(id, cycle % (2 * end));
       return true;
     }
     if (mechanism.type === 'crank' && typeof prior === 'number') {

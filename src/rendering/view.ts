@@ -153,7 +153,7 @@ export class View {
         this.shadowsDirty ||= entity.solid;
       }
       const mechanism = entity.mechanism;
-      if (mechanism?.type === 'crank' || mechanism?.type === 'mirror') {
+      if (mechanism?.type === 'crank' || mechanism?.type === 'mirror' || mechanism?.type === 'lever' || mechanism?.type === 'gear') {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {
           object.rotation[mechanism.axis] = angle;
