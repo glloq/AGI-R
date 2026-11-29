@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-11-29. Base : `6f7df45` (documentation initiale). Implémentation locale sur la branche `work`.
+Date : 2026-11-29. Base : `6f7df45` (documentation initiale). Implémentation sur la branche `mecanismes-a-memoire`, issue du commit `726616c` publié sur `main`.
 
 ## Avancement
 
@@ -8,27 +8,27 @@ Date : 2026-11-29. Base : `6f7df45` (documentation initiale). Implémentation lo
 |---|---|---|
 | P0 | Socle vérifié | Node 24, npm et lockfile, TypeScript strict. Horloge fixe 30 Hz, rendu 20/30 FPS simulé aux fréquences écran 60/75/120/144 Hz pendant 120 s par paire. Tests de pause, rattrapage borné, bus, validation de salle v1 et routage du build statique. Les schémas de campagne, prefab et sauvegarde attendent leurs usages. |
 | P1 | Partiel | Scène WebGL 2, message d’incompatibilité, géométrie et matériaux partagés, ombres recalculées après invalidation, diagnostic et exports JSON/CSV. À compléter avec scénarios B01/B02 dédiés, gestionnaire d’assets, budgets contrôlés et test de fuite sur transitions. |
-| P2 | Partiel, jouable | Robot provisoire à chenilles animées, orbite, collisions AABB, caméra avec test de segment, interaction contextuelle avec occlusion, zoom et lampe. Test de déplacement équivalent sous les deux cadences. À compléter avec la reconfiguration des commandes et le scénario B03. |
+| P2 | Partiel, jouable | Robot provisoire de 38 cm à chenilles animées, salles du Lab de 6 × 6 m au maximum et murs de 2,40 m, orbite, collisions AABB, caméra avec test de segment, interaction contextuelle avec occlusion, zoom et lampe. Test de déplacement équivalent sous les deux cadences. À compléter avec la reconfiguration des commandes et le scénario B03. |
 | P3 | Partiel, aller-retour Blender vérifié | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. Proxys, anchors, pivots de jeu, animation en runtime, mapping manuel et annulation restent à qualifier ou à implémenter. |
-| P4 | Partiel, base de composition éprouvée | Ports nommés et typés, graphe multiétape, ET/OU/XOR/NON, seuil, somme et fenêtre angulaires, bouton temporisé, compteur et plaque. Anciennes liaisons v1 compatibles. Les commandes qui refermeraient une porte sur le robot sont différées ou refusées selon la source. Séquences à mémoire et règles d’actions générales restent à faire. |
+| P4 | Partiel, base de composition éprouvée | Ports nommés et typés, graphe multiétape, ET/OU/XOR/NON, seuil, somme et fenêtre angulaires, bouton temporisé, compteur et plaque. Anciennes liaisons v1 compatibles. Les commandes qui refermeraient une porte sur le robot sont différées ou refusées selon la source. Rétroaction via mémoire booléenne cadencée avec mise à jour simultanée. Séquences configurables sur fronts montants, verrouillage en sortie et reset. Les règles d’actions générales restent à faire. |
 | P5 | Partiel, optique jouable | Scène « Réflexion et détecteur » avec rayon horizontal, miroirs Y et quatre réflexions maximum, détecteur et voyant. Collisions du rayon avec les obstacles fixes et tests sans GPU. Les portes mobiles sont transparentes pour ce calcul initial. Ombres fonctionnelles, moiré, filtres et qualification B04 à faire. |
-| P6 | Partiel | Transport local d’un objet unique et réceptacle réversible. Transitions, inventaire multi-objets, terminal, carnet et IndexedDB à faire. |
-| P7 | Partiel | Six scènes dans le Lab et réutilisables dans Studio. Studio affiche le catalogue des ports, importe et valide les fichiers de salle et exporte le schéma structurel pour les éditeurs. Édition 3D, arborescence et undo/redo à faire. |
+| P6 | Partiel | Transport local d’un objet unique, réceptacle réversible et liaison aller-retour jouable dans Player. Les sorties ont un accès conditionnel et les arrivées sont validées. Une seule salle est rendue et les états logiques des deux salles sont conservés en mémoire pendant la visite. Inventaire multi-objets, terminal, carnet et IndexedDB à faire. |
+| P7 | Partiel | Huit scènes dans le Lab et réutilisables dans Studio. Studio affiche le catalogue des ports, importe et valide les fichiers de salle et exporte le schéma structurel pour les éditeurs. Édition 3D, arborescence et undo/redo à faire. |
 | P8 | Partiel | Workflows CI et Pages présents. Build statique sous `/AGI-R/` vérifié localement, avec accès par hash et rechargement direct. Série B01–B06, endurance et publication à faire. |
 | P9 | À faire | Donjon et campagne reportés après le moteur et le Lab. |
 
 ## Vérification
 
 - `npm ci --cache /tmp/agi-r-npm` a réinstallé les dépendances du lockfile.
-- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 24 tests.
-- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. Les dix tests Playwright passent et couvrent notamment l’aller-retour Blender, le scénario optique en profil économique et les parcours Studio/Lab. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
+- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 32 tests.
+- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. Les treize tests Playwright passent et couvrent notamment l’aller-retour Blender, le scénario optique en profil économique et les parcours Studio/Lab. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
 - Reproduction manuelle : dans le Lab, sélectionner « Interrupteur et porte », approcher la commande orange, appuyer sur E, vérifier la trace et traverser la porte. Dans « Manivelle et miroir », un appui sur E en position initiale produit environ 0,52 rad à la source et 1,05 rad au miroir. Dans « Module et socle », ramasser le module, marcher jusqu’au socle et appuyer sur E pour ouvrir la porte. Dans « Réflexion et détecteur », un appui sur E dirige le rayon vers le détecteur et le suivant l’en éloigne.
 
 ## Performances et limites
 
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
-Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Le build émet un avertissement de taille pour le chunk commun, environ 687 ko minifiés et 174 ko gzip.
+Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Le build émet un avertissement de taille pour le chunk commun, environ 689 ko minifiés et 176 ko gzip.
 
 Une salle chargée à la fois. Le moteur utilise des boîtes AABB et des déplacements courts par tick. Les rotations de mécanismes ne mettent pas à jour une forme de collision orientée. Le GLB local autonome remplace les représentations graphiques, avec une limite de 25 Mio et des textures jusqu’à 4096 pixels. Les matériaux procéduraux Blender nécessitent un bake. Une réimportation du visuel ne modifie pas les données de jeu.
 

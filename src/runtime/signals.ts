@@ -42,7 +42,7 @@ export class SignalGraph {
       if (existing) existing.push(link);
       else inputs.set(link.to, [link]);
     }
-    const order = signalOrder(entities.keys(), room.links);
+    const order = signalOrder(room.entities, room.links);
     if (!order) throw new Error('Cycle combinatoire interdit.');
     this.nodes = order.flatMap(id => {
       const mechanism = entities.get(id);

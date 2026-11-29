@@ -7,9 +7,9 @@ import { View } from '../rendering/view';
 const clock = new EngineClock();
 const movement = new Set(['w', 'z', 'a', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
-export function startSession(host: HTMLElement, input: unknown, model?: RoomModel) {
+export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void) {
   const loadingStarted = performance.now();
-  const world = new World(input);
+  const world = input instanceof World ? input : new World(input);
   const controller = new AbortController();
   const { signal } = controller;
   const view = new View(host, world, model);
@@ -31,7 +31,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
 
-  world.events.subscribe(({ entity, value }) => {
+  const unsubscribe = world.events.subscribe(({ entity, value }) => {
     trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
     trace.length = Math.min(trace.length, 12);
   });
@@ -79,13 +79,15 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const begin = performance.now();
       view.draw(world, yaw, binoculars ? zoom : 52, scale, clock.ticks, lamp);
       metrics.record(time, performance.now() - begin);
+      const target = world.nearestInteractable();
+      const cargo = world.carriedItem ? ' · Module transporté' : '';
+      const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
+      const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
+      if (status.textContent !== prompt) status.textContent = prompt;
       if (time >= nextUpdate) {
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
         hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;
-        const target = world.nearestInteractable();
-        const cargo = world.carriedItem ? ' · Module transporté' : '';
-        status.textContent = (target ? `E · ${target.label}` : '') + cargo;
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
@@ -106,7 +108,9 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     if (key === 'escape') binoculars = false;
     if (key === 'e' && !event.repeat) {
       const entity = world.nearestInteractable();
-      if (entity) world.interact(entity.id);
+      if (entity?.mechanism?.type === 'exit') {
+        if (world.canExit(entity)) onExit?.(entity.id);
+      } else if (entity) world.interact(entity.id);
     }
     if (key === 'f' && !event.repeat) lamp = !lamp;
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
@@ -159,6 +163,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       latest = undefined;
     },
     dispose() {
+      unsubscribe();
       controller.abort();
       suspend();
       view.dispose();

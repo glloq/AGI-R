@@ -1,3 +1,5 @@
+import { robotDimensions } from './robot';
+import { Sequence } from './sequence';
 import { SignalGraph, type Signal } from './signals';
 import { traceBeams } from './optics';
 import { intersectBox } from '../core/segment';
@@ -5,10 +7,8 @@ import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 
 type Position = [number, number, number];
-const ROBOT_RADIUS = 0.39;
-const SPEED = 2.6;
 
-export const REACH = 1.65;
+
 
 export class World {
   readonly room: Room;
@@ -19,6 +19,12 @@ export class World {
   private readonly graph: SignalGraph;
   private readonly plates: Entity[];
   private readonly counts = new Map<string, number>();
+  private readonly sequences: {
+    id: string;
+    sequence: Sequence;
+    sources: Map<string, string>;
+  }[] = [];
+  private readonly delays: { id: string; source?: string }[] = [];
   private readonly timers = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
@@ -33,14 +39,24 @@ export class World {
     this.graph = new SignalGraph(this.room);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'switch' || mechanism?.type === 'tick-delay') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'tick-delay') {
+        this.delays.push({ id, source: this.room.links.find(link => link.to === id)?.from });
+      }
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
+      if (mechanism?.type === 'sequence') this.outputs.set(id, false);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     this.refreshSignals();
+    for (const { id, mechanism } of this.room.entities) {
+      if (mechanism?.type !== 'sequence') continue;
+      const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
+      const sequence = new Sequence(mechanism.steps, port => this.signals.get(sources.get(port) ?? '') === true);
+      this.sequences.push({ id, sequence, sources });
+    }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
   }
 
@@ -86,14 +102,14 @@ export class World {
     return travel ? [x + travel[0], y + travel[1], z + travel[2]] : [x, y, z];
   }
 
-  private collides(x: number, z: number) {
+  private collides(x: number, z: number, floor = this.player[1]) {
     return this.room.entities.some(entity => {
       if (!entity.solid) return false;
       const [cx, cy, cz] = this.position(entity);
-      return cy - entity.size[1] / 2 < this.player[1] + 0.85 &&
-        cy + entity.size[1] / 2 > this.player[1] &&
-        Math.abs(x - cx) < ROBOT_RADIUS + entity.size[0] / 2 &&
-        Math.abs(z - cz) < ROBOT_RADIUS + entity.size[2] / 2;
+      return cy - entity.size[1] / 2 < floor + robotDimensions.height &&
+        cy + entity.size[1] / 2 > floor &&
+        Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
+        Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
     });
   }
 
@@ -107,8 +123,8 @@ export class World {
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
-      const nextX = this.player[0] + x / length * SPEED * seconds;
-      const nextZ = this.player[2] + z / length * SPEED * seconds;
+      const nextX = this.player[0] + x / length * robotDimensions.speed * seconds;
+      const nextZ = this.player[2] + z / length * robotDimensions.speed * seconds;
       this.heading = Math.atan2(-x, -z);
       if (!this.collides(nextX, this.player[2])) {
         this.moving ||= this.player[0] !== nextX;
@@ -125,6 +141,18 @@ export class World {
       if (this.time + 1e-9 < deadline) continue;
       if (this.commitOutput(id, false, this.carried)) this.timers.delete(id);
     }
+    const sampledSignals = this.signals;
+    for (const { id, sequence, sources } of this.sequences) {
+      sequence.sample(
+        port => sampledSignals.get(sources.get(port) ?? '') === true,
+        value => this.commitOutput(id, value, this.carried),
+      );
+    }
+    if (this.delays.length) {
+      const updates = this.delays.map(({ id, source }) =>
+        [id, source !== undefined && sampledSignals.get(source) === true] as const);
+      this.commitOutputs(updates, this.carried);
+    }
     this.events.flush();
   }
 
@@ -140,8 +168,8 @@ export class World {
 
   nearestInteractable(): Entity | undefined {
     let closest: Entity | undefined;
-    let distance = REACH;
-    const eye: Position = [this.player[0], this.player[1] + 0.8, this.player[2]];
+    let distance: number = robotDimensions.reach;
+    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
     for (const entity of this.room.entities) {
       if (!entity.mechanism || !ports[entity.mechanism.type].interactive || !this.visible(entity)) continue;
       if (entity.mechanism.type === 'item' && this.carried !== null) continue;
@@ -154,6 +182,14 @@ export class World {
       }
     }
     return closest;
+  }
+
+  canSpawn([x, y, z]: Position) {
+    return !this.collides(x, z, y);
+  }
+
+  canExit(entity: Entity) {
+    return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
   interact(entity: string): boolean {
@@ -196,17 +232,25 @@ export class World {
   }
 
   private commitOutput(id: string, value: Signal, carried: string | null) {
-    const prior = this.outputs.get(id);
-    if (prior === undefined) return false;
-    if (Object.is(prior, value)) return true;
+    return this.commitOutputs([[id, value]], carried);
+  }
+
+  private commitOutputs(updates: readonly (readonly [string, Signal])[], carried: string | null) {
+    const changed = new Map<string, Signal>();
+    for (const [id, value] of updates) {
+      const prior = this.outputs.get(id);
+      if (prior === undefined) return false;
+      if (!Object.is(prior, value)) changed.set(id, prior);
+    }
+    if (!changed.size) return true;
     const oldCarried = this.carried;
-    this.outputs.set(id, value);
+    for (const [id, value] of updates) this.outputs.set(id, value);
     this.carried = carried;
     const previousSignals = this.signals;
     const previousOptics = this.optics;
     this.refreshSignals();
     if (this.collides(this.player[0], this.player[2])) {
-      this.outputs.set(id, prior);
+      for (const [id, prior] of changed) this.outputs.set(id, prior);
       this.carried = oldCarried;
       this.signals = previousSignals;
       this.optics = previousOptics;

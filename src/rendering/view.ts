@@ -1,10 +1,11 @@
+import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { World } from '../runtime/world';
 
 const emissiveMechanisms = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter',
+  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay',
 ]);
 
 export class View {
@@ -16,7 +17,7 @@ export class View {
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly objects = new Map<string, T.Object3D>();
   private readonly tracks: T.Mesh[] = [];
-  private readonly lamp = new T.SpotLight(0xe0faff, 0, 8, Math.PI / 7, 0.6);
+  private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     color: '#ffbc71', depthTest: true,
   }));
@@ -65,19 +66,19 @@ export class View {
       this.scene.add(object);
     }
 
-    this.robot.add(this.box('#e6a66a', 0.65, 0.36, 0.68, 0, 0.34));
-    this.robot.add(this.box('#91dbed', 0.42, 0.24, 0.36, 0, 0.64, -0.13));
+    this.robot.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
+    this.robot.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
     for (const side of [-1, 1]) {
-      this.robot.add(this.box('#132a38', 0.12, 0.27, 0.8, side * 0.34, 0.16));
-      this.robot.add(this.box('#effaff', 0.11, 0.07, 0.025, side * 0.1, 0.65, -0.32));
+      this.robot.add(this.box('#132a38', 0.06, 0.15, 0.4, side * 0.17, 0.075));
+      this.robot.add(this.box('#effaff', 0.055, 0.035, 0.0125, side * 0.05, robotDimensions.eyeHeight, -0.16));
       for (let index = 0; index < 4; index++) {
-        const tread = this.box('#526b75', 0.13, 0.025, 0.08, side * 0.34, 0.302, index * 0.2 - 0.38);
+        const tread = this.box('#526b75', 0.065, 0.0125, 0.04, side * 0.17, 0.151, index * 0.1 - 0.19);
         this.tracks.push(tread);
         this.robot.add(tread);
       }
     }
-    this.lamp.position.set(0, 0.62, -0.36);
-    this.lamp.target.position.set(0, 0.12, -4);
+    this.lamp.position.set(0, 0.31, -0.18);
+    this.lamp.target.position.set(0, 0.06, -2);
     this.robot.add(this.lamp, this.lamp.target);
     this.beam.frustumCulled = false;
     this.scene.add(this.robot, this.beam);
@@ -146,14 +147,14 @@ export class View {
     }
     this.robot.position.set(...world.player);
     this.robot.rotation.y = world.heading;
-    this.lamp.intensity = lamp ? 24 : 0;
+    this.lamp.intensity = lamp ? 6 : 0;
     if (world.moving) this.tracks.forEach((tread, i) => {
-      tread.position.z = ((i % 4 * 0.2 + ticks * 0.06) % 0.8) - 0.4;
+      tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
     });
-    const target = this.robot.position.clone().add(new T.Vector3(0, 0.65, 0));
-    const offset = new T.Vector3(Math.sin(yaw) * 4, 2.7, Math.cos(yaw) * 4);
+    const target = this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
+    const offset = new T.Vector3(Math.sin(yaw) * 2, 1.35, Math.cos(yaw) * 2);
     const end = target.clone().add(offset);
-    const fraction = world.obstruction(target.toArray(), end.toArray(), 0.14);
+    const fraction = world.obstruction(target.toArray(), end.toArray(), 0.07);
     this.camera.position.copy(target).addScaledVector(offset, Math.max(0.02, fraction - 0.01));
     this.camera.lookAt(target);
     if (this.camera.fov !== zoom) {

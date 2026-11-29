@@ -44,7 +44,9 @@ npm ci
 npm run dev
 ```
 
-Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée et une combinaison plaque-compteur. Les touches ZQSD, WASD et les flèches déplacent le robot. Glisser sur la vue oriente la caméra. E commande le mécanisme à portée, B active les jumelles, la molette règle le zoom et F allume la lampe. Cliquer sur la vue pour lui rendre le focus après avoir utilisé un formulaire.
+Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Les touches ZQSD, WASD et les flèches déplacent le robot. Glisser sur la vue oriente la caméra. E commande le mécanisme à portée, B active les jumelles, la molette règle le zoom et F allume la lampe. Cliquer sur la vue pour lui rendre le focus après avoir utilisé un formulaire.
+
+Dans `#/play`, l’interrupteur ouvre l’accès à l’annexe. Le retour dans l’atelier conserve l’état de la porte pendant la session.
 
 `#/studio` valide le JSON v1 et permet de le jouer avec le même moteur. Exporter le GLB et le JSON séparément. Dans Blender, importer le GLB, garder chaque propriété personnalisée `agirId` sur sa racine et activer l’export des propriétés personnalisées lors du retour. Réimporter le modèle dans Studio. Les positions des racines, les collisions et les signaux du jeu suivent le JSON.
 

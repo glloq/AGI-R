@@ -1,0 +1,6 @@
+{
+  "entities": [
+    {"id":"annex-exit","label":"Vers l’annexe","position":[0,0.18,-1.6],"size":[0.65,0.08,0.22],"color":"#8adcb8","solid":false,"mechanism":{"type":"exit","locked":true}}
+  ],
+  "links": [{"from":"control","to":"annex-exit"}]
+}

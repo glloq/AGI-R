@@ -14,7 +14,7 @@ it('bloque le robot devant la porte et transmet le signal de l’interrupteur', 
   const world = new World(fixture);
   expect(world.interact('control')).toBe(false);
   for (let i = 0; i < 100; i++) world.step(0, -1, 1 / 30);
-  expect(world.player[2]).toBeGreaterThan(-1.3);
+  expect(world.player[2]).toBeGreaterThan(-0.65);
   for (let i = 0; i < 15; i++) world.step(0, 1, 1 / 30);
   for (let i = 0; i < 20; i++) world.step(1, 0, 1 / 30);
   const changes: string[] = [];
@@ -24,17 +24,17 @@ it('bloque le robot devant la porte et transmet le signal de l’interrupteur', 
   expect(world.active('indicator')).toBe(true);
   for (let i = 0; i < 20; i++) world.step(-1, 0, 1 / 30);
   for (let i = 0; i < 75; i++) world.step(0, -1, 1 / 30);
-  expect(world.player[2]).toBeLessThan(-3);
+  expect(world.player[2]).toBeLessThan(-1.5);
   expect(changes).toEqual(['control', 'gate', 'indicator']);
 });
 
 it('bloque une interaction à portée lorsqu’une cloison coupe la ligne de vue', () => {
   const world = new World({
     ...fixture,
-    spawn: [2.15, 0, 1.7],
+    spawn: [1.075, 0, 0.85],
     entities: [...fixture.entities, {
-      id: 'test-wall', label: 'Obstacle', position: [2.15, 1, 1.13],
-      size: [1.2, 2, 0.12], color: '#000000', solid: true,
+      id: 'test-wall', label: 'Obstacle', position: [1.075, 0.5, 0.565],
+      size: [0.6, 1, 0.06], color: '#000000', solid: true,
     }],
   });
   expect(world.nearestInteractable()).toBeUndefined();
@@ -121,26 +121,26 @@ it('réfléchit le rayon vers le détecteur et tient compte d’un obstacle', as
   expect(world.interact('crank')).toBe(true);
   expect(world.active('receiver')).toBe(true);
   expect(world.active('indicator')).toBe(true);
-  expect(world.beams[1]?.[1][0]).toBeCloseTo(2.33);
+  expect(world.beams[1]?.[1][0]).toBeCloseTo(1.165);
   const blocked = new World({ ...room, entities: [...room.entities, {
-    id: 'screen', label: 'Écran opaque', position: [1.2, 1, -1], size: [0.2, 1, 0.6], color: '#000000', solid: true,
+    id: 'screen', label: 'Écran opaque', position: [0.6, 0.5, -0.5], size: [0.1, 0.5, 0.3], color: '#000000', solid: true,
   }] });
   expect(blocked.interact('crank')).toBe(true);
   expect(blocked.active('receiver')).toBe(false);
-  expect(blocked.beams[1]?.[1][0]).toBeCloseTo(1.1);
+  expect(blocked.beams[1]?.[1][0]).toBeCloseTo(0.55);
 });
 
 it('annule le retrait du module si la porte se refermerait sur le robot', async () => {
   const { default: room } = await import('../src/content/socket-lab.json');
   const entities = room.entities.map(entity => entity.id === 'socket'
-    ? { ...entity, position: [1.1, 0.8, -1.5] }
+    ? { ...entity, position: [0.55, 0.4, -0.75] }
     : entity);
   const world = new World({ ...room, entities });
   expect(world.interact('module')).toBe(true);
   for (let i = 0; i < 60; i++) world.step(0, -1, 1 / 30);
   expect(world.interact('socket')).toBe(true);
   for (let i = 0; i < 7; i++) world.step(0, -1, 1 / 30);
-  expect(world.player[2]).toBeLessThan(-1.4);
+  expect(world.player[2]).toBeLessThan(-0.7);
   expect(world.nearestInteractable()?.id).toBe('socket');
   expect(world.interact('socket')).toBe(false);
   expect(world.carriedItem).toBeNull();
@@ -151,19 +151,19 @@ it('annule le retrait du module si la porte se refermerait sur le robot', async 
 it('compose deux commandes et expire le bouton au temps de simulation', async () => {
   const { default: room } = await import('../src/content/timed-lab.json');
   const world = new World(room);
-  world.player[0] = 0.85;
+  world.player[0] = 0.425;
   expect(world.interact('pulse')).toBe(true);
   expect(world.active('gate')).toBe(false);
-  world.player[0] = -0.85;
+  world.player[0] = -0.425;
   expect(world.interact('enable')).toBe(true);
   expect(world.active('gate')).toBe(true);
   for (let tick = 0; tick < 119; tick++) world.step(0, 0, 1 / 30);
   expect(world.active('gate')).toBe(true);
-  world.player[2] = -1.8;
+  world.player[2] = -0.9;
   world.player[0] = 0;
   world.step(0, 0, 1 / 30);
   expect(world.active('gate')).toBe(true);
-  world.player[2] = -3;
+  world.player[2] = -1.5;
   world.step(0, 0, 1 / 30);
   expect(world.active('gate')).toBe(false);
   expect(world.active('enable')).toBe(true);
@@ -215,7 +215,7 @@ it('compose les angles puis reconnaît une cible au passage par zéro', async ()
 it('arme un compteur puis commande la porte par la position du robot sur une plaque', async () => {
   const { default: room } = await import('../src/content/plate-lab.json');
   const world = new World(room);
-  world.player[0] = -0.85;
+  world.player[0] = -0.425;
   for (let press = 0; press < 2; press++) {
     expect(world.interact('enable')).toBe(true);
     expect(world.active('enable')).toBe(false);
@@ -224,14 +224,33 @@ it('arme un compteur puis commande la porte par la position du robot sur une pla
   expect(world.active('enable')).toBe(true);
   expect(world.active('gate')).toBe(false);
   world.player[0] = 0;
-  world.player[2] = 0.8;
+  world.player[2] = 0.4;
   world.step(0, 0, 1 / 30);
   expect(world.active('gate')).toBe(true);
-  world.player[2] = -3;
+  world.player[2] = -1.5;
   world.step(0, 0, 1 / 30);
   expect(world.active('gate')).toBe(false);
-  world.player[0] = -0.85;
-  world.player[2] = 3.4;
+  world.player[0] = -0.425;
+  world.player[2] = 1.7;
   expect(world.interact('enable')).toBe(true);
   expect(world.active('enable')).toBe(false);
+});
+
+it('laisse passer le robot sous un linteau à 40 cm et le bloque à 35 cm', () => {
+  function underLintel(clearance: number) {
+    const world = new World({
+      ...fixture,
+      spawn: [0, 0, 0.6],
+      entities: [{
+        id: 'lintel', label: 'Linteau', position: [0, clearance + 0.1, 0],
+        size: [2, 0.2, 0.1], color: '#000000', solid: true,
+      }],
+      links: [],
+    });
+    for (let tick = 0; tick < 30; tick++) world.step(0, -1, 1 / 30);
+    return world.player[2];
+  }
+
+  expect(underLintel(0.4)).toBeLessThan(0);
+  expect(underLintel(0.35)).toBeGreaterThan(0);
 });
