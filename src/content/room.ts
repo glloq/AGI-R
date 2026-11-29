@@ -11,6 +11,14 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('exit'), locked: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('door'), travel: position }),
+  z.strictObject({ type: z.literal('slider'), travel: position, radians: z.number().positive().max(100), blocksLight: z.boolean().default(false) }),
+  z.strictObject({
+    type: z.literal('terminal'), prompt: z.string().min(1).max(240),
+    answers: z.array(z.string().trim().min(1).max(80)).min(1).max(12),
+    hint: z.string().min(1).max(240).optional(),
+  }),
+  z.strictObject({ type: z.literal('boolean-select') }),
+  z.strictObject({ type: z.literal('angle-select') }),
   z.strictObject({ type: z.literal('lamp') }),
   z.strictObject({ type: z.literal('item') }),
   z.strictObject({ type: z.literal('socket'), item: id }),
@@ -25,7 +33,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
   z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension }),
+  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension, controlled: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('receiver') }),
   z.strictObject({ type: z.literal('threshold'), radians: z.number().min(-100).max(100) }),
   z.strictObject({
@@ -43,13 +51,17 @@ const booleanPair = { a: 'boolean', b: 'boolean' } as const;
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
   exit: { inputs: { in: 'boolean' }, interactive: true },
+  slider: { inputs: { in: 'angle' } },
+  terminal: { output: 'boolean', interactive: true },
+  'boolean-select': { inputs: { ...booleanPair, select: 'boolean' }, output: 'boolean' },
+  'angle-select': { inputs: { a: 'angle', b: 'angle', select: 'boolean' }, output: 'angle' },
   door: { inputs: { in: 'boolean' } },
   lamp: { inputs: { in: 'boolean' } },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
-  projector: {},
+  projector: { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
   threshold: { inputs: { in: 'angle' }, output: 'boolean' },
@@ -129,7 +141,15 @@ export const roomSchema = z.strictObject({
     }
     inputs.add(key);
   });
-  if (!signalOrder(room.entities, room.links)) {
+  const opticalControls = room.entities.filter(({ mechanism, solid }) =>
+    (mechanism?.type === 'mirror' && mechanism.axis === 'y') ||
+    (mechanism?.type === 'projector' && mechanism.controlled) ||
+    (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
+  );
+  const opticalDependencies = room.entities.flatMap(({ id, mechanism }) =>
+    mechanism?.type === 'receiver' ? opticalControls.map(control => ({ from: control.id, to: id })) : [],
+  );
+  if (!signalOrder(room.entities, [...room.links, ...opticalDependencies])) {
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
   const assigned = new Set<string>();

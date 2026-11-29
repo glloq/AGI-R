@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "terminal-lab",
+  "title": "Terminal et indice",
+  "spawn": [0.0,0.0,1.7],
+  "entities": [
+    {"id":"floor","label":"Sol","position":[0.0,-0.075,0.0],"size":[6.0,0.15,6.0],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true},
+    {"id":"wall-right","label":"Mur est","position":[3.0,1.2,0.0],"size":[0.125,2.4,6.0],"color":"#426370","solid":true},
+    {"id":"wall-back","label":"Mur sud","position":[0.0,0.25,3.0],"size":[6.0,0.5,0.125],"color":"#426370","solid":true},
+    {"id":"wall-front","label":"Mur nord","position":[0.0,1.2,-3.0],"size":[6.0,2.4,0.125],"color":"#426370","solid":true},
+    {"id":"partition-left","label":"Cloison","position":[-1.85,0.5,-0.9],"size":[2.3,1.0,0.16],"color":"#527984","solid":true},
+    {"id":"partition-right","label":"Cloison","position":[1.85,0.5,-0.9],"size":[2.3,1.0,0.16],"color":"#527984","solid":true},
+    {"id":"gate","label":"Porte de test","position":[0.0,0.5,-0.9],"size":[1.4,1.0,0.15],"color":"#dd8050","solid":true,"mechanism":{"type":"door","travel":[0.0,1.1,0.0]}},
+    {"id":"indicator","label":"Voyant","position":[0.0,1.125,-0.9],"size":[0.225,0.13,0.18],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}},
+    {"id":"terminal","label":"Terminal de test","position":[0,0.32,1.13],"size":[0.4,0.38,0.22],"color":"#eeae61","solid":false,"mechanism":{"type":"terminal","prompt":"Quel mot désigne un signal qui revient vers sa source ?","answers":["boucle","rétroaction"],"hint":"Le mot commence par « bou »."}}
+  ],
+  "links": [{"from":"terminal","to":"gate","input":"in"},{"from":"terminal","to":"indicator","input":"in"}]
+}

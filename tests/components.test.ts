@@ -1,0 +1,59 @@
+import { expect, it } from 'vitest';
+import slider from '../src/content/slider-lab.json';
+import terminal from '../src/content/terminal-lab.json';
+import optics from '../src/content/optics-lab.json';
+import { World } from '../src/runtime/world';
+
+it('valide les réponses locales et respecte la portée', () => {
+  const world = new World(terminal);
+  expect(world.submitAnswer('terminal', 'sans rapport')).toBe('incorrect');
+  expect(world.active('gate')).toBe(false);
+  expect(world.submitAnswer('terminal', ' RÉTROACTION ')).toBe('accepted');
+  expect(world.active('gate')).toBe(true);
+  world.player[2] = -2;
+  expect(world.submitAnswer('terminal', 'boucle')).toBe('unavailable');
+});
+
+it('déplace une coulisse proportionnellement, avec butée et retour commandé', () => {
+  const world = new World(slider);
+  const gate = world.room.entities.find(entity => entity.id === 'gate')!;
+  expect(world.interact('crank')).toBe(true);
+  expect(world.position(gate)[1]).toBeCloseTo(1.05);
+  expect(world.interact('crank')).toBe(true);
+  expect(world.position(gate)[1]).toBeCloseTo(1.6);
+  expect(world.interact('crank')).toBe(true);
+  expect(world.position(gate)[1]).toBeCloseTo(1.6);
+  world.player[0] = -0.65;
+  expect(world.interact('selector')).toBe(true);
+  expect(world.position(gate)[1]).toBeCloseTo(0.5);
+});
+
+it('refuse une rétroaction sans mémoire du détecteur vers son miroir', () => {
+  const selector = {
+    id: 'selector', label: 'Sélecteur', color: '#000000', solid: false,
+    size: [0.1, 0.1, 0.1], position: [0, 1, 0], mechanism: { type: 'angle-select' },
+  };
+  expect(() => new World({
+    ...optics, entities: [...optics.entities, selector],
+    links: [
+      { from: 'receiver', to: 'selector', input: 'select' },
+      { from: 'selector', to: 'mirror' },
+    ],
+  })).toThrow(/Cycle combinatoire/);
+});
+
+it('allume un projecteur et libère son faisceau avec un obstacle mobile', async () => {
+  const { default: room } = await import('../src/content/shutter-lab.json');
+  const world = new World(room);
+  expect(world.beams).toHaveLength(0);
+  world.player[0] = -0.55;
+  expect(world.interact('power')).toBe(true);
+  expect(world.beams).toHaveLength(1);
+  expect(world.active('receiver')).toBe(false);
+  world.player[0] = 0.55;
+  expect(world.interact('crank')).toBe(true);
+  expect(world.active('receiver')).toBe(true);
+  expect(() => new World({ ...room, links: [
+    { from: 'receiver', to: 'projector' }, room.links[1],
+  ] })).toThrow(/Cycle combinatoire/);
+});

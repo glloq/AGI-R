@@ -46,7 +46,7 @@ export class World {
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
-      if (mechanism?.type === 'sequence') this.outputs.set(id, false);
+      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence') this.outputs.set(id, false);
       if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
@@ -95,15 +95,22 @@ export class World {
 
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
-    // Boolean detector outputs cannot drive angular ports.
-    this.optics = traceBeams(this.room.entities, id => Number(direct.get(id) ?? 0));
+    // Validation excludes immediate feedback from detectors to optical controls.
+    this.optics = traceBeams(this.room.entities, id => direct.get(id), entity => this.position(entity, direct));
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
-  position(entity: Entity): Position {
+  position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
     const [x, y, z] = entity.position;
-    const travel = entity.mechanism?.type === 'door' && this.active(entity.id) ? entity.mechanism.travel : null;
-    return travel ? [x + travel[0], y + travel[1], z + travel[2]] : [x, y, z];
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'door' && values.get(entity.id) === true) {
+      return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
+    }
+    if (mechanism?.type === 'slider') {
+      const fraction = Math.max(0, Math.min(1, Number(values.get(entity.id) ?? 0) / mechanism.radians));
+      return [x + fraction * mechanism.travel[0], y + fraction * mechanism.travel[1], z + fraction * mechanism.travel[2]];
+    }
+    return [x, y, z];
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
@@ -209,6 +216,16 @@ export class World {
 
   canExit(entity: Entity) {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
+  }
+
+  submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
+    const entity = this.nearestInteractable();
+    if (entity?.id !== id || entity.mechanism?.type !== 'terminal') return 'unavailable';
+    const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
+    if (answer.length > 80 || !entity.mechanism.answers.some(value => normalize(value) === normalize(answer))) {
+      return 'incorrect';
+    }
+    return this.commitOutput(id, true, this.carried) ? 'accepted' : 'unavailable';
   }
 
   interact(entity: string): boolean {

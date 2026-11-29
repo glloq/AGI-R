@@ -7,6 +7,8 @@ type OperatorTable = {
 };
 
 const operators: OperatorTable = {
+  'boolean-select': (_, read) => read(read('select') === true ? 'b' : 'a') === true,
+  'angle-select': (_, read) => Number(read(read('select') === true ? 'b' : 'a') ?? 0),
   not: (_, read) => read('in') === false,
   threshold: ({ radians }, read) => {
     const angle = read('in');

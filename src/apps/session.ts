@@ -1,3 +1,4 @@
+import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { World } from '../runtime/world';
 import { Metrics } from '../rendering/metrics';
@@ -59,6 +60,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
   canvas.tabIndex = 0;
+  let terminal: HTMLDialogElement | undefined;
   function suspend() {
     pressed.clear();
     cancelAnimationFrame(frame);
@@ -110,6 +112,9 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const entity = world.nearestInteractable();
       if (entity?.mechanism?.type === 'exit') {
         if (world.canExit(entity)) onExit?.(entity.id);
+      } else if (entity?.mechanism?.type === 'terminal') {
+        pressed.clear();
+        terminal = openTerminal(host, canvas, world, entity);
       } else if (entity) world.interact(entity.id);
     }
     if (key === 'f' && !event.repeat) lamp = !lamp;
@@ -163,6 +168,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       latest = undefined;
     },
     dispose() {
+      terminal?.remove();
       unsubscribe();
       controller.abort();
       suspend();

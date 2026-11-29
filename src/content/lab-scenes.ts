@@ -1,3 +1,6 @@
+import shutter from './shutter-lab.json';
+import terminal from './terminal-lab.json';
+import slider from './slider-lab.json';
 import alignment from './alignment-lab.json';
 import memory from './memory-lab.json';
 import angle from './angle-lab.json';
@@ -18,4 +21,7 @@ export const labScenes = [
   { key: 'memory', label: memory.title, room: memory, guide: 'Donnez une impulsion de mémorisation et attendez qu’elle se termine. La porte reste ouverte jusqu’à l’impulsion de réinitialisation.' },
   { key: 'sequence', label: sequence.title, room: sequence, guide: 'Activez les commandes A, C puis B. La porte reste ouverte une fois la suite reconnue.' },
   { key: 'alignment', label: alignment.title, room: alignment, guide: 'Tournez chaque manivelle d’un cran. Leur somme doit atteindre 1,57 rad et allumer le voyant.' },
+  { key: 'terminal', label: terminal.title, room: terminal, guide: 'Approchez le terminal, puis ouvrez-le avec E. Utilisez l’indice et vérifiez que la réponse ouvre la porte.' },
+  { key: 'slider', label: slider.title, room: slider, guide: 'Tournez la manivelle deux fois pour lever la coulisse. Actionnez la commande de retour pour sélectionner l’angle zéro.' },
+  { key: 'shutter', label: shutter.title, room: shutter, guide: 'Allumez le projecteur, puis levez l’obturateur d’un cran. Le rayon doit atteindre le détecteur.' },
 ];

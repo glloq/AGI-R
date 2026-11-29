@@ -33,8 +33,11 @@
 | `angle-sum` | `a`, `b` | Somme des angles |
 | `threshold` | `in` | Actif si l’angle atteint `radians` |
 | `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
-| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace le rayon, le miroir le réfléchit et le détecteur produit un booléen |
+| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace le rayon. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
+| `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
+| `slider` | `in` angulaire | Translation linéaire de zéro à `travel`. `radians` définit la butée. Une coulisse solide avec `blocksLight: true` occulte le rayon |
+| `boolean-select`, `angle-select` | `a`, `b`, `select` booléen | Sélection de A si le signal est faux ou absent, B sinon |
 | `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
 
 Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une branche angulaire absente vaut zéro pour la somme. Le seuil et la fenêtre restent inactifs sans angle. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
@@ -46,6 +49,12 @@ Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier tro
 ## Rétroaction
 
 « Mémoire et réinitialisation » montre une mémoire booléenne qui se maintient par une porte OU après la fin de l’impulsion. Une seconde impulsion interrompt la rétroaction. Toutes les mémoires lisent les mêmes signaux avant de publier leurs sorties ensemble. Si une mise à jour du lot bloquerait le robot dans une porte, le moteur conserve les valeurs précédentes et réévalue la transition au tick suivant.
+
+## Terminal et optique pilotée
+
+Le terminal accepte plusieurs réponses. Il compare après retrait des espaces de bord, normalisation Unicode NFC et conversion en minuscules. Les accents significatifs restent distincts. Les réponses sont des données locales de la scène et ne constituent pas un contrôle d’accès.
+
+La géométrie et les signaux des obturateurs et projecteurs commandés participent aux dépendances optiques. Le validateur refuse une boucle immédiate entre détecteur et commande optique. Utiliser une mémoire `tick-delay` pour insérer un tick entre les deux.
 
 ## Étendre le moteur
 

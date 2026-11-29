@@ -5,16 +5,21 @@ type Point = Entity['position'];
 type Segment = [Point, Point];
 const EPSILON = 0.0001;
 
-export function traceBeams(entities: Entity[], angle: (id: string) => number) {
+export function traceBeams(
+  entities: Entity[],
+  signal: (id: string) => boolean | number | undefined,
+  position: (entity: Entity) => Point,
+) {
   const segments: Segment[] = [];
   const receivers = new Set<string>();
-  const surfaces = entities.filter(entity => (entity.solid && entity.mechanism?.type !== 'door') ||
+  const surfaces = entities.filter(entity => (entity.solid && entity.mechanism?.type !== 'door' &&
+    (entity.mechanism?.type !== 'slider' || entity.mechanism.blocksLight)) ||
     entity.mechanism?.type === 'receiver' ||
     (entity.mechanism?.type === 'mirror' && entity.mechanism.axis === 'y'));
 
   for (const source of entities) {
     const projector = source.mechanism;
-    if (projector?.type !== 'projector') continue;
+    if (projector?.type !== 'projector' || (projector.controlled && signal(source.id) !== true)) continue;
     let [dx, dz] = [Math.sin(projector.radians), -Math.cos(projector.radians)];
     let start = source.position;
     let remaining = projector.range;
@@ -26,11 +31,11 @@ export function traceBeams(entities: Entity[], angle: (id: string) => number) {
       let normal: [number, number] | undefined;
       for (const surface of surfaces) {
         if (surface === previous || surface === source) continue;
-        const center = surface.position;
+        const center = position(surface);
         let fraction: number | null;
         let mirrorNormal: [number, number] | undefined;
         if (surface.mechanism?.type === 'mirror' && surface.mechanism.axis === 'y') {
-          const theta = angle(surface.id);
+          const theta = Number(signal(surface.id) ?? 0);
           const nx = Math.sin(theta);
           const nz = Math.cos(theta);
           const dot = nx * dx + nz * dz;

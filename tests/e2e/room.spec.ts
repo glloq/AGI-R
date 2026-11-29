@@ -293,3 +293,41 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
 });
+
+test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
+  await page.goto('./#/lab?scene=terminal');
+  await expect(page.locator('[data-status]')).toContainText('Terminal de test');
+  await page.locator('canvas').focus();
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: 'Terminal de test' });
+  await dialog.getByText('Indice', { exact: true }).click();
+  await expect(dialog).toContainText('commence par');
+  const answer = dialog.getByLabel('Réponse');
+  await answer.fill('faux');
+  await dialog.getByRole('button', { name: 'Valider' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Réponse incorrecte.');
+  await answer.fill('  RÉTROACTION  ');
+  await answer.press('Enter');
+  await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+});
+
+test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
+  await page.goto('./#/lab?scene=shutter');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('a');
+  await expect(status).toContainText('Alimentation du projecteur');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('power · actif');
+  await expect(trace).not.toContainText('receiver · actif');
+  await page.keyboard.down('d');
+  await expect(status).toContainText('Manivelle de l’obturateur');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('receiver · actif');
+});

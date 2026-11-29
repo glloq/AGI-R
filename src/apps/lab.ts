@@ -50,7 +50,7 @@ export function mount(host: HTMLElement) {
     body.replaceChildren();
     const linked = new Set(selected.room.links.flatMap(({ from, to }) => [from, to]));
     cells = session.world.room.entities.flatMap(entity => {
-      if (!linked.has(entity.id)) return [];
+      if (!linked.has(entity.id) && entity.mechanism?.type !== 'receiver') return [];
       const row = body.insertRow();
       row.insertCell().textContent = entity.label;
       row.insertCell().textContent = entity.mechanism?.type ?? '—';
