@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "plate-lab",
+  "title": "Plaque et compteur",
+  "spawn": [0,0,3.4],
+  "entities": [
+    {"id":"floor","label":"Sol","position":[0,-0.15,0],"size":[12,0.3,12],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
+    {"id":"wall-right","label":"Mur est","position":[6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
+    {"id":"wall-back","label":"Mur sud","position":[0,0.5,6],"size":[12,1,0.25],"color":"#426370","solid":true},
+    {"id":"wall-front","label":"Mur nord","position":[0,1,-6],"size":[12,2,0.25],"color":"#426370","solid":true},
+    {"id":"partition-left","label":"Cloison","position":[-3.7,1,-1.8],"size":[4.6,2,0.32],"color":"#527984","solid":true},
+    {"id":"partition-right","label":"Cloison","position":[3.7,1,-1.8],"size":[4.6,2,0.32],"color":"#527984","solid":true},
+    {"id":"gate","label":"Porte de test","position":[0,1,-1.8],"size":[2.8,2,0.3],"color":"#dd8050","solid":true,"mechanism":{"type":"door","travel":[0,2.2,0]}},
+    {"id":"indicator","label":"Voyant","position":[0,2.25,-1.8],"size":[0.45,0.26,0.36],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}},
+    {"id":"enable","label":"Compteur · trois impulsions","position":[-0.85,0.8,2.6],"size":[0.37,0.28,0.37],"color":"#e4a356","solid":false,"mechanism":{"type":"counter","presses":3}},
+    {"id":"pulse","label":"Plaque de présence","position":[0,0.05,0.75],"size":[1.15,0.1,5],"color":"#dfa572","solid":false,"mechanism":{"type":"plate"}},
+    {"id":"interlock","label":"Porte logique ET","position":[0,2.45,-1.8],"size":[0.25,0.25,0.25],"color":"#75a6bb","solid":false,"mechanism":{"type":"and"}}
+  ],
+  "links": [{"from":"enable","to":"interlock","input":"a"},{"from":"pulse","to":"interlock","input":"b"},{"from":"interlock","to":"gate"},{"from":"interlock","to":"indicator"}]
+}

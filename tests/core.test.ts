@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { CommandBus, EventBus } from '../src/core/bus';
+import { EngineClock } from '../src/core/clock';
+
+describe('cadence', () => {
+  for (const hz of [60, 75, 120, 144]) {
+    for (const rate of [20, 30] as const) {
+      it(`${rate} FPS sur écran ${hz} Hz`, () => {
+        const clock = new EngineClock();
+        let frames = 0;
+        for (let frame = 0; frame < hz * 120; frame++) {
+          if (clock.advance(frame * 1000 / hz, rate, () => {})) frames++;
+        }
+        expect(frames).toBe(rate * 120);
+        expect(clock.ticks).toBeGreaterThanOrEqual(3599);
+        expect(clock.lostTicks).toBe(0);
+      });
+    }
+  }
+
+  it('borne le rattrapage et ignore le temps passé en pause', () => {
+    const clock = new EngineClock();
+    clock.advance(0, 20, () => {});
+    expect(clock.advance(1000, 20, () => {})).toBe(true);
+    expect(clock.ticks).toBe(3);
+    expect(clock.lostTicks).toBe(27);
+    expect(clock.advance(1000, 30, () => {})).toBe(false);
+    clock.pause();
+    expect(clock.advance(1001, 30, () => {})).toBe(false);
+    expect(clock.advance(5000, 20, () => {})).toBe(true);
+    expect(clock.ticks).toBe(6);
+  });
+});
+
+it('livre les événements dans l’ordre, borne les cascades et libère les abonnements', () => {
+  const bus = new EventBus<number>();
+  const values: number[] = [];
+  const unsubscribe = bus.subscribe(value => {
+    values.push(value);
+    if (value < 3) bus.emit(value + 1);
+  });
+  bus.emit(1);
+  bus.flush();
+  expect(values).toEqual([1, 2, 3]);
+  unsubscribe();
+  const stop = bus.subscribe(value => bus.emit(value));
+  bus.emit(5);
+  expect(() => bus.flush(2)).toThrow(/Limite/);
+  stop();
+  bus.flush();
+  expect(values).toEqual([1, 2, 3]);
+});
+
+it('route les commandes et laisse le domaine refuser une commande', () => {
+  const bus = new CommandBus<{ type: 'move'; distance: number }>();
+  bus.register('move', command => command.distance >= 0);
+  expect(bus.dispatch({ type: 'move', distance: -1 })).toBe(false);
+  expect(bus.dispatch({ type: 'move', distance: 2 })).toBe(true);
+  expect(() => bus.register('move', () => true)).toThrow();
+});

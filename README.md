@@ -35,6 +35,30 @@ Quatre entrées envisagées : Player, Studio, Lab (mécanismes isolés), Benchma
 - [Roadmap et critères d'acceptation](docs/08-roadmap.md)
 - [Mission d'implémentation Codex](docs/09-codex.md)
 
-## État
+## Démarrage
 
-Documentation initiale. Aucun moteur, benchmark ou déploiement n'est encore implémenté. Les décisions techniques proposées peuvent être affinées par ADR documentée ; le contrat 20 FPS normal / 30 FPS maximum est une contrainte ferme.
+Avec Node.js 24 LTS et npm :
+
+```sh
+npm ci
+npm run dev
+```
+
+Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée et une combinaison plaque-compteur. Les touches ZQSD, WASD et les flèches déplacent le robot. Glisser sur la vue oriente la caméra. E commande le mécanisme à portée, B active les jumelles, la molette règle le zoom et F allume la lampe. Cliquer sur la vue pour lui rendre le focus après avoir utilisé un formulaire.
+
+`#/studio` valide le JSON v1 et permet de le jouer avec le même moteur. Exporter le GLB et le JSON séparément. Dans Blender, importer le GLB, garder chaque propriété personnalisée `agirId` sur sa racine et activer l’export des propriétés personnalisées lors du retour. Réimporter le modèle dans Studio. Les positions des racines, les collisions et les signaux du jeu suivent le JSON.
+
+`#/benchmark` affiche et exporte des mesures du rendu en direct. Pour vérifier le build de production sous `/AGI-R/` :
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Consulter [l’état des lots et les limites](docs/STATUS.md).
+
+Pour composer ou ajouter un mécanisme, consulter le [guide Studio et signaux](docs/10-mecanismes.md).

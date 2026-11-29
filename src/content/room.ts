@@ -1,0 +1,139 @@
+import { z } from 'zod';
+
+const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+const coordinate = z.number().min(-100).max(100);
+const position = z.tuple([coordinate, coordinate, coordinate]);
+const dimension = z.number().positive().max(100);
+
+const mechanisms = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
+  z.strictObject({ type: z.literal('door'), travel: position }),
+  z.strictObject({ type: z.literal('lamp') }),
+  z.strictObject({ type: z.literal('item') }),
+  z.strictObject({ type: z.literal('socket'), item: id }),
+  z.strictObject({ type: z.literal('not') }),
+  z.strictObject({ type: z.literal('and') }),
+  z.strictObject({ type: z.literal('or') }),
+  z.strictObject({ type: z.literal('xor') }),
+  z.strictObject({ type: z.literal('angle-sum') }),
+  z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
+  z.strictObject({ type: z.literal('plate') }),
+  z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
+  z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
+  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension }),
+  z.strictObject({ type: z.literal('receiver') }),
+  z.strictObject({ type: z.literal('threshold'), radians: z.number().min(-100).max(100) }),
+  z.strictObject({
+    type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
+    stops: z.int().min(2).max(32),
+  }),
+  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
+]);
+
+export type Mechanism = z.infer<typeof mechanisms>;
+type MechanismType = Mechanism['type'];
+type SignalType = 'boolean' | 'angle';
+type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean };
+const booleanPair = { a: 'boolean', b: 'boolean' } as const;
+export const ports: Record<MechanismType, Ports> = {
+  switch: { output: 'boolean', interactive: true },
+  door: { inputs: { in: 'boolean' } },
+  lamp: { inputs: { in: 'boolean' } },
+  crank: { output: 'angle', interactive: true },
+  mirror: { inputs: { in: 'angle' } },
+  item: { interactive: true },
+  socket: { output: 'boolean', interactive: true },
+  projector: {},
+  receiver: { output: 'boolean' },
+  not: { inputs: { in: 'boolean' }, output: 'boolean' },
+  threshold: { inputs: { in: 'angle' }, output: 'boolean' },
+  and: { inputs: booleanPair, output: 'boolean' },
+  or: { inputs: booleanPair, output: 'boolean' },
+  xor: { inputs: booleanPair, output: 'boolean' },
+  'angle-sum': { inputs: { a: 'angle', b: 'angle' }, output: 'angle' },
+  'angle-window': { inputs: { in: 'angle' }, output: 'boolean' },
+  plate: { output: 'boolean' },
+  counter: { output: 'boolean', interactive: true },
+  'timed-button': { output: 'boolean', interactive: true },
+};
+
+export function signalOrder(ids: Iterable<string>, links: readonly { from: string; to: string }[]) {
+  const incoming = new Map<string, string[]>();
+  for (const { from, to } of links) {
+    const predecessors = incoming.get(to);
+    if (predecessors) predecessors.push(from);
+    else incoming.set(to, [from]);
+  }
+  const ordered: string[] = [];
+  const active = new Set<string>();
+  const visited = new Set<string>();
+  function visit(id: string): boolean {
+    if (active.has(id)) return false;
+    if (visited.has(id)) return true;
+    active.add(id);
+    if (incoming.get(id)?.some(predecessor => !visit(predecessor))) return false;
+    active.delete(id);
+    visited.add(id);
+    ordered.push(id);
+    return true;
+  }
+  for (const id of ids) if (!visit(id)) return null;
+  return ordered;
+}
+
+export const roomSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  id,
+  title: z.string().min(1).max(80),
+  spawn: position,
+  entities: z.array(z.strictObject({
+    id,
+    label: z.string().min(1).max(80),
+    position,
+    size: z.tuple([dimension, dimension, dimension]),
+    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    solid: z.boolean(),
+    mechanism: mechanisms.optional(),
+  })).max(150),
+  links: z.array(z.strictObject({
+    from: id, to: id, input: id.default('in'), factor: z.number().min(-16).max(16).optional(),
+  })).max(150),
+}).superRefine((room, context) => {
+  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  if (entities.size !== room.entities.length) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
+  }
+  const inputs = new Set<string>();
+  room.links.forEach(({ from, to, input: name, factor }, index) => {
+    const source = entities.get(from)?.mechanism?.type;
+    const target = entities.get(to)?.mechanism?.type;
+    const output = source && ports[source].output;
+    const targetPorts = target && ports[target].inputs;
+    const input = targetPorts && Object.hasOwn(targetPorts, name) ? targetPorts[name] : undefined;
+    const key = `${to}.${name}`;
+    if (!output || output !== input || (factor !== undefined && output !== 'angle') || inputs.has(key)) {
+      context.addIssue({ code: 'custom', path: ['links', index], message: 'Ports incompatibles ou entrée déjà connectée.' });
+    }
+    inputs.add(key);
+  });
+  if (!signalOrder(entities.keys(), room.links)) {
+    context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
+  }
+  const assigned = new Set<string>();
+  room.entities.forEach(({ mechanism, solid }, index) => {
+    if (mechanism?.type === 'plate' && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });
+    }
+    if (mechanism?.type === 'item' && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un objet transportable ne peut pas être solide.' });
+    }
+    if (mechanism?.type !== 'socket') return;
+    if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Objet de socket absent ou déjà assigné.' });
+    }
+    assigned.add(mechanism.item);
+  });
+});
+
+export type Room = z.infer<typeof roomSchema>;
+export type Entity = Room['entities'][number];

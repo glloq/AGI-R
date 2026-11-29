@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "reference",
+  "title": "Atelier de référence",
+  "spawn": [0, 0, 3.4],
+  "entities": [
+    {"id":"floor","label":"Sol","position":[0,-0.15,0],"size":[12,0.3,12],"color":"#263c48","solid":false},
+    {"id":"wall-left","label":"Mur ouest","position":[-6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
+    {"id":"wall-right","label":"Mur est","position":[6,1,0],"size":[0.25,2,12],"color":"#426370","solid":true},
+    {"id":"wall-back","label":"Mur sud","position":[0,0.5,6],"size":[12,1,0.25],"color":"#426370","solid":true},
+    {"id":"wall-front","label":"Mur nord","position":[0,1,-6],"size":[12,2,0.25],"color":"#426370","solid":true},
+    {"id":"partition-left","label":"Cloison","position":[-3.7,1,-1.8],"size":[4.6,2,0.32],"color":"#527984","solid":true},
+    {"id":"partition-right","label":"Cloison","position":[3.7,1,-1.8],"size":[4.6,2,0.32],"color":"#527984","solid":true},
+    {"id":"gate","label":"Porte de test","position":[0,1,-1.8],"size":[2.8,2,0.3],"color":"#dd8050","solid":true,"mechanism":{"type":"door","travel":[0,2.2,0]}},
+    {"id":"plinth","label":"Socle","position":[2.15,0.38,0.65],"size":[0.8,0.76,0.8],"color":"#2f5b64","solid":true},
+    {"id":"control","label":"Interrupteur","position":[2.15,0.85,0.65],"size":[0.45,0.18,0.45],"color":"#da9a50","solid":false,"mechanism":{"type":"switch","initial":false}},
+    {"id":"indicator","label":"Voyant","position":[0,2.25,-1.8],"size":[0.45,0.26,0.36],"color":"#56d9ac","solid":false,"mechanism":{"type":"lamp"}}
+  ],
+  "links": [{"from":"control","to":"gate"},{"from":"control","to":"indicator"}]
+}

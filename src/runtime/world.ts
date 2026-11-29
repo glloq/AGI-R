@@ -1,0 +1,220 @@
+import { SignalGraph, type Signal } from './signals';
+import { traceBeams } from './optics';
+import { intersectBox } from '../core/segment';
+import { CommandBus, EventBus } from '../core/bus';
+import { ports, roomSchema, type Entity, type Room } from '../content/room';
+
+type Position = [number, number, number];
+const ROBOT_RADIUS = 0.39;
+const SPEED = 2.6;
+
+export const REACH = 1.65;
+
+export class World {
+  readonly room: Room;
+  readonly player: Position;
+  readonly events = new EventBus<{ entity: string; value: Signal }>();
+  private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
+  private readonly outputs = new Map<string, Signal>();
+  private readonly graph: SignalGraph;
+  private readonly plates: Entity[];
+  private readonly counts = new Map<string, number>();
+  private readonly timers = new Map<string, number>();
+  private time = 0;
+  private signals = new Map<string, Signal>();
+  private optics!: ReturnType<typeof traceBeams>;
+  private carried: string | null = null;
+  heading = 0;
+  moving = false;
+
+  constructor(input: unknown) {
+    this.room = roomSchema.parse(input);
+    this.player = [...this.room.spawn];
+    this.graph = new SignalGraph(this.room);
+    this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
+    for (const { id, mechanism } of this.room.entities) {
+      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
+        this.outputs.set(id, false);
+      }
+      if (mechanism?.type === 'crank') this.outputs.set(id, 0);
+    }
+    for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
+    this.refreshSignals();
+    this.commands.register('interact', ({ entity }) => this.activate(entity));
+  }
+
+  active(id: string): boolean {
+    return this.signal(id) === true;
+  }
+
+  angle(id: string): number {
+    const value = this.signal(id);
+    return typeof value === 'number' ? value : 0;
+  }
+
+  get carriedItem() {
+    return this.carried;
+  }
+
+  visible(entity: Entity) {
+    return entity.mechanism?.type !== 'item' || (
+      this.carried !== entity.id && !this.room.entities.some(
+        socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),
+      )
+    );
+  }
+
+  private signal(id: string): Signal {
+    return this.signals.get(id) ?? false;
+  }
+
+  get beams() {
+    return this.optics.segments;
+  }
+
+  private refreshSignals() {
+    const direct = this.graph.evaluate(this.outputs, new Set());
+    // Boolean detector outputs cannot drive angular ports.
+    this.optics = traceBeams(this.room.entities, id => Number(direct.get(id) ?? 0));
+    this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
+  }
+
+  position(entity: Entity): Position {
+    const [x, y, z] = entity.position;
+    const travel = entity.mechanism?.type === 'door' && this.active(entity.id) ? entity.mechanism.travel : null;
+    return travel ? [x + travel[0], y + travel[1], z + travel[2]] : [x, y, z];
+  }
+
+  private collides(x: number, z: number) {
+    return this.room.entities.some(entity => {
+      if (!entity.solid) return false;
+      const [cx, cy, cz] = this.position(entity);
+      return cy - entity.size[1] / 2 < this.player[1] + 0.85 &&
+        cy + entity.size[1] / 2 > this.player[1] &&
+        Math.abs(x - cx) < ROBOT_RADIUS + entity.size[0] / 2 &&
+        Math.abs(z - cz) < ROBOT_RADIUS + entity.size[2] / 2;
+    });
+  }
+
+  private onPlate(entity: Entity) {
+    return Math.abs(this.player[0] - entity.position[0]) <= entity.size[0] / 2 &&
+      Math.abs(this.player[1] - entity.position[1]) <= entity.size[1] / 2 + 0.15 &&
+      Math.abs(this.player[2] - entity.position[2]) <= entity.size[2] / 2;
+  }
+
+  step(x: number, z: number, seconds: number) {
+    const length = Math.hypot(x, z);
+    this.moving = false;
+    if (length > 0) {
+      const nextX = this.player[0] + x / length * SPEED * seconds;
+      const nextZ = this.player[2] + z / length * SPEED * seconds;
+      this.heading = Math.atan2(-x, -z);
+      if (!this.collides(nextX, this.player[2])) {
+        this.moving ||= this.player[0] !== nextX;
+        this.player[0] = nextX;
+      }
+      if (!this.collides(this.player[0], nextZ)) {
+        this.moving ||= this.player[2] !== nextZ;
+        this.player[2] = nextZ;
+      }
+    }
+    for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate), this.carried);
+    this.time += seconds;
+    for (const [id, deadline] of this.timers) {
+      if (this.time + 1e-9 < deadline) continue;
+      if (this.commitOutput(id, false, this.carried)) this.timers.delete(id);
+    }
+    this.events.flush();
+  }
+
+  obstruction(start: Position, end: Position, margin = 0, ignored?: string) {
+    let fraction = 1;
+    for (const entity of this.room.entities) {
+      if (!entity.solid || entity.id === ignored) continue;
+      const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
+      if (contact !== null) fraction = Math.min(fraction, contact);
+    }
+    return fraction;
+  }
+
+  nearestInteractable(): Entity | undefined {
+    let closest: Entity | undefined;
+    let distance = REACH;
+    const eye: Position = [this.player[0], this.player[1] + 0.8, this.player[2]];
+    for (const entity of this.room.entities) {
+      if (!entity.mechanism || !ports[entity.mechanism.type].interactive || !this.visible(entity)) continue;
+      if (entity.mechanism.type === 'item' && this.carried !== null) continue;
+      if (entity.mechanism.type === 'socket' &&
+        (this.active(entity.id) ? this.carried !== null : this.carried !== entity.mechanism.item)) continue;
+      const candidate = Math.hypot(entity.position[0] - eye[0], entity.position[1] - eye[1], entity.position[2] - eye[2]);
+      if (candidate <= distance && this.obstruction(eye, entity.position, 0, entity.id) >= 1) {
+        distance = candidate;
+        closest = entity;
+      }
+    }
+    return closest;
+  }
+
+  interact(entity: string): boolean {
+    return this.commands.dispatch({ type: 'interact', entity });
+  }
+
+  private activate(id: string): boolean {
+    const target = this.nearestInteractable();
+    if (target?.id !== id) return false;
+    const mechanism = target.mechanism;
+    if (!mechanism) return false;
+    if (mechanism.type === 'item') {
+      this.carried = id;
+      this.events.emit({ entity: id, value: true });
+      return true;
+    }
+    const prior = this.outputs.get(id);
+    if (prior === undefined) return false;
+    if (mechanism.type === 'counter') {
+      const count = ((this.counts.get(id) ?? 0) + 1) % (mechanism.presses + 1);
+      if (!this.commitOutput(id, count === mechanism.presses, this.carried)) return false;
+      this.counts.set(id, count);
+      return true;
+    }
+    if (mechanism.type === 'timed-button') {
+      if (!this.commitOutput(id, true, this.carried)) return false;
+      this.timers.set(id, this.time + mechanism.seconds);
+      return true;
+    }
+    if (mechanism.type === 'switch' || mechanism.type === 'socket') {
+      const carried = mechanism.type === 'socket' ? (prior ? mechanism.item : null) : this.carried;
+      return this.commitOutput(id, !prior, carried);
+    }
+    if (mechanism.type === 'crank' && typeof prior === 'number') {
+      const step = Math.round(prior * mechanism.stops / (2 * Math.PI));
+      const angle = ((step + 1) % mechanism.stops) * 2 * Math.PI / mechanism.stops;
+      return this.commitOutput(id, angle, this.carried);
+    }
+    return false;
+  }
+
+  private commitOutput(id: string, value: Signal, carried: string | null) {
+    const prior = this.outputs.get(id);
+    if (prior === undefined) return false;
+    if (Object.is(prior, value)) return true;
+    const oldCarried = this.carried;
+    this.outputs.set(id, value);
+    this.carried = carried;
+    const previousSignals = this.signals;
+    const previousOptics = this.optics;
+    this.refreshSignals();
+    if (this.collides(this.player[0], this.player[2])) {
+      this.outputs.set(id, prior);
+      this.carried = oldCarried;
+      this.signals = previousSignals;
+      this.optics = previousOptics;
+      return false;
+    }
+    for (const [entity, value] of this.signals) {
+      if (!Object.is(value, previousSignals.get(entity))) this.events.emit({ entity, value });
+    }
+    return true;
+  }
+}

@@ -1,0 +1,194 @@
+import { expect, test } from '@playwright/test';
+
+test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
+  await page.goto('./#/lab');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeVisible();
+  await expect(page.locator('[data-hud]')).toContainText(/\d+ appels/);
+  await canvas.focus();
+  await page.keyboard.down('d');
+  await page.keyboard.down('w');
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur');
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(page.locator('[data-trace]')).toBeEmpty();
+  await page.getByRole('link', { name: 'Player' }).click();
+  await expect(canvas).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  await page.reload();
+  await expect(canvas).toBeVisible();
+});
+
+test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
+  await page.goto('./#/studio');
+  const data = page.getByLabel('Salle JSON v1');
+  await data.fill('{"schemaVersion":2}');
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page.locator('[data-result]')).toContainText('schemaVersion');
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('link', { name: 'Benchmark' }).click();
+  await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter JSON' }).click();
+  const measurement = await download;
+  expect(measurement.suggestedFilename()).toBe('agi-r-mesures.json');
+  await measurement.saveAs(testInfo.outputPath('agi-r-mesures.json'));
+  const csv = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter CSV' }).click();
+  expect((await csv).suggestedFilename()).toBe('agi-r-mesures.csv');
+});
+
+test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      value(this: HTMLCanvasElement, type: string, ...args: unknown[]) {
+        return type === 'webgl2' ? null : Reflect.apply(original, this, [type, ...args]);
+      },
+    });
+  });
+  await page.goto('./#/play');
+  await expect(page.getByRole('alert')).toContainText('WebGL 2 est requis');
+});
+
+test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
+  await page.goto('./#/studio');
+  const room = page.getByLabel('Salle JSON v1');
+  const before = await room.inputValue();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter GLB' }).click();
+  const source = testInfo.outputPath('reference.glb');
+  await (await pending).saveAs(source);
+  const blender = process.env.AGI_R_BLENDER;
+  let model = source;
+  if (blender) {
+    const { execFileSync } = await import('node:child_process');
+    model = testInfo.outputPath('blender.glb');
+    execFileSync(blender, [
+      '--background', '--python-exit-code', '1',
+      '--python', 'tools/blender/roundtrip.py', '--', source, model,
+    ], { timeout: 20_000 });
+  }
+  await page.getByLabel('Importer un GLB').setInputFiles(model);
+  await expect(page.locator('[data-model]')).toContainText('11 racines identifiées');
+  await expect(room).toHaveValue(before);
+  await expect(page.locator('canvas')).toHaveCount(1);
+  await page.locator('canvas').focus();
+  await page.keyboard.down('d');
+  await page.keyboard.down('w');
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur');
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  const reexport = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter GLB' }).click();
+  expect((await reexport).suggestedFilename()).toBe('reference.glb');
+});
+
+test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('angle');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle');
+  await page.locator('canvas').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
+  await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
+});
+
+test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('socket');
+  await expect(page.locator('[data-status]')).toContainText('Module transportable');
+  await page.locator('canvas').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-status]')).toContainText('Module transporté');
+  await page.keyboard.down('d');
+  await page.keyboard.down('w');
+  await expect(page.locator('[data-status]')).toContainText('Socle du module');
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await expect(page.locator('[data-status]')).not.toContainText('Module transporté');
+});
+
+test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('optics');
+  await page.locator('[data-profile]').selectOption('eco');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle');
+  await page.locator('canvas').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
+  await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('receiver · inactif');
+});
+
+test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
+  await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
+  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"timed-button"/);
+  await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
+  await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page.locator('[data-result]')).toContainText('Salle validée');
+  const canvas = page.locator('canvas');
+  await canvas.focus();
+  await page.keyboard.down('a');
+  await expect(page.locator('[data-status]')).toContainText('armement');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('enable · actif');
+  await page.keyboard.down('d');
+  await expect(page.locator('[data-status]')).toContainText('Bouton temporisé');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await expect(page.locator('[data-trace]')).toContainText('gate · inactif', { timeout: 8000 });
+});
+
+test('arme le compteur et traverse la porte commandée par la plaque', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('plate');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Compteur');
+  await page.locator('canvas').focus();
+  for (let press = 0; press < 3; press++) await page.keyboard.press('e');
+  await expect(trace).toContainText('enable · actif');
+  await page.keyboard.down('w');
+  await expect(trace).toContainText('gate · actif');
+  await expect(trace).toContainText('gate · inactif', { timeout: 8000 });
+  await page.keyboard.up('w');
+});
+
+test('importe une salle JSON validée et exporte le schéma pour l’éditeur', async ({ page }) => {
+  await page.goto('./#/studio');
+  const editor = page.getByLabel('Salle JSON v1');
+  const initial = await editor.inputValue();
+  const file = page.getByLabel('Importer une salle JSON');
+  await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
+  await expect(page.locator('[data-result]')).toContainText('schemaVersion');
+  await expect(editor).toHaveValue(initial);
+  const next = JSON.parse(initial);
+  next.title = 'Exemple local';
+  const json = JSON.stringify(next);
+  await file.setInputFiles({ name: 'room.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await expect(editor).toHaveValue(json);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le schéma JSON' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('agi-r-room-v1.schema.json');
+  const stream = await download.createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  expect(JSON.parse(Buffer.concat(chunks).toString()).properties.links).toBeDefined();
+});

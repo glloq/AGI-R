@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.5 system-ui, sans-serif;
+  background: #101820;
+  color: #eef5f8;
+  --line: #32434c;
+  --muted: #b8c7d1;
+  --accent: #91dbce;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 12px; padding: 14px max(20px, calc((100vw - 1340px) / 2));
+  background: #141f29; border-bottom: 1px solid var(--line);
+}
+header > a { color: var(--accent); font-size: 1.25rem; font-weight: 800; letter-spacing: .14em; }
+a { text-decoration: none; color: inherit; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav a { padding: 6px 10px; color: var(--muted); border-radius: 5px; }
+nav a[aria-current] { background: #273942; color: var(--accent); }
+main { max-width: 1380px; margin: auto; padding: 20px; }
+.toolbar { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.mode { color: var(--accent); font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; margin: 0; }
+h1 { margin: 2px 0 0; font-size: clamp(1.6rem, 4vw, 2.5rem); line-height: 1.16; }
+h2 { font-size: 1.1rem; }
+.stage { position: relative; height: clamp(320px, 63vh, 740px); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #16252c; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+output { position: absolute; color: #f3fafc; background: #101820eb; padding: 6px 10px; border-radius: 4px; pointer-events: none; }
+[data-hud] { top: 14px; right: 14px; font-variant-numeric: tabular-nums; }
+[data-status] { bottom: 16px; left: 16px; }
+output:empty { display: none; }
+.controls { color: var(--muted); }
+kbd { border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; color: #f0f7f8; }
+.panel { background: #141f29; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+button, select, textarea { color: inherit; background: #253743; border: 1px solid #49616d; border-radius: 5px; padding: 7px 9px; font: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .6; }
+textarea { display: block; width: 100%; margin: 8px 0; font-family: monospace; }
+pre, [data-result] { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -1,0 +1,41 @@
+# Assembler des mécanismes dans Studio
+
+1. Ouvrir Studio et choisir un exemple ou importer un fichier JSON local. Le bouton de remplacement charge le JSON de l’exemple dans l’éditeur. L’import vérifie le fichier avant de remplacer le texte.
+2. Modifier les entités et leurs liaisons. Chaque identifiant est unique dans la salle. Le catalogue Studio affiche les ports acceptés.
+3. Cliquer sur « Jouer ici » pour valider et essayer les modifications. Les changements de signaux apparaissent dans la trace.
+4. Exporter le JSON pour conserver la salle. Le schéma exportable aide un éditeur externe à compléter les propriétés. Studio vérifie en plus les références, les types des liaisons et les cycles. Un GLB peut fournir la géométrie avec les mêmes identifiants `agirId`.
+
+## Liaisons
+
+`from` désigne l’entité source et `to` l’entité cible. Le champ `input` sélectionne le port d’entrée. Il vaut `in` par défaut, ce qui préserve les anciennes salles v1. Un port reçoit au plus une liaison et une sortie peut alimenter plusieurs ports. Les entrées et sorties doivent avoir le même type. Les angles s’expriment en radians et peuvent être multipliés par `factor`. Les cycles sont refusés.
+
+```json
+[
+  {"from":"enable","to":"interlock","input":"a"},
+  {"from":"pulse","to":"interlock","input":"b"},
+  {"from":"interlock","to":"gate"}
+]
+```
+
+## Composants combinables
+
+| Type | Entrées | Sortie ou effet |
+|---|---|---|
+| `switch` | | Booléen alterné avec E |
+| `timed-button` | | Booléen actif pendant `seconds` de simulation. Une nouvelle pression relance le délai |
+| `counter` | | Actif après `presses` interactions. L’interaction suivante remet le compteur à zéro |
+| `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
+| `socket` | | Actif si l’objet `item` désigné est posé |
+| `crank` | | Angle avec `stops` crans sur un tour |
+| `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
+| `angle-sum` | `a`, `b` | Somme des angles |
+| `threshold` | `in` | Actif si l’angle atteint `radians` |
+| `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
+| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace le rayon, le miroir le réfléchit et le détecteur produit un booléen |
+| `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
+
+Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une branche angulaire absente vaut zéro pour la somme. Le seuil et la fenêtre restent inactifs sans angle. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
+
+## Étendre le moteur
+
+Déclarer la structure et les ports d’un nouveau type dans `src/content/room.ts`. Ajouter les opérateurs purs au registre dans `src/runtime/signals.ts`. Les sources qui dépendent des interactions ou de la simulation sont mises à jour dans `src/runtime/world.ts`, qui applique aussi les vérifications de collision. Le rendu dans `src/rendering/view.ts` est requis lorsqu’un type a une représentation dédiée. Ajouter une scène JSON à `src/content/lab-scenes.ts` pour la rendre accessible dans le Lab et Studio, puis couvrir le comportement dans les tests.
