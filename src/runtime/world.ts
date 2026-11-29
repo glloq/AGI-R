@@ -102,12 +102,12 @@ export class World {
     return travel ? [x + travel[0], y + travel[1], z + travel[2]] : [x, y, z];
   }
 
-  private collides(x: number, z: number) {
+  private collides(x: number, z: number, floor = this.player[1]) {
     return this.room.entities.some(entity => {
       if (!entity.solid) return false;
       const [cx, cy, cz] = this.position(entity);
-      return cy - entity.size[1] / 2 < this.player[1] + robotDimensions.height &&
-        cy + entity.size[1] / 2 > this.player[1] &&
+      return cy - entity.size[1] / 2 < floor + robotDimensions.height &&
+        cy + entity.size[1] / 2 > floor &&
         Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
         Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
     });
@@ -182,6 +182,14 @@ export class World {
       }
     }
     return closest;
+  }
+
+  canSpawn([x, y, z]: Position) {
+    return !this.collides(x, z, y);
+  }
+
+  canExit(entity: Entity) {
+    return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
   interact(entity: string): boolean {

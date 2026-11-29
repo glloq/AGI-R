@@ -9,6 +9,7 @@ export const sequencePorts = ['a', 'b', 'c'] as const;
 
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
+  z.strictObject({ type: z.literal('exit'), locked: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('door'), travel: position }),
   z.strictObject({ type: z.literal('lamp') }),
   z.strictObject({ type: z.literal('item') }),
@@ -41,6 +42,7 @@ type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalTyp
 const booleanPair = { a: 'boolean', b: 'boolean' } as const;
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
+  exit: { inputs: { in: 'boolean' }, interactive: true },
   door: { inputs: { in: 'boolean' } },
   lamp: { inputs: { in: 'boolean' } },
   crank: { output: 'angle', interactive: true },

@@ -34,6 +34,7 @@
 | `threshold` | `in` | Actif si l’angle atteint `radians` |
 | `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
 | `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace le rayon, le miroir le réfléchit et le détecteur produit un booléen |
+| `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
 | `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
 
 Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une branche angulaire absente vaut zéro pour la somme. Le seuil et la fenêtre restent inactifs sans angle. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.

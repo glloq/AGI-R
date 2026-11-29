@@ -230,3 +230,31 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · inactif');
 });
+
+test('visite l’annexe du Player et retraverse la porte déjà ouverte', async ({ page }) => {
+  await page.goto('./#/play');
+  const canvas = page.locator('canvas');
+  const status = page.locator('[data-status]');
+  await canvas.focus();
+  await page.keyboard.down('d');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Interrupteur');
+  await page.keyboard.up('d');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await page.keyboard.down('a');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('a');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Vers l’annexe');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
+  await expect(canvas).toHaveCount(1);
+  await expect(status).toContainText('Retour vers l’atelier');
+  await page.keyboard.press('e');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Vers l’annexe');
+  await page.keyboard.up('w');
+});
