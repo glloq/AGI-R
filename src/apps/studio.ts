@@ -1,3 +1,4 @@
+import './studio.css';
 import { z } from 'zod';
 import room from '../content/reference.json';
 import { labScenes } from '../content/lab-scenes';
@@ -10,7 +11,12 @@ import { startSession } from './session';
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Éditeur de salle', 'Studio', `
     ${editorMarkup}
-    <section class="panel">
+    <div class="studio-toolbar" data-studio-toolbar>
+      <button type="button" data-play>Jouer ici</button>
+      <button type="button" data-save>Exporter JSON</button>
+    </div>
+    <details class="panel studio-advanced" data-studio-advanced>
+      <summary>Fichiers, JSON et catalogue</summary>
       <div class="actions">
         <label for="studio-example">Exemple</label>
         <select id="studio-example"></select>
@@ -19,21 +25,32 @@ export function mount(host: HTMLElement) {
       <details><summary>Catalogue des mécanismes et ports</summary><ul data-catalog></ul></details>
       <label for="room-data">Salle JSON v1</label>
       <textarea id="room-data" rows="11" spellcheck="false"></textarea>
-      <div class="actions"><button type="button" data-play>Jouer ici</button>
-      <button type="button" data-save>Exporter JSON</button>
-      <button type="button" data-schema>Exporter le schéma JSON</button></div>
+      <button type="button" data-schema>Exporter le schéma JSON</button>
       <label for="room-file">Importer une salle JSON</label>
       <input id="room-file" type="file" accept=".json,application/json">
-      <p data-result role="status"></p>
+
       <label for="model-file">Importer un GLB</label>
       <input id="model-file" type="file" accept=".glb">
       <button type="button" data-glb>Exporter GLB</button>
       <p data-model role="status"></p>
-      <pre data-trace aria-label="Trace de propagation"></pre>
+    </details>
+    <section class="panel studio-trace" data-studio-trace>
+      <h2>Trace du jeu</h2><pre data-trace aria-label="Trace de propagation"></pre>
     </section>`);
+  const workspace = host.querySelector<HTMLElement>('.workspace')!;
+  workspace.classList.add('studio-workspace');
+  const toolbar = workspace.querySelector('.toolbar')!;
+  toolbar.append(workspace.querySelector('[data-studio-toolbar]')!);
+  const result = document.createElement('p');
+  result.dataset.result = '';
+  result.setAttribute('role', 'status');
+  toolbar.append(result);
+  const center = document.createElement('div');
+  center.className = 'studio-center';
+  stage.before(center);
+  center.append(stage, workspace.querySelector('[data-plan-panel]')!, workspace.querySelector('[data-studio-trace]')!);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const input = host.querySelector('textarea')!;
-  const result = host.querySelector('[data-result]')!;
   input.value = JSON.stringify(room, null, 2);
   const { replace } = mountEditor(host, input);
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;

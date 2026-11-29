@@ -34,3 +34,6 @@ Lancer `npm run dev`, puis ouvrir **Player** ou **Lab** pour déplacer le robot 
 ## Vue embarquée et photographie
 
 **A** sélectionne la caméra embarquée. L’orientation à la souris et les commandes de tête pilotent la vue et la direction de projection. **E** copie la prochaine image du rendu déjà cadencé dans une photo de 768 px maximum sur son plus grand côté. **P** affiche la dernière photo sur la première surface solide visée. Le rectangle est limité aux dimensions de la face touchée. Le lecteur photo peut déverrouiller une porte lorsque l’image projetée contient l’indice configuré. Le centre de la vue et les obstacles déterminent l’indice à la capture. La photo reste disponible entre les salles pendant la visite du Player.
+
+
+La capture lit les pixels du framebuffer juste après le rendu de la vue embarquée et affiche une vignette de contrôle. Le projecteur remplace sa texture lorsque la taille de la photo change. En marche arrière, Q et D braquent progressivement le châssis pendant que le robot recule.

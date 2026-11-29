@@ -31,3 +31,8 @@ Le moteur développe les pièces, les décalages des sous-ensembles et leurs lia
 Pour le prefab de poids, sélectionner le bloc ou la plaque dans le plan pour saisir sa masse ou son seuil, puis appliquer les paramètres.
 
 Pour le banc optique, sélectionner le filtre ou le détecteur dans le plan pour régler son spectre. Le détecteur peut aussi accepter toutes les couleurs.
+
+
+## Atelier de construction
+
+La colonne gauche rassemble les outils de création et les prefabs. Au centre, le plan reste à côté de la vue jouable dans le même espace de travail. L’inspecteur à droite permet de régler position, dimensions, couleur et finition, ainsi que les paramètres disponibles pour le type d’objet. Les connexions se créent et se suppriment depuis la section Signaux. La suppression d’un élément référencé demande de déconnecter ses liens au préalable. Les fichiers, le JSON et le catalogue restent accessibles dans le panneau repliable en bas.

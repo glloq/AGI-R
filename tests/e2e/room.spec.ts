@@ -25,6 +25,7 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const data = page.getByLabel('Salle JSON v1');
   await data.fill('{"schemaVersion":2}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
@@ -57,6 +58,7 @@ test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
 
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const room = page.getByLabel('Salle JSON v1');
   const before = await room.inputValue();
   const pending = page.waitForEvent('download');
@@ -133,6 +135,7 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
 
 test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
   await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
   await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"timed-button"/);
@@ -172,6 +175,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
 
 test('importe une salle JSON validée et exporte le schéma pour l’éditeur', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const editor = page.getByLabel('Salle JSON v1');
   const initial = await editor.inputValue();
   const file = page.getByLabel('Importer une salle JSON');
@@ -439,6 +443,7 @@ test('ouvre la page autonome d’articulation depuis la navigation', async ({ pa
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   const editor = page.getByLabel('Salle JSON v1');
   await expect(editor).toHaveValue(/"ceiling"/);
@@ -469,6 +474,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
 
 test('insère une porte avec console imbriquée et teste son câblage sans édition JSON', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
@@ -506,6 +512,7 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
 
 test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('weighted-gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
@@ -537,6 +544,7 @@ test('insère et retire un filtre coloré, même en profil économique', async (
 
 test('règle le spectre d’un détecteur du banc optique depuis Studio', async ({ page }) => {
   await page.goto('./#/studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('filter');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
@@ -564,14 +572,16 @@ test('incline le miroir et éclaire le détecteur en hauteur en profil économiq
 
 test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface', async ({ page }) => {
   await page.addInitScript(() => {
-    const draw = CanvasRenderingContext2D.prototype.drawImage;
-    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
-      value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
-        Reflect.apply(draw, this, args);
-        if (args[0] instanceof HTMLCanvasElement && args[0].dataset.viewMode === 'robot') {
-          const pixels = this.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
-          document.documentElement.dataset.photoPixels = String(pixels.some((value, index) => index % 4 !== 3 && value > 0));
+    const draw = CanvasRenderingContext2D.prototype.putImageData;
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'putImageData', {
+      value: function (this: CanvasRenderingContext2D, image: ImageData, ...args: unknown[]) {
+        Reflect.apply(draw, this, [image, ...args]);
+        const pixels = image.data;
+        const distinct = new Set<number>();
+        for (let i = 0; i < pixels.length; i += 256) {
+          distinct.add(pixels[i]! * 65536 + pixels[i + 1]! * 256 + pixels[i + 2]!);
         }
+        document.documentElement.dataset.photoPixels = String(distinct.size > 8);
       },
     });
   });
@@ -593,6 +603,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
   await expect(page.locator('html')).toHaveAttribute('data-photo-pixels', 'true');
+  await expect(page.getByRole('img', { name: 'Dernière photo du robot' })).toBeVisible();
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
   await page.keyboard.press('a');
@@ -673,4 +684,25 @@ test('superpose la photo et la trame du lecteur puis saisit le chiffre au termin
   await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
   await page.keyboard.press('Escape');
   await expect(trace).toContainText('cipher-1-door · actif');
+});
+
+test('édite le matériau, duplique et supprime un élément depuis l’atelier Studio', async ({ page }) => {
+  await page.goto('./#/studio');
+  await expect(page.locator('.studio-center canvas[data-plan]')).toBeVisible();
+  await expect(page.locator('.studio-center canvas[data-robot-model]')).toBeVisible();
+  await expect(page.locator('[data-studio-advanced]')).not.toHaveAttribute('open');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('west');
+  await expect(page.getByLabel('Finition')).toHaveValue('industrial-wall');
+  await page.getByRole('button', { name: 'Ajouter un élément' }).click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('block-1');
+  await page.getByLabel('Largeur de l’objet').fill('0.4');
+  await page.getByLabel('Finition').selectOption('industrial-wall');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await page.getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  await expect(page.getByLabel('Entité', { exact: true })).toHaveValue('block-1-copy-1');
+  await expect(page.getByLabel('Largeur de l’objet')).toHaveValue('0.4');
+  await expect(page.getByLabel('Finition')).toHaveValue('industrial-wall');
+  await page.getByRole('button', { name: 'Supprimer', exact: true }).click();
+  await expect(page.getByLabel('Entité', { exact: true }).locator('option[value="block-1-copy-1"]')).toHaveCount(0);
 });

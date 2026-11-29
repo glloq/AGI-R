@@ -4,27 +4,14 @@ import { ports, roomSchema, type Room } from '../content/room';
 import { mountPlan } from './studio-plan';
 
 export const editorMarkup = `
-    <section class="panel studio-plan">
-      <h2>Construction de salle</h2>
+    <aside class="panel studio-shelf">
+      <h2>Construction</h2>
       <form data-builder>
         <label>Nom <input name="title" value="Nouvel atelier" maxlength="80" required></label>
         <label>Largeur (m) <input name="width" type="number" min="2" max="6" step="0.1" value="4" required></label>
         <label>Profondeur (m) <input name="depth" type="number" min="2" max="6" step="0.1" value="4" required></label>
         <label>Hauteur (m) <input name="height" type="number" min="2" max="3" step="0.1" value="2.4" required></label>
         <button type="submit">Créer la salle fermée</button>
-      </form>
-      <canvas data-plan width="640" height="320" aria-label="Plan du dessus de la salle"></canvas>
-      <form data-inspector>
-        <label for="plan-entity">Entité</label><select id="plan-entity" name="entity"></select>
-        <label>X (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
-        <label>Y (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
-        <label>Z (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
-        <label data-weight-label hidden><span></span>
-          <input data-weight type="number" min="0.001" max="1000" step="any" disabled required>
-        </label>
-        <label for="plan-spectrum" data-spectrum-label hidden>Spectre lumineux</label>
-        <select id="plan-spectrum" data-spectrum hidden disabled></select>
-        <button type="submit">Appliquer les paramètres</button>
       </form>
       <div class="actions">
         <label for="plan-piece">Élément</label><select id="plan-piece" data-piece>
@@ -44,13 +31,44 @@ export const editorMarkup = `
         <label>Origine Z (m) <input name="z" type="number" step="any" min="-100" max="100" value="-0.5" required></label>
         <button type="submit">Insérer le prefab câblé ou décoratif</button>
       </form>
+    </aside>
+    <section class="panel studio-map" data-plan-panel>
+      <h2>Plan de la salle</h2>
+      <canvas data-plan width="640" height="320" aria-label="Plan du dessus de la salle"></canvas>
+    </section>
+    <aside class="panel studio-properties">
+      <h2>Inspecteur</h2>
+      <form data-inspector>
+        <label for="plan-entity">Entité</label><select id="plan-entity" name="entity"></select>
+        <label>X (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <label>Y (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <label>Z (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <label data-weight-label hidden><span></span>
+          <input data-weight type="number" min="0.001" max="1000" step="any" disabled required>
+        </label>
+        <label for="plan-spectrum" data-spectrum-label hidden>Spectre lumineux</label>
+        <select id="plan-spectrum" data-spectrum hidden disabled></select>
+        <div class="studio-dimensions">
+          <label>Largeur de l’objet <input data-size type="number" min="0.001" max="100" step="any" required></label>
+          <label>Hauteur de l’objet <input data-size type="number" min="0.001" max="100" step="any" required></label>
+          <label>Profondeur de l’objet <input data-size type="number" min="0.001" max="100" step="any" required></label>
+        </div>
+        <label>Finition <select data-finish><option value="">Unie</option><option value="industrial-wall">Panneaux industriels</option></select></label>
+        <label>Couleur <input data-color type="color"></label>
+        <button type="submit">Appliquer les paramètres</button>
+        <div class="actions"><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
+      </form>
+      <h2>Signaux</h2>
       <form data-connect>
         <label for="plan-from">Source</label><select id="plan-from" name="from"></select>
         <label for="plan-to">Destination</label><select id="plan-to" name="to"></select>
         <button type="submit">Relier les signaux</button>
       </form>
+      <label for="studio-link">Connexion existante</label>
+      <select id="studio-link" data-existing-links></select>
+      <button type="button" data-unlink>Déconnecter</button>
       <p data-edit-result role="status"></p>
-    </section>
+    </aside>
 `;
 
 export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
@@ -60,6 +78,8 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
   const destinations = connect.elements.namedItem('to') as HTMLSelectElement;
   const undo = host.querySelector<HTMLButtonElement>('[data-undo]')!;
   const redo = host.querySelector<HTMLButtonElement>('[data-redo]')!;
+  const existing = host.querySelector<HTMLSelectElement>('[data-existing-links]')!;
+  const unlink = host.querySelector<HTMLButtonElement>('[data-unlink]')!;
   const past: string[] = [];
   const future: string[] = [];
 
@@ -85,7 +105,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     editResult.textContent = 'Salle modifiée. Cliquez sur « Jouer ici » pour l’essayer.';
   }
 
-  const refreshPlan = mountPlan(host, read, write);
+  const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; });
   function refreshEditor() {
     refreshPlan();
     const next = read();
@@ -101,6 +121,11 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
         }
       }
     }
+    existing.replaceChildren();
+    for (const [index, link] of (next?.links ?? []).entries()) {
+      existing.add(new Option(`${link.from} → ${link.to} / ${link.input}`, String(index)));
+    }
+    unlink.disabled = !existing.options.length;
     undo.disabled = !past.length;
     redo.disabled = !future.length;
   }
@@ -110,6 +135,12 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     if (parsed.success) write(parsed.data);
     else editResult.textContent = parsed.error.issues.map(issue => issue.message).join(' ');
   }
+
+  unlink.onclick = () => {
+    const next = read();
+    const index = existing.selectedIndex;
+    if (next && index >= 0) write({ ...next, links: next.links.filter((_, i) => i !== index) });
+  };
 
   undo.onclick = () => {
     const previous = past.pop();

@@ -80,3 +80,17 @@ dialog details { margin-top: 0.8rem; }
   pointer-events: none;
 }
 canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
+
+.robot-thumbnail {
+  position: absolute;
+  top: 52px;
+  right: 14px;
+  width: min(18%, 144px);
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  background: #101820;
+  border: 1px solid #7894a1;
+  box-shadow: 0 3px 18px #0008;
+  border-radius: 4px;
+  pointer-events: none;
+}

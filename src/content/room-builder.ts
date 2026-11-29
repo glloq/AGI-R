@@ -11,7 +11,7 @@ const thickness = 0.15;
 export function createClosedRoom(id: string, title: string, input: z.input<typeof dimensions>): Room {
   const { width, depth, height } = dimensions.parse(input);
   const slab = (id: string, label: string, position: Entity['position'], size: Entity['size'], color: string): Entity =>
-    ({ id, label, position, size, color, solid: true });
+    ({ id, label, position, size, color, solid: true, finish: id === 'floor' || id === 'ceiling' ? undefined : 'industrial-wall' });
   const vertical: Entity['size'] = [thickness, height, depth];
   const cross: Entity['size'] = [width + 2 * thickness, height, thickness];
   const horizontal: Entity['size'] = [width + 2 * thickness, thickness, depth + 2 * thickness];

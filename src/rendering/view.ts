@@ -1,3 +1,4 @@
+import { makeWallFinish } from './wall-finish';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel, RobotVisual } from './robot-visual';
@@ -25,6 +26,7 @@ export class View {
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly objects = new Map<string, T.Object3D>();
   private readonly projection: PhotoProjection;
+  private wallFinish?: T.Texture;
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
   private disposed = false;
@@ -69,7 +71,8 @@ export class View {
 
     for (const entity of world.room.entities) {
       const source = model?.nodes.get(entity.id);
-      const object = source ? clone(source) : this.box(entity.color, ...entity.size);
+      const texture = !source && entity.finish ? (this.wallFinish ??= makeWallFinish()) : undefined;
+      const object = source ? clone(source) : this.box(entity.color, ...entity.size, 0, 0, 0, texture);
       object.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
         node.castShadow = entity.solid;
@@ -114,11 +117,12 @@ export class View {
     });
   }
 
-  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0) {
-    let material = this.materials.get(color);
+  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0, texture?: T.Texture) {
+    const key = texture ? `wall:${color}` : color;
+    let material = this.materials.get(key);
     if (!material) {
-      material = new T.MeshStandardMaterial({ color, roughness: 0.86 });
-      this.materials.set(color, material);
+      material = new T.MeshStandardMaterial({ color, roughness: 0.86, map: texture ?? null });
+      this.materials.set(key, material);
     }
     const mesh = new T.Mesh(this.cube, material);
     mesh.position.set(x, y, z);
@@ -159,7 +163,7 @@ export class View {
       if (object instanceof T.Mesh && mechanism && emissiveMechanisms.has(mechanism.type)) {
         object.material = world.active(entity.id)
           ? this.statusMaterial(entity.color)
-          : this.materials.get(entity.color) ?? object.material;
+          : this.materials.get(entity.finish ? `wall:${entity.color}` : entity.color) ?? object.material;
       }
     }
     if (this.lastBeams !== world.beams) {
@@ -230,6 +234,7 @@ export class View {
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
+    this.wallFinish?.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     for (const material of this.materials.values()) material.dispose();

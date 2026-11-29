@@ -153,6 +153,7 @@ export const roomSchema = z.strictObject({
     size: z.tuple([dimension, dimension, dimension]),
     color: z.string().regex(/^#[0-9a-f]{6}$/i),
     solid: z.boolean(),
+    finish: z.literal('industrial-wall').optional(),
     mechanism: mechanisms.optional(),
   })).max(150),
   links: z.array(z.strictObject({

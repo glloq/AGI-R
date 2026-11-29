@@ -33,6 +33,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let pitch = 0;
   let projecting = false;
   let capturePending = false;
+  let captureFailed = false;
+  const thumbnail = document.createElement('img');
+  thumbnail.alt = 'Dernière photo du robot';
+  thumbnail.className = 'robot-thumbnail';
+  thumbnail.hidden = !photo.revision;
+  if (photo.revision) thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
+  host.append(thumbnail);
   let viewZoom = 52;
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   let unavailable = false;
@@ -109,7 +116,11 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         capturePending = false;
         if (firstPerson) {
           const marker = photoTarget()?.mechanism;
-          photo.capture(canvas, marker?.type === 'photo-clue' ? marker.code : undefined);
+          captureFailed = !photo.capture(view.renderer.getContext(), marker?.type === 'photo-clue' ? marker.code : undefined);
+          if (!captureFailed) {
+            thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
+            thumbnail.hidden = false;
+          }
         }
       }
       canvas.dataset.robotHeading = world.heading.toFixed(3);
@@ -124,7 +135,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
       const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
       const message = firstPerson
-        ? `Vue du robot · E · Photographier${photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
+        ? `Vue du robot · E · Photographier${captureFailed ? ' · Capture indisponible, réessayez' : photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
         : prompt + (projecting ? ' · Projecteur actif' : '');
       if (status.textContent !== message) status.textContent = message;
       if (time >= nextUpdate) {
@@ -233,6 +244,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       latest = undefined;
     },
     dispose() {
+      thumbnail.remove();
       terminal?.remove();
       unsubscribe();
       controller.abort();

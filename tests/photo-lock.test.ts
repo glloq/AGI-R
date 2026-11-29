@@ -63,6 +63,6 @@ it('recule dans le référentiel du robot sans changer son cap', () => {
   expect(world.player[0]).toBeLessThan(x);
   expect(world.player[2]).toBeCloseTo(z);
   world.reverse(1, 1 / 30);
-  expect(world.heading).toBe(heading);
+  expect(world.heading).toBeCloseTo(heading + 1.8 / 30);
   expect(world.player[2]).toBeGreaterThan(z);
 });

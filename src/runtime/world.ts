@@ -181,10 +181,11 @@ export class World {
       this.obstruction(eye, entity.position, 0, entity.id) >= 1;
   }
 
-  reverse(lateral: number, seconds: number) {
-    const sine = Math.sin(this.heading);
-    const cosine = Math.cos(this.heading);
-    this.step(sine + lateral * cosine, cosine - lateral * sine, seconds, false);
+  reverse(steering: number, seconds: number) {
+    const turn = Math.max(-1, Math.min(1, steering)) * 1.8 * seconds;
+    const direction = this.heading + turn / 2;
+    this.heading += turn;
+    this.step(Math.sin(direction), Math.cos(direction), seconds, false);
   }
 
   step(x: number, z: number, seconds: number, turn = true) {

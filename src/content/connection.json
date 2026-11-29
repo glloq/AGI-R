@@ -5,10 +5,10 @@
   "spawn": [0,0,1.1],
   "entities": [
     {"id":"floor","label":"Sol","position":[0,-0.075,0],"size":[4,0.15,4],"color":"#273a40","solid":false},
-    {"id":"west","label":"Mur ouest","position":[-2,1.2,0],"size":[0.12,2.4,4],"color":"#466577","solid":true},
-    {"id":"east","label":"Mur est","position":[2,1.2,0],"size":[0.12,2.4,4],"color":"#466577","solid":true},
-    {"id":"north","label":"Mur nord","position":[0,1.2,-2],"size":[4,2.4,0.12],"color":"#466577","solid":true},
-    {"id":"south","label":"Coupe sud","position":[0,0.25,2],"size":[4,0.5,0.12],"color":"#466577","solid":true},
+    {"id":"west","label":"Mur ouest","position":[-2,1.2,0],"size":[0.12,2.4,4],"color":"#466577","solid":true,"finish":"industrial-wall"},
+    {"id":"east","label":"Mur est","position":[2,1.2,0],"size":[0.12,2.4,4],"color":"#466577","solid":true,"finish":"industrial-wall"},
+    {"id":"north","label":"Mur nord","position":[0,1.2,-2],"size":[4,2.4,0.12],"color":"#466577","solid":true,"finish":"industrial-wall"},
+    {"id":"south","label":"Coupe sud","position":[0,0.25,2],"size":[4,0.5,0.12],"color":"#466577","solid":true,"finish":"industrial-wall"},
     {"id":"return","label":"Retour vers l’atelier","position":[0,0.18,0.65],"size":[0.65,0.08,0.22],"color":"#8adcb8","solid":false,"mechanism":{"type":"exit"}}
   ],
   "links": []
