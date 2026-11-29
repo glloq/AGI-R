@@ -1,0 +1,32 @@
+# Contrat performance — anciens PC
+
+## Obligatoire
+- Profil normal : 20 FPS cible (50 ms/image). Profil fluidité facultatif : 30 FPS max (33,333 ms/image). Aucun 60 FPS même sur GPU puissant. Le plafond concerne le rendu 3D visible (incluant les previews), pas la lecture d'entrées ni la simulation.
+- Une boucle requestAnimationFrame ordonnance le rendu selon horloge monotone, sans soumettre plusieurs frames pour rattraper un retard. Conserver l'échéance fractionnaire pour 30 FPS à 60 Hz et autres taux d'écran ; ne pas réinitialiser la cadence à chaque callback ni confondre période avec durée GPU. Compter les rendus réels, pas les callbacks. Tests sur horloge simulée 60/75/120/144 Hz et retard d'onglet ; tolérance de mesure aux frontières de fenêtre, pas de dépassement soutenu. Rendu initial exceptionnel, transitions et changement de profil ne doivent pas créer de boucle concurrente.
+- Pause onglet caché, mode idle à la demande lorsque pertinent sans casser animations/temporisations utiles. Limiter fréquences coûteuses (ombres, reflets, écrans), travail décoratif désactivable.
+- Référence initiale proposée : Full HD 1920×1080, DPR = 1 maximum, résolution native jusqu'au plafond 1080p. Profil économique 50–75 % interne, interface native ; résolution dynamique optionnelle, jamais imposée au test normal.
+- WebGL 2 obligatoire pour prototype : détecter capacités, limites textures, erreurs contexte et rendu logiciel ; écran explicite d'incompatibilité. Pas de promesse WebGL1.
+- Les indices fonctionnels restent lisibles et résolubles dans tous les profils. Ne pas réduire les textures critiques, désactiver les ombres requises ni remplacer une géométrie utile au zoom. Proposer fallback ciblé (projection locale/masque haute précision, LOD verrouillé) et qualifier par test.
+
+## Budgets initiaux (non mesurés)
+| Ressource salle visible | Eco | Normal | Qualité |
+|---|---:|---:|---:|
+| FPS cible | 20 | 20 | 30 max |
+| Triangles principaux | 30k | 75k | 200k |
+| Draw calls principaux | 50 | 100 | 200 |
+| Lumières dynamiques | 1 | 3 | 6 |
+| Lumières avec ombres | 1 | 1 | 2 |
+| Shadow map | 512² | 1024² | 2048² |
+| Textures courantes | 512² | 1024² | 2048² |
+| Corps dynamiques | 5 | 15 | 30 |
+| Particules | 50 | 200 | 1000 |
+
+Cible normal : 150 appels totaux max indicatifs (inclure passes supplémentaires), textures résidentes estimées <128 MiB, total CPU/GPU estimé à surveiller ; téléchargement initial Player <10 Mo compressés ; cible RAM machine 4–8 Go. Mesurer et ajuster budgets via ADR, jamais le contrat FPS sans accord utilisateur. Le nombre de passes est plus important que le seul nombre de triangles.
+
+## Rendu
+Baked lightmaps/AO pour décors, matériaux simples non éclairés si approprié, instancing et fusion par matériau des éléments statiques sans indice critique ni interaction séparée. Frustum culling, LOD taille écran tenant compte du FOV jumelles. Limiter transparence, overdraw, matériaux, taille render targets. KTX2/Meshopt en option après mesure ; pas de compression destructrice des indices. DPR plafonné, aucun post-traitement obligatoire, pas de GI temps réel, point lights avec ombres à éviter (six faces). Shadow map sur invalidation des casters/lumières ; shadow camera locale, proxies validés. Reflets planaires à la demande, profondeur de récursion 0. Écrans CanvasTexture actualisés seulement lors d'un changement. Précharger shaders et assets avant contrôle joueur si possible.
+
+## Mesure
+B01 géométrie/materials/instances ; B02 lights/shadows ; B03 robot/collisions ; B04 optique/reflets/shaders ; B05 transitions et leak ; B06 salle mixte et boucle complète. Seed, caméra et trajectoire déterministes, versions, profil, résolution, navigateur, GPU/pilote, OS, CPU/RAM, date/commit. 10 s échauffement puis 120 s mesure, 3 runs. Distinguer intervalle entre présentations, CPU frame work, GPU timing si extension disponible (sinon N/A), mémoire estimée et compteurs renderer.info incluant toutes passes. Export JSON et CSV, pas de données personnelles envoyées automatiquement.
+
+Gate matériel normal proposé : sur Intel HD 520/8 Go (HD 4400/4600/4 Go profil économique), 1080p natif pour normal, moyenne >=19 FPS et <=20 FPS + tolérance 0,5, p95 intervalle <=~55 ms (tenir compte vsync/quantification), p95 travail CPU et GPU séparément <45 ms si mesurable, pas de pauses >250 ms hors transition explicite ; maximum 30 FPS soutenu. Tester 50 allers-retours et vérifier absence de croissance monotone ressources après échauffement, état restauré. HD 4000 exploratoire, UHD 620 complémentaire. Un CI headless avec rendu logiciel peut tester la fonctionnalité mais ne qualifie pas ces FPS. Tout résultat matériel non mesuré = NON QUALIFIÉ.

@@ -1,0 +1,25 @@
+# Instructions permanentes pour les agents (Codex)
+
+Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance.
+
+## Règles impératives
+- Rendu normal 20 FPS, plafond 30 FPS pour tous les profils, y compris Studio/Lab en prévisualisation jouable. Ne pas confondre simulation et rendu ; pas de rendu supplémentaire à chaque requestAnimationFrame.
+- Priorité aux anciens PC, WebGL 2, TypeScript strict, Three.js direct, Vite, pas de framework 3D additionnel. Aucune dépendance lourde sans justification et benchmark.
+- Moteur avant campagne ; aucune logique spécifique à une salle dans le runtime. Player, Studio et Lab partagent le même runtime et les mêmes registres.
+- Données JSON versionnées, identifiants stables, schemas et validation aux frontières, migrations explicites, pas de eval ni code arbitraire dans les contenus.
+- Pas de monolithe : séparer modules, interfaces, ownership des ressources, logique et rendu. Ne pas créer de packages vides ou de pseudo-fonctions pour simuler de l'avancement ; commencer par un noyau réellement utilisable.
+- Ne jamais retirer un indice nécessaire via LOD, mode économique, réglage d'ombres, mipmaps ou compression. Prévoir représentation fonctionnelle de secours et test de lisibilité.
+- Ne jamais déclarer un lot terminé si un test échoue, une fonction est simulée ou un résultat de performance n'a pas été mesuré. Distinguer implémenté/testé/qualifié matériel.
+- Respecter les modifications existantes ; éviter les refontes hors sujet, conserver les interfaces compatibles ou fournir migration.
+
+## Méthode
+1. Inspecter le dépôt et l'état des lots ; choisir le premier lot non validé.
+2. Implémenter une tranche verticale utilisable, avec tests unitaires et intégration.
+3. Lancer typecheck, lint, tests, build, tests navigateur quand disponibles ; noter commandes et résultats exacts.
+4. Ajouter une scène reproductible pour chaque nouvelle capacité graphique ou mécanisme.
+5. Mettre à jour docs/STATUS.md (à créer au premier lot) : date, commit, lots, tests, limites, mesures réelles, prochaines tâches. Documenter les décisions structurantes dans docs/adr/.
+6. Garder chaque PR cohérente, petites dépendances, tests non régressifs. Ne pas modifier des paramètres de dépôt, publier de secrets ou déployer un backend sans instruction.
+7. En cas de blocage, documenter précisément et continuer les tâches indépendantes. Pas de contournement des critères.
+
+## Commandes cibles
+Installer avec npm ci (lockfile commité), npm run dev, npm run typecheck, npm run lint, npm test, npm run test:e2e, npm run build, npm run preview. Adapter au code existant si nécessaire et documenter. Aucune de ces commandes n'est supposée exister avant le lot P0.
