@@ -1,0 +1,147 @@
+import { Box3, Group, InstancedMesh, Mesh, Object3D, type Vector3Tuple } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { robotDimensions } from '../runtime/robot';
+import rig from '../../public/models/robot/r01-v4-1.rig.json';
+import { validateGlb } from './glb';
+
+const path = rig.trackPath.map(([z, y]) => ({ z: z!, y: y! }));
+const edges = path.map((a, i) => {
+  const b = path[(i + 1) % path.length]!;
+  return Math.hypot(b.z - a.z, b.y - a.y);
+});
+const length = edges.reduce((sum, edge) => sum + edge, 0);
+
+let template: Promise<Group> | undefined;
+
+export function loadRobotModel() {
+  template ??= fetch(`${import.meta.env.BASE_URL}models/robot/${rig.asset}`)
+    .then(response => {
+      if (!response.ok) throw new Error(`Modèle R-01 indisponible (${response.status}).`);
+      return response.arrayBuffer();
+    })
+    .then(async bytes => {
+      validateGlb(bytes);
+      return (await new GLTFLoader().parseAsync(bytes, '')).scene;
+    })
+    .catch(error => {
+      template = undefined;
+      throw error;
+    });
+  return template;
+}
+
+export class RobotVisual {
+  readonly group = new Group();
+  readonly size: Vector3Tuple;
+  private readonly tracks: InstancedMesh[];
+  private readonly treadPose = new Object3D();
+  private readonly phases = [0, 0];
+  private previous: { position: Vector3Tuple; heading: number } | undefined;
+
+  constructor(template: Group) {
+    const model = template.clone(true);
+    const nodes = new Map<string, Object3D>();
+    model.traverse(node => {
+      const id: unknown = node.userData.agirId;
+      if (typeof id !== 'string') return;
+      if (nodes.has(id)) throw new Error(`Identifiant R-01 dupliqué : ${id}`);
+      nodes.set(id, node);
+      if (node.userData.visibleInPreview === false) node.visible = false;
+    });
+    const find = (index: number) => {
+      const node = nodes.get(`r01-${index}`);
+      if (!node) throw new Error(`Nœud R-01 manquant : r01-${index}`);
+      return node;
+    };
+    const reset = (index: number) => {
+      const node = find(index);
+      const reference = rig.nodes[index]!;
+      node.position.fromArray(reference.position);
+      node.rotation.set(...reference.rotationEulerRadians as Vector3Tuple);
+      return node;
+    };
+    for (const index of [106, 107, 131, 134, 138, 148]) reset(index);
+    find(134).visible = false;
+    find(148).visible = false;
+    const head = find(106);
+    const { neckMinY, neckMaxY } = rig.limits;
+    head.position.y = neckMinY + (neckMaxY - neckMinY) * rig.defaultSettings.neck / 100;
+    for (let index = 0; index < 3; index++) {
+      const stage = reset(103 + index);
+      stage.position.y = 0.13 + (head.position.y - 0.13) * ((index + 1) / 3) - 0.027;
+      stage.scale.y = Math.max(0.35, (head.position.y - 0.13) / 3 / 0.076 + 0.2);
+    }
+
+    model.updateMatrixWorld(true);
+    const bounds = new Box3();
+    const meshBounds = new Box3();
+    model.traverseVisible(node => {
+      if (!(node instanceof Mesh)) return;
+      node.geometry.computeBoundingBox();
+      if (node.geometry.boundingBox) bounds.union(meshBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld));
+    });
+    const height = bounds.max.y - bounds.min.y;
+    if (!Number.isFinite(height) || height <= 0) throw new Error('Dimensions R-01 invalides.');
+    const scale = robotDimensions.height / height;
+    this.size = [(bounds.max.x - bounds.min.x) * scale, robotDimensions.height, (bounds.max.z - bounds.min.z) * scale];
+    model.scale.multiplyScalar(scale);
+    model.position.y -= bounds.min.y * scale;
+    this.group.rotation.y = rig.visualYawOffsetRadians;
+    this.group.add(model);
+
+    this.tracks = [39, 78].map(first => {
+      const mesh = find(first);
+      if (!(mesh instanceof Mesh) || !mesh.parent) throw new Error('Patin R-01 invalide.');
+      const parent = mesh.parent;
+      const treads = Array.from({ length: rig.treadsPerSide }, (_, i) => find(first + i));
+      if (!treads.every(tread => tread instanceof Mesh && tread.parent === parent &&
+          tread.geometry === mesh.geometry && tread.material === mesh.material)) {
+        throw new Error('Patins R-01 incompatibles avec l’instanciation.');
+      }
+      const instances = new InstancedMesh(mesh.geometry, mesh.material, treads.length);
+      instances.frustumCulled = false;
+      parent.add(instances);
+      for (const tread of treads) tread.visible = false;
+      return instances;
+    });
+    this.updateTracks();
+  }
+
+  update(position: Vector3Tuple, heading: number) {
+    const last = this.previous;
+    this.previous = { position: [...position], heading };
+    if (!last) return;
+    const dx = position[0] - last.position[0];
+    const dz = position[2] - last.position[2];
+    const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
+    const forward = -Math.sin(heading) * dx - Math.cos(heading) * dz;
+    if (forward === 0 && turn === 0) return;
+    this.phases[0] = ((this.phases[0] ?? 0) + forward - turn * 0.14) % length;
+    this.phases[1] = ((this.phases[1] ?? 0) + forward + turn * 0.14) % length;
+    this.updateTracks();
+  }
+
+  private updateTracks() {
+    this.tracks.forEach((track, side) => {
+      for (let i = 0; i < track.count; i++) {
+        const distance = i * length / track.count + (this.phases[side] ?? 0);
+        let offset = ((distance % length) + length) % length;
+        let edge = 0;
+        while (edge < edges.length - 1 && offset > edges[edge]!) offset -= edges[edge++]!;
+        const a = path[edge]!;
+        const b = path[(edge + 1) % path.length]!;
+        const t = offset / edges[edge]!;
+        this.treadPose.position.set(0, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+        this.treadPose.rotation.x = Math.atan2(a.y - b.y, b.z - a.z);
+        this.treadPose.updateMatrix();
+        track.setMatrixAt(i, this.treadPose.matrix);
+      }
+      track.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  dispose() {
+    for (const track of this.tracks) track.dispose();
+    this.group.removeFromParent();
+  }
+}

@@ -1,3 +1,4 @@
+import { loadRobotModel, RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -16,6 +17,9 @@ export class View {
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly objects = new Map<string, T.Object3D>();
+  private readonly placeholder = new T.Group();
+  private visual?: RobotVisual;
+  private disposed = false;
   private readonly tracks: T.Mesh[] = [];
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
@@ -66,20 +70,20 @@ export class View {
       this.scene.add(object);
     }
 
-    this.robot.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
-    this.robot.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
+    this.placeholder.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
+    this.placeholder.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
     for (const side of [-1, 1]) {
-      this.robot.add(this.box('#132a38', 0.06, 0.15, 0.4, side * 0.17, 0.075));
-      this.robot.add(this.box('#effaff', 0.055, 0.035, 0.0125, side * 0.05, robotDimensions.eyeHeight, -0.16));
+      this.placeholder.add(this.box('#132a38', 0.06, 0.15, 0.4, side * 0.17, 0.075));
+      this.placeholder.add(this.box('#effaff', 0.055, 0.035, 0.0125, side * 0.05, robotDimensions.eyeHeight, -0.16));
       for (let index = 0; index < 4; index++) {
         const tread = this.box('#526b75', 0.065, 0.0125, 0.04, side * 0.17, 0.151, index * 0.1 - 0.19);
         this.tracks.push(tread);
-        this.robot.add(tread);
+        this.placeholder.add(tread);
       }
     }
     this.lamp.position.set(0, 0.31, -0.18);
     this.lamp.target.position.set(0, 0.06, -2);
-    this.robot.add(this.lamp, this.lamp.target);
+    this.robot.add(this.placeholder, this.lamp, this.lamp.target);
     this.beam.frustumCulled = false;
     this.scene.add(this.robot, this.beam);
 
@@ -88,6 +92,17 @@ export class View {
       this.width = this.height = 0;
     });
     this.observer.observe(host);
+    canvas.dataset.robotModel = 'loading';
+    void loadRobotModel().then(template => {
+      if (this.disposed) return;
+      this.visual = new RobotVisual(template);
+      this.robot.add(this.visual.group);
+      this.placeholder.visible = false;
+      canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
+      canvas.dataset.robotModel = 'r01-v4-1';
+    }).catch(() => {
+      if (!this.disposed) canvas.dataset.robotModel = 'fallback';
+    });
   }
 
   private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0) {
@@ -148,7 +163,8 @@ export class View {
     this.robot.position.set(...world.player);
     this.robot.rotation.y = world.heading;
     this.lamp.intensity = lamp ? 6 : 0;
-    if (world.moving) this.tracks.forEach((tread, i) => {
+    this.visual?.update(world.player, world.heading);
+    if (!this.visual && world.moving) this.tracks.forEach((tread, i) => {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
     });
     const target = this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
@@ -182,6 +198,8 @@ export class View {
   }
 
   dispose() {
+    this.disposed = true;
+    this.visual?.dispose();
     this.observer.disconnect();
     this.cube.dispose();
     this.beam.geometry.dispose();

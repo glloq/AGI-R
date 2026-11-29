@@ -399,3 +399,33 @@ test('maintient le robot face à la balise pour déverrouiller la porte', async 
   await page.keyboard.up('d');
   await expect(trace).not.toContainText('gate · inactif');
 });
+
+test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', async ({ page }) => {
+  let requests = 0;
+  page.on('request', request => {
+    if (request.url().endsWith('/r01-v4-1.glb')) requests++;
+  });
+  await page.goto('./#/play');
+  const canvas = page.locator('canvas');
+  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
+  await expect(canvas).toHaveAttribute('data-robot-size', /^[\d.]+,0\.380,[\d.]+$/);
+  await page.getByRole('link', { name: 'Lab' }).click();
+  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
+  await expect(canvas).toHaveCount(1);
+  expect(requests).toBe(1);
+});
+
+test('conserve la scène jouable si le GLB du robot est indisponible', async ({ page }) => {
+  await page.route('**/r01-v4-1.glb', route => route.abort());
+  await page.goto('./#/lab');
+  await expect(page.locator('canvas')).toHaveAttribute('data-robot-model', 'fallback');
+  await expect(page.locator('[data-hud]')).toContainText('FPS');
+});
+
+test('ouvre la page autonome d’articulation depuis la navigation', async ({ page }) => {
+  await page.goto('./#/play');
+  await page.getByRole('link', { name: 'Atelier R‑01' }).click();
+  await expect(page).toHaveURL(/\/AGI-R\/robot\/r01-v4-1-preview\.html$/);
+  await expect(page).toHaveTitle('AGI-R — Atelier R-01');
+  await expect(page.locator('canvas').first()).toBeVisible();
+});
