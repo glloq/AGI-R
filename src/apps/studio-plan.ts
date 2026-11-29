@@ -1,0 +1,86 @@
+import { roomSchema, type Room } from '../content/room';
+
+export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void) {
+  const canvas = host.querySelector<HTMLCanvasElement>('[data-plan]')!;
+  const ctx = canvas.getContext('2d')!;
+  const inspector = host.querySelector<HTMLFormElement>('[data-inspector]')!;
+  const selection = inspector.querySelector<HTMLSelectElement>('select')!;
+  const fields = [...inspector.querySelectorAll<HTMLInputElement>('input[data-coordinate]')];
+  let room: Room | undefined;
+  let originX = 0;
+  let originZ = 0;
+  let scale = 1;
+
+  function paint() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#14232d';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!room) return;
+    const footprints = room.entities.filter(entity => entity.position[1] + entity.size[1] / 2 > 0 && entity.id !== 'ceiling');
+    const bounds = { left: -1, right: 1, front: -1, back: 1 };
+    for (const { position: [x, , z], size: [w, , d] } of footprints) {
+      bounds.left = Math.min(bounds.left, x - w / 2);
+      bounds.right = Math.max(bounds.right, x + w / 2);
+      bounds.front = Math.min(bounds.front, z - d / 2);
+      bounds.back = Math.max(bounds.back, z + d / 2);
+    }
+    scale = Math.min((canvas.width - 24) / (bounds.right - bounds.left), (canvas.height - 24) / (bounds.back - bounds.front));
+    originX = canvas.width / 2 - (bounds.left + bounds.right) * scale / 2;
+    originZ = canvas.height / 2 - (bounds.front + bounds.back) * scale / 2;
+    for (const { id, color, position: [x, , z], size: [w, , d] } of footprints) {
+      const px = originX + (x - w / 2) * scale;
+      const py = originZ + (z - d / 2) * scale;
+      ctx.fillStyle = color;
+      ctx.fillRect(px, py, w * scale, d * scale);
+      if (id === selection.value) {
+        ctx.strokeStyle = '#fff';
+        ctx.strokeRect(px, py, w * scale, d * scale);
+      }
+    }
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(originX + room.spawn[0] * scale, originZ + room.spawn[2] * scale, 3, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  function select() {
+    const entity = room?.entities.find(item => item.id === selection.value);
+    fields.forEach((field, i) => { field.value = entity ? String(entity.position[i]) : ''; });
+    inspector.querySelector<HTMLButtonElement>('button')!.disabled = !entity;
+    paint();
+  }
+
+  selection.onchange = select;
+  canvas.onclick = event => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((event.clientX - rect.left) * canvas.width / rect.width - originX) / scale;
+    const z = ((event.clientY - rect.top) * canvas.height / rect.height - originZ) / scale;
+    const entity = room?.entities.slice().reverse().find(({ id, position: [cx, y, cz], size: [w, h, d] }) =>
+      id !== 'ceiling' && y + h / 2 > 0 && Math.abs(cx - x) <= w / 2 && Math.abs(cz - z) <= d / 2,
+    );
+    if (entity) {
+      selection.value = entity.id;
+      select();
+    }
+  };
+  inspector.onsubmit = event => {
+    event.preventDefault();
+    const latest = read();
+    const position = fields.map(field => field.valueAsNumber);
+    if (!latest || !position.every(Number.isFinite)) return;
+    const revised = roomSchema.safeParse({
+      ...latest, entities: latest.entities.map(entity =>
+        entity.id === selection.value ? { ...entity, position } : entity),
+    });
+    if (revised.success) write(revised.data);
+  };
+
+  return function refresh() {
+    room = read();
+    const id = selection.value;
+    selection.replaceChildren();
+    for (const entity of room?.entities ?? []) selection.add(new Option(entity.label, entity.id));
+    if (room?.entities.some(entity => entity.id === id)) selection.value = id;
+    select();
+  };
+}

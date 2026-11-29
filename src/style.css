@@ -52,3 +52,20 @@ dialog {
 dialog::backdrop { background: #09141bba; }
 dialog input { max-width: 100%; margin: 0.4rem; }
 dialog details { margin-top: 0.8rem; }
+
+.studio-plan form, .studio-plan .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.studio-plan input[type="number"] { width: 5.5rem; }
+.studio-plan canvas {
+  display: block;
+  width: min(100%, 640px);
+  height: auto;
+  margin-bottom: 1rem;
+  border: 1px solid #476174;
+  border-radius: 0.4rem;
+}

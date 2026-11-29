@@ -1,0 +1,160 @@
+import { createClosedRoom } from '../content/room-builder';
+import { ports, roomSchema, type Room } from '../content/room';
+import { mountPlan } from './studio-plan';
+
+export const editorMarkup = `
+    <section class="panel studio-plan">
+      <h2>Construction de salle</h2>
+      <form data-builder>
+        <label>Nom <input name="title" value="Nouvel atelier" maxlength="80" required></label>
+        <label>Largeur (m) <input name="width" type="number" min="2" max="6" step="0.1" value="4" required></label>
+        <label>Profondeur (m) <input name="depth" type="number" min="2" max="6" step="0.1" value="4" required></label>
+        <label>Hauteur (m) <input name="height" type="number" min="2" max="3" step="0.1" value="2.4" required></label>
+        <button type="submit">Créer la salle fermée</button>
+      </form>
+      <canvas data-plan width="640" height="320" aria-label="Plan du dessus de la salle"></canvas>
+      <form data-inspector>
+        <label for="plan-entity">Entité</label><select id="plan-entity" name="entity"></select>
+        <label>X (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <label>Y (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <label>Z (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
+        <button type="submit">Appliquer la position</button>
+      </form>
+      <div class="actions">
+        <label for="plan-piece">Élément</label><select id="plan-piece" data-piece>
+          <option value="block">Bloc solide</option>
+          <option value="switch">Interrupteur</option>
+          <option value="lamp">Voyant</option>
+          <option value="door">Porte verticale</option>
+        </select>
+        <button type="button" data-add>Ajouter un élément</button>
+        <button type="button" data-undo>Annuler</button>
+        <button type="button" data-redo>Rétablir</button>
+      </div>
+      <form data-connect>
+        <label for="plan-from">Source</label><select id="plan-from" name="from"></select>
+        <label for="plan-to">Destination</label><select id="plan-to" name="to"></select>
+        <button type="submit">Relier les signaux</button>
+      </form>
+      <p data-edit-result role="status"></p>
+    </section>
+`;
+
+export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
+  const editResult = host.querySelector<HTMLElement>('[data-edit-result]')!;
+  const connect = host.querySelector<HTMLFormElement>('[data-connect]')!;
+  const sources = connect.elements.namedItem('from') as HTMLSelectElement;
+  const destinations = connect.elements.namedItem('to') as HTMLSelectElement;
+  const undo = host.querySelector<HTMLButtonElement>('[data-undo]')!;
+  const redo = host.querySelector<HTMLButtonElement>('[data-redo]')!;
+  const past: string[] = [];
+  const future: string[] = [];
+
+  function read() {
+    try {
+      return roomSchema.parse(JSON.parse(input.value));
+    } catch {
+      return undefined;
+    }
+  }
+
+  function replace(text: string) {
+    if (input.value === text) return;
+    past.push(input.value);
+    if (past.length > 50) past.shift();
+    future.length = 0;
+    input.value = text;
+    refreshEditor();
+  }
+
+  function write(next: Room) {
+    replace(JSON.stringify(next, null, 2));
+    editResult.textContent = 'Salle modifiée. Cliquez sur « Jouer ici » pour l’essayer.';
+  }
+
+  const refreshPlan = mountPlan(host, read, write);
+  function refreshEditor() {
+    refreshPlan();
+    const next = read();
+    sources.replaceChildren();
+    destinations.replaceChildren();
+    for (const entity of next?.entities ?? []) {
+      if (!entity.mechanism) continue;
+      const descriptor = ports[entity.mechanism.type];
+      if (descriptor.output) sources.add(new Option(entity.label, entity.id));
+      for (const [name, type] of Object.entries(descriptor.inputs ?? {})) {
+        if (!next?.links.some(link => link.to === entity.id && link.input === name)) {
+          destinations.add(new Option(`${entity.label} / ${name} (${type})`, `${entity.id}/${name}`));
+        }
+      }
+    }
+    undo.disabled = !past.length;
+    redo.disabled = !future.length;
+  }
+
+  function update(candidate: unknown) {
+    const parsed = roomSchema.safeParse(candidate);
+    if (parsed.success) write(parsed.data);
+    else editResult.textContent = parsed.error.issues.map(issue => issue.message).join(' ');
+  }
+
+  undo.onclick = () => {
+    const previous = past.pop();
+    if (previous === undefined) return;
+    future.push(input.value);
+    input.value = previous;
+    refreshEditor();
+  };
+  redo.onclick = () => {
+    const next = future.pop();
+    if (next === undefined) return;
+    past.push(input.value);
+    input.value = next;
+    refreshEditor();
+  };
+  input.oninput = () => {
+    past.length = future.length = 0;
+    refreshEditor();
+  };
+  const builder = host.querySelector<HTMLFormElement>('[data-builder]')!;
+  builder.onsubmit = event => {
+    event.preventDefault();
+    const values = new FormData(builder);
+    try {
+      write(createClosedRoom('studio-room', String(values.get('title')), {
+        width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
+      }));
+    } catch (error) {
+      editResult.textContent = error instanceof Error ? error.message : String(error);
+    }
+  };
+
+  const pieces = {
+    block: { label: 'Bloc', solid: true },
+    switch: { label: 'Interrupteur', solid: false, mechanism: { type: 'switch', initial: false } },
+    lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
+    door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
+  } as const;
+  const piece = host.querySelector<HTMLSelectElement>('[data-piece]')!;
+  host.querySelector<HTMLButtonElement>('[data-add]')!.onclick = () => {
+    const next = read();
+    if (!next) return;
+    const kind = piece.value as keyof typeof pieces;
+    let index = 1;
+    while (next.entities.some(entity => entity.id === `${kind}-${index}`)) index++;
+    update({ ...next, entities: [...next.entities, {
+      ...pieces[kind], id: `${kind}-${index}`, position: [0.6, 0.4, -0.6],
+      size: kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22], color: '#d8a45f',
+    }] });
+  };
+  connect.onsubmit = event => {
+    event.preventDefault();
+    const next = read();
+    const [to, input] = destinations.value.split('/');
+    if (!next || !sources.value || !to || !input) return;
+    update({ ...next, links: [...next.links, { from: sources.value, to, input }] });
+  };
+  refreshEditor();
+
+  return { replace };
+}

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await page.goto('./#/lab');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await expect(page.locator('[data-hud]')).toContainText(/\d+ appels/);
   await canvas.focus();
@@ -29,7 +29,7 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await data.fill('{"schemaVersion":2}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
-  await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await page.getByRole('link', { name: 'Benchmark' }).click();
   await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
   const download = page.waitForEvent('download');
@@ -76,8 +76,8 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
   await page.getByLabel('Importer un GLB').setInputFiles(model);
   await expect(page.locator('[data-model]')).toContainText('11 racines identifiées');
   await expect(room).toHaveValue(before);
-  await expect(page.locator('canvas')).toHaveCount(1);
-  await page.locator('canvas').focus();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('d');
   await page.keyboard.down('w');
   await expect(page.locator('[data-status]')).toContainText('Interrupteur');
@@ -95,7 +95,7 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
   await page.getByLabel('Scène', { exact: true }).selectOption('angle');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
   await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
@@ -105,7 +105,7 @@ test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) =>
   await page.goto('./#/lab');
   await page.getByLabel('Scène', { exact: true }).selectOption('socket');
   await expect(page.locator('[data-status]')).toContainText('Module transportable');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
   await expect(page.locator('[data-status]')).toContainText('Module transporté');
   await page.keyboard.down('d');
@@ -123,7 +123,7 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
   await page.getByLabel('Scène', { exact: true }).selectOption('optics');
   await page.locator('[data-profile]').selectOption('eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
@@ -140,7 +140,7 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('Salle validée');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.keyboard.down('a');
   await expect(page.locator('[data-status]')).toContainText('armement');
@@ -161,7 +161,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Compteur');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   for (let press = 0; press < 3; press++) await page.keyboard.press('e');
   await expect(trace).toContainText('enable · actif');
   await page.keyboard.down('w');
@@ -199,7 +199,7 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Commande B');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   for (const [key, button] of [['a', 'A'], ['d', 'C'], ['a', 'B']]) {
     await page.keyboard.down(key!);
     await expect(status).toContainText(`Commande ${button}`);
@@ -216,7 +216,7 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Impulsion de réinitialisation');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('a');
   await expect(status).toContainText('Impulsion de mémorisation');
   await page.keyboard.up('a');
@@ -233,7 +233,7 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 
 test('visite l’annexe du Player et retraverse la porte déjà ouverte', async ({ page }) => {
   await page.goto('./#/play');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
   await canvas.focus();
   await page.keyboard.down('d');
@@ -273,7 +273,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   const lamp = page.getByRole('row').filter({ hasText: 'Voyant d’alignement' });
   const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
   await expect(lamp).toContainText('inactif');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('a');
   await expect(page.locator('[data-status]')).toContainText('Manivelle gauche');
   await page.keyboard.up('a');
@@ -297,7 +297,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
 test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
   await page.goto('./#/lab?scene=terminal');
   await expect(page.locator('[data-status]')).toContainText('Terminal de test');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
   const dialog = page.getByRole('dialog', { name: 'Terminal de test' });
   await dialog.getByText('Indice', { exact: true }).click();
@@ -318,7 +318,7 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
   await page.goto('./#/lab?scene=shutter');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('a');
   await expect(status).toContainText('Alimentation du projecteur');
   await page.keyboard.up('a');
@@ -336,7 +336,7 @@ test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule',
   await page.goto('./#/lab?scene=relay');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('a');
   await expect(status).toContainText('Commande de minuterie');
   await page.keyboard.up('a');
@@ -358,7 +358,7 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Module bleu');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('a');
   await expect(status).toContainText('Module ambre');
   await page.keyboard.up('a');
@@ -389,7 +389,7 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
 test('maintient le robot face à la balise pour déverrouiller la porte', async ({ page }) => {
   await page.goto('./#/lab?scene=facing');
   const trace = page.locator('[data-trace]');
-  await page.locator('canvas').focus();
+  await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('w');
   await expect(trace).toContainText('target · actif');
   await page.keyboard.up('w');
@@ -406,7 +406,7 @@ test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', 
     if (request.url().endsWith('/r01-v4-1.glb')) requests++;
   });
   await page.goto('./#/play');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
   await expect(canvas).toHaveAttribute('data-robot-size', /^[\d.]+,0\.380,[\d.]+$/);
   await page.getByRole('link', { name: 'Lab' }).click();
@@ -418,7 +418,7 @@ test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', 
 test('conserve la scène jouable si le GLB du robot est indisponible', async ({ page }) => {
   await page.route('**/r01-v4-1.glb', route => route.abort());
   await page.goto('./#/lab');
-  await expect(page.locator('canvas')).toHaveAttribute('data-robot-model', 'fallback');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-model', 'fallback');
   await expect(page.locator('[data-hud]')).toContainText('FPS');
 });
 
@@ -428,4 +428,34 @@ test('ouvre la page autonome d’articulation depuis la navigation', async ({ pa
   await expect(page).toHaveURL(/\/AGI-R\/robot\/r01-v4-1-preview\.html$/);
   await expect(page).toHaveTitle('AGI-R — Atelier R-01');
   await expect(page.locator('canvas').first()).toBeVisible();
+});
+
+test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  const editor = page.getByLabel('Salle JSON v1');
+  await expect(editor).toHaveValue(/"ceiling"/);
+  const piece = page.getByLabel('Élément', { exact: true });
+  const add = page.getByRole('button', { name: 'Ajouter un élément' });
+  await piece.selectOption('switch');
+  await add.click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('switch-1');
+  await page.getByLabel('X (m)', { exact: true }).fill('-0.25');
+  await page.getByRole('button', { name: 'Appliquer la position' }).click();
+  await expect(editor).toHaveValue(/-0.25/);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await expect(editor).not.toHaveValue(/-0.25/);
+  await page.getByRole('button', { name: 'Rétablir' }).click();
+  await expect(editor).toHaveValue(/-0.25/);
+  await piece.selectOption('door');
+  await add.click();
+  await page.getByLabel('Source', { exact: true }).selectOption('switch-1');
+  await page.getByLabel('Destination', { exact: true }).selectOption('door-1/in');
+  await page.getByRole('button', { name: 'Relier les signaux' }).click();
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page.locator('[data-result]')).toContainText('Salle validée');
+  await page.locator('canvas[data-robot-model]').focus();
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('door-1 · actif');
 });

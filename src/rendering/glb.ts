@@ -57,7 +57,7 @@ function disposeModel(scene: Object3D) {
       for (const value of Object.values(material)) {
         if (!(value instanceof Texture)) continue;
         resources.add(value);
-        if (value.image instanceof ImageBitmap) images.add(value.image);
+        if (typeof ImageBitmap !== 'undefined' && value.image instanceof ImageBitmap) images.add(value.image);
       }
     }
   });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import room from '../content/reference.json';
 import { labScenes } from '../content/lab-scenes';
+import { editorMarkup, mountEditor } from './studio-editor';
 import { ports, roomSchema } from '../content/room';
 import { exportRoomModel, importRoomModel, type RoomModel } from '../rendering/glb';
 import { download, fillSceneOptions, layout } from './layout';
@@ -8,6 +9,7 @@ import { startSession } from './session';
 
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Éditeur de salle', 'Studio', `
+    ${editorMarkup}
     <section class="panel">
       <div class="actions">
         <label for="studio-example">Exemple</label>
@@ -29,16 +31,17 @@ export function mount(host: HTMLElement) {
       <p data-model role="status"></p>
       <pre data-trace aria-label="Trace de propagation"></pre>
     </section>`);
-  const profile = host.querySelector('select')!;
+  const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const input = host.querySelector('textarea')!;
   const result = host.querySelector('[data-result]')!;
   input.value = JSON.stringify(room, null, 2);
+  const { replace } = mountEditor(host, input);
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
   fillSceneOptions(examples, labScenes);
   host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = () => {
     const example = labScenes.find(entry => entry.key === examples.value);
     if (example) {
-      input.value = JSON.stringify(example.room, null, 2);
+      replace(JSON.stringify(example.room, null, 2));
       result.textContent = 'Exemple chargé dans l’éditeur.';
     }
   };
@@ -135,7 +138,7 @@ export function mount(host: HTMLElement) {
       const text = await selected.text();
       roomSchema.parse(JSON.parse(text));
       if (disposed) return;
-      input.value = text;
+      replace(text);
       result.textContent = 'Salle importée. Cliquez sur « Jouer ici » pour l’essayer.';
     } catch (error) {
       result.textContent = error instanceof Error ? error.message : String(error);

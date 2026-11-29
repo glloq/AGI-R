@@ -77,7 +77,7 @@ export class RobotVisual {
     const meshBounds = new Box3();
     model.traverseVisible(node => {
       if (!(node instanceof Mesh)) return;
-      node.geometry.computeBoundingBox();
+      if (!node.geometry.boundingBox) node.geometry.computeBoundingBox();
       if (node.geometry.boundingBox) bounds.union(meshBounds.copy(node.geometry.boundingBox).applyMatrix4(node.matrixWorld));
     });
     const height = bounds.max.y - bounds.min.y;
