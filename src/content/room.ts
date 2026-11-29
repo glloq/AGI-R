@@ -20,6 +20,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-sum') }),
   z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
+  z.strictObject({ type: z.literal('tick-delay'), initial: z.boolean().default(false) }),
   z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
   z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
@@ -36,7 +37,7 @@ const mechanisms = z.discriminatedUnion('type', [
 export type Mechanism = z.infer<typeof mechanisms>;
 type MechanismType = Mechanism['type'];
 type SignalType = 'boolean' | 'angle';
-type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean };
+type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean; delayed?: boolean };
 const booleanPair = { a: 'boolean', b: 'boolean' } as const;
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
@@ -55,15 +56,21 @@ export const ports: Record<MechanismType, Ports> = {
   xor: { inputs: booleanPair, output: 'boolean' },
   'angle-sum': { inputs: { a: 'angle', b: 'angle' }, output: 'angle' },
   'angle-window': { inputs: { in: 'angle' }, output: 'boolean' },
+  'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   sequence: { inputs: { ...booleanPair, c: 'boolean', reset: 'boolean' }, output: 'boolean' },
   plate: { output: 'boolean' },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
 };
 
-export function signalOrder(ids: Iterable<string>, links: readonly { from: string; to: string }[]) {
+export function signalOrder(
+  entities: readonly { id: string; mechanism?: Mechanism }[],
+  links: readonly { from: string; to: string }[],
+) {
+  const delayed = new Set(entities.filter(({ mechanism }) => mechanism && ports[mechanism.type].delayed).map(({ id }) => id));
   const incoming = new Map<string, string[]>();
   for (const { from, to } of links) {
+    if (delayed.has(to)) continue;
     const predecessors = incoming.get(to);
     if (predecessors) predecessors.push(from);
     else incoming.set(to, [from]);
@@ -81,7 +88,7 @@ export function signalOrder(ids: Iterable<string>, links: readonly { from: strin
     ordered.push(id);
     return true;
   }
-  for (const id of ids) if (!visit(id)) return null;
+  for (const { id } of entities) if (!visit(id)) return null;
   return ordered;
 }
 
@@ -120,7 +127,7 @@ export const roomSchema = z.strictObject({
     }
     inputs.add(key);
   });
-  if (!signalOrder(entities.keys(), room.links)) {
+  if (!signalOrder(room.entities, room.links)) {
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
   const assigned = new Set<string>();

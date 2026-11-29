@@ -1,3 +1,4 @@
+import memory from './memory-lab.json';
 import angle from './angle-lab.json';
 import optics from './optics-lab.json';
 import plate from './plate-lab.json';
@@ -13,5 +14,6 @@ export const labScenes = [
   { key: 'angle', label: angle.title, room: angle },
   { key: 'timed', label: timed.title, room: timed },
   { key: 'plate', label: plate.title, room: plate },
+  { key: 'memory', label: memory.title, room: memory },
   { key: 'sequence', label: sequence.title, room: sequence },
 ];

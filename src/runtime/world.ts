@@ -25,6 +25,7 @@ export class World {
     sequence: Sequence;
     sources: Map<string, string>;
   }[] = [];
+  private readonly delays: { id: string; source?: string }[] = [];
   private readonly timers = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
@@ -39,7 +40,10 @@ export class World {
     this.graph = new SignalGraph(this.room);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'switch' || mechanism?.type === 'tick-delay') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'tick-delay') {
+        this.delays.push({ id, source: this.room.links.find(link => link.to === id)?.from });
+      }
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
       }
@@ -145,6 +149,11 @@ export class World {
         value => this.commitOutput(id, value, this.carried),
       );
     }
+    if (this.delays.length) {
+      const updates = this.delays.map(({ id, source }) =>
+        [id, source !== undefined && sampledSignals.get(source) === true] as const);
+      this.commitOutputs(updates, this.carried);
+    }
     this.events.flush();
   }
 
@@ -216,17 +225,25 @@ export class World {
   }
 
   private commitOutput(id: string, value: Signal, carried: string | null) {
-    const prior = this.outputs.get(id);
-    if (prior === undefined) return false;
-    if (Object.is(prior, value)) return true;
+    return this.commitOutputs([[id, value]], carried);
+  }
+
+  private commitOutputs(updates: readonly (readonly [string, Signal])[], carried: string | null) {
+    const changed = new Map<string, Signal>();
+    for (const [id, value] of updates) {
+      const prior = this.outputs.get(id);
+      if (prior === undefined) return false;
+      if (!Object.is(prior, value)) changed.set(id, prior);
+    }
+    if (!changed.size) return true;
     const oldCarried = this.carried;
-    this.outputs.set(id, value);
+    for (const [id, value] of updates) this.outputs.set(id, value);
     this.carried = carried;
     const previousSignals = this.signals;
     const previousOptics = this.optics;
     this.refreshSignals();
     if (this.collides(this.player[0], this.player[2])) {
-      this.outputs.set(id, prior);
+      for (const [id, prior] of changed) this.outputs.set(id, prior);
       this.carried = oldCarried;
       this.signals = previousSignals;
       this.optics = previousOptics;

@@ -7,7 +7,7 @@
 
 ## Liaisons
 
-`from` désigne l’entité source et `to` l’entité cible. Le champ `input` sélectionne le port d’entrée. Il vaut `in` par défaut, ce qui préserve les anciennes salles v1. Un port reçoit au plus une liaison et une sortie peut alimenter plusieurs ports. Les entrées et sorties doivent avoir le même type. Les angles s’expriment en radians et peuvent être multipliés par `factor`. Les cycles sont refusés.
+`from` désigne l’entité source et `to` l’entité cible. Le champ `input` sélectionne le port d’entrée. Il vaut `in` par défaut, ce qui préserve les anciennes salles v1. Un port reçoit au plus une liaison et une sortie peut alimenter plusieurs ports. Les entrées et sorties doivent avoir le même type. Les angles s’expriment en radians et peuvent être multipliés par `factor`. Les cycles combinatoires sont refusés. Une boucle de rétroaction peut passer par une mémoire `tick-delay`.
 
 ```json
 [
@@ -21,6 +21,7 @@
 
 | Type | Entrées | Sortie ou effet |
 |---|---|---|
+| `tick-delay` | `in` booléen | Échantillonne son entrée au tick suivant. `initial` vaut faux par défaut |
 | `sequence` | `a`, `b`, `c`, `reset` | Mémorise l’ordre des fronts montants défini dans `steps`. Sortie maintenue jusqu’au reset |
 | `switch` | | Booléen alterné avec E |
 | `timed-button` | | Booléen actif pendant `seconds` de simulation. Une nouvelle pression relance le délai |
@@ -40,6 +41,10 @@ Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON rest
 ## Séquences
 
 Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier trois boutons aux entrées correspondantes. Un appui maintenu compte une seule fois. Une erreur conserve le plus long préfixe valide, et deux nouveaux appuis au même tick annulent la progression en cours. Un signal vrai sur `reset` revient à l’état initial et prend la priorité. Les séquences lisent les entrées au tick de simulation. Elles restent soumises à la validation des cycles.
+
+## Rétroaction
+
+« Mémoire et réinitialisation » montre une mémoire booléenne qui se maintient par une porte OU après la fin de l’impulsion. Une seconde impulsion interrompt la rétroaction. Toutes les mémoires lisent les mêmes signaux avant de publier leurs sorties ensemble. Si une mise à jour du lot bloquerait le robot dans une porte, le moteur conserve les valeurs précédentes et réévalue la transition au tick suivant.
 
 ## Étendre le moteur
 

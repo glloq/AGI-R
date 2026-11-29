@@ -209,3 +209,24 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
   }
   await expect(trace).toContainText('gate · actif');
 });
+
+test('maintient la porte ouverte après l’impulsion puis efface la mémoire', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Impulsion de réinitialisation');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('a');
+  await expect(status).toContainText('Impulsion de mémorisation');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+  await expect(trace).toContainText('set · inactif');
+  await expect(trace).not.toContainText('gate · inactif');
+  await page.keyboard.down('d');
+  await expect(status).toContainText('Impulsion de réinitialisation');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · inactif');
+});
