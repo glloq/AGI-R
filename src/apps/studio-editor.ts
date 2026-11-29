@@ -22,6 +22,8 @@ export const editorMarkup = `
         <label data-weight-label hidden><span></span>
           <input data-weight type="number" min="0.001" max="1000" step="any" disabled required>
         </label>
+        <label for="plan-spectrum" data-spectrum-label hidden>Spectre lumineux</label>
+        <select id="plan-spectrum" data-spectrum hidden disabled></select>
         <button type="submit">Appliquer les paramètres</button>
       </form>
       <div class="actions">

@@ -1,4 +1,4 @@
-import { roomSchema, type Room } from '../content/room';
+import { roomSchema, spectrum, type Room } from '../content/room';
 
 export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void) {
   const canvas = host.querySelector<HTMLCanvasElement>('[data-plan]')!;
@@ -8,6 +8,12 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   const fields = [...inspector.querySelectorAll<HTMLInputElement>('input[data-coordinate]')];
   const weight = inspector.querySelector<HTMLInputElement>('[data-weight]')!;
   const weightLabel = inspector.querySelector<HTMLLabelElement>('[data-weight-label]')!;
+  const optical = inspector.querySelector<HTMLSelectElement>('[data-spectrum]')!;
+  const opticalLabel = inspector.querySelector<HTMLLabelElement>('[data-spectrum-label]')!;
+  const spectrumNames = {
+    red: 'Rouge', green: 'Vert', blue: 'Bleu', cyan: 'Cyan',
+    magenta: 'Magenta', yellow: 'Jaune', white: 'Blanc',
+  };
   let room: Room | undefined;
   let originX = 0;
   let originZ = 0;
@@ -57,6 +63,14 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       weight.max = isBlock ? '100' : '1000';
       weight.value = String(isBlock ? mechanism.weight : mechanism.threshold);
     }
+    const hasSpectrum = mechanism?.type === 'optical-filter' || mechanism?.type === 'receiver';
+    optical.disabled = optical.hidden = opticalLabel.hidden = !hasSpectrum;
+    if (hasSpectrum) {
+      optical.replaceChildren();
+      if (mechanism.type === 'receiver') optical.add(new Option('Toutes les couleurs', ''));
+      for (const band of spectrum.options) optical.add(new Option(spectrumNames[band], band));
+      optical.value = mechanism.spectrum ?? '';
+    }
     inspector.querySelector<HTMLButtonElement>('button')!.disabled = !entity;
     paint();
   }
@@ -85,6 +99,9 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
         const mechanism = entity.mechanism;
         if (mechanism?.type === 'push-block') return { ...entity, position, mechanism: { ...mechanism, weight: weight.valueAsNumber } };
         if (mechanism?.type === 'weight-plate') return { ...entity, position, mechanism: { ...mechanism, threshold: weight.valueAsNumber } };
+        if (mechanism?.type === 'optical-filter' || mechanism?.type === 'receiver') {
+          return { ...entity, position, mechanism: { ...mechanism, spectrum: optical.value || undefined } };
+        }
         return { ...entity, position };
       }),
     });

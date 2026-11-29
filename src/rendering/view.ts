@@ -23,7 +23,7 @@ export class View {
   private readonly tracks: T.Mesh[] = [];
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
-    color: '#ffbc71', depthTest: true,
+    vertexColors: true, depthTest: true,
   }));
   private lastBeams: World['beams'] | undefined;
   private shadowsDirty = true;
@@ -158,6 +158,7 @@ export class View {
       this.beam.geometry.dispose();
       this.beam.geometry = new T.BufferGeometry();
       this.beam.geometry.setAttribute('position', new T.Float32BufferAttribute(world.beams.flat(2), 3));
+      this.beam.geometry.setAttribute('color', new T.Float32BufferAttribute(world.beamColors.flatMap(color => [...color, ...color]), 3));
       this.beam.visible = world.beams.length > 0;
     }
     this.robot.position.set(...world.player);

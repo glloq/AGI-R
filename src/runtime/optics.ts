@@ -3,6 +3,7 @@ import type { Entity } from '../content/room';
 
 type Point = Entity['position'];
 type Segment = [Point, Point];
+const bands = { red: 1, green: 2, blue: 4, yellow: 3, magenta: 5, cyan: 6, white: 7 };
 const EPSILON = 0.0001;
 
 export function traceBeams(
@@ -11,10 +12,11 @@ export function traceBeams(
   position: (entity: Entity) => Point,
 ) {
   const segments: Segment[] = [];
+  const colors: [number, number, number][] = [];
   const receivers = new Set<string>();
   const surfaces = entities.filter(entity => (entity.solid && entity.mechanism?.type !== 'door' &&
     (entity.mechanism?.type !== 'slider' || entity.mechanism.blocksLight)) ||
-    entity.mechanism?.type === 'receiver' ||
+    entity.mechanism?.type === 'receiver' || entity.mechanism?.type === 'optical-filter' ||
     (entity.mechanism?.type === 'mirror' && entity.mechanism.axis === 'y'));
 
   for (const source of entities) {
@@ -24,13 +26,19 @@ export function traceBeams(
     let start = source.position;
     let remaining = projector.range;
     let previous = source;
-    for (let bounce = 0; bounce < 5 && remaining > EPSILON; bounce++) {
+    let reflections = 0;
+    let mask = bands.white;
+    const crossed = new Set<string>();
+    for (let step = 0; step < surfaces.length + 5 && remaining > EPSILON; step++) {
       const end: Point = [start[0] + dx * remaining, start[1], start[2] + dz * remaining];
       let closest = 1;
       let hit: Entity | undefined;
       let normal: [number, number] | undefined;
       for (const surface of surfaces) {
         if (surface === previous || surface === source) continue;
+        const filter = surface.mechanism;
+        if (filter?.type === 'optical-filter' &&
+            (crossed.has(surface.id) || (filter.controlled && signal(surface.id) !== true))) continue;
         const center = position(surface);
         let fraction: number | null;
         let mirrorNormal: [number, number] | undefined;
@@ -57,15 +65,28 @@ export function traceBeams(
       }
       const endpoint: Point = [start[0] + dx * closest * remaining, start[1], start[2] + dz * closest * remaining];
       segments.push([start, endpoint]);
-      if (hit?.mechanism?.type === 'receiver') receivers.add(hit.id);
-      if (!hit || !normal) break;
-      const dot = dx * normal[0] + dz * normal[1];
-      dx -= 2 * dot * normal[0];
-      dz -= 2 * dot * normal[1];
+      colors.push([Number(Boolean(mask & 1)), Number(Boolean(mask & 2)), Number(Boolean(mask & 4))]);
+      const mechanism = hit?.mechanism;
+      if (hit && mechanism?.type === 'receiver') {
+        if (!mechanism.spectrum || mask === bands[mechanism.spectrum]) receivers.add(hit.id);
+        break;
+      }
+      if (!hit) break;
+      if (mechanism?.type === 'optical-filter') {
+        crossed.add(hit.id);
+        mask &= bands[mechanism.spectrum];
+        if (!mask) break;
+      } else {
+        if (!normal || reflections >= 4) break;
+        reflections++;
+        const dot = dx * normal[0] + dz * normal[1];
+        dx -= 2 * dot * normal[0];
+        dz -= 2 * dot * normal[1];
+      }
       start = endpoint;
       previous = hit;
       remaining *= 1 - closest;
     }
   }
-  return { segments, receivers };
+  return { segments, colors, receivers };
 }

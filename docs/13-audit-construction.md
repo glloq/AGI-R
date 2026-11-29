@@ -24,8 +24,10 @@ L’enveloppe est garantie à la génération. Une validation géométrique des 
 
 ## Bibliothèque de prefabs
 
-Le formulaire **Prefab** insère une console câblée, une porte avec console imbriquée, une porte reliée à un bloc et une plaque de poids, ou un établi industriel. L’origine est un décalage en mètres dans la salle. Chaque insertion est une seule commande d’édition et se répercute immédiatement sur le plan.
+Le formulaire **Prefab** insère une console câblée, une porte avec console imbriquée, une porte reliée à un bloc et une plaque de poids, un établi industriel ou un banc optique avec filtre amovible. L’origine est un décalage en mètres dans la salle. Chaque insertion est une seule commande d’édition et se répercute immédiatement sur le plan.
 
 Le moteur développe les pièces, les décalages des sous-ensembles et leurs liaisons avant validation. Chaque instance reçoit un préfixe unique. La porte et le voyant d’une instance suivent uniquement sa propre console. Le résultat reste une salle JSON v1 exportable vers le runtime et vers GLB. Les instances développées se modifient en tant qu’entités ordinaires. La mise à jour automatique d’instances déjà placées et la création de prefabs utilisateur depuis Studio restent à faire.
 
 Pour le prefab de poids, sélectionner le bloc ou la plaque dans le plan pour saisir sa masse ou son seuil, puis appliquer les paramètres.
+
+Pour le banc optique, sélectionner le filtre ou le détecteur dans le plan pour régler son spectre. Le détecteur peut aussi accepter toutes les couleurs.

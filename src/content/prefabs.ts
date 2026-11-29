@@ -1,3 +1,4 @@
+import { filterAssembly } from './filter-assembly';
 import { roomSchema, type Entity, type Room } from './room';
 
 type Position = Entity['position'];
@@ -14,6 +15,7 @@ function box(id: string, label: string, position: Position, size: Position, colo
 }
 
 export const prefabLibrary: Readonly<Record<string, Prefab>> = {
+  filter: filterAssembly,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

@@ -126,6 +126,10 @@ export class World {
     return this.optics.segments;
   }
 
+  get beamColors() {
+    return this.optics.colors;
+  }
+
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
     // Validation excludes immediate feedback from detectors to optical controls.

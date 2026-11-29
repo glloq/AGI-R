@@ -22,5 +22,6 @@ Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions.
 | Deux modules et deux socles | `#/lab?scene=inventory` | Transporter les deux modules, puis vérifier que la porte exige les deux socles |
 | Alignement du robot | `#/lab?scene=facing` | Avancer vers la balise et attendre une seconde face à elle. Tourner ensuite et vérifier que la porte reste ouverte |
 | Bloc poussable et plaque de poids | `#/lab?scene=weight` | Pousser deux fois, contourner le bloc puis vérifier que la porte reste ouverte |
+| Filtre rouge et détecteur | `#/lab?scene=filter` | Insérer puis retirer le filtre et vérifier la couleur du faisceau et l’état du voyant |
 
 Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.

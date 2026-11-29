@@ -1,3 +1,5 @@
+import { createClosedRoom } from './room-builder';
+import { insertPrefab } from './prefabs';
 import weight from './weight-lab.json';
 import facing from './facing-lab.json';
 import inventory from './inventory-lab.json';
@@ -14,6 +16,11 @@ import reference from './reference.json';
 import sequence from './sequence-lab.json';
 import socket from './socket-lab.json';
 import timed from './timed-lab.json';
+
+const filter = insertPrefab(
+  { ...createClosedRoom('filter-lab', 'Filtre rouge et détecteur', { width: 4, depth: 4, height: 2.4 }), spawn: [-0.4, 0, 1] },
+  'filter', [0, 0, 0],
+);
 
 export const labScenes = [
   { key: 'switch', label: 'Interrupteur et porte', room: reference, guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' },
@@ -32,4 +39,5 @@ export const labScenes = [
   { key: 'inventory', label: inventory.title, room: inventory, guide: 'Ramassez les deux modules avant de les poser sur les socles de même couleur. La porte exige les deux modules.' },
   { key: 'facing', label: facing.title, room: facing, guide: 'Avancez droit vers la balise orange, puis arrêtez-vous face à elle. Après une seconde d’alignement, la porte reste ouverte.' },
   { key: 'weight', label: weight.title, room: weight, guide: 'Poussez le bloc avec E, en vous rapprochant entre les deux poussées. Une fois le bloc sur la plaque, contournez-le et franchissez la porte.' },
+  { key: 'filter', label: filter.title, room: filter, guide: 'Ramassez le filtre rouge, puis posez-le dans le support. Le rayon rouge doit activer le détecteur. Retirez le filtre pour revenir au faisceau blanc.' },
 ];

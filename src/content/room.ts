@@ -7,6 +7,8 @@ const dimension = z.number().positive().max(100);
 
 export const sequencePorts = ['a', 'b', 'c'] as const;
 
+export const spectrum = z.enum(['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white']);
+
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('exit'), locked: z.boolean().default(false) }),
@@ -42,7 +44,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
   z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), range: dimension, controlled: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('receiver') }),
+  z.strictObject({ type: z.literal('receiver'), spectrum: spectrum.optional() }),
+  z.strictObject({
+    type: z.literal('optical-filter'), spectrum,
+    controlled: z.boolean().default(false),
+  }),
   z.strictObject({ type: z.literal('threshold'), radians: z.number().min(-100).max(100) }),
   z.strictObject({
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
@@ -70,6 +76,7 @@ export const ports: Record<MechanismType, Ports> = {
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
   projector: { inputs: { in: 'boolean' } },
+  'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
   threshold: { inputs: { in: 'angle' }, output: 'boolean' },
@@ -156,7 +163,7 @@ export const roomSchema = z.strictObject({
   });
   const opticalControls = room.entities.filter(({ mechanism, solid }) =>
     (mechanism?.type === 'mirror' && mechanism.axis === 'y') ||
-    (mechanism?.type === 'projector' && mechanism.controlled) ||
+    ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
     (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
   );
   const opticalDependencies = room.entities.flatMap(({ id, mechanism }) =>

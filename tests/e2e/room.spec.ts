@@ -516,3 +516,36 @@ test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(page.getByLabel('Seuil de la plaque')).toHaveValue('2');
 });
+
+test('insère et retire un filtre coloré, même en profil économique', async ({ page }) => {
+  await page.goto('./#/lab?scene=filter');
+  await page.locator('[data-profile]').selectOption('eco');
+  const canvas = page.locator('canvas[data-robot-model]');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Filtre rouge');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Support du filtre');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('filter-1-indicator · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('filter-1-indicator · inactif');
+});
+
+test('règle le spectre d’un détecteur du banc optique depuis Studio', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByLabel('Prefab', { exact: true }).selectOption('filter');
+  await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('filter-1-receiver');
+  const spectrum = page.getByLabel('Spectre lumineux', { exact: true });
+  await expect(spectrum).toHaveValue('red');
+  await spectrum.selectOption('blue');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"spectrum": "blue"/);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(spectrum).toHaveValue('red');
+});
