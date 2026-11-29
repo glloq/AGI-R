@@ -29,6 +29,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-sum') }),
   z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
+  z.strictObject({ type: z.literal('push-block'), weight: z.number().positive().max(100) }),
+  z.strictObject({ type: z.literal('weight-plate'), threshold: z.number().positive().max(1000) }),
   z.strictObject({
     type: z.literal('facing-sensor'), range: z.number().positive().max(20),
     halfAngle: z.number().positive().max(Math.PI / 2),
@@ -81,6 +83,8 @@ export const ports: Record<MechanismType, Ports> = {
   'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   sequence: { inputs: { ...booleanPair, c: 'boolean', reset: 'boolean' }, output: 'boolean' },
   plate: { output: 'boolean' },
+  'push-block': { interactive: true },
+  'weight-plate': { output: 'boolean' },
   'facing-sensor': { output: 'boolean' },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
@@ -163,8 +167,11 @@ export const roomSchema = z.strictObject({
   }
   const assigned = new Set<string>();
   room.entities.forEach(({ mechanism, solid }, index) => {
-    if (mechanism?.type === 'plate' && solid) {
+    if ((mechanism?.type === 'plate' || mechanism?.type === 'weight-plate') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });
+    }
+    if (mechanism?.type === 'push-block' && !solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un bloc poussable doit posséder une collision.' });
     }
     if (mechanism?.type === 'item' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un objet transportable ne peut pas être solide.' });

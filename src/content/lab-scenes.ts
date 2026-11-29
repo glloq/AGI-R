@@ -1,3 +1,4 @@
+import weight from './weight-lab.json';
 import facing from './facing-lab.json';
 import inventory from './inventory-lab.json';
 import relay from './relay-lab.json';
@@ -30,4 +31,5 @@ export const labScenes = [
   { key: 'relay', label: relay.title, room: relay, guide: 'Activez la minuterie et attendez deux secondes. Coupez la commande : la porte reste ouverte. Réinitialisez la bascule pour la refermer.' },
   { key: 'inventory', label: inventory.title, room: inventory, guide: 'Ramassez les deux modules avant de les poser sur les socles de même couleur. La porte exige les deux modules.' },
   { key: 'facing', label: facing.title, room: facing, guide: 'Avancez droit vers la balise orange, puis arrêtez-vous face à elle. Après une seconde d’alignement, la porte reste ouverte.' },
+  { key: 'weight', label: weight.title, room: weight, guide: 'Poussez le bloc avec E, en vous rapprochant entre les deux poussées. Une fois le bloc sur la plaque, contournez-le et franchissez la porte.' },
 ];

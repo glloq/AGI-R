@@ -1,3 +1,4 @@
+import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { Sequence } from './sequence';
 import { SignalGraph, type Signal } from './signals';
@@ -18,6 +19,7 @@ export class World {
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
+  private readonly blocks: PushBlocks;
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
   private readonly counts = new Map<string, number>();
@@ -42,6 +44,7 @@ export class World {
     this.room = roomSchema.parse(input);
     this.player = [...this.room.spawn];
     this.graph = new SignalGraph(this.room);
+    this.blocks = new PushBlocks(this.room.entities);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     for (const { id, mechanism } of this.room.entities) {
@@ -75,6 +78,7 @@ export class World {
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
+    for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
     this.refreshSignals();
     for (const { id, mechanism } of this.room.entities) {
       if (mechanism?.type !== 'sequence') continue;
@@ -130,7 +134,7 @@ export class World {
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
-    const [x, y, z] = entity.position;
+    const [x, y, z] = this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'door' && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
@@ -231,8 +235,9 @@ export class World {
       if (entity.mechanism.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
       if (entity.mechanism.type === 'socket' &&
         (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
-      const candidate = Math.hypot(entity.position[0] - eye[0], entity.position[1] - eye[1], entity.position[2] - eye[2]);
-      if (candidate <= distance && this.obstruction(eye, entity.position, 0, entity.id) >= 1) {
+      const position = this.position(entity);
+      const candidate = Math.hypot(position[0] - eye[0], position[1] - eye[1], position[2] - eye[2]);
+      if (candidate <= distance && this.obstruction(eye, position, 0, entity.id) >= 1) {
         distance = candidate;
         closest = entity;
       }
@@ -282,6 +287,10 @@ export class World {
     if (target?.id !== id) return false;
     const mechanism = target.mechanism;
     if (!mechanism) return false;
+    if (mechanism.type === 'push-block') {
+      return this.blocks.push(target, this.player, entity => this.position(entity),
+        () => this.commitOutputs(this.blocks.signals(), true));
+    }
     if (mechanism.type === 'item') {
       this.inventory.add(id);
       this.events.emit({ entity: id, value: true });
@@ -319,19 +328,20 @@ export class World {
     return this.commitOutputs([[id, value]]);
   }
 
-  private commitOutputs(updates: readonly (readonly [string, Signal])[]) {
+  private commitOutputs(updates: readonly (readonly [string, Signal])[], geometryChanged = false) {
     const changed = new Map<string, Signal>();
     for (const [id, value] of updates) {
       const prior = this.outputs.get(id);
       if (prior === undefined) return false;
       if (!Object.is(prior, value)) changed.set(id, prior);
     }
-    if (!changed.size) return true;
+    if (!changed.size && !geometryChanged) return true;
     for (const [id, value] of updates) this.outputs.set(id, value);
     const previousSignals = this.signals;
     const previousOptics = this.optics;
     this.refreshSignals();
-    if (this.collides(this.player[0], this.player[2])) {
+    if (this.collides(this.player[0], this.player[2]) ||
+        this.blocks.intersectsMovedActuator(entity => this.position(entity, previousSignals), entity => this.position(entity))) {
       for (const [id, prior] of changed) this.outputs.set(id, prior);
       this.signals = previousSignals;
       this.optics = previousOptics;

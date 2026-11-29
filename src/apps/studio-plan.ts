@@ -6,6 +6,8 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   const inspector = host.querySelector<HTMLFormElement>('[data-inspector]')!;
   const selection = inspector.querySelector<HTMLSelectElement>('select')!;
   const fields = [...inspector.querySelectorAll<HTMLInputElement>('input[data-coordinate]')];
+  const weight = inspector.querySelector<HTMLInputElement>('[data-weight]')!;
+  const weightLabel = inspector.querySelector<HTMLLabelElement>('[data-weight-label]')!;
   let room: Room | undefined;
   let originX = 0;
   let originZ = 0;
@@ -46,6 +48,15 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   function select() {
     const entity = room?.entities.find(item => item.id === selection.value);
     fields.forEach((field, i) => { field.value = entity ? String(entity.position[i]) : ''; });
+    const mechanism = entity?.mechanism;
+    const configurable = mechanism?.type === 'push-block' || mechanism?.type === 'weight-plate';
+    weight.disabled = weightLabel.hidden = !configurable;
+    if (configurable) {
+      const isBlock = mechanism.type === 'push-block';
+      weightLabel.querySelector('span')!.textContent = isBlock ? 'Masse du bloc' : 'Seuil de la plaque';
+      weight.max = isBlock ? '100' : '1000';
+      weight.value = String(isBlock ? mechanism.weight : mechanism.threshold);
+    }
     inspector.querySelector<HTMLButtonElement>('button')!.disabled = !entity;
     paint();
   }
@@ -69,8 +80,13 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
     const position = fields.map(field => field.valueAsNumber);
     if (!latest || !position.every(Number.isFinite)) return;
     const revised = roomSchema.safeParse({
-      ...latest, entities: latest.entities.map(entity =>
-        entity.id === selection.value ? { ...entity, position } : entity),
+      ...latest, entities: latest.entities.map(entity => {
+        if (entity.id !== selection.value) return entity;
+        const mechanism = entity.mechanism;
+        if (mechanism?.type === 'push-block') return { ...entity, position, mechanism: { ...mechanism, weight: weight.valueAsNumber } };
+        if (mechanism?.type === 'weight-plate') return { ...entity, position, mechanism: { ...mechanism, threshold: weight.valueAsNumber } };
+        return { ...entity, position };
+      }),
     });
     if (revised.success) write(revised.data);
   };

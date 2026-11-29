@@ -6,7 +6,7 @@ import type { RoomModel } from './glb';
 import type { World } from '../runtime/world';
 
 const emissiveMechanisms = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor',
+  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate',
 ]);
 
 export class View {

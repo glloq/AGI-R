@@ -19,7 +19,10 @@ export const editorMarkup = `
         <label>X (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
         <label>Y (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
         <label>Z (m) <input data-coordinate type="number" min="-100" max="100" step="any" required></label>
-        <button type="submit">Appliquer la position</button>
+        <label data-weight-label hidden><span></span>
+          <input data-weight type="number" min="0.001" max="1000" step="any" disabled required>
+        </label>
+        <button type="submit">Appliquer les paramètres</button>
       </form>
       <div class="actions">
         <label for="plan-piece">Élément</label><select id="plan-piece" data-piece>

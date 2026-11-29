@@ -232,35 +232,42 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 });
 
 test('visite l’annexe du Player et retraverse la porte déjà ouverte', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
   const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
   await canvas.focus();
   await page.keyboard.down('d');
   await page.keyboard.down('w');
+  await page.clock.runFor(800);
   await expect(status).toContainText('Interrupteur');
   await page.keyboard.up('d');
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await page.keyboard.down('a');
-  await page.waitForTimeout(450);
+  await page.clock.runFor(555);
   await page.keyboard.up('a');
   await page.keyboard.down('w');
+  await page.clock.runFor(1450);
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
   await expect(canvas).toHaveCount(1);
+  await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   await page.reload();
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
   await canvas.focus();
+  await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await page.keyboard.press('e');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   await page.keyboard.down('w');
+  await page.clock.runFor(700);
   await expect(status).toContainText('Vers l’annexe');
   await page.keyboard.up('w');
 });
@@ -441,7 +448,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
   await add.click();
   await page.getByLabel('Entité', { exact: true }).selectOption('switch-1');
   await page.getByLabel('X (m)', { exact: true }).fill('-0.25');
-  await page.getByRole('button', { name: 'Appliquer la position' }).click();
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
   await expect(editor).toHaveValue(/-0.25/);
   await page.getByRole('button', { name: 'Annuler' }).click();
   await expect(editor).not.toHaveValue(/-0.25/);
@@ -476,4 +483,36 @@ test('insère une porte avec console imbriquée et teste son câblage sans édit
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate-1-console-lamp · actif');
   await expect(page.locator('[data-trace]')).toContainText('gate-1-door · actif');
+});
+
+test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant le bloc', async ({ page }) => {
+  await page.goto('./#/lab?scene=weight');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Bloc poussable');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(status).not.toContainText('Bloc poussable');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Bloc poussable');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+  await page.keyboard.down('a');
+  await expect(status).not.toContainText('Bloc poussable');
+  await page.keyboard.up('a');
+  await expect(trace).not.toContainText('gate · inactif');
+});
+
+test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByLabel('Prefab', { exact: true }).selectOption('weighted-gate');
+  await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('weighted-gate-1-plate');
+  await page.getByLabel('Seuil de la plaque').fill('3');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"threshold": 3/);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(page.getByLabel('Seuil de la plaque')).toHaveValue('2');
 });

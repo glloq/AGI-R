@@ -29,6 +29,8 @@
 | `timed-button` | | Booléen actif pendant `seconds` de simulation. Une nouvelle pression relance le délai |
 | `counter` | | Actif après `presses` interactions. L’interaction suivante remet le compteur à zéro |
 | `facing-sensor` | | Actif si le robot vise la balise dans un cône de demi-angle `halfAngle` (radians), à moins de `range` mètres et sans obstacle. Échantillonné au tick |
+| `push-block` | | Bloc solide poussé avec E par pas de 25 cm. Le trajet est vérifié contre les obstacles. `weight` définit sa masse logique |
+| `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |
 | `crank` | | Angle avec `stops` crans sur un tour |

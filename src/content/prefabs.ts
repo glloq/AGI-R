@@ -31,6 +31,15 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     children: [{ key: 'console', prefab: 'console', offset: [-0.45, 0, 0] }],
     links: [{ from: 'console-switch', to: 'door' }],
   },
+  'weighted-gate': {
+    label: 'Porte avec bloc et plaque de poids',
+    entities: [
+      box('door', 'Porte de poids', [0, 0.43, -0.65], [0.9, 0.86, 0.14], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+      box('block', 'Bloc poussable', [0, 0.14, 0.5], [0.24, 0.28, 0.24], '#e1a555', true, { type: 'push-block', weight: 2 }),
+      box('plate', 'Plaque de poids', [0, 0.015, 0], [0.34, 0.03, 0.34], '#75d9af', false, { type: 'weight-plate', threshold: 2 }),
+    ],
+    links: [{ from: 'plate', to: 'door' }],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [
