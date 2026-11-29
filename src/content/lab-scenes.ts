@@ -1,3 +1,4 @@
+import alignment from './alignment-lab.json';
 import memory from './memory-lab.json';
 import angle from './angle-lab.json';
 import optics from './optics-lab.json';
@@ -8,12 +9,13 @@ import socket from './socket-lab.json';
 import timed from './timed-lab.json';
 
 export const labScenes = [
-  { key: 'switch', label: 'Interrupteur et porte', room: reference },
-  { key: 'socket', label: socket.title, room: socket },
-  { key: 'optics', label: optics.title, room: optics },
-  { key: 'angle', label: angle.title, room: angle },
-  { key: 'timed', label: timed.title, room: timed },
-  { key: 'plate', label: plate.title, room: plate },
-  { key: 'memory', label: memory.title, room: memory },
-  { key: 'sequence', label: sequence.title, room: sequence },
+  { key: 'switch', label: 'Interrupteur et porte', room: reference, guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' },
+  { key: 'socket', label: socket.title, room: socket, guide: 'Ramassez le module, déposez-le dans le socle et vérifiez que la porte s’ouvre. Retirez-le pour refermer la porte.' },
+  { key: 'optics', label: optics.title, room: optics, guide: 'Tournez la manivelle d’un cran. Le rayon réfléchi doit atteindre le détecteur. Tournez encore pour couper le signal.' },
+  { key: 'angle', label: angle.title, room: angle, guide: 'Tournez la manivelle. Vérifiez que le miroir tourne deux fois plus et que la manivelle revient à zéro après un tour.' },
+  { key: 'timed', label: timed.title, room: timed, guide: 'Activez l’armement puis le bouton temporisé. La porte doit s’ouvrir pendant quatre secondes de simulation.' },
+  { key: 'plate', label: plate.title, room: plate, guide: 'Appuyez trois fois sur le compteur, puis marchez sur la plaque et traversez la porte.' },
+  { key: 'memory', label: memory.title, room: memory, guide: 'Donnez une impulsion de mémorisation et attendez qu’elle se termine. La porte reste ouverte jusqu’à l’impulsion de réinitialisation.' },
+  { key: 'sequence', label: sequence.title, room: sequence, guide: 'Activez les commandes A, C puis B. La porte reste ouverte une fois la suite reconnue.' },
+  { key: 'alignment', label: alignment.title, room: alignment, guide: 'Tournez chaque manivelle d’un cran. Leur somme doit atteindre 1,57 rad et allumer le voyant.' },
 ];

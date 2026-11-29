@@ -14,7 +14,7 @@ async function navigate() {
   cleanup?.();
   cleanup = undefined;
   const current = ++revision;
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1).split('?')[0] ?? '';
   const path = Object.hasOwn(routes, hash) ? hash as keyof typeof routes : '/play';
   for (const link of document.querySelectorAll('nav a')) {
     if (link.getAttribute('href') === `#${path}`) link.setAttribute('aria-current', 'page');

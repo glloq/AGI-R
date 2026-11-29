@@ -3,33 +3,82 @@ import { fillSceneOptions, layout } from './layout';
 import { startSession } from './session';
 
 export function mount(host: HTMLElement) {
-  const stage = layout(host, 'Interrupteur, porte et voyant', 'Lab', `
+  const request = new URLSearchParams(location.hash.split('?')[1]).get('scene');
+  const initial = labScenes.find(entry => entry.key === request) ?? labScenes[0]!;
+  const stage = layout(host, initial.label, 'Lab', `
     <section class="panel">
-      <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene>
-      </select>
+      <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
       <button type="button" data-reset>Réinitialiser la scène</button>
-      <h2>Signal de liaison</h2>
-      <p>Approchez le mécanisme ou le module et appuyez sur E. Suivez les changements dans la trace.</p>
+      <a data-scene-link> Lien direct vers la scène</a>
+      <p data-guide></p>
+      <h2>Trace des changements</h2>
       <pre data-trace aria-label="Trace de propagation"></pre>
+      <details data-inspector>
+        <summary>Signaux en direct</summary>
+        <table>
+          <thead><tr><th scope="col">Composant</th><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead>
+          <tbody data-signals></tbody>
+        </table>
+      </details>
     </section>`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const title = host.querySelector('h1')!;
   const trace = host.querySelector<HTMLElement>('[data-trace]')!;
+  const guide = host.querySelector<HTMLElement>('[data-guide]')!;
+  const link = host.querySelector<HTMLAnchorElement>('[data-scene-link]')!;
+  const inspector = host.querySelector<HTMLDetailsElement>('[data-inspector]')!;
+  const body = host.querySelector<HTMLTableSectionElement>('[data-signals]')!;
   fillSceneOptions(scene, labScenes);
-  let session = startSession(stage, labScenes[0]!.room);
+  scene.value = initial.key;
+  let session = startSession(stage, initial.room);
+  let cells: { id: string; cell: HTMLTableCellElement }[] = [];
+
+  function updateSignals() {
+    if (!inspector.open) return;
+    for (const { id, cell } of cells) {
+      const value = session.world.signalValue(id);
+      cell.textContent = typeof value === 'number' ? `${value.toFixed(2)} rad`
+        : value === undefined ? '—' : value ? 'actif' : 'inactif';
+    }
+  }
+
+  function describe(selected: typeof initial) {
+    title.textContent = selected.label;
+    guide.textContent = selected.guide;
+    link.href = `#/lab?scene=${selected.key}`;
+    body.replaceChildren();
+    const linked = new Set(selected.room.links.flatMap(({ from, to }) => [from, to]));
+    cells = session.world.room.entities.flatMap(entity => {
+      if (!linked.has(entity.id)) return [];
+      const row = body.insertRow();
+      row.insertCell().textContent = entity.label;
+      row.insertCell().textContent = entity.mechanism?.type ?? '—';
+      return [{ id: entity.id, cell: row.insertCell() }];
+    });
+    updateSignals();
+  }
+
+  describe(initial);
+  inspector.ontoggle = updateSignals;
   profile.onchange = () => session.setProfile(profile.value);
   function reset() {
     const selected = labScenes.find(entry => entry.key === scene.value);
     if (!selected) return;
-    title.textContent = selected.label;
     session.dispose();
     session = startSession(stage, selected.room);
     session.setProfile(profile.value);
     trace.textContent = '';
+    describe(selected);
   }
-  scene.onchange = reset;
+  scene.onchange = () => {
+    reset();
+    history.replaceState(history.state, '', link.href);
+  };
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
-  stage.addEventListener('diagnostic', () => { trace.textContent = session.trace.join('\n'); });
+  stage.addEventListener('diagnostic', () => {
+    trace.textContent = session.trace.join('\n');
+    updateSignals();
+  });
   return () => session.dispose();
 }

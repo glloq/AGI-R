@@ -1,3 +1,4 @@
+import { checkpointSchema, type Checkpoint } from './checkpoint';
 import { z } from 'zod';
 import { World } from './world';
 
@@ -31,6 +32,37 @@ export class Journey {
       }
       this.routes.set(key, route);
     }
+  }
+
+  checkpoint(): Checkpoint {
+    return {
+      version: 1,
+      campaign: 'atelier-annexe-v1',
+      room: this.active.room.id,
+      position: [...this.active.player],
+      switches: Array.from(this.rooms, ([room, world]) => ({ room, values: world.switchState() })),
+    };
+  }
+
+  restore(input: unknown) {
+    const result = checkpointSchema.safeParse(input);
+    if (!result.success) return false;
+    const saved = result.data;
+    const records = new Map(saved.switches.map(record => [record.room, record.values]));
+    if (records.size !== this.rooms.size || records.size !== saved.switches.length) return false;
+    const restored = new Map<string, World>();
+    for (const [id, current] of this.rooms) {
+      const values = records.get(id);
+      const world = new World(current.room);
+      if (!values || !world.restoreSwitches(values)) return false;
+      restored.set(id, world);
+    }
+    const active = restored.get(saved.room);
+    if (!active?.canSpawn(saved.position)) return false;
+    active.player.splice(0, 3, ...saved.position);
+    for (const [id, world] of restored) this.rooms.set(id, world);
+    this.active = active;
+    return true;
   }
 
   private key(room: string, exit: string) {
