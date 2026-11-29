@@ -82,7 +82,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       view.draw(world, yaw, binoculars ? zoom : 52, scale, clock.ticks, lamp);
       metrics.record(time, performance.now() - begin);
       const target = world.nearestInteractable();
-      const cargo = world.carriedItem ? ' · Module transporté' : '';
+      const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
+        : world.carriedCount === 1 ? ' · Module transporté' : '';
       const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
       const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
       if (status.textContent !== prompt) status.textContent = prompt;

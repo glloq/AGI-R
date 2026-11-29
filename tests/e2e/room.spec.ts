@@ -352,3 +352,31 @@ test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule',
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · inactif');
 });
+
+test('transporte deux modules et ouvre la porte avec les deux socles', async ({ page }) => {
+  await page.goto('./#/lab?scene=inventory');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Module bleu');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('a');
+  await expect(status).toContainText('Module ambre');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await page.keyboard.down('d');
+  await expect(status).toContainText('Module bleu');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(status).toContainText('2 modules transportés');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Socle bleu');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('blue-socket · actif');
+  await expect(trace).not.toContainText('gate · actif');
+  await page.keyboard.down('a');
+  await expect(status).toContainText('Socle ambre');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+});

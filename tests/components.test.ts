@@ -87,3 +87,43 @@ it('temporise un signal continu, mémorise sa sortie et privilégie la remise à
   expect(world.active('timer')).toBe(false);
   expect(world.active('gate')).toBe(false);
 });
+
+it('transporte simultanément deux modules et les affecte aux bons socles', async () => {
+  const { default: room } = await import('../src/content/inventory-lab.json');
+  const world = new World(room);
+  world.player.splice(0, 3, -0.4, 0, 1.5);
+  expect(world.interact('amber')).toBe(true);
+  world.player.splice(0, 3, 0.55, 0, 0.05);
+  expect(world.interact('blue-socket')).toBe(false);
+  world.player.splice(0, 3, 0.4, 0, 1.5);
+  expect(world.interact('blue')).toBe(true);
+  expect(world.carriedCount).toBe(2);
+  world.player.splice(0, 3, -0.55, 0, 0.05);
+  expect(world.interact('amber-socket')).toBe(true);
+  expect(world.carriedCount).toBe(1);
+  expect(world.active('gate')).toBe(false);
+  world.player.splice(0, 3, 0.55, 0, 0.05);
+  expect(world.interact('blue-socket')).toBe(true);
+  expect(world.carriedCount).toBe(0);
+  expect(world.active('gate')).toBe(true);
+  expect(world.interact('blue-socket')).toBe(true);
+  expect(world.carriedCount).toBe(1);
+  expect(world.active('gate')).toBe(false);
+});
+
+it('refuse un cinquième module sans le consommer', async () => {
+  const { default: room } = await import('../src/content/inventory-lab.json');
+  const items = Array.from({ length: 5 }, (_, i) => ({
+    id: `item-${i}`, label: `Module ${i}`, position: [i * 2, 0.34, 0],
+    size: [0.1, 0.1, 0.1], color: '#88cbdf', solid: false, mechanism: { type: 'item' },
+  }));
+  const world = new World({ ...room, entities: items, links: [] });
+  for (let i = 0; i < 4; i++) {
+    world.player.splice(0, 3, i * 2, 0, 0);
+    expect(world.interact(`item-${i}`)).toBe(true);
+  }
+  world.player.splice(0, 3, 8, 0, 0);
+  expect(world.interact('item-4')).toBe(false);
+  expect(world.carriedCount).toBe(4);
+  expect(world.visible(world.room.entities[4]!)).toBe(true);
+});

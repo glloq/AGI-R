@@ -52,6 +52,10 @@ Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier tro
 
 « Mémoire et réinitialisation » montre une mémoire booléenne qui se maintient par une porte OU après la fin de l’impulsion. Une seconde impulsion interrompt la rétroaction. La minuterie, la bascule et les mémoires lisent les mêmes signaux avant de publier leurs sorties ensemble. La sortie d’un composant cadencé n’atteint l’entrée d’un autre composant cadencé qu’au tick suivant. Si une mise à jour du lot bloquerait le robot dans une porte, le moteur conserve les valeurs précédentes et réévalue la transition au tick suivant.
 
+## Inventaire et socles
+
+Un robot peut transporter jusqu’à quatre modules dans une salle. Chaque module est unique. Un socle accepte l’identifiant indiqué dans son champ `item` et laisse récupérer le module tant qu’il reste une place libre. Combiner les sorties de deux socles avec une porte logique ET pour exiger les deux modules à la fois.
+
 ## Terminal et optique pilotée
 
 Le terminal accepte plusieurs réponses. Il compare après retrait des espaces de bord, normalisation Unicode NFC et conversion en minuscules. Les accents significatifs restent distincts. Les réponses sont des données locales de la scène et ne constituent pas un contrôle d’accès.

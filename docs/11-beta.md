@@ -19,5 +19,6 @@ Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions.
 | Coulisse et sélecteur | `#/lab?scene=slider` | Deux crans jusqu’à la butée, puis sélection de l’angle zéro |
 | Projecteur et obturateur | `#/lab?scene=shutter` | Le rayon allumé reste bloqué, puis atteint le détecteur après un cran |
 | Minuterie et bascule | `#/lab?scene=relay` | Attendre deux secondes, couper la minuterie et vérifier le maintien jusqu’au reset |
+| Deux modules et deux socles | `#/lab?scene=inventory` | Transporter les deux modules, puis vérifier que la porte exige les deux socles |
 
 Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.
