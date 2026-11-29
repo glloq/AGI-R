@@ -57,3 +57,33 @@ it('allume un projecteur et libère son faisceau avec un obstacle mobile', async
     { from: 'receiver', to: 'projector' }, room.links[1],
   ] })).toThrow(/Cycle combinatoire/);
 });
+
+it('temporise un signal continu, mémorise sa sortie et privilégie la remise à zéro', async () => {
+  const { default: room } = await import('../src/content/relay-lab.json');
+  const world = new World(room);
+  const step = (ticks: number) => {
+    for (let i = 0; i < ticks; i++) world.step(0, 0, 1 / 30);
+  };
+  world.player[0] = -0.425;
+  expect(world.interact('enable')).toBe(true);
+  step(30);
+  expect(world.interact('enable')).toBe(true);
+  step(1);
+  expect(world.interact('enable')).toBe(true);
+  step(59);
+  expect(world.active('timer')).toBe(false);
+  step(1);
+  expect(world.active('timer')).toBe(true);
+  expect(world.active('gate')).toBe(false);
+  step(1);
+  expect(world.active('gate')).toBe(true);
+  world.player[0] = 0.425;
+  expect(world.interact('reset')).toBe(true);
+  step(1);
+  expect(world.active('gate')).toBe(false);
+  world.player[0] = -0.425;
+  expect(world.interact('enable')).toBe(true);
+  step(30);
+  expect(world.active('timer')).toBe(false);
+  expect(world.active('gate')).toBe(false);
+});

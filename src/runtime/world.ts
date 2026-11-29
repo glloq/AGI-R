@@ -24,7 +24,10 @@ export class World {
     sequence: Sequence;
     sources: Map<string, string>;
   }[] = [];
-  private readonly delays: { id: string; source?: string }[] = [];
+  private readonly clocked: {
+    id: string;
+    sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => boolean;
+  }[] = [];
   private readonly timers = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
@@ -39,9 +42,27 @@ export class World {
     this.graph = new SignalGraph(this.room);
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch' || mechanism?.type === 'tick-delay') this.outputs.set(id, mechanism.initial);
-      if (mechanism?.type === 'tick-delay') {
-        this.delays.push({ id, source: this.room.links.find(link => link.to === id)?.from });
+      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
+        const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
+        const read = (signals: ReadonlyMap<string, Signal>, input: string) =>
+          signals.get(sources.get(input) ?? '') === true;
+        if (mechanism.type === 'signal-timer') {
+          const duration = mechanism.seconds;
+          let elapsed = 0;
+          this.outputs.set(id, false);
+          this.clocked.push({ id, sample: (signals, seconds) => {
+            elapsed = read(signals, 'in') ? Math.min(duration, elapsed + seconds) : 0;
+            return elapsed + 1e-9 >= duration;
+          } });
+        } else {
+          this.outputs.set(id, mechanism.initial);
+          const sample = mechanism.type === 'tick-delay'
+            ? (signals: ReadonlyMap<string, Signal>) => read(signals, 'in')
+            : (signals: ReadonlyMap<string, Signal>) =>
+                !read(signals, 'reset') && (read(signals, 'set') || signals.get(id) === true);
+          this.clocked.push({ id, sample });
+        }
       }
       if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
         this.outputs.set(id, false);
@@ -159,9 +180,8 @@ export class World {
         value => this.commitOutput(id, value, this.carried),
       );
     }
-    if (this.delays.length) {
-      const updates = this.delays.map(({ id, source }) =>
-        [id, source !== undefined && sampledSignals.get(source) === true] as const);
+    if (this.clocked.length) {
+      const updates = this.clocked.map(({ id, sample }) => [id, sample(sampledSignals, seconds)] as const);
       this.commitOutputs(updates, this.carried);
     }
     this.events.flush();

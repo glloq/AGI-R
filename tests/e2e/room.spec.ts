@@ -331,3 +331,24 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
   await page.keyboard.press('e');
   await expect(trace).toContainText('receiver · actif');
 });
+
+test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule', async ({ page }) => {
+  await page.goto('./#/lab?scene=relay');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await page.locator('canvas').focus();
+  await page.keyboard.down('a');
+  await expect(status).toContainText('Commande de minuterie');
+  await page.keyboard.up('a');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('timer · actif', { timeout: 6500 });
+  await expect(trace).toContainText('gate · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('timer · inactif');
+  await expect(trace).not.toContainText('gate · inactif');
+  await page.keyboard.down('d');
+  await expect(status).toContainText('Impulsion de réinitialisation');
+  await page.keyboard.up('d');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · inactif');
+});

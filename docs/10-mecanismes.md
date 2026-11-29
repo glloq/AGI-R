@@ -21,6 +21,8 @@
 
 | Type | Entrées | Sortie ou effet |
 |---|---|---|
+| `signal-timer` | `in` booléen | Actif après `seconds` continues. Une interruption remet le délai à zéro |
+| `latch` | `set`, `reset` booléens | Mémorise l’activation. Si les deux entrées sont vraies, la remise à zéro est prioritaire |
 | `tick-delay` | `in` booléen | Échantillonne son entrée au tick suivant. `initial` vaut faux par défaut |
 | `sequence` | `a`, `b`, `c`, `reset` | Mémorise l’ordre des fronts montants défini dans `steps`. Sortie maintenue jusqu’au reset |
 | `switch` | | Booléen alterné avec E |
@@ -48,7 +50,7 @@ Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier tro
 
 ## Rétroaction
 
-« Mémoire et réinitialisation » montre une mémoire booléenne qui se maintient par une porte OU après la fin de l’impulsion. Une seconde impulsion interrompt la rétroaction. Toutes les mémoires lisent les mêmes signaux avant de publier leurs sorties ensemble. Si une mise à jour du lot bloquerait le robot dans une porte, le moteur conserve les valeurs précédentes et réévalue la transition au tick suivant.
+« Mémoire et réinitialisation » montre une mémoire booléenne qui se maintient par une porte OU après la fin de l’impulsion. Une seconde impulsion interrompt la rétroaction. La minuterie, la bascule et les mémoires lisent les mêmes signaux avant de publier leurs sorties ensemble. La sortie d’un composant cadencé n’atteint l’entrée d’un autre composant cadencé qu’au tick suivant. Si une mise à jour du lot bloquerait le robot dans une porte, le moteur conserve les valeurs précédentes et réévalue la transition au tick suivant.
 
 ## Terminal et optique pilotée
 

@@ -1,3 +1,4 @@
+import relay from './relay-lab.json';
 import shutter from './shutter-lab.json';
 import terminal from './terminal-lab.json';
 import slider from './slider-lab.json';
@@ -24,4 +25,5 @@ export const labScenes = [
   { key: 'terminal', label: terminal.title, room: terminal, guide: 'Approchez le terminal, puis ouvrez-le avec E. Utilisez l’indice et vérifiez que la réponse ouvre la porte.' },
   { key: 'slider', label: slider.title, room: slider, guide: 'Tournez la manivelle deux fois pour lever la coulisse. Actionnez la commande de retour pour sélectionner l’angle zéro.' },
   { key: 'shutter', label: shutter.title, room: shutter, guide: 'Allumez le projecteur, puis levez l’obturateur d’un cran. Le rayon doit atteindre le détecteur.' },
+  { key: 'relay', label: relay.title, room: relay, guide: 'Activez la minuterie et attendez deux secondes. Coupez la commande : la porte reste ouverte. Réinitialisez la bascule pour la refermer.' },
 ];

@@ -48,7 +48,7 @@ export function mount(host: HTMLElement) {
     const labels = [type];
     if (entries.length) labels.push(`entrées ${entries.join(', ')}`);
     if (descriptor.output) labels.push(`sortie ${descriptor.output}`);
-    if (descriptor.delayed) labels.push('mémoire sur un tick');
+    if (descriptor.delayed) labels.push('échantillonné au tick');
     if (descriptor.interactive) labels.push('commande E');
     const row = document.createElement('li');
     row.textContent = labels.join(' · ');
