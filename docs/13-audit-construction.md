@@ -20,4 +20,10 @@ L’audit part de l’intégration R-01 V4.1 et de la branche `main` contenant l
 4. Utiliser « Annuler » ou « Rétablir » pour les commandes de l’éditeur. Une saisie JSON manuelle ouvre un nouvel historique d’édition.
 5. Cliquer sur « Jouer ici » pour tester la salle en 3D, puis exporter le JSON ou le GLB. Les actions jouées ne modifient pas le document.
 
-L’enveloppe est garantie à la génération. Une validation géométrique des enveloppes modifiées ou importées, les ouvertures internes, les prefabs imbriqués, l’édition 3D et la composition de plusieurs composants demeurent des jalons distincts.
+L’enveloppe est garantie à la génération. Une validation géométrique des enveloppes modifiées ou importées, les ouvertures internes, l’édition 3D et la composition de plusieurs composants demeurent des jalons distincts.
+
+## Bibliothèque de prefabs
+
+Le formulaire **Prefab** insère une console câblée, une porte avec console imbriquée ou un établi industriel. L’origine est un décalage en mètres dans la salle. Chaque insertion est une seule commande d’édition et se répercute immédiatement sur le plan.
+
+Le moteur développe les pièces, les décalages des sous-ensembles et leurs liaisons avant validation. Chaque instance reçoit un préfixe unique. La porte et le voyant d’une instance suivent uniquement sa propre console. Le résultat reste une salle JSON v1 exportable vers le runtime et vers GLB. Les instances développées se modifient en tant qu’entités ordinaires. La mise à jour automatique d’instances déjà placées et la création de prefabs utilisateur depuis Studio restent à faire.

@@ -1,0 +1,78 @@
+import { roomSchema, type Entity, type Room } from './room';
+
+type Position = Entity['position'];
+type Link = Omit<Room['links'][number], 'input'> & { input?: string };
+type Prefab = {
+  label: string;
+  entities: Entity[];
+  links?: Link[];
+  children?: { key: string; prefab: string; offset: Position }[];
+};
+
+function box(id: string, label: string, position: Position, size: Position, color: string, solid: boolean, mechanism?: Entity['mechanism']): Entity {
+  return { id, label, position, size, color, solid, mechanism };
+}
+
+export const prefabLibrary: Readonly<Record<string, Prefab>> = {
+  console: {
+    label: 'Console avec interrupteur et voyant',
+    entities: [
+      box('base', 'Socle de commande', [0, 0.11, 0], [0.35, 0.22, 0.32], '#486572', true),
+      box('switch', 'Interrupteur de console', [0, 0.3, 0.08], [0.16, 0.12, 0.1], '#e1a555', false, { type: 'switch', initial: false }),
+      box('lamp', 'Voyant de console', [0.1, 0.29, -0.04], [0.08, 0.08, 0.08], '#75d9af', false, { type: 'lamp' }),
+    ],
+    links: [{ from: 'switch', to: 'lamp' }],
+  },
+  gate: {
+    label: 'Porte avec console câblée',
+    entities: [
+      box('door', 'Porte du prefab', [0, 0.43, -0.65], [0.9, 0.86, 0.14], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+    ],
+    children: [{ key: 'console', prefab: 'console', offset: [-0.45, 0, 0] }],
+    links: [{ from: 'console-switch', to: 'door' }],
+  },
+  bench: {
+    label: 'Établi industriel',
+    entities: [
+      box('top', 'Plateau de l’établi', [0, 0.82, 0], [1.1, 0.1, 0.55], '#647987', true),
+      ...([-1, 1] as const).flatMap(x => ([-1, 1] as const).map(z =>
+        box(`leg-${x < 0 ? 'w' : 'e'}${z < 0 ? 'n' : 's'}`, 'Pied de l’établi',
+          [x * 0.46, 0.39, z * 0.21], [0.09, 0.78, 0.09], '#415463', true),
+      )),
+    ],
+  },
+};
+
+const translate = (a: Position, b: Position): Position => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+export function insertPrefab(room: Room, prefabId: string, offset: Position): Room {
+  let serial = 1;
+  const occupied = new Set(room.entities.map(entity => entity.id));
+  while ([...occupied].some(id => id.startsWith(`${prefabId}-${serial}-`))) serial++;
+  const entities = [...room.entities];
+  const links: Link[] = [...room.links];
+  const ancestors = new Set<string>();
+
+  function append(key: string, prefix: string, position: Position) {
+    if (!Object.hasOwn(prefabLibrary, key)) throw new Error(`Prefab inconnu : ${key}`);
+    if (ancestors.has(key)) throw new Error(`Imbrication cyclique : ${key}`);
+    ancestors.add(key);
+    const prefab = prefabLibrary[key]!;
+    const scoped = (id: string) => `${prefix}-${id}`;
+    for (const entity of prefab.entities) {
+      const copy = structuredClone(entity);
+      copy.id = scoped(entity.id);
+      copy.position = translate(entity.position, position);
+      if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
+      entities.push(copy);
+    }
+    for (const child of prefab.children ?? []) append(child.prefab, scoped(child.key), translate(position, child.offset));
+    for (const link of prefab.links ?? []) {
+      links.push({ ...link, from: scoped(link.from), to: scoped(link.to) });
+    }
+    ancestors.delete(key);
+  }
+
+  append(prefabId, `${prefabId}-${serial}`, offset);
+  return roomSchema.parse({ ...room, entities, links });
+}

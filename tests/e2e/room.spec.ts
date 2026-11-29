@@ -459,3 +459,21 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('door-1 · actif');
 });
+
+test('insère une porte avec console imbriquée et teste son câblage sans édition JSON', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByLabel('Prefab', { exact: true }).selectOption('gate');
+  await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
+  const editor = page.getByLabel('Salle JSON v1');
+  await expect(editor).toHaveValue(/gate-1-console-switch/);
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(editor).not.toHaveValue(/gate-1-console-switch/);
+  await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await page.locator('canvas[data-robot-model]').focus();
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur de console');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate-1-console-lamp · actif');
+  await expect(page.locator('[data-trace]')).toContainText('gate-1-door · actif');
+});

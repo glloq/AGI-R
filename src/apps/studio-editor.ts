@@ -1,3 +1,4 @@
+import { insertPrefab, prefabLibrary } from '../content/prefabs';
 import { createClosedRoom } from '../content/room-builder';
 import { ports, roomSchema, type Room } from '../content/room';
 import { mountPlan } from './studio-plan';
@@ -31,6 +32,13 @@ export const editorMarkup = `
         <button type="button" data-undo>Annuler</button>
         <button type="button" data-redo>Rétablir</button>
       </div>
+      <form data-prefab>
+        <label for="studio-prefab">Prefab</label><select id="studio-prefab" name="prefab"></select>
+        <label>Origine X (m) <input name="x" type="number" step="any" min="-100" max="100" value="0.5" required></label>
+        <label>Origine Y (m) <input name="y" type="number" step="any" min="-100" max="100" value="0" required></label>
+        <label>Origine Z (m) <input name="z" type="number" step="any" min="-100" max="100" value="-0.5" required></label>
+        <button type="submit">Insérer le prefab câblé ou décoratif</button>
+      </form>
       <form data-connect>
         <label for="plan-from">Source</label><select id="plan-from" name="from"></select>
         <label for="plan-to">Destination</label><select id="plan-to" name="to"></select>
@@ -146,6 +154,24 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
       ...pieces[kind], id: `${kind}-${index}`, position: [0.6, 0.4, -0.6],
       size: kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22], color: '#d8a45f',
     }] });
+  };
+  const prefabForm = host.querySelector<HTMLFormElement>('[data-prefab]')!;
+  const prefabSelection = prefabForm.elements.namedItem('prefab') as HTMLSelectElement;
+  for (const [key, prefab] of Object.entries(prefabLibrary)) {
+    prefabSelection.add(new Option(prefab.label, key));
+  }
+  prefabForm.onsubmit = event => {
+    event.preventDefault();
+    const next = read();
+    if (!next) return;
+    const values = new FormData(prefabForm);
+    try {
+      write(insertPrefab(next, prefabSelection.value, [
+        Number(values.get('x')), Number(values.get('y')), Number(values.get('z')),
+      ]));
+    } catch (error) {
+      editResult.textContent = error instanceof Error ? error.message : String(error);
+    }
   };
   connect.onsubmit = event => {
     event.preventDefault();
