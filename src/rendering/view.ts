@@ -1,3 +1,4 @@
+import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel, RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
@@ -9,6 +10,14 @@ const emissiveMechanisms = new Set([
   'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate',
 ]);
 
+export interface RobotLook {
+  firstPerson: boolean;
+  height: number;
+  yaw: number;
+  pitch: number;
+  projecting: boolean;
+}
+
 export class View {
   readonly renderer: T.WebGLRenderer;
   readonly camera = new T.PerspectiveCamera(52, 1, 0.1, 100);
@@ -17,6 +26,7 @@ export class View {
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly objects = new Map<string, T.Object3D>();
+  private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
   private disposed = false;
@@ -33,7 +43,7 @@ export class View {
   readonly software: boolean | undefined;
   readonly textureLimit: number;
 
-  constructor(private readonly host: HTMLElement, world: World, model?: RoomModel) {
+  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
     const context = canvas.getContext('webgl2', { antialias: false });
@@ -47,6 +57,7 @@ export class View {
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     this.scene.add(new T.HemisphereLight('#e8f8ff', '#445260', 2));
     const sun = new T.DirectionalLight('#fff1db', 2.4);
@@ -117,7 +128,7 @@ export class View {
     return mesh;
   }
 
-  draw(world: World, yaw: number, zoom: number, scale: number, ticks: number, lamp: boolean) {
+  draw(world: World, yaw: number, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     const hostWidth = this.host.clientWidth;
     const hostHeight = this.host.clientHeight;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
@@ -169,11 +180,32 @@ export class View {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
     });
     const target = this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
-    const offset = new T.Vector3(Math.sin(yaw) * 2, 1.35, Math.cos(yaw) * 2);
-    const end = target.clone().add(offset);
-    const fraction = world.obstruction(target.toArray(), end.toArray(), 0.07);
-    this.camera.position.copy(target).addScaledVector(offset, Math.max(0.02, fraction - 0.01));
-    this.camera.lookAt(target);
+    const eye = target.clone();
+    const elevated = eye.clone().add(new T.Vector3(0, look.height, 0));
+    const clearance = world.obstruction(eye.toArray(), elevated.toArray(), 0.015);
+    eye.lerp(elevated, clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
+    const heading = world.heading + look.yaw;
+    const direction = new T.Vector3(
+      -Math.sin(heading) * Math.cos(look.pitch), Math.sin(look.pitch), -Math.cos(heading) * Math.cos(look.pitch),
+    );
+    this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
+    this.lamp.visible = lamp;
+    // The spotlight is parented to the robot. In first person its housing is hidden independently.
+    this.placeholder.visible = !look.firstPerson && !this.visual;
+    if (this.visual) this.visual.group.visible = !look.firstPerson;
+    this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
+    const lit = this.projection.place(world, eye, direction, look.projecting);
+    this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
+    if (look.firstPerson) {
+      this.camera.position.copy(eye);
+      this.camera.lookAt(eye.clone().add(direction));
+    } else {
+      const offset = new T.Vector3(Math.sin(yaw) * 2, 1.35, Math.cos(yaw) * 2);
+      const end = target.clone().add(offset);
+      const fraction = world.obstruction(target.toArray(), end.toArray(), 0.07);
+      this.camera.position.copy(target).addScaledVector(offset, Math.max(0.02, fraction - 0.01));
+      this.camera.lookAt(target);
+    }
     if (this.camera.fov !== zoom) {
       this.camera.fov = zoom;
       this.camera.updateProjectionMatrix();
@@ -201,6 +233,7 @@ export class View {
   dispose() {
     this.disposed = true;
     this.visual?.dispose();
+    this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
     this.beam.geometry.dispose();

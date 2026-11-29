@@ -29,3 +29,8 @@ Modèle accepté pour bêta, non qualifié sur ancien GPU. Le viewer précédent
 Le groupe visuel Y-up pivote de π pour placer l’avant dans le sens de marche du moteur. Le runtime prépare la pose normale à partir du sidecar, ferme la trappe et le projecteur, range le bras et place le modèle au sol avec une hauteur visuelle de 0,38 m. Le contrôleur et sa boîte de collision conservent leurs paramètres. Les chenilles utilisent deux lots instanciés et suivent les déplacements et changements de cap du robot. Le modèle GLB analysé est partagé entre les vues de la page. Chaque vue possède ses instances.
 
 Lancer `npm run dev`, puis ouvrir **Player** ou **Lab** pour déplacer le robot en jeu. Le lien **Atelier R‑01** ouvre le visualiseur original pour essayer séparément le cou, le bras, la pince et le projecteur. Les commandes d’articulation de l’atelier restent propres à ce visualiseur. La qualification GPU sur ancien PC reste ouverte.
+
+
+## Vue embarquée et photographie
+
+**A** sélectionne la caméra embarquée. L’orientation à la souris et les commandes de tête pilotent la vue et la direction de projection. **E** copie la prochaine image du rendu déjà cadencé dans une photo de 768 px maximum sur son plus grand côté. **P** affiche la dernière photo sur la première surface solide visée. Le rectangle est limité aux dimensions de la face touchée. Ce premier usage est visuel et ne valide aucune énigme. La photo reste disponible entre les salles pendant la visite du Player.

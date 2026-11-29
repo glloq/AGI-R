@@ -33,6 +33,11 @@ export function loadRobotModel() {
 export class RobotVisual {
   readonly group = new Group();
   readonly size: Vector3Tuple;
+  private readonly head: Object3D;
+  private readonly pitch: Object3D;
+  private readonly neck: Object3D[];
+  private readonly restHeight: number;
+  private readonly sizeScale: number;
   private readonly tracks: InstancedMesh[];
   private readonly treadPose = new Object3D();
   private readonly phases = [0, 0];
@@ -63,14 +68,12 @@ export class RobotVisual {
     for (const index of [106, 107, 131, 134, 138, 148]) reset(index);
     find(134).visible = false;
     find(148).visible = false;
-    const head = find(106);
+    this.head = find(106);
+    this.pitch = find(107);
+    this.neck = [103, 104, 105].map(reset);
     const { neckMinY, neckMaxY } = rig.limits;
-    head.position.y = neckMinY + (neckMaxY - neckMinY) * rig.defaultSettings.neck / 100;
-    for (let index = 0; index < 3; index++) {
-      const stage = reset(103 + index);
-      stage.position.y = 0.13 + (head.position.y - 0.13) * ((index + 1) / 3) - 0.027;
-      stage.scale.y = Math.max(0.35, (head.position.y - 0.13) / 3 / 0.076 + 0.2);
-    }
+    this.restHeight = neckMinY + (neckMaxY - neckMinY) * rig.defaultSettings.neck / 100;
+    this.poseNeck(this.restHeight);
 
     model.updateMatrixWorld(true);
     const bounds = new Box3();
@@ -83,6 +86,7 @@ export class RobotVisual {
     const height = bounds.max.y - bounds.min.y;
     if (!Number.isFinite(height) || height <= 0) throw new Error('Dimensions R-01 invalides.');
     const scale = robotDimensions.height / height;
+    this.sizeScale = scale;
     this.size = [(bounds.max.x - bounds.min.x) * scale, robotDimensions.height, (bounds.max.z - bounds.min.z) * scale];
     model.scale.multiplyScalar(scale);
     model.position.y -= bounds.min.y * scale;
@@ -105,6 +109,21 @@ export class RobotVisual {
       return instances;
     });
     this.updateTracks();
+  }
+
+  private poseNeck(height: number) {
+    this.head.position.y = height;
+    this.neck.forEach((stage, index) => {
+      stage.position.y = 0.13 + (height - 0.13) * ((index + 1) / 3) - 0.027;
+      stage.scale.y = Math.max(0.35, (height - 0.13) / 3 / 0.076 + 0.2);
+    });
+  }
+
+  pointHead(lift: number, yaw: number, pitch: number) {
+    const height = this.restHeight + lift / this.sizeScale;
+    this.poseNeck(Math.max(rig.limits.neckMinY, Math.min(rig.limits.neckMaxY, height)));
+    this.head.rotation.y = yaw;
+    this.pitch.rotation.x = -pitch;
   }
 
   update(position: Vector3Tuple, heading: number) {

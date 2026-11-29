@@ -142,9 +142,9 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await expect(page.locator('[data-result]')).toContainText('Salle validée');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(page.locator('[data-status]')).toContainText('armement');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('enable · actif');
   await page.keyboard.down('d');
@@ -200,7 +200,7 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Commande B');
   await page.locator('canvas[data-robot-model]').focus();
-  for (const [key, button] of [['a', 'A'], ['d', 'C'], ['a', 'B']]) {
+  for (const [key, button] of [['q', 'A'], ['d', 'C'], ['q', 'B']]) {
     await page.keyboard.down(key!);
     await expect(status).toContainText(`Commande ${button}`);
     await page.keyboard.up(key!);
@@ -217,9 +217,9 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Impulsion de réinitialisation');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).toContainText('Impulsion de mémorisation');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · actif');
   await expect(trace).toContainText('set · inactif');
@@ -245,9 +245,9 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await page.keyboard.up('d');
   await page.keyboard.up('w');
   await page.keyboard.press('e');
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await page.clock.runFor(555);
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.down('w');
   await page.clock.runFor(1450);
   await expect(status).toContainText('Vers l’annexe');
@@ -281,9 +281,9 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
   await expect(lamp).toContainText('inactif');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(page.locator('[data-status]')).toContainText('Manivelle gauche');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(sum).toContainText('0.79 rad');
   await page.keyboard.down('d');
@@ -326,9 +326,9 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).toContainText('Alimentation du projecteur');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(trace).toContainText('power · actif');
   await expect(trace).not.toContainText('receiver · actif');
@@ -344,9 +344,9 @@ test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule',
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).toContainText('Commande de minuterie');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(trace).toContainText('timer · actif', { timeout: 6500 });
   await expect(trace).toContainText('gate · actif');
@@ -366,9 +366,9 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Module bleu');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).toContainText('Module ambre');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await page.keyboard.down('d');
   await expect(status).toContainText('Module bleu');
@@ -386,9 +386,9 @@ test('transporte deux modules et ouvre la porte avec les deux socles', async ({ 
   await page.keyboard.press('e');
   await expect(trace).toContainText('blue-socket · actif');
   await expect(trace).not.toContainText('gate · actif');
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).toContainText('Socle ambre');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · actif');
 });
@@ -498,9 +498,9 @@ test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant l
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect(trace).toContainText('gate · actif');
-  await page.keyboard.down('a');
+  await page.keyboard.down('q');
   await expect(status).not.toContainText('Bloc poussable');
-  await page.keyboard.up('a');
+  await page.keyboard.up('q');
   await expect(trace).not.toContainText('gate · inactif');
 });
 
@@ -560,4 +560,44 @@ test('incline le miroir et éclaire le détecteur en hauteur en profil économiq
   await expect(trace).toContainText('receiver · actif');
   await page.keyboard.press('e');
   await expect(trace).toContainText('receiver · inactif');
+});
+
+test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface', async ({ page }) => {
+  await page.addInitScript(() => {
+    const draw = CanvasRenderingContext2D.prototype.drawImage;
+    Object.defineProperty(CanvasRenderingContext2D.prototype, 'drawImage', {
+      value: function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+        Reflect.apply(draw, this, args);
+        if (args[0] instanceof HTMLCanvasElement && args[0].dataset.viewMode === 'robot') {
+          const pixels = this.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
+          document.documentElement.dataset.photoPixels = String(pixels.some((value, index) => index % 4 !== 3 && value > 0));
+        }
+      },
+    });
+  });
+  await page.goto('./#/lab');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.keyboard.press('+');
+  await expect(canvas).toHaveAttribute('data-view-zoom', '49');
+  await canvas.dispatchEvent('keydown', { key: '&' });
+  await expect(canvas).toHaveAttribute('data-head-height', '0.02');
+  await canvas.dispatchEvent('keydown', { key: 'é' });
+  await expect(canvas).toHaveAttribute('data-head-height', '0.00');
+  await canvas.dispatchEvent('keydown', { key: '"' });
+  await expect(canvas).toHaveAttribute('data-head-yaw', '-0.12');
+  await canvas.dispatchEvent('keydown', { key: "'" });
+  await expect(canvas).toHaveAttribute('data-head-yaw', '0.00');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await expect(page.locator('html')).toHaveAttribute('data-photo-pixels', 'true');
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  await page.keyboard.press('a');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection', 'off');
 });

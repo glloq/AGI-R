@@ -10,10 +10,12 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
         </select></label>
       </div>
       <div class="stage">
+        <span class="robot-aim" aria-hidden="true">+</span>
         <output data-hud>Initialisation WebGL 2…</output>
         <output data-status role="status"></output>
       </div>
-      <p class="controls"><kbd>ZQSD</kbd> <kbd>WASD</kbd> ou flèches · Glisser pour orienter la caméra · <kbd>E</kbd> Interagir · <kbd>B</kbd> Jumelles · <kbd>F</kbd> Lampe</p>
+      <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour viser · <kbd>+</kbd>/<kbd>−</kbd> Zoom · <kbd>E</kbd> Interagir ou photographier · <kbd>P</kbd> Projeter</p>
+      <p class="controls"><kbd>&amp;</kbd>/<kbd>é</kbd> Monter/descendre la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> Rotation de la tête · <kbd>B</kbd> Jumelles · <kbd>F</kbd> Lampe</p>
       ${controls}
     </section>`;
   host.querySelector('h1')!.textContent = title;

@@ -54,7 +54,9 @@ npm ci
 npm run dev
 ```
 
-Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Les touches ZQSD, WASD et les flèches déplacent le robot. Glisser sur la vue oriente la caméra. E commande le mécanisme à portée, B active les jumelles, la molette règle le zoom et F allume la lampe. Cliquer sur la vue pour lui rendre le focus après avoir utilisé un formulaire.
+Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Déplace le robot avec **ZQSD** ou les flèches. **A** bascule entre la vue extérieure et la vue du R‑01. Dans la vue du robot, glisse à la souris pour viser, utilise **+ / −** pour zoomer et appuie sur **E** pour prendre la photo. **P** affiche la dernière photo sur la première surface visée et la masque au second appui. Hors de la vue du robot, **E** interagit avec les mécanismes.
+
+**& / é** monte ou descend la tête, **" / '** la tourne vers Y− ou Y+. **B** active les jumelles en vue extérieure et **F** allume la lampe. La photo est conservée lors des changements de salle du Player pendant la visite.
 
 Dans `#/play`, l’interrupteur ouvre l’accès à l’annexe. Le Player enregistre la salle active, la position du robot et les interrupteurs dans IndexedDB. Après rechargement, la visite reprend au dernier point enregistré, y compris après un aller-retour par l’annexe.
 

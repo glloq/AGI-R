@@ -1,3 +1,4 @@
+import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { World } from '../runtime/world';
@@ -6,14 +7,14 @@ import type { RoomModel } from '../rendering/glb';
 import { View } from '../rendering/view';
 
 const clock = new EngineClock();
-const movement = new Set(['w', 'z', 'a', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
-export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void) {
+export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto()) {
   const loadingStarted = performance.now();
   const world = input instanceof World ? input : new World(input);
   const controller = new AbortController();
   const { signal } = controller;
-  const view = new View(host, world, model);
+  const view = new View(host, world, photo, model);
   const metrics = new Metrics();
   const pressed = new Set<string>();
   let frame = 0;
@@ -23,7 +24,16 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let zoom = 28;
   let binoculars = false;
   let lamp = false;
-  let drag: number | undefined;
+  let drag: { x: number; y: number } | undefined;
+  let firstPerson = false;
+  let headHeight = 0;
+  let headYaw = 0;
+  let viewYaw = 0;
+  let pitch = 0;
+  let projecting = false;
+  let capturePending = false;
+  let viewZoom = 52;
+  const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   let unavailable = false;
   let nextUpdate = 0;
   let started = performance.now();
@@ -73,20 +83,33 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   function loop(time: number) {
     const render = clock.advance(time, rate, seconds => {
       const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
-      const x = held('d', 'arrowright') - held('a', 'q', 'arrowleft');
+      const x = held('d', 'arrowright') - held('q', 'arrowleft');
       const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
       world.step(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
     });
     if (render) {
       const begin = performance.now();
-      view.draw(world, yaw, binoculars ? zoom : 52, scale, clock.ticks, lamp);
+      view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, {
+        firstPerson, height: headHeight, yaw: clamp(headYaw + viewYaw, -1.4, 1.4), pitch, projecting,
+      });
+      if (capturePending) {
+        capturePending = false;
+        if (firstPerson) photo.capture(canvas);
+      }
+      canvas.dataset.photos = String(photo.revision);
+      canvas.dataset.viewZoom = String(viewZoom);
+      canvas.dataset.headHeight = headHeight.toFixed(2);
+      canvas.dataset.headYaw = headYaw.toFixed(2);
       metrics.record(time, performance.now() - begin);
       const target = world.nearestInteractable();
       const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
         : world.carriedCount === 1 ? ' · Module transporté' : '';
       const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
       const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
-      if (status.textContent !== prompt) status.textContent = prompt;
+      const message = firstPerson
+        ? `Vue du robot · E · Photographier${photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
+        : prompt + (projecting ? ' · Projecteur actif' : '');
+      if (status.textContent !== message) status.textContent = message;
       if (time >= nextUpdate) {
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
@@ -108,8 +131,27 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       event.preventDefault();
       pressed.add(key);
     }
-    if (key === 'escape') binoculars = false;
+    if (key === 'escape') { binoculars = false; firstPerson = false; }
+    if (key === 'a' && !event.repeat) {
+      firstPerson = !firstPerson;
+      viewYaw = 0;
+      pitch = 0;
+    }
+    if (key === '+' || key === '-') {
+      const delta = key === '+' ? -3 : 3;
+      if (firstPerson) viewZoom = clamp(viewZoom + delta, 12, 65);
+      else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
+    }
+    if (key === '&') headHeight = clamp(headHeight + 0.02, -0.1, 0.12);
+    if (key === 'é') headHeight = clamp(headHeight - 0.02, -0.1, 0.12);
+    if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
+    if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
+    if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
     if (key === 'e' && !event.repeat) {
+      if (firstPerson) {
+        capturePending = true;
+        return;
+      }
       const entity = world.nearestInteractable();
       if (entity?.mechanism?.type === 'exit') {
         if (world.canExit(entity)) onExit?.(entity.id);
@@ -124,13 +166,18 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   canvas.addEventListener('pointerdown', event => {
     canvas.focus();
     if (event.button !== 0) return;
-    drag = event.clientX;
+    drag = { x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener('pointermove', event => {
     if (drag === undefined) return;
-    yaw -= (event.clientX - drag) * 0.007;
-    drag = event.clientX;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (firstPerson) {
+      viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
+      pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
+    } else yaw -= dx * 0.007;
+    drag = { x: event.clientX, y: event.clientY };
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
   canvas.addEventListener('contextmenu', event => {

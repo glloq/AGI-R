@@ -1,3 +1,4 @@
+import { RobotPhoto } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, writeCheckpoint } from './checkpoint-store';
 import annex from '../content/connection.json';
 import overlay from '../content/connection-overlay.json';
@@ -16,6 +17,7 @@ export function mount(host: HTMLElement) {
   const journey = new Journey([landing, annex], manifest);
   const stage = layout(host, room.title, 'Player', '<p data-checkpoint role="status">Lecture de la sauvegarde…</p>');
   const notice = host.querySelector<HTMLElement>('[data-checkpoint]')!;
+  const photo = new RobotPhoto();
   const lifecycle = new AbortController();
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const title = host.querySelector('h1')!;
@@ -59,7 +61,7 @@ export function mount(host: HTMLElement) {
     }
     if (lifecycle.signal.aborted) return;
     try {
-      session = startSession(stage, journey.active, undefined, transition);
+      session = startSession(stage, journey.active, undefined, transition, photo);
       session.setProfile(profile.value);
       title.textContent = journey.active.room.title;
     } catch (error) {
@@ -75,7 +77,7 @@ export function mount(host: HTMLElement) {
     const next = journey.enter(id);
     if (!next) return;
     try {
-      const replacement = startSession(stage, next, undefined, transition);
+      const replacement = startSession(stage, next, undefined, transition, photo);
       session.dispose();
       session = replacement;
       session.setProfile(profile.value);
