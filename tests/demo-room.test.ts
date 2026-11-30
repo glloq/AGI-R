@@ -59,3 +59,13 @@ test('porte fermée, le robot reste dans le bureau', () => {
   forward(world, 1.6);
   expect(world.player[2]).toBeGreaterThan(-2.45);
 });
+
+test('le décor de la démo ne chevauche aucun solide', async () => {
+  const { overlapping } = await import('../src/runtime/placement');
+  const room = demoRoom();
+  const clashes = room.entities.flatMap(entity => {
+    const other = overlapping(room, entity);
+    return other ? [`${entity.id} × ${other.id}`] : [];
+  });
+  expect(clashes).toEqual([]);
+});

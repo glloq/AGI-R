@@ -76,7 +76,7 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 - **Fenêtre de réglages** : adaptée à la sélection. Œuvre et cadre se choisissent par images, le document s’édite avec un aperçu. Les lampes se règlent par curseurs avec aperçu immédiat, avec la température de couleur et la règle de l’unique lampe à ombre. La console AGI-R choisit ses visages par images. Les terminaux, et tout mécanisme en JSON validé, sont réglables. Pour la salle : dimensions, ambiance, batterie.
 - **Kit lot 3** : 15 objets (tableau blanc, classeur, plante, canapé, bibliothèque, horloge, corbeille, microscope, portoir à béchers, unité centrale, perceuse à colonne, convoyeur, table optique, émetteur laser, support de lentille), soit 76 assets. Les modèles de salle en sont garnis.
 
-Vérification : 246 tests unitaires (robot sous budget et gabarit, regard vers le haut, placement près d’une boîte, affichages au mur, sur une table et au sol, redimensionnement de salle, modèles sans chevauchement, 82 tests du kit) ; e2e du Studio 4/4 (vignettes, tableau réglé par image, salle redimensionnée), e2e d’édition et de chargement repassés. Rendu logiciel seulement : rien n’est mesuré sur matériel ancien.
+Vérification : e2e complet 70/70 en local avec Blender 5.3 (état `4038647`) ; 246 tests unitaires (robot sous budget et gabarit, regard vers le haut, placement près d’une boîte, affichages au mur, sur une table et au sol, redimensionnement de salle, modèles sans chevauchement, 82 tests du kit) ; e2e du Studio 4/4 (vignettes, tableau réglé par image, salle redimensionnée), e2e d’édition et de chargement repassés. Rendu logiciel seulement : rien n’est mesuré sur matériel ancien.
 
 ## AGI-R Studio, phase S1 : une seule interface (2026-11-30)
 

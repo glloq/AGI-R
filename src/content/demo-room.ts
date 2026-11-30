@@ -22,7 +22,7 @@ export function demoRoom(): Room {
   // North wall with a human doorway (1 m × 2.1 m) at x = -1.6, opening on a small alcove.
   const north: Entity[] = [
     { id: 'north-west', label: 'Mur nord', position: [-2.625, 1.25, -2.575], size: [1.05, 2.5, 0.15], color: wall, solid: true, surface: painted },
-    { id: 'north-east', label: 'Mur nord', position: [0.975, 1.25, -2.575], size: [4.35, 2.5, 0.15], color: wall, solid: true, surface: painted },
+    { id: 'north-east', label: 'Mur nord', position: [1.025, 1.25, -2.575], size: [4.25, 2.5, 0.15], color: wall, solid: true, surface: painted },
     { id: 'lintel', label: 'Linteau', position: [-1.6, 2.3, -2.575], size: [1, 0.4, 0.15], color: wall, solid: true, surface: painted },
   ];
   const alcove: Entity[] = [
@@ -79,9 +79,22 @@ export function demoRoom(): Room {
       decor('locker', 'Casier', 'locker', [2.75, 0.9, -0.6], [0.45, 1.8, 0.6], '#5d7380', 3),
       decor('crate', 'Carton', 'cargo-crate', [2.6, 0.25, 0.4], [0.5, 0.5, 0.5], '#b08d5f'),
       decor('cable-reel', 'Touret', 'cable-reel', [-2.6, 0.3, 2.0], [0.36, 0.6, 0.6], '#8a5a3a'),
+      // Office life: displays and furniture at human scale, all off the robot's route.
+      { id: 'robot-poster', label: 'Affiche R-01', position: [-2.995, 1.5, -0.2], size: [0.01, 0.85, 0.6], color: '#0f2d3a', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'robot-poster', frame: 'none', clue: false, reveal: 'always' } },
+      { id: 'whiteboard', label: 'Tableau blanc', position: [-1.0, 1.4, 2.47], size: [1.2, 0.8, 0.05], color: '#9aa4ab', solid: false, model: 'whiteboard', yaw: 2 },
+      { id: 'board-note', label: 'Schéma au tableau', position: [-1.0, 1.42, 2.44], size: [0.9, 0.55, 0.01], color: '#2b2d42', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'artwork', artwork: 'diagram', frame: 'none', clue: false, reveal: 'always' } },
+      { id: 'clock', label: 'Horloge', position: [2.4, 1.95, -2.475], size: [0.35, 0.35, 0.05], color: '#2c343a', solid: false, model: 'clock' },
+      { id: 'desk-note', label: 'Note sur le bureau', position: [1.75, 0.756, -1.95], size: [0.21, 0.01, 0.297], color: '#fbf8ef', solid: false,
+        mechanism: { type: 'decal', facing: '+y', content: 'document', frame: 'none', clue: true, reveal: 'always',
+          document: { title: 'Rappel', lines: ['La porte demande :', '1. le module sur le socle', '2. l’interrupteur PORTE', '', 'Planche contre le bureau.'] } } },
+      decor('bookcase', 'Bibliothèque', 'bookcase', [-2.8, 0.95, 0.9], [0.35, 1.9, 0.9], '#6b4f3a', 1),
+      decor('plant', 'Plante', 'plant', [2.7, 0.45, 2.2], [0.45, 0.9, 0.45], '#3f8f4a'),
+      decor('bin', 'Corbeille', 'trash-bin', [2.3, 0.225, -1.4], [0.32, 0.45, 0.32], '#4f5b62'),
       { id: 'ceiling-light', label: 'Plafonnier', position: [0.4, 2.45, 0], size: [1.2, 0.08, 0.4], color: '#fff6e0', solid: false,
         mechanism: { type: 'light', kind: 'point', style: 'ceiling', intensity: 6, range: 6 } },
-      { id: 'alcove-light', label: 'Applique du réduit', position: [-1.6, 1.9, -3.82], size: [0.25, 0.3, 0.2], color: '#ffe0a8', solid: false,
+      { id: 'alcove-light', label: 'Applique du réduit', position: [-1.6, 1.9, -3.75], size: [0.25, 0.3, 0.2], color: '#ffe0a8', solid: false,
         mechanism: { type: 'light', kind: 'point', style: 'wall', intensity: 2, range: 2.5 } },
     ],
     links: [
