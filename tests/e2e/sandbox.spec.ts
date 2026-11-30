@@ -1,9 +1,10 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt, goTo, robotPosition, setProfile, openTests } from './helpers';
-import { labCatalog } from '../../src/content/lab-catalog';
+import { east, west, face, approachPrompt, goTo, robotPosition, setProfile, openTests, selectStation, stationFrame } from './helpers';
+import { labEntries } from '../../src/content/lab-catalog';
 
-const sceneCount = labCatalog.length;
+// The validation matrix lists every station and every scene without stations.
+const sceneCount = labEntries.length;
 
 test('rejoue à l’identique les actions du Sandbox et exporte l’état', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=switch');
@@ -25,9 +26,10 @@ test('rejoue à l’identique les actions du Sandbox et exporte l’état', asyn
   expect(download.suggestedFilename()).toBe('agi-r-replay-switch.json');
   const { readFile } = await import('node:fs/promises');
   const data = JSON.parse(await readFile(await download.path(), 'utf8'));
-  expect(data).toMatchObject({ version: 1, room: 'reference', scene: 'switch', truncated: false });
+  // « switch » is a station of the « Portes et commandes » room: its ids are scoped.
+  expect(data).toMatchObject({ version: 1, room: 'presentation-doors', scene: 'portes', station: 'switch', truncated: false });
   expect(data.entries.some((entry: { actions?: { type: string }[] }) => entry.actions?.some(action => action.type === 'interact'))).toBe(true);
-  expect(data.final.outputs.control).toBe(true);
+  expect(data.final.outputs['switch-1-control']).toBe(true);
 });
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
@@ -45,7 +47,7 @@ test('cesse de soumettre des images quand la scène est immobile puis reprend au
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('angle');
+  await selectStation(page, 'angle');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
@@ -56,7 +58,7 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
 
 test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('socket');
+  await selectStation(page, 'socket');
   await expect(page.locator('[data-status]')).toContainText('Module transportable');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -69,7 +71,7 @@ test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) =>
 
 test('arme le compteur et traverse la porte commandée par la plaque', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('plate');
+  await selectStation(page, 'plate');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Compteur');
@@ -84,7 +86,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
 
 test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('sequence');
+  await selectStation(page, 'sequence');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Commande B');
@@ -99,7 +101,7 @@ test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page
 
 test('maintient la porte ouverte après l’impulsion puis efface la mémoire', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  await selectStation(page, 'memory');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Impulsion de réinitialisation');
@@ -134,7 +136,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
   await expect(sum).toContainText('0.00 rad');
   await expect(lamp.getByRole('cell').last()).toHaveText('inactif');
-  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  await selectStation(page, 'memory');
   await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', './?page=sandbox&scene=memory');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
@@ -347,7 +349,8 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   await openTests(page);
   await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
-  await expect(page.locator('#room-data')).toHaveValue(/socket-lab/);
+  // « socket » is a station of the « Objets, modules et console » room.
+  await expect(page.locator('#room-data')).toHaveValue(/presentation-objects/);
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const json = JSON.parse(await page.locator('#room-data').inputValue());
   json.title = 'Socle modifié en 2D';
@@ -389,7 +392,7 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
   await expect(checks.locator('[data-check-status]')).toContainText('0/3');
-  await page.getByLabel('Scène', { exact: true }).selectOption('switch');
+  await selectStation(page, 'switch');
   await expect(checks.locator('[data-check-status]')).toContainText('0/3');
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter le rapport JSON' }).click();
@@ -438,16 +441,16 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   const select = page.getByLabel('Scène', { exact: true });
   await select.evaluate((element: HTMLSelectElement) => {
-    for (const key of ['optics', 'kit', 'memory']) {
+    for (const key of ['optique', 'kit', 'logique']) {
       element.value = key;
       element.dispatchEvent(new Event('change'));
     }
   });
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
-  await expect(page).toHaveURL(/scene=memory$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire, séquences et capteurs');
+  await expect(page).toHaveURL(/scene=logique$/);
   await page.waitForTimeout(500);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire, séquences et capteurs');
 });
 
 test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async ({ page }) => {
@@ -480,24 +483,26 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
   await canvas.focus();
+  // Coordinates of the original « terrain » setup, now a station of its presentation room.
+  const at = await stationFrame(page, [0, 2.2]);
   const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
-  await goTo(page, 1.6, 1.9);
-  await goTo(page, 1.6, 0);
+  await goTo(page, ...at(1.6, 1.9));
+  await goTo(page, ...at(1.6, 0));
   expect(await height()).toBeCloseTo(0.3, 2);
-  await goTo(page, -1.5, 0.35);
+  await goTo(page, ...at(-1.5, 0.35));
   expect(await height()).toBe(0);
-  await goTo(page, -1.5, 0.05);
+  await goTo(page, ...at(-1.5, 0.05));
   await page.keyboard.down('w');
   await page.clock.runFor(1500);
   await page.keyboard.up('w');
-  expect((await robotPosition(page)).z).toBeGreaterThan(-0.5);
+  expect((await robotPosition(page)).z).toBeGreaterThan(at(0, -0.5)[1]);
   for (let i = 0; i < 5; i++) {
     await page.keyboard.press('Digit2');
     await page.clock.runFor(50);
   }
   await page.clock.runFor(200);
   await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
-  await goTo(page, -1.5, -1.5);
+  await goTo(page, ...at(-1.5, -1.5));
 });
 
 test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mezzanine', async ({ page }) => {
@@ -512,13 +517,15 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
   await canvas.focus();
+  // Coordinates of the original « elevators » setup, now a station of its presentation room.
+  const at = await stationFrame(page, [0, 2.2]);
   const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
-  await goTo(page, 1.8, 0.4);
-  await goTo(page, 1.8, -1.05);
+  await goTo(page, ...at(1.8, 0.4));
+  await goTo(page, ...at(1.8, -1.05));
   await page.clock.runFor(3000);
   expect(await height()).toBeCloseTo(0.9, 2);
-  await goTo(page, 1.8, -2.05);
-  await goTo(page, 0.1, -2.05);
+  await goTo(page, ...at(1.8, -2.05));
+  await goTo(page, ...at(0.1, -2.05));
   await face(page, Math.atan2(0.1, 0.55), true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
   await page.keyboard.press('e');
@@ -539,15 +546,17 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
   await canvas.focus();
+  // Coordinates of the original « lighting » setup, now a station of its presentation room.
+  const at = await stationFrame(page, [0.8, 2.2]);
   await expect(canvas).toHaveAttribute('data-lights-culled', /^\d+$/);
   const trace = page.locator('[data-trace]');
-  await goTo(page, 1.8, 1.85);
+  await goTo(page, ...at(1.8, 1.85));
   await face(page, 0, true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
   await page.keyboard.press('e');
   await page.clock.runFor(600);
   await expect(trace).toContainText('ceiling-light · actif');
-  await goTo(page, -1.3, -1.3);
+  await goTo(page, ...at(-1.3, -1.3));
   await face(page, Math.PI / 4, true);
   await page.keyboard.press('f');
   await page.clock.runFor(600);
@@ -570,14 +579,16 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
   }).toMatch(/,/);
   await setProfile(page, 'eco');
   await canvas.focus();
+  // Coordinates of the original « materials » setup, now a station of its presentation room.
+  const at = await stationFrame(page, [0, 1.6]);
   const trace = page.locator('[data-trace]');
-  await goTo(page, -1.9, 1.75);
+  await goTo(page, ...at(-1.9, 1.75));
   await face(page, 0, true);
   await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
   await page.keyboard.press('e');
   await page.clock.runFor(600);
   await expect(trace).toContainText('lamp-mark · actif');
-  await goTo(page, 0, -0.5);
+  await goTo(page, ...at(0, -0.5));
   await face(page, 0, true);
   await page.keyboard.press('f');
   await page.clock.runFor(600);
@@ -594,8 +605,9 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await openTests(page);
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
-  await panel.getByLabel(/^Entité/).selectOption('crate');
-  await expect(editCanvas).toHaveAttribute('data-edit-selection', 'crate');
+  // « materials » is a station of a presentation room: its ids are scoped.
+  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
+  await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
   // The anchor is refreshed every half second: wait until it reflects the centred camera.
@@ -647,7 +659,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await panel.getByLabel(/^Entité/).selectOption('crate');
+  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
@@ -696,15 +708,17 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
   await canvas.focus();
+  // Coordinates of the original « console » setup, now a station of its presentation room.
+  const at = await stationFrame(page, [0, 1.2]);
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
   await expect(canvas).toHaveAttribute('data-console-screens', /^off/);
-  await goTo(page, -1.2, 0.75);
+  await goTo(page, ...at(-1.2, 0.75));
   await face(page, 0, true);
   await expect(status).toContainText('E · Disquette « Accès porte »');
   await page.keyboard.press('e');
   await page.clock.runFor(300);
-  await goTo(page, -0.6, -1.25);
+  await goTo(page, ...at(-0.6, -1.25));
   await face(page, 0, true);
   await expect(status).toContainText('E · Console AGI-R');
   await page.keyboard.press('e');

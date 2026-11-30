@@ -1,7 +1,7 @@
 import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
-import { findLabScene, labCatalog, type LabScene } from '../content/lab-catalog';
+import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
@@ -22,9 +22,12 @@ import { mountSandboxEditor, sandboxEditorMarkup } from './sandbox-editor';
 import type { Room } from '../content/room';
 
 export function mount(host: HTMLElement) {
-  const request = new URLSearchParams(location.search).get('scene')
-    ?? new URLSearchParams(location.hash.split('?')[1]).get('scene');
-  const initial = findLabScene(request) ?? labCatalog[0]!;
+  const params = (name: string) => new URLSearchParams(location.search).get(name)
+    ?? new URLSearchParams(location.hash.split('?')[1]).get(name);
+  // A scene, or a station of a presentation room (the former scene keys keep working).
+  const requested = resolveLabScene(params('scene')) ?? { scene: labCatalog[0]! };
+  const initial = requested.scene;
+  let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, `
     <section class="panel">
       <h2>Simulation</h2>
@@ -72,14 +75,27 @@ export function mount(host: HTMLElement) {
   const body = host.querySelector<HTMLTableSectionElement>('[data-signals]')!;
   fillSceneOptions(scene, labCatalog);
   scene.value = initial.key;
+  // Stations of a presentation room: choosing one places the robot in front of it.
+  const stationSelect = host.querySelector<HTMLSelectElement>('[data-station]')!;
+  const stationWrap = host.querySelector<HTMLElement>('[data-station-wrap]')!;
+  function fillStations(selected: LabScene | undefined) {
+    stationWrap.hidden = !selected?.stations;
+    stationSelect.replaceChildren(new Option('Entrée de la salle', ''), ...(selected?.stations ?? []).map(item => new Option(item.label, item.key)));
+    stationSelect.value = currentStation ?? '';
+  }
+  fillStations(initial);
   // Assigned once the first scene chunk is loaded; `active` guards every use before that.
   let session!: ReturnType<typeof startSession>;
   let generation = 0;
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   const checks = mountSandboxChecks(host, key => {
-    scene.value = key;
-    scene.dispatchEvent(new Event('change'));
+    const target = resolveLabScene(key);
+    if (!target) return;
+    scene.value = target.scene.key;
+    currentStation = target.station;
+    fillStations(target.scene);
+    void reset().then(done => { if (done) history.replaceState(history.state, '', link.href); });
   });
   const pause = host.querySelector<HTMLButtonElement>('[data-pause]')!;
   const step = host.querySelector<HTMLButtonElement>('[data-step]')!;
@@ -118,7 +134,7 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-replay-export]')!.onclick = () => {
     if (!active) return;
     const recording = session.recording();
-    download(`agi-r-replay-${scene.value}.json`, JSON.stringify({ ...recording, scene: scene.value, exportedAt: new Date().toISOString() }, null, 2), 'application/json');
+    download(`agi-r-replay-${currentStation ?? scene.value}.json`, JSON.stringify({ ...recording, scene: scene.value, ...(currentStation ? { station: currentStation } : {}), exportedAt: new Date().toISOString() }, null, 2), 'application/json');
   };
   edit.onclick = async () => {
     if (!active) return;
@@ -152,12 +168,13 @@ export function mount(host: HTMLElement) {
     toastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
   }
   toast.onclick = () => { toast.hidden = true; };
-  function describe(selected: LabScene) {
-    checks.start(selected.key, session.world, profile.value);
-    title.textContent = selected.label;
-    guide.textContent = selected.guide;
-    showToast(selected.guide);
-    link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
+  function describe(selected: LabScene, stationKey = currentStation) {
+    const station = selected.stations?.find(item => item.key === stationKey);
+    checks.start(station?.key ?? selected.key, session.world, profile.value);
+    title.textContent = station?.label ?? selected.label;
+    guide.textContent = station?.guide ?? selected.guide;
+    showToast(station?.guide ?? selected.guide);
+    link.setAttribute('href', `./?page=sandbox&scene=${station?.key ?? selected.key}`);
     body.replaceChildren();
     const linked = new Set(session.world.room.links.flatMap(({ from, to }) => [from, to]));
     cells = session.world.room.entities.flatMap(entity => {
@@ -184,9 +201,11 @@ export function mount(host: HTMLElement) {
     const selected = findLabScene(scene.value);
     if (!selected) return false;
     const token = ++generation;
+    // The station asked for when this load started (a later choice starts a newer load).
+    const station = currentStation;
     let room: unknown;
     try {
-      room = await selected.load();
+      room = await selected.load(station);
     } catch (error) {
       if (token === generation && mounted) {
         // Keep the selector on the scene that is actually running.
@@ -212,7 +231,7 @@ export function mount(host: HTMLElement) {
       session.setPaused(paused);
       trace.textContent = '';
       replayResult.textContent = '';
-      describe(selected);
+      describe(selected, station);
       return true;
     } catch (error) {
       scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
@@ -350,6 +369,12 @@ export function mount(host: HTMLElement) {
   };
 
   scene.onchange = async () => {
+    currentStation = undefined;
+    fillStations(findLabScene(scene.value));
+    if (await reset()) history.replaceState(history.state, '', link.href);
+  };
+  stationSelect.onchange = async () => {
+    currentStation = stationSelect.value || undefined;
     if (await reset()) history.replaceState(history.state, '', link.href);
   };
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();

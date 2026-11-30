@@ -162,5 +162,10 @@ export function showcaseRoom(): Room {
   room = insertPrefab(room, 'transmission', [-4.8, 0, -0.6]);
   room = insertPrefab(room, 'ramp', [-5, 0, 2.4]);
   room = insertPrefab(room, 'low-passage', [4.8, 0, 2.4]);
-  return room;
+  // Walls go up to the ceiling (2.8 m here): no wall stops halfway.
+  const toCeiling = (entity: Entity): Entity => {
+    const bottom = entity.position[1] - entity.size[1] / 2;
+    return { ...entity, position: [entity.position[0], (bottom + 2.8) / 2, entity.position[2]], size: [entity.size[0], 2.8 - bottom, entity.size[2]] };
+  };
+  return { ...room, entities: room.entities.map(entity => /^low-passage-1-(left|right|over)$/.test(entity.id) ? toCeiling(entity) : entity) };
 }

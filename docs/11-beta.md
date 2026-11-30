@@ -4,7 +4,9 @@ Depuis le dépôt, lancer `npm ci` puis `npm run dev`. Ouvrir le Sandbox et choi
 
 Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions. Pour essayer ce build, extraire son contenu dans un dossier nommé `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/?page=sandbox`. L’archive utilise la même base statique que GitHub Pages.
 
-| Scène | Lien relatif | À vérifier |
+Les exemples sont regroupés par famille dans des salles de présentation fermées (`scene=portes`, `logique`, `objets`, `optique`, `photo`, `lumieres`, `plateformes`). Chaque lien ci-dessous ouvre la salle de sa famille, le robot devant la station indiquée. Le menu « Station » permet d’en changer.
+
+| Station | Lien relatif | À vérifier |
 |---|---|---|
 | Interrupteur et porte | `?page=sandbox&scene=switch` | Ouverture et voyant, puis fermeture |
 | Module et socle | `?page=sandbox&scene=socket` | Ramassage, dépôt et retrait sans duplication |

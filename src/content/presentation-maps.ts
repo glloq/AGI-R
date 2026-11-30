@@ -1,0 +1,122 @@
+import alignment from './alignment-lab.json';
+import angle from './angle-lab.json';
+import facing from './facing-lab.json';
+import inventory from './inventory-lab.json';
+import memory from './memory-lab.json';
+import optics from './optics-lab.json';
+import plate from './plate-lab.json';
+import reference from './reference.json';
+import relay from './relay-lab.json';
+import sequence from './sequence-lab.json';
+import shutter from './shutter-lab.json';
+import slider from './slider-lab.json';
+import socket from './socket-lab.json';
+import terminal from './terminal-lab.json';
+import timed from './timed-lab.json';
+import verticalLight from './vertical-light-lab.json';
+import weight from './weight-lab.json';
+import { consoleRoom } from './console-lab';
+import { elevatorRoom } from './elevator-lab';
+import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
+import { lightingRoom } from './lighting-lab';
+import { materialsRoom } from './materials-lab';
+import { terrainRoom } from './terrain-lab';
+import { buildPresentation, type PresentationSpec } from './presentation';
+
+/**
+ * The presentation rooms of the Studio: one closed room per family of mechanisms, built from the
+ * tested setups (see presentation.ts). Station keys are the former scene keys: old links open
+ * the room at that station.
+ */
+export const presentationSpecs = {
+  doors: {
+    id: 'presentation-doors', title: 'Portes et commandes', style: 'clean-lab',
+    stations: [
+      { key: 'switch', label: 'Interrupteur et porte', door: 'gate', source: () => reference, guide: 'Actionnez l’interrupteur [E] : la porte s’ouvre et le voyant suit le même signal.' },
+      { key: 'timed', label: 'Double commande temporisée', door: 'gate', source: () => timed, guide: 'Armez [E] puis pressez le bouton temporisé [E] : la porte reste ouverte quatre secondes.' },
+      { key: 'plate', label: 'Plaque et compteur', door: 'gate', source: () => plate, guide: 'Trois appuis [E] sur le compteur, puis roulez sur la plaque.' },
+      { key: 'terminal', label: 'Terminal et indice', door: 'gate', source: () => terminal, guide: 'Ouvrez le terminal [E], dépliez l’indice et donnez la réponse : la porte s’ouvre. Le carnet [N] la garde.' },
+      { key: 'slider', label: 'Coulisse et sélecteur', door: 'gate', source: () => slider, guide: 'Deux crans de manivelle [E] lèvent la coulisse ; la commande de retour choisit l’angle zéro.' },
+    ],
+  },
+  logic: {
+    id: 'presentation-logic', title: 'Mémoire, séquences et capteurs', style: 'workshop',
+    stations: [
+      { key: 'memory', label: 'Mémoire et réinitialisation', door: 'gate', source: () => memory, guide: 'Une impulsion de mémorisation [E] garde la porte ouverte ; l’impulsion de réinitialisation la referme.' },
+      { key: 'sequence', label: 'Séquence de commandes', door: 'gate', source: () => sequence, guide: 'Activez A, C puis B [E] : la suite reconnue ouvre la porte.' },
+      { key: 'relay', label: 'Minuterie et bascule', door: 'gate', source: () => relay, guide: 'Minuterie [E], attendez deux secondes : la bascule garde la porte ouverte jusqu’à sa remise à zéro.' },
+      { key: 'facing', label: 'Alignement du robot', door: 'gate', source: () => facing, guide: 'Arrêtez-vous face à la balise orange une seconde : la porte reste ouverte.' },
+      { key: 'transmission', label: 'Levier et transmission', door: 'transmission-1-door', source: transmissionRoom, guide: 'Levier [E] : le cran central aligne la transmission et ouvre la porte.' },
+    ],
+  },
+  objects: {
+    id: 'presentation-objects', title: 'Objets, modules et console', style: 'archives',
+    stations: [
+      { key: 'socket', label: 'Module et socle', door: 'gate', source: () => socket, guide: 'Ramassez le module [E], posez-le dans le socle [E] : la porte s’ouvre. Retirez-le pour la fermer.' },
+      { key: 'inventory', label: 'Deux modules et deux socles', door: 'gate', source: () => inventory, guide: 'Chaque module sur le socle de sa couleur : la porte exige les deux.' },
+      { key: 'weight', label: 'Bloc et plaque de poids', door: 'gate', source: () => weight, guide: 'Poussez le bloc [E] deux fois jusqu’à la plaque, puis contournez-le.' },
+      { key: 'console', label: 'Console AGI-R et disquettes', door: 'niche-door', drop: ['niche-west'], source: consoleRoom, guide: 'Allumez la console [E], insérez la disquette « Accès porte » : la niche s’ouvre. « Archive 7 » est corrompue.' },
+    ],
+  },
+  optics: {
+    id: 'presentation-optics', title: 'Rayons, miroirs et filtres', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 1, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 1, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'optics', label: 'Réflexion et détecteur', source: () => optics, guide: 'Un cran de manivelle [E] : le rayon réfléchi atteint le détecteur.' },
+      { key: 'angle', label: 'Manivelle et miroir', source: () => angle, guide: 'La manivelle [E] tourne le miroir deux fois plus vite.' },
+      { key: 'alignment', label: 'Somme de deux manivelles', source: () => alignment, guide: 'Un cran sur chaque manivelle [E] : leur somme allume le voyant.' },
+      { key: 'shutter', label: 'Projecteur et obturateur', source: () => shutter, guide: 'Allumez le projecteur [E], levez l’obturateur d’un cran.' },
+      { key: 'vertical-light', label: 'Miroir vers le plafond', source: () => verticalLight, guide: 'Inclinez le miroir d’un cran [E] : le faisceau monte au détecteur.' },
+      { key: 'grip', label: 'Pince et miroir mobile', source: () => gripRoom, guide: 'Saisissez le miroir [G], tournez-le [T] trois fois, posez-le [G] : le rayon atteint le détecteur.' },
+      { key: 'filter', label: 'Filtre rouge', source: filterRoom, guide: 'Posez le filtre rouge dans le support [E] : le détecteur rouge s’allume.' },
+    ],
+  },
+  photo: {
+    id: 'presentation-photo', title: 'Photo et secrets visuels', style: 'clean-lab',
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-lock', label: 'Indice photographique', door: 'photo-lock-1-door', source: photoRoom, guide: 'Vue robot [A], photo de la plaque cyan [E], puis projection [P] sur le lecteur orange.' },
+      { key: 'moire', label: 'Moiré en deux trames', door: 'moire-1-door', source: moireRoom, guide: 'Photographiez la trame A [E] en vue robot, projetez-la [P] sur l’écran B à droite : un chiffre apparaît.' },
+      { key: 'cipher', label: 'Secret visuel en deux images', door: 'cipher-1-door', source: cipherRoom, guide: 'Photographiez l’image A [E], projetez-la [P] sur l’écran B : le chiffre se lit, tapez-le au terminal.' },
+    ],
+  },
+  lights: {
+    id: 'presentation-lights', title: 'Lumières et marquages', style: 'night-watch',
+    // The ambience of the original light lab: dark enough for lamps and the robot lamp to matter.
+    lighting: { ambient: 0.45, ambientColor: '#9fb7c8', sun: false, contact: true },
+    stations: [
+      { key: 'lighting', label: 'Lampes, ombres et capteurs', fullBay: true, source: lightingRoom, guide: 'Plafonnier (jaune) et projecteur (orange) [E] ; manivelle jusqu’à l’ombre de la flèche ; lampe du robot [F] sur le capteur du coin sombre.' },
+      { key: 'materials', label: 'Matériaux et marquages', fullBay: true, source: materialsRoom, guide: 'Plafonnier [E] : une flèche au sol. Lampe [F] près du mur : un œil. Le code peint au plafond se saisit au terminal.' },
+    ],
+  },
+  vertical: {
+    id: 'presentation-vertical', title: 'Plateformes, ascenseurs et mezzanine', style: 'workshop',
+    stations: [
+      { key: 'terrain', label: 'Rampes, plateformes et passage bas', fullBay: true, source: terrainRoom, guide: 'Rampe jusqu’à la plateforme, interrupteur [E] ; tête baissée [é] sous le linteau jaune ; module sur le socle.' },
+      { key: 'elevators', label: 'Ascenseurs et mezzanine', fullBay: true, source: elevatorRoom, guide: 'Bouton orange [E] pour appeler, ascenseur cyclique ou automatique : montez à la mezzanine et actionnez l’interrupteur.' },
+    ],
+  },
+} as const satisfies Record<string, PresentationSpec>;
+
+export type PresentationKey = keyof typeof presentationSpecs;
+
+/** Builds a presentation room; with `station`, the robot starts at that station. */
+export async function presentationRoom(key: PresentationKey, station?: string) {
+  const { room, spawns } = await buildPresentation(presentationSpecs[key]);
+  const spawn = station ? spawns[station] : undefined;
+  return spawn ? { ...room, spawn } : room;
+}
+
+/** Station keys of every room (the former scene keys), for aliases and the station menu. */
+export function presentationStations(key: PresentationKey) {
+  return presentationSpecs[key].stations.map(({ key: station, label }) => ({ key: station, label }));
+}
+
+/** The tested setup behind a station (its former standalone room), by station key. */
+export function stationSource(station: string): unknown {
+  for (const spec of Object.values(presentationSpecs)) {
+    const found = (spec.stations as readonly { key: string; source: () => unknown }[]).find(item => item.key === station);
+    if (found) return found.source();
+  }
+  return undefined;
+}

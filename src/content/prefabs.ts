@@ -129,10 +129,12 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   'low-passage': {
     label: 'Mur avec passage bas (tête baissée)',
     entities: [
-      { ...box('left', 'Mur gauche', [-0.75, 0.6, 0], [0.9, 1.2, 0.15], '#536a76', true), finish: 'industrial-wall' },
-      { ...box('right', 'Mur droit', [0.75, 0.6, 0], [0.9, 1.2, 0.15], '#536a76', true), finish: 'industrial-wall' },
-      // 0.32 m opening: R-01 (0.38 m) has to lower its head to pass.
+      // Full-height wall (2.4 m; raise it to a higher ceiling with the room) with a 0.32 m
+      // opening: R-01 (0.38 m) has to lower its head to pass.
+      { ...box('left', 'Mur gauche', [-0.75, 1.2, 0], [0.9, 2.4, 0.15], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('right', 'Mur droit', [0.75, 1.2, 0], [0.9, 2.4, 0.15], '#536a76', true), finish: 'industrial-wall' },
       { ...box('lintel', 'Linteau', [0, 0.76, 0], [0.6, 0.88, 0.15], '#e2b13c', true) },
+      { ...box('over', 'Mur au-dessus du passage', [0, 1.8, 0], [0.6, 1.2, 0.15], '#536a76', true), finish: 'industrial-wall' },
     ],
   },
   ramp: {

@@ -187,10 +187,11 @@ test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fich
   await page.getByRole('button', { name: 'Exporter la salle JSON' }).click();
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await (await pending).path())!, 'utf8');
-  expect(JSON.parse(text).id).toBe('materials-lab');
+  // « materials » is now a station of the « Lumières et marquages » room.
+  expect(JSON.parse(text).id).toBe('presentation-lights');
   await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Matériaux et marquages');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lumières et marquages');
   await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":9}') });
   await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
 });
@@ -366,10 +367,14 @@ test('vue du robot : cadre photo, photo au format du cadre, angle de projection 
 });
 
 test('un clic sur une face la choisit dans « Apparence » et son matériau change aussitôt', async ({ page }) => {
-  await page.goto('./?page=studio&scene=materials');
+  await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Éditer' }).click();
+  // An empty room: in front view the north wall fills the middle of the view.
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator('[data-view="front"]').click();
   const box = (await canvas.boundingBox())!;
   // Front view: the north wall faces the camera; its inner face is the south one.

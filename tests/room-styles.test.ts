@@ -23,8 +23,8 @@ it('trouve le sol, le plafond et les murs d’une salle, quelle que soit son ori
   const ids = (shell: ReturnType<typeof roomShell>) => ({ floor: shell.floor.map(e => e.id), ceiling: shell.ceiling.map(e => e.id), walls: shell.walls.map(e => e.id).sort() });
   expect(ids(roomShell(createClosedRoom('r', 'R', { width: 5, depth: 4, height: 2.5 })))).toEqual({ floor: ['floor'], ceiling: ['ceiling'], walls: ['east', 'north', 'south', 'west'] });
   const core = roomSchema.parse((campaignRooms as { id: string }[]).find(room => room.id === 'core'));
-  // The low back wall (0.5 m) and the partitions in the middle stay as they are.
-  expect(ids(roomShell(core))).toMatchObject({ floor: ['floor'], walls: ['wall-front', 'wall-left', 'wall-right'] });
+  // Closed campaign room: the four walls reach the ceiling; the partitions in the middle are not shell.
+  expect(ids(roomShell(core))).toMatchObject({ floor: ['floor'], ceiling: ['ceiling'], walls: ['wall-back', 'wall-front', 'wall-left', 'wall-right'] });
 });
 
 it('change l’apparence sans toucher à la logique, sur toutes les salles de la campagne', () => {

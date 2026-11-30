@@ -1,4 +1,4 @@
-import { labCatalog as labScenes } from '../content/lab-catalog';
+import { labEntries as labScenes } from '../content/lab-catalog';
 import { sandboxObjectives } from '../content/sandbox-objectives';
 import { SandboxCheck } from '../core/sandbox-check';
 import type { World } from '../runtime/world';
@@ -69,7 +69,11 @@ export function mountSandboxChecks(host: HTMLElement, selectScene: (key: string)
   let stepRows: HTMLLIElement[] = [];
 
   function attempt(key: string, world: World, initialProfile: string) {
-    const objective = sandboxObjectives[key]!;
+    const base = sandboxObjectives[key]!;
+    // In a presentation room the station's ids are scoped (« switch-1-gate »).
+    const present = new Set(world.room.entities.map(entity => entity.id));
+    const scoped = (id: string) => present.has(id) ? id : `${key}-1-${id}`;
+    const objective = { ...base, steps: base.steps.map(([id, value]) => [scoped(id), value] as const) };
     const check = new SandboxCheck(objective.steps, id => world.signalValue(id));
     return { key, room: world.room.id, objective, check, profiles: new Set([initialProfile]),
       model: '', manualPassed: false, failed: false, note: '' };
@@ -139,7 +143,7 @@ export function mountSandboxChecks(host: HTMLElement, selectScene: (key: string)
       return {
         scene: scene.key,
         label: scene.label,
-        room: scene.roomId,
+        room: result?.room ?? null,
         status: result ? outcome(result) : 'untested',
         expected: sandboxObjectives[scene.key],
         evidence: result?.check.evidence ?? [],
@@ -157,6 +161,16 @@ export function mountSandboxChecks(host: HTMLElement, selectScene: (key: string)
   return {
     start(key: string, world: World, profile: string) {
       unsubscribe?.();
+      unsubscribe = undefined;
+      // A presentation room as a whole has no objective: its stations have one each.
+      if (!sandboxObjectives[key]) {
+        current = undefined;
+        steps.replaceChildren();
+        manual.textContent = '';
+        manualControl.hidden = true;
+        status.textContent = 'Choisissez une station pour suivre ses étapes.';
+        return;
+      }
       const run = attempt(key, world, profile);
       current = run;
       manual.textContent = run.objective.manual ?? '';

@@ -1,6 +1,6 @@
 # Suivi d’avancement — moteur, Sandbox et étapes suivantes
 
-Mis à jour le 2026-11-30 (P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
+Mis à jour le 2026-11-30 (salles de présentation fermées par famille, aucun mur à mi-hauteur ; P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
 
 **Légende.** ✅ fait et testé (unitaire et e2e) · 🟡 partiel · ⬜ à faire · 🔬 qualification matérielle à faire (rien n’est qualifié sur anciens PC tant qu’aucune mesure n’existe).
 
@@ -15,7 +15,7 @@ Mis à jour le 2026-11-30 (P6 complété : objets transportés et carnet ; secre
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
-| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Échanges groupés (E7) |
+| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Échanges groupés (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 

@@ -1,5 +1,6 @@
 /** Shared Playwright helpers: robot orientation, approach and waypoint navigation. */
 import { expect, type Page } from '@playwright/test';
+import { resolveLabScene } from '../../src/content/lab-catalog';
 
 export const east = -Math.PI / 2;
 export const west = Math.PI / 2;
@@ -139,4 +140,24 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
 export async function openTests(page: Page) {
   const toggle = page.getByRole('button', { name: 'Tests', exact: true });
   if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
+}
+
+/** Opens a scene, or a station of a presentation room (former scene keys), from the menus. */
+export async function selectStation(page: Page, key: string) {
+  const target = resolveLabScene(key);
+  if (!target) throw new Error(`Scène inconnue : ${key}`);
+  await page.getByLabel('Scène', { exact: true }).selectOption(target.scene.key);
+  if (target.station) await page.getByLabel('Station', { exact: true }).selectOption(target.station);
+}
+
+/**
+ * Coordinates of a station of a presentation room: tests written for the original setup give
+ * its coordinates (`start` is where the robot started there); this maps them to the room, from
+ * where the robot starts now. Stations are only translated, never turned.
+ */
+export async function stationFrame(page: Page, start: readonly [number, number]) {
+  const here = await robotPosition(page);
+  const dx = here.x - start[0];
+  const dz = here.z - start[1];
+  return (x: number, z: number): [number, number] => [x + dx, z + dz];
 }

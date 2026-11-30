@@ -17,9 +17,11 @@ export function terrainRoom(): Room {
         mechanism: { type: 'switch', initial: false } },
       { id: 'deck-lamp', label: 'Voyant de la plateforme', position: [1.6, 1.4, -2.9], size: [0.3, 0.2, 0.15], color: '#ffd166', solid: false, mechanism: { type: 'lamp' } },
       { id: 'step-plate', label: 'Marche basse', position: [-1.4, 0.025, 1.6], size: [1, 0.05, 1], color: '#7d8f99', solid: true, model: 'platform-plate' },
-      { id: 'wall-west', label: 'Mur', position: [-2.45, 0.6, -0.6], size: [1.1, 1.2, 0.15], color: '#536a76', solid: true, finish: 'industrial-wall' },
-      { id: 'wall-east', label: 'Mur', position: [-0.2, 0.6, -0.6], size: [1.8, 1.2, 0.15], color: '#536a76', solid: true, finish: 'industrial-wall' },
+      // Full-height wall with a low opening: R-01 lowers its head to pass under the yellow lintel.
+      { id: 'wall-west', label: 'Mur', position: [-2.45, 1.2, -0.6], size: [1.1, 2.4, 0.15], color: '#536a76', solid: true, finish: 'industrial-wall' },
+      { id: 'wall-east', label: 'Mur', position: [-0.2, 1.2, -0.6], size: [1.8, 2.4, 0.15], color: '#536a76', solid: true, finish: 'industrial-wall' },
       { id: 'lintel', label: 'Linteau du passage bas', position: [-1.5, 0.76, -0.6], size: [0.8, 0.88, 0.15], color: '#e2b13c', solid: true },
+      { id: 'wall-over', label: 'Mur au-dessus du passage', position: [-1.5, 1.8, -0.6], size: [0.8, 1.2, 0.15], color: '#536a76', solid: true, finish: 'industrial-wall' },
       { id: 'module', label: 'Module derrière le passage', position: [-1.5, 0.08, -2], size: [0.22, 0.16, 0.18], color: '#e3a33c', solid: false, mechanism: { type: 'item' } },
       { id: 'socket-base', label: 'Socle', position: [-0.4, 0.19, 1.2], size: [0.4, 0.38, 0.4], color: '#5a6f79', solid: true },
       { id: 'socket', label: 'Socle du module', position: [-0.4, 0.465, 1.2], size: [0.33, 0.17, 0.33], color: '#e3a33c', solid: false,

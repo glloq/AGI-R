@@ -17,6 +17,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-title"><p class="mode">AGI-R Studio</p><h1></h1></div>
         <div class="studio-actions">
           <span class="studio-scene"><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></span>
+          <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
           <button type="button" data-reset title="Recommencer la salle depuis le début">Réinitialiser la scène</button>
           <button type="button" data-edit-mode aria-pressed="false">Éditer</button>
           <details class="studio-new" data-new-room>

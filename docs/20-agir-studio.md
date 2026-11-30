@@ -75,6 +75,10 @@ L’onglet « Arborescence » du panneau de gauche présente la salle comme l’
 - **Effet** : déplacer ou tourner un parent (glisser, flèches, axes, alignement, inspecteur, quart de tour) emporte ses enfants autour de son centre ; dupliquer, masquer ou isoler un parent agit aussi sur ses enfants ; supprimer un parent libère ses enfants. Une rotation sur X/Z est refusée si un enfant est un mécanisme.
 - Données : champ `parent` (identifiant), validé (parent existant, pas de boucle). Le jeu l’ignore : les positions restent dans le monde.
 
+## Salles de présentation et stations
+
+Le menu « Scène » propose la vitrine, sept salles de présentation fermées (une par famille de mécanismes), la batterie, le bureau à taille humaine et la galerie du kit. Dans une salle de présentation, le menu « Station » place le robot devant un montage. Chaque porte s’ouvre dans une cellule aux murs pleine hauteur, surmontée d’un linteau. Les montages sans porte occupent une baie entre deux murs pleine hauteur. Chaque montage a son panneau d’instructions. Les anciens liens par mécanique ouvrent directement la bonne station.
+
 ## Style de salle
 
 Dans le panneau de la salle (aucun objet sélectionné), « Style de salle » propose cinq habillages : atelier industriel, laboratoire propre, chaufferie, archives et veille de nuit. « Appliquer le style » change en une étape le sol, les murs, le plafond, l’ambiance, la lumière principale et la couleur des lampes. Ctrl+Z annule. Le style ne touche ni aux mécanismes, ni aux liaisons, ni aux marquages, ni aux faces qui portent une image. La solution de la salle reste la même.

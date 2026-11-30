@@ -7,6 +7,7 @@ import core from './campaign/core.json';
 import optics from './campaign/optics-bay.json';
 import relay from './campaign/relay-hall.json';
 import vault from './campaign/vault.json';
+import { closeRoom } from './close-room';
 
 type Overlay = { entities: unknown[]; links: unknown[] };
 const merge = <T extends Overlay>(room: T, overlay: Overlay) => ({
@@ -16,8 +17,9 @@ const merge = <T extends Overlay>(room: T, overlay: Overlay) => ({
 /**
  * Prototype campaign of the Player: workshop, annex, then four rooms that combine mechanisms
  * already qualified in the Sandbox. Pure data, assembled once; the engine knows no room id.
+ * Every room is closed (ceiling, walls up to it, lintels over the doors): see close-room.ts.
  */
 export const campaignRooms: unknown[] = [
   merge(reference, landingOverlay), merge(annex, annexOverlay), relay, optics, vault, core,
-];
+].map(closeRoom);
 export const campaignManifest: unknown = manifest;

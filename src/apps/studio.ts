@@ -3,7 +3,7 @@ import { mountTextures, texturesMarkup } from './studio-textures';
 import type { Choice } from './entity-fields';
 import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
-import { findLabScene, labCatalog } from '../content/lab-catalog';
+import { labEntries, resolveLabScene } from '../content/lab-catalog';
 import { editorMarkup, mountEditor } from './studio-editor';
 import { ports, roomSchema } from '../content/room';
 import { download, fillSceneOptions } from './layout';
@@ -58,11 +58,12 @@ export function mount(host: HTMLElement) {
   const textures = mountTextures(host, () => refreshEditor());
   textureChoices = textures.choices;
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
-  fillSceneOptions(examples, labCatalog);
+  // Every station of the presentation rooms, and every scene without stations.
+  fillSceneOptions(examples, labEntries);
   host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = async () => {
-    const example = findLabScene(examples.value);
+    const example = resolveLabScene(examples.value);
     if (example) {
-      const room = await example.load();
+      const room = await example.scene.load(example.station);
       if (disposed) return;
       replace(JSON.stringify(room, null, 2));
       result.textContent = 'Exemple chargé dans l’éditeur.';

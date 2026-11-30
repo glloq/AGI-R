@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { settings } from './helpers';
+import { settings, selectStation } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -156,7 +156,7 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
     await page.goto('./?page=sandbox');
     await requested;
     await settings(page, dialog => dialog.getByLabel('Modèle du robot à la prochaine scène').selectOption('light'));
-    await page.getByLabel('Scène', { exact: true }).selectOption('optics');
+    await selectStation(page, 'optics');
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveCount(1);
     await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');

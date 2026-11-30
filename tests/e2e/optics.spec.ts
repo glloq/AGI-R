@@ -1,10 +1,10 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { aim, east, west, face, approachPrompt, setProfile } from './helpers';
+import { aim, east, west, face, approachPrompt, setProfile, selectStation } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
   await page.goto('./#/lab');
-  await page.getByLabel('Scène', { exact: true }).selectOption('optics');
+  await selectStation(page, 'optics');
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();

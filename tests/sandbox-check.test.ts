@@ -3,8 +3,11 @@ import { loadLabScenes } from './lab-scenes';
 import { sandboxObjectives } from '../src/content/sandbox-objectives';
 import { SandboxCheck } from '../src/core/sandbox-check';
 import { World } from '../src/runtime/world';
+import { labEntries } from '../src/content/lab-catalog';
 
-const labScenes = await loadLabScenes();
+// Objectives are per entry to try: each station, and each scene without stations.
+const entryKeys = new Set(labEntries.map(entry => entry.key));
+const labScenes = (await loadLabScenes()).filter(scene => entryKeys.has(scene.key));
 
 it('attend les étapes dans l’ordre et garde les impulsions après leur disparition', () => {
   const check = new SandboxCheck([['door', true], ['angle', 0.5], ['door', false]], id => id === 'door' ? false : 0);
