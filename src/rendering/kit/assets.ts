@@ -1077,6 +1077,24 @@ const lensMount: Builder = ({ body }, { size: [w, h, d] }) => {
   body.prism([0, y0 + 0.75 * h, 0], 2, -0.1 * d, 0.1 * d, 0.36 * Math.min(w, h * 0.5), 10, glass);
 };
 
+/** Brass key lying flat: ring bow, shank and two bits. */
+const key: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.prism([-0.3 * w, 0, 0], 1, -h / 2, h / 2, 0.2 * Math.min(w, 2 * d), 8, c.base);
+  body.box([0.15 * w, 0, 0], [0.6 * w, 0.6 * h, 0.2 * d], c.light);
+  body.box([0.38 * w, 0, 0.22 * d], [0.06 * w, 0.6 * h, 0.25 * d], c.light);
+  body.box([0.26 * w, 0, 0.18 * d], [0.05 * w, 0.6 * h, 0.17 * d], c.light);
+};
+
+/** Wall lock plate with a keyhole that lights up when the key is in. */
+const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, -0.1 * d], [w, h, 0.8 * d], darkSteel);
+  body.box([0, 0, 0.35 * d], [0.8 * w, 0.85 * h, 0.1 * d], c.base);
+  body.prism([0, 0.08 * h, 0.4 * d], 2, 0.4 * d, 0.5 * d, 0.12 * Math.min(w, h), 8, black);
+  light.box([0, -0.12 * h, 0.45 * d], [0.08 * w, 0.2 * h, 0.1 * d], c.light);
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
@@ -1092,5 +1110,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,
   whiteboard, 'filing-cabinet': filingCabinet, plant, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
   'beaker-rack': beakerRack, 'computer-tower': computerTower, 'drill-press': drillPress, conveyor,
-  'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount,
+  'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount, key, keyhole,
 };

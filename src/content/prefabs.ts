@@ -33,6 +33,15 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     children: [{ key: 'console', prefab: 'console', offset: [-0.45, 0, 0] }],
     links: [{ from: 'console-switch', to: 'door' }],
   },
+  'key-lock': {
+    label: 'Porte à clé et serrure',
+    entities: [
+      { ...box('door', 'Porte à serrure', [0, 0.43, -0.65], [0.9, 0.86, 0.14], '#8a5a3a', true, { type: 'door', travel: [0, 0.95, 0] }), model: 'blast-door' },
+      { ...box('lock', 'Serrure', [0.65, 0.35, -0.62], [0.2, 0.3, 0.12], '#c9a227', false, { type: 'socket', item: 'key' }), model: 'keyhole' },
+      { ...box('key', 'Clé', [0, 0.02, 0.7], [0.16, 0.04, 0.08], '#e1b12c', false, { type: 'item' }), model: 'key' },
+    ],
+    links: [{ from: 'lock', to: 'door' }],
+  },
   'weighted-gate': {
     label: 'Porte avec bloc et plaque de poids',
     entities: [
@@ -145,6 +154,8 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position): Ro
       copy.id = scoped(entity.id);
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
+      if (copy.mechanism?.type === 'decal' && copy.mechanism.light) copy.mechanism.light = scoped(copy.mechanism.light);
+      if (copy.mechanism?.type === 'ai-console') copy.mechanism.accepts = copy.mechanism.accepts.map(scoped);
       entities.push(copy);
     }
     for (const child of prefab.children ?? []) append(child.prefab, scoped(child.key), translate(position, child.offset));

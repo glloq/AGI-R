@@ -254,3 +254,17 @@ it('laisse passer le robot sous un linteau à 40 cm et le bloque à 35 cm', () =
   expect(underLintel(0.4)).toBeLessThan(0);
   expect(underLintel(0.35)).toBeGreaterThan(0);
 });
+
+it('une zone de déclenchement suit la présence du robot et survit à l’instantané', async () => {
+  const { createClosedRoom } = await import('../src/content/room-builder');
+  const shell = createClosedRoom('z', 'Zone', { width: 4, depth: 4, height: 2.5 });
+  const room = { ...shell, spawn: [0, 0, 1.4] as [number, number, number], entities: [...shell.entities,
+    { id: 'zone', label: 'Zone', position: [0, 0.5, -1] as [number, number, number], size: [1, 1, 1] as [number, number, number], color: '#4cd9ff', solid: false, mechanism: { type: 'zone' as const } }] };
+  const world = new World(room);
+  expect(world.active('zone')).toBe(false);
+  for (let t = 0; t < 2; t += 1 / 30) world.drive(1, 0, 1 / 30);
+  expect(world.player[2]).toBeLessThan(-0.6);
+  expect(world.active('zone')).toBe(true);
+  const restored = World.restore(room, JSON.parse(JSON.stringify(world.snapshot())))!;
+  expect(restored.active('zone')).toBe(true);
+});

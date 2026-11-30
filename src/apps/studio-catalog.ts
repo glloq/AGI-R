@@ -18,7 +18,7 @@ const categories: readonly { id: string; label: string; match: (value: string) =
   { id: 'lighting', label: 'Éclairage', match: value => ['ceiling-light', 'spot-light'].includes(value) },
   { id: 'displays', label: 'Affichage', match: value => ['poster', 'painting', 'photo', 'plan', 'document'].includes(value) },
   { id: 'puzzles', label: 'Énigmes', match: value => ['decal', 'kit:sign', 'kit:keypad'].includes(value) },
-  { id: 'gameplay', label: 'Gameplay', match: value => ['ai-console', 'terminal', 'module', 'exit'].includes(value) },
+  { id: 'gameplay', label: 'Gameplay', match: value => ['ai-console', 'terminal', 'module', 'exit', 'zone'].includes(value) },
   { id: 'decor', label: 'Décor', match: value => value.startsWith('kit:') },
 ];
 

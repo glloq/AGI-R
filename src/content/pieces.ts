@@ -65,6 +65,7 @@ const pieces = {
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
   terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
+  zone: { label: 'Zone de déclenchement', solid: false, size: [1, 1, 1], y: 0.5, mechanism: { type: 'zone' } },
   module: { label: 'Module transportable', solid: false, size: [0.22, 0.16, 0.18], y: 0.08, mechanism: { type: 'item' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },

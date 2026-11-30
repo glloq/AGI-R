@@ -63,4 +63,5 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   /** Output: the marking is visible (always, or once revealed by light). Computed by World. */
   decal: {},
   'ai-console': { initial: off },
+  zone: { initial: off },
 };

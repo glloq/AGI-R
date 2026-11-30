@@ -100,6 +100,8 @@ export const kitAssets = {
   conveyor: { label: 'Convoyeur', size: [2, 0.8, 0.6], category: 'décor', mechanisms: [], decor: true },
   'optical-table': { label: 'Table optique', size: [1.4, 0.8, 0.9], category: 'décor', mechanisms: [], decor: true },
   'laser-emitter': { label: 'Émetteur laser', size: [0.18, 0.16, 0.3], category: 'optique', mechanisms: ['projector'] },
+  key: { label: 'Clé', size: [0.16, 0.04, 0.08], category: 'mécanisme', mechanisms: ['item'] },
+  keyhole: { label: 'Serrure', size: [0.2, 0.3, 0.12], category: 'mécanisme', mechanisms: ['socket'] },
   'lens-mount': { label: 'Support de lentille', size: [0.14, 0.3, 0.12], category: 'optique', mechanisms: ['optical-filter'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 

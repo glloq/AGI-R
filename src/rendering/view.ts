@@ -74,6 +74,7 @@ export class View {
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private hiddenIds: ReadonlySet<string> = new Set();
+  private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
   private lastCameraTime: number | undefined;
   /** True while the orbit camera is still easing towards its placement (frames continue). */
@@ -238,7 +239,7 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = this.editable ? !this.hiddenIds.has(entity.id) : world.visible(entity);
+      object.visible = this.editable ? !this.hiddenIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity);
       const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? entity.position : world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -471,6 +472,21 @@ export class View {
     const packed = instance && this.lease.adopt(instance);
     const source = glb ?? packed;
     if (!source && isStatic(entity) && !this.editable) return false;
+    if (entity.mechanism?.type === 'zone') {
+      // Trigger volumes are invisible in play; the editor shows a translucent box with its edges.
+      const geometry = new T.BoxGeometry(...entity.size);
+      const edges = new T.EdgesGeometry(geometry);
+      const fill = new T.MeshBasicMaterial({ color: 0x4cd9ff, transparent: true, opacity: 0.12, depthWrite: false });
+      const line = new T.LineBasicMaterial({ color: 0x4cd9ff });
+      this.zoneResources.push(geometry, edges, fill, line);
+      const zone = new T.Group();
+      zone.name = entity.id;
+      zone.add(new T.Mesh(geometry, fill), new T.LineSegments(edges, line));
+      zone.position.set(...entity.position);
+      this.dynamic.push({ entity, object: zone });
+      this.scene.add(zone);
+      return true;
+    }
     let object: T.Object3D;
     let indicator: Indicator | undefined;
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
@@ -645,6 +661,7 @@ export class View {
     this.beam.material.dispose();
     this.selection.dispose();
     this.ghost.dispose();
+    for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {

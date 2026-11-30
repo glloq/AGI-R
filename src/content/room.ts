@@ -78,6 +78,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-sum') }),
   z.strictObject({ type: z.literal('angle-window'), target: num(-100, 100), tolerance: pos(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
+  /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
+  z.strictObject({ type: z.literal('zone') }),
   z.strictObject({ type: z.literal('push-block'), weight: pos(100) }),
   z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
   z.strictObject({
@@ -177,6 +179,7 @@ export const ports: Record<MechanismType, Ports> = {
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
   'ai-console': { output: 'boolean', interactive: true },
+  zone: { output: 'boolean' },
   projector: { inputs: { in: 'boolean' } },
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
@@ -354,6 +357,9 @@ export const roomDocumentSchema = z.strictObject({
     });
     if ((shape === 'ramp') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    }
+    if (mechanism?.type === 'zone' && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
     }
     if (mechanism?.type === 'ai-console') {
       if (!mechanism.faces.includes(mechanism.idle)) {

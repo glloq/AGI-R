@@ -39,6 +39,7 @@ export class World {
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
   private readonly plates: Entity[];
+  private readonly zones: Entity[];
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
@@ -89,6 +90,7 @@ export class World {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
+    this.zones = this.room.entities.filter(entity => entity.mechanism?.type === 'zone');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
@@ -125,6 +127,7 @@ export class World {
       }
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
+    for (const zone of this.zones) this.outputs.set(zone.id, this.inZone(zone));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
     this.refreshSignals();
@@ -434,6 +437,11 @@ export class World {
     return groundNormal(this.bodies, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
   }
 
+  /** The robot's centre (feet height) inside a trigger volume. */
+  private inZone(entity: Entity) {
+    return [0, 1, 2].every(axis => Math.abs(this.player[axis]! + (axis === 1 ? 0.05 : 0) - entity.position[axis]!) <= entity.size[axis]! / 2);
+  }
+
   private onPlate(entity: Entity) {
     return Math.abs(this.player[0] - entity.position[0]) <= entity.size[0] / 2 &&
       Math.abs(this.player[1] - entity.position[1]) <= entity.size[1] / 2 + 0.15 &&
@@ -524,6 +532,7 @@ export class World {
     }
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
     const hidden = this.decals.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal !== 'always');
     if (hidden.length) this.commitOutputs(hidden.map(entity => [entity.id, this.isRevealed(entity)]));
     if (this.lightSensors.length) {

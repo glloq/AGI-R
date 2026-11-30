@@ -21,3 +21,18 @@ it('rejette un prefab inconnu ou hors limites sans modifier la salle', () => {
   expect(() => insertPrefab(room, 'bench', [100, 0, 0])).toThrow();
   expect(room.entities).toHaveLength(6);
 });
+
+it('la clé ouvre la porte à serrure, et le prefab garde ses références internes', async () => {
+  const { createClosedRoom } = await import('../src/content/room-builder');
+  const { World } = await import('../src/runtime/world');
+  const shell = createClosedRoom('k', 'Clé', { width: 5, depth: 5, height: 2.5 });
+  const room = insertPrefab({ ...shell, spawn: [0, 0, 1.6] }, 'key-lock', [0, 0, 0]);
+  expect(room.entities.find(entity => entity.id === 'key-lock-1-lock')?.mechanism).toMatchObject({ type: 'socket', item: 'key-lock-1-key' });
+  const world = new World(room);
+  world.player.splice(0, 3, 0, 0, 1.1);
+  world.heading = 0;
+  expect(world.apply({ type: 'interact', entity: 'key-lock-1-key' })).toBe(true);
+  world.player.splice(0, 3, 0.65, 0, -0.2);
+  expect(world.apply({ type: 'interact', entity: 'key-lock-1-lock' })).toBe(true);
+  expect(world.active('key-lock-1-lock')).toBe(true);
+});
