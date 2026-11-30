@@ -68,3 +68,14 @@ describe('kit low poly', () => {
     }
   });
 });
+
+test('un indice garde son voyant même si une entité non indicatrice identique est créée avant', async () => {
+  const { KitLibrary } = await import('../src/rendering/kit/scene');
+  const kit = new KitLibrary();
+  const base = { label: 'Module', position: [0, 0.06, 0], size: [0.15, 0.125, 0.15], color: '#75a6bb', solid: false } as const;
+  const gate = kit.instantiate({ ...base, id: 'gate', mechanism: { type: 'and' } } as never);
+  const memory = kit.instantiate({ ...base, id: 'memory', mechanism: { type: 'tick-delay', initial: false } } as never);
+  expect(gate.indicator).toBeUndefined();
+  expect(memory.indicator).toBeDefined();
+  kit.dispose();
+});

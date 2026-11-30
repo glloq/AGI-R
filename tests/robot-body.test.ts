@@ -77,3 +77,11 @@ test('la scène à batterie limitée se réussit en un trajet direct mais pas en
   for (let i = 0; i < 900 && !wander.body.empty; i++) wander.drive(1, i % 120 < 60 ? 1 : -1, 1 / 30);
   expect(wander.body.empty).toBe(true);
 });
+
+test('la jauge se redessine quand la lampe vide la batterie à l’arrêt', () => {
+  const world = new World({ ...shell, spawn: [0, 0, 1.5], battery: { capacity: 10, lampPerSecond: 1 } });
+  world.apply({ type: 'lamp' });
+  const revision = world.revision;
+  for (let i = 0; i < 10; i++) world.drive(0, 0, 1 / 30);
+  expect(world.revision).toBeGreaterThan(revision);
+});

@@ -82,3 +82,8 @@ test('la scène de terrain se résout : plateforme haute, passage bas et socle',
   expect(world.apply({ type: 'interact', entity: 'socket' })).toBe(true);
   expect(world.active('socket-lamp') && world.active('deck-lamp')).toBe(true);
 });
+
+test('le schéma refuse une rampe trop raide pour la trace du robot', () => {
+  const steep = { ...room.entities.find(entity => entity.id === 'ramp')!, id: 'steep', size: [0.8, 0.6, 1] };
+  expect(() => new World({ ...room, entities: [...room.entities, steep] })).toThrow(/trop raide/);
+});

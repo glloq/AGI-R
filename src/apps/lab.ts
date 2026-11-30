@@ -171,7 +171,12 @@ export function mount(host: HTMLElement) {
     try {
       room = await selected.load();
     } catch (error) {
-      if (token === generation && mounted) reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      if (token === generation && mounted) {
+        // Keep the selector on the scene that is actually running.
+        const running = active ? labCatalog.find(entry => entry.roomId === session.world.room.id) : undefined;
+        scene.value = running?.key ?? initial.key;
+        reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      }
       return false;
     }
     if (token !== generation || !mounted) return false;

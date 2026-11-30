@@ -282,6 +282,13 @@ export const roomDocumentSchema = z.strictObject({
     if ((shape === 'ramp') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
     }
+    if (shape === 'ramp' && slope) {
+      const run = size[slope[1] === 'x' ? 0 : 2];
+      // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
+      if (size[1] / run > 0.3 + 1e-9) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+      }
+    }
     if (shape === 'ramp' && (solid || mechanism)) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe est une surface de marche : ni solide ni mécanisme.' });
     }

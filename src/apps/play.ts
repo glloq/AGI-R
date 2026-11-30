@@ -108,8 +108,16 @@ export function mount(host: HTMLElement) {
   const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
   restart.onclick = () => {
     if (!session) return;
-    const world = journey.restartActive();
-    const replacement = startSession(stage, world, undefined, transition, photo);
+    const before = journey.checkpoint();
+    let replacement: ReturnType<typeof startSession>;
+    try {
+      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo);
+    } catch {
+      // Keep the room as it was: the visit must never lose state on a failed restart.
+      journey.restore(before);
+      stage.querySelector<HTMLElement>('[data-status]')!.textContent = 'Impossible de recommencer la salle.';
+      return;
+    }
     session.dispose();
     session = replacement;
     session.setProfile(profile.value);

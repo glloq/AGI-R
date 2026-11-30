@@ -2,6 +2,8 @@
 
 Date : 2026-11-30. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v2, fusion statique, pack Blender et allègement du démarrage.
 
+Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
+
 ## Avancement
 
 | Lot | État | Preuves, limites et suite |
@@ -73,7 +75,7 @@ Décisions : [ADR 0004](adr/0004-navigation-verticale-corps-robot.md) (schéma v
 - **Ascenseurs** : modes `signal` (bouton), `cycle` et `auto`. Ils portent le robot et ne descendent jamais sur lui.
 - **Éclairage** : ambiance et soleil par salle. Lampes ponctuelles ou spots en six styles, commandables, avec un budget par profil et sans recompilation à l’allumage. Une lampe à ombre par salle, garantie dans tous les profils. Capteur de lumière géométrique, que la lampe du robot active aussi.
 - **Batterie** (option par salle) : consommation au mètre, au radian, à la lampe et à l’action. À zéro, tout s’arrête. Jauge au dos du robot et statut. Le Player propose « Recommencer la salle » et compte les essais dans la sauvegarde.
-- **Contenu** : quatre scènes Sandbox (« Rampes, plateformes et passage bas », « Ascenseurs et mezzanine », « Lampes, ombres et capteurs », « Exploration à batterie limitée »), 14 assets du kit (rampe, plateformes, ascenseur, six luminaires, capteur, silhouette à ombre) et les éléments correspondants dans le Studio.
+- **Contenu** : quatre scènes Sandbox (« Rampes, plateformes et passage bas », « Ascenseurs et mezzanine », « Lampes, ombres et capteurs », « Exploration à batterie limitée »), 12 assets du kit (rampe, deux plateformes, ascenseur, six luminaires, capteur, silhouette à ombre ; 59 au total) et les éléments correspondants dans le Studio.
 
 Vérification : typecheck, lint et build passent, ainsi que 177 tests unitaires. L’e2e passe à 60/60, Blender 5.3 compris. Quatre de ces tests jouent au clavier : rampe et passage bas, ascenseur automatique jusqu’à la mezzanine, plafonnier puis capteur éclairé par la lampe du robot, et ajout des nouveaux éléments dans le Studio. Les tests unitaires couvrent :
 

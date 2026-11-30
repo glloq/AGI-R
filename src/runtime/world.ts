@@ -332,6 +332,14 @@ export class World {
         const current = this.elevators.offset(entity) ?? 0;
         const { over, top, bottom } = footprint(entity);
         const delta = offset - current;
+        // Never move through another solid (blocks, walls, other lifts); touching faces are fine.
+        const [cx, cy, cz] = this.position(entity);
+        const moved = [cx, cy + delta, cz];
+        if (this.room.entities.some(other => {
+          if (!other.solid || other === entity) return false;
+          const at = this.position(other);
+          return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (entity.size[axis]! + other.size[axis]!) / 2 - 1e-6);
+        })) return true;
         // Coming down onto the robot, or rising under it while something blocks its head.
         if (over && delta < 0 && bottom + delta < this.player[1] + this.body.height && top > this.player[1] + STEP_HEIGHT) return true;
         if (over && delta > 0 && Math.abs(this.player[1] - top) < 0.02) {
@@ -421,12 +429,16 @@ export class World {
     this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds);
     const battery = this.room.battery;
     if (battery && !empty) {
+      const percent = Math.ceil(this.body.level * 100);
       const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
       this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
         (this.body.lamp ? battery.lampPerSecond * seconds : 0) + battery.idlePerSecond * seconds);
       if (this.body.empty) {
         this.body.lamp = false;
         this.traction.stop();
+        this.changes++;
+      } else if (Math.ceil(this.body.level * 100) !== percent) {
+        // Redraw the gauge on the robot's back even when the robot is standing still.
         this.changes++;
       }
     }

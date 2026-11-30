@@ -56,3 +56,14 @@ test('l’ascenseur automatique monte sous le robot et ne redescend pas sur lui'
   const snapshot = under.snapshot();
   expect(World.restore(elevatorRoom(), JSON.parse(JSON.stringify(snapshot)))?.snapshot()).toEqual(snapshot);
 });
+
+test('un ascenseur s’arrête contre un solide sur sa trajectoire', () => {
+  const room = elevatorRoom();
+  // A crate hanging across the cycle lift shaft, its underside at 0.4 m.
+  const crate = { id: 'crate', label: 'Caisse', position: [0, 0.5, -1.1], size: [0.4, 0.2, 0.4], color: '#a0703c', solid: true };
+  const world = new World({ ...room, entities: [...room.entities, crate] });
+  for (let i = 0; i < 200; i++) world.drive(0, 0, 1 / 30);
+  expect(liftTop(world, 'lift-cycle')).toBeLessThanOrEqual(0.4 + 1e-6);
+  expect(liftTop(world, 'lift-cycle')).toBeGreaterThan(0.35);
+  expect(world.active('lift-cycle')).toBe(false);
+});

@@ -87,11 +87,13 @@ export class KitLibrary {
   private parts(entity: Entity): Parts {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}`;
+    const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+    // Clue status decides how the indicator is split off: it must be part of the cache key.
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
-    const emissive = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+    const emissive = clue;
     let parts: Parts;
     if (emissive && light.triangles) {
       parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
