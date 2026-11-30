@@ -38,6 +38,8 @@ test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
 });
 
 test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', async ({ page }) => {
+  // The detailed GLB is opt-in since the low-poly R-01 became the default.
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   let requests = 0;
   page.on('request', request => {
     if (request.url().endsWith('/r01-v4-1.glb')) requests++;
@@ -53,6 +55,8 @@ test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', 
 });
 
 test('conserve la scène jouable si le GLB du robot est indisponible', async ({ page }) => {
+  // The detailed GLB is opt-in since the low-poly R-01 became the default.
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   await page.route('**/r01-v4-1.glb', route => route.abort());
   await page.goto('./#/lab');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-model', 'fallback');
@@ -60,6 +64,8 @@ test('conserve la scène jouable si le GLB du robot est indisponible', async ({ 
 });
 
 test('affiche le démarrage avant le moteur et joue en économique pendant le transfert du GLB', async ({ page }) => {
+  // The detailed GLB is opt-in since the low-poly R-01 became the default.
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   let resumeImport!: () => void;
   let resumeModel!: () => void;
   const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
@@ -98,6 +104,8 @@ test('affiche le démarrage avant le moteur et joue en économique pendant le tr
 });
 
 test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
+  // The detailed GLB is opt-in since the low-poly R-01 became the default.
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
@@ -133,6 +141,8 @@ test('joue avec le modèle léger sans télécharger le GLB et garde les signaux
 });
 
 test('annule le téléchargement du robot quand la scène suivante utilise le modèle léger', async ({ page }) => {
+  // The detailed GLB is opt-in since the low-poly R-01 became the default.
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   const asset = '**/r01-v4-1.glb';

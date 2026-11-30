@@ -67,7 +67,8 @@ let localRobotDetail: boolean | undefined;
 
 export function robotDetail() {
   if (localRobotDetail !== undefined) return localRobotDetail;
-  try { return localStorage.getItem(robotDetailKey) !== 'light'; } catch { return true; }
+  // The low-poly R-01 is the default; the detailed GLB (4 777 triangles) is opt-in.
+  try { return localStorage.getItem(robotDetailKey) === 'detailed'; } catch { return false; }
 }
 
 export function saveRobotDetail(detailed: boolean) {

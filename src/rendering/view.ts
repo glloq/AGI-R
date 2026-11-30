@@ -5,6 +5,7 @@ import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
 import { placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
+import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -55,8 +56,8 @@ export class View {
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
+  private readonly lowPoly = new LowPolyRobot();
   private visual?: RobotVisual;
-  private readonly tracks: T.Mesh[] = [];
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
@@ -146,17 +147,8 @@ export class View {
     this.staticMeshes = this.kit.buildStatic(statics);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
 
-    this.placeholder.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
-    this.placeholder.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
-    for (const side of [-1, 1]) {
-      this.placeholder.add(this.box('#132a38', 0.06, 0.15, 0.4, side * 0.17, 0.075));
-      this.placeholder.add(this.box('#effaff', 0.055, 0.035, 0.0125, side * 0.05, robotDimensions.eyeHeight, -0.16));
-      for (let index = 0; index < 4; index++) {
-        const tread = this.box('#526b75', 0.065, 0.0125, 0.04, side * 0.17, 0.151, index * 0.1 - 0.19);
-        this.tracks.push(tread);
-        this.placeholder.add(tread);
-      }
-    }
+    // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
+    this.placeholder.add(this.lowPoly.group);
     if (world.room.battery) {
       // Battery pack on the back of R-01 (+Z): a dark case and a fill bar sized by the charge.
       const caseMaterial = new T.MeshStandardMaterial({ color: '#1d2328', roughness: 0.6 });
@@ -290,15 +282,17 @@ export class View {
       this.batteryGauge.visible = !look.firstPerson;
     }
     this.visual?.update(world.player, world.heading);
-    if (!this.visual && world.moving) this.tracks.forEach((tread, i) => {
-      tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
-    });
+    if (!this.visual) this.lowPoly.update(world.player, world.heading);
     const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
     this.visual?.holdObject(Boolean(world.heldObject));
     this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
+    if (!this.visual) {
+      this.lowPoly.holdObject(Boolean(world.heldObject));
+      this.lowPoly.pointHead(world.body.head, look.yaw, look.pitch);
+    }
     this.lamp.visible = lamp;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !look.firstPerson && !this.visual;
@@ -613,6 +607,7 @@ export class View {
   dispose() {
     this.disposed = true;
     this.visual?.dispose();
+    this.lowPoly.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();

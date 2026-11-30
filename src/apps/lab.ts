@@ -40,8 +40,8 @@ export function mount(host: HTMLElement) {
           <option value="fast">Rapide</option>
         </select></label>
         <label>Modèle du robot à la prochaine scène <select data-robot-detail>
-          <option value="detailed">Détaillé</option>
-          <option value="light">Léger</option>
+          <option value="light">Low poly (par défaut, moins de 600 triangles)</option>
+          <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
         </select></label>
         <output data-load-details></output>
       </details>
