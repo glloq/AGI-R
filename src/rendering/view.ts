@@ -2,7 +2,8 @@ import { loadingSlot } from '../loading/browser';
 import { makeWallFinish } from './wall-finish';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
-import { loadRobotModel, RobotVisual } from './robot-visual';
+import { loadRobotModel } from './robot-loading';
+import type { RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -31,14 +32,19 @@ export class View {
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
   private readonly tracks: T.Mesh[] = [];
+  private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
   private lastBeams: World['beams'] | undefined;
   private shadowsDirty = true;
+  private disposed = false;
+  private warmed = false;
   private width = 0;
   private height = 0;
+  private hostWidth = 0;
+  private hostHeight = 0;
   private readonly observer: ResizeObserver;
   readonly software: boolean | undefined;
   readonly textureLimit: number;
@@ -60,14 +66,12 @@ export class View {
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     this.scene.add(new T.HemisphereLight('#e8f8ff', '#445260', 2));
-    const sun = new T.DirectionalLight('#fff1db', 2.4);
-    sun.position.set(-4, 8, 5);
+    const sun = this.sun;
     sun.castShadow = true;
-    sun.shadow.mapSize.set(512, 512);
-    sun.shadow.camera.left = sun.shadow.camera.bottom = -8;
-    sun.shadow.camera.right = sun.shadow.camera.top = 8;
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
-    this.scene.add(sun);
+    this.fitShadow(world);
+    this.scene.add(sun, sun.target);
 
     for (const entity of world.room.entities) {
       const source = model?.nodes.get(entity.id);
@@ -100,8 +104,12 @@ export class View {
     this.scene.add(this.robot, this.beam);
 
     host.prepend(canvas);
-    this.observer = new ResizeObserver(() => {
-      this.width = this.height = 0;
+    this.hostWidth = host.clientWidth;
+    this.hostHeight = host.clientHeight;
+    this.observer = new ResizeObserver(([entry]) => {
+      // Cached here so draw() never forces a synchronous layout read.
+      this.hostWidth = entry ? Math.round(entry.contentRect.width) : host.clientWidth;
+      this.hostHeight = entry ? Math.round(entry.contentRect.height) : host.clientHeight;
     });
     this.observer.observe(host);
     canvas.dataset.robotModel = 'loading';
@@ -110,11 +118,16 @@ export class View {
   async prepareRobot(signal: AbortSignal, economy: () => boolean) {
     const canvas = this.renderer.domElement;
     try {
-      const template = await loadRobotModel(signal, economy);
+      const [template, { RobotVisual }] = await Promise.all([
+        loadRobotModel(signal, economy), import('./robot-visual'),
+      ]);
       if (!await loadingSlot(signal, economy())) return;
+      if (this.disposed) return;
       this.visual = new RobotVisual(template);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
+      this.warmed = false;
+      this.warmShaders();
       canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
       canvas.dataset.robotModel = 'r01-v4-1';
     } catch {
@@ -136,8 +149,7 @@ export class View {
   }
 
   draw(world: World, yaw: number, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
-    const hostWidth = this.host.clientWidth;
-    const hostHeight = this.host.clientHeight;
+    const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
     const height = Math.max(1, Math.floor(hostHeight * factor));
@@ -230,11 +242,69 @@ export class View {
     return material;
   }
 
+  /**
+   * The sun only has to cover the active room: a tight orthographic frustum gives the
+   * functional shadows several times more texels than a fixed 16 m box.
+   */
+  private fitShadow(world: World) {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const { position, size } of world.room.entities) {
+      for (let axis = 0; axis < 3; axis++) {
+        min[axis] = Math.min(min[axis]!, position[axis]! - size[axis]! / 2);
+        max[axis] = Math.max(max[axis]!, position[axis]! + size[axis]! / 2);
+      }
+    }
+    if (!Number.isFinite(min[0]!)) {
+      min.fill(-4);
+      max.fill(4);
+    }
+    const center = new T.Vector3((min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2, (min[2]! + max[2]!) / 2);
+    const radius = Math.hypot(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!) / 2 + 0.25;
+    const direction = new T.Vector3(-4, 8, 5).normalize();
+    this.sun.target.position.copy(center);
+    this.sun.position.copy(center).addScaledVector(direction, radius + 1);
+    const camera = this.sun.shadow.camera;
+    camera.left = camera.bottom = -radius;
+    camera.right = camera.top = radius;
+    camera.near = 0.1;
+    camera.far = 2 * radius + 1.5;
+    camera.updateProjectionMatrix();
+    this.shadowsDirty = true;
+  }
+
+  /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
+  setShadowQuality(size: 512 | 1024) {
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x === size) return;
+    shadow.mapSize.set(size, size);
+    shadow.map?.dispose();
+    shadow.map = null;
+    this.shadowsDirty = true;
+  }
+
+  /**
+   * Hiding a light changes the light count and forces every material to recompile.
+   * Compile the lamp-on variant once after the first frame so pressing F does not stall.
+   */
+  warmShaders() {
+    if (this.warmed || this.disposed) return;
+    this.warmed = true;
+    const visible = this.lamp.visible;
+    this.lamp.visible = true;
+    try {
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    } finally {
+      this.lamp.visible = visible;
+    }
+  }
+
   invalidateShadows() {
     this.shadowsDirty = true;
   }
 
   dispose() {
+    this.disposed = true;
     this.visual?.dispose();
     this.projection.dispose();
     this.observer.disconnect();

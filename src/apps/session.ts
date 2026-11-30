@@ -1,4 +1,4 @@
-import { robotLoadReport } from '../rendering/robot-visual';
+import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
@@ -10,13 +10,14 @@ import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import { View } from '../rendering/view';
 
-const clock = new EngineClock();
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
 export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto()) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
+  const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
   const view = new View(host, world, photo, model);
@@ -54,7 +55,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let robotLoad: AbortController | undefined;
   let nextUpdate = 0;
   let started = performance.now();
-  let baselineLost = clock.lostTicks;
+  let baselineLost = 0;
   const loadMs = started - loadingStarted;
   let firstPlayableMs: number | undefined;
   let selectedLoadingMode = loadingMode();
@@ -110,6 +111,10 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     governor?.resetWindow();
     previousRenderAt = undefined;
     metrics.reset();
+  }
+  /** Public state for diagnostics and browser tests; skips DOM writes when nothing changed. */
+  function expose(key: string, value: string) {
+    if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
   }
   function run() {
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
@@ -175,6 +180,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         reportBoot(host, { state: 'ready' });
         if (!awaitingRestore) prepareRobot();
+        view.warmShaders();
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
@@ -192,13 +198,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
           }
         }
       }
-      canvas.dataset.simulationTicks = String(clock.ticks);
-      canvas.dataset.robotHeading = world.heading.toFixed(3);
-      canvas.dataset.robotPosition = world.player.map(value => value.toFixed(3)).join(',');
-      canvas.dataset.photos = String(photo.revision);
-      canvas.dataset.viewZoom = String(viewZoom);
-      canvas.dataset.headHeight = headHeight.toFixed(2);
-      canvas.dataset.headYaw = headYaw.toFixed(2);
+      expose('simulationTicks', String(clock.ticks));
+      expose('robotHeading', world.heading.toFixed(3));
+      expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+      expose('photos', String(photo.revision));
+      expose('viewZoom', String(viewZoom));
+      expose('headHeight', headHeight.toFixed(2));
+      expose('headYaw', headYaw.toFixed(2));
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       previousRenderAt = time;
@@ -339,6 +345,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     setProfile(profile: string) {
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;
+      view.setShadowQuality(profile === 'eco' ? 512 : 1024);
       metrics.reset();
       started = performance.now();
       baselineLost = clock.lostTicks;

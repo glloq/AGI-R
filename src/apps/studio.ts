@@ -97,7 +97,7 @@ export function mount(host: HTMLElement) {
     file.disabled = exportButton.disabled = true;
     try {
       const next = validate();
-      const { exportRoomModel, importRoomModel } = await import('../rendering/glb');
+      const [{ importRoomModel }, { exportRoomModel }] = await Promise.all([import('../rendering/glb'), import('../rendering/glb-export')]);
       const imported = model && await importRoomModel(await model.arrayBuffer(), next);
       try {
         const bytes = await exportRoomModel(next, imported);

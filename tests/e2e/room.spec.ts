@@ -112,7 +112,11 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
       '--python', 'tools/blender/roundtrip.py', '--', source, model,
     ], { timeout: 20_000 });
   }
-  await page.getByLabel('Importer un GLB').setInputFiles(model);
+  // Pass the bytes directly: Playwright drops files whose output path contains accented characters.
+  const { readFileSync } = await import('node:fs');
+  await page.getByLabel('Importer un GLB').setInputFiles({
+    name: 'reference.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(model),
+  });
   await expect(page.locator('[data-model]')).toContainText('11 racines identifiées');
   await expect(room).toHaveValue(before);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);

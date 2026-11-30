@@ -1,12 +1,6 @@
-import { LoadQueue } from '../core/load-queue';
-import { loadingSlot } from '../loading/browser';
-import { fetchAsset } from '../loading/bounded-fetch';
-import manifest from '../content/robot-assets.json';
 import { Box3, Group, InstancedMesh, Mesh, Object3D, type Vector3Tuple } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { robotDimensions } from '../runtime/robot';
 import rig from '../../public/models/robot/r01-v4-1.rig.json';
-import { disposeModel, validateGlb } from './glb';
 
 const path = rig.trackPath.map(([z, y]) => ({ z: z!, y: y! }));
 const edges = path.map((a, i) => {
@@ -14,68 +8,6 @@ const edges = path.map((a, i) => {
   return Math.hypot(b.z - a.z, b.y - a.y);
 });
 const length = edges.reduce((sum, edge) => sum + edge, 0);
-
-const queue = new LoadQueue(1, 8 * 1024 * 1024);
-const byteLimit = manifest.detailed.bytes;
-let entry: {
-  controller: AbortController;
-  promise: Promise<Group>;
-  readers: number;
-  ready: boolean;
-} | undefined;
-let bytesRead = 0;
-let fetchMs = 0;
-let decodeMs = 0;
-
-export function robotLoadReport() {
-  return { ...queue.snapshot(), bytesRead, fetchMs, decodeMs };
-}
-
-export async function loadRobotModel(signal: AbortSignal, economy: () => boolean) {
-  signal.throwIfAborted();
-  if (!entry || entry.controller.signal.aborted) {
-    const controller = new AbortController();
-    const assetSignal = controller.signal;
-    const promise = queue.enqueue(1, byteLimit, assetSignal, async () => {
-      if (!await loadingSlot(assetSignal, economy())) throw assetSignal.reason;
-      const begin = performance.now();
-      const bytes = await fetchAsset(import.meta.env.BASE_URL + manifest.detailed.path, byteLimit, assetSignal);
-      bytesRead += bytes.byteLength;
-      fetchMs += performance.now() - begin;
-      if (!await loadingSlot(assetSignal, economy())) throw assetSignal.reason;
-      const decodeBegin = performance.now();
-      validateGlb(bytes);
-      const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-      decodeMs += performance.now() - decodeBegin;
-      if (assetSignal.aborted) {
-        disposeModel(scene);
-        throw assetSignal.reason;
-      }
-      return scene;
-    });
-    const created = { controller, promise, readers: 0, ready: false };
-    entry = created;
-    void promise.then(() => { created.ready = true; }, () => {
-      if (entry === created) entry = undefined;
-    });
-  }
-
-  const current = entry;
-  current.readers++;
-  const release = () => {
-    current.readers--;
-    if (current.readers === 0 && !current.ready) current.controller.abort();
-  };
-  try {
-    return await new Promise<Group>((resolve, reject) => {
-      const abort = () => reject(signal.reason);
-      signal.addEventListener('abort', abort, { once: true });
-      void current.promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-    });
-  } finally {
-    release();
-  }
-}
 
 export class RobotVisual {
   readonly group = new Group();
