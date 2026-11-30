@@ -54,3 +54,58 @@ export function snap(value: number, step: number) {
   const snapped = step > 0 ? Math.round(value / step) * step : value;
   return Number(Math.max(-100, Math.min(100, snapped)).toFixed(3));
 }
+
+export type Axis = 'x' | 'y' | 'z';
+/** Gizmo size relative to its distance from the camera: constant on screen. */
+export const GIZMO_SCALE = 0.16;
+/** Rotation ring radius, in gizmo units (arrows are 1 unit long). */
+export const RING_RADIUS = 0.8;
+const AXES: Record<Axis, Vec3> = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+
+/**
+ * Parameters of the closest points between a ray (origin + s·direction) and an axis line
+ * (center + t·axis): `t` along the axis, `gap` the distance between the two points.
+ */
+export function rayAxis(origin: Vec3, direction: Vec3, center: Vec3, axis: Axis) {
+  const u = AXES[axis];
+  const w = [origin[0] - center[0], origin[1] - center[1], origin[2] - center[2]];
+  const b = dot(direction, u);
+  const d = dot(direction, w);
+  const e = dot(u, w);
+  const denominator = dot(direction, direction) - b * b;
+  // Ray parallel to the axis: no reliable drag along it.
+  if (Math.abs(denominator) < 1e-6) return undefined;
+  const s = (b * e - d) / denominator;
+  const t = (dot(direction, direction) * e - b * d) / denominator;
+  const onRay = origin.map((value, k) => value + direction[k]! * s);
+  const onAxis = center.map((value, k) => value + u[k]! * t);
+  return { s, t, gap: Math.hypot(...onRay.map((value, k) => value - onAxis[k]!)) };
+}
+
+/** The move arrow under the pointer: the axis whose handle (0..length from the centre) is nearest within `tolerance`. */
+export function arrowAt(origin: Vec3, direction: Vec3, center: Vec3, length: number, tolerance: number): Axis | undefined {
+  let best: { axis: Axis; gap: number } | undefined;
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const hit = rayAxis(origin, direction, center, axis);
+    if (!hit || hit.s <= 0 || hit.t < 0.15 * length || hit.t > 1.15 * length || hit.gap > tolerance) continue;
+    if (!best || hit.gap < best.gap) best = { axis, gap: hit.gap };
+  }
+  return best?.axis;
+}
+
+/** The rotation ring under the pointer: the ring (radius around the centre, normal = axis) nearest within `tolerance`. */
+export function ringAt(origin: Vec3, direction: Vec3, center: Vec3, radius: number, tolerance: number): Axis | undefined {
+  let best: { axis: Axis; gap: number } | undefined;
+  for (const axis of ['x', 'y', 'z'] as const) {
+    const normal = AXES[axis];
+    const facing = dot(direction, normal);
+    if (Math.abs(facing) < 1e-6) continue;
+    const s = dot(center.map((value, k) => value - origin[k]!), normal) / facing;
+    if (s <= 0) continue;
+    const point = origin.map((value, k) => value + direction[k]! * s);
+    const gap = Math.abs(Math.hypot(...point.map((value, k) => value - center[k]!)) - radius);
+    if (gap <= tolerance && (!best || gap < best.gap)) best = { axis, gap };
+  }
+  return best?.axis;
+}

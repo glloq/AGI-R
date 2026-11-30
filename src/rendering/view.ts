@@ -5,6 +5,7 @@ import { ROBOT_LAMP } from '../runtime/lighting';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
 import { ContactShadows, contactPatches } from './contact-shadows';
+import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
 import { LowPolyRobot } from './robot-lowpoly';
@@ -81,6 +82,10 @@ export class View {
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
+  /** Edit mode transform gizmo: three arrows (move) or three rings (quarter turns). */
+  private readonly gizmo = new T.Group();
+  private gizmoMode: 'move' | 'rotate' | undefined;
+  private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
   private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
   private readonly contact = new ContactShadows();
@@ -164,6 +169,7 @@ export class View {
     this.ghost.renderOrder = 2;
     (this.ghost.material as T.LineBasicMaterial).depthTest = false;
     this.scene.add(this.ghost);
+    this.buildGizmo();
     this.wires.visible = false;
     this.wires.renderOrder = 2;
     this.wires.frustumCulled = false;
@@ -379,6 +385,8 @@ export class View {
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       if (this.editable) this.cutAway(target);
+      // The gizmo keeps the same size on screen whatever the distance.
+      if (this.gizmo.visible) this.gizmo.scale.setScalar(this.camera.position.distanceTo(this.gizmo.position) * GIZMO_SCALE);
       this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
     }
     if (this.camera.fov !== zoom) {
@@ -641,6 +649,51 @@ export class View {
     this.changes++;
   }
 
+  private buildGizmo() {
+    const colors = { x: 0xff5a5a, y: 0x5ee07a, z: 0x5aa8ff } as const;
+    const shaft = new T.CylinderGeometry(0.025, 0.025, 0.8, 6).translate(0, 0.4, 0);
+    const head = new T.ConeGeometry(0.08, 0.2, 10).translate(0, 0.9, 0);
+    const ring = new T.TorusGeometry(RING_RADIUS, 0.022, 6, 48);
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const material = new T.MeshBasicMaterial({ color: colors[axis], depthTest: false, transparent: true, opacity: 0.95 });
+      material.userData.base = colors[axis];
+      const arrow = new T.Group();
+      arrow.add(new T.Mesh(shaft, material), new T.Mesh(head, material));
+      // Arrows are built along +Y: turn them to +X and +Z.
+      if (axis === 'x') arrow.rotation.z = -Math.PI / 2;
+      if (axis === 'z') arrow.rotation.x = Math.PI / 2;
+      arrow.name = `move-${axis}`;
+      const torus = new T.Mesh(ring, material);
+      // A torus lies in XY (normal Z): turn it so its normal is the axis.
+      if (axis === 'x') torus.rotation.y = Math.PI / 2;
+      if (axis === 'y') torus.rotation.x = Math.PI / 2;
+      torus.name = `rotate-${axis}`;
+      this.gizmoParts.set(axis, torus);
+      for (const part of [arrow, torus]) part.renderOrder = 4;
+      arrow.children.forEach(child => { child.renderOrder = 4; });
+      this.gizmo.add(arrow, torus);
+    }
+    this.gizmo.visible = false;
+    this.scene.add(this.gizmo);
+  }
+
+  /** Edit mode: shows the move arrows or rotation rings at `center` (undefined hides them); `hot` is highlighted. */
+  setGizmo(mode: 'move' | 'rotate' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
+    this.gizmoMode = center ? mode : undefined;
+    this.gizmo.visible = Boolean(this.gizmoMode);
+    if (center) this.gizmo.position.set(center[0]!, center[1]!, center[2]!);
+    for (const child of this.gizmo.children) child.visible = child.name.startsWith(mode ?? '-');
+    const seen = new Set<T.Material>();
+    this.gizmo.traverse(node => {
+      if (!(node instanceof T.Mesh) || seen.has(node.material)) return;
+      seen.add(node.material);
+      const material = node.material as T.MeshBasicMaterial;
+      const axis = node.parent?.name.slice(-1) ?? node.name.slice(-1);
+      material.color.set(hot && axis === hot ? 0xffe066 : material.userData.base);
+    });
+    this.changes++;
+  }
+
   /** CSS size of the view (cached by the resize observer: no layout read). */
   get viewSize() {
     return { width: this.hostWidth, height: this.hostHeight };
@@ -824,6 +877,12 @@ export class View {
     this.selection.dispose();
     this.ghost.dispose();
     this.wires.geometry.dispose();
+    this.gizmo.traverse(node => {
+      if (node instanceof T.Mesh) {
+        node.geometry.dispose();
+        (node.material as T.Material).dispose();
+      }
+    });
     this.contact.dispose();
     this.environment?.dispose();
     this.wires.material.dispose();

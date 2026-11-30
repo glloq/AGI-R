@@ -66,6 +66,19 @@ Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotatio
 
 Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite « Position, forme et apparence » (nom, position, dimensions, couleur, matériaux par face, marquage), l’alignement, les signaux, puis l’ajout rapide et l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
 
+## Outils de la vue et transformations sur trois axes
+
+Une barre en haut à gauche de la vue choisit ce que fait le clic :
+
+| Outil | Clic sur un objet | Glisser |
+|---|---|---|
+| Sélection | choisit l’objet et la face | dans le vide : tourne la vue |
+| Déplacer (par défaut) | choisit | sur une flèche X (rouge), Y (vert) ou Z (bleu) : déplace la sélection le long de cet axe, sur la grille ; sur l’objet : le déplace au sol |
+| Tourner | sur un anneau : quart de tour autour de son axe (Maj : sens inverse) | dans le vide : tourne la vue |
+| Vue | rien n’est choisi | tourne la vue (Maj+clic choisit quand même) |
+
+Les poignées gardent la même taille à l’écran et s’éclairent au survol. Les rotations restent des quarts de tour, que le moteur reproduit exactement (boîtes de collision alignées) : autour de la verticale pour tout objet ; autour de X ou Z (« Coucher ¼ X / Z ») pour le décor et les blocs sans mécanisme, dont la boîte, les matériaux par face et les boîtes de collision (tables) suivent. Un mécanisme reste debout : ses directions (porte, lumière, axe) ne tournent qu’autour de la verticale. Champ de salle : `tilt` [X, Z] en quarts de tour, appliqué après `yaw` (orientation Rz·Rx·Ry).
+
 ## Caméra d’édition
 
 En mode Édition, la caméra n’est plus bornée par la pièce : elle tourne autour d’un point regardé, peut sortir de la salle, et les grands volumes situés entre elle et ce point (murs, plafond, grandes cloisons) sont masqués, avec ce qui y est accroché (vue « maison de poupée »). L’entrée en édition montre toute la salle en trois-quarts.

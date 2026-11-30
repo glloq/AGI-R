@@ -20,7 +20,98 @@ const rotateVector = ([x, y, z]: Vec3): Vec3 => [z, y, -x];
 export function rotateEntity(entity: Entity, quarters: number): Entity {
   let next: Entity = structuredClone(entity);
   const steps = ((quarters % 4) + 4) % 4;
-  for (let step = 0; step < steps; step++) next = quarterTurn(next);
+  for (let step = 0; step < steps; step++) next = next.tilt ? worldTurn(next, 'y') : quarterTurn(next);
+  return next;
+}
+
+// ---- Orientation on three axes (quarter turns): props without mechanism may lie on a side. ----
+
+/** Row-major 3×3 integer rotation matrices. */
+type M3 = readonly number[];
+const multiply = (a: M3, b: M3): number[] => Array.from({ length: 9 }, (_, k) => {
+  const row = Math.floor(k / 3);
+  const column = k % 3;
+  return a[row * 3]! * b[column]! + a[row * 3 + 1]! * b[3 + column]! + a[row * 3 + 2]! * b[6 + column]!;
+});
+const IDENTITY: M3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+/** +90° about each world axis (three.js convention: Ry sends +X to −Z, Rx sends +Y to +Z, Rz sends +X to +Y). */
+const QUARTER: Record<'x' | 'y' | 'z', M3> = {
+  x: [1, 0, 0, 0, 0, -1, 0, 1, 0],
+  y: [0, 0, 1, 0, 1, 0, -1, 0, 0],
+  z: [0, -1, 0, 1, 0, 0, 0, 0, 1],
+};
+const power = (m: M3, n: number) => {
+  let result: M3 = IDENTITY;
+  for (let i = 0; i < ((n % 4) + 4) % 4; i++) result = multiply(m, result);
+  return result;
+};
+
+/** Visual orientation of an entity: Rz^tilt[1] · Rx^tilt[0] · Ry^yaw. */
+export function orientationMatrix(entity: Pick<Entity, 'yaw' | 'tilt'>): number[] {
+  const [x, z] = entity.tilt ?? [0, 0];
+  return multiply(power(QUARTER.z, z), multiply(power(QUARTER.x, x), power(QUARTER.y, entity.yaw ?? 0)));
+}
+
+/** Quarter-turn decomposition (yaw, tilt) of an orientation, the smallest tilt first. */
+function decompose(target: M3) {
+  for (let z = 0; z < 4; z++) for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) {
+    const candidate = orientationMatrix({ yaw: y, tilt: [x, z] });
+    if (candidate.every((value, k) => value === target[k])) return { yaw: y, tilt: [x, z] as [number, number] };
+  }
+  throw new Error('Orientation hors des quarts de tour.');
+}
+
+const faceAxis: Record<Face, Vec3> = {
+  east: [1, 0, 0], west: [-1, 0, 0], top: [0, 1, 0], bottom: [0, -1, 0], south: [0, 0, 1], north: [0, 0, -1],
+};
+const transform = (m: M3, [x, y, z]: Vec3): Vec3 => [m[0]! * x + m[1]! * y + m[2]! * z, m[3]! * x + m[4]! * y + m[5]! * z, m[6]! * x + m[7]! * y + m[8]! * z];
+const faceOf = (v: Vec3) => (Object.entries(faceAxis) as [Face, Vec3][]).find(([, axis]) => axis.every((value, k) => value === v[k]))![0];
+
+/**
+ * One quarter turn of a mechanism-free entity about a world axis through its centre: the world
+ * box, the per-face materials and the colliders turn with it; the visual orientation is kept as
+ * yaw + tilt. Four turns give back the original entity.
+ */
+function worldTurn(entity: Entity, axis: 'x' | 'y' | 'z'): Entity {
+  const turn = QUARTER[axis];
+  const size = transform(turn, entity.size as Vec3).map(Math.abs) as Vec3;
+  const { yaw, tilt } = decompose(multiply(turn, orientationMatrix(entity)));
+  const turned: Entity = { ...structuredClone(entity), size };
+  if (yaw) turned.yaw = yaw;
+  else delete turned.yaw;
+  if (tilt[0] || tilt[1]) turned.tilt = tilt;
+  else delete turned.tilt;
+  if (entity.surface?.faces) {
+    type Faces = NonNullable<NonNullable<Entity['surface']>['faces']>;
+    const faces: Faces = {};
+    for (const [face, value] of Object.entries(entity.surface.faces) as [Face, Faces[Face]][]) faces[faceOf(transform(turn, faceAxis[face]))] = value;
+    turned.surface = { ...entity.surface, faces };
+  }
+  if (entity.colliders) {
+    // A fraction f along an axis is the point (f − 0.5); turn the corners, then back to fractions.
+    turned.colliders = entity.colliders.map(({ min, max }) => {
+      const a = transform(turn, min.map(v => v - 0.5) as Vec3);
+      const b = transform(turn, max.map(v => v - 0.5) as Vec3);
+      const round = (v: number) => Math.round(v * 1e6) / 1e6;
+      return {
+        min: a.map((v, k) => round(Math.min(v, b[k]!) + 0.5)) as Vec3,
+        max: a.map((v, k) => round(Math.max(v, b[k]!) + 0.5)) as Vec3,
+      };
+    });
+  }
+  return turned;
+}
+
+/**
+ * Lays a prop on its side: quarter turns about the world X or Z axis. Refused for mechanisms and
+ * ramps, whose directions (doors, lights, slopes…) only turn about the vertical.
+ */
+export function tiltEntity(entity: Entity, axis: 'x' | 'z', quarters: number): Entity {
+  if (entity.mechanism || entity.shape === 'ramp') {
+    throw new Error('Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.');
+  }
+  let next = structuredClone(entity);
+  for (let step = 0; step < ((quarters % 4) + 4) % 4; step++) next = worldTurn(next, axis);
   return next;
 }
 
@@ -69,10 +160,13 @@ function quarterTurn(entity: Entity): Entity {
   return turned;
 }
 
-/** Size of the model before its quarter-turn rotation (the world box with width/depth swapped back). */
-export function localSize(entity: Pick<Entity, 'size' | 'yaw'>): Vec3 {
+/** Size of the model before its quarter-turn rotation (the world box turned back to the model frame). */
+export function localSize(entity: Pick<Entity, 'size' | 'yaw' | 'tilt'>): Vec3 {
   const [w, h, d] = entity.size;
-  return (entity.yaw ?? 0) % 2 ? [d, h, w] : [w, h, d];
+  if (!entity.tilt) return (entity.yaw ?? 0) % 2 ? [d, h, w] : [w, h, d];
+  const m = orientationMatrix(entity);
+  // local = |Mᵀ| · size (rows of Mᵀ are the columns of M).
+  return [0, 1, 2].map(column => Math.abs(m[column]!) * w + Math.abs(m[3 + column]!) * h + Math.abs(m[6 + column]!) * d) as Vec3;
 }
 
 /**

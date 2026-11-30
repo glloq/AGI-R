@@ -12,7 +12,7 @@ Une seule interface pour jouer, construire une salle, régler ses énigmes et la
 
 | En jeu | En édition |
 |---|---|
-| **Z/Q/S/D** ou flèches : conduire · **A** : vue du robot · glisser : tourner la caméra (vers le haut : plafond) · molette : distance · **E** : interagir · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête | clic : choisir (Maj+clic : plusieurs) · glisser l’objet : le déplacer · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · vue : glisser dans le vide pour tourner, clic droit ou **Z/Q/S/D** pour déplacer, molette pour zoomer, barre **Dessus / ¾ / Face / Robot** et curseurs angle, hauteur, distance |
+| **Z/Q/S/D** ou flèches : conduire · **A** : vue du robot · glisser : tourner la caméra (vers le haut : plafond) · molette : distance · **E** : interagir · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête | barre d’outils de la vue : **Sélection**, **Déplacer** (flèches X/Y/Z), **Tourner** (anneaux, quarts de tour, décor couché sur X/Z), **Vue** · clic : choisir un objet et sa face (Maj+clic : plusieurs) · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · vue : glisser dans le vide pour tourner, clic droit ou **Z/Q/S/D** pour déplacer, molette pour zoomer, barre **Dessus / ¾ / Face / Robot** et curseurs angle, hauteur, distance |
 
 ### Salles prêtes, par thème
 

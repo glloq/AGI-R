@@ -77,3 +77,18 @@ test('relier dans la vue choisit la première entrée libre et compatible, sinon
   expect(proposeLink(room, lever.id, 'indicator')).toMatchObject({ reason: expect.stringMatching(/incompatible/) });
   expect(proposeLink(room, 'receiver', 'receiver')).toMatchObject({ reason: expect.stringMatching(/autre objet/) });
 });
+
+test('poignées de l’outil : flèche visée, paramètre le long de l’axe, anneau de rotation', async () => {
+  const { arrowAt, rayAxis, ringAt } = await import('../src/runtime/editor-pick');
+  const center = [0, 1, 0] as const;
+  // Looking down the −Z direction from the front, slightly above: the X arrow is to the right.
+  expect(arrowAt([0.6, 1, 5], [0, 0, -1], center, 1, 0.05)).toBe('x');
+  expect(arrowAt([0, 1.6, 5], [0, 0, -1], center, 1, 0.05)).toBe('y');
+  expect(arrowAt([2, 1, 5], [0, 0, -1], center, 1, 0.05)).toBeUndefined();
+  // Dragging along Y: the parameter is the height reached on the vertical axis.
+  expect(rayAxis([3, 1.7, 0], [-1, 0, 0], center, 'y')!.t).toBeCloseTo(0.7, 9);
+  expect(rayAxis([0, 5, 0], [0, -1, 0], center, 'y')).toBeUndefined();
+  // Ring about Y (horizontal circle of radius 1), seen from above.
+  expect(ringAt([1, 6, 0], [0, -1, 0], center, 1, 0.05)).toBe('y');
+  expect(ringAt([0.5, 6, 0], [0, -1, 0], center, 1, 0.05)).toBeUndefined();
+});

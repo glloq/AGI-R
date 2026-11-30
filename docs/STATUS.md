@@ -66,6 +66,12 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Édition : outils de la vue et transformations sur trois axes (2026-11-30)
+
+- Barre d’outils de la vue : Sélection, Déplacer (flèches X/Y/Z, glisser sur un axe avec la grille), Tourner (anneaux, quart de tour, Maj : inverse), Vue (navigation seule).
+- Objets couchés : `tilt` [X, Z] (quarts de tour) pour le décor et les blocs sans mécanisme ; boîte du monde, matériaux par face et colliders suivent ; rendu par instance et dans les lots statiques fusionnés ; validation du schéma (refus sur un mécanisme ou une rampe).
+- Tests : `tests/orientation.test.ts` (dimensions, faces, colliders, décomposition lacet + inclinaison, refus), poignées du gizmo (`tests/editor.test.ts`), e2e « outils de la vue ». 290 tests unitaires ; e2e complet 80/80 avec Blender.
+
 ## Studio : mode jeu épuré, apparence des faces, plan 2D lié (2026-11-30)
 
 - En jeu : la vue seule, sur toute la largeur ; tous les boutons dans l’en-tête ; objectif en bandeau temporaire ; catalogue et inspecteur seulement en édition ; panneau Tests fermé par défaut ; Aide et Réglages en fenêtres modales ; chargement en fenêtre modale (carte centrée avec indicateur, fond assombri).

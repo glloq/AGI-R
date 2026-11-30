@@ -307,6 +307,11 @@ export const roomDocumentSchema = z.strictObject({
      * collisions: rotating an entity swaps its width and depth instead of tilting its collider.
      */
     yaw: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /**
+     * Quarter turns around X then Z, applied after `yaw` (visual orientation = Rz·Rx·Ry). Only for
+     * props without a mechanism: their world box (`size`) and colliders follow, like with `yaw`.
+     */
+    tilt: z.optional(z.tuple([z.int().check(z.gte(0), z.lte(3)), z.int().check(z.gte(0), z.lte(3))])),
     /** Materials of the box faces, sized in metres (`scale` = metres per texture repeat). */
     surface: z.optional(z.strictObject({
       material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
@@ -383,6 +388,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
+    }
+    if (room.entities[index]!.tilt && (mechanism || shape === 'ramp')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'tilt'], message: 'Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.' });
     }
     if (mechanism?.type === 'ai-console') {
       if (!mechanism.faces.includes(mechanism.idle)) {

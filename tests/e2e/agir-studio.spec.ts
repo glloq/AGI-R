@@ -385,3 +385,45 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   // Other faces keep their material.
   expect(wall.surface.faces.north?.material).not.toBe('wallpaper');
 });
+
+test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode Vue sans sélection', async ({ page }) => {
+  await page.goto('./?page=studio&scene=demo');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
+  await expect(tools.getByRole('button', { name: 'Déplacer' })).toHaveAttribute('aria-pressed', 'true');
+  const panel = page.locator('[data-sandbox-editor]');
+  await panel.getByLabel(/^Entité/).selectOption('crate');
+  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  const [x, y] = previous.split(',').map(Number) as [number, number];
+  const height = (await canvas.boundingBox())!.height;
+  // The green Y arrow rises from the centre: grab it halfway and pull up.
+  const before = Number(await panel.getByLabel('Y (m)').inputValue());
+  await page.mouse.move(x, y - height * 0.07);
+  await page.mouse.down();
+  await page.mouse.move(x, y - height * 0.3, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await panel.getByLabel('Y (m)').inputValue())).toBeGreaterThan(before + 0.2);
+  // Lay the crate on its side (props only) and see the refusal on a mechanism.
+  await panel.getByRole('button', { name: 'Coucher ¼ X' }).click();
+  let room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').tilt).toEqual([1, 0]);
+  await panel.getByLabel(/^Entité/).selectOption('wall-switch');
+  await panel.getByRole('button', { name: 'Coucher ¼ Z' }).click();
+  await expect(panel.locator('[data-edit-message]')).toContainText('sans mécanisme');
+  // « Vue »: a click on an object does not choose it.
+  await panel.getByLabel(/^Entité/).selectOption('');
+  await tools.getByRole('button', { name: 'Vue' }).click();
+  await canvas.click({ position: { x: x - (await canvas.boundingBox())!.x, y: y - (await canvas.boundingBox())!.y } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[1]).toBeGreaterThan(before + 0.2);
+});

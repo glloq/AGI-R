@@ -84,9 +84,10 @@ export class KitPack {
     wrapper.add(copy);
     // Shared geometry and materials stay owned by the pack; only the fit differs per entity.
     const quarters = visualQuarterTurns(entity);
-    const size = quarters ? localSize(entity) : entity.size;
+    const size = quarters || entity.tilt ? localSize(entity) : entity.size;
     copy.scale.multiply(new Vector3(...size.map((value, k) => value / template.size[k]!) as [number, number, number]));
     wrapper.rotation.y = quarters * Math.PI / 2;
+    if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
     if (mechanism?.type === 'projector') wrapper.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     return wrapper;
   }

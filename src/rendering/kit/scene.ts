@@ -3,7 +3,7 @@ import {
   type Object3D, type Texture,
 } from 'three';
 import { kitAssetFor } from '../../content/asset-kit';
-import { localSize, visualQuarterTurns } from '../../content/room-edit';
+import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/room-edit';
 import { surfacePatches, type FacePatch } from '../surfaces/geometry';
 import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
@@ -42,21 +42,23 @@ class BatchBuffer {
   readonly uvs: number[] = [];
 
   /** Appends a geometry turned by `quarters` quarter turns around Y, then moved to `offset`. */
-  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[], quarters = 0) {
+  /** `turn`: quarter turns about Y, or a row-major rotation matrix (props lying on a side). */
+  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[], turn: number | readonly number[] = 0) {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     const colors = geometry.getAttribute('color');
     const uv = geometry.getAttribute('uv');
     // +90° around Y maps (x, z) to (z, -x), like Object3D.rotation.y.
-    const turn = (x: number, z: number): [number, number] => {
-      for (let q = 0; q < quarters; q++) [x, z] = [z, -x];
-      return [x, z];
+    const rotate = (x: number, y: number, z: number): [number, number, number] => {
+      if (typeof turn !== 'number') return [turn[0]! * x + turn[1]! * y + turn[2]! * z, turn[3]! * x + turn[4]! * y + turn[5]! * z, turn[6]! * x + turn[7]! * y + turn[8]! * z];
+      for (let q = 0; q < turn; q++) [x, z] = [z, -x];
+      return [x, y, z];
     };
     for (let i = 0; i < position.count; i++) {
-      const [px, pz] = turn(position.getX(i), position.getZ(i));
-      const [nx, nz] = turn(normal.getX(i), normal.getZ(i));
-      this.positions.push(px + offset[0]!, position.getY(i) + offset[1]!, pz + offset[2]!);
-      this.normals.push(nx, normal.getY(i), nz);
+      const [px, py, pz] = rotate(position.getX(i), position.getY(i), position.getZ(i));
+      const [nx, ny, nz] = rotate(normal.getX(i), normal.getY(i), normal.getZ(i));
+      this.positions.push(px + offset[0]!, py + offset[1]!, pz + offset[2]!);
+      this.normals.push(nx, ny, nz);
       if (color) this.colors.push(color[0]!, color[1]!, color[2]!);
       else this.colors.push(colors.getX(i), colors.getY(i), colors.getZ(i));
       if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
@@ -146,11 +148,11 @@ export class KitLibrary {
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${visualQuarterTurns(entity) % 2}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
-    const size = visualQuarterTurns(entity) ? localSize(entity) : [...entity.size] as [number, number, number];
+    const size = visualQuarterTurns(entity) || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
     const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = clue;
     let parts: Parts;
@@ -229,6 +231,8 @@ export class KitLibrary {
       indicator = on => { light.material = on ? active : inactive; };
     }
     group.rotation.y = visualQuarterTurns(entity) * Math.PI / 2;
+    // A prop lying on a side: Rz·Rx·Ry, i.e. Euler order ZXY.
+    if (entity.tilt) group.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
@@ -268,12 +272,12 @@ export class KitLibrary {
         continue;
       }
       const quarters = visualQuarterTurns(entity);
-      const size = quarters ? localSize(entity) : [...entity.size] as [number, number, number];
+      const size = quarters || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
       const { body, light } = buildKitAsset(kitAssetFor(entity), { size, color: entity.color, slope: entity.slope });
       for (const mesher of [body, light]) {
         const geometry = mesher.geometry(true);
         if (!geometry) continue;
-        batch(`kit|${cast}`).append(geometry, entity.position, undefined, quarters);
+        batch(`kit|${cast}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
         geometry.dispose();
       }
     }

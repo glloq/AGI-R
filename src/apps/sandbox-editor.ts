@@ -1,8 +1,8 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
-import { rotateEntity } from '../content/room-edit';
+import { rotateEntity, tiltEntity } from '../content/room-edit';
 import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
-import { hitHorizontal, pickEntity, snap } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
@@ -56,7 +56,9 @@ export const sandboxEditorMarkup = `
           <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
         </select></label>
         <div class="actions">
-          <button type="button" data-edit-rotate>Tourner ¼</button>
+          <button type="button" data-edit-rotate title="Quart de tour autour de la verticale (Y)">Tourner ¼</button>
+          <button type="button" data-edit-tilt="x" title="Coucher : quart de tour autour de X (décor et blocs)">Coucher ¼ X</button>
+          <button type="button" data-edit-tilt="z" title="Coucher : quart de tour autour de Z (décor et blocs)">Coucher ¼ Z</button>
           <button type="button" data-edit-duplicate>Dupliquer</button>
           <button type="button" data-edit-delete>Supprimer</button>
           <button type="button" data-edit-center>Centrer la vue</button>
@@ -153,6 +155,56 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const past: Room[] = [];
   const future: Room[] = [];
   let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3> } | undefined;
+  /** Drag along one gizmo arrow: the selection slides along X, Y or Z, on the grid. */
+  let axisDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; members: Map<string, Vec3>; delta: number } | undefined;
+  /** What a click in the view does: choose, move (arrows), turn (rings), or only navigate. */
+  let tool: 'select' | 'move' | 'rotate' | 'view' = 'move';
+  let hoverAxis: Axis | undefined;
+  const toolBar = document.createElement('div');
+  toolBar.className = 'editor-tools';
+  toolBar.hidden = true;
+  toolBar.setAttribute('role', 'toolbar');
+  toolBar.setAttribute('aria-label', 'Outil de la vue');
+  toolBar.innerHTML = `
+    <button type="button" data-tool-mode="select" title="Clic : choisir un objet ou une face">Sélection</button>
+    <button type="button" data-tool-mode="move" title="Flèches X (rouge), Y (vert), Z (bleu) : déplacer sur un axe ; glisser l’objet : le déplacer au sol">Déplacer</button>
+    <button type="button" data-tool-mode="rotate" title="Clic sur un anneau : quart de tour autour de cet axe (Maj : sens inverse)">Tourner</button>
+    <button type="button" data-tool-mode="view" title="Glisser : tourner la vue, sans rien choisir">Vue</button>`;
+  stage.append(toolBar);
+  function setTool(next: typeof tool) {
+    tool = next;
+    for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));
+    stage.querySelector('canvas')?.setAttribute('data-edit-tool', next);
+    updateGizmo();
+  }
+  for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
+  /** Shows the arrows or rings of the current tool at the centre of the selection. */
+  function updateGizmo(hot?: Axis) {
+    if (!editing()) return;
+    const box = groupBox(group());
+    host.session().edit.gizmo(tool === 'move' || tool === 'rotate' ? tool : undefined, box?.position, hot);
+  }
+  /** Gizmo handle under the pointer for the current tool. */
+  function handleAt(x: number, y: number) {
+    const box = groupBox(group());
+    if (!box || (tool !== 'move' && tool !== 'rotate')) return undefined;
+    const { origin, direction } = host.session().edit.ray(x, y);
+    const center = box.position as Vec3;
+    const scale = Math.hypot(...center.map((value, k) => value - origin[k]!)) * GIZMO_SCALE;
+    const axis = tool === 'move'
+      ? arrowAt(origin as Vec3, direction as Vec3, center, scale, scale * 0.12)
+      : ringAt(origin as Vec3, direction as Vec3, center, scale * RING_RADIUS, scale * 0.09);
+    return axis ? { axis, origin: origin as Vec3, direction: direction as Vec3, center } : undefined;
+  }
+  /** Quarter turn of the selection about a world axis (X and Z: props only). */
+  function turnSelection(axis: Axis, quarters: number) {
+    try {
+      const turned = new Map(group().map(item => [item.id, axis === 'y' ? rotateEntity(item, quarters) : tiltEntity(item, axis, quarters)]));
+      if (draft) commitGroup({ ...draft, entities: draft.entities.map(item => turned.get(item.id) ?? item) });
+    } catch (error) {
+      message.textContent = describeError(error);
+    }
+  }
   /** Other selected entities (Shift+click): moved, turned, duplicated and deleted with the main one. */
   const extra = new Set<string>();
   /** Editor-only visibility and locking (never saved in the room, as in classic level editors). */
@@ -190,6 +242,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = entity();
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
+    updateGizmo();
     selection.replaceChildren(new Option('— Aucune —', ''), ...(draft?.entities ?? []).map(item =>
       new Option(`${item.label}${locked.has(item.id) ? ' · verrouillé' : ''}${hidden.has(item.id) ? ' · masqué' : ''}`, item.id)));
     selection.value = current?.id ?? '';
@@ -319,6 +372,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     host.session().edit.focus(overview.focus);
     host.session().orbit = overview.orbit;
     cameraBar.show(true);
+    toolBar.hidden = false;
+    setTool(tool);
     message.textContent = 'Mode édition : simulation en pause. Vue : glisser pour tourner, clic droit ou flèches pour déplacer, molette pour zoomer.';
     select(undefined);
     const { listTextures } = await import('../loading/texture-store');
@@ -333,6 +388,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     selected = undefined;
     panel.hidden = true;
     cameraBar.show(false);
+    toolBar.hidden = true;
+    axisDrag = undefined;
     for (const listener of listeners) listener();
     toggle.textContent = 'Éditer';
     toggle.setAttribute('aria-pressed', 'false');
@@ -348,6 +405,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    // « Vue »: every drag navigates, nothing is chosen.
+    if (tool === 'view' && !event.shiftKey) return;
+    const handle = selected ? handleAt(event.clientX, event.clientY) : undefined;
+    if (handle) {
+      event.stopPropagation();
+      event.preventDefault();
+      event.target.focus();
+      if (tool === 'rotate') {
+        turnSelection(handle.axis, event.shiftKey ? -1 : 1);
+        return;
+      }
+      const start = rayAxis(handle.origin, handle.direction, handle.center, handle.axis);
+      if (!start) return;
+      axisDrag = {
+        pointer: event.pointerId, axis: handle.axis, t0: start.t, center: handle.center, delta: 0,
+        members: new Map(group().map(item => [item.id, [...item.position] as Vec3])),
+      };
+      event.target.setPointerCapture(event.pointerId);
+      return;
+    }
     const session = host.session();
     const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
     // Hidden and locked entities are not pickable: what is behind them can be reached.
@@ -378,6 +455,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     chooseFace(clicked);
+    // Only « Déplacer » drags an object along the floor; the other tools just choose.
+    if (tool !== 'move') return;
     if (hit.id !== selected) {
       // Pressing another member of the group makes it the main one and drags the whole group.
       extra.delete(hit.id);
@@ -394,6 +473,36 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (axisDrag && event.pointerId === axisDrag.pointer) {
+      event.stopPropagation();
+      const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
+      const hit = rayAxis(origin as Vec3, direction as Vec3, axisDrag.center, axisDrag.axis);
+      if (!hit) return;
+      const k = { x: 0, y: 1, z: 2 }[axisDrag.axis];
+      axisDrag.delta = snap(hit.t - axisDrag.t0, Number(gridStep.value) || 0.01);
+      const moved: Entity[] = [];
+      for (const [id, start] of axisDrag.members) {
+        const position = [...start] as Vec3;
+        position[k] = Number((start[k]! + axisDrag.delta).toFixed(3));
+        host.session().edit.preview(id, position);
+        const item = entity(id);
+        if (item) moved.push({ ...item, position });
+      }
+      const box = groupBox(moved);
+      host.session().edit.select(box);
+      host.session().edit.gizmo('move', box?.position, axisDrag.axis);
+      const main = moved.find(item => item.id === selected);
+      if (main) positions.forEach((field, i) => { field.value = String(main.position[i]); });
+      return;
+    }
+    // Hovering a handle highlights it.
+    if (!drag && editing() && selected && (tool === 'move' || tool === 'rotate') && event.buttons === 0) {
+      const hot = handleAt(event.clientX, event.clientY)?.axis;
+      if (hot !== hoverAxis) {
+        hoverAxis = hot;
+        updateGizmo(hot);
+      }
+    }
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
     const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
@@ -418,7 +527,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     positions[2]!.value = String(drag.preview[2]);
   }, { capture: true, signal });
 
+  const endAxisDrag = (event: PointerEvent, keep: boolean) => {
+    if (!axisDrag || event.pointerId !== axisDrag.pointer) return false;
+    event.stopPropagation();
+    const { members, axis, delta } = axisDrag;
+    axisDrag = undefined;
+    for (const member of members.keys()) host.session().edit.preview(member);
+    const k = { x: 0, y: 1, z: 2 }[axis];
+    if (keep && delta && draft) {
+      commitGroup({ ...draft, entities: draft.entities.map(item => {
+        const start = members.get(item.id);
+        if (!start) return item;
+        const position = [...start] as Vec3;
+        position[k] = Number((start[k]! + delta).toFixed(3));
+        return { ...item, position };
+      }) });
+    } else showSelection();
+    return true;
+  };
   const endDrag = (event: PointerEvent, keep: boolean) => {
+    if (endAxisDrag(event, keep)) return;
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
     const { id, preview, members } = drag;
@@ -539,7 +667,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
-  q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) changeGroup(item => rotateEntity(item, 1)); };
+  q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) turnSelection('y', 1); };
+  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
+    button.onclick = () => { if (selected) turnSelection(button.dataset.editTilt as 'x' | 'z', 1); };
+  }
   const align = q<HTMLSelectElement>('[data-edit-align]');
   align.onchange = () => {
     const mode = align.value as ArrangeMode | '';
@@ -645,6 +776,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     dispose() {
       controller.abort();
       cameraBar.dispose();
+      toolBar.remove();
     },
   };
 }
