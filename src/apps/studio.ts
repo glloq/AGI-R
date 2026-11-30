@@ -1,4 +1,6 @@
 import './studio.css';
+import { mountTextures, texturesMarkup } from './studio-textures';
+import type { Choice } from './entity-fields';
 import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
 import { findLabScene, labCatalog } from '../content/lab-catalog';
@@ -44,12 +46,16 @@ export function mount(host: HTMLElement) {
       <button type="button" data-kit-deactivate>Désactiver le pack actif</button>
       <p data-kit role="status"></p>
       <p data-kit-active role="status"></p>
+      ${texturesMarkup}
     </details>
     </section>`;
   const result = host.querySelector<HTMLElement>('[data-result]')!;
   const input = host.querySelector('textarea')!;
   input.value = JSON.stringify(room, null, 2);
-  const { replace } = mountEditor(host, input);
+  let textureChoices: () => readonly Choice[] = () => [];
+  const { replace, refresh: refreshEditor } = mountEditor(host, input, () => textureChoices());
+  const textures = mountTextures(host, () => refreshEditor());
+  textureChoices = textures.choices;
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
   fillSceneOptions(examples, labCatalog);
   host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = async () => {
@@ -258,5 +264,8 @@ export function mount(host: HTMLElement) {
       result.textContent = describeError(error);
     }
   };
-  return () => { disposed = true; };
+  return () => {
+    disposed = true;
+    textures.dispose();
+  };
 }

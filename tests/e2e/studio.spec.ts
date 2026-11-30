@@ -323,3 +323,56 @@ test('habille la face intérieure d’un mur et tourne un bloc d’un quart de t
   await expect(page.getByLabel('Profondeur de l’objet')).toHaveValue('1');
   await expect(editor).toHaveValue(/"yaw": 1/);
 });
+
+test('importe une texture, l’applique à un mur, exporte puis réimporte le pack et joue la salle texturée', async ({ page }, testInfo) => {
+  await page.goto('./?page=studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const g = canvas.getContext('2d')!;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      g.fillStyle = (x + y) % 2 ? '#b5502e' : '#2e6fb5';
+      g.fillRect(x * 16, y * 16, 16, 16);
+    }
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  });
+  await page.locator('#texture-file').setInputFiles({ name: 'rouille.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+  const status = page.locator('[data-texture-status]');
+  await expect(status).toContainText('1 texture(s) importée(s)');
+  const row = page.locator('[data-texture-list] li');
+  await expect(row).toContainText(/rouille · 64×64 · tex-[0-9a-f]{16}/);
+  const id = (await row.textContent())!.match(/tex-[0-9a-f]{16}/)![0];
+  await page.getByLabel('Entité', { exact: true }).selectOption('north');
+  await page.getByLabel(/^Matériau /).selectOption({ label: 'Texture · rouille' });
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  const editor = page.getByLabel('Salle JSON v4');
+  await expect(editor).toHaveValue(new RegExp(`"material": "${id}"`));
+
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le pack de textures GLB' }).click();
+  const pack = testInfo.outputPath('textures.glb');
+  await (await pending).saveAs(pack);
+  await page.getByRole('button', { name: 'Retirer rouille' }).click();
+  await expect(row).toHaveCount(0);
+  let edited = pack;
+  const blender = process.env.AGI_R_BLENDER;
+  if (blender) {
+    const { execFileSync } = await import('node:child_process');
+    edited = testInfo.outputPath('textures-blender.glb');
+    execFileSync(blender, [
+      '--background', '--python-exit-code', '1',
+      '--python', 'tools/blender/texture_roundtrip.py', '--', pack, edited,
+    ], { timeout: 30_000 });
+  }
+  // Bytes rather than a path: setInputFiles mishandles accented output paths.
+  const { readFileSync } = await import('node:fs');
+  await page.locator('#texture-pack-file').setInputFiles({ name: 'textures.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(edited) });
+  await expect(status).toContainText('Pack de textures importé · 1 texture(s)');
+  await expect(row).toContainText(id);
+
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page).toHaveURL(/page=studio-test$/);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-imported-textures', '1');
+});

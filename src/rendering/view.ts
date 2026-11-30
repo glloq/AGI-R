@@ -82,7 +82,12 @@ export class View {
     textures?: TextureSource,
   ) {
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
-    this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => { this.changes++; }));
+    let importedTextures = 0;
+    this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => {
+      this.changes++;
+      // Diagnostic for tests and Studio: imported textures actually shown in this room.
+      this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
+    }));
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
     const context = canvas.getContext('webgl2', { antialias: false });

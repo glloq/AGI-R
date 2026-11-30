@@ -281,5 +281,5 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textu
   };
   refreshEditor();
 
-  return { replace };
+  return { replace, refresh: refreshEditor };
 }

@@ -29,7 +29,8 @@ export function startSession(
   const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
-  const view = new View(host, world, photo, model, options.kit);
+  // Imported textures load from the local store only when a room actually uses one.
+  const view = new View(host, world, photo, model, options.kit, id => import('../loading/texture-store').then(store => store.textureImage(id)));
   const metrics = new Metrics();
   const pressed = new Set<string>();
   let frame = 0;
