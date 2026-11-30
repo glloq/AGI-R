@@ -1,37 +1,45 @@
-import { robotLoadReport } from '../rendering/robot-visual';
+import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
+import { controlKey } from './controls';
+import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
+import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
+import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
+import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
+import type { KitPack } from '../rendering/kit/pack';
 import { View } from '../rendering/view';
 
-const clock = new EngineClock();
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
-export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto()) {
+export function startSession(
+  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
+  options: { kit?: KitPack; continuous?: boolean } = {},
+) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
+  const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
-  const view = new View(host, world, photo, model);
+  const view = new View(host, world, photo, model, options.kit);
   const metrics = new Metrics();
   const pressed = new Set<string>();
   let frame = 0;
   let rate: RenderRate = 20;
   let scale = 1;
-  let yaw = 0;
+  let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let lamp = false;
   let drag: { x: number; y: number } | undefined;
   let firstPerson = false;
-  let headHeight = 0;
   let headYaw = 0;
   let viewYaw = 0;
   let pitch = 0;
@@ -54,7 +62,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let robotLoad: AbortController | undefined;
   let nextUpdate = 0;
   let started = performance.now();
-  let baselineLost = clock.lostTicks;
+  let baselineLost = 0;
   const loadMs = started - loadingStarted;
   let firstPlayableMs: number | undefined;
   let selectedLoadingMode = loadingMode();
@@ -62,8 +70,22 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   const detailedRobot = robotDetail();
   let constrainedLoading = false;
   let previousRenderAt: number | undefined;
+  /** Continuous rendering for benchmarks; otherwise frames are submitted only when the image changes. */
+  const continuous = options.continuous ?? false;
+  let drawnSignature: string | undefined;
+  let idle = false;
+  let skippedFrames = 0;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
+  /** Player actions wait here until the next fixed tick, so they are replayable and pause-safe. */
+  const queue: WorldAction[] = [];
+  /** Actions the UI needed to resolve at once (terminal answers), applied before the next tick. */
+  const applied: WorldAction[] = [];
+  const initial = world.snapshot();
+  const log: ReplayEntry[] = [];
+  const LOG_LIMIT = 20000;
+  let tickIndex = 0;
+  let logTruncated = false;
 
   const unsubscribe = world.events.subscribe(({ entity, value }) => {
     trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
@@ -81,6 +103,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       geometries: memory.geometries,
       textures: memory.textures,
       lostTicks: clock.lostTicks - baselineLost,
+      idleFramesSkipped: skippedFrames,
+      continuousRendering: continuous,
       software: view.software ?? null,
       maxTextureSize: view.textureLimit,
       room: world.room.id,
@@ -104,6 +128,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let terminal: HTMLDialogElement | undefined;
   function suspend() {
     pressed.clear();
+    queue.length = 0;
     world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
@@ -111,11 +136,21 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     previousRenderAt = undefined;
     metrics.reset();
   }
+  /** Public state for diagnostics and browser tests; skips DOM writes when nothing changed. */
+  function expose(key: string, value: string) {
+    if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
+  }
+  /** Orbit input, bounded by what fits inside the closed room along the new direction. */
+  function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
+    const eye: [number, number, number] = [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
+    orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(next), view.interior));
+    expose('orbitPitch', orbit.pitch.toFixed(2));
+  }
   function run() {
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
   function look() {
-    return { firstPerson, height: headHeight, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
+    return { firstPerson, height: world.body.head, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
   }
 
   function photoTarget() {
@@ -139,11 +174,27 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     const damping = 1 - Math.exp(-18 * seconds);
     smoothYaw += (viewYaw - smoothYaw) * damping;
     smoothPitch += (pitch - smoothPitch) * damping;
-    world.drive(-z, x, seconds);
+    const actions = queue.splice(0);
+    const immediate = applied.splice(0);
     if (projecting && photo.code) {
       const target = photoTarget();
-      if (target) world.readPhoto(target, photo.code);
+      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: photo.code });
     }
+    const drive = [-z, x] as const;
+    simulateTick(world, { drive, actions }, (action, result) => {
+      if (action.type === 'grip') {
+        gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
+          : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
+            : result === 'placed' ? ' · Objet posé' : '';
+      } else if (action.type === 'rotate-grip' && result) gripNotice = '';
+    });
+    // Actions already applied between ticks are logged first: replay applies them at tick start.
+    const logged = [...immediate, ...actions];
+    if (logged.length || drive[0] || drive[1]) {
+      if (log.length < LOG_LIMIT) log.push({ tick: tickIndex, ...(drive[0] || drive[1] ? { drive } : {}), ...(logged.length ? { actions: logged } : {}) });
+      else logTruncated = true;
+    }
+    tickIndex++;
   }
 
   function readyToSimulate() {
@@ -154,13 +205,28 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
-      try {
-        view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, look());
-      } catch (error) {
-        unavailable = true;
-        suspend();
-        reportBoot(host, { state: 'error', text: error instanceof Error ? error.message : String(error) });
-        return;
+      const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
+      // Same world, camera and view state as the last frame: the image would be identical.
+      const signature = continuous ? '' : [
+        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
+      ].join('|');
+      const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
+      if (draw) {
+        try {
+          view.draw(world, orbit, fov, scale, clock.ticks, world.body.lamp, look());
+        } catch (error) {
+          unavailable = true;
+          suspend();
+          reportBoot(host, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+          return;
+        }
+        drawnSignature = signature;
+        if (idle) metrics.interrupt();
+        idle = false;
+      } else {
+        idle = true;
+        skippedFrames++;
       }
       if (firstPlayableMs === undefined && !view.renderer.getContext().isContextLost()) {
         const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -175,6 +241,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         reportBoot(host, { state: 'ready' });
         if (!awaitingRestore) prepareRobot();
+        view.warmShaders();
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
@@ -192,17 +259,21 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
           }
         }
       }
-      canvas.dataset.simulationTicks = String(clock.ticks);
-      canvas.dataset.robotHeading = world.heading.toFixed(3);
-      canvas.dataset.robotPosition = world.player.map(value => value.toFixed(3)).join(',');
-      canvas.dataset.photos = String(photo.revision);
-      canvas.dataset.viewZoom = String(viewZoom);
-      canvas.dataset.headHeight = headHeight.toFixed(2);
-      canvas.dataset.headYaw = headYaw.toFixed(2);
+      expose('simulationTicks', String(clock.ticks));
+      expose('robotHeading', world.heading.toFixed(3));
+      expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+      expose('photos', String(photo.revision));
+      expose('viewZoom', String(viewZoom));
+      expose('headHeight', world.body.head.toFixed(2));
+      expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
+      expose('headYaw', headYaw.toFixed(2));
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
-      previousRenderAt = time;
-      metrics.record(time, renderMs);
+      if (draw) {
+        previousRenderAt = time;
+        metrics.record(time, renderMs);
+      } else previousRenderAt = undefined;
+      expose('renderState', idle ? 'idle' : 'active');
       const target = world.nearestInteractable();
       const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
         : world.carriedCount === 1 ? ' · Module transporté' : '';
@@ -214,14 +285,20 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const held = world.heldObject;
       const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
         ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
-      const statusMessage = message + grip + gripNotice;
+      const battery = world.room.battery
+        ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %`
+        : '';
+      const statusMessage = message + grip + gripNotice + battery;
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
-        governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
+        if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
         latest = readMetrics();
-        const count = latest.fps?.toFixed(1) ?? '…';
-        hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;
+        // At rest no frame is submitted: report 0 rather than the last active cadence.
+        const count = idle ? '0' : latest.fps?.toFixed(1) ?? '…';
+        hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}${idle ? ' · au repos' : ''}`;
+        expose('drawCalls', String(latest.calls));
+        expose('triangles', String(latest.triangles));
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
@@ -231,10 +308,10 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
 
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); }, { signal });
-  window.addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()), { signal });
+  window.addEventListener('keyup', event => pressed.delete(controlKey(event)), { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
-    const key = event.key.toLowerCase();
+    const key = controlKey(event);
     if (movement.has(key)) {
       event.preventDefault();
       pressed.add(key);
@@ -250,19 +327,15 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) viewZoom = clamp(viewZoom + delta, 12, 65);
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
+      else turnOrbit({ distance: delta / 12 });
     }
-    if (key === '&') headHeight = clamp(headHeight + 0.02, -0.1, 0.12);
-    if (key === 'é') headHeight = clamp(headHeight - 0.02, -0.1, 0.12);
+    if (key === '&') queue.push({ type: 'head', direction: 1 });
+    if (key === 'é') queue.push({ type: 'head', direction: -1 });
     if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
     if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
-    if (key === 'g' && !event.repeat) {
-      const result = world.toggleGrip();
-      gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
-        : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
-          : result === 'placed' ? ' · Objet posé' : '';
-    }
-    if ((key === 'r' || key === 't') && !event.repeat && world.rotateGrip(key === 'r' ? -1 : 1)) gripNotice = '';
+    if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
+    if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         capturePending = true;
@@ -274,10 +347,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       } else if (entity?.mechanism?.type === 'terminal') {
         pressed.clear();
         world.stopDrive();
-        terminal = openTerminal(host, canvas, world, entity);
-      } else if (entity) world.interact(entity.id);
+        terminal = openTerminal(host, canvas, world, entity, action => {
+          applied.push(action);
+          return world.apply(action);
+        });
+      } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
-    if (key === 'f' && !event.repeat) lamp = !lamp;
+    if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
   }, { signal });
   canvas.addEventListener('pointerdown', event => {
@@ -293,7 +369,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     if (firstPerson) {
       viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
       pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
-    } else yaw -= dx * 0.007;
+    } else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
     drag = { x: event.clientX, y: event.clientY };
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
@@ -302,9 +378,10 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     binoculars = !binoculars;
   }, { signal });
   canvas.addEventListener('wheel', event => {
-    if (!binoculars) return;
+    if (firstPerson) return;
     event.preventDefault();
-    zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
+    if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
+    else turnOrbit({ distance: Math.sign(event.deltaY) * 0.25 });
   }, { signal, passive: false });
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
@@ -326,6 +403,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
 
   return {
     world, trace,
+    /** Versioned replay: initial state, sparse inputs per tick and final state (SB-08). */
+    recording() {
+      return {
+        version: 1 as const, room: world.room.id, fingerprint: roomFingerprint(world.room), tickSeconds: 1 / 30,
+        ticks: tickIndex, truncated: logTruncated, initial, entries: [...log], final: world.snapshot(),
+      };
+    },
     get diagnostics() { return latest; },
     setPaused(value: boolean) {
       if (paused === value) return;
@@ -336,9 +420,16 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
     },
+    /** Applies an artist kit pack to the running view (owned by the caller). */
+    applyKitPack(pack: KitPack) {
+      return view.applyKitPack(pack);
+    },
     setProfile(profile: string) {
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;
+      view.setShadowQuality(profile === 'eco' ? 512 : 1024);
+      view.setLightProfile(profile === 'eco' || profile === 'fluid' ? profile : 'normal');
+      drawnSignature = undefined;
       metrics.reset();
       started = performance.now();
       baselineLost = clock.lostTicks;

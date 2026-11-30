@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
-import { labScenes } from '../src/content/lab-scenes';
+import { loadLabScenes } from './lab-scenes';
 import { sandboxObjectives } from '../src/content/sandbox-objectives';
 import { SandboxCheck } from '../src/core/sandbox-check';
 import { World } from '../src/runtime/world';
+
+const labScenes = await loadLabScenes();
 
 it('attend les étapes dans l’ordre et garde les impulsions après leur disparition', () => {
   const check = new SandboxCheck([['door', true], ['angle', 0.5], ['door', false]], id => id === 'door' ? false : 0);

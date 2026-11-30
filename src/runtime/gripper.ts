@@ -11,6 +11,29 @@ export class Gripper {
   private readonly placements = new Map<string, Position>();
   private readonly angles = new Map<string, number>();
 
+  get state() {
+    return {
+      held: this.held?.id ?? null,
+      pickupHeading: this.pickupHeading,
+      placements: Object.fromEntries(this.placements),
+      angles: Object.fromEntries(this.angles),
+    };
+  }
+
+  /** Restores a snapshot; `find` resolves grippable entities of the same room. */
+  restore(state: Gripper['state'], find: (id: string) => Entity | undefined) {
+    const held = state.held === null ? undefined : find(state.held);
+    if (state.held !== null && !held) return false;
+    if (![...Object.keys(state.placements), ...Object.keys(state.angles)].every(id => find(id))) return false;
+    this.held = held;
+    this.pickupHeading = state.pickupHeading;
+    this.placements.clear();
+    for (const [id, position] of Object.entries(state.placements)) this.placements.set(id, [...position]);
+    this.angles.clear();
+    for (const [id, angle] of Object.entries(state.angles)) this.angles.set(id, angle);
+    return true;
+  }
+
   front(player: Position, heading: number, height: number): Position {
     return [player[0] - gripReach * Math.sin(heading), player[1] + height, player[2] - gripReach * Math.cos(heading)];
   }

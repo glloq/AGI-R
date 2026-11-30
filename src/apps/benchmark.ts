@@ -15,7 +15,7 @@ export function mount(host: HTMLElement) {
       <button type="button" data-bench-restart>Rejouer le démarrage</button><pre data-metrics></pre>
       <p>Fenêtre glissante de 301 rendus. Temps GPU et qualification matérielle indisponibles.</p>
     </section>`);
-  const session = startSession(stage, room);
+  const session = startSession(stage, room, undefined, undefined, undefined, { continuous: true });
   const loading = host.querySelector<HTMLSelectElement>('[data-bench-loading]')!;
   loading.value = loadingMode();
   loading.onchange = () => saveLoadingMode(loading.value as LoadingMode);

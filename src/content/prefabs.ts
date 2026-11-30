@@ -96,6 +96,22 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       { from: 'alignment', to: 'lamp' }, { from: 'alignment', to: 'door' },
     ],
   },
+  'low-passage': {
+    label: 'Mur avec passage bas (tête baissée)',
+    entities: [
+      { ...box('left', 'Mur gauche', [-0.75, 0.6, 0], [0.9, 1.2, 0.15], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('right', 'Mur droit', [0.75, 0.6, 0], [0.9, 1.2, 0.15], '#536a76', true), finish: 'industrial-wall' },
+      // 0.32 m opening: R-01 (0.38 m) has to lower its head to pass.
+      { ...box('lintel', 'Linteau', [0, 0.76, 0], [0.6, 0.88, 0.15], '#e2b13c', true) },
+    ],
+  },
+  ramp: {
+    label: 'Rampe et plateforme',
+    entities: [
+      { ...box('slope', 'Rampe', [0, 0.15, 0.7], [0.8, 0.3, 1.4], '#8a9aa3', false), shape: 'ramp', slope: '-z' },
+      { ...box('deck', 'Plateforme', [0, 0.15, -0.6], [1.2, 0.3, 1.2], '#6f8794', true), model: 'platform-block' },
+    ],
+  },
   bench: {
     label: 'Établi industriel',
     entities: [

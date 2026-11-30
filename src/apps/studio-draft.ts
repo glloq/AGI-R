@@ -1,6 +1,8 @@
 export interface StudioDraft {
   json: string;
   model?: Blob;
+  /** Optional low-poly kit pack edited in Blender (GLB with agirAsset roots). */
+  kit?: Blob;
 }
 
 const store = 'draft';

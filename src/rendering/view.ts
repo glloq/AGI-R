@@ -1,17 +1,19 @@
 import { loadingSlot } from '../loading/browser';
-import { makeWallFinish } from './wall-finish';
+import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
-import { loadRobotModel, RobotVisual } from './robot-visual';
+import { loadRobotModel } from './robot-loading';
+import { placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
+import type { RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
+import type { KitPack } from './kit/pack';
+import { ResourceLease } from './lease';
+import { RoomLights } from './room-lights';
+import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
-
-const emissiveMechanisms = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate', 'photo-reader',
-]);
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -25,25 +27,52 @@ export class View {
   readonly robot = new T.Group();
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
-  private readonly objects = new Map<string, T.Object3D>();
+  private readonly heading = new T.Quaternion();
+  private readonly tilt = new T.Quaternion();
+  private readonly up = new T.Vector3(0, 1, 0);
+  private readonly normal = new T.Vector3();
+  private readonly batteryGauge = new T.Group();
+  private readonly batteryFill = new T.Mesh();
+  private readonly ownedBattery: { dispose(): void }[] = [];
+  private readonly kit = new KitLibrary();
+  /** View-owned copies of resources shared with later sessions (robot template, kit pack). */
+  private readonly lease = new ResourceLease();
+  /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
+  private readonly dynamic: {
+    entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
+  }[] = [];
+  private statics: World['room']['entities'] = [];
+  private staticMeshes: T.Mesh[] = [];
+  private packed: T.Object3D[] = [];
+  private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
-  private wallFinish?: T.Texture;
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
   private readonly tracks: T.Mesh[] = [];
+  private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
+  private readonly roomLights: RoomLights;
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
   private lastBeams: World['beams'] | undefined;
   private shadowsDirty = true;
+  private disposed = false;
+  private changes = 0;
+  /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
+  get revision() { return this.changes; }
+  private warmed = false;
   private width = 0;
   private height = 0;
+  private hostWidth = 0;
+  private hostHeight = 0;
   private readonly observer: ResizeObserver;
   readonly software: boolean | undefined;
+  /** Camera volume of the closed room (orbit view never leaves it). */
+  readonly interior: Interior | undefined;
   readonly textureLimit: number;
 
-  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel) {
+  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
     const context = canvas.getContext('webgl2', { antialias: false });
@@ -53,34 +82,62 @@ export class View {
       String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)),
     ) : undefined;
     this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
+    this.interior = roomInterior(world.room);
     this.renderer = new T.WebGLRenderer({ canvas, context });
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
-    this.scene.add(new T.HemisphereLight('#e8f8ff', '#445260', 2));
-    const sun = new T.DirectionalLight('#fff1db', 2.4);
-    sun.position.set(-4, 8, 5);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(512, 512);
-    sun.shadow.camera.left = sun.shadow.camera.bottom = -8;
-    sun.shadow.camera.right = sun.shadow.camera.top = 8;
+    // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
+    const lighting = world.room.lighting;
+    this.scene.add(new T.HemisphereLight(lighting?.ambientColor ?? '#e8f8ff', '#445260', lighting?.ambient ?? 2));
+    const sun = this.sun;
+    const sunOn = lighting?.sun ?? true;
+    sun.visible = sunOn;
+    sun.castShadow = sunOn;
+    this.roomLights = new RoomLights(this.scene, world, sunOn);
+    sun.castShadow = this.roomLights.setBudget('normal');
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
-    this.scene.add(sun);
+    this.fitShadow(world);
+    this.scene.add(sun, sun.target);
 
+    const statics = [];
     for (const entity of world.room.entities) {
-      const source = model?.nodes.get(entity.id);
-      const texture = !source && entity.finish ? (this.wallFinish ??= makeWallFinish()) : undefined;
-      const object = source ? clone(source) : this.box(entity.color, ...entity.size, 0, 0, 0, texture);
-      object.traverse(node => {
-        if (!(node instanceof T.Mesh)) return;
-        node.castShadow = entity.solid;
-        node.receiveShadow = true;
-      });
-      this.objects.set(entity.id, object);
+      const glb = model?.nodes.get(entity.id);
+      // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
+      const instance = glb ? undefined : kitPack?.instantiate(entity);
+      const packed = instance && this.lease.adopt(instance);
+      const source = glb ?? packed;
+      if (!source && isStatic(entity)) {
+        statics.push(entity);
+        continue;
+      }
+      let object: T.Object3D;
+      let indicator: Indicator | undefined;
+      const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+      if (source) {
+        object = packed ?? clone(source);
+        object.traverse(node => {
+          if (!(node instanceof T.Mesh)) return;
+          node.castShadow = castsShadow(entity);
+          node.receiveShadow = true;
+        });
+        if (clue) {
+          const glow = glbIndicator(object, entity.color);
+          indicator = glow.indicator;
+          this.imported.push(glow);
+        }
+      } else {
+        ({ object, indicator } = this.kit.instantiate(entity));
+      }
+      this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
       this.scene.add(object);
     }
+    this.statics = statics;
+    this.staticMeshes = this.kit.buildStatic(statics);
+    for (const mesh of this.staticMeshes) this.scene.add(mesh);
 
     this.placeholder.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
     this.placeholder.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
@@ -93,6 +150,21 @@ export class View {
         this.placeholder.add(tread);
       }
     }
+    if (world.room.battery) {
+      // Battery pack on the back of R-01 (+Z): a dark case and a fill bar sized by the charge.
+      const caseMaterial = new T.MeshStandardMaterial({ color: '#1d2328', roughness: 0.6 });
+      const fillMaterial = new T.MeshBasicMaterial({ color: '#5df08f', toneMapped: false });
+      this.ownedBattery.push(caseMaterial, fillMaterial);
+      const shell = new T.Mesh(this.cube, caseMaterial);
+      shell.scale.set(0.15, 0.06, 0.03);
+      shell.position.set(0, 0.27, 0.205);
+      this.batteryFill.material = fillMaterial;
+      this.batteryFill.geometry = this.cube;
+      this.batteryFill.scale.set(0.13, 0.04, 0.012);
+      this.batteryFill.position.set(0, 0.27, 0.222);
+      this.batteryGauge.add(shell, this.batteryFill);
+      this.robot.add(this.batteryGauge);
+    }
     this.lamp.position.set(0, 0.31, -0.18);
     this.lamp.target.position.set(0, 0.06, -2);
     this.robot.add(this.placeholder, this.lamp, this.lamp.target);
@@ -100,8 +172,13 @@ export class View {
     this.scene.add(this.robot, this.beam);
 
     host.prepend(canvas);
-    this.observer = new ResizeObserver(() => {
-      this.width = this.height = 0;
+    this.hostWidth = host.clientWidth;
+    this.hostHeight = host.clientHeight;
+    this.observer = new ResizeObserver(([entry]) => {
+      // Cached here so draw() never forces a synchronous layout read.
+      this.hostWidth = entry ? Math.round(entry.contentRect.width) : host.clientWidth;
+      this.hostHeight = entry ? Math.round(entry.contentRect.height) : host.clientHeight;
+      this.changes++;
     });
     this.observer.observe(host);
     canvas.dataset.robotModel = 'loading';
@@ -110,11 +187,18 @@ export class View {
   async prepareRobot(signal: AbortSignal, economy: () => boolean) {
     const canvas = this.renderer.domElement;
     try {
-      const template = await loadRobotModel(signal, economy);
+      const [template, { RobotVisual }] = await Promise.all([
+        loadRobotModel(signal, economy), import('./robot-visual'),
+      ]);
       if (!await loadingSlot(signal, economy())) return;
+      if (this.disposed) return;
       this.visual = new RobotVisual(template);
+      this.lease.adopt(this.visual.group);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
+      this.changes++;
+      this.warmed = false;
+      this.warmShaders();
       canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
       canvas.dataset.robotModel = 'r01-v4-1';
     } catch {
@@ -122,12 +206,11 @@ export class View {
     }
   }
 
-  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0, texture?: T.Texture) {
-    const key = texture ? `wall:${color}` : color;
-    let material = this.materials.get(key);
+  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0) {
+    let material = this.materials.get(color);
     if (!material) {
-      material = new T.MeshStandardMaterial({ color, roughness: 0.86, map: texture ?? null });
-      this.materials.set(key, material);
+      material = new T.MeshStandardMaterial({ color, roughness: 0.86 });
+      this.materials.set(color, material);
     }
     const mesh = new T.Mesh(this.cube, material);
     mesh.position.set(x, y, z);
@@ -135,9 +218,8 @@ export class View {
     return mesh;
   }
 
-  draw(world: World, yaw: number, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
-    const hostWidth = this.host.clientWidth;
-    const hostHeight = this.host.clientHeight;
+  draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
     const height = Math.max(1, Math.floor(hostHeight * factor));
@@ -148,27 +230,28 @@ export class View {
       this.renderer.setSize(width, height, false);
       this.camera.updateProjectionMatrix();
     }
-    for (const entity of world.room.entities) {
-      const object = this.objects.get(entity.id);
-      if (!object) continue;
+    for (const item of this.dynamic) {
+      const { entity, object } = item;
       object.visible = world.visible(entity);
       const [x, y, z] = world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
-        this.shadowsDirty ||= entity.solid;
+        this.shadowsDirty ||= castsShadow(entity);
       }
       const mechanism = entity.mechanism;
-      if (mechanism?.type === 'crank' || mechanism?.type === 'mirror' || mechanism?.type === 'lever' || mechanism?.type === 'gear') {
+      if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {
           object.rotation[mechanism.axis] = angle;
-          this.shadowsDirty ||= entity.solid;
+          this.shadowsDirty ||= castsShadow(entity);
         }
       }
-      if (object instanceof T.Mesh && mechanism && emissiveMechanisms.has(mechanism.type)) {
-        object.material = world.active(entity.id)
-          ? this.statusMaterial(entity.color)
-          : this.materials.get(entity.finish ? `wall:${entity.color}` : entity.color) ?? object.material;
+      if (item.indicator) {
+        const lit = world.active(entity.id);
+        if (lit !== item.lit) {
+          item.lit = lit;
+          item.indicator(lit);
+        }
       }
     }
     if (this.lastBeams !== world.beams) {
@@ -180,8 +263,19 @@ export class View {
       this.beam.visible = world.beams.length > 0;
     }
     this.robot.position.set(...world.player);
-    this.robot.rotation.y = world.heading;
+    // Heading, then tilt so the tracks follow a ramp (identity on flat ground).
+    this.heading.setFromAxisAngle(this.up, world.heading);
+    this.tilt.setFromUnitVectors(this.up, this.normal.set(...world.groundNormal));
+    this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
     this.lamp.intensity = lamp ? 6 : 0;
+    if (this.roomLights.update(world)) this.shadowsDirty = true;
+    if (world.room.battery) {
+      const level = world.body.level;
+      this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
+      this.batteryFill.position.x = -0.065 * (1 - level);
+      (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
+      this.batteryGauge.visible = !look.firstPerson;
+    }
     this.visual?.update(world.player, world.heading);
     if (!this.visual && world.moving) this.tracks.forEach((tread, i) => {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
@@ -204,11 +298,10 @@ export class View {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));
     } else {
-      const offset = new T.Vector3(Math.sin(yaw) * 2, 1.35, Math.cos(yaw) * 2);
-      const end = target.clone().add(offset);
-      const fraction = world.obstruction(target.toArray(), end.toArray(), 0.07);
-      this.camera.position.copy(target).addScaledVector(offset, Math.max(0.02, fraction - 0.01));
+      const placed = placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
+      this.camera.position.set(...placed.position);
       this.camera.lookAt(target);
+      this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
     }
     if (this.camera.fov !== zoom) {
       this.camera.fov = zoom;
@@ -220,26 +313,149 @@ export class View {
     this.renderer.render(this.scene, this.camera);
   }
 
-  private statusMaterial(color: string) {
-    const key = `active:${color}`;
-    let material = this.materials.get(key);
-    if (!material) {
-      material = new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65 });
-      this.materials.set(key, material);
+  /**
+   * Swaps procedural kit visuals for an artist pack after the first frame. Imported room GLB
+   * nodes keep priority; static props in the pack leave the merged batches, which are rebuilt.
+   * Returns the number of entities now shown with the pack.
+   */
+  applyKitPack(pack: KitPack) {
+    let count = 0;
+    for (const item of this.dynamic) {
+      if (item.imported) continue;
+      const instance = pack.instantiate(item.entity);
+      if (!instance) continue;
+      const replacement = this.lease.adopt(instance);
+      replacement.position.copy(item.object.position);
+      replacement.rotation.copy(item.object.rotation);
+      replacement.visible = item.object.visible;
+      replacement.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(item.entity);
+        node.receiveShadow = true;
+      });
+      item.object.removeFromParent();
+      item.object = replacement;
+      if (item.indicator) {
+        const glow = glbIndicator(replacement, item.entity.color);
+        this.imported.push(glow);
+        item.indicator = glow.indicator;
+        item.lit = undefined;
+      }
+      this.scene.add(replacement);
+      count++;
     }
-    return material;
+    const kept = [];
+    for (const entity of this.statics) {
+      const instance = pack.instantiate(entity);
+      if (!instance) {
+        kept.push(entity);
+        continue;
+      }
+      const replacement = this.lease.adopt(instance);
+      replacement.position.set(...entity.position);
+      replacement.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(entity);
+        node.receiveShadow = true;
+      });
+      this.packed.push(replacement);
+      this.scene.add(replacement);
+      count++;
+    }
+    if (kept.length !== this.statics.length) {
+      for (const mesh of this.staticMeshes) this.kit.release(mesh);
+      this.statics = kept;
+      this.staticMeshes = this.kit.buildStatic(kept);
+      for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    }
+    this.shadowsDirty = true;
+    this.changes++;
+    this.renderer.domElement.dataset.kitPack = String(count);
+    return count;
+  }
+
+  /**
+   * The sun only has to cover the active room: a tight orthographic frustum gives the
+   * functional shadows several times more texels than a fixed 16 m box.
+   */
+  private fitShadow(world: World) {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const { position, size } of world.room.entities) {
+      for (let axis = 0; axis < 3; axis++) {
+        min[axis] = Math.min(min[axis]!, position[axis]! - size[axis]! / 2);
+        max[axis] = Math.max(max[axis]!, position[axis]! + size[axis]! / 2);
+      }
+    }
+    if (!Number.isFinite(min[0]!)) {
+      min.fill(-4);
+      max.fill(4);
+    }
+    const center = new T.Vector3((min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2, (min[2]! + max[2]!) / 2);
+    const radius = Math.hypot(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!) / 2 + 0.25;
+    const direction = new T.Vector3(-4, 8, 5).normalize();
+    this.sun.target.position.copy(center);
+    this.sun.position.copy(center).addScaledVector(direction, radius + 1);
+    const camera = this.sun.shadow.camera;
+    camera.left = camera.bottom = -radius;
+    camera.right = camera.top = radius;
+    camera.near = 0.1;
+    camera.far = 2 * radius + 1.5;
+    camera.updateProjectionMatrix();
+    this.shadowsDirty = true;
+  }
+
+  /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
+  /** Profile budget for room lights (dynamic count, shadow casters, map size). */
+  setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
+    this.sun.castShadow = this.roomLights.setBudget(profile);
+    this.renderer.domElement.dataset.lightsCulled = String(this.roomLights.culled);
+    this.shadowsDirty = true;
+    this.changes++;
+  }
+
+  setShadowQuality(size: 512 | 1024) {
+    const shadow = this.sun.shadow;
+    if (shadow.mapSize.x === size) return;
+    shadow.mapSize.set(size, size);
+    shadow.map?.dispose();
+    shadow.map = null;
+    this.changes++;
+    this.shadowsDirty = true;
+  }
+
+  /**
+   * Hiding a light changes the light count and forces every material to recompile.
+   * Compile the lamp-on variant once after the first frame so pressing F does not stall.
+   */
+  warmShaders() {
+    if (this.warmed || this.disposed) return;
+    this.warmed = true;
+    const visible = this.lamp.visible;
+    this.lamp.visible = true;
+    try {
+      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    } finally {
+      this.lamp.visible = visible;
+    }
   }
 
   invalidateShadows() {
+    this.changes++;
     this.shadowsDirty = true;
   }
 
   dispose() {
+    this.disposed = true;
     this.visual?.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
-    this.wallFinish?.dispose();
+    this.kit.dispose();
+    for (const resource of this.imported) resource.dispose();
+    this.roomLights.dispose();
+    for (const resource of this.ownedBattery) resource.dispose();
+    this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     for (const material of this.materials.values()) material.dispose();

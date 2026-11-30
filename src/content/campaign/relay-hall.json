@@ -1,0 +1,526 @@
+{
+ "schemaVersion": 2,
+ "id": "relay-hall",
+ "title": "Salle des relais",
+ "spawn": [
+  0,
+  0,
+  1.9
+ ],
+ "entities": [
+  {
+   "id": "floor",
+   "label": "Sol",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    6,
+    0.15,
+    6
+   ],
+   "color": "#354953",
+   "solid": false
+  },
+  {
+   "id": "wall-left",
+   "label": "Mur ouest",
+   "position": [
+    -3,
+    1.2,
+    0
+   ],
+   "size": [
+    0.125,
+    2.4,
+    6
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-right",
+   "label": "Mur est",
+   "position": [
+    3,
+    1.2,
+    0
+   ],
+   "size": [
+    0.125,
+    2.4,
+    6
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-back",
+   "label": "Muret sud",
+   "position": [
+    0,
+    0.25,
+    3
+   ],
+   "size": [
+    6,
+    0.5,
+    0.125
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-front",
+   "label": "Mur nord",
+   "position": [
+    0,
+    1.2,
+    -3
+   ],
+   "size": [
+    6,
+    2.4,
+    0.125
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "partition-left",
+   "label": "Cloison gauche",
+   "position": [
+    -1.85,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    2.3,
+    1.0,
+    0.16
+   ],
+   "color": "#4b616c",
+   "solid": true
+  },
+  {
+   "id": "partition-right",
+   "label": "Cloison droite",
+   "position": [
+    1.85,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    2.3,
+    1.0,
+    0.16
+   ],
+   "color": "#4b616c",
+   "solid": true
+  },
+  {
+   "id": "gate",
+   "label": "Porte",
+   "position": [
+    0,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    1.4,
+    1.0,
+    0.15
+   ],
+   "color": "#b8643a",
+   "solid": true,
+   "mechanism": {
+    "type": "door",
+    "travel": [
+     0,
+     1.1,
+     0
+    ]
+   }
+  },
+  {
+   "id": "indicator",
+   "label": "Voyant de porte",
+   "position": [
+    0,
+    1.125,
+    -0.9
+   ],
+   "size": [
+    0.225,
+    0.13,
+    0.18
+   ],
+   "color": "#7ee0a1",
+   "solid": false,
+   "mechanism": {
+    "type": "lamp"
+   }
+  },
+  {
+   "id": "plinth-left",
+   "label": "Socle",
+   "position": [
+    -2.2,
+    0.19,
+    0.6
+   ],
+   "size": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "color": "#5a6f79",
+   "solid": true
+  },
+  {
+   "id": "relay-left",
+   "label": "Relais gauche",
+   "position": [
+    -2.2,
+    0.425,
+    0.6
+   ],
+   "size": [
+    0.225,
+    0.09,
+    0.225
+   ],
+   "color": "#e48a3c",
+   "solid": false,
+   "mechanism": {
+    "type": "switch",
+    "initial": false
+   }
+  },
+  {
+   "id": "plinth-right",
+   "label": "Socle",
+   "position": [
+    2.2,
+    0.19,
+    0.6
+   ],
+   "size": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "color": "#5a6f79",
+   "solid": true
+  },
+  {
+   "id": "relay-right",
+   "label": "Relais droit",
+   "position": [
+    2.2,
+    0.425,
+    0.6
+   ],
+   "size": [
+    0.225,
+    0.09,
+    0.225
+   ],
+   "color": "#e48a3c",
+   "solid": false,
+   "mechanism": {
+    "type": "switch",
+    "initial": false
+   }
+  },
+  {
+   "id": "relay-and",
+   "label": "Coupleur ET",
+   "position": [
+    0,
+    1.31,
+    -0.9
+   ],
+   "size": [
+    0.16,
+    0.13,
+    0.16
+   ],
+   "color": "#6fb4d8",
+   "solid": false,
+   "mechanism": {
+    "type": "and"
+   }
+  },
+  {
+   "id": "rack-1",
+   "label": "Baie serveur",
+   "position": [
+    -2.5,
+    1.0,
+    -0.45
+   ],
+   "size": [
+    0.6,
+    2.0,
+    0.7
+   ],
+   "color": "#3c4f5c",
+   "solid": true,
+   "model": "server-rack"
+  },
+  {
+   "id": "rack-2",
+   "label": "Baie serveur",
+   "position": [
+    -1.85,
+    1.0,
+    -0.45
+   ],
+   "size": [
+    0.6,
+    2.0,
+    0.7
+   ],
+   "color": "#3c4f5c",
+   "solid": true,
+   "model": "server-rack"
+  },
+  {
+   "id": "rack-3",
+   "label": "Baie serveur",
+   "position": [
+    -1.2,
+    1.0,
+    -0.45
+   ],
+   "size": [
+    0.6,
+    2.0,
+    0.7
+   ],
+   "color": "#3c4f5c",
+   "solid": true,
+   "model": "server-rack"
+  },
+  {
+   "id": "barrel-1",
+   "label": "Fût",
+   "position": [
+    2.5,
+    0.4,
+    -0.4
+   ],
+   "size": [
+    0.5,
+    0.8,
+    0.5
+   ],
+   "color": "#2f7f74",
+   "solid": true,
+   "model": "barrel"
+  },
+  {
+   "id": "reel-1",
+   "label": "Touret",
+   "position": [
+    1.55,
+    0.3,
+    -0.45
+   ],
+   "size": [
+    0.36,
+    0.6,
+    0.6
+   ],
+   "color": "#d06a2e",
+   "solid": true,
+   "model": "cable-reel"
+  },
+  {
+   "id": "pipe-1",
+   "label": "Conduite",
+   "position": [
+    2.75,
+    1.2,
+    -2.75
+   ],
+   "size": [
+    0.3,
+    2.4,
+    0.3
+   ],
+   "color": "#8a9aa3",
+   "solid": true,
+   "model": "pipe-vertical"
+  },
+  {
+   "id": "pipe-2",
+   "label": "Conduite",
+   "position": [
+    -2.75,
+    1.2,
+    -2.75
+   ],
+   "size": [
+    0.3,
+    2.4,
+    0.3
+   ],
+   "color": "#8a9aa3",
+   "solid": true,
+   "model": "pipe-vertical"
+  },
+  {
+   "id": "vent-1",
+   "label": "Ventilation",
+   "position": [
+    1.6,
+    1.7,
+    -2.92
+   ],
+   "size": [
+    0.8,
+    0.5,
+    0.08
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "vent"
+  },
+  {
+   "id": "girder-1",
+   "label": "Poutrelle",
+   "position": [
+    0,
+    2.25,
+    -2.4
+   ],
+   "size": [
+    5.6,
+    0.25,
+    0.2
+   ],
+   "color": "#a7583a",
+   "solid": false,
+   "model": "girder"
+  },
+  {
+   "id": "to-optics",
+   "label": "Vers la baie optique",
+   "position": [
+    0,
+    0.04,
+    -2.2
+   ],
+   "size": [
+    0.65,
+    0.08,
+    0.3
+   ],
+   "color": "#6ed1ff",
+   "solid": false,
+   "mechanism": {
+    "type": "exit",
+    "locked": false
+   }
+  },
+  {
+   "id": "back-annex",
+   "label": "Retour à l’annexe",
+   "position": [
+    0,
+    0.04,
+    2.75
+   ],
+   "size": [
+    0.65,
+    0.08,
+    0.3
+   ],
+   "color": "#8adcb8",
+   "solid": false,
+   "mechanism": {
+    "type": "exit",
+    "locked": false
+   }
+  },
+  {
+   "id": "tray-1",
+   "label": "Chemin de câbles",
+   "position": [
+    0,
+    2.2,
+    0.5
+   ],
+   "size": [
+    5,
+    0.15,
+    0.3
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "cable-tray"
+  },
+  {
+   "id": "generator-1",
+   "label": "Générateur",
+   "position": [
+    2.4,
+    0.4,
+    2.3
+   ],
+   "size": [
+    1,
+    0.8,
+    0.6
+   ],
+   "color": "#c2a23a",
+   "solid": true,
+   "model": "generator"
+  },
+  {
+   "id": "sign-1",
+   "label": "Panneau",
+   "position": [
+    1.0,
+    0.6,
+    -0.6
+   ],
+   "size": [
+    0.6,
+    1.2,
+    0.08
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "model": "sign"
+  }
+ ],
+ "links": [
+  {
+   "to": "relay-and",
+   "input": "a",
+   "from": "relay-left"
+  },
+  {
+   "to": "relay-and",
+   "input": "b",
+   "from": "relay-right"
+  },
+  {
+   "to": "gate",
+   "from": "relay-and"
+  },
+  {
+   "to": "indicator",
+   "from": "relay-and"
+  }
+ ]
+}

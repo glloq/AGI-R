@@ -1,12 +1,7 @@
-import { LoadQueue } from '../core/load-queue';
-import { loadingSlot } from '../loading/browser';
-import { fetchAsset } from '../loading/bounded-fetch';
-import manifest from '../content/robot-assets.json';
-import { Box3, Group, InstancedMesh, Mesh, Object3D, type Vector3Tuple } from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Box3, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type Material, type Vector3Tuple } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { robotDimensions } from '../runtime/robot';
 import rig from '../../public/models/robot/r01-v4-1.rig.json';
-import { disposeModel, validateGlb } from './glb';
 
 const path = rig.trackPath.map(([z, y]) => ({ z: z!, y: y! }));
 const edges = path.map((a, i) => {
@@ -14,68 +9,6 @@ const edges = path.map((a, i) => {
   return Math.hypot(b.z - a.z, b.y - a.y);
 });
 const length = edges.reduce((sum, edge) => sum + edge, 0);
-
-const queue = new LoadQueue(1, 8 * 1024 * 1024);
-const byteLimit = manifest.detailed.bytes;
-let entry: {
-  controller: AbortController;
-  promise: Promise<Group>;
-  readers: number;
-  ready: boolean;
-} | undefined;
-let bytesRead = 0;
-let fetchMs = 0;
-let decodeMs = 0;
-
-export function robotLoadReport() {
-  return { ...queue.snapshot(), bytesRead, fetchMs, decodeMs };
-}
-
-export async function loadRobotModel(signal: AbortSignal, economy: () => boolean) {
-  signal.throwIfAborted();
-  if (!entry || entry.controller.signal.aborted) {
-    const controller = new AbortController();
-    const assetSignal = controller.signal;
-    const promise = queue.enqueue(1, byteLimit, assetSignal, async () => {
-      if (!await loadingSlot(assetSignal, economy())) throw assetSignal.reason;
-      const begin = performance.now();
-      const bytes = await fetchAsset(import.meta.env.BASE_URL + manifest.detailed.path, byteLimit, assetSignal);
-      bytesRead += bytes.byteLength;
-      fetchMs += performance.now() - begin;
-      if (!await loadingSlot(assetSignal, economy())) throw assetSignal.reason;
-      const decodeBegin = performance.now();
-      validateGlb(bytes);
-      const { scene } = await new GLTFLoader().parseAsync(bytes, '');
-      decodeMs += performance.now() - decodeBegin;
-      if (assetSignal.aborted) {
-        disposeModel(scene);
-        throw assetSignal.reason;
-      }
-      return scene;
-    });
-    const created = { controller, promise, readers: 0, ready: false };
-    entry = created;
-    void promise.then(() => { created.ready = true; }, () => {
-      if (entry === created) entry = undefined;
-    });
-  }
-
-  const current = entry;
-  current.readers++;
-  const release = () => {
-    current.readers--;
-    if (current.readers === 0 && !current.ready) current.controller.abort();
-  };
-  try {
-    return await new Promise<Group>((resolve, reject) => {
-      const abort = () => reject(signal.reason);
-      signal.addEventListener('abort', abort, { once: true });
-      void current.promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
-    });
-  } finally {
-    release();
-  }
-}
 
 export class RobotVisual {
   readonly group = new Group();
@@ -92,6 +25,9 @@ export class RobotVisual {
   private readonly treadPose = new Object3D();
   private readonly phases = [0, 0];
   private previous: { position: Vector3Tuple; heading: number } | undefined;
+  private readonly merged: BufferGeometry[];
+  /** Draw calls saved by merging rigid parts (diagnostics). */
+  get mergedMeshes() { return this.merged.length; }
 
   constructor(template: Group) {
     const model = template.clone(true);
@@ -163,6 +99,9 @@ export class RobotVisual {
       return instances;
     });
     this.updateTracks();
+    this.merged = mergeRigidParts(model, new Set([
+      this.head, this.pitch, this.arm, this.armCover, ...this.jaws, ...this.neck, find(152), find(134),
+    ]));
   }
 
   private poseNeck(height: number) {
@@ -223,6 +162,66 @@ export class RobotVisual {
 
   dispose() {
     for (const track of this.tracks) track.dispose();
+    for (const geometry of this.merged) geometry.dispose();
     this.group.removeFromParent();
+  }
+}
+
+/**
+ * Merges every visible, childless mesh into its nearest animated ancestor, one mesh per material.
+ * Animated nodes keep their own transforms, so posing the head, neck or gripper is unchanged.
+ * Geometry is baked into the ancestor space; mirrored transforms get their winding restored.
+ */
+function mergeRigidParts(model: Object3D, animated: ReadonlySet<Object3D>) {
+  model.updateMatrixWorld(true);
+  const buckets = new Map<string, { owner: Object3D; material: Material; geometries: BufferGeometry[]; castShadow: boolean }>();
+  const replaced: Mesh[] = [];
+  const relative = new Matrix4();
+  const inverse = new Matrix4();
+  model.traverseVisible(node => {
+    if (!(node instanceof Mesh) || node instanceof InstancedMesh || animated.has(node) || node.children.length ||
+        Array.isArray(node.material)) return;
+    let owner = node.parent;
+    while (owner && owner !== model && !animated.has(owner)) owner = owner.parent;
+    if (!owner) return;
+    const source = node.geometry as BufferGeometry;
+    const geometry = source.index ? source.toNonIndexed() : source.clone();
+    relative.multiplyMatrices(inverse.copy(owner.matrixWorld).invert(), node.matrixWorld);
+    geometry.applyMatrix4(relative);
+    if (relative.determinant() < 0) flipWinding(geometry);
+    const key = `${owner.uuid}|${node.material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}`;
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, bucket = { owner, material: node.material, geometries: [], castShadow: node.castShadow });
+    bucket.geometries.push(geometry);
+    replaced.push(node);
+  });
+  const merged: BufferGeometry[] = [];
+  for (const { owner, material, geometries, castShadow } of buckets.values()) {
+    const geometry = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
+    if (geometries.length > 1) for (const part of geometries) part.dispose();
+    if (!geometry) throw new Error('Fusion des pièces R-01 impossible.');
+    const mesh = new Mesh(geometry, material);
+    mesh.name = 'r01-merged';
+    mesh.castShadow = castShadow;
+    owner.add(mesh);
+    merged.push(geometry);
+  }
+  for (const node of replaced) node.removeFromParent();
+  return merged;
+}
+
+function flipWinding(geometry: BufferGeometry) {
+  for (const attribute of Object.values(geometry.attributes)) {
+    const size = attribute.itemSize;
+    const array = attribute.array;
+    for (let vertex = 0; vertex < attribute.count; vertex += 3) {
+      for (let k = 0; k < size; k++) {
+        const b = (vertex + 1) * size + k;
+        const c = (vertex + 2) * size + k;
+        const swap = array[b]!;
+        array[b] = array[c]!;
+        array[c] = swap;
+      }
+    }
   }
 }

@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import { migrateRoom, roomDocumentSchema, roomSchema } from '../src/content/room';
+import { createClosedRoom } from '../src/content/room-builder';
+import reference from '../src/content/reference.json';
+
+test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
+  const migrated = roomSchema.parse(reference);
+  expect(migrated.schemaVersion).toBe(3);
+  expect(migrated.entities.map(entity => entity.id)).toEqual(reference.entities.map(entity => entity.id));
+  expect(migrated.links).toEqual(reference.links.map(link => ({ input: 'in', ...link })));
+  const v1 = { ...createClosedRoom('migrated', 'Migration', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 1 };
+  const legacy = { ...v1, entities: v1.entities.map(entity => {
+    const copy: Record<string, unknown> = { ...entity };
+    delete copy.castShadow;
+    return copy;
+  }) };
+  const result = roomSchema.parse(legacy);
+  expect(result.entities.find(entity => entity.id === 'ceiling')?.castShadow).toBe(false);
+  expect(result.entities.find(entity => entity.id === 'floor')?.castShadow).toBeUndefined();
+  expect(roomDocumentSchema.safeParse(legacy).success).toBe(false);
+  expect(migrateRoom('texte')).toBe('texte');
+});
+
+test('valide les modèles du kit selon le mécanisme', () => {
+  const room = createClosedRoom('kit', 'Kit', { width: 4, depth: 4, height: 2.4 });
+  const prop = { id: 'barrel', label: 'Fût', position: [0, 0.4, 0], size: [0.5, 0.8, 0.5], color: '#aa5533', solid: true };
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, { ...prop, model: 'barrel' }] }).success).toBe(true);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, { ...prop, model: 'signal-lamp' }] }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities, { ...prop, model: 'inconnu' }] }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...room, entities: [...room.entities,
+    { ...prop, solid: false, model: 'signal-lamp', mechanism: { type: 'lamp' } }] }).success).toBe(true);
+});
+
+test('décrit les erreurs de validation en français avec leur chemin', async () => {
+  const { describeError } = await import('../src/content/validation-messages');
+  const result = roomSchema.safeParse({ schemaVersion: 2, id: 'x', title: '', spawn: [0, 0, 0], entities: [], links: [], extra: 1 });
+  expect(result.success).toBe(false);
+  const text = describeError(result.error);
+  expect(text).toContain('title : valeur trop petite');
+  expect(text).toContain('clé inconnue extra');
+  expect(describeError(new Error('simple'))).toBe('simple');
+});

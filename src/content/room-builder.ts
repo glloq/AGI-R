@@ -1,22 +1,23 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { roomSchema, type Entity, type Room } from './room';
 
 const dimensions = z.strictObject({
-  width: z.number().min(2).max(6),
-  depth: z.number().min(2).max(6),
-  height: z.number().min(2).max(3),
+  width: z.number().check(z.gte(2), z.lte(6)),
+  depth: z.number().check(z.gte(2), z.lte(6)),
+  height: z.number().check(z.gte(2), z.lte(3)),
 });
 const thickness = 0.15;
 
 export function createClosedRoom(id: string, title: string, input: z.input<typeof dimensions>): Room {
   const { width, depth, height } = dimensions.parse(input);
   const slab = (id: string, label: string, position: Entity['position'], size: Entity['size'], color: string): Entity =>
-    ({ id, label, position, size, color, solid: true, finish: id === 'floor' || id === 'ceiling' ? undefined : 'industrial-wall' });
+    ({ id, label, position, size, color, solid: true, finish: id === 'floor' || id === 'ceiling' ? undefined : 'industrial-wall',
+      ...(id === 'ceiling' ? { castShadow: false } : {}) });
   const vertical: Entity['size'] = [thickness, height, depth];
   const cross: Entity['size'] = [width + 2 * thickness, height, thickness];
   const horizontal: Entity['size'] = [width + 2 * thickness, thickness, depth + 2 * thickness];
   return roomSchema.parse({
-    schemaVersion: 1, id, title, spawn: [0, 0, 0],
+    schemaVersion: 3, id, title, spawn: [0, 0, 0],
     entities: [
       slab('floor', 'Sol', [0, -thickness / 2, 0], horizontal, '#354953'),
       slab('ceiling', 'Plafond', [0, height + thickness / 2, 0], horizontal, '#405964'),

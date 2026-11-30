@@ -1,0 +1,266 @@
+import {
+  BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Material,
+  type Object3D, type Texture,
+} from 'three';
+import { kitAssetFor } from '../../content/asset-kit';
+import { mechanismTraits } from '../../content/mechanism-traits';
+import type { Entity } from '../../content/room';
+import { makeWallFinish } from '../wall-finish';
+import { buildKitAsset } from './build';
+import type { Mesher } from './mesher';
+
+/** Mechanisms whose state is a functional clue: their indicator must light up when active. */
+export const emissiveMechanisms: ReadonlySet<string> = new Set(
+  Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
+);
+
+/** Static props never move, change state or disappear: they can be merged into shared batches. */
+export function isStatic(entity: Entity) {
+  return !entity.mechanism && !entity.grippable;
+}
+
+export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;
+
+type IndicatorState = 'dim' | 'base' | 'active';
+export type Indicator = (active: boolean) => void;
+
+interface Parts {
+  body?: BufferGeometry;
+  light?: BufferGeometry;
+  /** The whole visual acts as indicator (plain blocks such as photo readers). */
+  whole: boolean;
+}
+
+class BatchBuffer {
+  readonly positions: number[] = [];
+  readonly normals: number[] = [];
+  readonly colors: number[] = [];
+  readonly uvs: number[] = [];
+
+  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[]) {
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const colors = geometry.getAttribute('color');
+    const uv = geometry.getAttribute('uv');
+    for (let i = 0; i < position.count; i++) {
+      this.positions.push(position.getX(i) + offset[0]!, position.getY(i) + offset[1]!, position.getZ(i) + offset[2]!);
+      this.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      if (color) this.colors.push(color[0]!, color[1]!, color[2]!);
+      else this.colors.push(colors.getX(i), colors.getY(i), colors.getZ(i));
+      if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
+    }
+  }
+
+  geometry() {
+    if (!this.positions.length) return undefined;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
+    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    if (this.uvs.length) geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
+    geometry.computeBoundingSphere();
+    return geometry;
+  }
+}
+
+const linear = (hex: string, factor = 1) => {
+  const color = new Color(hex);
+  return [color.r * factor, color.g * factor, color.b * factor];
+};
+
+function geometryOf(mesher: Mesher) {
+  return mesher.geometry(true);
+}
+
+/**
+ * Owns every GPU resource of the low-poly kit for one view: one vertex-coloured material for all
+ * bodies, cached geometries per (asset, size, colour, axis) and state materials per colour.
+ */
+export class KitLibrary {
+  readonly bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06 });
+  private readonly cache = new Map<string, Parts>();
+  private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
+  private readonly owned = new Set<{ dispose(): void }>();
+  private finishMaterial?: MeshStandardMaterial;
+  private finishTexture?: Texture;
+
+  private parts(entity: Entity): Parts {
+    const asset = kitAssetFor(entity);
+    const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
+    const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+    // Clue status decides how the indicator is split off: it must be part of the cache key.
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}`;
+    const cached = this.cache.get(key);
+    if (cached) return cached;
+    const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
+    const emissive = clue;
+    let parts: Parts;
+    if (emissive && light.triangles) {
+      parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
+    } else if (emissive) {
+      parts = { light: body.geometry(false), whole: true };
+    } else {
+      // Non-functional highlights (lens, glass) simply join the body.
+      const merged = new BatchBuffer();
+      const bodyGeometry = geometryOf(body);
+      const lightGeometry = geometryOf(light);
+      for (const geometry of [bodyGeometry, lightGeometry]) if (geometry) merged.append(geometry, [0, 0, 0]);
+      bodyGeometry?.dispose();
+      lightGeometry?.dispose();
+      parts = { body: merged.geometry(), whole: false };
+    }
+    for (const geometry of [parts.body, parts.light]) if (geometry) this.owned.add(geometry);
+    this.cache.set(key, parts);
+    return parts;
+  }
+
+  stateMaterial(color: string, state: IndicatorState) {
+    const key = `${state}:${color}`;
+    let material = this.stateMaterials.get(key);
+    if (!material) {
+      material = state === 'active'
+        ? new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65 })
+        : new MeshStandardMaterial({ color: state === 'dim' ? new Color(color).multiplyScalar(0.4) : color, roughness: 0.6 });
+      this.stateMaterials.set(key, material);
+      this.owned.add(material);
+    }
+    return material;
+  }
+
+  /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
+  instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+    const parts = this.parts(entity);
+    const group = new Group();
+    group.name = entity.id;
+    const cast = castsShadow(entity);
+    if (parts.body) {
+      const mesh = new Mesh(parts.body, this.bodyMaterial);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    let indicator: Indicator | undefined;
+    if (parts.light) {
+      const inactive = this.stateMaterial(entity.color, parts.whole ? 'base' : 'dim');
+      const active = this.stateMaterial(entity.color, 'active');
+      const light = new Mesh(parts.light, inactive);
+      light.userData.agirIndicator = true;
+      light.castShadow = cast && parts.whole;
+      light.receiveShadow = true;
+      group.add(light);
+      indicator = on => { light.material = on ? active : inactive; };
+    }
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
+    if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
+    return { object: group, indicator };
+  }
+
+  /**
+   * Merges static props by material and shadow role: a closed room with decor costs a handful of
+   * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
+   */
+  buildStatic(entities: readonly Entity[]) {
+    const batches = new Map<string, BatchBuffer>();
+    const batch = (key: string) => {
+      let buffer = batches.get(key);
+      if (!buffer) batches.set(key, buffer = new BatchBuffer());
+      return buffer;
+    };
+    for (const entity of entities) {
+      const cast = castsShadow(entity) ? 'cast' : 'none';
+      if (entity.finish && !entity.model) {
+        const box = new BoxGeometry(...entity.size).toNonIndexed();
+        batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
+        box.dispose();
+        continue;
+      }
+      const { body, light } = buildKitAsset(kitAssetFor(entity), { size: [...entity.size], color: entity.color, slope: entity.slope });
+      for (const mesher of [body, light]) {
+        const geometry = mesher.geometry(true);
+        if (!geometry) continue;
+        batch(`kit|${cast}`).append(geometry, entity.position);
+        geometry.dispose();
+      }
+    }
+    const meshes: Mesh[] = [];
+    for (const [key, buffer] of batches) {
+      const geometry = buffer.geometry();
+      if (!geometry) continue;
+      this.owned.add(geometry);
+      const [kind, cast] = key.split('|');
+      const material: Material = kind === 'finish' ? this.finish() : this.bodyMaterial;
+      const mesh = new Mesh(geometry, material);
+      mesh.name = `static-${kind}-${cast}`;
+      mesh.castShadow = cast === 'cast';
+      mesh.receiveShadow = true;
+      meshes.push(mesh);
+    }
+    return meshes;
+  }
+
+  private finish() {
+    if (!this.finishMaterial) {
+      this.finishTexture = makeWallFinish();
+      this.finishMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.86, map: this.finishTexture });
+      this.owned.add(this.finishTexture);
+      this.owned.add(this.finishMaterial);
+    }
+    return this.finishMaterial;
+  }
+
+  /** Releases a merged batch built by buildStatic (it is replaced by a new set of batches). */
+  release(mesh: Mesh) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    this.owned.delete(mesh.geometry);
+  }
+
+  /** Number of distinct cached geometries (diagnostics). */
+  get geometries() {
+    return this.cache.size;
+  }
+
+  dispose() {
+    for (const resource of this.owned) resource.dispose();
+    this.owned.clear();
+    this.cache.clear();
+    this.stateMaterials.clear();
+    this.bodyMaterial.dispose();
+  }
+}
+
+/**
+ * Indicator for an imported GLB node: marked meshes (`agirIndicator`) or, failing that, every mesh
+ * gets per-entity material copies whose emissive term follows the signal. Textures stay intact.
+ */
+export function glbIndicator(object: Object3D, color: string): { indicator: Indicator; dispose(): void } {
+  const marked: Mesh[] = [];
+  const all: Mesh[] = [];
+  object.traverse(node => {
+    if (!(node instanceof Mesh)) return;
+    all.push(node);
+    if (node.userData.agirIndicator) marked.push(node);
+  });
+  const targets = marked.length ? marked : all;
+  const copies: { material: MeshStandardMaterial; emissive: Color; intensity: number }[] = [];
+  for (const mesh of targets) {
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const cloned = materials.map(material => {
+      const copy = material.clone();
+      if (copy instanceof MeshStandardMaterial) copies.push({ material: copy, emissive: copy.emissive.clone(), intensity: copy.emissiveIntensity });
+      return copy;
+    });
+    mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0]!;
+  }
+  const glow = new Color(color);
+  return {
+    indicator: on => {
+      for (const { material, emissive, intensity } of copies) {
+        material.emissive.copy(on ? glow : emissive);
+        material.emissiveIntensity = on ? 0.65 : intensity;
+      }
+    },
+    dispose: () => { for (const { material } of copies) material.dispose(); },
+  };
+}

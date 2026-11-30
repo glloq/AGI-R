@@ -1,0 +1,56 @@
+import * as z from 'zod/mini';
+
+const coordinate = z.number().check(z.gte(-100), z.lte(100));
+const position = z.tuple([coordinate, coordinate, coordinate]);
+/** zod rejects NaN and ±Infinity for numbers by default. */
+const finite = z.number();
+const positive = z.number().check(z.gte(0));
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+
+/**
+ * Complete logical state of one room, JSON-safe and versioned. Derived values (signals, optical
+ * paths, visuals) are recomputed on restore, never stored.
+ */
+export const worldSnapshotSchema = z.strictObject({
+  version: z.literal(1),
+  room: id,
+  time: positive,
+  player: position,
+  heading: finite,
+  drive: z.strictObject({ speed: finite, angularSpeed: finite }),
+  outputs: z.record(id, z.union([z.boolean(), finite])),
+  counts: z.record(id, z.int().check(z.gte(0))),
+  levers: z.record(id, z.int().check(z.gte(0))),
+  timers: z.record(id, finite),
+  elapsed: z.record(id, positive),
+  sequences: z.record(id, z.strictObject({ previous: z.array(z.enum(['a', 'b', 'c'])), progress: z.int().check(z.gte(0)) })),
+  inventory: z.array(id).check(z.maxLength(16)),
+  gripper: z.strictObject({
+    held: z.nullable(id),
+    pickupHeading: finite,
+    placements: z.record(id, position),
+    angles: z.record(id, finite),
+  }),
+  blocks: z.record(id, position),
+  /** Added with the robot body; older snapshots restore the rest pose without battery. */
+  fall: z._default(finite, 0),
+  elevators: z._default(z.record(id, z.strictObject({
+    offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
+  })), {}),
+  body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive) }), { head: 0, lamp: false, charge: null }),
+});
+
+export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
+
+/** Player-issued actions, validated by World and consumed at the start of a simulation tick. */
+export type WorldAction =
+  | { readonly type: 'interact'; readonly entity: string }
+  | { readonly type: 'grip' }
+  | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
+  /** A projected photo reaching a reader this tick (the view decides where the photo lands). */
+  | { readonly type: 'read-photo'; readonly entity: string; readonly code: string }
+  /** Terminal answers resolve immediately for the dialog and are logged before the next tick. */
+  | { readonly type: 'answer'; readonly entity: string; readonly text: string }
+  /** Neck up or down by one step (refused if the head would hit something). */
+  | { readonly type: 'head'; readonly direction: -1 | 1 }
+  | { readonly type: 'lamp' };

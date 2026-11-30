@@ -1,0 +1,516 @@
+{
+ "schemaVersion": 2,
+ "id": "core",
+ "title": "Cœur du complexe",
+ "spawn": [
+  0,
+  0,
+  1.9
+ ],
+ "entities": [
+  {
+   "id": "floor",
+   "label": "Sol",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    6,
+    0.15,
+    6
+   ],
+   "color": "#354953",
+   "solid": false
+  },
+  {
+   "id": "wall-left",
+   "label": "Mur ouest",
+   "position": [
+    -3,
+    1.2,
+    0
+   ],
+   "size": [
+    0.125,
+    2.4,
+    6
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-right",
+   "label": "Mur est",
+   "position": [
+    3,
+    1.2,
+    0
+   ],
+   "size": [
+    0.125,
+    2.4,
+    6
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-back",
+   "label": "Muret sud",
+   "position": [
+    0,
+    0.25,
+    3
+   ],
+   "size": [
+    6,
+    0.5,
+    0.125
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "wall-front",
+   "label": "Mur nord",
+   "position": [
+    0,
+    1.2,
+    -3
+   ],
+   "size": [
+    6,
+    2.4,
+    0.125
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "partition-left",
+   "label": "Cloison gauche",
+   "position": [
+    -1.85,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    2.3,
+    1.0,
+    0.16
+   ],
+   "color": "#4b616c",
+   "solid": true
+  },
+  {
+   "id": "partition-right",
+   "label": "Cloison droite",
+   "position": [
+    1.85,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    2.3,
+    1.0,
+    0.16
+   ],
+   "color": "#4b616c",
+   "solid": true
+  },
+  {
+   "id": "gate",
+   "label": "Porte",
+   "position": [
+    0,
+    0.5,
+    -0.9
+   ],
+   "size": [
+    1.4,
+    1.0,
+    0.15
+   ],
+   "color": "#3fa7c4",
+   "solid": true,
+   "mechanism": {
+    "type": "door",
+    "travel": [
+     0,
+     1.1,
+     0
+    ]
+   }
+  },
+  {
+   "id": "indicator",
+   "label": "Voyant de porte",
+   "position": [
+    0,
+    1.125,
+    -0.9
+   ],
+   "size": [
+    0.225,
+    0.13,
+    0.18
+   ],
+   "color": "#7ee0a1",
+   "solid": false,
+   "mechanism": {
+    "type": "lamp"
+   }
+  },
+  {
+   "id": "cargo",
+   "label": "Bloc de lest",
+   "position": [
+    0,
+    0.14,
+    1.0
+   ],
+   "size": [
+    0.24,
+    0.28,
+    0.24
+   ],
+   "color": "#7b6be0",
+   "solid": true,
+   "mechanism": {
+    "type": "push-block",
+    "weight": 2
+   }
+  },
+  {
+   "id": "weigh",
+   "label": "Plaque de lest",
+   "position": [
+    0,
+    0.015,
+    0.5
+   ],
+   "size": [
+    0.34,
+    0.03,
+    0.34
+   ],
+   "color": "#59c3a6",
+   "solid": false,
+   "mechanism": {
+    "type": "weight-plate",
+    "threshold": 2
+   }
+  },
+  {
+   "id": "ai-console",
+   "label": "Console de l’IA",
+   "position": [
+    0,
+    0.19,
+    -2.0
+   ],
+   "size": [
+    0.4,
+    0.38,
+    0.22
+   ],
+   "color": "#7ee0a1",
+   "solid": false,
+   "mechanism": {
+    "type": "terminal",
+    "prompt": "L’IA sait penser, le robot sait agir. Quel mot réunit les deux ?",
+    "answers": [
+     "agir",
+     "agi-r"
+    ],
+    "hint": "Le nom du complexe se prononce ainsi."
+   }
+  },
+  {
+   "id": "finale-left",
+   "label": "Voyant final",
+   "position": [
+    -1.2,
+    1.6,
+    -2.9
+   ],
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "color": "#ffd166",
+   "solid": false,
+   "mechanism": {
+    "type": "lamp"
+   }
+  },
+  {
+   "id": "finale-right",
+   "label": "Voyant final",
+   "position": [
+    1.2,
+    1.6,
+    -2.9
+   ],
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "color": "#ffd166",
+   "solid": false,
+   "mechanism": {
+    "type": "lamp"
+   }
+  },
+  {
+   "id": "rack-4",
+   "label": "Baie serveur",
+   "position": [
+    -2.5,
+    1.0,
+    -2.45
+   ],
+   "size": [
+    0.6,
+    2.0,
+    0.7
+   ],
+   "color": "#2f3f4c",
+   "solid": true,
+   "model": "server-rack"
+  },
+  {
+   "id": "rack-5",
+   "label": "Baie serveur",
+   "position": [
+    2.5,
+    1.0,
+    -2.45
+   ],
+   "size": [
+    0.6,
+    2.0,
+    0.7
+   ],
+   "color": "#2f3f4c",
+   "solid": true,
+   "model": "server-rack"
+  },
+  {
+   "id": "pillar-1",
+   "label": "Pilier",
+   "position": [
+    -2.6,
+    1.2,
+    2.5
+   ],
+   "size": [
+    0.5,
+    2.4,
+    0.5
+   ],
+   "color": "#6f8794",
+   "solid": true,
+   "model": "pillar"
+  },
+  {
+   "id": "pillar-2",
+   "label": "Pilier",
+   "position": [
+    2.6,
+    1.2,
+    2.5
+   ],
+   "size": [
+    0.5,
+    2.4,
+    0.5
+   ],
+   "color": "#6f8794",
+   "solid": true,
+   "model": "pillar"
+  },
+  {
+   "id": "pipe-4",
+   "label": "Conduite",
+   "position": [
+    -1.6,
+    1.2,
+    -2.8
+   ],
+   "size": [
+    0.3,
+    2.4,
+    0.3
+   ],
+   "color": "#8a9aa3",
+   "solid": true,
+   "model": "pipe-vertical"
+  },
+  {
+   "id": "pipe-5",
+   "label": "Conduite",
+   "position": [
+    1.6,
+    1.2,
+    -2.8
+   ],
+   "size": [
+    0.3,
+    2.4,
+    0.3
+   ],
+   "color": "#8a9aa3",
+   "solid": true,
+   "model": "pipe-vertical"
+  },
+  {
+   "id": "cone-2",
+   "label": "Cône",
+   "position": [
+    1.2,
+    0.25,
+    1.2
+   ],
+   "size": [
+    0.3,
+    0.5,
+    0.3
+   ],
+   "color": "#f07a2a",
+   "solid": true,
+   "model": "traffic-cone"
+  },
+  {
+   "id": "cone-3",
+   "label": "Cône",
+   "position": [
+    -1.2,
+    0.25,
+    1.2
+   ],
+   "size": [
+    0.3,
+    0.5,
+    0.3
+   ],
+   "color": "#f07a2a",
+   "solid": true,
+   "model": "traffic-cone"
+  },
+  {
+   "id": "back-vault",
+   "label": "Retour à la chambre forte",
+   "position": [
+    0,
+    0.04,
+    2.75
+   ],
+   "size": [
+    0.65,
+    0.08,
+    0.3
+   ],
+   "color": "#8adcb8",
+   "solid": false,
+   "mechanism": {
+    "type": "exit",
+    "locked": false
+   }
+  },
+  {
+   "id": "tank-2",
+   "label": "Citerne",
+   "position": [
+    -2.4,
+    0.8,
+    -1.6
+   ],
+   "size": [
+    0.8,
+    1.6,
+    0.8
+   ],
+   "color": "#5d7f8f",
+   "solid": true,
+   "model": "tank"
+  },
+  {
+   "id": "tank-3",
+   "label": "Citerne",
+   "position": [
+    2.4,
+    0.8,
+    -1.6
+   ],
+   "size": [
+    0.8,
+    1.6,
+    0.8
+   ],
+   "color": "#5d7f8f",
+   "solid": true,
+   "model": "tank"
+  },
+  {
+   "id": "tray-2",
+   "label": "Chemin de câbles",
+   "position": [
+    0,
+    2.2,
+    -1.5
+   ],
+   "size": [
+    5,
+    0.15,
+    0.3
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "cable-tray"
+  },
+  {
+   "id": "ladder-1",
+   "label": "Échelle",
+   "position": [
+    -2.92,
+    1.1,
+    0.6
+   ],
+   "size": [
+    0.08,
+    2.2,
+    0.5
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "model": "ladder"
+  }
+ ],
+ "links": [
+  {
+   "to": "gate",
+   "from": "weigh"
+  },
+  {
+   "to": "indicator",
+   "from": "weigh"
+  },
+  {
+   "to": "finale-left",
+   "from": "ai-console"
+  },
+  {
+   "to": "finale-right",
+   "from": "ai-console"
+  }
+ ]
+}

@@ -1,14 +1,16 @@
 import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
-import { labScenes } from '../content/lab-scenes';
-import { fillSceneOptions, layout } from './layout';
+import { findLabScene, labCatalog, type LabScene } from '../content/lab-catalog';
+import { download, fillSceneOptions, layout } from './layout';
+import { replay } from '../runtime/replay';
 import { startSession } from './session';
+import { followActiveKit } from './active-kit';
 
 export function mount(host: HTMLElement) {
   const request = new URLSearchParams(location.search).get('scene')
     ?? new URLSearchParams(location.hash.split('?')[1]).get('scene');
-  const initial = labScenes.find(entry => entry.key === request) ?? labScenes[0]!;
+  const initial = findLabScene(request) ?? labCatalog[0]!;
   const stage = layout(host, initial.label, 'Sandbox', `
     <section class="panel">
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
@@ -16,6 +18,9 @@ export function mount(host: HTMLElement) {
       <a data-scene-link> Lien direct vers la scène</a>
       <button type="button" data-pause aria-pressed="false">Pause simulation</button>
       <button type="button" data-step disabled>Avancer d’un tick</button>
+      <button type="button" data-replay-check>Vérifier le rejeu</button>
+      <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
+      <output data-replay-result></output>
       <button type="button" data-edit-scene>Ouvrir la scène dans Studio</button>
       <p data-edit-status role="status"></p>
       <p data-guide></p>
@@ -59,9 +64,13 @@ export function mount(host: HTMLElement) {
   const link = host.querySelector<HTMLAnchorElement>('[data-scene-link]')!;
   const inspector = host.querySelector<HTMLDetailsElement>('[data-inspector]')!;
   const body = host.querySelector<HTMLTableSectionElement>('[data-signals]')!;
-  fillSceneOptions(scene, labScenes);
+  fillSceneOptions(scene, labCatalog);
   scene.value = initial.key;
-  let session = startSession(stage, initial.room);
+  // Assigned once the first scene chunk is loaded; `active` guards every use before that.
+  let session!: ReturnType<typeof startSession>;
+  let generation = 0;
+  const kitLifetime = new AbortController();
+  const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   const checks = mountSandboxChecks(host, key => {
     scene.value = key;
     scene.dispatchEvent(new Event('change'));
@@ -71,7 +80,7 @@ export function mount(host: HTMLElement) {
   const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
   const editStatus = host.querySelector('[data-edit-status]')!;
   let paused = false;
-  let active = true;
+  let active = false;
   let mounted = true;
   pause.onclick = () => {
     if (!active) return;
@@ -82,6 +91,29 @@ export function mount(host: HTMLElement) {
     step.disabled = !paused;
   };
   step.onclick = () => { if (active) session.step(); };
+  const replayResult = host.querySelector<HTMLOutputElement>('[data-replay-result]')!;
+  host.querySelector<HTMLButtonElement>('[data-replay-check]')!.onclick = () => {
+    if (!active) return;
+    const recording = session.recording();
+    if (recording.truncated) {
+      replayResult.textContent = 'Journal tronqué : rejeu non vérifiable.';
+      return;
+    }
+    try {
+      const replayed = replay(session.world.room, recording.entries, recording.ticks, recording.initial).snapshot();
+      const same = JSON.stringify(replayed) === JSON.stringify(recording.final);
+      replayResult.textContent = same
+        ? `Rejeu identique · ${recording.ticks} ticks · ${recording.entries.length} entrées`
+        : `Rejeu divergent après ${recording.ticks} ticks`;
+    } catch (error) {
+      replayResult.textContent = error instanceof Error ? error.message : String(error);
+    }
+  };
+  host.querySelector<HTMLButtonElement>('[data-replay-export]')!.onclick = () => {
+    if (!active) return;
+    const recording = session.recording();
+    download(`agi-r-replay-${scene.value}.json`, JSON.stringify({ ...recording, scene: scene.value, exportedAt: new Date().toISOString() }, null, 2), 'application/json');
+  };
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -104,13 +136,13 @@ export function mount(host: HTMLElement) {
     }
   }
 
-  function describe(selected: typeof initial) {
+  function describe(selected: LabScene) {
     checks.start(selected.key, session.world, profile.value);
     title.textContent = selected.label;
     guide.textContent = selected.guide;
     link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
     body.replaceChildren();
-    const linked = new Set(selected.room.links.flatMap(({ from, to }) => [from, to]));
+    const linked = new Set(session.world.room.links.flatMap(({ from, to }) => [from, to]));
     cells = session.world.room.entities.flatMap(entity => {
       if (!linked.has(entity.id) && entity.mechanism?.type !== 'receiver') return [];
       const row = body.insertRow();
@@ -121,37 +153,61 @@ export function mount(host: HTMLElement) {
     updateSignals();
   }
 
-  describe(initial);
   inspector.ontoggle = updateSignals;
   profile.onchange = () => {
     if (!active) return;
     session.setProfile(profile.value);
     checks.profile(profile.value);
   };
-  function reset() {
-    const selected = labScenes.find(entry => entry.key === scene.value);
+  /**
+   * Loads the selected scene chunk, then replaces the session. A newer selection or an unmount
+   * makes an older load obsolete: it never reaches the DOM or the GPU.
+   */
+  async function reset() {
+    const selected = findLabScene(scene.value);
     if (!selected) return false;
+    const token = ++generation;
+    let room: unknown;
+    try {
+      room = await selected.load();
+    } catch (error) {
+      if (token === generation && mounted) {
+        // Keep the selector on the scene that is actually running.
+        const running = active ? labCatalog.find(entry => entry.roomId === session.world.room.id) : undefined;
+        scene.value = running?.key ?? initial.key;
+        reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      }
+      return false;
+    }
+    if (token !== generation || !mounted) return false;
+    const previous = active ? session.world.room.id : undefined;
     try {
       if (active) session.dispose();
       active = false;
-      session = startSession(stage, selected.room);
+      session = startSession(stage, room);
       active = true;
+      const pack = activeKit();
+      if (pack) session.applyKitPack(pack);
       session.setProfile(profile.value);
       session.setPaused(paused);
       trace.textContent = '';
+      replayResult.textContent = '';
       describe(selected);
       return true;
     } catch (error) {
-      scene.value = labScenes.find(entry => entry.room.id === session.world.room.id)?.key ?? initial.key;
+      scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return false;
     }
   }
-  scene.onchange = () => {
-    if (reset()) history.replaceState(history.state, '', link.href);
+  scene.onchange = async () => {
+    if (await reset()) history.replaceState(history.state, '', link.href);
   };
-  host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
+  host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();
+  reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
+  void reset();
   stage.addEventListener('diagnostic', () => {
+    if (!active) return;
     trace.textContent = session.trace.join('\n');
     checks.model(stage.querySelector('canvas')?.dataset.robotModel ?? '');
     const metrics = session.diagnostics;
@@ -162,6 +218,7 @@ export function mount(host: HTMLElement) {
   });
   return () => {
     mounted = false;
+    kitLifetime.abort();
     checks.dispose();
     if (active) session.dispose();
   };

@@ -7,9 +7,16 @@ import { SignalGraph, type Signal } from './signals';
 import { traceBeams } from './optics';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
-import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
+import { mechanismTraits } from '../content/mechanism-traits';
+import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
+import { HEAD, RobotBody } from './robot-body';
+import { GRAVITY, groundAt, groundNormal, rampTop, STEP_HEIGHT } from './terrain';
+import { Elevators } from './elevators';
+import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 
 type Position = [number, number, number];
+type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
 
 
@@ -22,10 +29,17 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly blocks: PushBlocks;
+  private readonly elevators: Elevators;
+  /** Source entity of each elevator `in` port (signal mode). */
+  private readonly liftInputs = new Map<string, string>();
   private readonly gripper = new Gripper();
   private readonly traction = new TrackedDrive();
+  /** Neck height, head lamp and optional battery of R-01. */
+  readonly body: RobotBody;
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
+  private readonly lights: Entity[];
+  private readonly lightSensors: Entity[];
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -38,36 +52,57 @@ export class World {
     sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => boolean;
   }[] = [];
   private readonly timers = new Map<string, number>();
+  /** Accumulated true-input time of each signal timer. */
+  private readonly elapsed = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
   private optics!: ReturnType<typeof traceBeams>;
   private readonly inventory = new Set<string>();
   heading = 0;
   moving = false;
+  /** Vertical speed in m/s (negative while falling). */
+  private fall = 0;
+  private changes = 0;
+
+  /** Increments whenever something visible may have changed (renderer idles otherwise). */
+  get revision() {
+    return this.changes;
+  }
 
   constructor(input: unknown) {
     this.room = roomSchema.parse(input);
     this.player = [...this.room.spawn];
+    this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
     this.blocks = new PushBlocks(this.room.entities);
+    this.elevators = new Elevators(this.room.entities);
+    for (const link of this.room.links) {
+      if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
+    }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
+    this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
+    this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
+    // A light without input link keeps its configured state as its own output.
+    for (const light of this.lights) {
+      if (light.mechanism?.type === 'light' && !this.room.links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
+    }
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      const initial = mechanism && mechanismTraits[mechanism.type].initial;
+      if (mechanism && initial) this.outputs.set(id, initial(mechanism));
       if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
         const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
         const read = (signals: ReadonlyMap<string, Signal>, input: string) =>
           signals.get(sources.get(input) ?? '') === true;
         if (mechanism.type === 'signal-timer') {
           const duration = mechanism.seconds;
-          let elapsed = 0;
-          this.outputs.set(id, false);
+          this.elapsed.set(id, 0);
           this.clocked.push({ id, sample: (signals, seconds) => {
-            elapsed = read(signals, 'in') ? Math.min(duration, elapsed + seconds) : 0;
+            const elapsed = read(signals, 'in') ? Math.min(duration, (this.elapsed.get(id) ?? 0) + seconds) : 0;
+            this.elapsed.set(id, elapsed);
             return elapsed + 1e-9 >= duration;
           } });
         } else {
-          this.outputs.set(id, mechanism.initial);
           const sample = mechanism.type === 'tick-delay'
             ? (signals: ReadonlyMap<string, Signal>) => read(signals, 'in')
             : (signals: ReadonlyMap<string, Signal>) =>
@@ -75,12 +110,6 @@ export class World {
           this.clocked.push({ id, sample });
         }
       }
-      if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
-        this.outputs.set(id, false);
-      }
-      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence' || mechanism?.type === 'photo-reader') this.outputs.set(id, false);
-      if (mechanism?.type === 'lever') this.outputs.set(id, mechanism.detents[0]!);
-      if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
@@ -93,6 +122,111 @@ export class World {
       this.sequences.push({ id, sequence, sources });
     }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
+  }
+
+  /** Complete, JSON-safe logical state (see world-snapshot.ts). */
+  snapshot(): WorldSnapshot {
+    const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
+    return {
+      version: 1,
+      room: this.room.id,
+      time: this.time,
+      player: [...this.player],
+      heading: this.heading,
+      drive: this.traction.state,
+      outputs: record(this.outputs),
+      counts: record(this.counts),
+      levers: record(this.leverSteps),
+      timers: record(this.timers),
+      elapsed: record(this.elapsed),
+      sequences: Object.fromEntries(this.sequences.map(({ id, sequence }) => [id, sequence.state])) as WorldSnapshot['sequences'],
+      inventory: [...this.inventory],
+      gripper: this.gripper.state,
+      blocks: this.blocks.state,
+      elevators: this.elevators.state,
+      body: this.body.state,
+      fall: this.fall,
+    };
+  }
+
+  /**
+   * Builds a world for `room` in the state of `input`, or undefined when the snapshot does not
+   * belong to this room or describes an impossible state. Never partially applied.
+   */
+  static restore(room: unknown, input: unknown): World | undefined {
+    const world = new World(room);
+    const parsed = worldSnapshotSchema.safeParse(input);
+    return parsed.success && world.load(parsed.data) ? world : undefined;
+  }
+
+  private load(state: WorldSnapshot) {
+    const entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
+    const sameKeys = (a: Iterable<string>, b: Iterable<string>) => {
+      const left = [...a].sort();
+      const right = [...b].sort();
+      return left.length === right.length && left.every((value, index) => value === right[index]);
+    };
+    if (state.room !== this.room.id || !sameKeys(this.outputs.keys(), Object.keys(state.outputs))) return false;
+    for (const [id, value] of Object.entries(state.outputs)) {
+      if (typeof value !== typeof this.outputs.get(id)) return false;
+    }
+    const of = (type: string) => (id: string) => entities.get(id)?.mechanism?.type === type;
+    if (!Object.keys(state.counts).every(of('counter')) || !Object.keys(state.levers).every(of('lever')) ||
+        !Object.keys(state.timers).every(of('timed-button')) || !sameKeys(this.elapsed.keys(), Object.keys(state.elapsed)) ||
+        !sameKeys(this.sequences.map(({ id }) => id), Object.keys(state.sequences)) ||
+        !state.inventory.every(of('item'))) return false;
+    if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
+    if (!this.blocks.restore(state.blocks)) return false;
+    if (!this.elevators.restore(state.elevators)) return false;
+    if (!this.body.restore(state.body)) return false;
+    this.fall = state.fall;
+    for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
+    this.time = state.time;
+    this.player.splice(0, 3, ...state.player);
+    this.heading = state.heading;
+    this.traction.restore(state.drive);
+    for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, value);
+    const assign = (map: Map<string, number>, values: Record<string, number>) => {
+      map.clear();
+      for (const [id, value] of Object.entries(values)) map.set(id, value);
+    };
+    assign(this.counts, state.counts);
+    assign(this.leverSteps, state.levers);
+    assign(this.timers, state.timers);
+    assign(this.elapsed, state.elapsed);
+    this.inventory.clear();
+    for (const id of state.inventory) this.inventory.add(id);
+    this.refreshSignals();
+    this.changes++;
+    return !this.collides(this.player[0], this.player[2]);
+  }
+
+  /** Applies one validated player action; the result tells the UI what happened. */
+  apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+    // An empty battery stops every powered action; the room has to be restarted.
+    if (this.body.empty) return false;
+    const result = this.perform(action);
+    if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
+      if (action.type !== 'head' && action.type !== 'lamp' && action.type !== 'read-photo') this.body.spend(this.room.battery?.perAction ?? 0);
+    }
+    return result;
+  }
+
+  private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+    if (action.type === 'head') return this.moveHead(action.direction);
+    if (action.type === 'lamp') {
+      this.body.lamp = !this.body.lamp;
+      this.changes++;
+      return true;
+    }
+    if (action.type === 'interact') return this.interact(action.entity);
+    if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
+    if (action.type === 'grip') return this.toggleGrip();
+    if (action.type === 'read-photo') {
+      const target = this.room.entities.find(entity => entity.id === action.entity);
+      return target ? this.readPhoto(target, action.code) : false;
+    }
+    return this.rotateGrip(action.direction);
   }
 
   active(id: string): boolean {
@@ -148,8 +282,9 @@ export class World {
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
-    const [x, y, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
+    const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     if (mechanism?.type === 'door' && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
     }
@@ -164,11 +299,102 @@ export class World {
     return this.room.entities.some(entity => {
       if (!entity.solid) return false;
       const [cx, cy, cz] = this.position(entity);
-      return cy - entity.size[1] / 2 < floor + robotDimensions.height &&
-        cy + entity.size[1] / 2 > floor &&
+      // Ledges up to a step are climbed (terrain), not walls.
+      return cy - entity.size[1] / 2 < floor + this.body.height &&
+        cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
         Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
         Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
     });
+  }
+
+  /**
+   * Elevators move before the robot: a rider is carried by the terrain rule (each tick's rise is
+   * below a step). A platform never moves into the robot or a solid, and a ride that would push
+   * the robot into the ceiling is refused.
+   */
+  private moveElevators(seconds: number) {
+    const footprint = (entity: Entity) => {
+      const [cx, cy, cz] = this.position(entity);
+      return {
+        over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius &&
+          Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius,
+        top: cy + entity.size[1] / 2,
+        bottom: cy - entity.size[1] / 2,
+      };
+    };
+    const moved = this.elevators.advance(seconds, {
+      input: id => this.signals.get(this.liftInputs.get(id) ?? '') === true,
+      rider: entity => {
+        const { over, top } = footprint(entity);
+        return over && Math.abs(this.player[1] - top) < 0.02;
+      },
+      blocked: (entity, offset) => {
+        const current = this.elevators.offset(entity) ?? 0;
+        const { over, top, bottom } = footprint(entity);
+        const delta = offset - current;
+        // Never move through another solid (blocks, walls, other lifts); touching faces are fine.
+        const [cx, cy, cz] = this.position(entity);
+        const moved = [cx, cy + delta, cz];
+        if (this.room.entities.some(other => {
+          if (!other.solid || other === entity) return false;
+          const at = this.position(other);
+          return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (entity.size[axis]! + other.size[axis]!) / 2 - 1e-6);
+        })) return true;
+        // Coming down onto the robot, or rising under it while something blocks its head.
+        if (over && delta < 0 && bottom + delta < this.player[1] + this.body.height && top > this.player[1] + STEP_HEIGHT) return true;
+        if (over && delta > 0 && Math.abs(this.player[1] - top) < 0.02) {
+          this.player[1] += delta;
+          const stuck = this.collides(this.player[0], this.player[2]);
+          this.player[1] -= delta;
+          if (stuck) return true;
+        }
+        return false;
+      },
+    });
+    if (moved) {
+      this.commitOutputs(this.elevators.atTop(), true);
+      this.changes++;
+    }
+  }
+
+  /** Free of walls and not against the high side of a ramp. */
+  private canStand(x: number, z: number) {
+    return !this.collides(x, z) &&
+      rampTop(this.room.entities, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+  }
+
+  /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
+  private settle(seconds: number) {
+    const floor = this.player[1];
+    const ground = groundAt(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
+    let next: number;
+    if (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT)) {
+      next = ground;
+      this.fall = 0;
+    } else {
+      this.fall -= GRAVITY * seconds;
+      next = Math.max(ground, floor + this.fall * seconds);
+      if (next === ground) this.fall = 0;
+    }
+    if (next !== floor) {
+      this.player[1] = next;
+      this.moving = true;
+    }
+  }
+
+  /** A light sensor sees an active room light or, if allowed, the robot head lamp. */
+  private isLit(sensor: Entity) {
+    const point = this.position(sensor);
+    const blocked = (start: Position, end: Position, ignore?: string) =>
+      this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
+    if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
+        illuminates(robotLampEmitter(this.player, this.heading), point, blocked)) return true;
+    return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+  }
+
+  /** Ground normal under the robot (tilts the visual on ramps). */
+  get groundNormal() {
+    return groundNormal(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
   }
 
   private onPlate(entity: Entity) {
@@ -196,30 +422,74 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    const heading = this.heading;
+    const [x, , z] = this.player;
+    const empty = this.body.empty;
+    if (empty) this.traction.stop();
+    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds);
+    const battery = this.room.battery;
+    if (battery && !empty) {
+      const percent = Math.ceil(this.body.level * 100);
+      const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
+      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
+        (this.body.lamp ? battery.lampPerSecond * seconds : 0) + battery.idlePerSecond * seconds);
+      if (this.body.empty) {
+        this.body.lamp = false;
+        this.traction.stop();
+        this.changes++;
+      } else if (Math.ceil(this.body.level * 100) !== percent) {
+        // Redraw the gauge on the robot's back even when the robot is standing still.
+        this.changes++;
+      }
+    }
+    if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /** Raises or lowers the neck by one step; raising needs free space above the robot. */
+  private moveHead(direction: -1 | 1) {
+    const previous = this.body.head;
+    const next = Math.round(Math.max(HEAD.min, Math.min(HEAD.max, previous + direction * HEAD.step)) * 1000) / 1000;
+    if (next === previous) return false;
+    this.body.head = next;
+    if (direction > 0 && this.collides(this.player[0], this.player[2])) {
+      this.body.head = previous;
+      return false;
+    }
+    this.changes++;
+    return true;
+  }
+
+  private driveStep(throttle: number, steering: number, seconds: number) {
     const { speed, turn } = this.traction.advance(throttle, steering, seconds);
     const middle = this.heading + turn / 2;
-    this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
+    if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
     this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
+    if (this.elevators.count) this.moveElevators(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
-      if (!this.collides(nextX, this.player[2])) {
+      if (this.canStand(nextX, this.player[2])) {
         this.moving ||= this.player[0] !== nextX;
         this.player[0] = nextX;
       }
-      if (!this.collides(this.player[0], nextZ)) {
+      if (this.canStand(this.player[0], nextZ)) {
         this.moving ||= this.player[2] !== nextZ;
         this.player[2] = nextZ;
       }
     }
+    this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    if (this.lightSensors.length) {
+      this.commitOutputs(this.lightSensors.map(entity => [entity.id, this.isLit(entity)]));
+    }
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
     }
@@ -242,10 +512,10 @@ export class World {
     this.events.flush();
   }
 
-  obstruction(start: Position, end: Position, margin = 0, ignored?: string) {
+  obstruction(start: Position, end: Position, margin = 0, ignored?: string | readonly string[]) {
     let fraction = 1;
     for (const entity of this.room.entities) {
-      if (!entity.solid || entity.id === ignored) continue;
+      if (!entity.solid || entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
       const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
@@ -257,7 +527,9 @@ export class World {
   }
 
   rotateGrip(direction: -1 | 1) {
-    return this.gripper.rotate(direction);
+    const rotated = this.gripper.rotate(direction);
+    if (rotated) this.changes++;
+    return rotated;
   }
 
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
@@ -334,6 +606,7 @@ export class World {
         switches.some(id => !Object.hasOwn(values, id))) return false;
     for (const id of switches) this.outputs.set(id, values[id]!);
     this.refreshSignals();
+    this.changes++;
     return true;
   }
 
@@ -378,54 +651,60 @@ export class World {
     return this.commands.dispatch({ type: 'interact', entity });
   }
 
-  private activate(id: string): boolean {
-    const target = this.nearestInteractable();
-    if (target?.id !== id) return false;
-    const mechanism = target.mechanism;
-    if (!mechanism) return false;
-    if (mechanism.type === 'push-block') {
-      return this.blocks.push(target, this.player, entity => this.position(entity),
-        () => this.commitOutputs(this.blocks.signals(), true));
-    }
-    if (mechanism.type === 'item') {
+  /**
+   * What pressing E does, per mechanism type. Types without an entry are not interactive here
+   * (exits and terminals are handled by the session UI).
+   */
+  private readonly interactions: { [K in Mechanism['type']]?: Interaction<K> } = {
+    'push-block': entity => this.blocks.push(entity, this.player, item => this.position(item),
+      () => this.commitOutputs(this.blocks.signals(), true)),
+    item: ({ id }) => {
       this.inventory.add(id);
+      this.changes++;
       this.events.emit({ entity: id, value: true });
       return true;
-    }
-    const prior = this.outputs.get(id);
-    if (prior === undefined) return false;
-    if (mechanism.type === 'counter') {
-      const count = ((this.counts.get(id) ?? 0) + 1) % (mechanism.presses + 1);
-      if (!this.commitOutput(id, count === mechanism.presses)) return false;
+    },
+    counter: ({ id }, { presses }, prior) => {
+      if (prior === undefined) return false;
+      const count = ((this.counts.get(id) ?? 0) + 1) % (presses + 1);
+      if (!this.commitOutput(id, count === presses)) return false;
       this.counts.set(id, count);
       return true;
-    }
-    if (mechanism.type === 'timed-button') {
-      if (!this.commitOutput(id, true)) return false;
-      this.timers.set(id, this.time + mechanism.seconds);
+    },
+    'timed-button': ({ id }, { seconds }, prior) => {
+      if (prior === undefined || !this.commitOutput(id, true)) return false;
+      this.timers.set(id, this.time + seconds);
       return true;
-    }
-    if (mechanism.type === 'switch') return this.commitOutput(id, !prior);
-    if (mechanism.type === 'socket') {
-      if (!this.commitOutput(id, !prior)) return false;
-      if (prior) this.inventory.add(mechanism.item);
-      else this.inventory.delete(mechanism.item);
+    },
+    switch: ({ id }, _, prior) => prior !== undefined && this.commitOutput(id, !prior),
+    socket: ({ id }, { item }, prior) => {
+      if (prior === undefined || !this.commitOutput(id, !prior)) return false;
+      if (prior) this.inventory.add(item);
+      else this.inventory.delete(item);
       return true;
-    }
-    if (mechanism.type === 'lever') {
-      const end = mechanism.detents.length - 1;
+    },
+    lever: ({ id }, { detents }, prior) => {
+      if (prior === undefined) return false;
+      const end = detents.length - 1;
       const cycle = (this.leverSteps.get(id) ?? 0) + 1;
       const index = cycle > end ? 2 * end - cycle : cycle;
-      if (!this.commitOutput(id, mechanism.detents[index]!)) return false;
+      if (!this.commitOutput(id, detents[index]!)) return false;
       this.leverSteps.set(id, cycle % (2 * end));
       return true;
-    }
-    if (mechanism.type === 'crank' && typeof prior === 'number') {
-      const step = Math.round(prior * mechanism.stops / (2 * Math.PI));
-      const angle = ((step + 1) % mechanism.stops) * 2 * Math.PI / mechanism.stops;
-      return this.commitOutput(id, angle);
-    }
-    return false;
+    },
+    crank: ({ id }, { stops }, prior) => {
+      if (typeof prior !== 'number') return false;
+      const step = Math.round(prior * stops / (2 * Math.PI));
+      return this.commitOutput(id, ((step + 1) % stops) * 2 * Math.PI / stops);
+    },
+  };
+
+  private activate(id: string): boolean {
+    const target = this.nearestInteractable();
+    const mechanism = target?.id === id ? target.mechanism : undefined;
+    if (!target || !mechanism) return false;
+    const interaction = this.interactions[mechanism.type] as Interaction<Mechanism['type']> | undefined;
+    return interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
   }
 
   private commitOutput(id: string, value: Signal) {
@@ -454,6 +733,7 @@ export class World {
     for (const [entity, value] of this.signals) {
       if (!Object.is(value, previousSignals.get(entity))) this.events.emit({ entity, value });
     }
+    this.changes++;
     return true;
   }
 }

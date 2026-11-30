@@ -1,4 +1,6 @@
 import { roomSchema, spectrum, type Entity, type Room } from '../content/room';
+import { describeError } from '../content/validation-messages';
+import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../content/asset-kit';
 
 export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void, report: (message: string) => void) {
   const canvas = host.querySelector<HTMLCanvasElement>('[data-plan]')!;
@@ -17,6 +19,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   const sizes = [...inspector.querySelectorAll<HTMLInputElement>('[data-size]')];
   const finish = inspector.querySelector<HTMLSelectElement>('[data-finish]')!;
   const color = inspector.querySelector<HTMLInputElement>('[data-color]')!;
+  const kitModel = inspector.querySelector<HTMLSelectElement>('[data-kit-model]')!;
   const duplicate = inspector.querySelector<HTMLButtonElement>('[data-clone]')!;
   const remove = inspector.querySelector<HTMLButtonElement>('[data-delete]')!;
   let room: Room | undefined;
@@ -85,6 +88,15 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
     sizes.forEach((field, i) => { field.value = entity ? String(entity.size[i]) : ''; });
     finish.value = entity?.finish ?? '';
     color.value = entity?.color ?? '#000000';
+    kitModel.replaceChildren();
+    if (entity) {
+      kitModel.add(new Option(`Automatique · ${kitAssets[kitAssetFor({ ...entity, model: undefined })].label}`, ''));
+      for (const asset of kitAssetIds) {
+        if (kitAssetFits(asset, entity.mechanism?.type)) kitModel.add(new Option(kitAssets[asset].label, asset));
+      }
+      kitModel.value = entity.model ?? '';
+    }
+    kitModel.disabled = !entity;
     duplicate.disabled = !entity || entity.mechanism?.type === 'socket';
     remove.disabled = !entity;
     const mechanism = entity?.mechanism;
@@ -157,7 +169,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       entity.id === id ? { ...entity, position } : entity,
     ) });
     if (!revised.success) {
-      report(revised.error.issues.map(issue => issue.message).join(' '));
+      report(describeError(revised.error));
       return false;
     }
     write(revised.data);
@@ -201,7 +213,10 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
     const revised = roomSchema.safeParse({
       ...latest, entities: latest.entities.map(entity => {
         if (entity.id !== selection.value) return entity;
-        entity = { ...entity, size: sizes.map(field => field.valueAsNumber), color: color.value, finish: finish.value || undefined } as typeof entity;
+        entity = {
+          ...entity, size: sizes.map(field => field.valueAsNumber), color: color.value, finish: finish.value || undefined,
+          model: kitModel.value || undefined,
+        } as typeof entity;
         const mechanism = entity.mechanism;
         if (mechanism?.type === 'push-block') return { ...entity, position, mechanism: { ...mechanism, weight: weight.valueAsNumber } };
         if (mechanism?.type === 'weight-plate') return { ...entity, position, mechanism: { ...mechanism, threshold: weight.valueAsNumber } };
@@ -212,7 +227,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       }),
     });
     if (revised.success) write(revised.data);
-    else report(revised.error.issues.map(issue => issue.message).join(' '));
+    else report(describeError(revised.error));
   };
 
   duplicate.onclick = () => {

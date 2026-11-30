@@ -1,6 +1,7 @@
 import { reportBoot } from '../loading/browser';
 import { roomSchema } from '../content/room';
 import { importRoomModel, type RoomModel } from '../rendering/glb';
+import type { KitPack } from '../rendering/kit/pack';
 import { layout } from './layout';
 import { startSession } from './session';
 import { readStudioDraft } from './studio-draft';
@@ -17,6 +18,7 @@ export function mount(host: HTMLElement) {
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   let session: ReturnType<typeof startSession> | undefined;
   let model: RoomModel | undefined;
+  let kit: KitPack | undefined;
   let disposed = false;
   profile.onchange = () => session?.setProfile(profile.value);
   stage.addEventListener('diagnostic', () => { trace.textContent = session?.trace.join('\n') ?? ''; });
@@ -27,17 +29,22 @@ export function mount(host: HTMLElement) {
       if (!draft) throw new Error('Ouvrez une salle dans le Studio et choisissez « Jouer ici ».');
       const room = roomSchema.parse(JSON.parse(draft.json));
       const imported = draft.model && await importRoomModel(await draft.model.arrayBuffer(), room);
+      const pack = draft.kit && await (await import('../rendering/kit/pack')).parseKitPack(await draft.kit.arrayBuffer());
       if (disposed) {
         imported?.dispose();
+        pack?.dispose();
         return;
       }
       model = imported;
-      session = startSession(stage, room, model);
+      kit = pack || undefined;
+      session = startSession(stage, room, model, undefined, undefined, { kit });
       title.textContent = room.title;
       session.setProfile(profile.value);
     } catch (error) {
       model?.dispose();
       model = undefined;
+      kit?.dispose();
+      kit = undefined;
       if (disposed) return;
       hud.textContent = '';
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
@@ -50,5 +57,7 @@ export function mount(host: HTMLElement) {
     session = undefined;
     model?.dispose();
     model = undefined;
+    kit?.dispose();
+    kit = undefined;
   };
 }

@@ -76,3 +76,14 @@ it('sépare le rendu, la pause logique et le pas manuel', () => {
   expect(clock.ticks).toBe(2);
   expect(clock.lostTicks).toBe(0);
 });
+
+it('ignore la pause de rendu volontaire dans les intervalles mesurés', async () => {
+  const { Metrics } = await import('../src/rendering/metrics');
+  const metrics = new Metrics();
+  for (let frame = 0; frame < 5; frame++) metrics.record(frame * 50, 2);
+  metrics.interrupt();
+  for (let frame = 0; frame < 5; frame++) metrics.record(10_000 + frame * 50, 2);
+  const report = metrics.report();
+  expect(report.fps).toBeCloseTo(20, 5);
+  expect(report.intervalP99).toBe(50);
+});

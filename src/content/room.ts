@@ -1,9 +1,19 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
+import { kitAssetFits, kitAssetIds } from './asset-kit';
 
-const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
-const coordinate = z.number().min(-100).max(100);
+// zod/mini keeps the startup bundle small; these helpers keep the schema readable.
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
+const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
+const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
+const flag = (value: boolean) => z._default(z.boolean(), value);
+const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
+
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+const coordinate = num(-100, 100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
-const dimension = z.number().positive().max(100);
+const dimension = pos(100);
 
 export const sequencePorts = ['a', 'b', 'c'] as const;
 
@@ -11,13 +21,13 @@ export const spectrum = z.enum(['red', 'green', 'blue', 'cyan', 'magenta', 'yell
 
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
-  z.strictObject({ type: z.literal('exit'), locked: z.boolean().default(false) }),
+  z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
   z.strictObject({ type: z.literal('door'), travel: position }),
-  z.strictObject({ type: z.literal('slider'), travel: position, radians: z.number().positive().max(100), blocksLight: z.boolean().default(false) }),
+  z.strictObject({ type: z.literal('slider'), travel: position, radians: pos(100), blocksLight: flag(false) }),
   z.strictObject({
-    type: z.literal('terminal'), prompt: z.string().min(1).max(240),
-    answers: z.array(z.string().trim().min(1).max(80)).min(1).max(12),
-    hint: z.string().min(1).max(240).optional(),
+    type: z.literal('terminal'), prompt: text(1, 240),
+    answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 12),
+    hint: z.optional(text(1, 240)),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   z.strictObject({ type: z.literal('angle-select') }),
@@ -25,15 +35,15 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
   z.strictObject({
     type: z.literal('photo-reader'), code: id,
-    cipher: z.strictObject({
+    cipher: z.optional(z.strictObject({
       glyph: z.enum(['4', '7']),
-      target: z.number().min(-7).max(7),
-      tolerance: z.number().positive().max(Math.PI / 2),
-    }).optional(),
-    moire: z.strictObject({
-      target: z.number().min(-7).max(7),
-      tolerance: z.number().positive().max(Math.PI / 2),
-    }).optional(),
+      target: num(-7, 7),
+      tolerance: pos(Math.PI / 2),
+    })),
+    moire: z.optional(z.strictObject({
+      target: num(-7, 7),
+      tolerance: pos(Math.PI / 2),
+    })),
   }),
   z.strictObject({ type: z.literal('item') }),
   z.strictObject({ type: z.literal('socket'), item: id }),
@@ -42,42 +52,60 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('or') }),
   z.strictObject({ type: z.literal('xor') }),
   z.strictObject({ type: z.literal('angle-sum') }),
-  z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
+  z.strictObject({ type: z.literal('angle-window'), target: num(-100, 100), tolerance: pos(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
-  z.strictObject({ type: z.literal('push-block'), weight: z.number().positive().max(100) }),
-  z.strictObject({ type: z.literal('weight-plate'), threshold: z.number().positive().max(1000) }),
+  z.strictObject({ type: z.literal('push-block'), weight: pos(100) }),
+  z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
   z.strictObject({
-    type: z.literal('facing-sensor'), range: z.number().positive().max(20),
-    halfAngle: z.number().positive().max(Math.PI / 2),
+    type: z.literal('facing-sensor'), range: pos(20),
+    halfAngle: pos(Math.PI / 2),
   }),
-  z.strictObject({ type: z.literal('signal-timer'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('latch'), initial: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('tick-delay'), initial: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
-  z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
-  z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), elevation: z.number().min(-Math.PI / 2).max(Math.PI / 2).optional(), range: dimension, controlled: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('receiver'), spectrum: spectrum.optional() }),
+  z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120) }),
+  z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
+  z.strictObject({ type: z.literal('tick-delay'), initial: flag(false) }),
+  z.strictObject({ type: z.literal('sequence'), steps: list(z.enum(sequencePorts), 2, 16) }),
+  z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
+  z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
+  z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
+  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum) }),
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
-    controlled: z.boolean().default(false),
+    controlled: flag(false),
   }),
-  z.strictObject({ type: z.literal('threshold'), radians: z.number().min(-100).max(100) }),
+  z.strictObject({ type: z.literal('threshold'), radians: num(-100, 100) }),
   z.strictObject({
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
-    stops: z.int().min(2).max(32),
+    stops: int(2, 32),
   }),
   z.strictObject({
     type: z.literal('lever'), axis: z.enum(['x', 'y', 'z']),
-    detents: z.array(z.number().min(-Math.PI).max(Math.PI)).min(2).max(12)
-      .refine(values => values.every((value, i) => i === 0 || value > values[i - 1]!), 'Crans strictement croissants requis.'),
+    detents: list(num(-Math.PI, Math.PI), 2, 12)
+      .check(z.refine(values => values.every((value, i) => i === 0 || value > values[i - 1]!), 'Crans strictement croissants requis.')),
   }),
   z.strictObject({
     type: z.literal('gear'), axis: z.enum(['x', 'y', 'z']),
-    ratio: z.number().min(-16).max(16).refine(value => value !== 0),
-    phase: z.number().min(-Math.PI).max(Math.PI).default(0),
+    ratio: num(-16, 16).check(z.refine(value => value !== 0)),
+    phase: z._default(num(-Math.PI, Math.PI), 0),
   }),
   z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
+  /**
+   * Vertical platform. `signal`: rises while its input is active; `cycle`: travels up and down
+   * forever; `auto`: rises when the robot stands on it, comes back down after it leaves.
+   */
+  z.strictObject({
+    type: z.literal('elevator'), mode: z.enum(['signal', 'cycle', 'auto']),
+    travel: pos(10), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
+  }),
+  /** Light source. Its colour is the entity colour; without input link it follows `on`. */
+  z.strictObject({
+    type: z.literal('light'), kind: z.enum(['point', 'spot']),
+    style: z._default(z.enum(['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip']), 'bulb'),
+    intensity: z._default(num(0, 20), 3), range: z._default(pos(20), 5),
+    angle: z._default(num(0.05, 1.5), 0.6), yaw: z._default(num(-7, 7), 0), pitch: z._default(num(-Math.PI / 2, Math.PI / 2), -Math.PI / 2),
+    on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
+  }),
+  /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
+  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true) }),
 ]);
 
 export type Mechanism = z.infer<typeof mechanisms>;
@@ -100,6 +128,9 @@ export const ports: Record<MechanismType, Ports> = {
   gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
+  elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
+  light: { inputs: { in: 'boolean' } },
+  'light-sensor': { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
   projector: { inputs: { in: 'boolean' } },
@@ -153,26 +184,68 @@ export function signalOrder(
   return ordered;
 }
 
-export const roomSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+export const ROOM_SCHEMA_VERSION = 3;
+
+/**
+ * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
+ * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
+ * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
+ */
+export function migrateRoom(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const document = input as Record<string, unknown>;
+  // v2 → v3 only adds optional fields (ramps, elevators, lights, battery, room lighting).
+  if (document.schemaVersion === 2) return { ...document, schemaVersion: 3 };
+  if (document.schemaVersion !== 1) return input;
+  const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
+    if (!entity || typeof entity !== 'object') return entity;
+    const { position, size, solid } = entity as { position?: unknown; size?: unknown; solid?: unknown };
+    if (!solid || !Array.isArray(position) || !Array.isArray(size)) return entity;
+    const [width, height, depth] = size as number[];
+    const ceiling = typeof height === 'number' && height <= 0.25 && Math.min(Number(width), Number(depth)) >= 1.5 &&
+      Number(position[1]) - height / 2 >= 1.8;
+    return ceiling ? { ...entity, castShadow: false } : entity;
+  }) : document.entities;
+  return { ...document, schemaVersion: 3, entities };
+}
+
+/** Current document schema (v3), without migration: used for exports and JSON Schema. */
+export const roomDocumentSchema = z.strictObject({
+  schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
-  title: z.string().min(1).max(80),
+  title: text(1, 80),
   spawn: position,
+  /** Closed-room lighting. Default: bright ambient plus the overhead sun used since v1. */
+  lighting: z.optional(z.strictObject({
+    ambient: z._default(num(0, 4), 2), ambientColor: z._default(color, '#e8f8ff'), sun: z._default(z.boolean(), true),
+  })),
+  /** Optional robot battery: attempts end when it is empty (limited exploration). */
+  battery: z.optional(z.strictObject({
+    capacity: num(1, 100000),
+    perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
+    lampPerSecond: z._default(num(0, 1000), 0.5), perAction: z._default(num(0, 1000), 2),
+    idlePerSecond: z._default(num(0, 1000), 0),
+  })),
   entities: z.array(z.strictObject({
     id,
-    label: z.string().min(1).max(80),
+    label: text(1, 80),
     position,
     size: z.tuple([dimension, dimension, dimension]),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color,
     solid: z.boolean(),
-    grippable: z.literal(true).optional(),
-    finish: z.literal('industrial-wall').optional(),
-    mechanism: mechanisms.optional(),
-  })).max(150),
+    /** `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement. */
+    shape: z.optional(z.enum(['box', 'ramp'])),
+    slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
+    grippable: z.optional(z.literal(true)),
+    finish: z.optional(z.literal('industrial-wall')),
+    model: z.optional(z.enum(kitAssetIds)),
+    castShadow: z.optional(z.boolean()),
+    mechanism: z.optional(mechanisms),
+  })).check(z.maxLength(150)),
   links: z.array(z.strictObject({
-    from: id, to: id, input: id.default('in'), factor: z.number().min(-16).max(16).optional(),
-  })).max(150),
-}).superRefine((room, context) => {
+    from: id, to: id, input: z._default(id, 'in'), factor: z.optional(num(-16, 16)),
+  })).check(z.maxLength(150)),
+}).check(z.superRefine((room, context) => {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
@@ -201,8 +274,33 @@ export const roomSchema = z.strictObject({
   if (!signalOrder(room.entities, [...room.links, ...opticalDependencies])) {
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
+  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.shadows).length > 1) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule lampe à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+  }
   const assigned = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope }, index) => {
+    if ((shape === 'ramp') !== (slope !== undefined)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    }
+    if (shape === 'ramp' && slope) {
+      const run = size[slope[1] === 'x' ? 0 : 2];
+      // The robot footprint reaches 0.2 m up the slope: steeper than 0.3 it would face a wall.
+      if (size[1] / run > 0.3 + 1e-9) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
+      }
+    }
+    if (shape === 'ramp' && (solid || mechanism)) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe est une surface de marche : ni solide ni mécanisme.' });
+    }
+    if (mechanism?.type === 'light' && mechanism.shadows && mechanism.kind !== 'spot') {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Seul un spot projette des ombres (une lumière ponctuelle en demanderait six).' });
+    }
+    if (mechanism?.type === 'elevator' && !solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });
+    }
+    if (model && !kitAssetFits(model, mechanism?.type)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });
+    }
     if (grippable && (solid || Math.max(...size) > 0.24 ||
         (mechanism && (mechanism.type !== 'mirror' || mechanism.axis !== 'y')))) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
@@ -229,7 +327,10 @@ export const roomSchema = z.strictObject({
     }
     assigned.add(mechanism.item);
   });
-});
+}));
 
-export type Room = z.infer<typeof roomSchema>;
+/** Accepts every supported version and returns the current one. */
+export const roomSchema = z.pipe(z.transform(migrateRoom), roomDocumentSchema);
+
+export type Room = z.infer<typeof roomDocumentSchema>;
 export type Entity = Room['entities'][number];

@@ -46,3 +46,27 @@ it('braque dans le même sens en avançant et en reculant', () => {
   expect(backward.player[0]).toBeLessThan(0);
   expect(backward.player[2]).toBeGreaterThan(0);
 });
+
+it('lit les commandes par position physique pour AZERTY, QWERTY et les claviers non latins', async () => {
+  const { controlKey } = await import('../src/apps/controls');
+  expect(controlKey({ code: 'KeyW', key: 'z' })).toBe('z');
+  expect(controlKey({ code: 'KeyW', key: 'w' })).toBe('z');
+  expect(controlKey({ code: 'KeyA', key: 'a' })).toBe('q');
+  expect(controlKey({ code: 'KeyQ', key: 'a' })).toBe('a');
+  expect(controlKey({ code: 'KeyQ', key: 'q' })).toBe('a');
+  expect(controlKey({ code: 'KeyW', key: 'ц' })).toBe('z');
+  expect(controlKey({ code: 'Digit1', key: '1' })).toBe('&');
+  expect(controlKey({ code: 'KeyE', key: 'E' })).toBe('e');
+  expect(controlKey({ code: 'ArrowUp', key: 'ArrowUp' })).toBe('arrowup');
+});
+
+it('ne signale aucun changement quand le robot est immobile', () => {
+  const world = new World(createClosedRoom('idle', 'Repos', { width: 4, depth: 4, height: 2.4 }));
+  world.drive(0, 1, 1 / 30);
+  for (let i = 0; i < 60; i++) world.drive(0, 0, 1 / 30);
+  const revision = world.revision;
+  for (let i = 0; i < 60; i++) world.drive(0, 0, 1 / 30);
+  expect(world.revision).toBe(revision);
+  world.drive(1, 0, 1 / 30);
+  expect(world.revision).toBeGreaterThan(revision);
+});

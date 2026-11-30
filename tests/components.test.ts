@@ -153,3 +153,14 @@ it('détecte le robot orienté à portée et exige une ligne de vue', async () =
   blocked.step(0, 0, 1 / 30);
   expect(blocked.active('target')).toBe(false);
 });
+
+it('les traits des mécanismes restent cohérents avec leurs ports', async () => {
+  const { mechanismTraits } = await import('../src/content/mechanism-traits');
+  const { ports } = await import('../src/content/room');
+  for (const [type, traits] of Object.entries(mechanismTraits)) {
+    const descriptor = ports[type as keyof typeof ports];
+    if (traits.initial) expect(descriptor.output, type).toBeDefined();
+    if (traits.showsState) expect(descriptor.output ?? descriptor.inputs?.in, type).toBe('boolean');
+  }
+  expect(Object.keys(mechanismTraits).sort()).toEqual(Object.keys(ports).sort());
+});
