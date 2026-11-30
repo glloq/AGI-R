@@ -4,6 +4,13 @@ import type { World } from './world';
 
 type Position = [number, number, number];
 
+const photoRange = 6;
+const photoThrowRatio = 1.5;
+
+export function projectedPhotoWidth(distance: number, aspect: number, availableWidth: number, availableHeight: number) {
+  return Math.min(distance / photoThrowRatio, availableWidth, availableHeight * aspect);
+}
+
 export interface PhotoAim {
   height: number;
   yaw: number;
@@ -26,7 +33,11 @@ export function robotSight(world: World, aim: PhotoAim) {
 }
 
 export function firstPhotoSurface(world: World, eye: Position, direction: Position) {
-  const end: Position = [eye[0] + direction[0] * 6, eye[1] + direction[1] * 6, eye[2] + direction[2] * 6];
+  const end: Position = [
+    eye[0] + direction[0] * photoRange,
+    eye[1] + direction[1] * photoRange,
+    eye[2] + direction[2] * photoRange,
+  ];
   let fraction = 1;
   let surface;
   for (const entity of world.room.entities) {
@@ -44,5 +55,5 @@ export function firstPhotoSurface(world: World, eye: Position, direction: Positi
     eye[1] + (end[1] - eye[1]) * fraction,
     eye[2] + (end[2] - eye[2]) * fraction,
   ];
-  return { ...surface, contact };
+  return { ...surface, contact, distance: fraction * photoRange };
 }

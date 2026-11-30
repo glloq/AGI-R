@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
-import { firstPhotoSurface, robotSight } from '../src/runtime/photo-sight';
+import { firstPhotoSurface, projectedPhotoWidth, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
 
 function fixture() {
@@ -65,4 +65,21 @@ it('recule dans le référentiel du robot sans changer son cap', () => {
   world.reverse(1, 1 / 30);
   expect(world.heading).toBeCloseTo(heading + 1.8 / 30);
   expect(world.player[2]).toBeGreaterThan(z);
+});
+
+it('agrandit la projection proportionnellement à la distance de la face visée', () => {
+  const world = new World(fixture());
+  const near = firstPhotoSurface(world, [0, 0.3, 0.8], [0, 0, -1])!;
+  const far = firstPhotoSurface(world, [0, 0.3, 1.4], [0, 0, -1])!;
+  expect(far.entity.id).toBe(near.entity.id);
+  expect(far.distance - near.distance).toBeCloseTo(0.6);
+  expect(projectedPhotoWidth(0.75, 16 / 9, 4, 2)).toBeCloseTo(0.5);
+  expect(projectedPhotoWidth(1.5, 16 / 9, 4, 2)).toBeCloseTo(1);
+});
+
+it('ajuste la projection à la largeur et à la hauteur disponibles sans déformer la photo', () => {
+  expect(projectedPhotoWidth(3, 16 / 9, 0.8, 2)).toBeCloseTo(0.8);
+  expect(projectedPhotoWidth(3, 16 / 9, 4, 0.45)).toBeCloseTo(0.8);
+  expect(projectedPhotoWidth(3, 9 / 16, 4, 0.8)).toBeCloseTo(0.45);
+  expect(projectedPhotoWidth(3, 16 / 9, 0, 2)).toBe(0);
 });

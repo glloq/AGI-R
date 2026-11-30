@@ -1,7 +1,7 @@
 import { paintCipher } from './visual-cipher';
 import { paintMoire } from './moire';
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
-import { firstPhotoSurface } from '../runtime/photo-sight';
+import { firstPhotoSurface, projectedPhotoWidth } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
 
 export class RobotPhoto {
@@ -70,7 +70,7 @@ export class PhotoProjection {
     if (!enabled || !this.photo.revision) return false;
     const surface = firstPhotoSurface(world, origin.toArray(), direction.toArray());
     if (!surface) return false;
-    const { contact: point, center, entity: { size } } = surface;
+    const { contact: point, center, distance, entity: { size } } = surface;
     const contact = new Vector3(...point);
     const directionValues = direction.toArray();
     let axis: 0 | 1 | 2 = 0;
@@ -89,7 +89,7 @@ export class PhotoProjection {
     const width = Math.max(0, size[horizontal] - 2 * Math.abs(point[horizontal] - center[horizontal]));
     const height = Math.max(0, size[vertical] - 2 * Math.abs(point[vertical] - center[vertical]));
     const aspect = this.photo.image.width / this.photo.image.height;
-    const imageWidth = Math.min(width, height * aspect, 1.6);
+    const imageWidth = projectedPhotoWidth(distance, aspect, width, height);
     if (imageWidth < 0.06) return false;
     const reader = surface.entity.mechanism;
     const pattern = reader?.type === 'photo-reader' ? reader.cipher ?? reader.moire : undefined;
