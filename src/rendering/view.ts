@@ -3,11 +3,13 @@ import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, ty
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
+import { ContactShadows, contactPatches } from './contact-shadows';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
@@ -77,6 +79,13 @@ export class View {
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
   private cutKey = '';
+  private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
+  private readonly contact = new ContactShadows();
+  private contactDirty = true;
+  private sunShadowAllowed = true;
+  private sunOn = true;
+  private environment: T.Texture | undefined;
+  private lighting: World['room']['lighting'];
   private cutIds = new Set<string>();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
   private hiddenIds: ReadonlySet<string> = new Set();
@@ -131,18 +140,14 @@ export class View {
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
-    const lighting = world.room.lighting;
-    this.scene.add(new T.HemisphereLight(lighting?.ambientColor ?? '#e8f8ff', '#445260', lighting?.ambient ?? 2));
+    this.scene.add(this.hemisphere, this.contact.group);
     const sun = this.sun;
-    const sunOn = lighting?.sun ?? true;
-    sun.visible = sunOn;
-    sun.castShadow = sunOn;
-    this.roomLights = new RoomLights(this.scene, world, sunOn);
-    sun.castShadow = this.roomLights.setBudget('normal');
+    this.roomLights = new RoomLights(this.scene, world, true);
+    this.sunShadowAllowed = this.roomLights.setBudget('normal');
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
-    this.fitShadow(world);
     this.scene.add(sun, sun.target);
+    this.setLighting(world.room.lighting, world);
 
     const statics = [];
     for (const entity of world.room.entities) {
@@ -291,6 +296,14 @@ export class View {
     this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
     this.lamp.intensity = lamp ? 6 : 0;
     if (this.roomLights.update(world)) this.shadowsDirty = true;
+    if (this.contactDirty) {
+      // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
+      const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
+      this.contact.setPatches(contactPatches(entities, entity => this.editable || isStatic(entity)));
+      this.contactDirty = false;
+      this.renderer.domElement.dataset.contactShadows = String(this.contact.count);
+    }
+    this.contact.follow(world.player, world.heading);
     if (world.room.battery) {
       const level = world.body.level;
       this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
@@ -451,7 +464,10 @@ export class View {
     }
     const center = new T.Vector3((min[0]! + max[0]!) / 2, (min[1]! + max[1]!) / 2, (min[2]! + max[2]!) / 2);
     const radius = Math.hypot(max[0]! - min[0]!, max[1]! - min[1]!, max[2]! - min[2]!) / 2 + 0.25;
-    const direction = new T.Vector3(-4, 8, 5).normalize();
+    const key = this.lighting?.key;
+    const azimuth = (key?.azimuth ?? -38.7) * Math.PI / 180;
+    const elevation = (key?.elevation ?? 51.3) * Math.PI / 180;
+    const direction = new T.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation));
     this.sun.target.position.copy(center);
     this.sun.position.copy(center).addScaledVector(direction, radius + 1);
     const camera = this.sun.shadow.camera;
@@ -466,8 +482,38 @@ export class View {
   /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
-    this.sun.castShadow = this.roomLights.setBudget(profile);
+    this.sunShadowAllowed = this.roomLights.setBudget(profile);
+    this.sun.castShadow = this.sunOn && this.sunShadowAllowed;
     this.renderer.domElement.dataset.lightsCulled = String(this.roomLights.culled);
+    this.shadowsDirty = true;
+    this.changes++;
+  }
+
+  /**
+   * Room light, applied in place (live in the Studio, no rebuild): ambient intensity and colours,
+   * key light (intensity, colour, direction, cached shadow map), contact shadows and the soft
+   * environment reflections. The environment is built once, the first time it is asked for.
+   */
+  setLighting(lighting: World['room']['lighting'], world: World) {
+    this.lighting = lighting;
+    this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
+    this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
+    this.hemisphere.intensity = lighting?.ambient ?? 2;
+    this.sunOn = lighting?.sun ?? true;
+    this.sun.visible = this.sunOn;
+    this.sun.castShadow = this.sunOn && this.sunShadowAllowed;
+    this.sun.intensity = lighting?.key?.intensity ?? 2.4;
+    this.sun.color.set(lighting?.key?.color ?? '#fff1db');
+    this.fitShadow(world);
+    this.contact.group.visible = lighting?.contact ?? true;
+    const reflections = lighting?.reflections ?? 0;
+    if (reflections > 0 && !this.environment) {
+      const generator = new T.PMREMGenerator(this.renderer);
+      this.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
+      generator.dispose();
+    }
+    this.scene.environment = reflections > 0 ? this.environment ?? null : null;
+    this.scene.environmentIntensity = reflections;
     this.shadowsDirty = true;
     this.changes++;
   }
@@ -545,6 +591,7 @@ export class View {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.removeEntity(entity.id);
     this.addEntity(entity);
+    this.contactDirty = true;
     this.invalidateShadows();
   }
 
@@ -553,6 +600,7 @@ export class View {
     const index = this.dynamic.findIndex(item => item.entity.id === id);
     if (index < 0) return;
     const [item] = this.dynamic.splice(index, 1);
+    this.contactDirty = true;
     item!.object.removeFromParent();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
@@ -756,6 +804,8 @@ export class View {
     this.selection.dispose();
     this.ghost.dispose();
     this.wires.geometry.dispose();
+    this.contact.dispose();
+    this.environment?.dispose();
     this.wires.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();

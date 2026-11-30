@@ -1,0 +1,171 @@
+import * as T from 'three';
+import type { Entity } from '../content/room';
+import { collisionBodies } from '../runtime/collision-bodies';
+
+/** One soft shadow patch on a horizontal surface: centre, size and darkness (0..1). */
+export interface ContactPatch {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly width: number;
+  readonly depth: number;
+  readonly opacity: number;
+}
+
+const LIFT = 0.004;
+/** Larger slabs (floors, ceilings, platforms) never get a patch of their own. */
+const MAX_AREA = 6;
+
+/**
+ * Contact shadows: a soft dark patch under each solid object, on the surface it rests on (floor,
+ * table top, shelf). Taller objects darken more, a table darkens lightly under its top and more
+ * under its legs, and the base of the walls gets a band of ambient occlusion. Objects that hang in
+ * the air (wall decor) get nothing. Pure geometry from the room data: tested without WebGL.
+ */
+export function contactPatches(entities: readonly Entity[], include: (entity: Entity) => boolean = () => true): ContactPatch[] {
+  const bodies = collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'));
+  /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
+  const support = (x: number, z: number, y: number, ignore: string) => {
+    let best = -Infinity;
+    for (const body of bodies) {
+      if (body.id === ignore) continue;
+      const [bx, by, bz] = body.position;
+      const [w, h, d] = body.size;
+      if (Math.abs(x - bx) > w / 2 || Math.abs(z - bz) > d / 2) continue;
+      const top = by + h / 2;
+      if (top <= y + 0.01 && top > best) best = top;
+    }
+    return best;
+  };
+  const patches: ContactPatch[] = [];
+  for (const entity of entities) {
+    if (!entity.solid || entity.mechanism?.type === 'decal' || entity.shape === 'ramp' || !include(entity)) continue;
+    const [w, h, d] = entity.size;
+    if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
+    const [x, y, z] = entity.position;
+    const bottom = y - h / 2;
+    const under = support(x, z, bottom, entity.id);
+    // Hanging or floating: no contact, no patch.
+    if (!Number.isFinite(under) || bottom - under > 0.03) continue;
+    const darkness = Math.min(0.55, 0.22 + 0.3 * Math.min(1, h / 1.2));
+    // The penumbra spreads with the height of the object (ambient occlusion around its base).
+    const margin = 0.06 + 0.16 * Math.min(1.2, h);
+    if (entity.colliders) {
+      // Furniture on legs: light shade under the top, darker spots under each leg.
+      patches.push({ x, y: under + LIFT, z, width: w + 0.2, depth: d + 0.2, opacity: 0.2 });
+      for (const body of collisionBodies([entity])) {
+        if (body.position[1] - body.size[1] / 2 - bottom > 0.02) continue;
+        patches.push({ x: body.position[0], y: under + LIFT, z: body.position[2], width: body.size[0] + 0.14, depth: body.size[2] + 0.14, opacity: 0.45 });
+      }
+      continue;
+    }
+    patches.push({ x, y: under + LIFT, z, width: w + 2 * margin, depth: d + 2 * margin, opacity: darkness });
+  }
+  return patches;
+}
+
+let picture: T.Texture | undefined;
+let users = 0;
+
+/** Soft rounded square, opaque in the middle and fading to the edges (64², shared). */
+function patchTexture() {
+  if (picture) return picture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const gradient = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+    gradient.addColorStop(0, 'rgba(0,0,0,1)');
+    gradient.addColorStop(0.55, 'rgba(0,0,0,0.75)');
+    gradient.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gradient;
+    g.fillRect(0, 0, 64, 64);
+    // Square it a little: corners of a box shade too.
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.filter = 'blur(6px)';
+    g.fillRect(14, 14, 36, 36);
+  }
+  picture = new T.CanvasTexture(canvas);
+  return picture;
+}
+
+/**
+ * All patches of a room in one mesh and one draw call, plus the robot's own patch that follows
+ * it. Never casts or receives shadows, writes no depth, never hides a clue (it only darkens).
+ */
+export class ContactShadows {
+  readonly group = new T.Group();
+  private readonly material: T.MeshBasicMaterial;
+  private statics: T.Mesh | undefined;
+  private readonly robot: T.Mesh;
+
+  constructor() {
+    users++;
+    this.material = new T.MeshBasicMaterial({
+      map: patchTexture(), color: 0x000000, transparent: true, depthWrite: false, vertexColors: true,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    this.robot = new T.Mesh(new T.PlaneGeometry(0.64, 0.68).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({
+      map: patchTexture(), color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    this.robot.renderOrder = 1;
+    this.group.add(this.robot);
+    this.group.name = 'contact-shadows';
+  }
+
+  /** Rebuilds the merged patches (room load, or an edit in the Studio). */
+  setPatches(patches: readonly ContactPatch[]) {
+    if (this.statics) {
+      this.statics.geometry.dispose();
+      this.statics.removeFromParent();
+      this.statics = undefined;
+    }
+    if (!patches.length) return;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+    patches.forEach(({ x, y, z, width, depth, opacity }, index) => {
+      const hw = width / 2;
+      const hd = depth / 2;
+      positions.push(x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y, z + hd, x - hw, y, z + hd);
+      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      for (let k = 0; k < 4; k++) colors.push(1, 1, 1, opacity);
+      const base = index * 4;
+      indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
+    });
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+    geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 4));
+    geometry.setIndex(indices);
+    this.statics = new T.Mesh(geometry, this.material);
+    this.statics.renderOrder = 1;
+    this.statics.frustumCulled = false;
+    this.group.add(this.statics);
+  }
+
+  /** The robot's patch: under the chassis, turned with it. */
+  follow(position: readonly number[], heading: number) {
+    this.robot.position.set(position[0]!, position[1]! + LIFT, position[2]!);
+    this.robot.rotation.y = heading;
+  }
+
+  get count() {
+    return (this.statics?.geometry.index?.count ?? 0) / 6;
+  }
+
+  dispose() {
+    this.statics?.geometry.dispose();
+    this.robot.geometry.dispose();
+    (this.robot.material as T.Material).dispose();
+    this.material.dispose();
+    this.group.removeFromParent();
+    if (--users === 0) {
+      picture?.dispose();
+      picture = undefined;
+    }
+  }
+}

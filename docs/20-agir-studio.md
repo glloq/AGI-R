@@ -28,7 +28,7 @@ Adresses : `./`, `?page=studio` et `?page=sandbox` ouvrent AGI-R Studio. `?page=
 
 ## Modèles de salle
 
-Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bureau, Salle de pause, Salon, Réserve (`content/room-templates.ts`). Le modèle se choisit par sa vignette 3D (rendue avec le kit du jeu à l’ouverture du formulaire, sans plafond ni murs proches) ; la liste déroulante reste disponible au clavier. Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.
+Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bureau, Salle de pause, Salon, Réserve (`content/room-templates.ts`). Les modèles fermés ont une lumière principale zénithale douce (ombres portées mises en cache) et des ombres de contact ; le laboratoire optique reste sombre. Le modèle se choisit par sa vignette 3D (rendue avec le kit du jeu à l’ouverture du formulaire, sans plafond ni murs proches) ; la liste déroulante reste disponible au clavier. Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.
 
 ## Catalogue et placement
 
@@ -53,7 +53,7 @@ Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotatio
 
 | Type sélectionné | Section |
 |---|---|
-| Rien | Salle : dimensions (salles construites par le Studio), lumière ambiante (intensité, couleur), soleil, batterie |
+| Rien | Salle : dimensions (salles construites par le Studio), ambiance (intensité, couleurs du ciel et du sol), lumière principale (intensité, couleur, direction, ombres), ombres de contact, reflets, batterie — en aperçu direct |
 | Affiche, tableau, photo, plan, document, marquage | Affichage : œuvres et cadres en vignettes, document avec aperçu, indice nécessaire |
 | Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat) |
 | Console AGI-R | Visages chargés en vignettes, visage de repos, accueil, disquettes acceptées |
@@ -92,7 +92,7 @@ En mode Édition, chaque liaison est dessinée comme un fil, orange à la source
 
 L’inspecteur double chaque liste visuelle d’une grille de vignettes (`apps/image-picker.ts`) : matériaux de face, symboles de marquage, œuvres et cadres. Un clic choisit l’option et l’applique aussitôt (une étape d’annulation) ; la liste reste la référence pour le clavier et les tests. Les modèles de salle, les visages de la console, les œuvres, les cadres et les températures de lampe de la fenêtre de réglages utilisent le même principe.
 
-Matériaux par face (schéma v4, champs facultatifs) : `rotation` 0/90/180/270° (rotation des UV), `roughness` 0–1 (vide : valeur du matériau), `emission` 0–2 (la texture devient lumineuse : écrans, panneaux rétroéclairés). Les faces de même réglage partagent un matériau et restent fusionnées ; la texture est partagée par tous les réglages d’un même matériau. Matériaux procéduraux : 16, dont moquette, papier peint rayé, plâtre lisse, damier, dalles de faux plafond et marbre.
+Matériaux par face (schéma v4, champs facultatifs) : `rotation` 0/90/180/270° (rotation des UV), `roughness` 0–1 (vide : valeur du matériau), `emission` 0–2 (la texture devient lumineuse : écrans, panneaux rétroéclairés), `metalness` 0–1 (métal : reflète l’environnement quand la salle active les reflets). Les faces de même réglage partagent un matériau et restent fusionnées ; la texture est partagée par tous les réglages d’un même matériau. Matériaux procéduraux : 16, dont moquette, papier peint rayé, plâtre lisse, damier, dalles de faux plafond et marbre.
 
 ## Manipulation
 

@@ -470,6 +470,8 @@ export function startSession(
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
+      /** Live room lighting (ambient, key light, contact shadows, reflections). */
+      lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);

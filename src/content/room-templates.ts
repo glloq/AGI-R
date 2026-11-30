@@ -191,7 +191,9 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
   }
   return roomSchema.parse({
     ...room, spawn,
-    lighting: template === 'optics-lab' ? { ambient: 0.5, sun: false } : { ambient: 0.9, sun: false },
+    // Closed rooms: a soft overhead key light casts the room's cached shadows (optics stays dark).
+    lighting: template === 'optics-lab' ? { ambient: 0.5, sun: false }
+      : { ambient: 0.85, sun: true, key: { intensity: 1.5, color: '#fff4e0', azimuth: -30, elevation: 72 } },
     entities: [...room.entities, ...entities],
     links: template === 'optics-lab' ? [{ from: 'receiver', to: 'indicator', input: 'in' }] : [],
   });

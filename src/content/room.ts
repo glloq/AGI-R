@@ -269,6 +269,21 @@ export const roomDocumentSchema = z.strictObject({
   /** Closed-room lighting. Default: bright ambient plus the overhead sun used since v1. */
   lighting: z.optional(z.strictObject({
     ambient: z._default(num(0, 4), 2), ambientColor: z._default(color, '#e8f8ff'), sun: z._default(z.boolean(), true),
+    /** Colour bounced from the floor in the ambient light (hemisphere ground). */
+    ground: z.optional(color),
+    /**
+     * Key light (« sun » in open rooms, main overhead light in closed ones): the only light whose
+     * shadow map covers the whole room, rendered once and cached until something moves.
+     */
+    key: z.optional(z.strictObject({
+      intensity: z._default(num(0, 8), 2.4), color: z._default(color, '#fff1db'),
+      /** Direction the light comes from, in degrees: azimuth around Y, elevation above the floor. */
+      azimuth: z._default(num(-360, 360), -38.7), elevation: z._default(num(10, 90), 51.3),
+    })),
+    /** Soft patches under objects and the robot (one draw call); on by default. */
+    contact: z.optional(z.boolean()),
+    /** Strength of the soft environment reflections on glossy and metal faces (0 = none). */
+    reflections: z.optional(num(0, 1)),
   })),
   /** Optional robot battery: attempts end when it is empty (limited exploration). */
   battery: z.optional(z.strictObject({
@@ -297,11 +312,11 @@ export const roomDocumentSchema = z.strictObject({
       material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
       /** Pattern rotation (degrees), surface roughness (0 glossy..1 matte), light emission (0..2). */
       rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
-      roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+      roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
         rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
-        roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
+        roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
       }))),
     })),
     /**

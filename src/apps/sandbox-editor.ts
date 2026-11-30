@@ -215,7 +215,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Lighting, battery and lights are built once per view: those changes need a new edit view. */
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
-    return JSON.stringify(before.lighting) !== JSON.stringify(after.lighting) || JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
+    return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
       JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
       lightIds(before) !== lightIds(after);
   }
@@ -228,6 +228,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     const edit = host.session().edit;
+    // Room light is applied live: sliders preview without rebuilding the view.
+    if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
     const before = new Map(previous.entities.map(item => [item.id, JSON.stringify(item)]));
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
@@ -593,6 +595,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
     select(id: string | undefined) { select(id); },
     report(text: string) { message.textContent = text; },
+    /** Shows a room light without recording it (live slider preview). */
+    previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
     get selection() { return entity(); },
     /** Called after every selection or document change (contextual panels). */
     onChange(listener: () => void) {

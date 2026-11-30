@@ -66,6 +66,22 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Passe graphique du kit, README et liste d’assets (2026-11-30)
+
+- Couleur naturelle par asset à l’ajout depuis le catalogue (bois, tissus, métal peint… au lieu d’un gris unique) ; les vignettes du catalogue en profitent.
+- Distributeur refait (présentoir ouvert, produits visibles, écran et bandeau lumineux), écran de moniteur allumé (émissif, sans texture), plante plus touffue, corbeille avec papiers. Budgets et boîtes vérifiés par les tests du kit.
+- README : AGI-R Studio en lien unique, puis les 31 salles prêtes classées par thème ; outils de développement relégués en fin de section.
+- [Assets à prévoir](21-assets-a-prevoir.md) : liste par famille (robot, architecture, mécanismes, optique, informatique, documents, mobilier par pièce, traces, données) avec état, contrat moteur, priorité et ordre conseillé.
+
+## Lumière et ombres économes, reflets (2026-11-30)
+
+- Ombres de contact : une tache douce sous chaque objet posé (sol, plateau de table, étagère), plus large et plus sombre pour un objet haut, pénombre au pied des murs, taches sous les pieds des tables, rien sous un objet suspendu ; toutes les taches d’une salle en un seul maillage et un seul appel de rendu, plus celle du robot qui le suit. En jeu, seuls les objets immobiles en ont (calcul une fois) ; dans le Studio, elles suivent les modifications. Aucune ne masque un indice (elles assombrissent seulement).
+- Lumière principale réglable (intensité, couleur, azimut, hauteur) : la seule ombre portée couvrant toute la salle, carte calculée une fois et mise à jour quand un objet bouge (existant). Ambiance : intensité, couleur du ciel et couleur renvoyée par le sol.
+- Reflets : environnement doux généré une fois (PMREM d’une pièce neutre) si la salle demande des reflets ; métal par face (en plus de la rugosité et de l’émission). Scène « Matériaux et marquages » : bloc de métal poli, carrelage brillant, reflets à 0,6.
+- Réglages de la salle dans le panneau droit, avec aperçu en direct sans reconstruire la vue (une étape d’annulation au relâchement).
+- Mesure : la scène de démo passe de 54 à 56 appels de rendu en vue d’ensemble (ombres de contact + robot). Coût GPU non mesuré sur matériel ancien.
+- Tests : `tests/contact-shadows.test.ts` (taches, plateau, suspendu, filtre jeu, schéma). E2E complet 77/77 avec l’aller-retour Blender ; après les retouches du kit et l’éclairage des modèles de salle, specs Studio et Sandbox 40/40.
+
 ## Panneau droit contextuel (2026-11-30)
 
 - La fenêtre modale de réglages devient le panneau droit : sections selon le type (affichage, éclairage, console, disquette, terminal, interaction, capteur, optique, logique), éditeur typé générique pour les champs simples, JSON validé ; sans sélection, la salle (ambiance, soleil, batterie, dimensions). Inspecteur réorganisé (réglages contextuels en haut, aide repliée). E2E dédié ; specs Studio 11/11, Sandbox et Plan 2D 43/43.

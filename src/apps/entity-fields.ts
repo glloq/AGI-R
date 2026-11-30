@@ -39,6 +39,7 @@ export const entityFieldsMarkup = `
       </select></label>
       <label>Rugosité <input data-surface-roughness type="number" min="0" max="1" step="0.05" placeholder="auto"></label>
       <label>Émission <input data-surface-emission type="number" min="0" max="2" step="0.1" placeholder="0"></label>
+      <label>Métal <input data-surface-metalness type="number" min="0" max="1" step="0.05" placeholder="auto" title="0 : peinture, bois ; 1 : métal (reflète l’environnement)"></label>
     </div>
   </fieldset>
   <fieldset class="entity-decal" data-decal-fields hidden>
@@ -76,6 +77,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const rotation = q<HTMLSelectElement>('[data-surface-rotation]');
   const roughness = q<HTMLInputElement>('[data-surface-roughness]');
   const emission = q<HTMLInputElement>('[data-surface-emission]');
+  const metalness = q<HTMLInputElement>('[data-surface-metalness]');
   const decalFields = q<HTMLFieldSetElement>('[data-decal-fields]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
@@ -141,6 +143,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       rotation.value = String(surface?.rotation ?? 0);
       roughness.value = surface?.roughness !== undefined ? String(surface.roughness) : '';
       emission.value = surface?.emission ? String(surface.emission) : '';
+      metalness.value = surface?.metalness !== undefined ? String(surface.metalness) : '';
     } else {
       const override = surface?.faces?.[target];
       fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Aucun (choisir d’abord « Toutes les faces »)');
@@ -150,6 +153,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       rotation.value = String(override?.rotation ?? 0);
       roughness.value = override?.roughness !== undefined ? String(override.roughness) : '';
       emission.value = override?.emission ? String(override.emission) : '';
+      metalness.value = override?.metalness !== undefined ? String(override.metalness) : '';
     }
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
@@ -222,6 +226,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         rotation: turn ? turn : undefined,
         roughness: roughness.value === '' ? undefined : Math.min(1, Math.max(0, roughness.valueAsNumber)),
         emission: emission.value === '' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
+        metalness: metalness.value === '' ? undefined : Math.min(1, Math.max(0, metalness.valueAsNumber)),
       };
       if (!surfaceFields.hidden) {
         if (!faceName) {

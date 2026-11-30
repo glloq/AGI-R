@@ -268,15 +268,38 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       };
       section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
     }
-    const ambient = el('input', { type: 'range', min: '0', max: '3', step: '0.05', value: String(room.lighting?.ambient ?? 2) });
-    const ambientColor = el('input', { type: 'color', value: room.lighting?.ambientColor ?? '#ffffff' });
-    const sun = el('input', { type: 'checkbox', checked: room.lighting?.sun ?? true });
-    const lighting = () => {
-      const latest = editor.document!;
-      editor.commit({ ...latest, lighting: { ...latest.lighting, ambient: ambient.valueAsNumber, ambientColor: ambientColor.value, sun: sun.checked } });
-    };
-    for (const control of [ambient, ambientColor, sun]) control.onchange = lighting;
-    section.append(el('h4', {}, 'Ambiance'), field('Lumière ambiante', ambient), field('Couleur ambiante', ambientColor), el('label', { className: 'inline' }, sun, ' Soleil (salle ouverte)'));
+    // Light: every slider previews live (no rebuild) and records one undo step when released.
+    const light = room.lighting;
+    const range = (min: number, max: number, step: number, value: number) =>
+      el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
+    const ambient = range(0, 4, 0.05, light?.ambient ?? 2);
+    const ambientColor = el('input', { type: 'color', value: light?.ambientColor ?? '#e8f8ff' });
+    const ground = el('input', { type: 'color', value: light?.ground ?? '#445260' });
+    const sun = el('input', { type: 'checkbox', checked: light?.sun ?? true });
+    const keyIntensity = range(0, 8, 0.1, light?.key?.intensity ?? 2.4);
+    const keyColor = el('input', { type: 'color', value: light?.key?.color ?? '#fff1db' });
+    const azimuth = range(-180, 180, 5, light?.key?.azimuth ?? -38.7);
+    const elevation = range(10, 90, 1, light?.key?.elevation ?? 51.3);
+    const contact = el('input', { type: 'checkbox', checked: light?.contact ?? true });
+    const reflections = range(0, 1, 0.05, light?.reflections ?? 0);
+    const read = () => ({
+      ambient: ambient.valueAsNumber, ambientColor: ambientColor.value, ground: ground.value, sun: sun.checked,
+      key: { intensity: keyIntensity.valueAsNumber, color: keyColor.value, azimuth: azimuth.valueAsNumber, elevation: elevation.valueAsNumber },
+      contact: contact.checked, reflections: reflections.valueAsNumber || undefined,
+    });
+    for (const control of [ambient, ambientColor, ground, sun, keyIntensity, keyColor, azimuth, elevation, contact, reflections]) {
+      control.oninput = () => editor.previewLighting(read());
+      control.onchange = () => editor.commit({ ...editor.document!, lighting: read() });
+    }
+    section.append(
+      el('h4', {}, 'Ambiance'), field('Lumière ambiante', ambient), field('Couleur du ciel', ambientColor), field('Couleur renvoyée par le sol', ground),
+      el('h4', {}, 'Lumière principale'),
+      el('label', { className: 'inline' }, sun, ' Allumée, avec ombres portées (calculées une fois, mises à jour quand un objet bouge)'),
+      field('Intensité', keyIntensity), field('Couleur', keyColor), field('Direction (azimut)', azimuth), field('Hauteur dans le ciel', elevation),
+      el('h4', {}, 'Ombres et reflets'),
+      el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
+      field('Reflets de l’environnement (faces brillantes, métal)', reflections),
+    );
     const battery = el('input', { type: 'checkbox', checked: Boolean(room.battery) });
     const capacity = el('input', { type: 'number', min: '1', max: '1000', step: '1', value: String(room.battery?.capacity ?? 30) });
     const batteryChange = () => {

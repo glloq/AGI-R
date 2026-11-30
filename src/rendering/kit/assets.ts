@@ -607,13 +607,16 @@ const deskLamp: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.prism([0, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.72 * h, 0.22 * r, 6, rgb('#fff2b0'));
 };
 
-const monitor: Builder = ({ body }, { size: [w, h, d], color }) => {
+const monitor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
   body.box([0, y0 + 0.03 * h, 0], [0.5 * w, 0.06 * h, 0.8 * d], darkSteel);
   body.box([0, y0 + 0.2 * h, -0.1 * d], [0.1 * w, 0.3 * h, 0.2 * d], darkSteel);
-  body.box([0, y0 + 0.66 * h, -0.05 * d], [w, 0.68 * h, 0.4 * d], black);
-  body.box([0, y0 + 0.66 * h, 0.2 * d], [0.9 * w, 0.58 * h, 0.1 * d], c.light);
+  body.box([0, y0 + 0.66 * h, -0.05 * d], [w, 0.68 * h, 0.4 * d], c.dark);
+  // A lit screen (emissive, no texture): a window and a few lines of text.
+  light.box([0, y0 + 0.66 * h, 0.17 * d], [0.9 * w, 0.58 * h, 0.04 * d], rgb('#17324a'));
+  light.box([-0.2 * w, y0 + 0.8 * h, 0.2 * d], [0.4 * w, 0.06 * h, 0.02 * d], rgb('#4fa3d1'));
+  for (let i = 0; i < 3; i++) light.box([-0.1 * w + (i % 2) * 0.05 * w, y0 + (0.68 - i * 0.09) * h, 0.2 * d], [0.6 * w - i * 0.1 * w, 0.03 * h, 0.02 * d], rgb('#8fd3f0'));
 };
 
 const keypad: Builder = ({ body }, { size, color }) => {
@@ -1027,14 +1030,23 @@ const microwave: Builder = ({ body, light }, { size: [w, h, d] }) => {
 const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  body.box([0, 0, 0], [w, h, d], c.dark);
-  body.box([-0.12 * w, y0 + 0.6 * h, 0.48 * d], [0.66 * w, 0.66 * h, 0.04 * d], glass);
+  // Cabinet with a recessed, dark display: the products show (no opaque glass in front).
+  body.box([0, 0, -0.06 * d], [w, h, 0.88 * d], c.dark);
+  body.box([-0.12 * w, y0 + 0.6 * h, 0.39 * d], [0.66 * w, 0.66 * h, 0.02 * d], black);
+  for (const x of [-0.46, 0.22]) body.box([x * w, y0 + 0.6 * h, 0.44 * d], [0.04 * w, 0.68 * h, 0.12 * d], c.base);
+  for (const y of [0.26, 0.94]) body.box([-0.12 * w, y0 + y * h, 0.44 * d], [0.72 * w, 0.03 * h, 0.12 * d], c.base);
   const colors = ['#d1495b', '#2a9d8f', '#e9c46a', '#3d5a80'];
-  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
-    body.box([(-0.32 + col * 0.2) * w, y0 + (0.35 + row * 0.15) * h, 0.38 * d], [0.14 * w, 0.08 * h, 0.12 * d], rgb(colors[(row + col) % 4]!));
+  for (let row = 0; row < 4; row++) {
+    body.box([-0.12 * w, y0 + (0.3 + row * 0.16) * h, 0.43 * d], [0.64 * w, 0.012 * h, 0.08 * d], steel);
+    for (let col = 0; col < 3; col++) {
+      body.box([(-0.32 + col * 0.2) * w, y0 + (0.35 + row * 0.16) * h, 0.43 * d], [0.13 * w, 0.08 * h, 0.06 * d], rgb(colors[(row + col) % 4]!));
+    }
   }
-  body.box([-0.12 * w, y0 + 0.13 * h, 0.48 * d], [0.6 * w, 0.1 * h, 0.04 * d], black);
-  light.box([0.34 * w, y0 + 0.72 * h, 0.49 * d], [0.2 * w, 0.1 * h, 0.02 * d], rgb('#7fe8ff'));
+  // Coin panel, delivery slot, lit selection screen.
+  body.box([0.34 * w, y0 + 0.55 * h, 0.44 * d], [0.22 * w, 0.5 * h, 0.12 * d], c.base);
+  body.box([-0.12 * w, y0 + 0.13 * h, 0.44 * d], [0.6 * w, 0.1 * h, 0.12 * d], black);
+  light.box([0.34 * w, y0 + 0.72 * h, 0.49 * d], [0.16 * w, 0.08 * h, 0.02 * d], rgb('#7fe8ff'));
+  light.box([-0.12 * w, y0 + 0.92 * h, 0.49 * d], [0.6 * w, 0.03 * h, 0.02 * d], rgb('#fff1c1'));
 };
 
 const armchair: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -1120,10 +1132,19 @@ const plant: Builder = ({ body }, { size: [w, h, d] }) => {
   const r = 0.5 * Math.min(w, d);
   body.prism([0, 0, 0], 1, y0, y0 + 0.32 * h, 0.7 * r, 8, rgb('#b0603c'), 0.85 * r);
   body.prism([0, 0, 0], 1, y0 + 0.3 * h, y0 + 0.34 * h, 0.8 * r, 8, rgb('#4a3423'));
+  body.prism([0, 0, 0], 1, y0 + 0.33 * h, y0 + 0.55 * h, 0.05 * r, 5, rgb('#5a4430'));
+  // Foliage: a few tilted leaf clusters around a crown (still a dozen boxes at most).
   const leaf = rgb('#3f8f4a');
   const leafDark = rgb('#2f6b38');
-  body.frustum([0, y0 + 0.62 * h, 0], [1.6 * r, 0.5 * h, 1.6 * r], [0.5 * r, 0.5 * r], leaf);
-  body.frustum([0.15 * r, y0 + 0.86 * h, -0.1 * r], [1.0 * r, 0.28 * h, 1.0 * r], [0.2 * r, 0.2 * r], leafDark);
+  const leafLight = rgb('#5aa863');
+  body.frustum([0, y0 + 0.62 * h, 0], [1.1 * r, 0.3 * h, 1.1 * r], [0.7 * r, 0.7 * r], leafDark);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2 * Math.PI / 5 + 0.3;
+    const out = 0.45 * r;
+    const axes: [Vec3, Vec3, Vec3] = [[Math.cos(a), 0, -Math.sin(a)], [0.35 * Math.sin(a), 0.94, 0.35 * Math.cos(a)], [Math.sin(a), -0.3, Math.cos(a)]];
+    body.orientedBox([Math.sin(a) * out, y0 + (0.72 + 0.06 * (i % 2)) * h, Math.cos(a) * out], axes, [0.3 * r, Math.min(0.16 * h, 0.5 * r), 0.07 * r], i % 2 ? leaf : leafLight);
+  }
+  body.frustum([0, y0 + 0.9 * h, 0], [0.9 * r, 0.2 * h, 0.9 * r], [0.25 * r, 0.25 * r], leaf);
 };
 
 const sofa: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -1177,8 +1198,11 @@ const clock: Builder = ({ body }, { size }) => {
 const trashBin: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const r = 0.5 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, -h / 2, h / 2 - 0.06 * h, 0.82 * r, 8, c.base, r);
+  body.prism([0, 0, 0], 1, -h / 2, h / 2 - 0.06 * h, 0.8 * r, 8, c.base, 0.95 * r);
   body.prism([0, 0, 0], 1, h / 2 - 0.06 * h, h / 2, r, 8, c.dark);
+  // Crumpled paper just below the rim.
+  body.box([0.15 * r, h / 2 - 0.1 * h, 0.1 * r], [0.5 * r, 0.12 * h, 0.45 * r], white);
+  body.box([-0.25 * r, h / 2 - 0.12 * h, -0.2 * r], [0.4 * r, 0.1 * h, 0.4 * r], rgb('#f4e285'));
 };
 
 const microscope: Builder = ({ body, light }, { size: [w, h, d] }) => {

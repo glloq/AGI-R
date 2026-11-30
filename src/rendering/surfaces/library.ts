@@ -26,13 +26,13 @@ export class SurfaceLibrary {
   material(key: string) {
     let material = this.materials.get(key);
     if (material) return material;
-    const { material: id, roughness: rough, emission } = parseMaterialKey(key);
+    const { material: id, roughness: rough, emission, metalness: metal } = parseMaterialKey(key);
     const procedural = Object.hasOwn(surfaceMaterials, id) ? id as ProceduralMaterialId : undefined;
     const texture = this.texture(id);
     material = new MeshStandardMaterial({
       map: texture, vertexColors: true,
       roughness: rough ?? (procedural ? roughness[procedural] ?? 0.85 : 0.8),
-      metalness: procedural ? metalness[procedural] ?? 0.05 : 0.05,
+      metalness: metal ?? (procedural ? metalness[procedural] ?? 0.05 : 0.05),
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     material.name = `surface:${key}`;

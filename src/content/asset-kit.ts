@@ -19,6 +19,21 @@ export interface KitAssetInfo {
   readonly decor?: true;
 }
 
+/**
+ * Natural colour of each kit asset when it is added from the catalogue (the body shades derive
+ * from it); the author can change it in the inspector. Unlisted assets use a neutral steel.
+ */
+export const kitColors: Readonly<Record<string, string>> = {
+  'cargo-crate': '#9c7a4f', barrel: '#2a6f97', toolbox: '#c0392b', table: '#b08d63', chair: '#2f4858', locker: '#6f8796',
+  'server-rack': '#2c343a', workbench: '#8a6440', 'cable-reel': '#8a6440', 'desk-lamp': '#2f4858', monitor: '#2c3a42',
+  keypad: '#3a4a52', generator: '#5e6f3a', tank: '#7d8a8f', valve: '#c0392b', sign: '#e2b13c', pallet: '#a07a4a',
+  'filing-cabinet': '#7d8a92', sofa: '#3d5a80', bookcase: '#6e5033', 'trash-bin': '#3d4a52', 'computer-tower': '#d9dde0',
+  'drill-press': '#5e6f3a', conveyor: '#3d4a52', 'optical-table': '#2c343a', desk: '#c8b08a', 'office-chair': '#2f4858',
+  'vending-machine': '#8c2f39', armchair: '#9c4a3a', 'coffee-table': '#6e5033', rug: '#8c2f39', 'storage-rack': '#3d4a52',
+  'kitchen-counter': '#9fb0b8', shelf: '#6c7a83', 'coat-rack': '#8a6440', plant: '#3f8f4a', fan: '#5b666d',
+  'platform-block': '#7d8f99', 'platform-plate': '#7d8f99', girder: '#c98b12', 'cable-tray': '#5b666d', pillar: '#8b9399',
+};
+
 const logic: MechanismType[] = [
   'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'angle-sum',
   'angle-select', 'boolean-select', 'angle-window', 'threshold',

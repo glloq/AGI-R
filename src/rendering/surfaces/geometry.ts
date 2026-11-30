@@ -30,13 +30,16 @@ const layout: Record<Face, { normal: Vec3; u: 0 | 1 | 2; v: 0 | 1 | 2 }> = {
  * Material variant key: the surface id plus roughness and emission when set. Faces sharing a key
  * share one material (and batch together); every variant shares the texture of its id.
  */
-export function materialKey({ material, roughness, emission }: { material: string; roughness?: number; emission?: number }) {
-  return roughness === undefined && !emission ? material : `${material}|${roughness ?? ''}|${emission ?? ''}`;
+export function materialKey({ material, roughness, emission, metalness }: { material: string; roughness?: number; emission?: number; metalness?: number }) {
+  if (roughness === undefined && !emission && metalness === undefined) return material;
+  const key = `${material}|${roughness ?? ''}|${emission ?? ''}`;
+  return metalness === undefined ? key : `${key}|${metalness}`;
 }
 
 export function parseMaterialKey(key: string) {
-  const [material, roughness, emission] = key.split('|');
-  return { material: material!, roughness: roughness ? Number(roughness) : undefined, emission: emission ? Number(emission) : undefined };
+  const [material, roughness, emission, metalness] = key.split('|');
+  const read = (value: string | undefined) => (value ? Number(value) : undefined);
+  return { material: material!, roughness: read(roughness), emission: read(emission), metalness: read(metalness) };
 }
 
 export function defaultTile(material: string) {
@@ -56,6 +59,7 @@ export function faceSurface(entity: Pick<Entity, 'surface'>, face: Face) {
     rotation: override?.rotation ?? surface.rotation ?? 0,
     roughness: override?.roughness ?? surface.roughness,
     emission: override?.emission ?? surface.emission,
+    metalness: override?.metalness ?? surface.metalness,
   };
 }
 

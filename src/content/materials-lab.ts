@@ -22,7 +22,8 @@ export function materialsRoom(): Room {
   return roomSchema.parse({
     ...shell,
     spawn: [0, 0, 1.6],
-    lighting: { ambient: 0.75 },
+    // Soft environment reflections: the polished metal block and the glossy tiles mirror the room.
+    lighting: { ambient: 0.75, reflections: 0.6, ground: '#5a4a3c' },
     entities: [
       ...shell.entities.map(entity => {
         const { finish: _finish, ...rest } = entity;
@@ -39,6 +40,8 @@ export function materialsRoom(): Room {
         surface: { material: 'wood', faces: { top: { material: 'wood', tint: '#e0c9a6' } } } },
       { id: 'step', label: 'Marche de sécurité', position: [1.5, 0.06, -1.6], size: [1.2, 0.12, 0.8], color: '#3d4a52', solid: true,
         surface: { material: 'grating', faces: { south: { material: 'hazard' }, north: { material: 'hazard' } } } },
+      { id: 'metal-block', label: 'Bloc de métal poli', position: [0.4, 0.25, -1.6], size: [0.5, 0.5, 0.5], color: '#c9d1d6', solid: true,
+        surface: { material: 'brushed-metal', metalness: 1, roughness: 0.25, faces: { top: { material: 'tiles', roughness: 0.1 } } } },
       { id: 'pillar', label: 'Pilier', position: [1.6, 1.2, 0.9], size: [0.4, 2.4, 0.4], color: '#6a6f73', solid: true,
         surface: { material: 'brick', scale: 0.6 } },
       // Markings (E5): a clue that is always painted, one revealed by the robot lamp only, one by the ceiling lamp.

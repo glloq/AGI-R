@@ -46,7 +46,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             <output data-hud>Initialisation WebGL 2…</output>
             <output data-status role="status"></output>
           </div>
-          <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : clic pour choisir, glisser pour déplacer, <kbd>R</kbd> quart de tour, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> hauteur.</p>
+          <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : clic pour choisir, glisser l’objet pour le déplacer, <kbd>R</kbd> quart de tour ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, barre Dessus / ¾ / Face / Robot.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
