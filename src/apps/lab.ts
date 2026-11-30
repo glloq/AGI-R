@@ -1,3 +1,5 @@
+import { writeStudioDraft } from './studio-draft';
+import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { labScenes } from '../content/lab-scenes';
 import { fillSceneOptions, layout } from './layout';
@@ -12,6 +14,10 @@ export function mount(host: HTMLElement) {
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
       <button type="button" data-reset>Réinitialiser la scène</button>
       <a data-scene-link> Lien direct vers la scène</a>
+      <button type="button" data-pause aria-pressed="false">Pause simulation</button>
+      <button type="button" data-step disabled>Avancer d’un tick</button>
+      <button type="button" data-edit-scene>Ouvrir la scène dans Studio</button>
+      <p data-edit-status role="status"></p>
       <p data-guide></p>
       <details>
         <summary>Réglages de chargement</summary>
@@ -35,7 +41,8 @@ export function mount(host: HTMLElement) {
           <tbody data-signals></tbody>
         </table>
       </details>
-    </section>`);
+    </section>
+    ${checksMarkup}`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
@@ -55,6 +62,37 @@ export function mount(host: HTMLElement) {
   fillSceneOptions(scene, labScenes);
   scene.value = initial.key;
   let session = startSession(stage, initial.room);
+  const checks = mountSandboxChecks(host, key => {
+    scene.value = key;
+    scene.dispatchEvent(new Event('change'));
+  });
+  const pause = host.querySelector<HTMLButtonElement>('[data-pause]')!;
+  const step = host.querySelector<HTMLButtonElement>('[data-step]')!;
+  const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
+  const editStatus = host.querySelector('[data-edit-status]')!;
+  let paused = false;
+  let active = true;
+  let mounted = true;
+  pause.onclick = () => {
+    if (!active) return;
+    paused = !paused;
+    session.setPaused(paused);
+    pause.textContent = paused ? 'Reprendre la simulation' : 'Pause simulation';
+    pause.setAttribute('aria-pressed', String(paused));
+    step.disabled = !paused;
+  };
+  step.onclick = () => { if (active) session.step(); };
+  edit.onclick = async () => {
+    if (!active) return;
+    edit.disabled = true;
+    try {
+      await writeStudioDraft({ json: JSON.stringify(session.world.room, null, 2) });
+      if (mounted) location.assign('./?page=studio&resume=1');
+    } catch (error) {
+      editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
+      edit.disabled = false;
+    }
+  };
   let cells: { id: string; cell: HTMLTableCellElement }[] = [];
 
   function updateSignals() {
@@ -67,6 +105,7 @@ export function mount(host: HTMLElement) {
   }
 
   function describe(selected: typeof initial) {
+    checks.start(selected.key, session.world, profile.value);
     title.textContent = selected.label;
     guide.textContent = selected.guide;
     link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
@@ -84,14 +123,21 @@ export function mount(host: HTMLElement) {
 
   describe(initial);
   inspector.ontoggle = updateSignals;
-  profile.onchange = () => session.setProfile(profile.value);
+  profile.onchange = () => {
+    if (!active) return;
+    session.setProfile(profile.value);
+    checks.profile(profile.value);
+  };
   function reset() {
     const selected = labScenes.find(entry => entry.key === scene.value);
     if (!selected) return false;
     try {
-      session.dispose();
+      if (active) session.dispose();
+      active = false;
       session = startSession(stage, selected.room);
+      active = true;
       session.setProfile(profile.value);
+      session.setPaused(paused);
       trace.textContent = '';
       describe(selected);
       return true;
@@ -107,11 +153,16 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
   stage.addEventListener('diagnostic', () => {
     trace.textContent = session.trace.join('\n');
+    checks.model(stage.querySelector('canvas')?.dataset.robotModel ?? '');
     const metrics = session.diagnostics;
     if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('details')?.open) {
       loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms · ${metrics.pending} en attente · ${metrics.active} en cours`;
     }
     updateSignals();
   });
-  return () => session.dispose();
+  return () => {
+    mounted = false;
+    checks.dispose();
+    if (active) session.dispose();
+  };
 }

@@ -58,3 +58,21 @@ it('route les commandes et laisse le domaine refuser une commande', () => {
   expect(bus.dispatch({ type: 'move', distance: 2 })).toBe(true);
   expect(() => bus.register('move', () => true)).toThrow();
 });
+
+it('sépare le rendu, la pause logique et le pas manuel', () => {
+  const clock = new EngineClock();
+  const seconds: number[] = [];
+  const tick = (dt: number) => seconds.push(dt);
+  expect(clock.advance(0, 20, tick, false)).toBe(true);
+  expect(clock.advance(50, 20, tick, false)).toBe(true);
+  expect(clock.advance(2000, 20, tick, false)).toBe(true);
+  expect(clock.ticks).toBe(0);
+  clock.step(tick);
+  expect(seconds).toEqual([1 / 30]);
+  clock.resetSimulation();
+  clock.advance(2030, 20, tick);
+  expect(clock.ticks).toBe(1);
+  clock.advance(2064, 20, tick);
+  expect(clock.ticks).toBe(2);
+  expect(clock.lostTicks).toBe(0);
+});

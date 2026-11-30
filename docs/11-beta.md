@@ -1,6 +1,6 @@
 # Tester le prototype Sandbox
 
-Depuis le dépôt, lancer `npm ci` puis `npm run dev`. Ouvrir le Sandbox et choisir une scène. Le lien direct à côté du bouton de réinitialisation permet de partager la scène précise. Le panneau « Signaux en direct » montre l’état courant, et la trace liste les changements récents. Réinitialiser la scène avant de comparer deux profils.
+Depuis le dépôt, lancer `npm ci` puis `npm run dev`. Ouvrir le Sandbox et choisir une scène. Le lien direct à côté du bouton de réinitialisation permet de partager la scène précise. Le panneau « Signaux en direct » montre l’état courant, et la trace liste les changements récents. Réinitialiser la scène avant de comparer deux profils. Le [panneau de validation technique](16-validation-sandbox.md) suit les objectifs et exporte la couverture.
 
 Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions. Pour essayer ce build, extraire son contenu dans un dossier nommé `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/?page=sandbox`. L’archive utilise la même base statique que GitHub Pages.
 

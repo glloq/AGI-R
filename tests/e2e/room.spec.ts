@@ -989,3 +989,76 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
     release();
   }
 });
+
+test('valide une scène par les signaux et l’observation puis exporte la couverture', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=optics');
+  await page.locator('[data-profile]').selectOption('eco');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  const checks = page.locator('[data-objectives]');
+  await checks.locator('summary').click();
+  await expect(checks.locator('[data-check-status]')).toContainText('2/3 étapes observées');
+  await page.getByLabel('Rechercher une scène').fill('reflexion');
+  const matrix = checks.locator('[data-check-matrix]');
+  await expect(matrix.getByRole('button', { name: 'Réflexion et détecteur' })).toBeVisible();
+  await expect(matrix.getByRole('button', { name: 'Module et socle' })).toHaveCount(0);
+  await page.getByLabel('Famille de qualification').selectOption('logic');
+  await expect(matrix.getByRole('button')).toHaveCount(0);
+  await page.getByLabel('Famille de qualification').selectOption('');
+  await page.getByLabel('Rechercher une scène').fill('');
+
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
+  await page.getByLabel('Contrôle visuel confirmé').check();
+  await expect(checks.locator('[data-check-count]')).toHaveText('1/23 scènes validées');
+  await page.getByLabel('Échec signalé', { exact: true }).check();
+  await expect(checks.locator('[data-check-count]')).toHaveText('0/23 scènes validées');
+  await page.getByLabel('Échec signalé', { exact: true }).uncheck();
+  await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
+  await page.getByLabel('Scène', { exact: true }).selectOption('switch');
+  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le rapport JSON' }).click();
+  const report = await pending;
+  expect(report.suggestedFilename()).toBe('agi-r-validation-sandbox.json');
+  const { readFile } = await import('node:fs/promises');
+  const data = JSON.parse(await readFile(await report.path(), 'utf8'));
+  expect(data.scenes).toHaveLength(23);
+  expect(data.scenes.find((entry: { scene: string }) => entry.scene === 'optics')).toMatchObject({
+    status: 'passed', manualConfirmed: true, note: 'Rayon lisible en mode économique.',
+    profiles: ['normal', 'eco'],
+  });
+});
+
+test('avance exactement un tick en pause puis ouvre la salle initiale dans Studio', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=timed');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.waitFor();
+  await page.clock.runFor(300);
+  await page.getByRole('button', { name: 'Pause simulation' }).click();
+  await page.clock.runFor(100);
+  const ticks = Number(await canvas.getAttribute('data-simulation-ticks'));
+  expect(ticks).toBeGreaterThan(0);
+  await page.clock.runFor(1700);
+  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks));
+  await page.getByRole('button', { name: 'Avancer d’un tick' }).click();
+  await page.clock.runFor(100);
+  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks + 1));
+  await page.getByRole('button', { name: 'Reprendre la simulation' }).click();
+  await page.clock.runFor(120);
+  const after = Number(await canvas.getAttribute('data-simulation-ticks'));
+  expect(after).toBeGreaterThan(ticks + 1);
+  expect(after).toBeLessThan(ticks + 7);
+  await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"timed-button"/);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+});
