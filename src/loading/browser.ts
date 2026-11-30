@@ -61,3 +61,16 @@ export type BootUpdate =
 export function reportBoot(host: HTMLElement, detail: BootUpdate) {
   host.dispatchEvent(new CustomEvent<BootUpdate>('agi-boot', { detail, bubbles: true }));
 }
+
+const robotDetailKey = 'agi-r-robot-detail-v1';
+let localRobotDetail: boolean | undefined;
+
+export function robotDetail() {
+  if (localRobotDetail !== undefined) return localRobotDetail;
+  try { return localStorage.getItem(robotDetailKey) !== 'light'; } catch { return true; }
+}
+
+export function saveRobotDetail(detailed: boolean) {
+  localRobotDetail = detailed;
+  try { localStorage.setItem(robotDetailKey, detailed ? 'detailed' : 'light'); } catch { /* storage unavailable */ }
+}

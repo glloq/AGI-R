@@ -1,5 +1,6 @@
-import { economyLoading } from '../core/loading';
-import { loadingMode, reportBoot } from '../loading/browser';
+import { robotLoadReport } from '../rendering/robot-visual';
+import { economyLoading, LoadingGovernor } from '../core/loading';
+import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
@@ -56,7 +57,10 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   const loadMs = started - loadingStarted;
   let firstPlayableMs: number | undefined;
   let selectedLoadingMode = loadingMode();
-  let economicalLoading = false;
+  let governor: LoadingGovernor | undefined;
+  const detailedRobot = robotDetail();
+  let constrainedLoading = false;
+  let previousRenderAt: number | undefined;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
 
@@ -82,8 +86,12 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       elapsedMs: performance.now() - started,
       loadMs,
       firstPlayableMs,
+      firstPlayableDocumentMs: firstPlayableMs === undefined ? null : loadingStarted + firstPlayableMs,
       loadingMode: selectedLoadingMode,
-      economicalLoading,
+      economicalLoading: governor?.economy ?? false,
+      loadingAdjustments: governor?.changes ?? 0,
+      robotVariant: detailedRobot ? 'detailed' : 'light',
+      ...robotLoadReport(),
     };
   }
 
@@ -98,6 +106,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
+    governor?.resetWindow();
+    previousRenderAt = undefined;
     metrics.reset();
   }
   function run() {
@@ -113,8 +123,12 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   }
 
   function prepareRobot() {
+    if (!detailedRobot) {
+      canvas.dataset.robotModel = 'fallback';
+      return;
+    }
     robotLoad = new AbortController();
-    void view.prepareRobot(robotLoad.signal, economicalLoading);
+    void view.prepareRobot(robotLoad.signal, () => governor?.economy ?? true);
   }
 
   function loop(time: number) {
@@ -146,11 +160,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
         firstPlayableMs = performance.now() - loadingStarted;
         selectedLoadingMode = loadingMode();
-        economicalLoading = economyLoading(selectedLoadingMode, {
+        constrainedLoading = hints.connection?.saveData === true || (hints.hardwareConcurrency ?? 0) <= 4 ||
+          (hints.deviceMemory ?? Infinity) <= 4;
+        governor = new LoadingGovernor(selectedLoadingMode, economyLoading(selectedLoadingMode, {
           cores: hints.hardwareConcurrency, memory: hints.deviceMemory,
           saveData: hints.connection?.saveData, firstRenderMs: performance.now() - begin,
-        });
-        canvas.dataset.loadingMode = economicalLoading ? 'eco' : 'fast';
+        }));
+        canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         reportBoot(host, { state: 'ready' });
         if (!awaitingRestore) prepareRobot();
       }
@@ -176,7 +192,10 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       canvas.dataset.viewZoom = String(viewZoom);
       canvas.dataset.headHeight = headHeight.toFixed(2);
       canvas.dataset.headYaw = headYaw.toFixed(2);
-      metrics.record(time, performance.now() - begin);
+      const renderMs = performance.now() - begin;
+      const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
+      previousRenderAt = time;
+      metrics.record(time, renderMs);
       const target = world.nearestInteractable();
       const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
         : world.carriedCount === 1 ? ' · Module transporté' : '';
@@ -191,6 +210,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const statusMessage = message + grip + gripNotice;
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
+        governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
+        canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
         hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;

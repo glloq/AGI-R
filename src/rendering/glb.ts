@@ -47,7 +47,7 @@ export class RoomModel {
   }
 }
 
-function disposeModel(scene: Object3D) {
+export function disposeModel(scene: Object3D) {
   const resources = new Set<{ dispose(): void }>();
   const images = new Set<ImageBitmap>();
   scene.traverse(object => {

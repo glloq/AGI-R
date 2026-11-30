@@ -1,4 +1,4 @@
-import { loadingMode, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
+import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { labScenes } from '../content/lab-scenes';
 import { fillSceneOptions, layout } from './layout';
 import { startSession } from './session';
@@ -20,6 +20,11 @@ export function mount(host: HTMLElement) {
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
+        <label>Modèle du robot à la prochaine scène <select data-robot-detail>
+          <option value="detailed">Détaillé</option>
+          <option value="light">Léger</option>
+        </select></label>
+        <output data-load-details></output>
       </details>
       <h2>Trace des changements</h2>
       <pre data-trace aria-label="Trace de propagation"></pre>
@@ -37,6 +42,10 @@ export function mount(host: HTMLElement) {
   nextLoading.value = loadingMode();
   nextLoading.onchange = () => saveLoadingMode(nextLoading.value as LoadingMode);
   stage.addEventListener('agi-boot', () => { nextLoading.value = loadingMode(); });
+  const detail = host.querySelector<HTMLSelectElement>('[data-robot-detail]')!;
+  detail.value = robotDetail() ? 'detailed' : 'light';
+  detail.onchange = () => saveRobotDetail(detail.value === 'detailed');
+  const loadDetails = host.querySelector<HTMLOutputElement>('[data-load-details]')!;
   const title = host.querySelector('h1')!;
   const trace = host.querySelector<HTMLElement>('[data-trace]')!;
   const guide = host.querySelector<HTMLElement>('[data-guide]')!;
@@ -98,6 +107,10 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
   stage.addEventListener('diagnostic', () => {
     trace.textContent = session.trace.join('\n');
+    const metrics = session.diagnostics;
+    if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('details')?.open) {
+      loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms · ${metrics.pending} en attente · ${metrics.active} en cours`;
+    }
     updateSignals();
   });
   return () => session.dispose();

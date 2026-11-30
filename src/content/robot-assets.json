@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "id": "r01-v4-1",
+  "detailed": {
+    "path": "models/robot/r01-v4-1.glb",
+    "bytes": 256220
+  },
+  "fallback": "procedural",
+  "gameplayCritical": false
+}

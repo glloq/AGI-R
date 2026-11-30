@@ -67,6 +67,9 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
   await page.goto('./#/benchmark');
   await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
+  await expect(page.locator('[data-metrics]')).toContainText(/"firstPlayableMs": \d/);
+  await expect(page.locator('[data-metrics]')).toContainText('"peakReservedBytes"');
+  await expect(page.locator('[data-metrics]')).toContainText('"delayP95"');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter JSON' }).click();
   const measurement = await download;
@@ -943,4 +946,46 @@ test('affiche la récupération WebGL et reprend après restauration du contexte
   await page.keyboard.down('d');
   await expect.poll(async () => Number(await canvas.getAttribute('data-robot-heading'))).toBeLessThan(-0.1);
   await page.keyboard.up('d');
+});
+
+test('joue avec le modèle léger sans télécharger le GLB et garde les signaux optiques', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'light'));
+  let requests = 0;
+  page.on('request', request => {
+    if (request.url().endsWith('/r01-v4-1.glb')) requests++;
+  });
+  await page.goto('./?page=sandbox&scene=optics');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
+  expect(requests).toBe(0);
+});
+
+test('annule le téléchargement du robot quand la scène suivante utilise le modèle léger', async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const asset = '**/r01-v4-1.glb';
+  await page.route(asset, async route => {
+    await gate;
+    await route.abort().catch(() => undefined);
+  });
+  const requested = page.waitForRequest(request => request.url().endsWith('/r01-v4-1.glb'));
+  try {
+    await page.goto('./?page=sandbox');
+    await requested;
+    await page.getByText('Réglages de chargement', { exact: true }).click();
+    await page.getByLabel('Modèle du robot à la prochaine scène').selectOption('light');
+    await page.getByLabel('Scène', { exact: true }).selectOption('optics');
+    const canvas = page.locator('canvas[data-robot-model]');
+    await expect(canvas).toHaveCount(1);
+    await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
+    await expect(page.locator('[data-load-details]')).toContainText('0 en cours');
+    await canvas.focus();
+    await page.keyboard.press('e');
+    await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
+  } finally {
+    release();
+  }
 });

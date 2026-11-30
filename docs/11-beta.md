@@ -30,3 +30,13 @@ Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions.
 | Levier et transmission | `?page=sandbox&scene=transmission` | Parcourir les trois crans et vérifier que la porte s’ouvre aux deux passages par le cran central |
 
 Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.
+
+
+## Mesurer le chargement B07
+
+Ouvrir [Benchmark](https://glloq.github.io/AGI-R/#/benchmark), sélectionner un mode de chargement puis cliquer sur **Rejouer le démarrage**. Garder le profil graphique et la résolution identiques. Exporter le JSON après le chargement du robot. Pour chaque mode, comparer trois démarrages avec cache froid et trois rechargements dans le même contexte. Relever le navigateur, le matériel et le réglage de cache utilisé.
+
+Le premier rendu, les temps de transfert et de décodage, les octets lus et réservés, le retard de la boucle d’événements et les tâches longues permettent de comparer les démarrages. Les valeurs HTTP peuvent refléter une validation de cache. Les réservations de la file couvrent les données source. Les mesures GPU et la qualification d’anciens PC exigent des essais séparés.
+
+
+Pour répéter automatiquement ces 18 essais sur un build statique déjà servi, lancer `AGI_R_CHROMIUM=/usr/bin/chromium node tools/benchmark-loading.mjs 'http://127.0.0.1:4173/AGI-R/#/benchmark'`. Le script utilise SwiftShader et écrit les échantillons JSON sur la sortie standard.
