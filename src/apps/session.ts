@@ -147,8 +147,12 @@ export function startSession(
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
     const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
-    orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(next), view.interior));
+    orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
     expose('orbitPitch', orbit.pitch.toFixed(2));
+  }
+  /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
+  function seen(value: Orbit): Orbit {
+    return focus ? value : { ...value, yaw: value.yaw + world.heading };
   }
   function run() {
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
@@ -218,7 +222,7 @@ export function startSession(
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
         try {
-          view.draw(world, orbit, fov, scale, clock.ticks, world.body.lamp, look());
+          view.draw(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look());
         } catch (error) {
           unavailable = true;
           suspend();

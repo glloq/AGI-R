@@ -6,6 +6,7 @@ AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D
 
 ## Prototype et Studio
 
+- [Démo : bureau à taille humaine](https://glloq.github.io/AGI-R/?page=sandbox&scene=demo) — R‑01 (38 cm) dans un bureau de 2,50 m sous plafond.
 - [Prototype Sandbox](https://glloq.github.io/AGI-R/?page=sandbox) — piloter le R‑01, choisir une scène et tester ses mécanismes.
 - [Studio de création](https://glloq.github.io/AGI-R/?page=studio) — construire une salle, relier ses mécanismes et lancer un essai avec « Jouer ici ».
 - [Campagne « Complexe R-01 »](https://glloq.github.io/AGI-R/#/play) — six salles à traverser, de l’atelier au cœur du complexe, avec sauvegarde locale complète.

@@ -41,14 +41,38 @@ test('le dézoom s’arrête au mur et le zoom avant réagit immédiatement', ()
   expect(adjustOrbit(orbit, { pitch: -10 }, fits).pitch).toBe(ORBIT_LIMITS.minPitch);
 });
 
-test('un obstacle entre le robot et la caméra rapproche la vue', () => {
+test('un obstacle derrière le robot : la caméra le contourne ou se rapproche, sans jamais le traverser', () => {
   const world = new World(reference);
   const interior = roomInterior(world.room);
-  const target: [number, number, number] = [0, 0.34, -0.4];
-  const free = placeOrbit(target, { yaw: Math.PI, pitch: 0.1, distance: 3 }, interior, () => 1);
-  const blocked = placeOrbit(target, { yaw: Math.PI, pitch: 0.1, distance: 3 }, interior, (a, b, m) => world.obstruction(a, b, m));
-  expect(blocked.distance).toBeLessThan(free.distance);
-  expect(blocked.position[2]).toBeGreaterThan(-0.9);
+  const obstruction = (a: [number, number, number], b: [number, number, number], m: number) => world.obstruction(a, b, m);
+  for (const target of [[0, 0.34, -0.4], [0.5, 0.34, 0.2], [-0.8, 0.34, -1.5]] as [number, number, number][]) {
+    for (let yaw = 0; yaw < 2 * Math.PI; yaw += 0.5) {
+      const placed = placeOrbit(target, { yaw, pitch: 0.1, distance: 3 }, interior, obstruction);
+      // The segment from the robot to the camera is clear (up to the 3 cm safety gap).
+      expect(world.obstruction(target, placed.position, 0.04), `${target} ${yaw}`).toBe(1);
+    }
+  }
+});
+
+test('si monter ne suffit pas, la caméra pivote légèrement avant de se rapprocher', () => {
+  // A thin pole straight behind the robot, as high as the room: rising never clears it.
+  const pole = (_: unknown, end: [number, number, number]) => Math.abs(Math.atan2(end[0], end[2])) < 0.08 ? 0.2 : 1;
+  const placed = placeOrbit([0, 0.34, 0], { yaw: 0, pitch: 0.3, distance: 1 }, undefined, pole);
+  expect(placed.distance).toBeCloseTo(1, 6);
+  expect(Math.abs(placed.yaw)).toBeCloseTo(0.15, 6);
+  expect(placed.pitch).toBeCloseTo(0.3, 6);
+  // Nothing fits at all: the closest safe distance, never through the obstacle.
+  const wall = () => 0.3;
+  const blocked = placeOrbit([0, 0.34, 0], { yaw: 0, pitch: 0.3, distance: 1 }, undefined, wall);
+  expect(blocked.distance).toBeCloseTo(0.27, 6);
+});
+
+test('la vue par défaut est une troisième personne proche, à l’échelle du robot', () => {
+  const orbit = defaultOrbit();
+  const placed = placeOrbit([0, 0.34, 0], orbit, undefined, () => 1);
+  expect(placed.distance).toBeLessThan(1.2);
+  expect(placed.position[1]).toBeLessThan(0.8);
+  expect(placed.position[2]).toBeGreaterThan(0.9);
 });
 
 test('près d’un mur la caméra monte pour garder sa distance au lieu de se coller au robot', () => {
@@ -56,6 +80,7 @@ test('près d’un mur la caméra monte pour garder sa distance au lieu de se co
   const interior = roomInterior(world.room)!;
   const target: [number, number, number] = [0, 0.34, 2.4];
   const orbit = { yaw: 0, pitch: 0.4, distance: 1.6 };
+  // Closer to the wall than the requested distance: rising keeps it.
   const placed = placeOrbit(target, orbit, interior, () => 1);
   expect(placed.pitch).toBeGreaterThan(orbit.pitch);
   expect(placed.distance).toBeGreaterThan(1.2);

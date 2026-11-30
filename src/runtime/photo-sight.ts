@@ -40,7 +40,7 @@ export function firstPhotoSurface(world: World, eye: Position, direction: Positi
   ];
   let fraction = 1;
   let surface;
-  for (const entity of world.room.entities) {
+  for (const entity of world.bodies) {
     if (!entity.solid) continue;
     const center = world.position(entity);
     const hit = intersectBox(eye, end, center, entity.size);

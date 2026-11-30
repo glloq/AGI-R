@@ -10,14 +10,14 @@ Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenber
 |---|---|---|---|
 | P0 Socle | ✅ | TypeScript strict, Vite, horloge fixe 30 Hz, rendu 20/30 FPS, bus, schémas validés et migrés (v1 → v2 → v3 → v4) | — |
 | P1 Rendu | 🟡 🔬 | WebGL 2, kit low poly à matériau unique, fusion statique par matériau, R‑01 fusionné par pièce, rendu à la demande au repos, ombres sur invalidation, budgets de lumières par profil, matériaux de surface procéduraux, textures importées, marquages | Mesures GPU (B01/B02), mémoire des textures, résolution des surfaces par profil |
-| P2 Robot et collisions | ✅ 🔬 | Chenilles, tête orientable et abaissable, lampe, photo, zoom, pince ; rampes, marches de 7 cm, chute, passages bas ; caméra orbitale bornée à la pièce | Physique des objets (chute, empilement), collisions orientées (OBB) |
+| P2 Robot et collisions | ✅ 🔬 | Chenilles, tête orientable et abaissable, lampe, photo, zoom, pince ; rampes, marches de 7 cm, chute, passages bas ; caméra 3e personne proche qui suit le cap, monte puis pivote près des murs ; boîtes de collision composées (passer sous une table) | Physique des objets (chute, empilement), collisions orientées (OBB), lissage de la caméra |
 | P3 Blender | 🟡 | Export et import GLB de salle avec `agirId`, `agirAsset` et `agirIndicator` ; packs de kit et de textures éditables dans Blender ; allers-retours réels testés avec Blender 5.3 | Proxys de collision, ancres et pivots, animations, mapping manuel, UV des surfaces dans le GLB de salle |
 | P4 Mécanismes | ✅ | 40 types de mécanismes (dont le marquage peint) avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée, moiré et chiffre masqué, ombres-indices par spot garanties dans tous les profils | Projection multi-faces, combinaison d’images, B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise | Transfert d’inventaire entre salles, carnet |
 | P7 Studio et Lab | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Arbre de scène, styles de salle (E6), échanges groupés (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
-| P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
+| P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
 ## 2. Sandbox (lots SB)
 

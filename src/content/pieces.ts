@@ -1,4 +1,4 @@
-import { kitAssets, type KitAssetId } from './asset-kit';
+import { kitAssets, kitColliders, type KitAssetId } from './asset-kit';
 import type { Entity, Room } from './room';
 
 /**
@@ -48,9 +48,11 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     const asset = choice.slice(4) as KitAssetId;
     const info = kitAssets[asset];
     if (!info) throw new Error(`Élément inconnu : ${choice}`);
+    const solid = raised[asset] === undefined;
+    const colliders = solid ? kitColliders(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
-      color: '#7d8f99', solid: raised[asset] === undefined, model: asset,
+      color: '#7d8f99', solid, model: asset, ...(colliders ? { colliders } : {}),
     } as Entity;
   }
   if (!Object.hasOwn(pieces, choice)) throw new Error(`Élément inconnu : ${choice}`);

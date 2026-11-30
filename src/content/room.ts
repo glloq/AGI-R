@@ -266,6 +266,14 @@ export const roomDocumentSchema = z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
       }))),
     })),
+    /**
+     * Collision boxes of a static prop, as min/max corners in fractions of its box (0..1 on each
+     * axis), so they follow resizing and quarter turns. A table is a top and four legs: R-01 drives
+     * under it. Without colliders, a solid entity collides as its whole box.
+     */
+    colliders: z.optional(list(z.strictObject({
+      min: z.tuple([num(0, 1), num(0, 1), num(0, 1)]), max: z.tuple([num(0, 1), num(0, 1), num(0, 1)]),
+    }), 1, 12)),
     grippable: z.optional(z.literal(true)),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
@@ -308,7 +316,15 @@ export const roomDocumentSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule lampe à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
   }
   const assigned = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders }, index) => {
+    if (colliders && (!solid || mechanism || grippable || shape === 'ramp')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
+    }
+    colliders?.forEach(({ min, max }, box) => {
+      if (min.some((value, axis) => value >= max[axis]!)) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'colliders', box], message: 'Boîte de collision vide : chaque minimum doit être inférieur au maximum.' });
+      }
+    });
     if ((shape === 'ramp') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
     }

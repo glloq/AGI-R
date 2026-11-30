@@ -124,3 +124,32 @@ export function kitAssetFits(asset: KitAssetId, mechanism?: MechanismType) {
   const info: KitAssetInfo = kitAssets[asset];
   return mechanism === undefined ? info.decor === true : info.mechanisms.includes(mechanism);
 }
+
+type Collider = { min: [number, number, number]; max: [number, number, number] };
+
+/**
+ * Collision layout of furniture R-01 can drive under, matching the procedural visuals (tabletop
+ * and frame, four legs; chair legs, seat and back). Fractions of the entity box, so they follow
+ * resizing. Undefined: the asset collides as its whole box.
+ */
+export function kitColliders(asset: KitAssetId, size: readonly [number, number, number]): Collider[] | undefined {
+  const [w, , d] = size;
+  const round = (value: number) => Math.round(value * 1e4) / 1e4;
+  const box = (min: number[], max: number[]): Collider => ({ min: min.map(round) as Collider['min'], max: max.map(round) as Collider['max'] });
+  const legs = (inset: number, thickness: number, top: number) => {
+    const fx = thickness / w;
+    const fz = thickness / d;
+    const ix = inset / w;
+    const iz = inset / d;
+    return [[ix, iz], [1 - ix - fx, iz], [ix, 1 - iz - fz], [1 - ix - fx, 1 - iz - fz]].map(([x, z]) => box([x!, 0, z!], [x! + fx, top, z! + fz]));
+  };
+  if (asset === 'table') {
+    const leg = 0.06 * Math.min(w, d);
+    return [box([0, 0.88, 0], [1, 1, 1]), ...legs(leg, leg, 0.88)];
+  }
+  if (asset === 'chair') {
+    const leg = 0.08 * Math.min(w, d);
+    return [box([0, 0.47, 0], [1, 0.53, 1]), box([0, 0.53, 0.88], [1, 1, 1]), ...legs(leg / 2, leg, 0.47)];
+  }
+  return undefined;
+}

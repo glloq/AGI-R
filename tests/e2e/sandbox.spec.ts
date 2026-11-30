@@ -624,3 +624,34 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
 });
+
+test('démo à taille humaine : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=demo');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  expect(Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThanOrEqual(1.1);
+  await goTo(page, 1.2, 1.2);
+  await face(page, 0, true);
+  const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
+  await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < 6000 && await height() < 0.74; elapsed += 100) await page.clock.runFor(100);
+    await page.clock.runFor(800);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.clock.runFor(400);
+  expect(await height()).toBeCloseTo(0.75, 2);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la porte');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(page.locator('[data-trace]')).toContainText('wall-switch · actif');
+});

@@ -1,4 +1,5 @@
 import { Gripper, gripHeight } from './gripper';
+import { collisionBodies } from './collision-bodies';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
@@ -41,6 +42,8 @@ export class World {
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
   private readonly decals: Entity[];
+  /** Collision boxes (props split into their colliders); logic still uses `room.entities`. */
+  readonly bodies: Entity[];
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -75,7 +78,8 @@ export class World {
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
-    this.blocks = new PushBlocks(this.room.entities);
+    this.bodies = collisionBodies(this.room.entities);
+    this.blocks = new PushBlocks(this.bodies);
     this.elevators = new Elevators(this.room.entities);
     for (const link of this.room.links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
@@ -280,7 +284,7 @@ export class World {
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
     // Validation excludes immediate feedback from detectors to optical controls.
-    this.optics = traceBeams(this.room.entities, id => {
+    this.optics = traceBeams(this.bodies, id => {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
@@ -303,7 +307,7 @@ export class World {
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
-    return this.room.entities.some(entity => {
+    return this.bodies.some(entity => {
       if (!entity.solid) return false;
       const [cx, cy, cz] = this.position(entity);
       // Ledges up to a step are climbed (terrain), not walls.
@@ -342,7 +346,7 @@ export class World {
         // Never move through another solid (blocks, walls, other lifts); touching faces are fine.
         const [cx, cy, cz] = this.position(entity);
         const moved = [cx, cy + delta, cz];
-        if (this.room.entities.some(other => {
+        if (this.bodies.some(other => {
           if (!other.solid || other === entity) return false;
           const at = this.position(other);
           return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (entity.size[axis]! + other.size[axis]!) / 2 - 1e-6);
@@ -367,13 +371,13 @@ export class World {
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.room.entities, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
-    const ground = groundAt(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
+    const ground = groundAt(this.bodies, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
     let next: number;
     if (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT)) {
       next = ground;
@@ -417,7 +421,7 @@ export class World {
 
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
-    return groundNormal(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
+    return groundNormal(this.bodies, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
   }
 
   private onPlate(entity: Entity) {
@@ -539,7 +543,7 @@ export class World {
 
   obstruction(start: Position, end: Position, margin = 0, ignored?: string | readonly string[]) {
     let fraction = 1;
-    for (const entity of this.room.entities) {
+    for (const entity of this.bodies) {
       if (!entity.solid || entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
       const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
@@ -566,8 +570,8 @@ export class World {
       const angle = this.angle(held.id);
       const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
       const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
-      const blocked = this.room.entities.some(entity => {
-        if (!(entity.solid || entity.grippable) || entity === held) return false;
+      const blocked = this.bodies.some(entity => {
+        if (!(entity.solid || entity.grippable) || entity.id === held.id) return false;
         const [x, y, z] = this.position(entity);
         const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
         return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
