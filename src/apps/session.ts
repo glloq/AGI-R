@@ -109,8 +109,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const damping = 1 - Math.exp(-18 * seconds);
       smoothYaw += (viewYaw - smoothYaw) * damping;
       smoothPitch += (pitch - smoothPitch) * damping;
-      if (firstPerson || z > 0) world.drive(-z, x, seconds);
-      else world.driveToward(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
+      world.drive(-z, x, seconds);
       if (projecting && photo.code) {
         const target = photoTarget();
         if (target) world.readPhoto(target, photo.code);
@@ -131,6 +130,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         }
       }
       canvas.dataset.robotHeading = world.heading.toFixed(3);
+      canvas.dataset.robotPosition = world.player.map(value => value.toFixed(3)).join(',');
       canvas.dataset.photos = String(photo.revision);
       canvas.dataset.viewZoom = String(viewZoom);
       canvas.dataset.headHeight = headHeight.toFixed(2);
@@ -170,12 +170,11 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       event.preventDefault();
       pressed.add(key);
     }
-    if (key === 'escape') { binoculars = false; firstPerson = false; world.stopDrive(); }
+    if (key === 'escape') { binoculars = false; firstPerson = false; }
     if (key === 'a' && !event.repeat) {
       firstPerson = !firstPerson;
       viewYaw = smoothYaw = 0;
       pitch = smoothPitch = 0;
-      world.stopDrive();
     }
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;

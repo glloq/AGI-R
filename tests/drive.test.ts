@@ -46,15 +46,3 @@ it('braque dans le même sens en avançant et en reculant', () => {
   expect(backward.player[0]).toBeLessThan(0);
   expect(backward.player[2]).toBeGreaterThan(0);
 });
-
-it('tourne progressivement vers une direction extérieure et stabilise son cap', () => {
-  const world = room();
-  world.driveToward(0, 1, dt);
-  expect(Math.abs(world.heading)).toBeCloseTo(6 * dt ** 2);
-  expect(world.player).toEqual([0, 0, 0]);
-  for (let tick = 0; tick < 90; tick++) world.driveToward(0, 1, dt);
-  expect(Math.abs(world.heading)).toBeCloseTo(Math.PI);
-  expect(world.player[2]).toBeGreaterThan(0.5);
-  world.drive(0, 0, dt);
-  expect(Math.abs(world.heading)).toBeCloseTo(Math.PI);
-});

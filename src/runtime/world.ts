@@ -196,22 +196,7 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
-    this.advanceDrive(throttle, steering, seconds);
-  }
-
-  driveToward(x: number, z: number, seconds: number) {
-    if (x === 0 && z === 0) {
-      this.drive(0, 0, seconds);
-      return;
-    }
-    const delta = Math.atan2(-x, -z) - this.heading;
-    const error = Math.atan2(Math.sin(delta), Math.cos(delta));
-    const throttle = Math.max(0, 1 - Math.abs(error) / (Math.PI / 6));
-    this.advanceDrive(throttle, 0, seconds, error);
-  }
-
-  private advanceDrive(throttle: number, steering: number, seconds: number, headingError?: number) {
-    const { speed, turn } = this.traction.advance(throttle, steering, seconds, headingError);
+    const { speed, turn } = this.traction.advance(throttle, steering, seconds);
     const middle = this.heading + turn / 2;
     this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
