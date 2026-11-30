@@ -298,3 +298,28 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
   await expect(editor).toHaveValue(/"style": "ceiling"/);
   await expect(editor).toHaveValue(/"schemaVersion": 4/);
 });
+
+test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {
+  await page.goto('./?page=studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const editor = page.getByLabel('Salle JSON v4');
+  await page.getByLabel('Entité', { exact: true }).selectOption('north');
+  await page.getByLabel(/^Faces/).selectOption('');
+  await page.getByLabel(/^Matériau /).selectOption('concrete');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await page.getByLabel(/^Faces/).selectOption('south');
+  await page.getByLabel(/^Matériau /).selectOption('brick');
+  await page.getByLabel('Motif (m)').fill('0.6');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await expect(editor).toHaveValue(/"material": "concrete"[\s\S]*"south": \{\s*"material": "brick",\s*"scale": 0.6/);
+  await page.getByLabel('Élément').selectOption('surfaced-block');
+  await page.getByRole('button', { name: 'Ajouter un élément' }).click();
+  await page.getByLabel('Entité', { exact: true }).selectOption('surfaced-block-1');
+  await page.getByLabel('Largeur de l’objet').fill('1');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await page.getByRole('button', { name: 'Tourner ¼' }).click();
+  await expect(page.getByLabel('Largeur de l’objet')).toHaveValue('0.6');
+  await expect(page.getByLabel('Profondeur de l’objet')).toHaveValue('1');
+  await expect(editor).toHaveValue(/"yaw": 1/);
+});

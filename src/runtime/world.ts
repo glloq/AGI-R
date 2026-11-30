@@ -40,6 +40,7 @@ export class World {
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
+  private readonly decals: Entity[];
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -83,6 +84,10 @@ export class World {
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
+    this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
+    for (const decal of this.decals) {
+      if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
+    }
     // A light without input link keeps its configured state as its own output.
     for (const light of this.lights) {
       if (light.mechanism?.type === 'light' && !this.room.links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
@@ -382,6 +387,22 @@ export class World {
     }
   }
 
+  /**
+   * A hidden marking appears while lit by the robot lamp or by its designated light. The test
+   * point sits 1 cm in front of the painted face so the host wall never occludes it.
+   */
+  private isRevealed(decal: Entity) {
+    const marking = decal.mechanism;
+    if (marking?.type !== 'decal') return true;
+    const point = this.position(decal);
+    const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
+    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
+    const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading), point, blocked);
+    const light = this.lights.find(entity => entity.id === marking.light);
+    return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
+  }
+
   /** A light sensor sees an active room light or, if allowed, the robot head lamp. */
   private isLit(sensor: Entity) {
     const point = this.position(sensor);
@@ -487,6 +508,8 @@ export class World {
     }
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    const hidden = this.decals.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal !== 'always');
+    if (hidden.length) this.commitOutputs(hidden.map(entity => [entity.id, this.isRevealed(entity)]));
     if (this.lightSensors.length) {
       this.commitOutputs(this.lightSensors.map(entity => [entity.id, this.isLit(entity)]));
     }

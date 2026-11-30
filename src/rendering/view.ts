@@ -12,6 +12,7 @@ import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
 import { ResourceLease } from './lease';
 import { RoomLights } from './room-lights';
+import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 
@@ -34,7 +35,7 @@ export class View {
   private readonly batteryGauge = new T.Group();
   private readonly batteryFill = new T.Mesh();
   private readonly ownedBattery: { dispose(): void }[] = [];
-  private readonly kit = new KitLibrary();
+  private readonly kit: KitLibrary;
   /** View-owned copies of resources shared with later sessions (robot template, kit pack). */
   private readonly lease = new ResourceLease();
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
@@ -72,7 +73,12 @@ export class View {
   readonly interior: Interior | undefined;
   readonly textureLimit: number;
 
-  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack) {
+  constructor(
+    private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack,
+    textures?: TextureSource,
+  ) {
+    // Imported textures arrive after the first frame: a loaded image asks for one more frame.
+    this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => { this.changes++; }));
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
     const context = canvas.getContext('webgl2', { antialias: false });

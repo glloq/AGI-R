@@ -4,6 +4,7 @@ import { createClosedRoom } from '../content/room-builder';
 import { ports, roomSchema, type Room } from '../content/room';
 import { kitAssets, type KitAssetId } from '../content/asset-kit';
 import { mountPlan } from './studio-plan';
+import { entityFieldsMarkup, type Choice } from './entity-fields';
 
 export const editorMarkup = `
     <aside class="panel studio-shelf">
@@ -28,6 +29,8 @@ export const editorMarkup = `
           <option value="ceiling-light">Plafonnier commandable</option>
           <option value="spot-light">Spot à ombre</option>
           <option value="light-sensor">Capteur de lumière</option>
+          <option value="decal">Marquage peint</option>
+          <option value="surfaced-block">Bloc à matériau</option>
           <optgroup label="Décor low poly" data-kit-pieces></optgroup>
         </select>
         <button type="button" data-add>Ajouter un élément</button>
@@ -74,8 +77,9 @@ export const editorMarkup = `
         <label>Finition <select data-finish><option value="">Unie</option><option value="industrial-wall">Panneaux industriels</option></select></label>
         <label>Modèle low poly <select data-kit-model></select></label>
         <label>Couleur <input data-color type="color"></label>
+        ${entityFieldsMarkup}
         <button type="submit">Appliquer les paramètres</button>
-        <div class="actions"><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
+        <div class="actions"><button type="button" data-rotate title="Quart de tour autour de la verticale : la boîte de collision reste exacte">Tourner ¼</button><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
       </form>
       <h2>Signaux</h2>
       <form data-connect>
@@ -90,7 +94,7 @@ export const editorMarkup = `
     </aside>
 `;
 
-export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
+export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textures: () => readonly Choice[] = () => []) {
   const editResult = host.querySelector<HTMLElement>('[data-edit-result]')!;
   const connect = host.querySelector<HTMLFormElement>('[data-connect]')!;
   const sources = connect.elements.namedItem('from') as HTMLSelectElement;
@@ -124,7 +128,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     editResult.textContent = 'Salle modifiée. Cliquez sur « Jouer ici » pour l’essayer.';
   }
 
-  const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; });
+  const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; }, textures);
   function refreshEditor() {
     refreshPlan();
     const next = read();
@@ -208,6 +212,10 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
       mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 6, range: 6, angle: 0.5, pitch: -0.1, shadows: true } },
     'light-sensor': { label: 'Capteur de lumière', solid: false, size: [0.18, 0.12, 0.18], y: 0.06,
       mechanism: { type: 'light-sensor', robotLamp: true } },
+    decal: { label: 'Marquage', solid: false, size: [0.4, 0.4, 0.01], y: 0.6,
+      mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'arrow', clue: false, reveal: 'always' } },
+    'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
+      surface: { material: 'brick' } },
   } as const;
   const piece = host.querySelector<HTMLSelectElement>('[data-piece]')!;
   const kitPieces = host.querySelector<HTMLOptGroupElement>('[data-kit-pieces]')!;

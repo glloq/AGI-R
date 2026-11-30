@@ -71,3 +71,6 @@
 .studio-plan-heading select { padding: 4px 7px; }
 .studio-map canvas { cursor: grab; }
 .studio-map canvas:active { cursor: grabbing; }
+.studio-workspace fieldset { display: grid; gap: 6px; margin: 4px 0; padding: 8px; border: 1px solid #334752; border-radius: 5px; min-width: 0; }
+.studio-workspace legend { padding: 0 4px; color: #f2c68f; font-size: 0.8rem; }
+.studio-workspace label.inline { display: flex; align-items: center; gap: 6px; }

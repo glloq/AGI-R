@@ -4,6 +4,8 @@ import {
 } from 'three';
 import { kitAssetFor } from '../../content/asset-kit';
 import { localSize, visualQuarterTurns } from '../../content/room-edit';
+import { surfacePatches, type FacePatch } from '../surfaces/geometry';
+import { SurfaceLibrary } from '../surfaces/library';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -60,6 +62,16 @@ class BatchBuffer {
     }
   }
 
+  /** Appends a painted face moved to `offset` (UVs are already in world texture repeats). */
+  appendPatch(patch: FacePatch, offset: readonly number[]) {
+    for (let i = 0; i < patch.positions.length; i += 3) {
+      this.positions.push(patch.positions[i]! + offset[0]!, patch.positions[i + 1]! + offset[1]!, patch.positions[i + 2]! + offset[2]!);
+      this.normals.push(patch.normals[i]!, patch.normals[i + 1]!, patch.normals[i + 2]!);
+      this.colors.push(...patch.tint);
+    }
+    this.uvs.push(...patch.uvs);
+  }
+
   geometry() {
     if (!this.positions.length) return undefined;
     const geometry = new BufferGeometry();
@@ -92,6 +104,39 @@ export class KitLibrary {
   private readonly owned = new Set<{ dispose(): void }>();
   private finishMaterial?: MeshStandardMaterial;
   private finishTexture?: Texture;
+
+  /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
+  constructor(private surfaceLibrary?: SurfaceLibrary) {
+    if (surfaceLibrary) this.owned.add(surfaceLibrary);
+  }
+
+  private get surfaces() {
+    if (!this.surfaceLibrary) {
+      this.surfaceLibrary = new SurfaceLibrary();
+      this.owned.add(this.surfaceLibrary);
+    }
+    return this.surfaceLibrary;
+  }
+
+  /** Painted box of a surfaced entity: one mesh per material, faces exactly on the collider. */
+  private surfaced(entity: Entity) {
+    const group = new Group();
+    const byMaterial = new Map<string, BatchBuffer>();
+    for (const patch of surfacePatches(entity)) {
+      let buffer = byMaterial.get(patch.material);
+      if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
+      buffer.appendPatch(patch, [0, 0, 0]);
+    }
+    for (const [material, buffer] of byMaterial) {
+      const geometry = buffer.geometry()!;
+      this.owned.add(geometry);
+      const mesh = new Mesh(geometry, this.surfaces.material(material));
+      mesh.castShadow = castsShadow(entity);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  }
 
   private parts(entity: Entity): Parts {
     const asset = kitAssetFor(entity);
@@ -140,6 +185,16 @@ export class KitLibrary {
 
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+    if (entity.surface) {
+      const group = this.surfaced(entity);
+      group.name = entity.id;
+      if (entity.mechanism && emissiveMechanisms.has(entity.mechanism.type)) {
+        const glow = glbIndicator(group, entity.color);
+        this.owned.add(glow);
+        return { object: group, indicator: glow.indicator };
+      }
+      return { object: group };
+    }
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
@@ -181,6 +236,10 @@ export class KitLibrary {
     };
     for (const entity of entities) {
       const cast = castsShadow(entity) ? 'cast' : 'none';
+      if (entity.surface) {
+        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}`).appendPatch(patch, entity.position);
+        continue;
+      }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
         batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
@@ -202,8 +261,8 @@ export class KitLibrary {
       const geometry = buffer.geometry();
       if (!geometry) continue;
       this.owned.add(geometry);
-      const [kind, cast] = key.split('|');
-      const material: Material = kind === 'finish' ? this.finish() : this.bodyMaterial;
+      const [kind, cast, surface] = key.split('|');
+      const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.bodyMaterial;
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
       mesh.castShadow = cast === 'cast';

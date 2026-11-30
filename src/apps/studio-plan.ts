@@ -1,8 +1,13 @@
 import { roomSchema, spectrum, type Entity, type Room } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../content/asset-kit';
+import { rotateEntity } from '../content/room-edit';
+import { mountEntityFields, type Choice } from './entity-fields';
 
-export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void, report: (message: string) => void) {
+export function mountPlan(
+  host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void, report: (message: string) => void,
+  textures: () => readonly Choice[] = () => [],
+) {
   const canvas = host.querySelector<HTMLCanvasElement>('[data-plan]')!;
   const ctx = canvas.getContext('2d')!;
   const inspector = host.querySelector<HTMLFormElement>('[data-inspector]')!;
@@ -22,6 +27,9 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   const kitModel = inspector.querySelector<HTMLSelectElement>('[data-kit-model]')!;
   const duplicate = inspector.querySelector<HTMLButtonElement>('[data-clone]')!;
   const remove = inspector.querySelector<HTMLButtonElement>('[data-delete]')!;
+  const rotate = inspector.querySelector<HTMLButtonElement>('[data-rotate]')!;
+  const extra = mountEntityFields(inspector, textures, () => (room?.entities ?? [])
+    .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
   let room: Room | undefined;
   let originX = 0;
   let originZ = 0;
@@ -99,6 +107,8 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
     kitModel.disabled = !entity;
     duplicate.disabled = !entity || entity.mechanism?.type === 'socket';
     remove.disabled = !entity;
+    rotate.disabled = !entity;
+    extra.load(entity);
     const mechanism = entity?.mechanism;
     const configurable = mechanism?.type === 'push-block' || mechanism?.type === 'weight-plate';
     weight.disabled = weightLabel.hidden = !configurable;
@@ -213,10 +223,10 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
     const revised = roomSchema.safeParse({
       ...latest, entities: latest.entities.map(entity => {
         if (entity.id !== selection.value) return entity;
-        entity = {
+        entity = extra.apply({
           ...entity, size: sizes.map(field => field.valueAsNumber), color: color.value, finish: finish.value || undefined,
           model: kitModel.value || undefined,
-        } as typeof entity;
+        } as typeof entity);
         const mechanism = entity.mechanism;
         if (mechanism?.type === 'push-block') return { ...entity, position, mechanism: { ...mechanism, weight: weight.valueAsNumber } };
         if (mechanism?.type === 'weight-plate') return { ...entity, position, mechanism: { ...mechanism, threshold: weight.valueAsNumber } };
@@ -226,6 +236,15 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
         return { ...entity, position };
       }),
     });
+    if (revised.success) write(revised.data);
+    else report(describeError(revised.error));
+  };
+
+  rotate.onclick = () => {
+    const latest = read();
+    if (!latest) return;
+    const revised = roomSchema.safeParse({ ...latest, entities: latest.entities.map(entity =>
+      entity.id === selection.value ? rotateEntity(entity, 1) : entity) });
     if (revised.success) write(revised.data);
     else report(describeError(revised.error));
   };
