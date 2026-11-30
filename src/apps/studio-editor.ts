@@ -2,8 +2,10 @@ import { insertPrefab, prefabLibrary } from '../content/prefabs';
 import { describeError } from '../content/validation-messages';
 import { createClosedRoom } from '../content/room-builder';
 import { ports, roomSchema, type Room } from '../content/room';
-import { kitAssets, type KitAssetId } from '../content/asset-kit';
+import { kitAssets } from '../content/asset-kit';
+import { createPiece } from '../content/pieces';
 import { mountPlan } from './studio-plan';
+import { entityFieldsMarkup, type Choice } from './entity-fields';
 
 export const editorMarkup = `
     <aside class="panel studio-shelf">
@@ -28,6 +30,8 @@ export const editorMarkup = `
           <option value="ceiling-light">Plafonnier commandable</option>
           <option value="spot-light">Spot à ombre</option>
           <option value="light-sensor">Capteur de lumière</option>
+          <option value="decal">Marquage peint</option>
+          <option value="surfaced-block">Bloc à matériau</option>
           <optgroup label="Décor low poly" data-kit-pieces></optgroup>
         </select>
         <button type="button" data-add>Ajouter un élément</button>
@@ -74,8 +78,9 @@ export const editorMarkup = `
         <label>Finition <select data-finish><option value="">Unie</option><option value="industrial-wall">Panneaux industriels</option></select></label>
         <label>Modèle low poly <select data-kit-model></select></label>
         <label>Couleur <input data-color type="color"></label>
+        ${entityFieldsMarkup}
         <button type="submit">Appliquer les paramètres</button>
-        <div class="actions"><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
+        <div class="actions"><button type="button" data-rotate title="Quart de tour autour de la verticale : la boîte de collision reste exacte">Tourner ¼</button><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
       </form>
       <h2>Signaux</h2>
       <form data-connect>
@@ -90,7 +95,7 @@ export const editorMarkup = `
     </aside>
 `;
 
-export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
+export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement, textures: () => readonly Choice[] = () => []) {
   const editResult = host.querySelector<HTMLElement>('[data-edit-result]')!;
   const connect = host.querySelector<HTMLFormElement>('[data-connect]')!;
   const sources = connect.elements.namedItem('from') as HTMLSelectElement;
@@ -124,7 +129,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     editResult.textContent = 'Salle modifiée. Cliquez sur « Jouer ici » pour l’essayer.';
   }
 
-  const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; });
+  const refreshPlan = mountPlan(host, read, write, message => { editResult.textContent = message; }, textures);
   function refreshEditor() {
     refreshPlan();
     const next = read();
@@ -192,59 +197,14 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     }
   };
 
-  const pieces = {
-    block: { label: 'Bloc', solid: true },
-    portable: { label: 'Objet à saisir', solid: false, grippable: true },
-    'portable-mirror': { label: 'Miroir à saisir', solid: false, grippable: true, mechanism: { type: 'mirror', axis: 'y' } },
-    switch: { label: 'Interrupteur', solid: false, mechanism: { type: 'switch', initial: false } },
-    lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
-    door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
-    ramp: { label: 'Rampe', solid: false, shape: 'ramp', slope: '-z', size: [0.8, 0.3, 1.4], y: 0.15 },
-    lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
-      mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
-    'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,
-      mechanism: { type: 'light', kind: 'point', style: 'ceiling', intensity: 4, range: 4 } },
-    'spot-light': { label: 'Spot à ombre', solid: false, size: [0.2, 0.2, 0.3], y: 1.1,
-      mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 6, range: 6, angle: 0.5, pitch: -0.1, shadows: true } },
-    'light-sensor': { label: 'Capteur de lumière', solid: false, size: [0.18, 0.12, 0.18], y: 0.06,
-      mechanism: { type: 'light-sensor', robotLamp: true } },
-  } as const;
   const piece = host.querySelector<HTMLSelectElement>('[data-piece]')!;
   const kitPieces = host.querySelector<HTMLOptGroupElement>('[data-kit-pieces]')!;
   for (const [asset, info] of Object.entries(kitAssets)) {
     if ('decor' in info && info.decor && asset !== 'block') kitPieces.append(new Option(info.label, `kit:${asset}`));
   }
-  const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1 };
   host.querySelector<HTMLButtonElement>('[data-add]')!.onclick = () => {
     const next = read();
-    if (!next) return;
-    if (piece.value.startsWith('kit:')) {
-      const asset = piece.value.slice(4) as KitAssetId;
-      const info = kitAssets[asset];
-      let serial = 1;
-      while (next.entities.some(entity => entity.id === `${asset}-${serial}`)) serial++;
-      const y = raised[asset] ?? info.size[1] / 2;
-      update({ ...next, entities: [...next.entities, {
-        id: `${asset}-${serial}`, label: info.label, position: [0.6, y, -0.6], size: [...info.size],
-        color: '#7d8f99', solid: raised[asset] === undefined, model: asset,
-      }] });
-      return;
-    }
-    const kind = piece.value as keyof typeof pieces;
-    let index = 1;
-    while (next.entities.some(entity => entity.id === `${kind}-${index}`)) index++;
-    const chosen = pieces[kind] as (typeof pieces)[typeof kind] & { size?: readonly number[]; y?: number };
-    const size = chosen.size ? [...chosen.size] : kind === 'portable-mirror' ? [0.18, 0.22, 0.035]
-      : kind === 'portable' ? [0.08, 0.08, 0.08]
-        : kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22];
-    const y = chosen.y ?? (kind === 'portable' || kind === 'portable-mirror' ? size[1]! / 2 : 0.4);
-    const { size: _size, y: _y, ...definition } = chosen;
-    void _size;
-    void _y;
-    update({ ...next, entities: [...next.entities, {
-      ...definition, id: `${kind}-${index}`, position: [0.6, y, -0.6],
-      size, color: kind === 'portable-mirror' ? '#75aea9' : '#d8a45f',
-    }] });
+    if (next) update({ ...next, entities: [...next.entities, createPiece(next, piece.value)] });
   };
   const prefabForm = host.querySelector<HTMLFormElement>('[data-prefab]')!;
   const prefabSelection = prefabForm.elements.namedItem('prefab') as HTMLSelectElement;
@@ -273,5 +233,5 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
   };
   refreshEditor();
 
-  return { replace };
+  return { replace, refresh: refreshEditor };
 }

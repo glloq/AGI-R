@@ -20,7 +20,7 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
-  options: { kit?: KitPack; continuous?: boolean } = {},
+  options: { kit?: KitPack; continuous?: boolean; editable?: boolean } = {},
 ) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
@@ -29,7 +29,11 @@ export function startSession(
   const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
-  const view = new View(host, world, photo, model, options.kit);
+  // Imported textures load from the local store only when a room actually uses one.
+  const view = new View(host, world, photo, model, options.kit, id => import('../loading/texture-store').then(store => store.textureImage(id)),
+    options.editable);
+  /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
+  let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
   const pressed = new Set<string>();
   let frame = 0;
@@ -142,7 +146,7 @@ export function startSession(
   }
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
-    const eye: [number, number, number] = [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
+    const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
     orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(next), view.interior));
     expose('orbitPitch', orbit.pitch.toFixed(2));
   }
@@ -411,6 +415,26 @@ export function startSession(
       };
     },
     get diagnostics() { return latest; },
+    /** Camera orbit, kept when the editor rebuilds the session. */
+    get orbit() { return orbit; },
+    set orbit(value: Orbit) {
+      orbit = value;
+      drawnSignature = undefined;
+    },
+    /** Edit mode hooks (E1): in-place visual changes, selection, camera focus and picking. */
+    edit: {
+      upsert: (entity: Parameters<View['upsertEntity']>[0]) => view.upsertEntity(entity),
+      remove: (id: string) => view.removeEntity(id),
+      preview: (id: string, position?: readonly [number, number, number]) => view.setPreview(id, position),
+      select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
+      focus(point?: [number, number, number]) {
+        focus = point;
+        view.setFocus(point);
+      },
+      ray: (x: number, y: number) => view.ray(x, y),
+      project: (point: readonly [number, number, number]) => view.project(point),
+      canvas,
+    },
     setPaused(value: boolean) {
       if (paused === value) return;
       paused = value;

@@ -409,7 +409,7 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
   await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 
@@ -449,6 +449,8 @@ test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async 
 });
 
 test('monte la rampe au clavier puis passe tête baissée sous le linteau', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=terrain');
@@ -479,6 +481,8 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
 });
 
 test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mezzanine', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=elevators');
@@ -504,6 +508,8 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
 });
 
 test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe du robot', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=lighting');
@@ -529,4 +535,92 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   await page.keyboard.press('f');
   await page.clock.runFor(600);
   await expect(trace).toContainText('dark-sensor · inactif');
+});
+
+test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot, même en profil économique', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await page.getByLabel('Profil').selectOption('eco');
+  await canvas.focus();
+  const trace = page.locator('[data-trace]');
+  await goTo(page, -1.9, 1.75);
+  await face(page, 0, true);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('lamp-mark · actif');
+  await goTo(page, 0, -0.5);
+  await face(page, 0, true);
+  await page.keyboard.press('f');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('uv-mark · actif');
+});
+
+test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart de tour, ajout annulé, puis joue la version éditée', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const panel = page.locator('[data-sandbox-editor]');
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
+  const editCanvas = page.locator('canvas[data-robot-model]');
+  await panel.getByLabel(/^Entité/).selectOption('crate');
+  await expect(editCanvas).toHaveAttribute('data-edit-selection', 'crate');
+  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  await editCanvas.scrollIntoViewIfNeeded();
+  await expect(editCanvas).toHaveAttribute('data-edit-anchor', /^\d+,\d+$/);
+  const [x, y] = (await editCanvas.getAttribute('data-edit-anchor'))!.split(',').map(Number) as [number, number];
+  // The crate is already selected: pressing on it drags it on the horizontal grid.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 4 });
+  await page.mouse.move(x + 90, y + 10, { steps: 4 });
+  await page.mouse.up();
+  const crateX = panel.getByLabel('X (m)');
+  await expect(crateX).not.toHaveValue('-1.6');
+  const moved = Number(await crateX.inputValue());
+  expect(Math.abs(moved / 0.25 - Math.round(moved / 0.25))).toBeLessThan(1e-6);
+  await expect(panel.getByLabel('Largeur')).toHaveValue('0.9');
+  await editCanvas.focus();
+  await page.keyboard.press('r');
+  await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
+  await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
+  await panel.getByLabel(/^Élément/).selectOption('block');
+  await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+  await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
+  await editCanvas.focus();
+  await page.keyboard.press('Control+z');
+  await expect(panel.getByLabel(/^Entité/).locator('option[value="block-1"]')).toHaveCount(0);
+  // Three pieces and a wire, undone and redone, all from the 3D editor.
+  for (const kind of ['switch', 'door', 'lamp']) {
+    await panel.getByLabel(/^Élément/).selectOption(kind);
+    await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+    await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
+  }
+  await panel.getByLabel(/^Source/).selectOption('switch-1');
+  await panel.getByLabel(/^Destination/).selectOption('door-1/in');
+  await page.getByRole('button', { name: 'Relier les signaux' }).click();
+  const wires = panel.getByLabel(/^Connexion existante/);
+  await expect(wires).toContainText('switch-1 → door-1 / in');
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(wires).not.toContainText('switch-1 → door-1 / in');
+  await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
+  await expect(wires).toContainText('switch-1 → door-1 / in');
+  await page.getByRole('button', { name: 'Jouer' }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await panel.getByLabel(/^Entité/).selectOption('crate');
+  await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
+  await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
+  await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
 });

@@ -1,4 +1,6 @@
 import './studio.css';
+import { mountTextures, texturesMarkup } from './studio-textures';
+import type { Choice } from './entity-fields';
 import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
 import { findLabScene, labCatalog } from '../content/lab-catalog';
@@ -27,7 +29,7 @@ export function mount(host: HTMLElement) {
         <button type="button" data-example>Remplacer le JSON par l’exemple</button>
       </div>
       <details><summary>Catalogue des mécanismes et ports</summary><ul data-catalog></ul></details>
-      <label for="room-data">Salle JSON v3</label>
+      <label for="room-data">Salle JSON v4</label>
       <textarea id="room-data" rows="11" spellcheck="false"></textarea>
       <button type="button" data-schema>Exporter le schéma JSON</button>
       <label for="room-file">Importer une salle JSON</label>
@@ -44,12 +46,16 @@ export function mount(host: HTMLElement) {
       <button type="button" data-kit-deactivate>Désactiver le pack actif</button>
       <p data-kit role="status"></p>
       <p data-kit-active role="status"></p>
+      ${texturesMarkup}
     </details>
     </section>`;
   const result = host.querySelector<HTMLElement>('[data-result]')!;
   const input = host.querySelector('textarea')!;
   input.value = JSON.stringify(room, null, 2);
-  const { replace } = mountEditor(host, input);
+  let textureChoices: () => readonly Choice[] = () => [];
+  const { replace, refresh: refreshEditor } = mountEditor(host, input, () => textureChoices());
+  const textures = mountTextures(host, () => refreshEditor());
+  textureChoices = textures.choices;
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
   fillSceneOptions(examples, labCatalog);
   host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = async () => {
@@ -248,7 +254,7 @@ export function mount(host: HTMLElement) {
   };
   host.querySelector<HTMLButtonElement>('[data-schema]')!.onclick = async () => {
     const schema = (await import('./room-json-schema')).roomJsonSchema();
-    download('agi-r-room-v3.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
+    download('agi-r-room-v4.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
   };
   host.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => {
     try {
@@ -258,5 +264,8 @@ export function mount(host: HTMLElement) {
       result.textContent = describeError(error);
     }
   };
-  return () => { disposed = true; };
+  return () => {
+    disposed = true;
+    textures.dispose();
+  };
 }

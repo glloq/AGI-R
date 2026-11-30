@@ -112,3 +112,12 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 #boot[hidden] { display: none; }
 #boot strong { color: #f2c68f; font-family: monospace; }
 #boot p { margin: 0.35rem 0 0; }
+.sandbox-editor form, .sandbox-editor fieldset { display: grid; gap: 6px; min-width: 0; }
+.sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
+.sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }
+.sandbox-editor label { display: grid; gap: 3px; font-size: 0.85rem; }
+.sandbox-editor label.inline { display: flex; align-items: center; gap: 6px; }
+.sandbox-editor .studio-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sandbox-editor input, .sandbox-editor select { max-width: 100%; min-width: 0; }
+.sandbox-editor .hint { font-size: 0.85rem; }
+.sandbox-editor [hidden] { display: none; }

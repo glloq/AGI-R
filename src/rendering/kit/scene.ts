@@ -3,6 +3,10 @@ import {
   type Object3D, type Texture,
 } from 'three';
 import { kitAssetFor } from '../../content/asset-kit';
+import { localSize, visualQuarterTurns } from '../../content/room-edit';
+import { surfacePatches, type FacePatch } from '../surfaces/geometry';
+import { SurfaceLibrary } from '../surfaces/library';
+import { buildDecal } from '../surfaces/decal';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -37,18 +41,36 @@ class BatchBuffer {
   readonly colors: number[] = [];
   readonly uvs: number[] = [];
 
-  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[]) {
+  /** Appends a geometry turned by `quarters` quarter turns around Y, then moved to `offset`. */
+  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[], quarters = 0) {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     const colors = geometry.getAttribute('color');
     const uv = geometry.getAttribute('uv');
+    // +90° around Y maps (x, z) to (z, -x), like Object3D.rotation.y.
+    const turn = (x: number, z: number): [number, number] => {
+      for (let q = 0; q < quarters; q++) [x, z] = [z, -x];
+      return [x, z];
+    };
     for (let i = 0; i < position.count; i++) {
-      this.positions.push(position.getX(i) + offset[0]!, position.getY(i) + offset[1]!, position.getZ(i) + offset[2]!);
-      this.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      const [px, pz] = turn(position.getX(i), position.getZ(i));
+      const [nx, nz] = turn(normal.getX(i), normal.getZ(i));
+      this.positions.push(px + offset[0]!, position.getY(i) + offset[1]!, pz + offset[2]!);
+      this.normals.push(nx, normal.getY(i), nz);
       if (color) this.colors.push(color[0]!, color[1]!, color[2]!);
       else this.colors.push(colors.getX(i), colors.getY(i), colors.getZ(i));
       if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
     }
+  }
+
+  /** Appends a painted face moved to `offset` (UVs are already in world texture repeats). */
+  appendPatch(patch: FacePatch, offset: readonly number[]) {
+    for (let i = 0; i < patch.positions.length; i += 3) {
+      this.positions.push(patch.positions[i]! + offset[0]!, patch.positions[i + 1]! + offset[1]!, patch.positions[i + 2]! + offset[2]!);
+      this.normals.push(patch.normals[i]!, patch.normals[i + 1]!, patch.normals[i + 2]!);
+      this.colors.push(...patch.tint);
+    }
+    this.uvs.push(...patch.uvs);
   }
 
   geometry() {
@@ -81,18 +103,55 @@ export class KitLibrary {
   private readonly cache = new Map<string, Parts>();
   private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
   private readonly owned = new Set<{ dispose(): void }>();
+  /** Resources that belong to one instance only (markings): freed when that instance is released. */
+  private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
   private finishTexture?: Texture;
+
+  /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
+  constructor(private surfaceLibrary?: SurfaceLibrary) {
+    if (surfaceLibrary) this.owned.add(surfaceLibrary);
+  }
+
+  private get surfaces() {
+    if (!this.surfaceLibrary) {
+      this.surfaceLibrary = new SurfaceLibrary();
+      this.owned.add(this.surfaceLibrary);
+    }
+    return this.surfaceLibrary;
+  }
+
+  /** Painted box of a surfaced entity: one mesh per material, faces exactly on the collider. */
+  private surfaced(entity: Entity) {
+    const group = new Group();
+    const byMaterial = new Map<string, BatchBuffer>();
+    for (const patch of surfacePatches(entity)) {
+      let buffer = byMaterial.get(patch.material);
+      if (!buffer) byMaterial.set(patch.material, buffer = new BatchBuffer());
+      buffer.appendPatch(patch, [0, 0, 0]);
+    }
+    for (const [material, buffer] of byMaterial) {
+      const geometry = buffer.geometry()!;
+      this.owned.add(geometry);
+      const mesh = new Mesh(geometry, this.surfaces.material(material));
+      mesh.castShadow = castsShadow(entity);
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  }
 
   private parts(entity: Entity): Parts {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${visualQuarterTurns(entity) % 2}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
-    const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
+    // Turned visuals are modelled in their local size, then rotated by the instance.
+    const size = visualQuarterTurns(entity) ? localSize(entity) : [...entity.size] as [number, number, number];
+    const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = clue;
     let parts: Parts;
     if (emissive && light.triangles) {
@@ -129,6 +188,25 @@ export class KitLibrary {
 
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+    if (entity.mechanism?.type === 'decal') {
+      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id));
+      for (const resource of resources) this.owned.add(resource);
+      const group = new Group();
+      group.name = entity.id;
+      group.add(mesh);
+      this.perObject.set(group, resources);
+      return { object: group };
+    }
+    if (entity.surface) {
+      const group = this.surfaced(entity);
+      group.name = entity.id;
+      if (entity.mechanism && emissiveMechanisms.has(entity.mechanism.type)) {
+        const glow = glbIndicator(group, entity.color);
+        this.owned.add(glow);
+        return { object: group, indicator: glow.indicator };
+      }
+      return { object: group };
+    }
     const parts = this.parts(entity);
     const group = new Group();
     group.name = entity.id;
@@ -150,10 +228,20 @@ export class KitLibrary {
       group.add(light);
       indicator = on => { light.material = on ? active : inactive; };
     }
+    group.rotation.y = visualQuarterTurns(entity) * Math.PI / 2;
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
     return { object: group, indicator };
+  }
+
+  /** Frees what an instance owns alone (edit mode replaces visuals); shared kit parts stay cached. */
+  releaseInstance(object: Object3D) {
+    for (const resource of this.perObject.get(object) ?? []) {
+      resource.dispose();
+      this.owned.delete(resource);
+    }
+    this.perObject.delete(object);
   }
 
   /**
@@ -169,17 +257,23 @@ export class KitLibrary {
     };
     for (const entity of entities) {
       const cast = castsShadow(entity) ? 'cast' : 'none';
+      if (entity.surface) {
+        for (const patch of surfacePatches(entity)) batch(`surface|${cast}|${patch.material}`).appendPatch(patch, entity.position);
+        continue;
+      }
       if (entity.finish && !entity.model) {
         const box = new BoxGeometry(...entity.size).toNonIndexed();
         batch(`finish|${cast}`).append(box, entity.position, linear(entity.color));
         box.dispose();
         continue;
       }
-      const { body, light } = buildKitAsset(kitAssetFor(entity), { size: [...entity.size], color: entity.color, slope: entity.slope });
+      const quarters = visualQuarterTurns(entity);
+      const size = quarters ? localSize(entity) : [...entity.size] as [number, number, number];
+      const { body, light } = buildKitAsset(kitAssetFor(entity), { size, color: entity.color, slope: entity.slope });
       for (const mesher of [body, light]) {
         const geometry = mesher.geometry(true);
         if (!geometry) continue;
-        batch(`kit|${cast}`).append(geometry, entity.position);
+        batch(`kit|${cast}`).append(geometry, entity.position, undefined, quarters);
         geometry.dispose();
       }
     }
@@ -188,8 +282,8 @@ export class KitLibrary {
       const geometry = buffer.geometry();
       if (!geometry) continue;
       this.owned.add(geometry);
-      const [kind, cast] = key.split('|');
-      const material: Material = kind === 'finish' ? this.finish() : this.bodyMaterial;
+      const [kind, cast, surface] = key.split('|');
+      const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.bodyMaterial;
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
       mesh.castShadow = cast === 'cast';
@@ -224,6 +318,7 @@ export class KitLibrary {
   dispose() {
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
+    this.perObject.clear();
     this.cache.clear();
     this.stateMaterials.clear();
     this.bodyMaterial.dispose();

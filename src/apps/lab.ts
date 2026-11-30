@@ -6,6 +6,8 @@ import { download, fillSceneOptions, layout } from './layout';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
+import { mountSandboxEditor, sandboxEditorMarkup } from './sandbox-editor';
+import type { Room } from '../content/room';
 
 export function mount(host: HTMLElement) {
   const request = new URLSearchParams(location.search).get('scene')
@@ -14,6 +16,7 @@ export function mount(host: HTMLElement) {
   const stage = layout(host, initial.label, 'Sandbox', `
     <section class="panel">
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
+      <button type="button" data-edit-mode aria-pressed="false">Éditer</button>
       <button type="button" data-reset>Réinitialiser la scène</button>
       <a data-scene-link> Lien direct vers la scène</a>
       <button type="button" data-pause aria-pressed="false">Pause simulation</button>
@@ -47,6 +50,7 @@ export function mount(host: HTMLElement) {
         </table>
       </details>
     </section>
+    ${sandboxEditorMarkup}
     ${checksMarkup}`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
@@ -83,7 +87,7 @@ export function mount(host: HTMLElement) {
   let active = false;
   let mounted = true;
   pause.onclick = () => {
-    if (!active) return;
+    if (!active || editor.document) return;
     paused = !paused;
     session.setPaused(paused);
     pause.textContent = paused ? 'Reprendre la simulation' : 'Pause simulation';
@@ -118,7 +122,7 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     edit.disabled = true;
     try {
-      await writeStudioDraft({ json: JSON.stringify(session.world.room, null, 2) });
+      await writeStudioDraft({ json: JSON.stringify(editor.document ?? session.world.room, null, 2) });
       if (mounted) location.assign('./?page=studio&resume=1');
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
@@ -181,6 +185,9 @@ export function mount(host: HTMLElement) {
     }
     if (token !== generation || !mounted) return false;
     const previous = active ? session.world.room.id : undefined;
+    editor.cancel();
+    pause.disabled = false;
+    step.disabled = !paused;
     try {
       if (active) session.dispose();
       active = false;
@@ -200,6 +207,32 @@ export function mount(host: HTMLElement) {
       return false;
     }
   }
+  /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
+  function rebuild(room: Room, editable: boolean) {
+    const orbit = active ? session.orbit : undefined;
+    if (active) session.dispose();
+    active = false;
+    session = startSession(stage, room, undefined, undefined, undefined, { editable });
+    active = true;
+    const pack = activeKit();
+    if (pack) session.applyKitPack(pack);
+    session.setProfile(profile.value);
+    session.setPaused(editable || paused);
+    if (orbit) session.orbit = orbit;
+    pause.disabled = step.disabled = editable;
+    if (!editable) {
+      step.disabled = !paused;
+      trace.textContent = '';
+      replayResult.textContent = '';
+      const selected = findLabScene(scene.value);
+      if (selected) describe(selected);
+    }
+  }
+  const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
+    session: () => session,
+    rebuild,
+  });
+
   scene.onchange = async () => {
     if (await reset()) history.replaceState(history.state, '', link.href);
   };
@@ -219,6 +252,7 @@ export function mount(host: HTMLElement) {
   return () => {
     mounted = false;
     kitLifetime.abort();
+    editor.dispose();
     checks.dispose();
     if (active) session.dispose();
   };

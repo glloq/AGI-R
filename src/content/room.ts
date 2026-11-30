@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds } from './asset-kit';
+import { faces, isSurfaceMaterial, markingSymbols, TEXTURE_ID } from './surface-materials';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -11,6 +12,7 @@ const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+const surfaceId = z.string().check(z.refine(isSurfaceMaterial, 'Matériau de surface inconnu.'));
 const coordinate = num(-100, 100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
 const dimension = pos(100);
@@ -106,6 +108,20 @@ const mechanisms = z.discriminatedUnion('type', [
   }),
   /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
   z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true) }),
+  /**
+   * Painted marking on a face: text, symbol or imported texture. Output: visible. `clue` markings
+   * are never reduced, merged or dropped; `reveal` shows them only under the robot lamp or a light.
+   */
+  z.strictObject({
+    type: z.literal('decal'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
+    content: z.enum(['text', 'symbol', 'texture']),
+    text: z.optional(z.string().check(z.minLength(1), z.maxLength(24))),
+    symbol: z.optional(z.enum(markingSymbols)),
+    texture: z.optional(z.string().check(z.regex(TEXTURE_ID))),
+    clue: z._default(z.boolean(), false),
+    reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
+    light: z.optional(id),
+  }),
 ]);
 
 export type Mechanism = z.infer<typeof mechanisms>;
@@ -131,6 +147,7 @@ export const ports: Record<MechanismType, Ports> = {
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
+  decal: { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
   projector: { inputs: { in: 'boolean' } },
@@ -184,7 +201,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 3;
+export const ROOM_SCHEMA_VERSION = 4;
 
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
@@ -195,7 +212,8 @@ export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
   // v2 → v3 only adds optional fields (ramps, elevators, lights, battery, room lighting).
-  if (document.schemaVersion === 2) return { ...document, schemaVersion: 3 };
+  // v2 → v3 → v4 only add optional fields (v4: quarter-turn yaw, surfaces, painted markings).
+  if (document.schemaVersion === 2 || document.schemaVersion === 3) return { ...document, schemaVersion: 4 };
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -206,10 +224,10 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return { ...document, schemaVersion: 3, entities };
+  return { ...document, schemaVersion: 4, entities };
 }
 
-/** Current document schema (v3), without migration: used for exports and JSON Schema. */
+/** Current document schema (v4), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -236,6 +254,18 @@ export const roomDocumentSchema = z.strictObject({
     /** `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement. */
     shape: z.optional(z.enum(['box', 'ramp'])),
     slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
+    /**
+     * Quarter turns around Y (visual only). `size` always stays the world-axis box used for
+     * collisions: rotating an entity swaps its width and depth instead of tilting its collider.
+     */
+    yaw: z.optional(z.int().check(z.gte(0), z.lte(3))),
+    /** Materials of the box faces, sized in metres (`scale` = metres per texture repeat). */
+    surface: z.optional(z.strictObject({
+      material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
+      faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
+        material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
+      }))),
+    })),
     grippable: z.optional(z.literal(true)),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
@@ -281,6 +311,17 @@ export const roomDocumentSchema = z.strictObject({
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope }, index) => {
     if ((shape === 'ramp') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    }
+    if (mechanism?.type === 'decal') {
+      const needed = { text: mechanism.text, symbol: mechanism.symbol, texture: mechanism.texture }[mechanism.content];
+      if (needed === undefined) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Le marquage doit fournir le contenu choisi (texte, symbole ou texture).' });
+      }
+      if ((mechanism.reveal === 'light') !== (mechanism.light !== undefined) ||
+          (mechanism.light !== undefined && entities.get(mechanism.light)?.mechanism?.type !== 'light')) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe de la salle.' });
+      }
+      if (solid) context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un marquage est peint : il ne peut pas être solide.' });
     }
     if (shape === 'ramp' && slope) {
       const run = size[slope[1] === 'x' ? 0 : 2];

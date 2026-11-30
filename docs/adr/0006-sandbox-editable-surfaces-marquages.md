@@ -1,0 +1,22 @@
+# 0006 — Sandbox éditable : rotation, surfaces, textures et marquages
+
+## Décision
+
+**Schéma v4, migration identité.** v4 n’ajoute que des champs optionnels (`yaw`, `surface`, mécanisme `decal`). Un document v2 ou v3 est relu tel quel avec `schemaVersion: 4`.
+
+**Rotation par quarts de tour (E2).** `size` reste toujours la boîte de collision dans les axes du monde. Tourner une entité échange largeur et profondeur. Tout ce qui est stocké en coordonnées monde tourne avec elle : pente, faces nommées, course des portes et coulisses, axe des pièces tournantes, visée des projecteurs et des spots, orientation des marquages. `yaw` ne fait tourner que le visuel. Quatre quarts de tour rendent l’entité d’origine. Aucune collision inclinée n’est présentée comme exacte : une rotation libre exigera des OBB testées.
+
+**Matériaux de surface (E3).** Le champ `surface` porte un matériau, une teinte et une taille de motif en mètres (`scale`). Des remplacements par face sont possibles (`top`, `bottom`, `north`, `south`, `east`, `west`). Les dix matériaux procéduraux sont peints dans un canvas de 256 px par un générateur pseudo-aléatoire déterministe : aucun téléchargement, et une image identique à chaque chargement. Les UV viennent des coordonnées monde divisées par `scale`, si bien qu’un motif garde sa taille réelle et continue d’un mur à l’autre. La teinte est une couleur de sommet. Un seul matériau existe par identifiant de surface, et les lots statiques sont groupés par `surface|ombre|matériau`.
+
+**Textures importées (E4).** Seuls PNG, JPEG et WebP sont acceptés, reconnus par leurs octets magiques, jamais par le nom ou le type déclaré. Limites : 8 Mio, 2 048 px de côté, 64 textures. L’identifiant `tex-` suivi de 16 chiffres hexadécimaux est tiré du SHA-256 du contenu. Les octets d’origine sont stockés dans la base locale `agi-r-assets` (version 2, ouverture partagée avec le pack de kit) et revalidés à chaque décodage. Une texture absente ou illisible s’affiche avec un motif de secours visible (damier magenta et « ? »). Le pack de textures est un GLB : un plan par texture, l’identifiant dans les extras glTF (`agirTexture`). Réimporté après une retouche dans Blender, il garde les identifiants : les salles qui les utilisent prennent la nouvelle image.
+
+**Marquages peints (E5).** Le mécanisme `decal` peint un texte, un symbole ou une texture importée sur un côté de sa boîte, 2 mm en avant, avec un décalage de polygone et sans ombre portée. Il n’est jamais fusionné. Un modèle GLB importé ou un pack de kit ne peut pas le remplacer, ni remplacer une boîte habillée d’une surface. `clue: true` ajoute une légère émission tirée de sa propre image : l’indice reste lisible quel que soit le budget de lumières ou le profil. `reveal` vaut `always`, `robot-lamp` ou `light`. Le monde calcule cette révélation à chaque tick par la même géométrie que les capteurs de lumière : portée, cône, ligne de vue testée 1 cm devant la face peinte. La sortie booléenne du marquage est donc rejouable et câblable.
+
+**Édition dans la vue 3D (E1).** « Éditer » reconstruit la session à partir du document en cours, simulation en pause, avec une vue sans fusion statique : chaque entité est un objet propre. Les modifications passent toutes par `roomSchema`, puis remplacent les visuels concernés sur place. Un changement d’éclairage, de batterie ou d’une lampe reconstruit la vue, en gardant la caméra. La sélection se fait par un rayon contre les boîtes de collision (`editor-pick.ts`, sans GPU). Le glisser suit le plan horizontal de l’objet, aligné sur la grille ; un aperçu déplace le visuel et une seule commande annulable est créée au relâchement. La palette d’éléments (`content/pieces.ts`) et les champs de surface et de marquage (`apps/entity-fields.ts`) sont communs au Studio et à la Sandbox. « Jouer » relance la simulation depuis le document édité.
+
+## Conséquences
+
+- Une salle construite dans le Studio ou dans la Sandbox est le même document. Un test vérifie que l’aller-retour édition puis jeu redonne chacune des 29 scènes à l’identique.
+- En édition, toutes les entités sont dessinées séparément : plus d’appels de rendu qu’en jeu. Ce surcoût est accepté pendant l’édition et disparaît en jeu, où la fusion revient.
+- Les matériaux procéduraux sont générés à 256 px dans tous les profils. Le réglage par profil (512 px ou 1 024 px) et la mesure de la mémoire des textures restent à faire.
+- Rien n’est qualifié sur matériel ancien : le temps GPU des surfaces texturées et des marquages n’a pas été mesuré.
