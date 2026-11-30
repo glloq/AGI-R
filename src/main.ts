@@ -45,11 +45,6 @@ async function navigate() {
   }
   const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' ? `/${page}`
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' ? '/lab' : hash as keyof typeof routes;
-  for (const link of document.querySelectorAll('nav a')) {
-    const href = link.getAttribute('href');
-    if ((href === './?page=studio' && path === '/lab') || (href === './?page=atelier' && path === '/atelier')) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
-  }
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
     const { mount } = await routes[path]();

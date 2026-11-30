@@ -15,6 +15,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 
 Tous les boutons sont dans l’en-tête : scène, Réinitialiser, Éditer/Jouer, Nouvelle salle, Catalogue, Inspecteur, Tests, Aide, Réglages.
 
+- **Pas d’en-tête de site** : la page (GitHub Pages compris) commence directement par la barre du Studio (titre, Scène, Station, boutons).
 - **En jeu**, seule la vue du jeu reste, sur toute la largeur ; l’objectif de la scène apparaît quelques secondes en bandeau (il reste dans « Aide »). Le catalogue et l’inspecteur n’existent qu’en édition.
 - **En édition**, le catalogue (images) est à gauche, la vue au centre avec sa barre de vue, l’inspecteur à droite ; leurs largeurs se règlent et ils se masquent depuis l’en-tête.
 - **Tests** (simulation pas à pas, rejeu, trace, signaux en direct, fichiers, textures, plan 2D) s’ouvre sous la vue, en jeu comme en édition, fermé par défaut.

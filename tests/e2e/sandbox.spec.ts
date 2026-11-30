@@ -341,8 +341,8 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
 
 test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', async ({ page }) => {
   await page.goto('./?page=studio&scene=socket');
-  const navigation = page.getByRole('navigation', { name: 'Modes' });
-  await expect(navigation.getByRole('link')).toHaveCount(1);
+  // No site header above the Studio: the page starts with the Studio itself.
+  await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
   // The 2D plan opens the room being played and brings it back into the 3D editor.

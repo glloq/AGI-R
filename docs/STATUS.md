@@ -66,6 +66,12 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Page sans en-tête (2026-11-30)
+
+- L’en-tête du site (logo « AGI-R » et lien « AGI-R Studio ») est retiré de `index.html`, de GitHub Pages compris. La page commence par la barre du Studio, et les panneaux et la vue du jeu récupèrent sa hauteur (environ 64 px). Le code qui marquait le lien actif est supprimé.
+- Correctif : le menu « Station » restait affiché sur les scènes sans station (une règle CSS l’emportait sur `hidden`).
+- Vérifié : l’e2e du Studio contrôle l’absence d’en-tête. La suite e2e complète passe à 83/83 (salles de présentation comprises), avec 318 tests unitaires et le build.
+
 ## Salles de présentation fermées, regroupées par famille (2026-11-30)
 
 Décision : [ADR 0012](adr/0012-salles-de-presentation.md). Le catalogue du Studio passe de 34 scènes à 11. Les 31 anciens exemples sont devenus des **stations** de 7 salles fermées : portes et commandes, mémoire et logique, objets et console, rayons et filtres, photo et secrets visuels, lumières et marquages, plateformes et ascenseurs. S’y ajoutent la vitrine, la batterie, le bureau à taille humaine et la galerie du kit.
