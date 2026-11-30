@@ -30,7 +30,7 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await data.fill('{"schemaVersion":2}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
-  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
   await page.getByRole('link', { name: 'Benchmark' }).click();
   await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
   const download = page.waitForEvent('download');
@@ -78,7 +78,11 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
   await page.getByLabel('Importer un GLB').setInputFiles(model);
   await expect(page.locator('[data-model]')).toContainText('11 racines identifiées');
   await expect(room).toHaveValue(before);
-  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page).toHaveURL(/page=studio-test$/);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await expect(room).toHaveCount(0);
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.down('d');
   await page.keyboard.down('w');
@@ -87,6 +91,12 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await page.getByRole('link', { name: 'Retour au Studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.locator('[data-model]')).toContainText('Modèle GLB restauré');
+  await expect(room).toHaveValue(before);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
   const reexport = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter GLB' }).click();
   expect((await reexport).suggestedFilename()).toBe('reference.glb');
@@ -469,7 +479,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
   await page.getByLabel('Destination', { exact: true }).selectOption('door-1/in');
   await page.getByRole('button', { name: 'Relier les signaux' }).click();
   await page.getByRole('button', { name: 'Jouer ici' }).click();
-  await expect(page.locator('[data-result]')).toContainText('Salle validée');
+  await expect(page).toHaveURL(/page=studio-test$/);
   await page.locator('canvas[data-robot-model]').focus();
   await expect(page.locator('[data-status]')).toContainText('Interrupteur');
   await page.keyboard.press('e');
@@ -575,6 +585,10 @@ test('incline le miroir et éclaire le détecteur en hauteur en profil économiq
 });
 
 test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface', async ({ page }) => {
+  const gpuErrors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && /WebGLProgram|shader/i.test(message.text())) gpuErrors.push(message.text());
+  });
   await page.addInitScript(() => {
     const draw = CanvasRenderingContext2D.prototype.putImageData;
     Object.defineProperty(CanvasRenderingContext2D.prototype, 'putImageData', {
@@ -608,13 +622,39 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await expect(canvas).toHaveAttribute('data-photos', '1');
   await expect(page.locator('html')).toHaveAttribute('data-photo-pixels', 'true');
   await expect(page.getByRole('img', { name: 'Dernière photo du robot' })).toBeVisible();
+  const baseline = await canvas.screenshot();
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  const lit = await canvas.screenshot();
+  const pixels = await page.evaluate(async ([before, after]) => {
+    async function decode(base64: string) {
+      const response = await fetch(`data:image/png;base64,${base64}`);
+      const image = await createImageBitmap(await response.blob());
+      const buffer = new OffscreenCanvas(image.width, image.height);
+      const context = buffer.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      image.close();
+      return context.getImageData(0, 0, buffer.width, buffer.height).data;
+    }
+    const [unlit, projected] = await Promise.all([decode(before!), decode(after!)]);
+    let brighter = 0;
+    let darker = 0;
+    for (let i = 0; i < unlit.length; i += 4) {
+      const delta = projected[i]! + projected[i + 1]! + projected[i + 2]!
+        - unlit[i]! - unlit[i + 1]! - unlit[i + 2]!;
+      if (delta > 12) brighter++;
+      if (delta < -12) darker++;
+    }
+    return { brighter, darker };
+  }, [baseline.toString('base64'), lit.toString('base64')]);
+  expect(pixels.brighter).toBeGreaterThan(100);
+  expect(pixels.darker).toBeLessThan(pixels.brighter / 10);
   await page.keyboard.press('a');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'off');
+  expect(gpuErrors).toEqual([]);
 });
 
 test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', async ({ page }) => {
@@ -699,8 +739,8 @@ test('superpose la photo et la trame du lecteur puis saisit le chiffre au termin
 
 test('édite le matériau, duplique et supprime un élément depuis l’atelier Studio', async ({ page }) => {
   await page.goto('./#/studio');
-  await expect(page.locator('.studio-center canvas[data-plan]')).toBeVisible();
-  await expect(page.locator('.studio-center canvas[data-robot-model]')).toBeVisible();
+  await expect(page.locator('.studio-map canvas[data-plan]')).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
   await expect(page.locator('[data-studio-advanced]')).not.toHaveAttribute('open');
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Entité', { exact: true }).selectOption('west');

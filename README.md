@@ -37,7 +37,7 @@ Quatre entrées envisagées : Player, Studio, Lab (mécanismes isolés), Benchma
 
 ## Studio et tests
 
-- [Ouvrir le Studio sur GitHub Pages](https://glloq.github.io/AGI-R/#/studio)
+- [Ouvrir le Studio sur GitHub Pages](https://glloq.github.io/AGI-R/?page=studio)
 - [Tester les mécanismes dans le Lab](https://glloq.github.io/AGI-R/#/lab)
 - [Ouvrir le Benchmark](https://glloq.github.io/AGI-R/#/benchmark)
 - [Consulter la CI et récupérer la bêta](https://github.com/glloq/AGI-R/actions/workflows/ci.yml)
@@ -54,7 +54,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Déplace le robot avec **ZQSD** ou les flèches. **S** et **↓** reculent en gardant le cap. Ajoute **Q/D** ou **←/→** pour braquer en reculant. En vue extérieure, les commandes avant et latérales donnent une direction par rapport à la caméra. Le robot s’oriente progressivement et avance dans l’axe de ses chenilles. **A** bascule entre la vue extérieure et la vue du R‑01. En vue embarquée, **Q/D** font pivoter le châssis et **Z/S** déplacent le robot dans son axe. Dans la vue du robot, glisse à la souris pour viser, utilise **+ / −** pour zoomer et appuie sur **E** pour prendre la photo. **P** affiche la dernière photo sur la première surface visée et la masque au second appui. En reculant tout en gardant la surface en joue, la projection grandit jusqu’aux bords disponibles. Le zoom de la caméra agit sur le cadrage de la photo. Hors de la vue du robot, **E** interagit avec les mécanismes.
+Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Déplace le robot avec **ZQSD** ou les flèches. **S** et **↓** reculent en gardant le cap. Ajoute **Q/D** ou **←/→** pour braquer en reculant. En vue extérieure, les commandes avant et latérales donnent une direction par rapport à la caméra. Le robot s’oriente progressivement et avance dans l’axe de ses chenilles. **A** bascule entre la vue extérieure et la vue du R‑01. En vue embarquée, **Q/D** font pivoter le châssis et **Z/S** déplacent le robot dans son axe. Dans la vue du robot, glisse à la souris pour viser, utilise **+ / −** pour zoomer et appuie sur **E** pour prendre la photo. **P** affiche la dernière photo sur la première surface visée et la masque au second appui. En reculant, la projection grandit jusqu’aux bords disponibles. Sous un angle oblique, elle se déforme avec la perspective. La photo ajoute de la lumière à la surface, dont la texture reste visible. Le zoom de la caméra agit sur le cadrage de la photo. Hors de la vue du robot, **E** interagit avec les mécanismes.
 
 **& / é** monte ou descend la tête, **" / '** la tourne vers Y− ou Y+. **B** active les jumelles en vue extérieure et **F** allume la lampe. La photo est conservée lors des changements de salle du Player pendant la visite.
 
@@ -62,7 +62,7 @@ Dans le Lab, ouvre « Pince et miroir mobile ». **G** saisit un petit objet dev
 
 Dans `#/play`, l’interrupteur ouvre l’accès à l’annexe. Le Player enregistre la salle active, la position du robot et les interrupteurs dans IndexedDB. Après rechargement, la visite reprend au dernier point enregistré, y compris après un aller-retour par l’annexe.
 
-`#/studio` permet de créer une salle fermée, de placer et relier des éléments depuis le plan, puis de jouer la salle avec le même moteur. Le [guide de construction](docs/13-audit-construction.md) décrit le parcours. Studio valide aussi le JSON v1. Exporter le GLB et le JSON séparément. Dans Blender, importer le GLB, garder chaque propriété personnalisée `agirId` sur sa racine et activer l’export des propriétés personnalisées lors du retour. Réimporter le modèle dans Studio. Les positions des racines, les collisions et les signaux du jeu suivent le JSON.
+`?page=studio` ouvre l’éditeur 2D. « Jouer ici » ouvre une page séparée avec le moteur partagé. « Retour au Studio » restaure le JSON et le GLB utilisés pour l’essai. Le [guide de construction](docs/13-audit-construction.md) décrit le parcours. Studio valide aussi le JSON v1. Exporter le GLB et le JSON séparément. Dans Blender, importer le GLB, garder chaque propriété personnalisée `agirId` sur sa racine et activer l’export des propriétés personnalisées lors du retour. Réimporter le modèle dans Studio. Les positions des racines, les collisions et les signaux du jeu suivent le JSON.
 
 `#/benchmark` affiche et exporte des mesures du rendu en direct. Pour vérifier le build de production sous `/AGI-R/` :
 

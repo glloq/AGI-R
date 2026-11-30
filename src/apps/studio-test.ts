@@ -1,0 +1,54 @@
+import { roomSchema } from '../content/room';
+import { importRoomModel, type RoomModel } from '../rendering/glb';
+import { layout } from './layout';
+import { startSession } from './session';
+import { readStudioDraft } from './studio-draft';
+
+export function mount(host: HTMLElement) {
+  const stage = layout(host, 'Essai de salle', 'Test Studio', `
+    <section class="panel">
+      <a href="./?page=studio&amp;resume=1">Retour au Studio</a>
+      <h2>Trace des signaux</h2><pre data-trace aria-label="Trace de propagation"></pre>
+    </section>`);
+  const title = host.querySelector('h1')!;
+  const status = host.querySelector<HTMLElement>('[data-status]')!;
+  const hud = host.querySelector<HTMLElement>('[data-hud]')!;
+  const trace = host.querySelector<HTMLElement>('[data-trace]')!;
+  const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
+  let session: ReturnType<typeof startSession> | undefined;
+  let model: RoomModel | undefined;
+  let disposed = false;
+  profile.onchange = () => session?.setProfile(profile.value);
+  stage.addEventListener('diagnostic', () => { trace.textContent = session?.trace.join('\n') ?? ''; });
+
+  void (async () => {
+    try {
+      const draft = await readStudioDraft();
+      if (!draft) throw new Error('Ouvrez une salle dans le Studio et choisissez « Jouer ici ».');
+      const room = roomSchema.parse(JSON.parse(draft.json));
+      const imported = draft.model && await importRoomModel(await draft.model.arrayBuffer(), room);
+      if (disposed) {
+        imported?.dispose();
+        return;
+      }
+      model = imported;
+      session = startSession(stage, room, model);
+      title.textContent = room.title;
+      session.setProfile(profile.value);
+    } catch (error) {
+      model?.dispose();
+      model = undefined;
+      if (disposed) return;
+      hud.textContent = '';
+      status.textContent = error instanceof Error ? error.message : String(error);
+    }
+  })();
+
+  return () => {
+    disposed = true;
+    session?.dispose();
+    session = undefined;
+    model?.dispose();
+    model = undefined;
+  };
+}

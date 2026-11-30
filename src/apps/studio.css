@@ -22,12 +22,10 @@
 .studio-toolbar [data-play] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .studio-workspace [data-result] { margin: 0; flex-basis: 100%; }
 .studio-workspace [data-result]:empty { display: none; }
-.studio-workspace > .controls { display: none; }
 .studio-shelf { grid-area: shelf; }
 .studio-properties { grid-area: props; }
-.studio-center { grid-area: center; min-width: 0; display: grid; gap: 12px; }
+.studio-map { grid-area: center; min-width: 0; }
 .studio-advanced { grid-area: advanced; }
-.studio-center .stage { height: clamp(260px, 39vh, 440px); }
 .studio-workspace .panel { padding: 14px; background: #18252e; }
 .studio-workspace .panel h2 { margin: 0 0 10px; color: #f2c68f; font-size: 0.96rem; }
 .studio-shelf form, .studio-properties form, .studio-shelf .actions {
@@ -42,7 +40,6 @@
 .studio-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .studio-dimensions label { font-size: 0.72rem; }
 .studio-map canvas { width: 100%; height: auto; border: 1px solid #42606e; border-radius: 5px; background: #14232d; }
-.studio-trace pre { margin: 0; max-height: 7rem; overflow: auto; }
 .studio-workspace [hidden] { display: none; }
 .studio-properties [data-existing-links] { width: 100%; margin-bottom: 6px; }
 @media (max-width: 920px) {

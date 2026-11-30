@@ -1,6 +1,6 @@
 import { paintCipher } from './visual-cipher';
 import { paintMoire } from './moire';
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
+import { AdditiveBlending, CanvasTexture, Mesh, MeshBasicMaterial, NormalBlending, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
 import { firstPhotoSurface, projectedPhotoWidth } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
 
@@ -54,13 +54,43 @@ export class PhotoProjection {
   private readonly mesh: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private loadedRevision = 0;
   private loadedRecipe = '';
+  private readonly photoHorizontal = { value: new Vector3() };
+  private readonly photoVertical = { value: new Vector3() };
+  private readonly projectorDepth = { value: new Vector3() };
+  private readonly right = new Vector3();
+  private readonly up = new Vector3();
+  private readonly planeX = new Vector3();
+  private readonly planeY = new Vector3();
   private readonly composite = document.createElement('canvas');
   mode: 'plain' | 'moire' | 'cipher' = 'plain';
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     this.texture = new CanvasTexture(photo.image);
     this.texture.colorSpace = SRGBColorSpace;
-    this.mesh = new Mesh(new PlaneGeometry(), new MeshBasicMaterial({ map: this.texture, toneMapped: false }));
+    const material = new MeshBasicMaterial({
+      map: this.texture, toneMapped: false, transparent: true, depthWrite: false,
+    });
+    material.onBeforeCompile = shader => {
+      shader.uniforms.photoHorizontal = this.photoHorizontal;
+      shader.uniforms.photoVertical = this.photoVertical;
+      shader.uniforms.projectorDepth = this.projectorDepth;
+      shader.fragmentShader = `
+        uniform vec3 photoHorizontal;
+        uniform vec3 photoVertical;
+        uniform vec3 projectorDepth;
+      ` + shader.fragmentShader.replace('#include <map_fragment>', `
+        vec3 plane = vec3(vMapUv - 0.5, 1.0);
+        float depth = dot(projectorDepth, plane);
+        if (depth <= 0.0) discard;
+        vec2 photoUv = 0.5 + vec2(dot(photoHorizontal, plane), dot(photoVertical, plane)) / depth;
+        vec2 edge = min(photoUv, 1.0 - photoUv);
+        float fade = smoothstep(0.0, 0.025, min(edge.x, edge.y));
+        if (fade <= 0.0) discard;
+        diffuseColor *= texture2D(map, photoUv);
+        diffuseColor.a *= fade;
+      `);
+    };
+    this.mesh = new Mesh(new PlaneGeometry(), material);
     this.mesh.visible = false;
     scene.add(this.mesh);
   }
@@ -114,9 +144,33 @@ export class PhotoProjection {
       this.loadedRevision = this.photo.revision;
       this.loadedRecipe = recipe;
     }
-    this.mesh.scale.set(imageWidth, imageWidth / aspect, 1);
     this.mesh.position.copy(contact).addScaledVector(normal, 0.002);
     this.mesh.lookAt(this.mesh.position.clone().add(normal));
+    const material = this.mesh.material;
+    if (this.mode === 'plain') {
+      const incidence = Math.abs(direction.dot(normal));
+      material.blending = AdditiveBlending;
+      material.opacity = 0.64 * Math.sqrt(incidence) / (1 + (distance / 4) ** 2);
+      const warp = 1 + 2 * (1 - incidence);
+      const planeWidth = Math.min(width, imageWidth * warp);
+      const planeHeight = Math.min(height, imageWidth / aspect * warp);
+      this.mesh.scale.set(planeWidth, planeHeight, 1);
+      this.right.set(-direction.z, 0, direction.x).normalize();
+      this.up.crossVectors(this.right, direction);
+      this.planeX.set(planeWidth, 0, 0).applyQuaternion(this.mesh.quaternion);
+      this.planeY.set(0, planeHeight, 0).applyQuaternion(this.mesh.quaternion);
+      this.photoHorizontal.value.set(this.planeX.dot(this.right) / imageWidth, this.planeY.dot(this.right) / imageWidth, 0);
+      this.photoVertical.value.set(this.planeX.dot(this.up) * aspect / imageWidth, this.planeY.dot(this.up) * aspect / imageWidth, 0);
+      this.projectorDepth.value.set(this.planeX.dot(direction) / distance, this.planeY.dot(direction) / distance, 1);
+    } else {
+      // The trames use dark cells as part of their legibility contract.
+      material.blending = NormalBlending;
+      material.opacity = 0.92;
+      this.mesh.scale.set(imageWidth, imageWidth / aspect, 1);
+      this.photoHorizontal.value.set(1, 0, 0);
+      this.photoVertical.value.set(0, 1, 0);
+      this.projectorDepth.value.set(0, 0, 1);
+    }
     this.mesh.visible = true;
     return true;
   }

@@ -18,7 +18,7 @@ L’audit part de l’intégration R-01 V4.1 et de la branche `main` contenant l
 2. Ajouter un bloc, un interrupteur, un voyant ou une porte verticale. Sélectionner l’élément dans le plan ou la liste pour modifier ses coordonnées. Le plafond reste visible en jeu et est omis du plan du dessus.
 3. Sélectionner une source et une entrée libre, puis relier les signaux. Les incompatibilités et cycles sont refusés par le même validateur que celui du runtime.
 4. Utiliser « Annuler » ou « Rétablir » pour les commandes de l’éditeur. Une saisie JSON manuelle ouvre un nouvel historique d’édition.
-5. Cliquer sur « Jouer ici » pour tester la salle en 3D, puis exporter le JSON ou le GLB. Les actions jouées ne modifient pas le document.
+5. Cliquer sur « Jouer ici » pour ouvrir le test 3D dans une autre page du même onglet. « Retour au Studio » restaure les fichiers de cet essai depuis IndexedDB pour poursuivre l’édition ou exporter le JSON et le GLB. Les manipulations faites dans la salle jouable restent locales à cet essai.
 
 L’enveloppe est garantie à la génération. Une validation géométrique des enveloppes modifiées ou importées, les ouvertures internes, l’édition 3D et la composition de plusieurs composants demeurent des jalons distincts.
 
@@ -35,7 +35,7 @@ Pour le banc optique, sélectionner le filtre ou le détecteur dans le plan pour
 
 ## Atelier de construction
 
-La colonne gauche rassemble les outils de création et les prefabs. Au centre, le plan reste à côté de la vue jouable dans le même espace de travail. L’inspecteur à droite permet de régler position, dimensions, couleur et finition, ainsi que les paramètres disponibles pour le type d’objet. Les connexions se créent et se suppriment depuis la section Signaux. La suppression d’un élément référencé demande de déconnecter ses liens au préalable. Les fichiers, le JSON et le catalogue restent accessibles dans le panneau repliable en bas.
+La colonne gauche rassemble les outils de création et les prefabs. Le plan 2D occupe le centre de l’espace de travail. La page d’édition fonctionne sans contexte WebGL. Le test charge sa propre vue et sa trace de signaux. L’inspecteur à droite permet de régler position, dimensions, couleur et finition, ainsi que les paramètres disponibles pour le type d’objet. Les connexions se créent et se suppriment depuis la section Signaux. La suppression d’un élément référencé demande de déconnecter ses liens au préalable. Les fichiers, le JSON et le catalogue restent accessibles dans le panneau repliable en bas.
 
 ### Placement sur le plan
 
