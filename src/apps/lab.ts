@@ -2,7 +2,12 @@ import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, type LabScene } from '../content/lab-catalog';
-import { download, fillSceneOptions, layout } from './layout';
+import { download, fillSceneOptions } from './layout';
+import { studioLayout } from './studio-shell';
+import { mountCatalog } from './studio-catalog';
+import { mountStudioTools } from './studio-tools';
+import { buildTemplate, type TemplateId } from '../content/room-templates';
+import { describeError } from '../content/validation-messages';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
@@ -13,10 +18,10 @@ export function mount(host: HTMLElement) {
   const request = new URLSearchParams(location.search).get('scene')
     ?? new URLSearchParams(location.hash.split('?')[1]).get('scene');
   const initial = findLabScene(request) ?? labCatalog[0]!;
-  const stage = layout(host, initial.label, 'Sandbox', `
+  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, `
     <section class="panel">
+      <h2>Scènes de référence et simulation</h2>
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
-      <button type="button" data-edit-mode aria-pressed="false">Éditer</button>
       <button type="button" data-reset>Réinitialiser la scène</button>
       <a data-scene-link> Lien direct vers la scène</a>
       <button type="button" data-pause aria-pressed="false">Pause simulation</button>
@@ -24,7 +29,7 @@ export function mount(host: HTMLElement) {
       <button type="button" data-replay-check>Vérifier le rejeu</button>
       <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
       <output data-replay-result></output>
-      <button type="button" data-edit-scene>Ouvrir la scène dans Studio</button>
+      <button type="button" data-edit-scene>Plan 2D et fichiers</button>
       <p data-edit-status role="status"></p>
       <p data-guide></p>
       <details>
@@ -50,7 +55,6 @@ export function mount(host: HTMLElement) {
         </table>
       </details>
     </section>
-    ${sandboxEditorMarkup}
     ${checksMarkup}`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
@@ -123,7 +127,7 @@ export function mount(host: HTMLElement) {
     edit.disabled = true;
     try {
       await writeStudioDraft({ json: JSON.stringify(editor.document ?? session.world.room, null, 2) });
-      if (mounted) location.assign('./?page=studio&resume=1');
+      if (mounted) location.assign('./?page=atelier&resume=1');
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
       edit.disabled = false;
@@ -232,6 +236,62 @@ export function mount(host: HTMLElement) {
     session: () => session,
     rebuild,
   });
+  const tools = mountStudioTools(stage, editor, () => session);
+  const sceneTools = host.querySelector<HTMLElement>('[data-scene-tools]')!;
+  const playHint = host.querySelector<HTMLElement>('[data-play-hint]')!;
+  const syncMode = () => {
+    sceneTools.hidden = !editor.editing;
+    playHint.hidden = editor.editing;
+  };
+  new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
+  host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
+  host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
+  // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
+  let dragged: string | undefined;
+  const catalog = mountCatalog(host, {
+    dragStart: value => { dragged = value; },
+    dragEnd: () => { dragged = undefined; tools.clear(); },
+    add: value => {
+      if (!editor.editing) {
+        editor.report('Passez en « Éditer » pour ajouter des éléments.');
+        playHint.textContent = 'Passez en « Éditer » pour ajouter des éléments du catalogue.';
+        return;
+      }
+      const rect = stage.getBoundingClientRect();
+      tools.drop(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+    },
+    textures: async () => (await import('../loading/texture-store')).listTextures(),
+  });
+  void catalog;
+  stage.addEventListener('dragover', event => {
+    if (!dragged || !editor.editing) return;
+    if (tools.preview(dragged, event.clientX, event.clientY)) event.preventDefault();
+  });
+  stage.addEventListener('dragleave', () => tools.clear());
+  stage.addEventListener('drop', event => {
+    if (!dragged || !editor.editing) return;
+    event.preventDefault();
+    tools.drop(dragged, event.clientX, event.clientY);
+    dragged = undefined;
+  });
+  // New room from a model: built, validated, then opened in edit mode.
+  const newRoom = host.querySelector<HTMLFormElement>('[data-new-room-form]')!;
+  newRoom.onsubmit = async event => {
+    event.preventDefault();
+    const values = new FormData(newRoom);
+    try {
+      const room = buildTemplate(String(values.get('template')) as TemplateId, {
+        width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
+      });
+      host.querySelector<HTMLDetailsElement>('[data-new-room]')!.open = false;
+      title.textContent = room.title;
+      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      await editor.edit(room);
+      syncMode();
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  };
 
   scene.onchange = async () => {
     if (await reset()) history.replaceState(history.state, '', link.href);
@@ -252,6 +312,7 @@ export function mount(host: HTMLElement) {
   return () => {
     mounted = false;
     kitLifetime.abort();
+    tools.dispose();
     editor.dispose();
     checks.dispose();
     if (active) session.dispose();

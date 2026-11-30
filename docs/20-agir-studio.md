@@ -1,0 +1,93 @@
+# AGI-R Studio — interface unique de construction, de configuration et de test
+
+Mis à jour le 2026-11-30. AGI-R Studio réunit le Lab (Sandbox), l’éditeur de salles et les outils de validation dans une seule vue : on construit, on configure les énigmes et on teste les mécaniques sans changer d’écran. Le laboratoire devient l’environnement de référence dans lequel on construit les niveaux du jeu.
+
+L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface légère, une bibliothèque d’objets modulaires, des outils de manipulation précis et un passage immédiat de l’édition au jeu. Leur complexité n’est pas reprise.
+
+## Principes
+
+- **Pas de troisième éditeur.** Le Studio assemble les modules existants : moteur (`session.ts`), édition 3D (`sandbox-editor.ts`), champs communs (`entity-fields.ts`), palette (`content/pieces.ts`), prefabs, scènes de référence (`lab-catalog.ts`), validation (`sandbox-checks.ts`), textures (`studio-textures.ts`).
+- **Une seule source de vérité** : le document de salle JSON v4, validé par `roomSchema` à chaque modification. Toute édition est annulable.
+- **Ne jamais permettre ce que le moteur ne reproduit pas.** Les collisions sont des boîtes alignées sur les axes (AABB), plus des boîtes composées pour le mobilier. La rotation est donc limitée aux quarts de tour. Les autres pas de rotation apparaissent désactivés, avec leur raison, jusqu’à l’arrivée de collisions orientées testées (OBB).
+- **Indices garantis.** Le mode économique ne réduit jamais un indice : un marquage `clue` reste lisible, la lampe à ombre fonctionnelle est conservée.
+
+## Organisation de l’interface
+
+| Zone | Contenu |
+|---|---|
+| Barre supérieure | Éditer / Jouer, Nouvelle salle (modèle et dimensions), profil, affichage des panneaux |
+| Gauche | Catalogue universel : recherche, catégories, glisser-déposer |
+| Centre | La vue 3D, qui prend toute la place libre, aussi pendant les tests |
+| Droite | Inspecteur : outils de scène (viser une cible, départ du robot), entité, grilles, matériaux par face, marquages, signaux, annuler/rétablir |
+| Bas | Outils de test : scène de référence, pause, pas d’un tick, rejeu, trace, signaux en direct, objectifs et couverture |
+
+Les panneaux latéraux se redimensionnent avec leurs séparateurs (souris ou flèches du clavier) et se masquent depuis la barre ; ces réglages sont retenus par le navigateur. Le plan 2D et les fichiers (JSON, GLB, packs de kit et de textures) restent pour l’instant un outil séparé, « Plan 2D et fichiers » (`?page=atelier`), ouvert avec le document en cours (phase S3).
+
+Adresses : `./`, `?page=studio` et `?page=sandbox` ouvrent AGI-R Studio. `?page=studio&scene=<clé>` ouvre une scène de référence.
+
+## Modèles de salle
+
+Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique (`content/room-templates.ts`). Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.
+
+## Catalogue et placement
+
+Catégories actuelles : Construction, Mobilier, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées.
+
+Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
+
+| Règle | Éléments | Comportement |
+|---|---|---|
+| Sol | caisses, mobilier, objets, mécanismes au sol | posé sur une face horizontale, aligné sur la grille |
+| Mur | grille de ventilation, clavier, panneau, ventilateur, échelle, vanne | collé à la paroi, quart de tour pour faire face à la pièce |
+| Plafond | plafonnier, chemin de câbles, poutrelle | sous une face tournée vers le bas |
+| Partout | interrupteur, voyant, marquage, spot, capteur de lumière | suit la face visée ; un marquage prend son orientation |
+| Matériau | matériaux et textures importées | appliqué uniquement à la face visée (murs, sol, plafond, blocs) ; refusé sur un modèle du kit |
+| Prefab | assemblages câblés | posé sur une face horizontale |
+
+L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
+
+## Manipulation
+
+| Réglage | État |
+|---|---|
+| Grille de position | 1 cm, 5 cm, 10 cm, 25 cm, 50 cm, 1 m, libre |
+| Grille de rotation | 90° ; 1°, 5°, 15° et 45° désactivés tant que les collisions orientées n’existent pas |
+| Hauteur | champ Y, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> d’un pas de grille ; la pose depuis le catalogue suit la surface |
+| Cible | « Viser une cible » : spot ou projecteur sélectionné, puis clic sur un point de la vue |
+| Départ du robot | « Placer le départ du robot », puis clic sur une surface horizontale |
+| Sélection | simple (clic, liste) ; multiple, groupes, masquer, isoler et verrouiller : phase S2 |
+| Référentiel, pivot | global, centre de la boîte de collision ; local et pivots d’ancrage : phase S2 |
+
+## Composants proposés et contrats du moteur
+
+| Famille proposée | Contrat existant | État |
+|---|---|---|
+| Transform | `position`, `size`, `yaw` (quarts de tour) | ✅ |
+| Collider | `solid`, `colliders` (boîtes composées) | ✅ AABB ; OBB à faire |
+| Grabbable | `grippable` (pince du R‑01) | ✅ |
+| Pushable | mécanisme `push-block` | ✅ |
+| Rotatable | `crank`, `lever`, `gear`, `mirror` (axe X/Y/Z) | ✅ |
+| Switch | `switch`, `counter`, `timed-button` | ✅ |
+| Receiver | `receiver`, `light-sensor`, `photo-reader`, `facing-sensor` | ✅ |
+| Emitter | `projector`, `light` | ✅ |
+| Reflector | `mirror` | ✅ |
+| Projector | `projector` (faisceau), projecteur photo du R‑01 | ✅ |
+| Trigger | `plate`, `weight-plate`, `facing-sensor` | ✅ (zones libres à faire) |
+| Timer | `signal-timer`, `tick-delay`, `timed-button` | ✅ |
+| Animation | `door`, `slider`, `elevator` | ✅ mouvements prédéfinis ; trajectoires libres à faire |
+| Collectible | `item` (dont disquettes) | ✅ |
+| Audio | — | ⬜ à faire |
+| Terminal | `terminal` (questions), `ai-console` (console AGI-R) | ✅ |
+
+Éléments du catalogue demandés qui n’existent pas encore dans le moteur, et ne sont donc pas affichés : pistons, relais et connecteurs autonomes, lentilles, lasers continus, verre (transparence), clés, zones de déclenchement libres, lumière directionnelle par salle, sorties placées depuis le catalogue.
+
+## Phases
+
+| Phase | Contenu | État |
+|---|---|---|
+| S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
+| S2 | Sélection multiple et groupes, masquer, isoler, verrouiller, référentiel local et pivots, alignement objet/axe, édition des dimensions de la salle après création | ⬜ |
+| S3 | Plan 2D, JSON, GLB, packs de kit et de textures dans des panneaux du Studio ; retrait de l’outil séparé | ⬜ |
+| S4 | Inspecteur d’éclairage avec aperçu immédiat (intensité, angle, température, ombres) et distinction décoratif / fonctionnel dans l’interface ; matériaux : rotation UV, rugosité, émission | ⬜ |
+| S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
+| S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |

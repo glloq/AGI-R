@@ -16,6 +16,9 @@ import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
+import { localSize } from '../content/room-edit';
+import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
+import { ConsoleScreen } from './console/screen';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -62,7 +65,11 @@ export class View {
   }));
   private lastBeams: World['beams'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
+  /** CRT screens of AGI-R consoles, children of their console visual. */
+  private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
+  /** Catalogue drop preview: green when the placement is valid, red otherwise. */
+  private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
   private focus: readonly [number, number, number] | undefined;
   private shadowsDirty = true;
   private disposed = false;
@@ -131,6 +138,10 @@ export class View {
     this.selection.renderOrder = 2;
     (this.selection.material as T.LineBasicMaterial).depthTest = false;
     this.scene.add(this.selection);
+    this.ghost.visible = false;
+    this.ghost.renderOrder = 2;
+    (this.ghost.material as T.LineBasicMaterial).depthTest = false;
+    this.scene.add(this.ghost);
     this.statics = statics;
     this.staticMeshes = this.kit.buildStatic(statics);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
@@ -251,6 +262,11 @@ export class View {
         }
       }
     }
+    for (const { entity, screen } of this.screens.values()) {
+      const view = this.screenView(world, entity);
+      if (view && screen.update(view)) this.changes++;
+    }
+    if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
     if (this.lastBeams !== world.beams) {
       this.lastBeams = world.beams;
       this.beam.geometry.dispose();
@@ -288,9 +304,12 @@ export class View {
     this.placeholder.visible = !look.firstPerson && !this.visual;
     if (this.visual) this.visual.group.visible = !look.firstPerson;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const lit = this.projection.place(world, eye, direction, look.projecting);
+    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting);
+    // The projector casts shadows: refresh shadow maps when it moves or switches.
+    if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
+    this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
     if (look.firstPerson) {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));
@@ -333,6 +352,8 @@ export class View {
         node.receiveShadow = true;
       });
       item.object.removeFromParent();
+      const screen = this.screens.get(item.entity.id)?.screen;
+      if (screen) replacement.add(screen.mesh);
       item.object = replacement;
       if (item.indicator) {
         const glow = glbIndicator(replacement, item.entity.color);
@@ -414,6 +435,7 @@ export class View {
   }
 
   setShadowQuality(size: 512 | 1024) {
+    this.projection.setShadowSize(size === 512 ? 512 : 1024);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x === size) return;
     shadow.mapSize.set(size, size);
@@ -455,6 +477,11 @@ export class View {
       ({ object, indicator } = this.kit.instantiate(entity));
     }
     object.position.set(...entity.position);
+    if (entity.mechanism?.type === 'ai-console') {
+      const screen = new ConsoleScreen(localSize(entity));
+      object.add(screen.mesh);
+      this.screens.set(entity.id, { entity, screen });
+    }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
     this.scene.add(object);
     return true;
@@ -475,6 +502,8 @@ export class View {
     const [item] = this.dynamic.splice(index, 1);
     item!.object.removeFromParent();
     this.kit.releaseInstance(item!.object);
+    this.screens.get(id)?.screen.dispose();
+    this.screens.delete(id);
     this.previews.delete(id);
     this.invalidateShadows();
   }
@@ -500,10 +529,40 @@ export class View {
     this.changes++;
   }
 
+  /** Edit mode: shows where a dragged catalogue element would land (or hides the preview). */
+  setGhost(box: { position: readonly number[]; size: readonly number[] } | undefined, valid = true) {
+    if (!box) this.ghost.visible = false;
+    else {
+      const [x, y, z] = box.position as [number, number, number];
+      const [w, h, d] = box.size as [number, number, number];
+      this.ghost.box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      this.ghost.box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      (this.ghost.material as T.LineBasicMaterial).color.set(valid ? 0x4cd964 : 0xff4d4d);
+      this.ghost.visible = true;
+    }
+    this.changes++;
+  }
+
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
     this.changes++;
+  }
+
+  private screenView(world: World, entity: Entity) {
+    const state = world.consoles.get(entity.id);
+    if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
+    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+  }
+
+  /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
+  consoleKey(world: World) {
+    let key = '';
+    for (const { entity } of this.screens.values()) {
+      const view = this.screenView(world, entity);
+      if (view) key += screenKey(view) + ';';
+    }
+    return key;
   }
 
   /** Client coordinates of a world point seen by the last frame's camera. */
@@ -529,12 +588,20 @@ export class View {
   warmShaders() {
     if (this.warmed || this.disposed) return;
     this.warmed = true;
-    const visible = this.lamp.visible;
-    this.lamp.visible = true;
+    // Programs depend on the visible light set: compile lamp, projector and both once, so neither
+    // F nor P stalls on first use.
+    const projector = this.projection.projector;
+    const lamp = this.lamp.visible;
+    const projecting = projector.visible;
     try {
-      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      for (const [withLamp, withProjector] of [[true, false], [false, true], [true, true]] as const) {
+        this.lamp.visible = withLamp;
+        projector.visible = withProjector;
+        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      }
     } finally {
-      this.lamp.visible = visible;
+      this.lamp.visible = lamp;
+      projector.visible = projecting;
     }
   }
 
@@ -557,6 +624,8 @@ export class View {
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     this.selection.dispose();
+    this.ghost.dispose();
+    for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();

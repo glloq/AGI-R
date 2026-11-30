@@ -1,6 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import type { Mechanism } from '../../content/room';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
+import { consoleScreenRect } from './console-layout';
 
 export interface KitParts {
   /** Vertex-coloured body sharing one material across the whole kit. */
@@ -315,6 +316,65 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   body.orientedBox(center, axes, half, c.base);
   const front: Vec3 = [center[0], center[1] + axes[2][1] * half[2], center[2] + axes[2][2] * half[2]];
   light.orientedBox(front, axes, [0.84 * half[0], 0.78 * half[1], 0.02 * d], c.light);
+};
+
+
+/**
+ * AGI-R console (concept « Terminal v2 »): olive chassis under a wide-toothed gear crown, cream
+ * bezel around the CRT, two ears with 2 × 3 speaker holes, a shallow base carrying the red scan
+ * camera on the left, the empty floppy slot in the centre and the power button on the right
+ * (seen from the front, +Z). The screen picture itself is drawn at runtime (console-layout).
+ */
+const aiConsole: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const olive = rgb('#7f8c2c');
+  const oliveDark = rgb('#4f5a1c');
+  const cream = rgb('#e9dcb0');
+  const y0 = -h / 2;
+  const front = d / 2;
+  const screen = consoleScreenRect([w, h, d]);
+  const [, cy] = screen.center;
+  // Gear crown behind the screen housing: a disc and seven wide teeth over the top half.
+  const crown = Math.min(0.36 * w, 0.32 * h);
+  body.prism([0, cy, 0], 2, -0.45 * d, 0.1 * d, crown, 10, oliveDark);
+  for (let i = 0; i < 7; i++) {
+    const angle = Math.PI * (0.06 + 0.88 * i / 6);
+    const axes: [Vec3, Vec3, Vec3] = [[Math.cos(angle), Math.sin(angle), 0], [-Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]];
+    const reach = Math.min(crown + 0.05 * h, h / 2 - cy - 0.01 * h, w / 2 - 0.01 * w);
+    const tooth = 0.07 * Math.min(w, h);
+    body.orientedBox([Math.cos(angle) * (reach - tooth), cy + Math.sin(angle) * (reach - tooth), -0.15 * d], axes, [tooth, 0.06 * Math.min(w, h), 0.28 * d], olive);
+  }
+  // CRT housing, cream bezel and dark recess (the dynamic screen sits just in front of it).
+  body.box([0, cy, 0], [0.76 * w, 0.56 * h, 0.72 * d], olive);
+  const bezel = 0.06 * Math.min(w, h);
+  const opening: Vec3 = [screen.width + 2 * bezel, screen.height + 2 * bezel, 0.08 * d];
+  frame(body, opening, 2, bezel, cream, opening[2], [0, cy, screen.center[2] - 0.02 * d]);
+  body.box([0, cy, screen.center[2] - 0.05 * d], [screen.width, screen.height, 0.04 * d], black);
+  // Ears with 2 × 3 speaker holes.
+  for (const side of [-1, 1]) {
+    const x = side * 0.43 * w;
+    body.box([x, cy, 0.05 * d], [0.11 * w, 0.3 * h, 0.5 * d], olive);
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
+      body.box([x + (col - 0.5) * 0.04 * w, cy + (row - 1) * 0.07 * h, 0.3 * d + 0.006 * d], [0.022 * w, 0.03 * h, 0.012 * d], black);
+    }
+  }
+  // Base: camera (left, -X), floppy slot (centre), power button (right, +X).
+  body.frustum([0, y0 + 0.1 * h, 0], [0.96 * w, 0.2 * h, 0.94 * d], [0.9 * w, 0.88 * d], olive);
+  const baseFront = front - 0.04 * d;
+  const by = y0 + 0.1 * h;
+  body.box([-0.3 * w, by, baseFront], [0.16 * w, 0.14 * h, 0.03 * d], darkSteel);
+  body.prism([-0.3 * w, by, baseFront], 2, 0, 0.03 * d, 0.045 * Math.min(w, h), 8, rgb('#d22b2b'));
+  for (const corner of [-1, 1]) body.box([-0.3 * w + corner * 0.065 * w, by + corner * 0.055 * h, baseFront + 0.016 * d], [0.02 * w, 0.02 * h, 0.006 * d], hazard);
+  body.box([0, by, baseFront + 0.005 * d], [0.32 * w, 0.045 * h, 0.03 * d], black);
+  body.prism([0.3 * w, by, baseFront], 2, 0, 0.02 * d, 0.06 * Math.min(w, h), 10, oliveDark);
+  light.prism([0.3 * w, by, baseFront], 2, 0.02 * d, 0.035 * d, 0.035 * Math.min(w, h), 8, rgb('#7cff3a'));
+};
+
+/** 3.5" floppy: flat case in the disk colour, metal shutter at the front, white label at the back. */
+const floppy: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, 0], [w, 0.8 * h, d], c.base);
+  body.box([-0.08 * w, 0.42 * h, 0.3 * d], [0.5 * w, 0.1 * h, 0.36 * d], steel);
+  body.box([0, 0.42 * h, -0.22 * d], [0.76 * w, 0.1 * h, 0.44 * d], white);
 };
 
 const exitHatch: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -849,7 +909,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,
-  'cargo-crate': cargoCrate, terminal, 'exit-hatch': exitHatch, beacon, barrel, pillar,
+  'cargo-crate': cargoCrate, terminal, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
   'pipe-vertical': pipe(1), 'pipe-horizontal': ({ body, light }, spec) =>
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,

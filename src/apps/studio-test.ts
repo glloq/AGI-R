@@ -9,7 +9,7 @@ import { readStudioDraft } from './studio-draft';
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Essai de salle', 'Test Studio', `
     <section class="panel">
-      <a href="./?page=studio&amp;resume=1">Retour au Studio</a>
+      <a href="./?page=atelier&amp;resume=1">Retour au plan 2D</a>
       <h2>Trace des signaux</h2><pre data-trace aria-label="Trace de propagation"></pre>
     </section>`);
   const title = host.querySelector('h1')!;

@@ -31,6 +31,8 @@ export const editorMarkup = `
           <option value="spot-light">Spot à ombre</option>
           <option value="light-sensor">Capteur de lumière</option>
           <option value="decal">Marquage peint</option>
+          <option value="ai-console">Console AGI-R</option>
+          <option value="floppy">Disquette</option>
           <option value="surfaced-block">Bloc à matériau</option>
           <optgroup label="Décor low poly" data-kit-pieces></optgroup>
         </select>

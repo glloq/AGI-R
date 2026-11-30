@@ -12,10 +12,10 @@ Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenber
 | P1 Rendu | 🟡 🔬 | WebGL 2, kit low poly à matériau unique, fusion statique par matériau, R‑01 fusionné par pièce, rendu à la demande au repos, ombres sur invalidation, budgets de lumières par profil, matériaux de surface procéduraux, textures importées, marquages | Mesures GPU (B01/B02), mémoire des textures, résolution des surfaces par profil |
 | P2 Robot et collisions | ✅ 🔬 | Chenilles, tête orientable et abaissable, lampe, photo, zoom, pince ; rampes, marches de 7 cm, chute, passages bas ; caméra 3e personne proche qui suit le cap, monte puis pivote près des murs ; boîtes de collision composées (passer sous une table) | Physique des objets (chute, empilement), collisions orientées (OBB), lissage de la caméra |
 | P3 Blender | 🟡 | Export et import GLB de salle avec `agirId`, `agirAsset` et `agirIndicator` ; packs de kit et de textures éditables dans Blender ; allers-retours réels testés avec Blender 5.3 | Proxys de collision, ancres et pivots, animations, mapping manuel, UV des surfaces dans le GLB de salle |
-| P4 Mécanismes | ✅ | 40 types de mécanismes (dont le marquage peint) avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
-| P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée, moiré et chiffre masqué, ombres-indices par spot garanties dans tous les profils | Projection multi-faces, combinaison d’images, B04 |
+| P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
+| P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), moiré et chiffre masqué, ombres-indices par spot garanties dans tous les profils | Combinaison d’images, B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise | Transfert d’inventaire entre salles, carnet |
-| P7 Studio et Lab | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Arbre de scène, styles de salle (E6), échanges groupés (E7) |
+| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Arbre de scène, styles de salle (E6), échanges groupés (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
@@ -24,7 +24,7 @@ Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenber
 | Lot | État | Livré | Reste |
 |---|---|---|---|
 | SB‑01 Socle Lab/session | ✅ | Catalogue léger chargé à la demande, pause, pas d’un tick, actions typées au tick, instantané et restauration, jeton contre les chargements obsolètes | Extraire caméra et HUD de `session.ts` |
-| SB‑02 Éditeur commun | 🟡 | Plan 2D et vue 3D, palette et champs communs, annuler/rétablir, quarts de tour, signaux, prefabs (Studio) | Arbre de scène, prefabs et déplacement vertical à la souris dans la vue 3D |
+| SB‑02 Éditeur commun | 🟡 | AGI-R Studio (interface unique, phase S1) : catalogue en glisser-déposer, modèles de salle, vue 3D, inspecteur, outils de test, plan 2D en outil séparé | Phases S2 à S6 du [guide du Studio](20-agir-studio.md) |
 | SB‑03 Matériaux et textures | 🟡 | 10 matériaux procéduraux par face à taille réelle, textures importées, pack GLB, marquages et indices | Styles (E6), décalage et rotation du motif, rugosité réglable, mesures mémoire |
 | SB‑04 Photo et projecteur | 🟡 | Photo, projection sur une face, moiré, chiffre masqué | Projection multi-faces avec carte de profondeur |
 | SB‑05 Préhension | 🟡 | Pince, miroir mobile, pose contrôlée | Ancres de prise, objets plus variés |

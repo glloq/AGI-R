@@ -27,6 +27,8 @@ export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.3, distance: 1.05 }
 
 /** Sideways swings tried, in order, when rising is not enough to keep the distance. */
 const SWINGS = [0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6];
+/** Highest pitch tried before swinging sideways (about 50°). */
+const RISE = 0.9;
 
 /** Shell thickness assumed when no wall data says otherwise (createClosedRoom uses 0.15 m). */
 const SHELL = 0.15;
@@ -94,8 +96,10 @@ export function placeOrbit(
     return { direction, reach: free < 1 ? Math.max(0, inside * free - 0.03) : inside };
   };
   let best: { yaw: number; pitch: number; direction: Vec3; reach: number } | undefined;
-  search: for (const swing of [0, ...SWINGS]) {
-    for (let pitch = orbit.pitch; pitch <= ORBIT_LIMITS.maxPitch + 1e-9; pitch += 0.05) {
+  // First rise moderately (up to RISE), then swing sideways; a near top-down view comes last.
+  const passes = [Math.max(orbit.pitch, RISE), ORBIT_LIMITS.maxPitch];
+  search: for (const [pass, ceiling] of passes.entries()) for (const swing of [0, ...SWINGS]) {
+    for (let pitch = pass ? Math.max(orbit.pitch, RISE) : orbit.pitch; pitch <= ceiling + 1e-9; pitch += 0.05) {
       const yaw = orbit.yaw + swing;
       const { direction, reach } = reachFor(yaw, pitch);
       if (!best || reach > best.reach + 1e-6) best = { yaw, pitch, direction, reach };

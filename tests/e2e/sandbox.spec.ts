@@ -327,16 +327,17 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
 });
 
-test('ouvre le Sandbox et le Studio depuis les deux accès publics', async ({ page }) => {
+test('ouvre AGI-R Studio et son plan 2D depuis les deux accès publics', async ({ page }) => {
   await page.goto('./');
   const navigation = page.getByRole('navigation', { name: 'Modes' });
   await expect(navigation.getByRole('link')).toHaveCount(2);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-  await navigation.getByRole('link', { name: 'Studio de création' }).click();
-  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
+  await navigation.getByRole('link', { name: 'Plan 2D et fichiers' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
-  await navigation.getByRole('link', { name: 'Prototype Sandbox' }).click();
-  await expect(page).toHaveURL(/\?page=sandbox$/);
+  await navigation.getByRole('link', { name: 'AGI-R Studio' }).click();
+  await expect(page).toHaveURL(/\?page=studio$/);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
 });
 
@@ -406,8 +407,8 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   const after = Number(await canvas.getAttribute('data-simulation-ticks'));
   expect(after).toBeGreaterThan(ticks + 1);
   expect(after).toBeLessThan(ticks + 7);
-  await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
-  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
@@ -577,7 +578,14 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
-  await expect(editCanvas).toHaveAttribute('data-edit-anchor', /^\d+,\d+$/);
+  // The anchor is refreshed every half second: wait until it reflects the centred camera.
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await editCanvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
   const [x, y] = (await editCanvas.getAttribute('data-edit-anchor'))!.split(',').map(Number) as [number, number];
   // The crate is already selected: pressing on it drags it on the horizontal grid.
   await page.mouse.move(x, y);
@@ -654,4 +662,38 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
   await page.keyboard.press('e');
   await page.clock.runFor(600);
   await expect(page.locator('[data-trace]')).toContainText('wall-switch · actif');
+});
+
+test('console AGI-R : allumer, insérer la disquette d’accès, voir la réaction et ouvrir la niche', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=console');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(canvas).toHaveAttribute('data-console-screens', /^off/);
+  await goTo(page, -1.2, 0.75);
+  await face(page, 0, true);
+  await expect(status).toContainText('E · Disquette « Accès porte »');
+  await page.keyboard.press('e');
+  await page.clock.runFor(300);
+  await goTo(page, -0.6, -1.25);
+  await face(page, 0, true);
+  await expect(status).toContainText('E · Console AGI-R');
+  await page.keyboard.press('e');
+  await page.clock.runFor(500);
+  await expect(canvas).toHaveAttribute('data-console-screens', /^boot/);
+  await page.clock.runFor(2000);
+  await expect(canvas).toHaveAttribute('data-console-screens', /^face\|friendly/);
+  await page.keyboard.press('e');
+  await page.clock.runFor(1500);
+  await expect(trace).toContainText('console · actif');
+  await expect(canvas).toHaveAttribute('data-console-screens', /^disk\|happy\|Accès porte/);
 });

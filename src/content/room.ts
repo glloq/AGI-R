@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds } from './asset-kit';
 import { faces, isSurfaceMaterial, markingSymbols, TEXTURE_ID } from './surface-materials';
+import { faceIds } from './console-faces';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -47,7 +48,28 @@ const mechanisms = z.discriminatedUnion('type', [
       tolerance: pos(Math.PI / 2),
     })),
   }),
-  z.strictObject({ type: z.literal('item') }),
+  /**
+   * Portable item. With `disk` it is a floppy: carried like any item, inserted into an AGI-R
+   * console. Its content is game data (never code); `face` is the console reaction on reading.
+   */
+  z.strictObject({ type: z.literal('item'), disk: z.optional(z.strictObject({
+    kind: z.enum(['memory', 'capability', 'system', 'access', 'blank', 'corrupt']),
+    label: text(1, 24),
+    text: z.optional(text(1, 240)),
+    face: z.optional(z.enum(faceIds)),
+  })) }),
+  /**
+   * AGI-R console (the AI's face). E powers it on, inserts a carried floppy, ejects it, or powers
+   * it off. Output: powered with an accepted floppy inside. Only the `faces` listed are ever drawn.
+   */
+  z.strictObject({
+    type: z.literal('ai-console'),
+    power: flag(false),
+    faces: list(z.enum(faceIds), 1, 16),
+    idle: z._default(z.enum(faceIds), 'neutral'),
+    accepts: z._default(list(id, 0, 8), []),
+    greeting: z.optional(text(1, 120)),
+  }),
   z.strictObject({ type: z.literal('socket'), item: id }),
   z.strictObject({ type: z.literal('not') }),
   z.strictObject({ type: z.literal('and') }),
@@ -150,6 +172,7 @@ export const ports: Record<MechanismType, Ports> = {
   decal: { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
+  'ai-console': { output: 'boolean', interactive: true },
   projector: { inputs: { in: 'boolean' } },
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
@@ -327,6 +350,17 @@ export const roomDocumentSchema = z.strictObject({
     });
     if ((shape === 'ramp') !== (slope !== undefined)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    }
+    if (mechanism?.type === 'ai-console') {
+      if (!mechanism.faces.includes(mechanism.idle)) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'idle'], message: 'Le visage de repos doit faire partie des visages chargés.' });
+      }
+      for (const accepted of mechanism.accepts) {
+        const disk = entities.get(accepted)?.mechanism;
+        if (disk?.type !== 'item' || !disk.disk) {
+          context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette de la salle.` });
+        }
+      }
     }
     if (mechanism?.type === 'decal') {
       const needed = { text: mechanism.text, symbol: mechanism.symbol, texture: mechanism.texture }[mechanism.content];

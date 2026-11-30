@@ -216,7 +216,7 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        world.revision, view.revision, view.consoleKey(world), orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
         headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -431,6 +431,7 @@ export function startSession(
       remove: (id: string) => view.removeEntity(id),
       preview: (id: string, position?: readonly [number, number, number]) => view.setPreview(id, position),
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
+      ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);

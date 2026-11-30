@@ -47,7 +47,7 @@ test('insère et retire un filtre coloré, même en profil économique', async (
 });
 
 test('règle le spectre d’un détecteur du banc optique depuis Studio', async ({ page }) => {
-  await page.goto('./#/studio');
+  await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('filter');
@@ -144,6 +144,12 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  // Fixed throw ratio: backing away from the surface enlarges the picture, never clipped to it.
+  const near = Number(await canvas.getAttribute('data-projection-width'));
+  expect(near).toBeGreaterThan(0.3);
+  await page.keyboard.down('s');
+  await expect.poll(async () => Number(await canvas.getAttribute('data-projection-width'))).toBeGreaterThan(near + 0.2);
+  await page.keyboard.up('s');
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'off');
   expect(gpuErrors).toEqual([]);

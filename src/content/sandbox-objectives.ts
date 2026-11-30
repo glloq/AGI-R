@@ -33,6 +33,7 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   elevators: { steps: [['lift-cycle', true], ['top-switch', true]], manual: 'Monter avec chacun des trois ascenseurs et vérifier qu’aucun ne descend sur le robot.' },
   lighting: { steps: [['ceiling-switch', true], ['spot-switch', true], ['glyph-aligned', true], ['dark-sensor', true]], manual: 'Vérifier que l’ombre de la flèche est lisible de face en profil économique et qu’elle s’amincit de profil.' },
   battery: { steps: [['far-switch', true]], manual: 'Vérifier que la jauge dorsale et le statut suivent la charge et qu’à zéro le robot s’arrête.' },
+  console: { steps: [['console', true], ['niche-plate', true]], manual: 'Vérifier le logo au démarrage, le clignement, le visage d’erreur de la disquette corrompue et l’éjection.' },
   demo: { steps: [['socket', true], ['wall-switch', true], ['power', true], ['alcove-plate', true]], manual: 'Vérifier l’échelle (porte humaine, robot de 38 cm), la caméra proche qui monte puis pivote près des murs, le passage sous la table et la montée par la planche.' },
   materials: { steps: [['lamp-switch', true], ['lamp-mark', true], ['uv-mark', true], ['terminal', true]], manual: 'Vérifier les matériaux à taille réelle (motifs continus d’un mur à l’autre), la face intérieure du mur nord en briques et la caisse tournée sans collision fausse.' },
   transmission: { steps: [['transmission-1-door', true], ['transmission-1-door', false], ['transmission-1-door', true]] },

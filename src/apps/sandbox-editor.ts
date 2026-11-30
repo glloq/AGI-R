@@ -19,7 +19,12 @@ export const sandboxEditorMarkup = `
         <label>Élément <select data-edit-piece></select></label>
         <button type="button" data-edit-add>Ajouter au centre de la vue</button>
         <label>Grille <select data-edit-snap>
-          <option value="0.25">25 cm</option><option value="0.1">10 cm</option><option value="0.05">5 cm</option><option value="0">Libre</option>
+          <option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.5">50 cm</option><option value="0.1">10 cm</option>
+          <option value="0.05">5 cm</option><option value="0.01">1 cm</option><option value="0">Libre</option>
+        </select></label>
+        <label>Rotation <select data-edit-turn title="Le moteur ne reproduit que les quarts de tour (collisions AABB exactes) : les autres pas attendent les collisions orientées.">
+          <option value="90">90°</option><option disabled>45° · collisions orientées requises</option><option disabled>15° · collisions orientées requises</option>
+          <option disabled>5° · collisions orientées requises</option><option disabled>1° · collisions orientées requises</option>
         </select></label>
         <button type="button" data-edit-undo>Annuler</button>
         <button type="button" data-edit-redo>Rétablir</button>
@@ -153,6 +158,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
     return JSON.stringify(before.lighting) !== JSON.stringify(after.lighting) || JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
+      JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
       lightIds(before) !== lightIds(after);
   }
 
@@ -203,8 +209,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select(draft.entities.some(item => item.id === selected) ? selected : undefined);
   }
 
-  async function enter() {
-    const room = structuredClone(host.session().world.room);
+  async function enter(start?: Room) {
+    const room = structuredClone(start ?? host.session().world.room);
     host.rebuild(room, true);
     draft = room;
     past.length = future.length = 0;
@@ -307,6 +313,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const dz = Number(key === 'arrowdown') - Number(key === 'arrowup');
       const [x, y, z] = current.position;
       replaceEntity(current.id, item => ({ ...item, position: [snap(x + dx * step, 0.001), y, snap(z + dz * step, 0.001)] }));
+    } else if (current && (key === 'pageup' || key === 'pagedown')) {
+      const step = Number(gridStep.value) || 0.01;
+      const [x, y, z] = current.position;
+      replaceEntity(current.id, item => ({ ...item, position: [x, snap(y + (key === 'pageup' ? step : -step), 0.001), z] }));
     } else handled = false;
     if (handled) {
       event.preventDefault();
@@ -382,6 +392,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   return {
     /** The edited document while editing (Studio export uses it rather than the paused world). */
     get document() { return draft; },
+    get editing() { return editing(); },
+    /** Grid step in metres (0 = free), shared with the Studio tools. */
+    get grid() { return Number(gridStep.value); },
+    /** Enters edit mode on a given room (a new room from a model) or on the running one. */
+    edit(room?: Room) { return enter(room); },
+    /** Validates and applies a whole document change (one undo step); selects `id` when given. */
+    commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
+    select(id: string | undefined) { select(id); },
+    report(text: string) { message.textContent = text; },
+    get selection() { return entity(); },
     /** Leaves edit mode without restarting (scene change). */
     cancel() { leave(false); },
     dispose() { controller.abort(); },
