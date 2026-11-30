@@ -1,6 +1,7 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Texture } from 'three';
 import type { Entity, Mechanism } from '../../content/room';
 import type { markingSymbols } from '../../content/surface-materials';
+import { paintArtwork, paintDocument } from './artworks';
 
 type Decal = Extract<Mechanism, { type: 'decal' }>;
 type Symbol = (typeof markingSymbols)[number];
@@ -91,7 +92,10 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') throw new Error('Not a marking');
   const extent = decalExtent(entity, marking.facing);
-  const ownedTexture = marking.content === 'texture' ? undefined : new CanvasTexture(paintMarking(marking, entity.color, extent));
+  const picture = marking.content === 'artwork' && marking.artwork ? paintArtwork(marking.artwork, extent, marking.frame)
+    : marking.content === 'document' && marking.document ? paintDocument(marking.document, extent)
+      : marking.content === 'texture' ? undefined : paintMarking(marking, entity.color, extent);
+  const ownedTexture = picture ? new CanvasTexture(picture) : undefined;
   if (ownedTexture) ownedTexture.colorSpace = SRGBColorSpace;
   const map = ownedTexture ?? (marking.texture && imported ? imported(marking.texture) : undefined);
   const material = new MeshStandardMaterial({

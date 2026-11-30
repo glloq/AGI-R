@@ -362,8 +362,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   q<HTMLButtonElement>('[data-edit-center]').onclick = () => {
     const current = entity();
-    // Aim just above the box: from its centre the orbit camera would start inside a solid.
-    if (draft) host.session().edit.focus(current ? [current.position[0], current.position[1] + current.size[1] / 2 + 0.25, current.position[2]] : roomCentre(draft));
+    if (!draft) return;
+    const session = host.session();
+    if (!current) {
+      session.edit.focus(roomCentre(draft));
+      return;
+    }
+    // Frame the object: aim at its top (from its centre the camera would start inside a solid),
+    // from a distance that fits its size and a view looking down on it.
+    const [x, y, z] = current.position;
+    const span = Math.max(...current.size);
+    session.edit.focus([x, y + current.size[1] / 2 + 0.12, z]);
+    session.orbit = { yaw: session.orbit.yaw, pitch: 0.65, distance: Math.min(3, Math.max(1, 1.8 * span + 0.6)), tilt: 0 };
   };
   q<HTMLButtonElement>('[data-edit-add]').onclick = () => {
     if (!draft) return;

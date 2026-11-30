@@ -1,6 +1,6 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds } from './asset-kit';
-import { faces, isSurfaceMaterial, markingSymbols, TEXTURE_ID } from './surface-materials';
+import { artworkIds, faces, frameStyles, isSurfaceMaterial, markingSymbols, TEXTURE_ID } from './surface-materials';
 import { faceIds } from './console-faces';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -136,10 +136,14 @@ const mechanisms = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('decal'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
-    content: z.enum(['text', 'symbol', 'texture']),
+    content: z.enum(['text', 'symbol', 'texture', 'artwork', 'document']),
     text: z.optional(z.string().check(z.minLength(1), z.maxLength(24))),
     symbol: z.optional(z.enum(markingSymbols)),
     texture: z.optional(z.string().check(z.regex(TEXTURE_ID))),
+    /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
+    artwork: z.optional(z.enum(artworkIds)),
+    document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12) })),
+    frame: z._default(z.enum(frameStyles), 'none'),
     clue: z._default(z.boolean(), false),
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
     light: z.optional(id),
@@ -363,9 +367,9 @@ export const roomDocumentSchema = z.strictObject({
       }
     }
     if (mechanism?.type === 'decal') {
-      const needed = { text: mechanism.text, symbol: mechanism.symbol, texture: mechanism.texture }[mechanism.content];
+      const needed = { text: mechanism.text, symbol: mechanism.symbol, texture: mechanism.texture, artwork: mechanism.artwork, document: mechanism.document }[mechanism.content];
       if (needed === undefined) {
-        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Le marquage doit fournir le contenu choisi (texte, symbole ou texture).' });
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Le marquage doit fournir le contenu choisi (texte, symbole, texture, œuvre ou document).' });
       }
       if ((mechanism.reveal === 'light') !== (mechanism.light !== undefined) ||
           (mechanism.light !== undefined && entities.get(mechanism.light)?.mechanism?.type !== 'light')) {

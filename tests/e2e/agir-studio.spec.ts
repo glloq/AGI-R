@@ -81,3 +81,35 @@ test('les panneaux se masquent et la vue garde la place libérée', async ({ pag
   await page.getByRole('button', { name: 'Catalogue', exact: true }).click();
   await expect(page.locator('[data-panel="left"]')).toBeVisible();
 });
+
+test('le catalogue montre des vignettes ; un tableau au mur se règle par images ; la salle se redimensionne', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(page.locator('[data-catalog-item="kit:table"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
+  const box = (await canvas.boundingBox())!;
+  await page.getByLabel('Rechercher', { exact: true }).fill('tableau');
+  await page.locator('[data-catalog-item="painting"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.12 } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'painting-1');
+  await page.getByRole('button', { name: 'Réglages de l’objet…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Réglages avancés' });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-tile="map"]').click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Réglages de la salle…' }).click();
+  await dialog.getByLabel('Largeur (m)').fill('8');
+  await dialog.getByRole('button', { name: 'Redimensionner' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Télécharger la salle JSON' }).click();
+  const { readFileSync } = await import('node:fs');
+  const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+  const painting = room.entities.find((entity: { id: string }) => entity.id === 'painting-1');
+  expect(painting.mechanism.artwork).toBe('map');
+  const east = room.entities.find((entity: { id: string }) => entity.id === 'east');
+  expect(2 * east.position[0] - east.size[0]).toBeCloseTo(8, 3);
+});

@@ -106,3 +106,11 @@ test('vers le bas, la caméra descend puis le regard se lève vers le plafond, e
   expect(orbit.tilt).toBe(0);
   expect(orbit.pitch).toBeCloseTo(ORBIT_LIMITS.minPitch + 1 - (ORBIT_LIMITS.maxTilt - 0.5), 6);
 });
+
+test('un point visé juste au-dessus d’une boîte ne colle pas la caméra contre lui', () => {
+  const room = createClosedRoom('box', 'Boîte', { width: 6, depth: 6, height: 2.5 });
+  const world = new World({ ...room, entities: [...room.entities,
+    { id: 'crate', label: 'Caisse', position: [0, 0.35, 0], size: [0.6, 0.7, 0.9], color: '#996633', solid: true }] });
+  const placed = placeOrbit([0, 0.75, 0], { yaw: 0, pitch: 0.65, distance: 2, tilt: 0 }, roomInterior(world.room), (a, b, m) => world.obstruction(a, b, m));
+  expect(placed.distance).toBeGreaterThan(1);
+});

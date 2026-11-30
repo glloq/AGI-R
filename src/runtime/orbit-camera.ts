@@ -99,7 +99,10 @@ export function placeOrbit(
     const inside = Math.min(orbit.distance, interiorReach(target, direction, interior));
     if (inside <= 0) return { direction, reach: 0 };
     const end: Vec3 = [target[0] + direction[0] * inside, target[1] + direction[1] * inside, target[2] + direction[2] * inside];
-    const free = obstruction(target, end, 0.07);
+    // A target within the safety margin of a solid (just above a box) would block every
+    // direction: measure without the margin then, and keep a small gap instead.
+    let free = obstruction(target, end, 0.07);
+    if (free < 0.02) free = Math.max(0, obstruction(target, end, 0) - 0.05 / inside);
     return { direction, reach: free < 1 ? Math.max(0, inside * free - 0.03) : inside };
   };
   // Candidates combine rising, swinging sideways and coming closer; the cheapest clear view

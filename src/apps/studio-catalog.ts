@@ -15,6 +15,7 @@ const categories: readonly { id: string; label: string; match: (value: string) =
   { id: 'signals', label: 'Électricité et signaux', match: value => ['lamp'].includes(value) },
   { id: 'optics', label: 'Optique', match: value => ['portable-mirror', 'light-sensor'].includes(value) },
   { id: 'lighting', label: 'Éclairage', match: value => ['ceiling-light', 'spot-light'].includes(value) },
+  { id: 'displays', label: 'Affichage', match: value => ['poster', 'painting', 'photo', 'plan', 'document'].includes(value) },
   { id: 'puzzles', label: 'Énigmes', match: value => ['decal', 'kit:sign', 'kit:keypad'].includes(value) },
   { id: 'gameplay', label: 'Gameplay', match: value => ['ai-console'].includes(value) },
   { id: 'decor', label: 'Décor', match: value => value.startsWith('kit:') },
@@ -53,6 +54,36 @@ export function mountCatalog(root: HTMLElement, actions: {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
   const normalise = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const pictures = new Map<string, string>();
+  const controller = new AbortController();
+  let requested = false;
+
+  /** Pictures are rendered once, progressively, after the catalogue is first shown. */
+  async function loadPictures(values: readonly string[]) {
+    if (requested) return;
+    requested = true;
+    const { renderThumbnails, pictureOf } = await import('../rendering/thumbnails');
+    for (const value of values) {
+      const known = pictureOf(value);
+      if (known) show(value, known);
+    }
+    await renderThumbnails(values, show, controller.signal);
+    // Imported textures: their own picture, from the local store.
+    const { textureImage } = await import('../loading/texture-store');
+    for (const value of values.filter(item => item.startsWith('material:tex-'))) {
+      const image = await textureImage(value.slice(9)).catch(() => undefined);
+      if (!image || controller.signal.aborted) continue;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 96;
+      canvas.getContext('2d')?.drawImage(image, 0, 0, 96, 96);
+      show(value, canvas.toDataURL('image/png'));
+    }
+  }
+
+  function show(value: string, url: string) {
+    pictures.set(value, url);
+    for (const image of groups.querySelectorAll<HTMLImageElement>(`[data-catalog-item="${CSS.escape(value)}"] img`)) image.src = url;
+  }
 
   async function render() {
     const entries = catalogEntries();
@@ -72,13 +103,25 @@ export function mountCatalog(root: HTMLElement, actions: {
         const button = document.createElement('button');
         button.type = 'button';
         button.draggable = true;
-        button.textContent = item.label;
         button.dataset.catalogItem = item.value;
-        button.title = item.value.startsWith('material:') ? 'Glisser sur une face (mur, sol, plafond, bloc)' : 'Glisser dans la vue, ou cliquer pour ajouter au centre';
+        button.title = item.value.startsWith('material:') ? `${item.label} : glisser sur une face (mur, sol, plafond, bloc)` : `${item.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
+        // The picture is the main cue; the caption keeps the element findable and accessible.
+        const image = document.createElement('img');
+        image.alt = '';
+        image.width = image.height = 64;
+        image.draggable = false;
+        const known = pictures.get(item.value);
+        if (known) image.src = known;
+        const caption = document.createElement('span');
+        caption.textContent = item.label;
+        button.append(image, caption);
         button.ondragstart = event => {
           event.dataTransfer?.setData('application/x-agir', item.value);
           event.dataTransfer?.setData('text/plain', item.label);
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'copy';
+          if (event.dataTransfer) {
+            event.dataTransfer.effectAllowed = 'copy';
+            if (image.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, 32, 32);
+          }
           actions.dragStart(item.value);
         };
         button.ondragend = () => actions.dragEnd();
@@ -89,8 +132,9 @@ export function mountCatalog(root: HTMLElement, actions: {
       details.append(summary, list);
       return [details];
     }));
+    void loadPictures(entries.map(entry => entry.value));
   }
   search.oninput = () => void render();
   void render();
-  return { refresh: () => void render() };
+  return { refresh: () => void render(), dispose: () => controller.abort() };
 }

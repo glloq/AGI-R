@@ -28,6 +28,16 @@ const pieces = {
   floppy: { label: 'Disquette', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
     mechanism: { type: 'item', disk: { kind: 'memory', label: 'MÉMOIRE' } } },
   partition: { label: 'Cloison', solid: true, size: [1.2, 2.2, 0.12], y: 1.1, surface: { material: 'painted', tint: '#e7e2d6' } },
+  poster: { label: 'Affiche', solid: false, size: [0.6, 0.85, 0.01], y: 1.3,
+    mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'robot-poster', frame: 'none', clue: false, reveal: 'always' } },
+  painting: { label: 'Tableau', solid: false, size: [0.8, 0.6, 0.01], y: 1.4,
+    mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'landscape', frame: 'wood', clue: false, reveal: 'always' } },
+  photo: { label: 'Photo encadrée', solid: false, size: [0.3, 0.22, 0.01], y: 1.2,
+    mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'team-photo', frame: 'thin', clue: false, reveal: 'always' } },
+  plan: { label: 'Plan technique', solid: false, size: [0.9, 0.6, 0.01], y: 1.3,
+    mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'blueprint', frame: 'metal', clue: false, reveal: 'always' } },
+  document: { label: 'Document', solid: false, size: [0.21, 0.297, 0.01], y: 1.1,
+    mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note', lines: ['Code du casier : 4 1 7', 'Ne pas oublier.'] }, frame: 'none', clue: true, reveal: 'always' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -88,7 +98,8 @@ export function pieceOptions(): [value: string, label: string][] {
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
-  if (choice === 'switch' || choice === 'lamp' || choice === 'decal' || choice === 'spot-light' || choice === 'light-sensor') return 'any';
+  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo'].includes(choice)) return 'any';
+  if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';
   return 'floor';

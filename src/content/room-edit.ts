@@ -85,3 +85,35 @@ export function visualQuarterTurns(entity: Pick<Entity, 'yaw' | 'shape' | 'mecha
       type === 'projector' || type === 'decal' || (type === 'light' && entity.mechanism?.type === 'light' && entity.mechanism.style === 'spot')) return 0;
   return entity.yaw ?? 0;
 }
+
+const SHELL_IDS = ['floor', 'ceiling', 'north', 'south', 'east', 'west'] as const;
+
+/**
+ * Resizes a closed room built by createClosedRoom: moves and stretches its six shell slabs to the
+ * new inner size. Other entities keep their place; the caller validates the result (an object
+ * left outside the walls is reported by the editor, not silently moved).
+ */
+export function resizeRoom<R extends { entities: Entity[] }>(room: R, size: { width: number; depth: number; height: number }): R {
+  const shell = new Map(room.entities.filter(entity => (SHELL_IDS as readonly string[]).includes(entity.id)).map(entity => [entity.id, entity]));
+  if (shell.size !== SHELL_IDS.length) throw new Error('Cette salle n’a pas l’enveloppe standard (sol, plafond et quatre murs) : redimensionnement impossible.');
+  const t = shell.get('east')!.size[0];
+  const { width: w, depth: d, height: h } = size;
+  const boxes: Record<(typeof SHELL_IDS)[number], { position: Vec3; size: Vec3 }> = {
+    floor: { position: [0, -t / 2, 0], size: [w + 2 * t, t, d + 2 * t] },
+    ceiling: { position: [0, h + t / 2, 0], size: [w + 2 * t, t, d + 2 * t] },
+    west: { position: [-(w + t) / 2, h / 2, 0], size: [t, h, d] },
+    east: { position: [(w + t) / 2, h / 2, 0], size: [t, h, d] },
+    north: { position: [0, h / 2, -(d + t) / 2], size: [w + 2 * t, h, t] },
+    south: { position: [0, h / 2, (d + t) / 2], size: [w + 2 * t, h, t] },
+  };
+  return { ...room, entities: room.entities.map(entity => (SHELL_IDS as readonly string[]).includes(entity.id)
+    ? { ...entity, ...boxes[entity.id as (typeof SHELL_IDS)[number]] } : entity) };
+}
+
+/** Inner size of a standard closed room, or undefined. */
+export function roomSize(room: { entities: readonly Entity[] }) {
+  const east = room.entities.find(entity => entity.id === 'east');
+  const north = room.entities.find(entity => entity.id === 'north');
+  if (!east || !north) return undefined;
+  return { width: Number((2 * east.position[0] - east.size[0]).toFixed(3)), depth: Number((-2 * north.position[2] - north.size[2]).toFixed(3)), height: east.size[1] };
+}

@@ -1,0 +1,269 @@
+import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
+import type { Entity, Mechanism, Room } from '../content/room';
+import { resizeRoom, roomSize } from '../content/room-edit';
+import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
+import { describeError } from '../content/validation-messages';
+import type { mountSandboxEditor } from './sandbox-editor';
+
+type Editor = ReturnType<typeof mountSandboxEditor>;
+type Artwork = (typeof ArtworkIds)[number];
+
+/**
+ * Advanced settings of AGI-R Studio, in a dialog adapted to what is selected: displays (artwork
+ * and frame pictures, documents), lights (live preview), AGI-R consoles (face pictures),
+ * terminals, any mechanism as validated JSON, and the room itself (size, light, battery).
+ * Every change goes through the editor: schema validation and one undo step.
+ */
+export function mountStudioSettings(host: HTMLElement, editor: Editor) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'studio-settings';
+  dialog.setAttribute('aria-label', 'Réglages avancés');
+  host.append(dialog);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
+    const node: HTMLElementTagNameMap[K] = document.createElement(tag);
+    Object.assign(node, props);
+    node.append(...children);
+    return node;
+  };
+  const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
+
+  /** Replaces the selected entity (validated); `live` debounces so sliders preview smoothly. */
+  function update(id: string, change: (entity: Entity) => Entity, live = false) {
+    const apply = () => {
+      const room = editor.document;
+      const target = room?.entities.find(entity => entity.id === id);
+      if (!room || !target) return;
+      editor.commit({ ...room, entities: room.entities.map(entity => entity.id === id ? change(entity) : entity) }, id);
+    };
+    if (timer) clearTimeout(timer);
+    if (live) timer = setTimeout(apply, 250);
+    else apply();
+  }
+
+  function tiles<T extends string>(values: readonly T[], selected: T | undefined, paint: (value: T) => HTMLElement, label: (value: T) => string, choose: (value: T) => void) {
+    const grid = el('div', { className: 'settings-tiles' });
+    for (const value of values) {
+      const button = el('button', { type: 'button', title: label(value) }, paint(value), el('span', {}, label(value)));
+      button.setAttribute('aria-pressed', String(value === selected));
+      button.dataset.tile = value;
+      button.onclick = () => {
+        for (const other of grid.querySelectorAll('button')) other.setAttribute('aria-pressed', 'false');
+        button.setAttribute('aria-pressed', 'true');
+        choose(value);
+      };
+      grid.append(button);
+    }
+    return grid;
+  }
+
+  async function displaySection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
+    const { paintArtwork, paintDocument } = await import('../rendering/surfaces/artworks');
+    const section = el('section', {}, el('h3', {}, 'Affichage'));
+    section.append(el('p', { className: 'hint' }, 'Choisissez une œuvre ou un document : l’objet change dans la vue.'));
+    section.append(tiles(artworkIds, mechanism.content === 'artwork' ? mechanism.artwork : undefined,
+      value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value],
+      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), content: 'artwork', artwork: value as Artwork } }))));
+    section.append(el('h4', {}, 'Cadre'));
+    section.append(tiles(frameStyles, mechanism.frame, value => paintArtwork(mechanism.artwork ?? 'landscape', [1.4, 1], value, 56),
+      value => ({ none: 'Sans', thin: 'Fin', wood: 'Bois', metal: 'Métal', paper: 'Papier' })[value],
+      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), frame: value } }))));
+    section.append(el('h4', {}, 'Document'));
+    const title = el('input', { maxLength: 40, value: mechanism.document?.title ?? 'Note' });
+    const lines = el('textarea', { rows: 6, value: mechanism.document?.lines.join('\n') ?? '' });
+    const preview = el('div', { className: 'settings-preview' });
+    const refresh = () => preview.replaceChildren(paintDocument({ title: title.value || 'Note', lines: lines.value.split('\n') }, [0.21, 0.297], 160));
+    title.oninput = refresh;
+    lines.oninput = refresh;
+    refresh();
+    const apply = el('button', { type: 'button' }, 'Afficher ce document');
+    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
+      ...(item.mechanism as typeof mechanism), content: 'document',
+      document: { title: title.value.trim() || 'Note', lines: lines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) },
+    } }));
+    section.append(field('Titre', title), field('Lignes (une par ligne, 12 au plus)', lines), preview, apply);
+    const clue = el('input', { type: 'checkbox', checked: mechanism.clue });
+    clue.onchange = () => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), clue: clue.checked } }));
+    section.append(el('label', { className: 'inline' }, clue, ' Indice nécessaire : jamais réduit ni masqué par la qualité graphique'));
+    return section;
+  }
+
+  function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
+    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Une lampe à ombre est fonctionnelle : elle reste active dans tous les profils (une par salle).'));
+    const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
+      const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
+      const output = el('output', {}, unit(value));
+      input.oninput = () => {
+        output.textContent = unit(input.valueAsNumber);
+        update(entity.id, () => change(input.valueAsNumber), true);
+      };
+      return el('label', { className: 'settings-slider' }, label, input, output);
+    };
+    const with_ = (patch: Partial<typeof mechanism>, extra: Partial<Entity> = {}) => (item: Entity) =>
+      ({ ...item, ...extra, mechanism: { ...(item.mechanism as typeof mechanism), ...patch } }) as Entity;
+    section.append(slider('Intensité', 0, 20, 0.5, mechanism.intensity, v => `${Math.round(v / 20 * 100)} %`, v => with_({ intensity: v })(editor.document!.entities.find(item => item.id === entity.id)!)));
+    section.append(slider('Portée (m)', 1, 20, 0.5, mechanism.range, v => `${v} m`, v => with_({ range: v })(editor.document!.entities.find(item => item.id === entity.id)!)));
+    if (mechanism.kind === 'spot') {
+      section.append(slider('Angle du faisceau', 0.05, 1.5, 0.05, mechanism.angle, v => `${Math.round(v * 2 * 180 / Math.PI)}°`, v => with_({ angle: v })(editor.document!.entities.find(item => item.id === entity.id)!)));
+    }
+    const temperatures = { warm: '#ffc98a', neutral: '#fff4e0', cool: '#cfe4ff' } as const;
+    section.append(el('h4', {}, 'Température'));
+    section.append(tiles(Object.keys(temperatures) as (keyof typeof temperatures)[], undefined, value => {
+      const swatch = el('div', { className: 'settings-swatch' });
+      swatch.style.background = temperatures[value];
+      return swatch;
+    }, value => ({ warm: 'Chaud', neutral: 'Neutre', cool: 'Froid' })[value], value => update(entity.id, item => ({ ...item, color: temperatures[value] }))));
+    const on = el('input', { type: 'checkbox', checked: mechanism.on });
+    on.onchange = () => update(entity.id, with_({ on: on.checked }));
+    section.append(el('label', { className: 'inline' }, on, ' Allumée au départ'));
+    if (mechanism.kind === 'spot') {
+      const shadows = el('input', { type: 'checkbox', checked: mechanism.shadows });
+      const other = editor.document?.entities.find(item => item.id !== entity.id && item.mechanism?.type === 'light' && item.mechanism.shadows);
+      shadows.disabled = Boolean(other) && !mechanism.shadows;
+      shadows.onchange = () => update(entity.id, with_({ shadows: shadows.checked }));
+      section.append(el('label', { className: 'inline' }, shadows, ` Ombres portées (lampe fonctionnelle)${shadows.disabled ? ` — déjà utilisées par « ${other!.label} »` : ''}`));
+    }
+    return section;
+  }
+
+  async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
+    const { paintFace } = await import('../rendering/console/face-painter');
+    const section = el('section', {}, el('h3', {}, 'Console AGI-R'), el('p', { className: 'hint' }, 'Cochez les visages que cette console peut afficher : seuls ceux-ci sont dessinés (16 au plus).'));
+    const chosen = new Set<FaceId>(mechanism.faces);
+    const grid = el('div', { className: 'settings-tiles' });
+    for (const id of faceIds) {
+      const canvas = el('canvas', { width: 72, height: 54 });
+      const g = canvas.getContext('2d');
+      if (g) {
+        g.fillStyle = '#041a0b';
+        g.fillRect(0, 0, 72, 54);
+        paintFace(g, consoleFaces[id], 36, 27, 21, '#a6ff3a');
+      }
+      const button = el('button', { type: 'button', title: consoleFaces[id].label }, canvas, el('span', {}, consoleFaces[id].label));
+      button.dataset.tile = id;
+      button.setAttribute('aria-pressed', String(chosen.has(id)));
+      button.onclick = () => {
+        if (chosen.has(id)) chosen.delete(id);
+        else if (chosen.size < 16) chosen.add(id);
+        button.setAttribute('aria-pressed', String(chosen.has(id)));
+      };
+      grid.append(button);
+    }
+    const idle = el('select');
+    for (const id of faceIds) idle.add(new Option(consoleFaces[id].label, id));
+    idle.value = mechanism.idle;
+    const greeting = el('input', { maxLength: 120, value: mechanism.greeting ?? '' });
+    const disks = (editor.document?.entities ?? []).filter(item => item.mechanism?.type === 'item' && item.mechanism.disk);
+    const accepts = disks.map(disk => {
+      const box = el('input', { type: 'checkbox', checked: mechanism.accepts.includes(disk.id), value: disk.id });
+      return el('label', { className: 'inline' }, box, ` ${disk.label}`);
+    });
+    const apply = el('button', { type: 'button' }, 'Appliquer à la console');
+    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
+      ...(item.mechanism as typeof mechanism), faces: [...new Set([...chosen, idle.value as FaceId])].slice(0, 16), idle: idle.value as FaceId,
+      greeting: greeting.value.trim() || undefined,
+      accepts: accepts.flatMap(label => {
+        const box = label.querySelector('input')!;
+        return box.checked ? [box.value] : [];
+      }),
+    } }));
+    section.append(grid, field('Visage de repos', idle), field('Message d’accueil', greeting));
+    if (accepts.length) section.append(el('h4', {}, 'Disquettes acceptées'), ...accepts);
+    section.append(apply);
+    return section;
+  }
+
+  function terminalSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>) {
+    const prompt = el('textarea', { rows: 2, value: mechanism.prompt });
+    const answers = el('textarea', { rows: 3, value: mechanism.answers.join('\n') });
+    const hint = el('input', { maxLength: 240, value: mechanism.hint ?? '' });
+    const apply = el('button', { type: 'button' }, 'Appliquer au terminal');
+    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
+      ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
+      answers: answers.value.split('\n').map(line => line.trim()).filter(Boolean), hint: hint.value.trim() || undefined,
+    } }));
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint), apply);
+  }
+
+  function jsonSection(entity: Entity) {
+    const text = el('textarea', { rows: 8, value: JSON.stringify(entity.mechanism ?? {}, null, 2), spellcheck: false });
+    const apply = el('button', { type: 'button' }, 'Valider le mécanisme');
+    apply.onclick = () => {
+      try {
+        const mechanism = JSON.parse(text.value) as Mechanism;
+        update(entity.id, item => ({ ...item, mechanism: Object.keys(mechanism).length ? mechanism : undefined }) as Entity);
+      } catch (error) {
+        editor.report(describeError(error));
+      }
+    };
+    return el('details', {}, el('summary', {}, 'Mécanisme en JSON (tous les types)'), text, apply);
+  }
+
+  function roomSection(room: Room) {
+    const section = el('section', {}, el('h3', {}, 'Salle'));
+    const size = roomSize(room);
+    if (size) {
+      const inputs = (['width', 'depth', 'height'] as const).map(key => el('input', {
+        type: 'number', min: '2', max: key === 'height' ? '4' : '12', step: '0.1', value: String(size[key]),
+      }));
+      const apply = el('button', { type: 'button' }, 'Redimensionner');
+      apply.onclick = () => {
+        try {
+          const [width, depth, height] = inputs.map(input => input.valueAsNumber) as [number, number, number];
+          editor.commit(resizeRoom(room, { width, depth, height }));
+        } catch (error) {
+          editor.report(describeError(error));
+        }
+      };
+      section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
+    }
+    const ambient = el('input', { type: 'range', min: '0', max: '3', step: '0.05', value: String(room.lighting?.ambient ?? 2) });
+    const ambientColor = el('input', { type: 'color', value: room.lighting?.ambientColor ?? '#ffffff' });
+    const sun = el('input', { type: 'checkbox', checked: room.lighting?.sun ?? true });
+    const lighting = () => {
+      const latest = editor.document!;
+      editor.commit({ ...latest, lighting: { ...latest.lighting, ambient: ambient.valueAsNumber, ambientColor: ambientColor.value, sun: sun.checked } });
+    };
+    for (const control of [ambient, ambientColor, sun]) control.onchange = lighting;
+    section.append(el('h4', {}, 'Ambiance'), field('Lumière ambiante', ambient), field('Couleur ambiante', ambientColor), el('label', { className: 'inline' }, sun, ' Soleil (salle ouverte)'));
+    const battery = el('input', { type: 'checkbox', checked: Boolean(room.battery) });
+    const capacity = el('input', { type: 'number', min: '1', max: '1000', step: '1', value: String(room.battery?.capacity ?? 30) });
+    const batteryChange = () => {
+      const latest = editor.document!;
+      editor.commit(battery.checked ? { ...latest, battery: { ...latest.battery, capacity: capacity.valueAsNumber } } : { ...latest, battery: undefined });
+    };
+    battery.onchange = batteryChange;
+    capacity.onchange = batteryChange;
+    section.append(el('h4', {}, 'Batterie'), el('label', { className: 'inline' }, battery, ' Exploration à batterie limitée'), field('Capacité', capacity));
+    return section;
+  }
+
+  async function open(kind: 'entity' | 'room') {
+    const room = editor.document;
+    if (!room) {
+      editor.report('Passez en « Éditer » pour régler la salle.');
+      return;
+    }
+    const entity = editor.selection;
+    const body = el('div', { className: 'settings-body' });
+    if (kind === 'room') body.append(roomSection(room));
+    else if (!entity) body.append(el('p', {}, 'Sélectionnez d’abord un objet.'));
+    else {
+      const mechanism = entity.mechanism;
+      if (mechanism?.type === 'decal') body.append(await displaySection(entity, mechanism));
+      else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
+      else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
+      else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
+      else body.append(el('p', { className: 'hint' }, 'Les réglages courants sont dans l’inspecteur. Le mécanisme complet se règle ci-dessous.'));
+      body.append(jsonSection(entity));
+    }
+    const close = el('button', { type: 'button' }, 'Fermer');
+    close.onclick = () => dialog.close();
+    const heading = kind === 'room' ? `Réglages de la salle « ${room.title} »` : `Réglages de « ${entity?.label ?? '—'} »`;
+    dialog.replaceChildren(el('h2', {}, heading), body, el('div', { className: 'actions' }, close));
+    dialog.showModal();
+  }
+
+  return { open, dispose: () => dialog.remove() };
+}

@@ -6,6 +6,7 @@ import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
+import { mountStudioSettings } from './studio-settings';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { describeError } from '../content/validation-messages';
 import { replay } from '../runtime/replay';
@@ -246,6 +247,9 @@ export function mount(host: HTMLElement) {
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
+  const settings = mountStudioSettings(host, editor);
+  host.querySelector<HTMLButtonElement>('[data-open-settings]')!.onclick = () => void settings.open('entity');
+  host.querySelector<HTMLButtonElement>('[data-open-room]')!.onclick = () => void settings.open('room');
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
@@ -262,7 +266,6 @@ export function mount(host: HTMLElement) {
     },
     textures: async () => (await import('../loading/texture-store')).listTextures(),
   });
-  void catalog;
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;
     if (tools.preview(dragged, event.clientX, event.clientY)) event.preventDefault();
@@ -313,6 +316,8 @@ export function mount(host: HTMLElement) {
     mounted = false;
     kitLifetime.abort();
     tools.dispose();
+    settings.dispose();
+    catalog.dispose();
     editor.dispose();
     checks.dispose();
     if (active) session.dispose();

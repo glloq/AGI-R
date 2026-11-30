@@ -1,0 +1,304 @@
+import type { artworkIds } from '../../content/surface-materials';
+
+type Artwork = (typeof artworkIds)[number];
+type G = CanvasRenderingContext2D;
+
+/** Deterministic PRNG: an artwork always looks the same (screenshots, replays, exports). */
+function random(seed: string) {
+  let state = 2166136261;
+  for (const char of seed) state = Math.imul(state ^ char.charCodeAt(0), 16777619) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Painters work in a w × h canvas; each draws a recognisable, low-detail picture. */
+const painters: Record<Artwork, (g: G, w: number, h: number, rnd: () => number) => void> = {
+  landscape(g, w, h) {
+    const sky = g.createLinearGradient(0, 0, 0, h * 0.6);
+    sky.addColorStop(0, '#6fa8dc');
+    sky.addColorStop(1, '#f3d9a4');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f7c55b';
+    g.beginPath();
+    g.arc(w * 0.75, h * 0.3, h * 0.09, 0, Math.PI * 2);
+    g.fill();
+    for (const [color, base, peak] of [['#7d8fa6', 0.62, 0.25], ['#5c7a5a', 0.75, 0.42], ['#3f5e3c', 0.9, 0.6]] as const) {
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(0, h);
+      g.lineTo(0, h * base);
+      g.lineTo(w * 0.3, h * peak);
+      g.lineTo(w * 0.55, h * (base - 0.08));
+      g.lineTo(w * 0.8, h * (peak + 0.1));
+      g.lineTo(w, h * base);
+      g.lineTo(w, h);
+      g.fill();
+    }
+  },
+  abstract(g, w, h, rnd) {
+    g.fillStyle = '#efe7da';
+    g.fillRect(0, 0, w, h);
+    const colors = ['#d1495b', '#edae49', '#00798c', '#30638e', '#003d5b'];
+    for (let i = 0; i < 9; i++) {
+      g.fillStyle = colors[i % colors.length]!;
+      g.globalAlpha = 0.85;
+      if (i % 2) g.fillRect(rnd() * w * 0.8, rnd() * h * 0.8, w * (0.1 + rnd() * 0.3), h * (0.1 + rnd() * 0.3));
+      else {
+        g.beginPath();
+        g.arc(rnd() * w, rnd() * h, Math.min(w, h) * (0.05 + rnd() * 0.18), 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.globalAlpha = 1;
+  },
+  portrait(g, w, h) {
+    g.fillStyle = '#4b3b47';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c9a27e';
+    g.beginPath();
+    g.ellipse(w / 2, h * 0.4, w * 0.18, h * 0.2, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#2d2a32';
+    g.beginPath();
+    g.ellipse(w / 2, h * 1.02, w * 0.38, h * 0.42, 0, Math.PI, 0);
+    g.fill();
+    g.fillStyle = '#3a2618';
+    g.beginPath();
+    g.ellipse(w / 2, h * 0.3, w * 0.2, h * 0.12, 0, Math.PI, 0);
+    g.fill();
+  },
+  city(g, w, h, rnd) {
+    g.fillStyle = '#1d2540';
+    g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w;) {
+      const bw = w * (0.08 + rnd() * 0.12);
+      const bh = h * (0.3 + rnd() * 0.5);
+      g.fillStyle = '#2f3b5c';
+      g.fillRect(x, h - bh, bw - 2, bh);
+      g.fillStyle = '#f6d365';
+      for (let y = h - bh + 6; y < h - 6; y += 10) for (let wx = x + 4; wx < x + bw - 6; wx += 8) if (rnd() > 0.5) g.fillRect(wx, y, 3, 4);
+      x += bw;
+    }
+  },
+  blueprint(g, w, h, rnd) {
+    g.fillStyle = '#1f4e8c';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.lineWidth = 1;
+    for (let x = 0; x < w; x += 12) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for (let y = 0; y < h; y += 12) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    g.strokeStyle = '#e8f1ff';
+    g.lineWidth = 2;
+    g.strokeRect(w * 0.15, h * 0.2, w * 0.5, h * 0.55);
+    g.strokeRect(w * 0.65, h * 0.35, w * 0.2, h * 0.4);
+    g.beginPath();
+    g.arc(w * 0.4, h * 0.47, Math.min(w, h) * 0.12, 0, Math.PI * 2);
+    g.stroke();
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      const y = h * (0.85 + rnd() * 0.08);
+      g.moveTo(w * 0.1, y);
+      g.lineTo(w * (0.3 + rnd() * 0.5), y);
+      g.stroke();
+    }
+  },
+  chart(g, w, h, rnd) {
+    g.fillStyle = '#f7f7f2';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#333';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(w * 0.12, h * 0.1);
+    g.lineTo(w * 0.12, h * 0.88);
+    g.lineTo(w * 0.92, h * 0.88);
+    g.stroke();
+    const bars = 6;
+    for (let i = 0; i < bars; i++) {
+      const value = 0.2 + rnd() * 0.65;
+      g.fillStyle = ['#2a9d8f', '#e9c46a', '#f4a261', '#e76f51'][i % 4]!;
+      g.fillRect(w * (0.16 + i * 0.125), h * (0.88 - value * 0.75), w * 0.08, h * value * 0.75);
+    }
+  },
+  map(g, w, h, rnd) {
+    g.fillStyle = '#d9c99f';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8fb6c9';
+    g.beginPath();
+    g.ellipse(w * 0.7, h * 0.65, w * 0.3, h * 0.28, 0.4, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#7a5c3a';
+    g.setLineDash([6, 5]);
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(w * 0.1, h * 0.85);
+    for (let i = 1; i <= 5; i++) g.lineTo(w * (0.1 + i * 0.12), h * (0.85 - i * 0.12 - rnd() * 0.08));
+    g.stroke();
+    g.setLineDash([]);
+    g.strokeStyle = '#b3261e';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(w * 0.7 - 8, h * 0.25 - 8);
+    g.lineTo(w * 0.7 + 8, h * 0.25 + 8);
+    g.moveTo(w * 0.7 + 8, h * 0.25 - 8);
+    g.lineTo(w * 0.7 - 8, h * 0.25 + 8);
+    g.stroke();
+  },
+  'safety-poster'(g, w, h) {
+    g.fillStyle = '#f2c232';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1b1f23';
+    g.beginPath();
+    g.moveTo(w / 2, h * 0.12);
+    g.lineTo(w * 0.85, h * 0.62);
+    g.lineTo(w * 0.15, h * 0.62);
+    g.closePath();
+    g.fill();
+    g.fillStyle = '#f2c232';
+    g.font = `bold ${h * 0.28}px sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('!', w / 2, h * 0.45);
+    g.fillStyle = '#1b1f23';
+    g.font = `bold ${h * 0.09}px sans-serif`;
+    g.fillText('ATTENTION', w / 2, h * 0.78, w * 0.9);
+  },
+  'robot-poster'(g, w, h) {
+    g.fillStyle = '#0f2d3a';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f2b632';
+    g.fillRect(w * 0.3, h * 0.38, w * 0.4, h * 0.2);
+    g.fillRect(w * 0.38, h * 0.22, w * 0.24, h * 0.13);
+    g.fillStyle = '#7fe8ff';
+    g.fillRect(w * 0.42, h * 0.26, w * 0.06, h * 0.04);
+    g.fillRect(w * 0.52, h * 0.26, w * 0.06, h * 0.04);
+    g.fillStyle = '#22292e';
+    g.fillRect(w * 0.24, h * 0.55, w * 0.14, h * 0.1);
+    g.fillRect(w * 0.62, h * 0.55, w * 0.14, h * 0.1);
+    g.fillStyle = '#e9eef0';
+    g.font = `bold ${h * 0.1}px sans-serif`;
+    g.textAlign = 'center';
+    g.fillText('R-01', w / 2, h * 0.82, w * 0.9);
+  },
+  'team-photo'(g, w, h, rnd) {
+    g.fillStyle = '#a7b8c4';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7d8f9b';
+    g.fillRect(0, h * 0.7, w, h * 0.3);
+    for (let i = 0; i < 5; i++) {
+      const x = w * (0.14 + i * 0.18);
+      g.fillStyle = ['#3d5a80', '#ee6c4d', '#293241', '#98c1d9', '#5f0f40'][i]!;
+      g.fillRect(x - w * 0.06, h * 0.45, w * 0.12, h * 0.4);
+      g.fillStyle = ['#e0b48c', '#c68b59', '#8d5524', '#f1c27d', '#ffdbac'][Math.floor(rnd() * 5)]!;
+      g.beginPath();
+      g.arc(x, h * 0.37, h * 0.08, 0, Math.PI * 2);
+      g.fill();
+    }
+  },
+  'machine-photo'(g, w, h) {
+    g.fillStyle = '#5b6670';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#c98b12';
+    g.fillRect(w * 0.15, h * 0.35, w * 0.7, h * 0.4);
+    g.fillStyle = '#2c343a';
+    for (const x of [0.25, 0.5, 0.75]) {
+      g.beginPath();
+      g.arc(w * x, h * 0.55, h * 0.1, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.fillStyle = '#e9eef0';
+    g.fillRect(w * 0.15, h * 0.28, w * 0.7, h * 0.06);
+  },
+  diagram(g, w, h) {
+    g.fillStyle = '#fbfbf8';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#2b2d42';
+    g.fillStyle = '#2b2d42';
+    g.lineWidth = 2;
+    const boxes = [[0.1, 0.15], [0.6, 0.15], [0.35, 0.6]] as const;
+    for (const [x, y] of boxes) g.strokeRect(w * x, h * y, w * 0.3, h * 0.22);
+    const arrow = (x1: number, y1: number, x2: number, y2: number) => {
+      g.beginPath();
+      g.moveTo(w * x1, h * y1);
+      g.lineTo(w * x2, h * y2);
+      g.stroke();
+      const angle = Math.atan2(h * (y2 - y1), w * (x2 - x1));
+      g.beginPath();
+      g.moveTo(w * x2, h * y2);
+      g.lineTo(w * x2 - 8 * Math.cos(angle - 0.4), h * y2 - 8 * Math.sin(angle - 0.4));
+      g.lineTo(w * x2 - 8 * Math.cos(angle + 0.4), h * y2 - 8 * Math.sin(angle + 0.4));
+      g.fill();
+    };
+    arrow(0.4, 0.26, 0.6, 0.26);
+    arrow(0.75, 0.37, 0.58, 0.6);
+    arrow(0.35, 0.71, 0.25, 0.37);
+  },
+};
+
+export const frameColors = { none: undefined, thin: '#1e1e1e', wood: '#7a4f2a', metal: '#9aa4ab', paper: '#ffffff' } as const;
+
+/**
+ * Paints an artwork into a canvas sized to the displayed area, with an optional frame drawn as a
+ * border (no extra geometry): one texture per display, painted once.
+ */
+export function paintArtwork(artwork: Artwork, extent: [number, number], frame: keyof typeof frameColors = 'none', resolution = 256) {
+  const aspect = extent[0] / extent[1];
+  const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
+  const height = Math.max(16, Math.round(aspect >= 1 ? resolution / aspect : resolution));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext('2d');
+  if (!g) return canvas;
+  const border = frame === 'none' ? 0 : Math.round(Math.min(width, height) * (frame === 'paper' ? 0.08 : 0.06));
+  if (border) {
+    g.fillStyle = frameColors[frame]!;
+    g.fillRect(0, 0, width, height);
+  }
+  g.save();
+  g.translate(border, border);
+  painters[artwork](g, width - 2 * border, height - 2 * border, random(artwork));
+  g.restore();
+  if (border && frame !== 'paper') {
+    g.strokeStyle = 'rgba(0,0,0,0.35)';
+    g.lineWidth = Math.max(1, border / 4);
+    g.strokeRect(border, border, width - 2 * border, height - 2 * border);
+  }
+  return canvas;
+}
+
+/** A paper document: title and lines of text, legible at a glance (clue-friendly). */
+export function paintDocument(document_: { title: string; lines: readonly string[] }, extent: [number, number], resolution = 256) {
+  const aspect = extent[0] / extent[1];
+  const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
+  const height = Math.max(16, Math.round(aspect >= 1 ? resolution / aspect : resolution));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext('2d');
+  if (!g) return canvas;
+  g.fillStyle = '#fbf8ef';
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = 'rgba(0,0,0,0.25)';
+  g.strokeRect(0.5, 0.5, width - 1, height - 1);
+  const margin = width * 0.08;
+  g.fillStyle = '#1f2328';
+  g.textBaseline = 'top';
+  let size = Math.min(height * 0.085, width * 0.1);
+  g.font = `bold ${size}px sans-serif`;
+  g.fillText(document_.title, margin, margin, width - 2 * margin);
+  let y = margin + size * 1.6;
+  size *= 0.72;
+  g.font = `${size}px sans-serif`;
+  for (const line of document_.lines) {
+    if (y + size > height - margin) break;
+    g.fillText(line, margin, y, width - 2 * margin);
+    y += size * 1.45;
+  }
+  return canvas;
+}

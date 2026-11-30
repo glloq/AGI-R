@@ -54,6 +54,8 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <div class="actions studio-scene-tools" data-scene-tools hidden>
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-spawn>Placer le départ du robot</button>
+            <button type="button" data-open-settings>Réglages de l’objet…</button>
+            <button type="button" data-open-room>Réglages de la salle…</button>
           </div>
           ${inspector}
         </aside>

@@ -1,5 +1,5 @@
 import type { Entity } from '../content/room';
-import { faces, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
+import { artworkIds, artworkNames, faces, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceSurface } from '../rendering/surfaces/geometry';
 import { kitColliders } from '../content/asset-kit';
 
@@ -35,7 +35,14 @@ export const entityFieldsMarkup = `
     <label>Orientation <select data-decal-facing></select></label>
     <label>Contenu <select data-decal-content>
       <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Texture importée</option>
+      <option value="artwork">Œuvre (affiche, tableau, photo, plan)</option><option value="document">Document</option>
     </select></label>
+    <label data-decal-artwork-label>Œuvre <select data-decal-artwork></select></label>
+    <label data-decal-frame-label>Cadre <select data-decal-frame>
+      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
+    </select></label>
+    <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
+    <label data-decal-lines-label>Lignes du document <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
     <label data-decal-text-label>Texte <input data-decal-text maxlength="24"></label>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
     <label data-decal-texture-label>Texture <select data-decal-texture></select></label>
@@ -65,6 +72,11 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const reveal = q<HTMLSelectElement>('[data-decal-reveal]');
   const light = q<HTMLSelectElement>('[data-decal-light]');
   const clue = q<HTMLInputElement>('[data-decal-clue]');
+  const artwork = q<HTMLSelectElement>('[data-decal-artwork]');
+  const frame = q<HTMLSelectElement>('[data-decal-frame]');
+  const docTitle = q<HTMLInputElement>('[data-decal-title]');
+  const docLines = q<HTMLTextAreaElement>('[data-decal-lines]');
+  for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
   const colliders = q<HTMLInputElement>('[data-colliders]');
   const collidersLabel = q<HTMLLabelElement>('[data-colliders-label]');
   face.add(new Option('Toutes les faces', ''));
@@ -104,6 +116,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-text-label]').hidden = kind !== 'text';
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
+    q<HTMLLabelElement>('[data-decal-artwork-label]').hidden = kind !== 'artwork';
+    q<HTMLLabelElement>('[data-decal-frame-label]').hidden = kind !== 'artwork';
+    q<HTMLLabelElement>('[data-decal-title-label]').hidden = kind !== 'document';
+    q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
   }
 
@@ -140,6 +156,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         }
         texture.value = mechanism.texture ?? texture.options[0]?.value ?? '';
         reveal.value = mechanism.reveal;
+        artwork.value = mechanism.artwork ?? 'landscape';
+        frame.value = mechanism.frame;
+        docTitle.value = mechanism.document?.title ?? 'Note';
+        docLines.value = mechanism.document?.lines.join('\n') ?? '';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
       }
@@ -168,12 +188,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         else delete next.colliders;
       }
       if (next.mechanism?.type === 'decal') {
-        const kind = content.value as 'text' | 'symbol' | 'texture';
+        const kind = content.value as 'text' | 'symbol' | 'texture' | 'artwork' | 'document';
         next.mechanism = {
           type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
           text: kind === 'text' ? text.value : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
+          artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
+          frame: kind === 'artwork' ? frame.value as 'none' : 'none',
+          document: kind === 'document' ? { title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) } : undefined,
           clue: clue.checked,
           reveal: reveal.value as 'always' | 'robot-lamp' | 'light',
           light: reveal.value === 'light' ? light.value || undefined : undefined,

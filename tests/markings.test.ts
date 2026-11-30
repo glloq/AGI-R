@@ -91,7 +91,7 @@ test('le schéma exige le contenu choisi et une vraie lampe ; la rotation suit l
 test('un texte peint se lit de gauche à droite pour qui regarde la face', () => {
   const base = { id: 'm', label: 'M', position: [0, 1, 0] as [number, number, number], size: [0.4, 0.4, 0.4] as [number, number, number], color: '#fff', solid: false };
   for (const facing of ['+x', '-x', '+z', '-z'] as const) {
-    const { mesh } = buildDecal({ ...base, mechanism: { type: 'decal', facing, content: 'texture', texture: 'tex-0123456789abcdef', clue: true, reveal: 'always' } }, () => new Texture());
+    const { mesh } = buildDecal({ ...base, mechanism: { type: 'decal', facing, content: 'texture', texture: 'tex-0123456789abcdef', clue: true, reveal: 'always', frame: 'none' } }, () => new Texture());
     const position = mesh.geometry.getAttribute('position');
     const uv = mesh.geometry.getAttribute('uv');
     // Vertex 0 and 1 of a PlaneGeometry share v and differ in u (left → right of the picture).

@@ -71,7 +71,7 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         { id: 'monitor', label: 'Instrument', position: [-bench / 4, 1.1, north + 0.3], size: [0.5, 0.4, 0.2], color: '#2c3a42', solid: true, model: 'monitor' },
         { id: 'keypad', label: 'Panneau de commande', position: [west + 0.03, 1.2, 0], size: [0.05, 0.3, 0.2], color: '#3a4a52', solid: false, model: 'keypad', yaw: 1 },
         { id: 'lab-sign', label: 'Signalétique', position: [0, 1.7, north + 0.005], size: [0.8, 0.2, 0.01], color: '#2a6f9a', solid: false,
-          mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'LABO TECHNIQUE', clue: false, reveal: 'always' } },
+          mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'LABO TECHNIQUE', clue: false, reveal: 'always', frame: 'none' } },
       ];
       break;
     }

@@ -31,3 +31,11 @@ export const faces = ['top', 'bottom', 'north', 'south', 'east', 'west'] as cons
 export type Face = (typeof faces)[number];
 
 export const markingSymbols = ['arrow', 'circle', 'cross', 'triangle', 'square', 'star', 'eye', 'key', 'bolt', 'wave'] as const;
+
+/** Procedural pictures for posters, paintings, photos and plans (no download). */
+export const artworkIds = ['landscape', 'abstract', 'portrait', 'city', 'blueprint', 'chart', 'map', 'safety-poster', 'robot-poster', 'team-photo', 'machine-photo', 'diagram'] as const;
+export const artworkNames: Record<(typeof artworkIds)[number], string> = {
+  landscape: 'Paysage', abstract: 'Abstrait', portrait: 'Portrait', city: 'Ville la nuit', blueprint: 'Plan technique', chart: 'Graphique',
+  map: 'Carte', 'safety-poster': 'Affiche de sécurité', 'robot-poster': 'Affiche R-01', 'team-photo': 'Photo d’équipe', 'machine-photo': 'Photo de machine', diagram: 'Schéma',
+};
+export const frameStyles = ['none', 'thin', 'wood', 'metal', 'paper'] as const;
