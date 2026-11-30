@@ -32,3 +32,29 @@ it('avance puis recule dans son axe sans demi-tour et respecte un mur', () => {
   expect(world.player[2]).toBeCloseTo(0);
   expect(world.heading).toBeCloseTo(-Math.PI / 2);
 });
+
+it('braque dans le même sens en avançant et en reculant', () => {
+  const forward = room();
+  const backward = room();
+  for (let tick = 0; tick < 12; tick++) {
+    forward.drive(1, 1, dt);
+    backward.drive(-1, 1, dt);
+    expect(forward.heading).toBeCloseTo(backward.heading);
+  }
+  expect(forward.player[0]).toBeGreaterThan(0);
+  expect(forward.player[2]).toBeLessThan(0);
+  expect(backward.player[0]).toBeLessThan(0);
+  expect(backward.player[2]).toBeGreaterThan(0);
+});
+
+it('tourne progressivement vers une direction extérieure et stabilise son cap', () => {
+  const world = room();
+  world.driveToward(0, 1, dt);
+  expect(Math.abs(world.heading)).toBeCloseTo(6 * dt ** 2);
+  expect(world.player).toEqual([0, 0, 0]);
+  for (let tick = 0; tick < 90; tick++) world.driveToward(0, 1, dt);
+  expect(Math.abs(world.heading)).toBeCloseTo(Math.PI);
+  expect(world.player[2]).toBeGreaterThan(0.5);
+  world.drive(0, 0, dt);
+  expect(Math.abs(world.heading)).toBeCloseTo(Math.PI);
+});
