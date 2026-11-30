@@ -41,6 +41,7 @@ Le premier livrable réunit un prototype Sandbox jouable et un Studio de créati
 - [Player, Studio et outils](docs/07-tools.md)
 - [Roadmap et critères d'acceptation](docs/08-roadmap.md)
 - [Mission d'implémentation Codex](docs/09-codex.md)
+- [Objectifs et qualification Sandbox](docs/15-sandbox-objectives.md)
 
 ## Démarrage
 
