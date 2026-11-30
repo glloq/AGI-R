@@ -5,7 +5,7 @@ import { east, west, approachPrompt } from './helpers';
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const room = page.getByLabel('Salle JSON v2');
+  const room = page.getByLabel('Salle JSON v3');
   const before = await room.inputValue();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter GLB' }).click();
@@ -115,7 +115,7 @@ test('ajoute un décor low poly depuis le Studio et choisit son modèle', async 
   await page.getByLabel('Élément').selectOption('kit:barrel');
   await page.getByRole('button', { name: 'Ajouter un élément' }).click();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const editor = page.getByLabel('Salle JSON v2');
+  const editor = page.getByLabel('Salle JSON v3');
   await expect(editor).toHaveValue(/"model": "barrel"/);
   await page.getByLabel('Entité', { exact: true }).selectOption('barrel-1');
   await page.getByLabel('Modèle low poly').selectOption('cable-reel');
@@ -128,7 +128,7 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
   await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
-  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"timed-button"/);
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
@@ -147,7 +147,7 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
 test('importe une salle JSON validée et exporte le schéma pour l’éditeur', async ({ page }) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const editor = page.getByLabel('Salle JSON v2');
+  const editor = page.getByLabel('Salle JSON v3');
   const initial = await editor.inputValue();
   const file = page.getByLabel('Importer une salle JSON');
   await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
@@ -161,20 +161,20 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter le schéma JSON' }).click();
   const download = await pending;
-  expect(download.suggestedFilename()).toBe('agi-r-room-v2.schema.json');
+  expect(download.suggestedFilename()).toBe('agi-r-room-v3.schema.json');
   const stream = await download.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   const schema = JSON.parse(Buffer.concat(chunks).toString());
   expect(schema.properties.links).toBeDefined();
-  expect(schema.properties.schemaVersion.const).toBe(2);
+  expect(schema.properties.schemaVersion.const).toBe(3);
 });
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
-  const editor = page.getByLabel('Salle JSON v2');
+  const editor = page.getByLabel('Salle JSON v3');
   await expect(editor).toHaveValue(/"ceiling"/);
   const piece = page.getByLabel('Élément', { exact: true });
   const add = page.getByRole('button', { name: 'Ajouter un élément' });
@@ -207,7 +207,7 @@ test('insère une porte avec console imbriquée et teste son câblage sans édit
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
-  const editor = page.getByLabel('Salle JSON v2');
+  const editor = page.getByLabel('Salle JSON v3');
   await expect(editor).toHaveValue(/gate-1-console-switch/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(editor).not.toHaveValue(/gate-1-console-switch/);
@@ -229,7 +229,7 @@ test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
   await page.getByLabel('Entité', { exact: true }).selectOption('weighted-gate-1-plate');
   await page.getByLabel('Seuil de la plaque').fill('3');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
-  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"threshold": 3/);
+  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"threshold": 3/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(page.getByLabel('Seuil de la plaque')).toHaveValue('2');
 });

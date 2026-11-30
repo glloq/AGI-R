@@ -57,7 +57,7 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
   await expect(spectrum).toHaveValue('red');
   await spectrum.selectOption('blue');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
-  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"spectrum": "blue"/);
+  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"spectrum": "blue"/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(spectrum).toHaveValue('red');
 });

@@ -10,6 +10,9 @@ import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
+import { HEAD, RobotBody } from './robot-body';
+import { GRAVITY, groundAt, groundNormal, rampTop, STEP_HEIGHT } from './terrain';
+import { Elevators } from './elevators';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -25,8 +28,13 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly blocks: PushBlocks;
+  private readonly elevators: Elevators;
+  /** Source entity of each elevator `in` port (signal mode). */
+  private readonly liftInputs = new Map<string, string>();
   private readonly gripper = new Gripper();
   private readonly traction = new TrackedDrive();
+  /** Neck height, head lamp and optional battery of R-01. */
+  readonly body: RobotBody;
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
   private readonly leverSteps = new Map<string, number>();
@@ -49,6 +57,8 @@ export class World {
   private readonly inventory = new Set<string>();
   heading = 0;
   moving = false;
+  /** Vertical speed in m/s (negative while falling). */
+  private fall = 0;
   private changes = 0;
 
   /** Increments whenever something visible may have changed (renderer idles otherwise). */
@@ -59,8 +69,13 @@ export class World {
   constructor(input: unknown) {
     this.room = roomSchema.parse(input);
     this.player = [...this.room.spawn];
+    this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
     this.blocks = new PushBlocks(this.room.entities);
+    this.elevators = new Elevators(this.room.entities);
+    for (const link of this.room.links) {
+      if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
+    }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     for (const { id, mechanism } of this.room.entities) {
@@ -119,6 +134,9 @@ export class World {
       inventory: [...this.inventory],
       gripper: this.gripper.state,
       blocks: this.blocks.state,
+      elevators: this.elevators.state,
+      body: this.body.state,
+      fall: this.fall,
     };
   }
 
@@ -150,6 +168,9 @@ export class World {
         !state.inventory.every(of('item'))) return false;
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
     if (!this.blocks.restore(state.blocks)) return false;
+    if (!this.elevators.restore(state.elevators)) return false;
+    if (!this.body.restore(state.body)) return false;
+    this.fall = state.fall;
     for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
     this.time = state.time;
     this.player.splice(0, 3, ...state.player);
@@ -173,6 +194,22 @@ export class World {
 
   /** Applies one validated player action; the result tells the UI what happened. */
   apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+    // An empty battery stops every powered action; the room has to be restarted.
+    if (this.body.empty) return false;
+    const result = this.perform(action);
+    if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
+      if (action.type !== 'head' && action.type !== 'lamp' && action.type !== 'read-photo') this.body.spend(this.room.battery?.perAction ?? 0);
+    }
+    return result;
+  }
+
+  private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+    if (action.type === 'head') return this.moveHead(action.direction);
+    if (action.type === 'lamp') {
+      this.body.lamp = !this.body.lamp;
+      this.changes++;
+      return true;
+    }
     if (action.type === 'interact') return this.interact(action.entity);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
@@ -236,8 +273,9 @@ export class World {
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
-    const [x, y, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
+    const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
+    const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     if (mechanism?.type === 'door' && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
     }
@@ -252,11 +290,84 @@ export class World {
     return this.room.entities.some(entity => {
       if (!entity.solid) return false;
       const [cx, cy, cz] = this.position(entity);
-      return cy - entity.size[1] / 2 < floor + robotDimensions.height &&
-        cy + entity.size[1] / 2 > floor &&
+      // Ledges up to a step are climbed (terrain), not walls.
+      return cy - entity.size[1] / 2 < floor + this.body.height &&
+        cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
         Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
         Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
     });
+  }
+
+  /**
+   * Elevators move before the robot: a rider is carried by the terrain rule (each tick's rise is
+   * below a step). A platform never moves into the robot or a solid, and a ride that would push
+   * the robot into the ceiling is refused.
+   */
+  private moveElevators(seconds: number) {
+    const footprint = (entity: Entity) => {
+      const [cx, cy, cz] = this.position(entity);
+      return {
+        over: Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius &&
+          Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius,
+        top: cy + entity.size[1] / 2,
+        bottom: cy - entity.size[1] / 2,
+      };
+    };
+    const moved = this.elevators.advance(seconds, {
+      input: id => this.signals.get(this.liftInputs.get(id) ?? '') === true,
+      rider: entity => {
+        const { over, top } = footprint(entity);
+        return over && Math.abs(this.player[1] - top) < 0.02;
+      },
+      blocked: (entity, offset) => {
+        const current = this.elevators.offset(entity) ?? 0;
+        const { over, top, bottom } = footprint(entity);
+        const delta = offset - current;
+        // Coming down onto the robot, or rising under it while something blocks its head.
+        if (over && delta < 0 && bottom + delta < this.player[1] + this.body.height && top > this.player[1] + STEP_HEIGHT) return true;
+        if (over && delta > 0 && Math.abs(this.player[1] - top) < 0.02) {
+          this.player[1] += delta;
+          const stuck = this.collides(this.player[0], this.player[2]);
+          this.player[1] -= delta;
+          if (stuck) return true;
+        }
+        return false;
+      },
+    });
+    if (moved) {
+      this.commitOutputs(this.elevators.atTop(), true);
+      this.changes++;
+    }
+  }
+
+  /** Free of walls and not against the high side of a ramp. */
+  private canStand(x: number, z: number) {
+    return !this.collides(x, z) &&
+      rampTop(this.room.entities, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
+  }
+
+  /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
+  private settle(seconds: number) {
+    const floor = this.player[1];
+    const ground = groundAt(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
+    let next: number;
+    if (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT)) {
+      next = ground;
+      this.fall = 0;
+    } else {
+      this.fall -= GRAVITY * seconds;
+      next = Math.max(ground, floor + this.fall * seconds);
+      if (next === ground) this.fall = 0;
+    }
+    if (next !== floor) {
+      this.player[1] = next;
+      this.moving = true;
+    }
+  }
+
+  /** Ground normal under the robot (tilts the visual on ramps). */
+  get groundNormal() {
+    return groundNormal(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
   }
 
   private onPlate(entity: Entity) {
@@ -285,8 +396,36 @@ export class World {
 
   drive(throttle: number, steering: number, seconds: number) {
     const heading = this.heading;
-    this.driveStep(throttle, steering, seconds);
+    const [x, , z] = this.player;
+    const empty = this.body.empty;
+    if (empty) this.traction.stop();
+    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds);
+    const battery = this.room.battery;
+    if (battery && !empty) {
+      const turned = Math.abs(Math.atan2(Math.sin(this.heading - heading), Math.cos(this.heading - heading)));
+      this.body.spend(Math.hypot(this.player[0] - x, this.player[2] - z) * battery.perMetre + turned * battery.perRadian +
+        (this.body.lamp ? battery.lampPerSecond * seconds : 0) + battery.idlePerSecond * seconds);
+      if (this.body.empty) {
+        this.body.lamp = false;
+        this.traction.stop();
+        this.changes++;
+      }
+    }
     if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  /** Raises or lowers the neck by one step; raising needs free space above the robot. */
+  private moveHead(direction: -1 | 1) {
+    const previous = this.body.head;
+    const next = Math.round(Math.max(HEAD.min, Math.min(HEAD.max, previous + direction * HEAD.step)) * 1000) / 1000;
+    if (next === previous) return false;
+    this.body.head = next;
+    if (direction > 0 && this.collides(this.player[0], this.player[2])) {
+      this.body.head = previous;
+      return false;
+    }
+    this.changes++;
+    return true;
   }
 
   private driveStep(throttle: number, steering: number, seconds: number) {
@@ -299,21 +438,23 @@ export class World {
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
+    if (this.elevators.count) this.moveElevators(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {
       const nextX = this.player[0] + x / length * speed * seconds;
       const nextZ = this.player[2] + z / length * speed * seconds;
       if (turn) this.heading = Math.atan2(-x, -z);
-      if (!this.collides(nextX, this.player[2])) {
+      if (this.canStand(nextX, this.player[2])) {
         this.moving ||= this.player[0] !== nextX;
         this.player[0] = nextX;
       }
-      if (!this.collides(this.player[0], nextZ)) {
+      if (this.canStand(this.player[0], nextZ)) {
         this.moving ||= this.player[2] !== nextZ;
         this.player[2] = nextZ;
       }
     }
+    this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));

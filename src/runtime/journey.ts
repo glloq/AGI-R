@@ -22,6 +22,8 @@ export class Journey {
   private readonly routes = new Map<string, z.infer<typeof manifestSchema>['routes'][number]>();
   private readonly manifest: z.infer<typeof manifestSchema>;
   active: World;
+  private readonly attempts = new Map<string, number>();
+  private readonly arrivals = new Map<string, [number, number, number]>();
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = manifestSchema.parse(manifest);
@@ -31,6 +33,7 @@ export class Journey {
     const entry = this.rooms.get(parsed.entry);
     if (!entry || this.rooms.size !== worlds.length) throw new Error('Salles de liaison invalides.');
     this.active = entry;
+    this.arrivals.set(entry.room.id, [...entry.room.spawn]);
     for (const route of parsed.routes) {
       const source = this.rooms.get(route.from);
       const destination = this.rooms.get(route.to);
@@ -68,6 +71,8 @@ export class Journey {
       campaign: this.manifest.id,
       room: this.active.room.id,
       worlds: Array.from(this.rooms, ([room, world]) => ({ room, snapshot: world.snapshot() })),
+      attempts: Object.fromEntries(this.attempts),
+      arrivals: Object.fromEntries(this.arrivals),
     };
   }
 
@@ -78,6 +83,11 @@ export class Journey {
     if (!restored) return false;
     for (const [id, world] of restored.worlds) this.rooms.set(id, world);
     this.active = restored.active;
+    if (current.success) {
+      this.attempts.clear();
+      for (const [room, count] of Object.entries(current.data.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
+      for (const [room, spawn] of Object.entries(current.data.arrivals)) if (this.rooms.has(room)) this.arrivals.set(room, spawn);
+    }
     return true;
   }
 
@@ -129,7 +139,28 @@ export class Journey {
     next.player.splice(0, 3, ...route.spawn);
     next.moving = false;
     next.stopDrive();
+    this.arrivals.set(next.room.id, [...route.spawn]);
     this.active = next;
     return next;
+  }
+
+  /** Current attempt number in the active room (starts at 1). */
+  get attempt() {
+    return this.attempts.get(this.active.room.id) ?? 1;
+  }
+
+  /**
+   * Starts the active room again from its initial state, at the point where the robot entered
+   * it. Other rooms keep their state: a new attempt never rewinds the rest of the visit.
+   */
+  restartActive() {
+    const id = this.active.room.id;
+    const fresh = new World(this.active.room);
+    const arrival = this.arrivals.get(id) ?? fresh.room.spawn;
+    if (fresh.canSpawn(arrival)) fresh.player.splice(0, 3, ...arrival);
+    this.rooms.set(id, fresh);
+    this.attempts.set(id, this.attempt + 1);
+    this.active = fresh;
+    return fresh;
   }
 }

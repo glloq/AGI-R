@@ -29,5 +29,7 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   moire: { steps: [['moire-1-reader', true], ['moire-1-door', true]], manual: 'Vérifier que les deux grilles superposées restent visibles.' },
   cipher: { steps: [['cipher-1-reader', true], ['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Lire le chiffre dans les trames avant de le saisir.' },
   kit: { steps: [['switch', true], ['lamp', true]], manual: 'Vérifier que chaque asset reste lisible, sans trou ni face inversée, en profils économique et normal.' },
+  terrain: { steps: [['deck-switch', true], ['socket', true]], manual: 'Vérifier l’inclinaison du robot sur la rampe et la chute depuis le bord de la plateforme.' },
+  elevators: { steps: [['lift-cycle', true], ['top-switch', true]], manual: 'Monter avec chacun des trois ascenseurs et vérifier qu’aucun ne descend sur le robot.' },
   transmission: { steps: [['transmission-1-door', true], ['transmission-1-door', false], ['transmission-1-door', true]] },
 };

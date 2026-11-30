@@ -72,6 +72,10 @@ export const kitAssets = {
   sign: { label: 'Panneau de signalisation', size: [0.6, 1.2, 0.08], category: 'décor', mechanisms: [], decor: true },
   'cable-tray': { label: 'Chemin de câbles', size: [2, 0.15, 0.3], category: 'décor', mechanisms: [], decor: true },
   pallet: { label: 'Palette', size: [1.2, 0.15, 0.8], category: 'décor', mechanisms: [], decor: true },
+  ramp: { label: 'Rampe antidérapante', size: [0.8, 0.3, 1.4], category: 'structure', mechanisms: [], decor: true },
+  'platform-plate': { label: 'Plaque de plateforme', size: [1, 0.06, 1], category: 'structure', mechanisms: [], decor: true },
+  'platform-block': { label: 'Bloc de plateforme', size: [1, 0.4, 1], category: 'structure', mechanisms: ['elevator'], decor: true },
+  'lift-platform': { label: 'Plateforme d’ascenseur', size: [0.8, 0.06, 0.8], category: 'mécanisme', mechanisms: ['elevator'] },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -82,7 +86,7 @@ const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
   mirror: 'mirror', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'module', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
-  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon',
+  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform',
 };
 for (const type of logic) defaults[type] = 'logic-unit';
 
@@ -90,11 +94,13 @@ interface VisualEntity {
   readonly size: readonly [number, number, number];
   readonly model?: KitAssetId;
   readonly mechanism?: Mechanism;
+  readonly shape?: 'box' | 'ramp';
 }
 
 /** The visual used by an entity: explicit model, mechanism default, or a plain block. */
 export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.model) return entity.model;
+  if (entity.shape === 'ramp') return 'ramp';
   const type = entity.mechanism?.type;
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';

@@ -13,6 +13,8 @@ export interface KitSpec {
   readonly size: Vec3;
   readonly color: string;
   readonly mechanism?: Mechanism;
+  /** Rising direction of a ramp (entity `slope`). */
+  readonly slope?: '+x' | '-x' | '+z' | '-z';
 }
 
 type Builder = (parts: KitParts, spec: KitSpec) => void;
@@ -688,6 +690,83 @@ const pallet: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
+/** Wedge cut in bands along the slope: anti-slip stripes without leaving the entity box. */
+const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
+  const c = shades(color);
+  const axis: Axis = slope[1] === 'x' ? 0 : 2;
+  const rising = slope[0] === '+' ? 1 : -1;
+  const [w, h, d] = size;
+  const run = size[axis];
+  const bands = 8;
+  for (let band = 0; band < bands; band++) {
+    const a = band / bands;
+    const b = (band + 1) / bands;
+    // Positions along the slope axis, from the low edge, and their surface heights.
+    const at = (t: number) => (t - 0.5) * run * rising;
+    const corners: Vec3[] = [];
+    for (let index = 0; index < 8; index++) {
+      const far = (index & 1) !== 0;
+      const high = (index & 2) !== 0;
+      const side = (index & 4) !== 0 ? 0.5 : -0.5;
+      const t = far ? b : a;
+      const corner: Vec3 = [0, high ? -h / 2 + t * h : -h / 2, 0];
+      corner[axis] = at(t);
+      corner[axis === 0 ? 2 : 0] = side * (axis === 0 ? d : w);
+      corners.push(corner);
+    }
+    const tone = band === 0 || band === bands - 1 ? hazard : band % 2 ? c.base : c.dark;
+    body.hexahedron(corners, tone);
+  }
+};
+
+const platformPlate: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const border = Math.min(0.08, 0.1 * Math.min(w, d));
+  body.box([0, -0.1 * h, 0], [w, 0.8 * h, d], c.dark);
+  body.box([0, 0.4 * h, 0], [w - 2 * border, 0.2 * h, d - 2 * border], c.base);
+  for (const s of [-1, 1]) {
+    body.box([s * (w - border) / 2, 0.4 * h, 0], [border, 0.2 * h, d], hazard);
+    body.box([0, 0.4 * h, s * (d - border) / 2], [w - 2 * border, 0.2 * h, border], hazard);
+  }
+};
+
+const platformBlock: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const trim = Math.min(0.06, 0.12 * Math.min(w, h, d));
+  // Body up to just below the top; raised grip strips and corner posts reach the top face.
+  body.box([0, -trim / 4, 0], [w, h - trim / 2, d], c.base);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) {
+    body.box([a * (w - trim) / 2, 0, b * (d - trim) / 2], [trim, h, trim], c.dark);
+  }
+  const lines = 4;
+  for (let i = 0; i < lines; i++) {
+    body.box([-w / 2 + trim + (i + 0.5) * (w - 2 * trim) / lines, h / 2 - trim / 4, 0], [0.04 * w, trim / 2, d - 2 * trim], c.light);
+  }
+};
+
+/** Lift deck: hazard border all round and two chevrons pointing up the shaft. */
+const liftPlatform: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const border = Math.min(0.07, 0.12 * Math.min(w, d));
+  body.box([0, -0.15 * h, 0], [w, 0.7 * h, d], darkSteel);
+  body.box([0, 0.35 * h, 0], [w - 2 * border, 0.3 * h, d - 2 * border], c.base);
+  const stripes = 6;
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < stripes; i++) {
+      const color = i % 2 ? black : hazard;
+      body.box([-w / 2 + (i + 0.5) * w / stripes, 0.35 * h, s * (d - border) / 2], [w / stripes, 0.3 * h, border], color);
+      body.box([s * (w - border) / 2, 0.35 * h, -d / 2 + border + (i + 0.5) * (d - 2 * border) / stripes], [border, 0.3 * h, (d - 2 * border) / stripes], color);
+    }
+  }
+  for (const z of [-0.18, 0.12]) {
+    for (const side of [-1, 1]) {
+      const angle = side * 0.75;
+      body.orientedBox([side * 0.08 * w, 0.42 * h, z * d], [[Math.cos(angle), 0, Math.sin(angle)], [0, 1, 0], [-Math.sin(angle), 0, Math.cos(angle)]],
+        [0.12 * Math.min(w, d), 0.08 * h, 0.03 * Math.min(w, d)], c.light);
+    }
+  }
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
@@ -697,5 +776,6 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,
   'traffic-cone': trafficCone, toolbox, girder, table, chair, ladder, 'desk-lamp': deskLamp, monitor, keypad, fan,
-  generator, tank, valve, sign, 'cable-tray': cableTray, pallet,
+  generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, 'platform-plate': platformPlate,
+  'platform-block': platformBlock, 'lift-platform': liftPlatform,
 };

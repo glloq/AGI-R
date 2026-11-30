@@ -50,3 +50,17 @@ test('un obstacle entre le robot et la caméra rapproche la vue', () => {
   expect(blocked.distance).toBeLessThan(free.distance);
   expect(blocked.position[2]).toBeGreaterThan(-0.9);
 });
+
+test('près d’un mur la caméra monte pour garder sa distance au lieu de se coller au robot', () => {
+  const world = new World(createClosedRoom('closed', 'Fermée', { width: 6, depth: 6, height: 2.4 }));
+  const interior = roomInterior(world.room)!;
+  const target: [number, number, number] = [0, 0.34, 2.4];
+  const orbit = { yaw: 0, pitch: 0.4, distance: 1.6 };
+  const placed = placeOrbit(target, orbit, interior, () => 1);
+  expect(placed.pitch).toBeGreaterThan(orbit.pitch);
+  expect(placed.distance).toBeGreaterThan(1.2);
+  expect(inside(placed.position, interior)).toBe(true);
+  const open = placeOrbit([0, 0.34, 0], orbit, interior, () => 1);
+  expect(open.pitch).toBe(orbit.pitch);
+  expect(open.distance).toBeCloseTo(1.6, 6);
+});

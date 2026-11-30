@@ -57,6 +57,10 @@ export const labCatalog: readonly LabScene[] = [
     load: () => import('./lab-prefab-scenes').then(module => module.cipherRoom()) },
   { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
     load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
+  { key: 'terrain', label: 'Rampes, plateformes et passage bas', roomId: 'terrain-lab', guide: 'Montez la rampe jusqu’à la plateforme et actionnez l’interrupteur. Redescendez par le bord, baissez la tête (é) pour passer sous le linteau jaune, rapportez le module sur le socle.',
+    load: () => import('./terrain-lab').then(module => module.terrainRoom()) },
+  { key: 'elevators', label: 'Ascenseurs et mezzanine', roomId: 'elevator-lab', guide: 'Trois ascenseurs mènent à la mezzanine : appelez le premier avec le bouton orange puis montez dessus, attendez le passage du cyclique, ou roulez sur l’automatique. Actionnez l’interrupteur de la mezzanine.',
+    load: () => import('./elevator-lab').then(module => module.elevatorRoom()) },
   { key: 'transmission', label: 'Levier et transmission', roomId: 'transmission-lab', guide: 'Actionnez le levier avec E. Le cran central aligne la transmission et ouvre la porte. Passez au cran suivant puis revenez vers le cran central.',
     load: () => import('./lab-prefab-scenes').then(module => module.transmissionRoom()) },
 ];

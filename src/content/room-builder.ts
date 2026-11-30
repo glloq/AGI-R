@@ -17,7 +17,7 @@ export function createClosedRoom(id: string, title: string, input: z.input<typeo
   const cross: Entity['size'] = [width + 2 * thickness, height, thickness];
   const horizontal: Entity['size'] = [width + 2 * thickness, thickness, depth + 2 * thickness];
   return roomSchema.parse({
-    schemaVersion: 2, id, title, spawn: [0, 0, 0],
+    schemaVersion: 3, id, title, spawn: [0, 0, 0],
     entities: [
       slab('floor', 'Sol', [0, -thickness / 2, 0], horizontal, '#354953'),
       slab('ceiling', 'Plafond', [0, height + thickness / 2, 0], horizontal, '#405964'),

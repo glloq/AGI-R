@@ -32,6 +32,12 @@ export const worldSnapshotSchema = z.strictObject({
     angles: z.record(id, finite),
   }),
   blocks: z.record(id, position),
+  /** Added with the robot body; older snapshots restore the rest pose without battery. */
+  fall: z._default(finite, 0),
+  elevators: z._default(z.record(id, z.strictObject({
+    offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
+  })), {}),
+  body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive) }), { head: 0, lamp: false, charge: null }),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
@@ -44,4 +50,7 @@ export type WorldAction =
   /** A projected photo reaching a reader this tick (the view decides where the photo lands). */
   | { readonly type: 'read-photo'; readonly entity: string; readonly code: string }
   /** Terminal answers resolve immediately for the dialog and are logged before the next tick. */
-  | { readonly type: 'answer'; readonly entity: string; readonly text: string };
+  | { readonly type: 'answer'; readonly entity: string; readonly text: string }
+  /** Neck up or down by one step (refused if the head would hit something). */
+  | { readonly type: 'head'; readonly direction: -1 | 1 }
+  | { readonly type: 'lamp' };

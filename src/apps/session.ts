@@ -38,10 +38,8 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let lamp = false;
   let drag: { x: number; y: number } | undefined;
   let firstPerson = false;
-  let headHeight = 0;
   let headYaw = 0;
   let viewYaw = 0;
   let pitch = 0;
@@ -152,7 +150,7 @@ export function startSession(
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
   function look() {
-    return { firstPerson, height: headHeight, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
+    return { firstPerson, height: world.body.head, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
   }
 
   function photoTarget() {
@@ -210,13 +208,13 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, lamp, firstPerson, projecting, photo.revision,
-        headHeight.toFixed(3), headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
+        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
         try {
-          view.draw(world, orbit, fov, scale, clock.ticks, lamp, look());
+          view.draw(world, orbit, fov, scale, clock.ticks, world.body.lamp, look());
         } catch (error) {
           unavailable = true;
           suspend();
@@ -266,7 +264,8 @@ export function startSession(
       expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
       expose('photos', String(photo.revision));
       expose('viewZoom', String(viewZoom));
-      expose('headHeight', headHeight.toFixed(2));
+      expose('headHeight', world.body.head.toFixed(2));
+      expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
       expose('headYaw', headYaw.toFixed(2));
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
@@ -286,7 +285,10 @@ export function startSession(
       const held = world.heldObject;
       const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
         ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
-      const statusMessage = message + grip + gripNotice;
+      const battery = world.room.battery
+        ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %`
+        : '';
+      const statusMessage = message + grip + gripNotice + battery;
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
@@ -327,8 +329,8 @@ export function startSession(
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
       else turnOrbit({ distance: delta / 12 });
     }
-    if (key === '&') headHeight = clamp(headHeight + 0.02, -0.1, 0.12);
-    if (key === 'é') headHeight = clamp(headHeight - 0.02, -0.1, 0.12);
+    if (key === '&') queue.push({ type: 'head', direction: 1 });
+    if (key === 'é') queue.push({ type: 'head', direction: -1 });
     if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
     if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
@@ -351,7 +353,7 @@ export function startSession(
         });
       } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
-    if (key === 'f' && !event.repeat) lamp = !lamp;
+    if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
   }, { signal });
   canvas.addEventListener('pointerdown', event => {

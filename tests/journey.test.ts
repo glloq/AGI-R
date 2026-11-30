@@ -74,3 +74,23 @@ it('conserve les objets transportés et les terminaux validés dans la sauvegard
   expect(restored.restore(saved)).toBe(true);
   expect(restored.active.active('gate')).toBe(true);
 });
+
+it('recommence une salle à son point d’arrivée, compte les essais et les sauvegarde', () => {
+  const journey = new Journey(campaignRooms, manifest);
+  journey.active.player.splice(0, 3, 1.075, 0, 0.85);
+  expect(journey.active.interact('control')).toBe(true);
+  journey.active.player.splice(0, 3, 0, 0, -1.4);
+  const annex = journey.enter('annex-exit')!;
+  annex.player.splice(0, 3, 0.5, 0, 0.5);
+  expect(journey.attempt).toBe(1);
+  const fresh = journey.restartActive();
+  expect(fresh).not.toBe(annex);
+  expect(fresh.player).toEqual([0, 0, 1.1]);
+  expect(journey.attempt).toBe(2);
+  const saved = journey.checkpoint();
+  expect(saved.attempts).toEqual({ annex: 2 });
+  const restored = new Journey(campaignRooms, manifest);
+  expect(restored.restore(saved)).toBe(true);
+  expect(restored.attempt).toBe(2);
+  expect(restored.enter('return')?.active('gate')).toBe(true);
+});

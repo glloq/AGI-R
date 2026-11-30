@@ -26,6 +26,13 @@ export class View {
   readonly robot = new T.Group();
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
+  private readonly heading = new T.Quaternion();
+  private readonly tilt = new T.Quaternion();
+  private readonly up = new T.Vector3(0, 1, 0);
+  private readonly normal = new T.Vector3();
+  private readonly batteryGauge = new T.Group();
+  private readonly batteryFill = new T.Mesh();
+  private readonly ownedBattery: { dispose(): void }[] = [];
   private readonly kit = new KitLibrary();
   /** View-owned copies of resources shared with later sessions (robot template, kit pack). */
   private readonly lease = new ResourceLease();
@@ -135,6 +142,21 @@ export class View {
         this.placeholder.add(tread);
       }
     }
+    if (world.room.battery) {
+      // Battery pack on the back of R-01 (+Z): a dark case and a fill bar sized by the charge.
+      const caseMaterial = new T.MeshStandardMaterial({ color: '#1d2328', roughness: 0.6 });
+      const fillMaterial = new T.MeshBasicMaterial({ color: '#5df08f', toneMapped: false });
+      this.ownedBattery.push(caseMaterial, fillMaterial);
+      const shell = new T.Mesh(this.cube, caseMaterial);
+      shell.scale.set(0.15, 0.06, 0.03);
+      shell.position.set(0, 0.27, 0.205);
+      this.batteryFill.material = fillMaterial;
+      this.batteryFill.geometry = this.cube;
+      this.batteryFill.scale.set(0.13, 0.04, 0.012);
+      this.batteryFill.position.set(0, 0.27, 0.222);
+      this.batteryGauge.add(shell, this.batteryFill);
+      this.robot.add(this.batteryGauge);
+    }
     this.lamp.position.set(0, 0.31, -0.18);
     this.lamp.target.position.set(0, 0.06, -2);
     this.robot.add(this.placeholder, this.lamp, this.lamp.target);
@@ -233,8 +255,18 @@ export class View {
       this.beam.visible = world.beams.length > 0;
     }
     this.robot.position.set(...world.player);
-    this.robot.rotation.y = world.heading;
+    // Heading, then tilt so the tracks follow a ramp (identity on flat ground).
+    this.heading.setFromAxisAngle(this.up, world.heading);
+    this.tilt.setFromUnitVectors(this.up, this.normal.set(...world.groundNormal));
+    this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
     this.lamp.intensity = lamp ? 6 : 0;
+    if (world.room.battery) {
+      const level = world.body.level;
+      this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
+      this.batteryFill.position.x = -0.065 * (1 - level);
+      (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
+      this.batteryGauge.visible = !look.firstPerson;
+    }
     this.visual?.update(world.player, world.heading);
     if (!this.visual && world.moving) this.tracks.forEach((tread, i) => {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
@@ -404,6 +436,7 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
+    for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();

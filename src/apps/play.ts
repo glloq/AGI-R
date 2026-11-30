@@ -12,14 +12,18 @@ export function mount(host: HTMLElement) {
   const stage = layout(host, journey.active.room.title, 'Player', `
     <p data-checkpoint role="status">Lecture de la sauvegarde…</p>
     <p data-progress></p>
-    <p data-completion role="status" hidden></p>`);
+    <p data-completion role="status" hidden></p>
+    <button type="button" data-restart hidden>Recommencer la salle</button>`);
+  const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
   const completion = host.querySelector<HTMLElement>('[data-completion]')!;
   const visited = new Set<string>();
   function describe() {
     const rooms = journey.roomIds;
     visited.add(journey.active.room.id);
-    progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session`;
+    const attempt = journey.attempt > 1 ? ` · essai ${journey.attempt}` : '';
+    restart.hidden = !session?.world.body.empty;
+    progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length}${attempt} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session`;
     const message = journey.completion;
     completion.hidden = !message;
     if (message && completion.textContent !== message) completion.textContent = message;
@@ -102,6 +106,19 @@ export function mount(host: HTMLElement) {
   }
 
   const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
+  restart.onclick = () => {
+    if (!session) return;
+    const world = journey.restartActive();
+    const replacement = startSession(stage, world, undefined, transition, photo);
+    session.dispose();
+    session = replacement;
+    session.setProfile(profile.value);
+    const pack = activeKit();
+    if (pack) session.applyKitPack(pack);
+    stage.querySelector('canvas')?.focus();
+    describe();
+    save();
+  };
   profile.onchange = () => session?.setProfile(profile.value);
   stage.addEventListener('diagnostic', () => {
     save();

@@ -87,10 +87,10 @@ export class KitLibrary {
   private parts(entity: Entity): Parts {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
-    const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism });
+    const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
     let parts: Parts;
     if (emissive && light.triangles) {
@@ -172,7 +172,7 @@ export class KitLibrary {
         box.dispose();
         continue;
       }
-      const { body, light } = buildKitAsset(kitAssetFor(entity), { size: [...entity.size], color: entity.color });
+      const { body, light } = buildKitAsset(kitAssetFor(entity), { size: [...entity.size], color: entity.color, slope: entity.slope });
       for (const mesher of [body, light]) {
         const geometry = mesher.geometry(true);
         if (!geometry) continue;

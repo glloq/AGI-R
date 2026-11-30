@@ -76,13 +76,23 @@ export function placeOrbit(
   target: Vec3, orbit: Orbit, interior: Interior | undefined,
   obstruction: (start: Vec3, end: Vec3, margin: number) => number,
 ) {
-  const direction = orbitDirection(orbit);
-  const wanted = Math.min(orbit.distance, interiorReach(target, direction, interior));
+  // Near a wall the requested distance may not fit: slide the camera up the wall (higher pitch)
+  // until it does, like a third-person camera, instead of collapsing onto the robot.
+  let pitch = orbit.pitch;
+  let best = { pitch, reach: interiorReach(target, orbitDirection(orbit), interior) };
+  for (let candidate = orbit.pitch; best.reach < orbit.distance && candidate <= ORBIT_LIMITS.maxPitch + 1e-9; candidate += 0.05) {
+    const reach = interiorReach(target, orbitDirection({ yaw: orbit.yaw, pitch: candidate }), interior);
+    if (reach > best.reach + 1e-6) best = { pitch: candidate, reach };
+  }
+  pitch = best.pitch;
+  const direction = orbitDirection({ yaw: orbit.yaw, pitch });
+  const wanted = Math.min(orbit.distance, best.reach);
   const end: Vec3 = [target[0] + direction[0] * wanted, target[1] + direction[1] * wanted, target[2] + direction[2] * wanted];
   const free = wanted > 0 ? obstruction(target, end, 0.07) : 1;
   const distance = Math.max(0.02, wanted * free - (free < 1 ? 0.03 : 0));
   return {
     distance,
+    pitch,
     position: [target[0] + direction[0] * distance, target[1] + direction[1] * distance, target[2] + direction[2] * distance] as Vec3,
   };
 }

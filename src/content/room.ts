@@ -10,6 +10,7 @@ const flag = (value: boolean) => z._default(z.boolean(), value);
 const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 const coordinate = num(-100, 100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
 const dimension = pos(100);
@@ -87,6 +88,24 @@ const mechanisms = z.discriminatedUnion('type', [
     phase: z._default(num(-Math.PI, Math.PI), 0),
   }),
   z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
+  /**
+   * Vertical platform. `signal`: rises while its input is active; `cycle`: travels up and down
+   * forever; `auto`: rises when the robot stands on it, comes back down after it leaves.
+   */
+  z.strictObject({
+    type: z.literal('elevator'), mode: z.enum(['signal', 'cycle', 'auto']),
+    travel: pos(10), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
+  }),
+  /** Light source. Its colour is the entity colour; without input link it follows `on`. */
+  z.strictObject({
+    type: z.literal('light'), kind: z.enum(['point', 'spot']),
+    style: z._default(z.enum(['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip']), 'bulb'),
+    intensity: z._default(num(0, 40), 3), range: z._default(pos(20), 5),
+    angle: z._default(num(0.05, 1.5), 0.6), yaw: z._default(num(-7, 7), 0), pitch: z._default(num(-Math.PI / 2, Math.PI / 2), -Math.PI / 2),
+    on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
+  }),
+  /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
+  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true) }),
 ]);
 
 export type Mechanism = z.infer<typeof mechanisms>;
@@ -109,6 +128,9 @@ export const ports: Record<MechanismType, Ports> = {
   gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
+  elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
+  light: { inputs: { in: 'boolean' } },
+  'light-sensor': { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
   projector: { inputs: { in: 'boolean' } },
@@ -162,7 +184,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 2;
+export const ROOM_SCHEMA_VERSION = 3;
 
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
@@ -172,6 +194,8 @@ export const ROOM_SCHEMA_VERSION = 2;
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
+  // v2 → v3 only adds optional fields (ramps, elevators, lights, battery, room lighting).
+  if (document.schemaVersion === 2) return { ...document, schemaVersion: 3 };
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -182,22 +206,36 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return { ...document, schemaVersion: 2, entities };
+  return { ...document, schemaVersion: 3, entities };
 }
 
-/** Current document schema (v2), without migration: used for exports and JSON Schema. */
+/** Current document schema (v3), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: text(1, 80),
   spawn: position,
+  /** Closed-room lighting. Default: bright ambient plus the overhead sun used since v1. */
+  lighting: z.optional(z.strictObject({
+    ambient: z._default(num(0, 4), 2), ambientColor: z._default(color, '#e8f8ff'), sun: z._default(z.boolean(), true),
+  })),
+  /** Optional robot battery: attempts end when it is empty (limited exploration). */
+  battery: z.optional(z.strictObject({
+    capacity: num(1, 100000),
+    perMetre: z._default(num(0, 1000), 1), perRadian: z._default(num(0, 1000), 0.2),
+    lampPerSecond: z._default(num(0, 1000), 0.5), perAction: z._default(num(0, 1000), 2),
+    idlePerSecond: z._default(num(0, 1000), 0),
+  })),
   entities: z.array(z.strictObject({
     id,
     label: text(1, 80),
     position,
     size: z.tuple([dimension, dimension, dimension]),
-    color: z.string().check(z.regex(/^#[0-9a-f]{6}$/i)),
+    color,
     solid: z.boolean(),
+    /** `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement. */
+    shape: z.optional(z.enum(['box', 'ramp'])),
+    slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
     grippable: z.optional(z.literal(true)),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
@@ -237,7 +275,16 @@ export const roomDocumentSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
   const assigned = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size, model }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope }, index) => {
+    if ((shape === 'ramp') !== (slope !== undefined)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    }
+    if (shape === 'ramp' && (solid || mechanism)) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe est une surface de marche : ni solide ni mécanisme.' });
+    }
+    if (mechanism?.type === 'elevator' && !solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });
+    }
     if (model && !kitAssetFits(model, mechanism?.type)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });
     }

@@ -4,8 +4,8 @@ import { expect, test } from '@playwright/test';
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const data = page.getByLabel('Salle JSON v2');
-  await data.fill('{"schemaVersion":3}');
+  const data = page.getByLabel('Salle JSON v3');
+  await data.fill('{"schemaVersion":4}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);

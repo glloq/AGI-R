@@ -21,6 +21,9 @@ export const checkpointSchema = z.strictObject({
   campaign: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/)),
   room: z.string(),
   worlds: z.array(z.strictObject({ room: z.string(), snapshot: worldSnapshotSchema })).check(z.maxLength(64)),
+  /** Attempts per room (battery rule) and where the robot entered each room last. */
+  attempts: z._default(z.record(z.string(), z.int().check(z.gte(1))), {}),
+  arrivals: z._default(z.record(z.string(), z.tuple([coordinate, coordinate, coordinate])), {}),
 });
 
 export type CheckpointV1 = z.infer<typeof checkpointV1Schema>;

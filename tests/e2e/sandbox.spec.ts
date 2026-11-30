@@ -1,6 +1,9 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt } from './helpers';
+import { east, west, face, approachPrompt, goTo, robotPosition } from './helpers';
+import { labCatalog } from '../../src/content/lab-catalog';
+
+const sceneCount = labCatalog.length;
 
 test('rejoue à l’identique les actions du Sandbox et exporte l’état', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=switch');
@@ -360,9 +363,9 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   await page.keyboard.press('e');
   await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
   await page.getByLabel('Contrôle visuel confirmé').check();
-  await expect(checks.locator('[data-check-count]')).toHaveText('1/24 scènes validées');
+  await expect(checks.locator('[data-check-count]')).toHaveText(`1/${sceneCount} scènes validées`);
   await page.getByLabel('Échec signalé', { exact: true }).check();
-  await expect(checks.locator('[data-check-count]')).toHaveText('0/24 scènes validées');
+  await expect(checks.locator('[data-check-count]')).toHaveText(`0/${sceneCount} scènes validées`);
   await page.getByLabel('Échec signalé', { exact: true }).uncheck();
   await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
@@ -375,7 +378,7 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   expect(report.suggestedFilename()).toBe('agi-r-validation-sandbox.json');
   const { readFile } = await import('node:fs/promises');
   const data = JSON.parse(await readFile(await report.path(), 'utf8'));
-  expect(data.scenes).toHaveLength(24);
+  expect(data.scenes).toHaveLength(sceneCount);
   expect(data.scenes.find((entry: { scene: string }) => entry.scene === 'optics')).toMatchObject({
     status: 'passed', manualConfirmed: true, note: 'Rayon lisible en mode économique.',
     profiles: ['normal', 'eco'],
@@ -406,7 +409,7 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
   await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 
@@ -443,4 +446,59 @@ test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async 
   expect(far).toBeLessThan(4.6);
   for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -200);
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(far);
+});
+
+test('monte la rampe au clavier puis passe tête baissée sous le linteau', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=terrain');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
+  await goTo(page, 1.6, 1.9);
+  await goTo(page, 1.6, 0);
+  expect(await height()).toBeCloseTo(0.3, 2);
+  await goTo(page, -1.5, 0.35);
+  expect(await height()).toBe(0);
+  await goTo(page, -1.5, 0.05);
+  await page.keyboard.down('w');
+  await page.clock.runFor(1500);
+  await page.keyboard.up('w');
+  expect((await robotPosition(page)).z).toBeGreaterThan(-0.5);
+  for (let i = 0; i < 5; i++) {
+    await page.keyboard.press('Digit2');
+    await page.clock.runFor(50);
+  }
+  await page.clock.runFor(200);
+  await expect(canvas).toHaveAttribute('data-head-height', '-0.10');
+  await goTo(page, -1.5, -1.5);
+});
+
+test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mezzanine', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=elevators');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
+  await goTo(page, 1.8, 0.4);
+  await goTo(page, 1.8, -1.05);
+  await page.clock.runFor(3000);
+  expect(await height()).toBeCloseTo(0.9, 2);
+  await goTo(page, 1.8, -2.05);
+  await goTo(page, 0.1, -2.05);
+  await face(page, Math.atan2(0.1, 0.55), true);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(page.locator('[data-trace]')).toContainText('top-switch · actif');
+  expect(await height()).toBeCloseTo(0.9, 2);
 });
