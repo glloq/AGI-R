@@ -5,7 +5,7 @@ import reference from '../src/content/reference.json';
 
 test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
   const migrated = roomSchema.parse(reference);
-  expect(migrated.schemaVersion).toBe(3);
+  expect(migrated.schemaVersion).toBe(4);
   expect(migrated.entities.map(entity => entity.id)).toEqual(reference.entities.map(entity => entity.id));
   expect(migrated.links).toEqual(reference.links.map(link => ({ input: 'in', ...link })));
   const v1 = { ...createClosedRoom('migrated', 'Migration', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 1 };

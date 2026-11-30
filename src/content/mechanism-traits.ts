@@ -60,4 +60,6 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   /** Lit fixture glows; an unlinked light keeps its configured `on` state (handled by World). */
   light: { showsState: true },
   'light-sensor': { showsState: true, initial: off },
+  /** Output: the marking is visible (always, or once revealed by light). Computed by World. */
+  decal: {},
 };

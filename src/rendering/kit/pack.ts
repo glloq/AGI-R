@@ -1,5 +1,6 @@
 import { Box3, Group, Mesh, Texture, Vector3, type Object3D } from 'three';
 import { kitAssetFor, kitAssets, type KitAssetId } from '../../content/asset-kit';
+import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import type { Entity, Mechanism } from '../../content/room';
 import { disposeModel, validateGlb } from '../glb-core';
 import { KitLibrary } from './scene';
@@ -82,7 +83,10 @@ export class KitPack {
     copy.position.set(0, 0, 0);
     wrapper.add(copy);
     // Shared geometry and materials stay owned by the pack; only the fit differs per entity.
-    copy.scale.multiply(new Vector3(...entity.size.map((value, k) => value / template.size[k]!) as [number, number, number]));
+    const quarters = visualQuarterTurns(entity);
+    const size = quarters ? localSize(entity) : entity.size;
+    copy.scale.multiply(new Vector3(...size.map((value, k) => value / template.size[k]!) as [number, number, number]));
+    wrapper.rotation.y = quarters * Math.PI / 2;
     if (mechanism?.type === 'projector') wrapper.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     return wrapper;
   }

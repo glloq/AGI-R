@@ -3,6 +3,7 @@ import {
   type Object3D, type Texture,
 } from 'three';
 import { kitAssetFor } from '../../content/asset-kit';
+import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -37,14 +38,22 @@ class BatchBuffer {
   readonly colors: number[] = [];
   readonly uvs: number[] = [];
 
-  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[]) {
+  /** Appends a geometry turned by `quarters` quarter turns around Y, then moved to `offset`. */
+  append(geometry: BufferGeometry, offset: readonly number[], color?: readonly number[], quarters = 0) {
     const position = geometry.getAttribute('position');
     const normal = geometry.getAttribute('normal');
     const colors = geometry.getAttribute('color');
     const uv = geometry.getAttribute('uv');
+    // +90° around Y maps (x, z) to (z, -x), like Object3D.rotation.y.
+    const turn = (x: number, z: number): [number, number] => {
+      for (let q = 0; q < quarters; q++) [x, z] = [z, -x];
+      return [x, z];
+    };
     for (let i = 0; i < position.count; i++) {
-      this.positions.push(position.getX(i) + offset[0]!, position.getY(i) + offset[1]!, position.getZ(i) + offset[2]!);
-      this.normals.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      const [px, pz] = turn(position.getX(i), position.getZ(i));
+      const [nx, nz] = turn(normal.getX(i), normal.getZ(i));
+      this.positions.push(px + offset[0]!, position.getY(i) + offset[1]!, pz + offset[2]!);
+      this.normals.push(nx, normal.getY(i), nz);
       if (color) this.colors.push(color[0]!, color[1]!, color[2]!);
       else this.colors.push(colors.getX(i), colors.getY(i), colors.getZ(i));
       if (uv) this.uvs.push(uv.getX(i), uv.getY(i));
@@ -89,10 +98,12 @@ export class KitLibrary {
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${visualQuarterTurns(entity) % 2}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
-    const { body, light } = buildKitAsset(asset, { size: [...entity.size], color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
+    // Turned visuals are modelled in their local size, then rotated by the instance.
+    const size = visualQuarterTurns(entity) ? localSize(entity) : [...entity.size] as [number, number, number];
+    const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = clue;
     let parts: Parts;
     if (emissive && light.triangles) {
@@ -150,6 +161,7 @@ export class KitLibrary {
       group.add(light);
       indicator = on => { light.material = on ? active : inactive; };
     }
+    group.rotation.y = visualQuarterTurns(entity) * Math.PI / 2;
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
@@ -175,11 +187,13 @@ export class KitLibrary {
         box.dispose();
         continue;
       }
-      const { body, light } = buildKitAsset(kitAssetFor(entity), { size: [...entity.size], color: entity.color, slope: entity.slope });
+      const quarters = visualQuarterTurns(entity);
+      const size = quarters ? localSize(entity) : [...entity.size] as [number, number, number];
+      const { body, light } = buildKitAsset(kitAssetFor(entity), { size, color: entity.color, slope: entity.slope });
       for (const mesher of [body, light]) {
         const geometry = mesher.geometry(true);
         if (!geometry) continue;
-        batch(`kit|${cast}`).append(geometry, entity.position);
+        batch(`kit|${cast}`).append(geometry, entity.position, undefined, quarters);
         geometry.dispose();
       }
     }

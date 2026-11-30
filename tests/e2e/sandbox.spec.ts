@@ -409,7 +409,7 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
   await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await expect(page.getByLabel('Salle JSON v3')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
 

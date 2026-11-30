@@ -27,7 +27,7 @@ export function mount(host: HTMLElement) {
         <button type="button" data-example>Remplacer le JSON par l’exemple</button>
       </div>
       <details><summary>Catalogue des mécanismes et ports</summary><ul data-catalog></ul></details>
-      <label for="room-data">Salle JSON v3</label>
+      <label for="room-data">Salle JSON v4</label>
       <textarea id="room-data" rows="11" spellcheck="false"></textarea>
       <button type="button" data-schema>Exporter le schéma JSON</button>
       <label for="room-file">Importer une salle JSON</label>
@@ -248,7 +248,7 @@ export function mount(host: HTMLElement) {
   };
   host.querySelector<HTMLButtonElement>('[data-schema]')!.onclick = async () => {
     const schema = (await import('./room-json-schema')).roomJsonSchema();
-    download('agi-r-room-v3.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
+    download('agi-r-room-v4.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
   };
   host.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => {
     try {
