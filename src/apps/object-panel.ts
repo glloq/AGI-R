@@ -8,18 +8,41 @@ import type { mountSandboxEditor } from './sandbox-editor';
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
 
+/** Readable names of mechanism fields edited by the generic section. */
+const fieldNames: Record<string, string> = {
+  initial: 'Allumé au départ', locked: 'Verrouillée', radians: 'Angle (rad)', blocksLight: 'Bloque la lumière', code: 'Code',
+  axis: 'Axe', stops: 'Crans', threshold: 'Seuil', weight: 'Poids', seconds: 'Durée (s)', duration: 'Durée (s)', count: 'Nombre',
+  target: 'Cible', tolerance: 'Tolérance', range: 'Portée (m)', controlled: 'Commandé par signal', robotLamp: 'Voit la lampe du robot',
+  mode: 'Mode', speed: 'Vitesse', dwell: 'Pause (s)', phase: 'Phase', factor: 'Rapport', min: 'Minimum', max: 'Maximum',
+  ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
+  color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
+};
+/** Closed choices of the schema, shown as lists rather than free text. */
+const fieldChoices: Record<string, readonly string[]> = {
+  axis: ['x', 'y', 'z'], mode: ['signal', 'cycle', 'auto'], kind: ['point', 'spot'], style: ['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip'],
+  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'],
+};
+/** Section heading by family: the right panel adapts to what is selected. */
+const families: Record<string, string> = {
+  switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
+  slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
+  plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
+  'photo-reader': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
+  lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
+  'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
+  'boolean-select': 'Logique', 'angle-select': 'Logique',
+};
+
 /**
- * Advanced settings of AGI-R Studio, in a dialog adapted to what is selected: displays (artwork
- * and frame pictures, documents), lights (live preview), AGI-R consoles (face pictures),
- * terminals, any mechanism as validated JSON, and the room itself (size, light, battery).
+ * Right panel of AGI-R Studio: the settings of the selected object, adapted to its type —
+ * displays (artwork and frame pictures, documents), lights (live preview), AGI-R consoles (face
+ * pictures), floppies, terminals, interactions and sensors (typed fields), any mechanism as
+ * validated JSON — and, with nothing selected, the room itself (size, ambient light, battery).
  * Every change goes through the editor: schema validation and one undo step.
  */
-export function mountStudioSettings(host: HTMLElement, editor: Editor) {
-  const dialog = document.createElement('dialog');
-  dialog.className = 'studio-settings';
-  dialog.setAttribute('aria-label', 'Réglages avancés');
-  host.append(dialog);
+export function mountObjectPanel(container: HTMLElement, editor: Editor) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let shown = '';
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
     const node: HTMLElementTagNameMap[K] = document.createElement(tag);
@@ -266,32 +289,81 @@ export function mountStudioSettings(host: HTMLElement, editor: Editor) {
     return section;
   }
 
-  async function open(kind: 'entity' | 'room') {
-    const room = editor.document;
+  /**
+   * Typed fields for the simple settings of any mechanism (booleans, numbers, short texts,
+   * closed choices): interactions, sensors, optics and logic. Lists and nested objects stay in
+   * the JSON section. Each change is validated by the room schema.
+   */
+  function genericSection(entity: Entity, mechanism: Mechanism) {
+    const title = families[mechanism.type] ?? 'Mécanisme';
+    const section = el('section', {}, el('h3', {}, title));
+    const keys = Object.entries(mechanism).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
+    if (!keys.length) {
+      section.append(el('p', { className: 'hint' }, 'Aucun réglage simple : ce mécanisme se règle par ses liaisons (Signaux) ou en JSON.'));
+      return section;
+    }
+    for (const [key, value] of keys) {
+      const name = fieldNames[key] ?? key;
+      const apply = (next: unknown) => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as Mechanism), [key]: next } }) as Entity);
+      if (typeof value === 'boolean') {
+        const box = el('input', { type: 'checkbox', checked: value });
+        box.dataset.field = key;
+        box.onchange = () => apply(box.checked);
+        section.append(el('label', { className: 'inline' }, box, ` ${name}`));
+      } else if (typeof value === 'number') {
+        const input = el('input', { type: 'number', step: 'any', value: String(value) });
+        input.dataset.field = key;
+        input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) apply(input.valueAsNumber); };
+        section.append(field(name, input));
+      } else if (fieldChoices[key]) {
+        const select = el('select');
+        for (const choice of fieldChoices[key]) select.add(new Option(choice, choice));
+        select.value = String(value);
+        select.dataset.field = key;
+        select.onchange = () => apply(select.value);
+        section.append(field(name, select));
+      } else {
+        const input = el('input', { value: String(value), maxLength: 120 });
+        input.dataset.field = key;
+        input.onchange = () => apply(input.value.trim());
+        section.append(field(name, input));
+      }
+    }
+    return section;
+  }
+
+  /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
+  async function render(force = false) {
+    const room = editor.editing ? editor.document : undefined;
+    const entity = editor.selection;
+    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { lighting: room.lighting, battery: room.battery, size: roomSize(room) })}` : '';
+    if (!force && key === shown) return;
+    // A control being used keeps its panel: the next change of selection rebuilds it.
+    if (!force && container.contains(document.activeElement) && shown.split('|')[0] === key.split('|')[0]) return;
+    shown = key;
     if (!room) {
-      editor.report('Passez en « Éditer » pour régler la salle.');
+      container.replaceChildren();
       return;
     }
-    const entity = editor.selection;
     const body = el('div', { className: 'settings-body' });
-    if (kind === 'room') body.append(roomSection(room));
-    else if (!entity) body.append(el('p', {}, 'Sélectionnez d’abord un objet.'));
-    else {
+    if (!entity) {
+      body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
+    } else {
+      body.append(el('h2', {}, entity.label));
       const mechanism = entity.mechanism;
       if (mechanism?.type === 'decal') body.append(await displaySection(entity, mechanism));
       else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
       else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
       else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
       else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
-      else body.append(el('p', { className: 'hint' }, 'Les réglages courants sont dans l’inspecteur. Le mécanisme complet se règle ci-dessous.'));
+      else if (mechanism) body.append(genericSection(entity, mechanism));
+      else body.append(el('p', { className: 'hint' }, 'Objet de décor : forme, matériaux et collisions se règlent ci-dessus.'));
       body.append(jsonSection(entity));
     }
-    const close = el('button', { type: 'button' }, 'Fermer');
-    close.onclick = () => dialog.close();
-    const heading = kind === 'room' ? `Réglages de la salle « ${room.title} »` : `Réglages de « ${entity?.label ?? '—'} »`;
-    dialog.replaceChildren(el('h2', {}, heading), body, el('div', { className: 'actions' }, close));
-    dialog.showModal();
+    // The selection may have changed while pictures were loading.
+    if (shown === key) container.replaceChildren(body);
   }
 
-  return { open, dispose: () => dialog.remove() };
+  const stop = editor.onChange(() => void render());
+  return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };
 }

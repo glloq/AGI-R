@@ -47,6 +47,25 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
 
+## Panneau droit contextuel
+
+Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotation, la liste des entités, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
+
+| Type sélectionné | Section |
+|---|---|
+| Rien | Salle : dimensions (salles construites par le Studio), lumière ambiante (intensité, couleur), soleil, batterie |
+| Affiche, tableau, photo, plan, document, marquage | Affichage : œuvres et cadres en vignettes, document avec aperçu, indice nécessaire |
+| Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat) |
+| Console AGI-R | Visages chargés en vignettes, visage de repos, accueil, disquettes acceptées |
+| Disquette | Étiquette, type, texte, image en vignettes, couleurs d’origine |
+| Terminal | Question, réponses, indice |
+| Interrupteur, levier, manivelle, porte, socle, ascenseur… | Interaction : champs typés (cases, nombres, listes fermées) |
+| Plaques, capteurs de lumière, détecteurs, zones | Capteur |
+| Miroir, projecteur, filtre | Optique |
+| Portes logiques, minuteries, séquences | Logique |
+
+Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite « Position, forme et apparence » (nom, position, dimensions, couleur, matériaux par face, marquage), l’alignement, les signaux, puis l’ajout rapide et l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
+
 ## Caméra d’édition
 
 En mode Édition, la caméra n’est plus bornée par la pièce : elle tourne autour d’un point regardé, peut sortir de la salle, et les grands volumes situés entre elle et ce point (murs, plafond, grandes cloisons) sont masqués, avec ce qui y est accroché (vue « maison de poupée »). L’entrée en édition montre toute la salle en trois-quarts.
@@ -118,7 +137,7 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 | Phase | Contenu | État |
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
-| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; alignement, répartition, pose sur la surface dessous, collage à la paroi ✅ ; référentiel local et pivots ⬜ | 🟡 |
+| S2 | Réglages par type d’objet dans le panneau droit (affichages, lampes, console, disquettes, terminal, interactions, capteurs, optique, logique, salle, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; alignement, répartition, pose sur la surface dessous, collage à la paroi ✅ ; référentiel local et pivots ⬜ | 🟡 |
 | S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |

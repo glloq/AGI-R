@@ -55,8 +55,6 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
             <button type="button" data-tool-spawn>Placer le départ du robot</button>
-            <button type="button" data-open-settings>Réglages de l’objet…</button>
-            <button type="button" data-open-room>Réglages de la salle…</button>
           </div>
           ${inspector}
         </aside>

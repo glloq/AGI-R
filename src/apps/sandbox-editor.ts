@@ -15,12 +15,9 @@ type Vec3 = [number, number, number];
 
 export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
-      <h2>Édition dans la vue 3D</h2>
-      <p class="hint">Cliquez un objet pour le choisir (<kbd>Maj</kbd>+clic : plusieurs), puis glissez-le pour le déplacer sur la grille. Glisser ailleurs tourne la vue.
-        <kbd>R</kbd> quart de tour · <kbd>Suppr</kbd> supprimer · <kbd>Échap</kbd> désélectionner · flèches : déplacer d’un pas · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>.</p>
-      <div class="actions">
-        <label>Élément <select data-edit-piece></select></label>
-        <button type="button" data-edit-add>Ajouter au centre de la vue</button>
+      <div class="actions edit-quick">
+        <button type="button" data-edit-undo>Annuler</button>
+        <button type="button" data-edit-redo>Rétablir</button>
         <label>Grille <select data-edit-snap>
           <option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.5">50 cm</option><option value="0.1">10 cm</option>
           <option value="0.05">5 cm</option><option value="0.01">1 cm</option><option value="0">Libre</option>
@@ -29,11 +26,11 @@ export const sandboxEditorMarkup = `
           <option value="90">90°</option><option disabled>45° · collisions orientées requises</option><option disabled>15° · collisions orientées requises</option>
           <option disabled>5° · collisions orientées requises</option><option disabled>1° · collisions orientées requises</option>
         </select></label>
-        <button type="button" data-edit-undo>Annuler</button>
-        <button type="button" data-edit-redo>Rétablir</button>
       </div>
       <form data-edit-form>
         <label>Entité <select data-edit-entity></select></label>
+        <div class="object-settings" data-object-settings></div>
+        <details class="edit-group" open><summary>Position, forme et apparence</summary>
         <label>Nom <input data-edit-label maxlength="80"></label>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
@@ -46,6 +43,7 @@ export const sandboxEditorMarkup = `
         <label>Couleur <input data-edit-color type="color"></label>
         ${entityFieldsMarkup}
         <button type="submit">Appliquer à l’entité</button>
+        </details>
         <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
           <option value="">Choisir…</option>
           <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
@@ -72,6 +70,15 @@ export const sandboxEditorMarkup = `
         <label>Connexion existante <select data-edit-links></select></label>
         <button type="button" data-edit-unlink>Déconnecter</button>
       </fieldset>
+      <div class="actions">
+        <label>Élément <select data-edit-piece></select></label>
+        <button type="button" data-edit-add>Ajouter au centre de la vue</button>
+      </div>
+      <details class="edit-help"><summary>Aide de l’édition</summary>
+        <p class="hint">Cliquez un objet pour le choisir (<kbd>Maj</kbd>+clic : plusieurs), puis glissez-le pour le déplacer sur la grille.
+        <kbd>R</kbd> quart de tour · <kbd>Suppr</kbd> supprimer · <kbd>Échap</kbd> désélectionner · flèches : déplacer d’un pas · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> hauteur · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>.
+        Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer ; la barre en bas de la vue propose Dessus, ¾, Face et Robot.</p>
+      </details>
       <button type="button" data-edit-download>Télécharger la salle JSON</button>
       <p data-edit-message role="status"></p>
     </section>`;
@@ -148,7 +155,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return [(Math.min(...xs) + Math.max(...xs)) / 2, 0.8, (Math.min(...zs) + Math.max(...zs)) / 2];
   }
 
+  const listeners = new Set<() => void>();
   function showSelection() {
+    queueMicrotask(() => { for (const listener of listeners) listener(); });
     const current = entity();
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
@@ -160,7 +169,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
-    for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) control.disabled = !current;
+    for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
+      if (!control.closest('[data-object-settings]')) control.disabled = !current;
+    }
     undoButton.disabled = !past.length;
     redoButton.disabled = !future.length;
     showLinks();
@@ -287,6 +298,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     selected = undefined;
     panel.hidden = true;
     cameraBar.show(false);
+    for (const listener of listeners) listener();
     toggle.textContent = 'Éditer';
     toggle.setAttribute('aria-pressed', 'false');
     if (play && room) {
@@ -582,6 +594,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     select(id: string | undefined) { select(id); },
     report(text: string) { message.textContent = text; },
     get selection() { return entity(); },
+    /** Called after every selection or document change (contextual panels). */
+    onChange(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     /** Leaves edit mode without restarting (scene change). */
     cancel() { leave(false); },
     dispose() {

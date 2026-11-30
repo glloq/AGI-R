@@ -86,7 +86,7 @@ test('les panneaux se masquent et la vue garde la place libérée', async ({ pag
   await expect(page.locator('[data-panel="left"]')).toBeVisible();
 });
 
-test('le catalogue montre des vignettes ; un tableau au mur se règle par images ; la salle se redimensionne', async ({ page }) => {
+test('le catalogue montre des vignettes ; un tableau au mur se règle par images dans le panneau ; la salle se redimensionne', async ({ page }) => {
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -101,15 +101,13 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.getByLabel('Rechercher', { exact: true }).fill('tableau');
   await page.locator('[data-catalog-item="painting"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.4 } });
   await expect(canvas).toHaveAttribute('data-edit-selection', 'painting-1');
-  await page.getByRole('button', { name: 'Réglages de l’objet…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Réglages avancés' });
-  await expect(dialog).toBeVisible();
-  await dialog.locator('[data-tile="map"]').click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
-  await page.getByRole('button', { name: 'Réglages de la salle…' }).click();
-  await dialog.getByLabel('Largeur (m)').fill('8');
-  await dialog.getByRole('button', { name: 'Redimensionner' }).click();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  // The right panel adapts to the selection: artwork pictures for a display.
+  const settings = page.locator('[data-object-settings]');
+  await settings.locator('[data-tile="map"]').click();
+  // With nothing selected, the same panel holds the room settings.
+  await page.locator('[data-sandbox-editor]').getByLabel(/^Entité/).selectOption('');
+  await settings.getByLabel('Largeur (m)').fill('8');
+  await settings.getByRole('button', { name: 'Redimensionner' }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Télécharger la salle JSON' }).click();
   const { readFileSync } = await import('node:fs');
@@ -308,4 +306,26 @@ test('caméra d’édition : vues prédéfinies, curseurs, déplacement au clic 
   await page.getByRole('button', { name: 'Jouer' }).click();
   await expect(bar).toBeHidden();
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(1.2);
+});
+
+test('panneau droit contextuel : interaction, lumière et ambiance de la salle', async ({ page }) => {
+  await page.goto('./?page=studio&scene=demo');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  const entity = page.locator('[data-sandbox-editor]').getByLabel(/^Entité/);
+  // Room: ambient light at hand.
+  await expect(settings.getByRole('heading', { name: /Salle/ }).first()).toBeVisible();
+  await settings.getByLabel('Lumière ambiante').fill('1.2');
+  await settings.getByLabel('Lumière ambiante').dispatchEvent('change');
+  // A switch shows an interaction section with typed fields.
+  await entity.selectOption('wall-switch');
+  await expect(settings.getByRole('heading', { name: 'Interaction' })).toBeVisible();
+  await settings.getByLabel('Allumé au départ').check();
+  // A light shows its lighting section.
+  await entity.selectOption('ceiling-light');
+  await expect(settings.getByRole('heading', { name: 'Éclairage' })).toBeVisible();
+  const room = await downloadRoom(page);
+  expect(room.lighting.ambient).toBeCloseTo(1.2, 3);
+  expect(room.entities.find((item: { id: string }) => item.id === 'wall-switch').mechanism.initial).toBe(true);
 });

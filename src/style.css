@@ -172,13 +172,13 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .catalog-groups button { display: grid; justify-items: center; gap: 2px; text-align: center; padding: 4px; font-size: .72rem; line-height: 1.15; }
 .catalog-groups button img { width: 64px; height: 64px; border-radius: 4px; background: #1d2c35; object-fit: contain; }
 .catalog-groups button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.studio-settings { width: min(46rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; }
-.studio-settings h2 { margin-top: 0; font-size: 1.15rem; }
-.studio-settings h3 { margin: 0.6rem 0 0.3rem; font-size: 1rem; color: var(--accent); }
-.studio-settings h4 { margin: 0.8rem 0 0.3rem; font-size: .9rem; }
-.studio-settings label { display: grid; gap: 3px; margin: 6px 0; font-size: .88rem; }
-.studio-settings label.inline { display: flex; gap: 6px; align-items: center; }
-.studio-settings textarea, .studio-settings input:not([type="checkbox"]):not([type="color"]):not([type="range"]) { width: 100%; }
+.object-settings { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
+.object-settings h2 { margin: 4px 0; font-size: 1.05rem; }
+.object-settings h3 { margin: 0.6rem 0 0.3rem; font-size: 1rem; color: var(--accent); }
+.object-settings h4 { margin: 0.8rem 0 0.3rem; font-size: .9rem; }
+.object-settings label { display: grid; gap: 3px; margin: 6px 0; font-size: .88rem; }
+.object-settings label.inline { display: flex; gap: 6px; align-items: center; }
+.object-settings textarea, .object-settings input:not([type="checkbox"]):not([type="color"]):not([type="range"]) { width: 100%; }
 .settings-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; }
 .settings-tiles button { display: grid; justify-items: center; gap: 3px; padding: 5px; font-size: .74rem; }
 .settings-tiles button[aria-pressed="true"] { border-color: #f2c68f; box-shadow: 0 0 0 2px #f2c68f inset; }
@@ -206,3 +206,10 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .editor-camera button { padding: 3px 8px; font-size: .76rem; }
 .editor-camera label { display: flex; align-items: center; gap: 4px; }
 .editor-camera input[type="range"] { width: 84px; }
+.object-settings .settings-tiles { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+.object-settings .settings-tiles canvas, .object-settings .settings-swatch { width: 60px; height: 45px; }
+.object-settings section { margin-bottom: 8px; }
+.object-settings .settings-slider { grid-template-columns: 5.5rem 1fr 3.2rem !important; }
+.sandbox-editor details.edit-group, .sandbox-editor details.edit-help { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 6px; }
+.sandbox-editor details > summary { cursor: pointer; font-weight: 600; color: var(--accent); margin: 4px 0; }
+.sandbox-editor .edit-quick { align-items: end; }

@@ -6,7 +6,7 @@ import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
-import { mountStudioSettings } from './studio-settings';
+import { mountObjectPanel } from './object-panel';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { roomSchema } from '../content/room';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
@@ -258,9 +258,8 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
-  const settings = mountStudioSettings(host, editor);
-  host.querySelector<HTMLButtonElement>('[data-open-settings]')!.onclick = () => void settings.open('entity');
-  host.querySelector<HTMLButtonElement>('[data-open-room]')!.onclick = () => void settings.open('room');
+  // Right panel: settings of the selection adapted to its type, or of the room.
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor);
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
