@@ -4,6 +4,19 @@
 
 AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D sur navigateur. Un petit robot à chenilles, équipé de jumelles, se réveille dans un complexe inconnu. Une IA communique via des terminaux, reçoit les réponses et propose des indices facultatifs. Le joueur explore des salles, ouvre des portes, manipule des mécanismes, collecte des objets et relie des indices parfois éloignés dans le donjon.
 
+## Jouer, tester et créer
+
+| Accès | À quoi il sert |
+|---|---|
+| [Jouer au prototype](https://glloq.github.io/AGI-R/#/play) | Parcourir l’atelier et son annexe pour essayer le pilotage et les mécanismes en situation de jeu. |
+| [Tester les mécanismes dans le Lab bêta](https://glloq.github.io/AGI-R/#/lab) | Choisir une scène, reproduire une énigme et observer ses signaux. |
+| [Ouvrir le Studio de création](https://glloq.github.io/AGI-R/?page=studio) | Construire une salle, relier ses mécanismes et l’essayer avec « Jouer ici ». |
+| [Ouvrir le Benchmark](https://glloq.github.io/AGI-R/#/benchmark) | Mesurer le rendu et exporter les résultats. |
+
+Pour suivre le développement, consulter [l’état du moteur et des prochaines étapes](docs/STATUS.md), le [guide des tests bêta](docs/11-beta.md) et les [résultats de la CI et archives bêta](https://github.com/glloq/AGI-R/actions/workflows/ci.yml).
+
+Les liens GitHub Pages suivent le dernier déploiement réussi de `main`.
+
 ## Priorité : le moteur avant le contenu
 
 Construire un moteur générique, modulaire, déterministe autant que possible, piloté par des données. Le Player et le Studio utilisent exactement le même runtime. Les nouvelles salles combinent des composants existants, sans scripts spécifiques. Les effets 3D (perspective, ombres, reflets, filtres, moiré, projections, géométrie) sont des mécanismes de jeu, pas uniquement des décorations.
@@ -34,16 +47,6 @@ Quatre entrées envisagées : Player, Studio, Lab (mécanismes isolés), Benchma
 - [Player, Studio et outils](docs/07-tools.md)
 - [Roadmap et critères d'acceptation](docs/08-roadmap.md)
 - [Mission d'implémentation Codex](docs/09-codex.md)
-
-## Studio et tests
-
-- [Ouvrir le Studio sur GitHub Pages](https://glloq.github.io/AGI-R/?page=studio)
-- [Tester les mécanismes dans le Lab](https://glloq.github.io/AGI-R/#/lab)
-- [Ouvrir le Benchmark](https://glloq.github.io/AGI-R/#/benchmark)
-- [Consulter la CI et récupérer la bêta](https://github.com/glloq/AGI-R/actions/workflows/ci.yml)
-- [Guide des scénarios de test](docs/11-beta.md)
-
-Les liens GitHub Pages suivent le dernier déploiement réussi de `main`. Le lancement local ci-dessous permet aussi de tester le code du dépôt.
 
 ## Démarrage
 
