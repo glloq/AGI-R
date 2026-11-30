@@ -58,13 +58,13 @@ it('recule dans le référentiel du robot sans changer son cap', () => {
   world.step(1, 0, 1 / 30);
   const heading = world.heading;
   const [x, , z] = world.player;
-  world.reverse(0, 1 / 30);
+  world.drive(-1, 0, 1 / 30);
   expect(world.heading).toBe(heading);
   expect(world.player[0]).toBeLessThan(x);
   expect(world.player[2]).toBeCloseTo(z);
-  world.reverse(1, 1 / 30);
-  expect(world.heading).toBeCloseTo(heading + 1.8 / 30);
-  expect(world.player[2]).toBeGreaterThan(z);
+  world.drive(-1, 1, 1 / 30);
+  expect(world.heading).toBeCloseTo(heading - 6 / 30 ** 2);
+  expect(world.player[2]).toBeLessThan(z);
 });
 
 it('agrandit la projection proportionnellement à la distance de la face visée', () => {

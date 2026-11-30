@@ -108,9 +108,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const damping = 1 - Math.exp(-18 * seconds);
       smoothYaw += (viewYaw - smoothYaw) * damping;
       smoothPitch += (pitch - smoothPitch) * damping;
-      if (firstPerson) world.drive(-z, x, seconds);
-      else if (z > 0) world.reverse(x, seconds);
-      else world.step(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
+      if (firstPerson || z > 0) world.drive(-z, x, seconds);
+      else world.driveToward(x * Math.cos(yaw) + z * Math.sin(yaw), z * Math.cos(yaw) - x * Math.sin(yaw), seconds);
       if (projecting && photo.code) {
         const target = photoTarget();
         if (target) world.readPhoto(target, photo.code);
@@ -193,6 +192,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         if (world.canExit(entity)) onExit?.(entity.id);
       } else if (entity?.mechanism?.type === 'terminal') {
         pressed.clear();
+        world.stopDrive();
         terminal = openTerminal(host, canvas, world, entity);
       } else if (entity) world.interact(entity.id);
     }
