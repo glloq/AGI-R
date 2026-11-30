@@ -292,8 +292,13 @@ export const roomDocumentSchema = z.strictObject({
     /** Materials of the box faces, sized in metres (`scale` = metres per texture repeat). */
     surface: z.optional(z.strictObject({
       material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
+      /** Pattern rotation (degrees), surface roughness (0 glossy..1 matte), light emission (0..2). */
+      rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
+      roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
+        rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
+        roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)),
       }))),
     })),
     /**

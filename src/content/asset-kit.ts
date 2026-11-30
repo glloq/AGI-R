@@ -103,6 +103,24 @@ export const kitAssets = {
   key: { label: 'Clé', size: [0.16, 0.04, 0.08], category: 'mécanisme', mechanisms: ['item'] },
   keyhole: { label: 'Serrure', size: [0.2, 0.3, 0.12], category: 'mécanisme', mechanisms: ['socket'] },
   'lens-mount': { label: 'Support de lentille', size: [0.14, 0.3, 0.12], category: 'optique', mechanisms: ['optical-filter'], decor: true },
+  desk: { label: 'Bureau à caisson', size: [1.4, 0.75, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'office-chair': { label: 'Fauteuil de bureau', size: [0.6, 1, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
+  printer: { label: 'Imprimante', size: [0.5, 0.35, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'water-cooler': { label: 'Fontaine à eau', size: [0.32, 1.3, 0.32], category: 'décor', mechanisms: [], decor: true },
+  'coat-rack': { label: 'Portemanteau', size: [0.5, 1.75, 0.5], category: 'décor', mechanisms: [], decor: true },
+  corkboard: { label: 'Tableau de liège', size: [1, 0.7, 0.03], category: 'décor', mechanisms: [], decor: true },
+  'cardboard-box': { label: 'Carton', size: [0.4, 0.3, 0.3], category: 'décor', mechanisms: ['push-block', 'item'], decor: true },
+  fridge: { label: 'Réfrigérateur', size: [0.7, 1.8, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'kitchen-counter': { label: 'Plan de travail avec évier', size: [1.2, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'coffee-machine': { label: 'Machine à café', size: [0.25, 0.35, 0.3], category: 'décor', mechanisms: ['item'], decor: true },
+  microwave: { label: 'Micro-ondes', size: [0.5, 0.3, 0.38], category: 'décor', mechanisms: [], decor: true },
+  'vending-machine': { label: 'Distributeur', size: [0.9, 1.85, 0.8], category: 'décor', mechanisms: [], decor: true },
+  armchair: { label: 'Fauteuil', size: [0.8, 0.85, 0.8], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'coffee-table': { label: 'Table basse', size: [1, 0.42, 0.55], category: 'décor', mechanisms: ['push-block'], decor: true },
+  rug: { label: 'Tapis', size: [2, 0.012, 1.4], category: 'décor', mechanisms: [], decor: true },
+  'tv-stand': { label: 'Meuble télé', size: [1.2, 1, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'storage-rack': { label: 'Rayonnage lourd', size: [1.8, 2, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'stacked-boxes': { label: 'Pile de cartons', size: [0.8, 0.9, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -170,6 +188,10 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
   if (asset === 'table') {
     const leg = 0.06 * Math.min(w, d);
     return [box([0, 0.88, 0], [1, 1, 1]), ...legs(leg, leg, 0.88)];
+  }
+  if (asset === 'desk') {
+    // Top, drawer block (right) and panel leg (left): the robot passes under the free middle.
+    return [box([0, 0.94, 0], [1, 1, 1]), box([0.67, 0, 0.04], [0.97, 0.94, 0.96]), box([0, 0, 0.04], [0.05, 0.94, 0.96]), box([0.06, 0.52, 0.04], [0.64, 0.94, 0.09])];
   }
   if (asset === 'chair') {
     const leg = 0.08 * Math.min(w, d);

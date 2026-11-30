@@ -177,3 +177,25 @@ test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fich
   await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":9}') });
   await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
 });
+
+test('choisit le modèle de salle et le matériau d’une face par leur image', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  // Every room model has a 3D thumbnail; clicking it selects the model.
+  await expect(page.locator('.image-picker-large img')).toHaveCount(8, { timeout: 30_000 });
+  await page.locator('.image-picker-large button[data-value="office"]').click();
+  await expect(page.getByLabel(/^Modèle de salle/)).toHaveValue('office');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bureau');
+  await page.locator('[data-sandbox-editor]').getByLabel(/^Entité/).selectOption('floor');
+  // A material tile applies at once, with its pattern rotation kept in the document.
+  await page.locator('[data-sandbox-editor]').getByLabel('Rotation du motif').selectOption('90');
+  await page.locator('.image-picker[data-picker="surface-material"] button[data-value="marble"]').click();
+  const room = await downloadRoom(page);
+  const floor = room.entities.find((entity: { id: string }) => entity.id === 'floor');
+  expect(floor.surface.material).toBe('marble');
+  expect(floor.surface.rotation).toBe(90);
+  expect(room.entities.some((entity: { model?: string }) => entity.model === 'desk')).toBe(true);
+});

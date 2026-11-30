@@ -14,6 +14,12 @@ export const surfaceMaterials = {
   panels: { label: 'Panneaux industriels', tile: 1.2 },
   brick: { label: 'Briques', tile: 0.9 },
   hazard: { label: 'Bandes de sécurité', tile: 0.5 },
+  carpet: { label: 'Moquette', tile: 0.8 },
+  wallpaper: { label: 'Papier peint rayé', tile: 0.6 },
+  plaster: { label: 'Plâtre lisse', tile: 2 },
+  checker: { label: 'Damier', tile: 0.6 },
+  'ceiling-tiles': { label: 'Dalles de faux plafond', tile: 1.2 },
+  marble: { label: 'Marbre', tile: 1.2 },
 } as const;
 
 export type ProceduralMaterialId = keyof typeof surfaceMaterials;

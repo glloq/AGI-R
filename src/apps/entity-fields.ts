@@ -1,7 +1,11 @@
-import type { Entity } from '../content/room';
+import type { Entity, Mechanism } from '../content/room';
 import { artworkIds, artworkNames, faces, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceSurface } from '../rendering/surfaces/geometry';
 import { kitColliders } from '../content/asset-kit';
+import { paintArtwork } from '../rendering/surfaces/artworks';
+import { paintMarking } from '../rendering/surfaces/decal';
+import { paintSurface } from '../rendering/surfaces/procedural';
+import { imagePicker } from './image-picker';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -28,6 +32,13 @@ export const entityFieldsMarkup = `
     <div class="studio-dimensions">
       <label>Teinte <input data-surface-tint type="color" value="#ffffff"></label>
       <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
+    </div>
+    <div class="studio-dimensions">
+      <label>Rotation du motif <select data-surface-rotation>
+        <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+      </select></label>
+      <label>Rugosité <input data-surface-roughness type="number" min="0" max="1" step="0.05" placeholder="auto"></label>
+      <label>Émission <input data-surface-emission type="number" min="0" max="2" step="0.1" placeholder="0"></label>
     </div>
   </fieldset>
   <fieldset class="entity-decal" data-decal-fields hidden>
@@ -62,6 +73,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const material = q<HTMLSelectElement>('[data-surface-material]');
   const tint = q<HTMLInputElement>('[data-surface-tint]');
   const scale = q<HTMLInputElement>('[data-surface-scale]');
+  const rotation = q<HTMLSelectElement>('[data-surface-rotation]');
+  const roughness = q<HTMLInputElement>('[data-surface-roughness]');
+  const emission = q<HTMLInputElement>('[data-surface-emission]');
   const decalFields = q<HTMLFieldSetElement>('[data-decal-fields]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
@@ -84,6 +98,30 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   for (const [value, label] of Object.entries(facingNames)) facing.add(new Option(label, value));
   for (const name of markingSymbols) symbol.add(new Option(symbolNames[name], name));
   let entity: Entity | undefined;
+  // Picture tiles: a click applies the choice at once (the form is the inspector).
+  const form = root instanceof HTMLFormElement ? root : root.closest('form');
+  const submit = () => { if (entity) form?.requestSubmit(); };
+  const pickers = [
+    imagePicker(material, value => {
+      if (Object.hasOwn(surfaceMaterials, value)) return paintSurface(value as keyof typeof surfaceMaterials, 48);
+      if (value.startsWith('tex-')) void importedPicture(value);
+      return undefined;
+    }, submit),
+    imagePicker(symbol, value => paintMarking({ type: 'decal', content: 'symbol', symbol: value, facing: '+z', reveal: 'always', clue: false, frame: 'none' } as Extract<Mechanism, { type: 'decal' }>, '#f4f1e8', [1, 1], 48), submit),
+    imagePicker(artwork, value => paintArtwork(value as (typeof artworkIds)[number], [1.4, 1], 'none', 64), submit),
+    imagePicker(frame, value => paintArtwork('landscape', [1.4, 1], value as 'none', 48), submit),
+  ];
+  const refreshPickers = () => { for (const picker of pickers) picker.refresh(); };
+  /** Imported textures: their own picture, read from the local store when first shown. */
+  async function importedPicture(id: string) {
+    const { textureImage } = await import('../loading/texture-store');
+    const image = await textureImage(id).catch(() => undefined);
+    if (!image) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 48;
+    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    pickers[0]!.setPicture(id, canvas.toDataURL('image/png'));
+  }
 
   function fillMaterials(selected: string, allowNone: string) {
     material.replaceChildren(new Option(allowNone, ''));
@@ -100,15 +138,22 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       fillMaterials(surface?.material ?? '', 'Couleur unie (kit)');
       tint.value = surface?.tint ?? '#ffffff';
       scale.value = surface?.scale !== undefined ? String(surface.scale) : '';
+      rotation.value = String(surface?.rotation ?? 0);
+      roughness.value = surface?.roughness !== undefined ? String(surface.roughness) : '';
+      emission.value = surface?.emission ? String(surface.emission) : '';
     } else {
       const override = surface?.faces?.[target];
       fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Aucun (choisir d’abord « Toutes les faces »)');
       const effective = entity ? faceSurface(entity, target) : undefined;
       tint.value = override?.tint ?? effective?.tint ?? '#ffffff';
       scale.value = override?.scale !== undefined ? String(override.scale) : '';
+      rotation.value = String(override?.rotation ?? 0);
+      roughness.value = override?.roughness !== undefined ? String(override.roughness) : '';
+      emission.value = override?.emission ? String(override.emission) : '';
     }
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
+    refreshPickers();
   }
 
   function syncDecal() {
@@ -121,6 +166,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-title-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
+    refreshPickers();
   }
 
   face.onchange = showSurface;
@@ -171,14 +217,20 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const faceName = face.value as Face | '';
       const chosenScale = scale.value === '' ? undefined : scale.valueAsNumber;
       const chosenTint = tint.value.toLowerCase() === '#ffffff' ? undefined : tint.value;
+      const turn = Number(rotation.value) as 0 | 90 | 180 | 270;
+      const finish = {
+        rotation: turn ? turn : undefined,
+        roughness: roughness.value === '' ? undefined : Math.min(1, Math.max(0, roughness.valueAsNumber)),
+        emission: emission.value === '' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
+      };
       if (!surfaceFields.hidden) {
         if (!faceName) {
           if (!material.value) delete next.surface;
-          else next.surface = { ...next.surface, material: material.value, tint: chosenTint, scale: chosenScale };
+          else next.surface = { ...next.surface, material: material.value, tint: chosenTint, scale: chosenScale, ...finish };
         } else if (next.surface) {
           const facesNow = { ...next.surface.faces };
           if (!material.value) delete facesNow[faceName];
-          else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale };
+          else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale, ...finish };
           next.surface = { ...next.surface, faces: Object.keys(facesNow).length ? facesNow : undefined };
         }
       }

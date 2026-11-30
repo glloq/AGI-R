@@ -906,6 +906,194 @@ const shadowGlyph: Builder = ({ body }, { size: [w, h, d], color }) => {
 };
 
 
+
+// ---- Kit lot 4: rooms of a human building — office, break room, living room, storage (front +Z). ----
+
+const desk: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, h / 2 - 0.03 * h, 0], [w, 0.06 * h, d], c.base);
+  // Drawer block on the right, a panel leg on the left, a modesty panel at the back: the robot passes under.
+  body.box([0.33 * w, y0 + 0.47 * h, 0], [0.3 * w, 0.88 * h, 0.92 * d], c.light);
+  for (let i = 0; i < 3; i++) body.box([0.33 * w, y0 + (0.17 + i * 0.28) * h, 0.47 * d], [0.05 * w, 0.025 * h, 0.03 * d], darkSteel);
+  body.box([-0.47 * w, y0 + 0.47 * h, 0], [0.04 * w, 0.94 * h, 0.92 * d], c.light);
+  body.box([-0.07 * w, y0 + 0.72 * h, -0.44 * d], [0.76 * w, 0.4 * h, 0.03 * d], c.dark);
+};
+
+const officeChair: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2 * Math.PI / 5;
+    body.box([Math.sin(a) * 0.45 * r, y0 + 0.04 * h, Math.cos(a) * 0.45 * r], [Math.abs(Math.cos(a)) * 0.08 * r + Math.abs(Math.sin(a)) * 0.9 * r, 0.05 * h, Math.abs(Math.sin(a)) * 0.08 * r + Math.abs(Math.cos(a)) * 0.9 * r], darkSteel);
+  }
+  body.prism([0, 0, 0], 1, y0 + 0.06 * h, y0 + 0.44 * h, 0.06 * r, 6, steel);
+  body.box([0, y0 + 0.48 * h, 0.05 * d], [0.9 * w, 0.08 * h, 0.85 * d], c.base);
+  body.box([0, y0 + 0.77 * h, -0.42 * d], [0.85 * w, 0.44 * h, 0.1 * d], c.base);
+  for (const side of [-1, 1]) body.box([side * 0.45 * w, y0 + 0.6 * h, 0], [0.08 * w, 0.04 * h, 0.5 * d], black);
+};
+
+const printer: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.4 * h, 0], [w, 0.8 * h, d], rgb('#d9dde0'));
+  body.box([0, y0 + 0.88 * h, -0.1 * d], [0.9 * w, 0.16 * h, 0.7 * d], rgb('#9aa3a8'));
+  body.box([0, y0 + 0.3 * h, 0.45 * d], [0.7 * w, 0.06 * h, 0.1 * d], darkSteel);
+  body.box([0, y0 + 0.55 * h, 0.46 * d], [0.6 * w, 0.03 * h, 0.08 * d], white);
+  light.box([0.38 * w, y0 + 0.7 * h, 0.495 * d], [0.06 * w, 0.06 * h, 0.01 * d], rgb('#5bd16b'));
+};
+
+const waterCooler: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  body.box([0, y0 + 0.36 * h, 0], [w, 0.72 * h, d], white);
+  body.box([0, y0 + 0.55 * h, 0.48 * d], [0.5 * w, 0.12 * h, 0.04 * d], darkSteel);
+  for (const [x, color] of [[-0.15, '#2a7de1'], [0.15, '#d1495b']] as const) body.box([x * w, y0 + 0.6 * h, 0.5 * d - 0.03 * d], [0.08 * w, 0.04 * h, 0.06 * d], rgb(color));
+  body.prism([0, 0, 0], 1, y0 + 0.72 * h, y0 + h, 0.85 * r, 8, glass, 0.6 * r);
+};
+
+const coatRack: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  body.prism([0, 0, 0], 1, y0, y0 + 0.03 * h, 0.8 * r, 8, darkSteel);
+  body.prism([0, 0, 0], 1, y0 + 0.03 * h, y0 + 0.97 * h, 0.06 * r, 6, wood);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    body.box([Math.sin(a) * 0.3 * r, y0 + 0.93 * h, Math.cos(a) * 0.3 * r], [0.5 * r * Math.abs(Math.sin(a)) + 0.05 * r, 0.03 * h, 0.5 * r * Math.abs(Math.cos(a)) + 0.05 * r], wood);
+  }
+  body.box([0.2 * r, y0 + 0.7 * h, 0.2 * r], [0.7 * r, 0.4 * h, 0.35 * r], rgb('#3d5a80'));
+};
+
+const corkboard: Builder = ({ body }, { size }) => {
+  const thin = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
+  const [u, v] = planar(size, thin);
+  const plane = (cu: number, cv: number, su: number, sv: number, depth: number, front: number, color: RGB) => {
+    const center: Vec3 = [0, 0, 0];
+    const extent: Vec3 = [0, 0, 0];
+    center[u] = cu * size[u]; center[v] = cv * size[v]; center[thin] = front * size[thin];
+    extent[u] = su * size[u]; extent[v] = sv * size[v]; extent[thin] = depth * size[thin];
+    body.box(center, extent, color);
+  };
+  plane(0, 0, 1, 1, 0.6, -0.2, wood);
+  plane(0, 0, 0.92, 0.9, 0.4, 0.2, rgb('#b88a5a'));
+  const notes = ['#f4e285', '#f2f2f2', '#8ecae6', '#f4a261', '#f2f2f2'];
+  notes.forEach((color, i) => plane(-0.34 + i * 0.17, (i % 2 ? 0.18 : -0.12), 0.13, 0.22 + (i % 3) * 0.04, 0.2, 0.38, rgb(color)));
+};
+
+const cardboardBox: Builder = ({ body }, { size: [w, h, d] }) => {
+  body.box([0, 0, 0], [w, h, d], rgb('#b78a55'));
+  body.box([0, h / 2 - 0.015 * h, 0], [0.15 * w, 0.03 * h, d], rgb('#d8c49a'));
+  body.box([0, 0.1 * h, 0.49 * d], [0.4 * w, 0.25 * h, 0.02 * d], white);
+};
+
+const fridge: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, 0, -0.03 * d], [w, h, 0.94 * d], rgb('#e4e8ea'));
+  body.box([0, y0 + 0.36 * h, 0.47 * d], [0.96 * w, 0.68 * h, 0.06 * d], white);
+  body.box([0, y0 + 0.86 * h, 0.47 * d], [0.96 * w, 0.26 * h, 0.06 * d], white);
+  for (const y of [0.5, 0.8]) body.box([0.4 * w, y0 + y * h, 0.485 * d], [0.04 * w, 0.14 * h, 0.03 * d], steel);
+};
+
+const kitchenCounter: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.47 * h, -0.02 * d], [w, 0.94 * h, 0.96 * d], c.light);
+  body.box([0, h / 2 - 0.03 * h, 0], [w, 0.06 * h, d], rgb('#3b4248'));
+  for (const x of [-0.25, 0.25]) {
+    body.box([x * w, y0 + 0.45 * h, 0.47 * d], [0.46 * w, 0.8 * h, 0.04 * d], white);
+    body.box([x * w + 0.18 * w * Math.sign(-x), y0 + 0.75 * h, 0.485 * d], [0.02 * w, 0.1 * h, 0.03 * d], steel);
+  }
+  body.box([0.2 * w, h / 2 - 0.02 * h, 0.02 * d], [0.3 * w, 0.02 * h, 0.6 * d], steel);
+  // Faucet: kept inside the box (the counter top is the box top).
+  body.box([0.2 * w, h / 2 - 0.08 * h, -0.4 * d], [0.03 * w, 0.06 * h, 0.06 * d], steel);
+};
+
+const coffeeMachine: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], black);
+  body.box([0, y0 + 0.55 * h, -0.2 * d], [w, 0.9 * h, 0.6 * d], darkSteel);
+  body.box([0, y0 + 0.85 * h, 0.2 * d], [w, 0.3 * h, 0.4 * d], darkSteel);
+  body.prism([0, 0, 0.15 * d], 1, y0 + 0.1 * h, y0 + 0.32 * h, 0.18 * Math.min(w, d), 8, white);
+  light.box([0.3 * w, y0 + 0.88 * h, 0.4 * d], [0.12 * w, 0.06 * h, 0.02 * d], rgb('#ff8a3d'));
+};
+
+const microwave: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  body.box([0, 0, 0], [w, h, d], rgb('#d4d8db'));
+  body.box([-0.12 * w, 0, 0.48 * d], [0.66 * w, 0.8 * h, 0.04 * d], black);
+  body.box([0.33 * w, 0, 0.48 * d], [0.26 * w, 0.8 * h, 0.04 * d], darkSteel);
+  light.box([0.33 * w, 0.25 * h, 0.49 * d], [0.18 * w, 0.12 * h, 0.02 * d], rgb('#5bd16b'));
+};
+
+const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, 0, 0], [w, h, d], c.dark);
+  body.box([-0.12 * w, y0 + 0.6 * h, 0.48 * d], [0.66 * w, 0.66 * h, 0.04 * d], glass);
+  const colors = ['#d1495b', '#2a9d8f', '#e9c46a', '#3d5a80'];
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    body.box([(-0.32 + col * 0.2) * w, y0 + (0.35 + row * 0.15) * h, 0.38 * d], [0.14 * w, 0.08 * h, 0.12 * d], rgb(colors[(row + col) % 4]!));
+  }
+  body.box([-0.12 * w, y0 + 0.13 * h, 0.48 * d], [0.6 * w, 0.1 * h, 0.04 * d], black);
+  light.box([0.34 * w, y0 + 0.72 * h, 0.49 * d], [0.2 * w, 0.1 * h, 0.02 * d], rgb('#7fe8ff'));
+};
+
+const armchair: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.27 * h, 0.05 * d], [w, 0.34 * h, 0.9 * d], c.base);
+  body.box([0, y0 + 0.64 * h, -0.38 * d], [w, 0.72 * h, 0.24 * d], c.dark);
+  for (const side of [-1, 1]) body.box([side * 0.42 * w, y0 + 0.5 * h, 0.05 * d], [0.16 * w, 0.4 * h, 0.9 * d], c.dark);
+  body.box([0, y0 + 0.47 * h, 0.1 * d], [0.66 * w, 0.08 * h, 0.66 * d], c.light);
+  for (const x of [-0.42, 0.42]) for (const z of [-0.4, 0.4]) body.box([x * w, y0 + 0.05 * h, z * d], [0.08 * w, 0.1 * h, 0.08 * d], darkSteel);
+};
+
+const coffeeTable: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, h / 2 - 0.06 * h, 0], [w, 0.12 * h, d], c.base);
+  body.box([0, y0 + 0.2 * h, 0], [0.9 * w, 0.06 * h, 0.85 * d], c.dark);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * 0.45 * w, 0, z * 0.42 * d], [0.05 * w, h, 0.08 * d], c.dark);
+};
+
+const rug: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, 0], [w, h, d], c.dark);
+  body.box([0, 0.1 * h, 0], [0.86 * w, 0.8 * h, 0.8 * d], c.base);
+  body.box([0, 0.2 * h, 0], [0.5 * w, 0.6 * h, 0.4 * d], c.light);
+};
+
+const tvStand: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.2 * h, 0], [w, 0.4 * h, d], wood);
+  for (const x of [-0.25, 0.25]) body.box([x * w, y0 + 0.2 * h, 0.49 * d], [0.44 * w, 0.32 * h, 0.02 * d], rgb('#6e5033'));
+  body.box([0, y0 + 0.44 * h, -0.1 * d], [0.3 * w, 0.06 * h, 0.4 * d], black);
+  body.box([0, y0 + 0.72 * h, -0.1 * d], [0.92 * w, 0.52 * h, 0.12 * d], black);
+  light.box([0, y0 + 0.72 * h, -0.03 * d], [0.86 * w, 0.46 * h, 0.01 * d], rgb('#203a4a'));
+};
+
+const storageRack: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const post = 0.05 * Math.min(w, d) + 0.02;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * (w - post) / 2, 0, z * (d - post) / 2], [post, h, post], rgb('#2f6db3'));
+  const levels = 4;
+  for (let i = 0; i < levels; i++) {
+    const y = -h / 2 + 0.04 * h + i * 0.31 * h;
+    for (const z of [-1, 1]) body.box([0, y, z * (d - post) / 2], [w - 2 * post, 0.03 * h, post], hazard);
+    body.box([0, y + 0.02 * h, 0], [w - 2 * post, 0.01 * h, d - 2 * post], c.dark);
+    if (i === levels - 1) continue;
+    for (let b = 0; b < 3; b++) body.box([(-0.3 + b * 0.3) * w, y + 0.11 * h, 0], [0.26 * w, 0.17 * h, 0.75 * d], rgb(['#b78a55', '#a0784a', '#c9a06a'][(b + i) % 3]!));
+  }
+};
+
+const stackedBoxes: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  const tones = ['#b78a55', '#a0784a', '#c9a06a'];
+  body.box([-0.25 * w, y0 + 0.2 * h, 0], [0.5 * w, 0.4 * h, d], rgb(tones[0]!));
+  body.box([0.25 * w, y0 + 0.2 * h, 0], [0.5 * w, 0.4 * h, d], rgb(tones[1]!));
+  body.box([-0.1 * w, y0 + 0.58 * h, -0.05 * d], [0.6 * w, 0.36 * h, 0.9 * d], rgb(tones[2]!));
+  body.box([-0.05 * w, y0 + 0.88 * h, 0], [0.45 * w, 0.24 * h, 0.7 * d], rgb(tones[0]!));
+};
+
 // ---- Kit lot 3: furniture and equipment for offices, laboratories and workshops (front +Z). ----
 
 const whiteboard: Builder = ({ body }, { size: [w, h, d] }) => {
@@ -1111,4 +1299,8 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   whiteboard, 'filing-cabinet': filingCabinet, plant, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
   'beaker-rack': beakerRack, 'computer-tower': computerTower, 'drill-press': drillPress, conveyor,
   'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount, key, keyhole,
+  desk, 'office-chair': officeChair, printer, 'water-cooler': waterCooler, 'coat-rack': coatRack, corkboard,
+  'cardboard-box': cardboardBox, fridge, 'kitchen-counter': kitchenCounter, 'coffee-machine': coffeeMachine, microwave,
+  'vending-machine': vendingMachine, armchair, 'coffee-table': coffeeTable, rug, 'tv-stand': tvStand,
+  'storage-rack': storageRack, 'stacked-boxes': stackedBoxes,
 };

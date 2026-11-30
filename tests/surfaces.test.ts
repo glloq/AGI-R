@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { proceduralMaterialIds, surfaceMaterials } from '../src/content/surface-materials';
 import { roomSchema } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
-import { faceSurface, surfacePatches } from '../src/rendering/surfaces/geometry';
+import { faceSurface, materialKey, parseMaterialKey, surfacePatches } from '../src/rendering/surfaces/geometry';
 
 const wall = {
   position: [0, 1.2, -2] as [number, number, number], size: [4, 2.4, 0.15] as [number, number, number],
@@ -25,8 +25,8 @@ test('chaque face est tournée vers l’extérieur et suit la boîte de collisio
 });
 
 test('une face peut avoir son propre matériau, sa teinte et sa taille de motif', () => {
-  expect(faceSurface(wall, 'north')).toEqual({ material: 'concrete', tint: '#ffffff', scale: surfaceMaterials.concrete.tile });
-  expect(faceSurface(wall, 'south')).toEqual({ material: 'tiles', tint: '#ff0000', scale: 0.3 });
+  expect(faceSurface(wall, 'north')).toMatchObject({ material: 'concrete', tint: '#ffffff', scale: surfaceMaterials.concrete.tile, rotation: 0 });
+  expect(faceSurface(wall, 'south')).toMatchObject({ material: 'tiles', tint: '#ff0000', scale: 0.3, rotation: 0 });
   const south = surfacePatches(wall).find(patch => patch.face === 'south')!;
   expect(south.tint).toEqual([1, 0, 0]);
   // 4 m wide face with a 0.3 m tile: 13.3 repeats across.
@@ -53,5 +53,32 @@ test('le schéma accepte les matériaux connus et refuse les autres', () => {
   expect(roomSchema.safeParse({ ...room, entities: imported }).success).toBe(true);
   const unknown = room.entities.map(entity => entity.id === 'floor' ? { ...entity, surface: { material: 'marbre' } } : entity);
   expect(roomSchema.safeParse({ ...room, entities: unknown }).success).toBe(false);
-  expect(proceduralMaterialIds.length).toBe(10);
+  expect(proceduralMaterialIds.length).toBe(16);
+});
+
+test('rotation du motif par quart de tour, rugosité et émission par face (S4)', () => {
+  const plain = surfacePatches(wall).find(patch => patch.face === 'north')!;
+  const turned = surfacePatches({ ...wall, surface: { material: 'concrete', rotation: 90 as const, roughness: 0.2, emission: 0.5 } })
+    .find(patch => patch.face === 'north')!;
+  // A quarter turn swaps the axes: (s, t) → (−t, s).
+  for (let i = 0; i < plain.uvs.length; i += 2) {
+    expect(turned.uvs[i]).toBeCloseTo(-plain.uvs[i + 1]!, 9);
+    expect(turned.uvs[i + 1]).toBeCloseTo(plain.uvs[i]!, 9);
+  }
+  expect(turned.material).toBe('concrete|0.2|0.5');
+  expect(plain.material).toBe('concrete');
+  expect(parseMaterialKey(turned.material)).toEqual({ material: 'concrete', roughness: 0.2, emission: 0.5 });
+  expect(parseMaterialKey('tiles')).toEqual({ material: 'tiles', roughness: undefined, emission: undefined });
+  const half = surfacePatches({ ...wall, surface: { material: 'concrete', rotation: 180 as const } }).find(patch => patch.face === 'north')!;
+  for (let i = 0; i < plain.uvs.length; i++) expect(half.uvs[i]).toBeCloseTo(-plain.uvs[i]!, 9);
+  expect(materialKey({ material: 'wood', roughness: 0 })).toBe('wood|0|');
+});
+
+test('le schéma refuse une rotation hors quart de tour et une émission excessive', () => {
+  const room = (surface: unknown) => ({ schemaVersion: 4, id: 's4', title: 'S4', spawn: [0, 0, 0], links: [],
+    entities: [{ id: 'w', label: 'Mur', color: '#888888', position: [0, 0.5, 0], size: [1, 1, 1], solid: true, surface }] });
+  expect(roomSchema.safeParse(room({ material: 'wood', rotation: 90, roughness: 0.4, emission: 1 })).success).toBe(true);
+  expect(roomSchema.safeParse(room({ material: 'wood', rotation: 45 })).success).toBe(false);
+  expect(roomSchema.safeParse(room({ material: 'wood', emission: 3 })).success).toBe(false);
+  expect(roomSchema.safeParse(room({ material: 'wood', faces: { top: { material: 'tiles', rotation: 270, roughness: 1 } } })).success).toBe(true);
 });

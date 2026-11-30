@@ -26,6 +26,19 @@ const layout: Record<Face, { normal: Vec3; u: 0 | 1 | 2; v: 0 | 1 | 2 }> = {
   west: { normal: [-1, 0, 0], u: 2, v: 1 },
 };
 
+/**
+ * Material variant key: the surface id plus roughness and emission when set. Faces sharing a key
+ * share one material (and batch together); every variant shares the texture of its id.
+ */
+export function materialKey({ material, roughness, emission }: { material: string; roughness?: number; emission?: number }) {
+  return roughness === undefined && !emission ? material : `${material}|${roughness ?? ''}|${emission ?? ''}`;
+}
+
+export function parseMaterialKey(key: string) {
+  const [material, roughness, emission] = key.split('|');
+  return { material: material!, roughness: roughness ? Number(roughness) : undefined, emission: emission ? Number(emission) : undefined };
+}
+
 export function defaultTile(material: string) {
   return Object.hasOwn(surfaceMaterials, material) ? surfaceMaterials[material as keyof typeof surfaceMaterials].tile : 1;
 }
@@ -40,6 +53,9 @@ export function faceSurface(entity: Pick<Entity, 'surface'>, face: Face) {
     material,
     tint: override?.tint ?? surface.tint ?? '#ffffff',
     scale: override?.scale ?? surface.scale ?? defaultTile(material),
+    rotation: override?.rotation ?? surface.rotation ?? 0,
+    roughness: override?.roughness ?? surface.roughness,
+    emission: override?.emission ?? surface.emission,
   };
 }
 
@@ -75,13 +91,17 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
+    const turns = surface.rotation / 90;
     for (const index of [0, 1, 2, 0, 2, 3]) {
       const point = corners[index]!;
       positions.push(...point);
       normals.push(...normal);
-      uvs.push((point[u]! + entity.position[u]!) / surface.scale, (point[v]! + entity.position[v]!) / surface.scale);
+      let s = (point[u]! + entity.position[u]!) / surface.scale;
+      let t = (point[v]! + entity.position[v]!) / surface.scale;
+      for (let k = 0; k < turns; k++) [s, t] = [-t, s];
+      uvs.push(s, t);
     }
-    patches.push({ face, material: surface.material, tint: [tint.r, tint.g, tint.b], positions, normals, uvs });
+    patches.push({ face, material: materialKey(surface), tint: [tint.r, tint.g, tint.b], positions, normals, uvs });
   }
   return patches;
 }

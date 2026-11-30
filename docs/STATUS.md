@@ -66,6 +66,15 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Studio : sélection par images, matériaux S4, kit lot 4 et nouveaux modèles de salle (2026-11-30)
+
+- Sélection par vignettes dans l’inspecteur (matériaux, symboles, œuvres, cadres), appliquée au clic ; modèles de salle choisis par vignette 3D. Test e2e dédié.
+- Matériaux par face : rotation du motif par quart de tour, rugosité, émission (tests de géométrie et de schéma). Six matériaux procéduraux d’intérieur ajoutés (16 au total).
+- Kit lot 4 (18 objets, 96 au total) : bureau à caisson (le robot passe dessous), fauteuil de bureau, imprimante, fontaine, portemanteau, tableau de liège, carton, réfrigérateur, plan de travail avec évier, machine à café, micro-ondes, distributeur, fauteuil, table basse, tapis (non solide), meuble télé, rayonnage lourd, pile de cartons. Chaque objet reste dans sa boîte et sous le budget de triangles (tests du kit).
+- Modèles de salle Bureau, Salle de pause, Salon, Réserve : valides, sans chevauchement, départ libre, de 3 à 6 m.
+- Vérification : 271 tests unitaires, lint, build ; e2e complet 72/72 au commit `d335a9a` (avant ces changements), puis specs AGI-R Studio (7/7, dont la sélection par images) et Sandbox (29/29) après.
+- Limites : non qualifié sur matériel ancien ; les vignettes de textures importées sont lues dans le stockage local à la première ouverture.
+
 ## Robot low poly, caméra, catalogue en images et affichages (2026-11-30)
 
 - **R‑01 low poly par défaut** : modèle procédural de moins de 600 triangles (le GLB détaillé en compte 4 777), même gabarit (38 cm, yeux à 34 cm). Chenilles en boucle avec roues et patins qui défilent, coque chanfreinée, cou télescopique, tête à visière et yeux lumineux, pince. Il s’affiche dès la première image, sans téléchargement. Le GLB détaillé reste au choix dans les réglages de chargement. Dans la salle de démo, l’image passe de 22 à 13 appels de rendu.

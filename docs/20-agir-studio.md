@@ -28,11 +28,11 @@ Adresses : `./`, `?page=studio` et `?page=sandbox` ouvrent AGI-R Studio. `?page=
 
 ## Modèles de salle
 
-Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique (`content/room-templates.ts`). Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.
+Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bureau, Salle de pause, Salon, Réserve (`content/room-templates.ts`). Le modèle se choisit par sa vignette 3D (rendue avec le kit du jeu à l’ouverture du formulaire, sans plafond ni murs proches) ; la liste déroulante reste disponible au clavier. Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.
 
 ## Catalogue et placement
 
-Catégories actuelles : Construction, Mobilier, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées. Chaque élément est présenté par une vignette rendue avec le kit du jeu.
+Catégories actuelles : Construction, Mobilier, Cuisine et pause, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées. Chaque élément est présenté par une vignette rendue avec le kit du jeu.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 
@@ -46,6 +46,12 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 | Prefab | assemblages câblés | posé sur une face horizontale |
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
+
+## Sélection par images
+
+L’inspecteur double chaque liste visuelle d’une grille de vignettes (`apps/image-picker.ts`) : matériaux de face, symboles de marquage, œuvres et cadres. Un clic choisit l’option et l’applique aussitôt (une étape d’annulation) ; la liste reste la référence pour le clavier et les tests. Les modèles de salle, les visages de la console, les œuvres, les cadres et les températures de lampe de la fenêtre de réglages utilisent le même principe.
+
+Matériaux par face (schéma v4, champs facultatifs) : `rotation` 0/90/180/270° (rotation des UV), `roughness` 0–1 (vide : valeur du matériau), `emission` 0–2 (la texture devient lumineuse : écrans, panneaux rétroéclairés). Les faces de même réglage partagent un matériau et restent fusionnées ; la texture est partagée par tous les réglages d’un même matériau. Matériaux procéduraux : 16, dont moquette, papier peint rayé, plâtre lisse, damier, dalles de faux plafond et marbre.
 
 ## Manipulation
 
@@ -83,7 +89,7 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 
 Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des réglages par défaut valides : leviers, manivelles, engrenages, coulisses, boutons temporisés, compteurs, blocs poussables, plaques, sortie, portes logiques, mémoires, minuteries, séquences, miroirs, projecteurs, détecteurs, filtres, capteurs d’orientation, terminaux, modules, console AGI-R, disquettes.
 
-Éléments demandés qui n’existent pas encore dans le moteur, et ne sont donc pas affichés : pistons, relais et connecteurs autonomes, lentilles réfractives, verre (transparence), clés et serrures dédiées, zones de déclenchement libres, lumière directionnelle par salle.
+Éléments demandés qui n’existent pas encore dans le moteur, et ne sont donc pas affichés : pistons, relais et connecteurs autonomes, lentilles réfractives, verre (transparence),  lumière directionnelle par salle.
 
 ## Phases
 
@@ -92,6 +98,6 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
 | S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
 | S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
-| S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux : rotation UV, rugosité, émission ⬜ | 🟡 |
+| S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
 | S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |

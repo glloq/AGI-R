@@ -1,11 +1,12 @@
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
+import { parseMaterialKey } from './geometry';
 
 /** Supplies imported textures (E4). Returning undefined keeps the visible fallback. */
 export type TextureSource = (id: string) => Promise<CanvasImageSource | undefined>;
 
-const roughness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55 };
+const roughness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1 };
 const metalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4 };
 
 /**
@@ -16,40 +17,50 @@ const metalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-meta
 export class SurfaceLibrary {
   private readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly textures = new Set<Texture>();
+  private readonly pictures = new Map<string, Texture>();
   private disposed = false;
 
   constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void) {}
 
-  material(id: string) {
-    let material = this.materials.get(id);
+  /** Material for a surface key (`id` or `id|roughness|emission`); textures are shared per id. */
+  material(key: string) {
+    let material = this.materials.get(key);
     if (material) return material;
+    const { material: id, roughness: rough, emission } = parseMaterialKey(key);
     const procedural = Object.hasOwn(surfaceMaterials, id) ? id as ProceduralMaterialId : undefined;
-    const texture: Texture = new Texture(procedural ? paintSurface(procedural, this.resolution) : paintMissing());
-    texture.needsUpdate = true;
-    texture.wrapS = texture.wrapT = RepeatWrapping;
-    texture.colorSpace = SRGBColorSpace;
-    this.textures.add(texture);
+    const texture = this.texture(id);
     material = new MeshStandardMaterial({
       map: texture, vertexColors: true,
-      roughness: procedural ? roughness[procedural] ?? 0.85 : 0.8,
+      roughness: rough ?? (procedural ? roughness[procedural] ?? 0.85 : 0.8),
       metalness: procedural ? metalness[procedural] ?? 0.05 : 0.05,
+      ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
-    material.name = `surface:${id}`;
-    this.materials.set(id, material);
-    if (!procedural && this.source) {
-      void this.source(id).then(image => {
-        if (!image || this.disposed) return;
-        texture.image = image;
-        texture.needsUpdate = true;
-        this.onChange?.();
-      }).catch(() => undefined);
-    }
+    material.name = `surface:${key}`;
+    this.materials.set(key, material);
     return material;
   }
 
   /** The picture of a surface id (imported textures for markings share it with surfaces). */
   texture(id: string): Texture {
-    return this.material(id).map!;
+    let texture = this.pictures.get(id);
+    if (texture) return texture;
+    const procedural = Object.hasOwn(surfaceMaterials, id) ? id as ProceduralMaterialId : undefined;
+    texture = new Texture(procedural ? paintSurface(procedural, this.resolution) : paintMissing());
+    texture.needsUpdate = true;
+    texture.wrapS = texture.wrapT = RepeatWrapping;
+    texture.colorSpace = SRGBColorSpace;
+    this.textures.add(texture);
+    this.pictures.set(id, texture);
+    if (!procedural && this.source) {
+      const loaded = texture;
+      void this.source(id).then(image => {
+        if (!image || this.disposed) return;
+        loaded.image = image;
+        loaded.needsUpdate = true;
+        this.onChange?.();
+      }).catch(() => undefined);
+    }
+    return texture;
   }
 
   get count() {
@@ -62,5 +73,6 @@ export class SurfaceLibrary {
     for (const texture of this.textures) texture.dispose();
     this.materials.clear();
     this.textures.clear();
+    this.pictures.clear();
   }
 }

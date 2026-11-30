@@ -163,6 +163,76 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fill();
     }
   },
+  carpet(g, size, rnd) {
+    g.fillStyle = '#6b6f86';
+    g.fillRect(0, 0, size, size);
+    speckle(g, size, rnd, size * 10, 0.25);
+    speckle(g, size, rnd, size * 6, 0.12, true);
+  },
+  wallpaper(g, size, rnd) {
+    g.fillStyle = '#e6dcc6';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = 'rgba(150,120,90,0.35)';
+    const stripes = 6;
+    for (let i = 0; i < stripes; i++) g.fillRect(i * size / stripes, 0, size / stripes * 0.35, size);
+    g.fillStyle = 'rgba(150,120,90,0.5)';
+    for (let i = 0; i < stripes; i++) g.fillRect(i * size / stripes + size / stripes * 0.6, 0, 2, size);
+    speckle(g, size, rnd, size, 0.06);
+  },
+  plaster(g, size, rnd) {
+    g.fillStyle = '#ece8e0';
+    g.fillRect(0, 0, size, size);
+    speckle(g, size, rnd, size * 3, 0.05);
+    speckle(g, size, rnd, size * 2, 0.06, true);
+  },
+  checker(g, size) {
+    g.fillStyle = '#efefe9';
+    g.fillRect(0, 0, size, size);
+    g.fillStyle = '#2b2f33';
+    const half = size / 2;
+    g.fillRect(0, 0, half, half);
+    g.fillRect(half, half, half, half);
+    g.strokeStyle = 'rgba(0,0,0,0.25)';
+    g.lineWidth = 2;
+    g.strokeRect(0, 0, size, size);
+  },
+  'ceiling-tiles'(g, size, rnd) {
+    g.fillStyle = '#e9e9e4';
+    g.fillRect(0, 0, size, size);
+    speckle(g, size, rnd, size * 8, 0.12);
+    g.strokeStyle = '#b9bcbd';
+    g.lineWidth = Math.max(2, size / 64);
+    for (const at of [0, size / 2]) {
+      g.beginPath();
+      g.moveTo(at, 0); g.lineTo(at, size);
+      g.moveTo(0, at); g.lineTo(size, at);
+      g.stroke();
+    }
+  },
+  marble(g, size, rnd) {
+    g.fillStyle = '#e7e5e1';
+    g.fillRect(0, 0, size, size);
+    g.strokeStyle = 'rgba(120,120,130,0.35)';
+    g.lineWidth = 1.5;
+    for (let vein = 0; vein < 5; vein++) {
+      // Veins wrap across the tile edges (drawn at x and x ± size) so the repeat stays seamless.
+      let x = rnd() * size;
+      let y = 0;
+      const points: [number, number][] = [[x, y]];
+      while (y < size) {
+        y += size / 8;
+        x += (rnd() - 0.5) * size / 5;
+        points.push([x, Math.min(y, size)]);
+      }
+      points[points.length - 1]![0] = points[0]![0];
+      for (const shift of [-size, 0, size]) {
+        g.beginPath();
+        points.forEach(([px, py], i) => (i ? g.lineTo(px + shift, py) : g.moveTo(px + shift, py)));
+        g.stroke();
+      }
+    }
+    speckle(g, size, rnd, size, 0.04);
+  },
 };
 
 /** Paints one repeat of a procedural surface material. */

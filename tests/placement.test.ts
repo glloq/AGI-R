@@ -64,12 +64,15 @@ test('viser un point oriente un spot ou un projecteur exactement vers lui', () =
   expect(aimAngles([0, 0, 0], [0, 0, -1])).toEqual({ yaw: Math.atan2(0, 1), pitch: 0 });
 });
 
-test('chaque modèle de salle est valide, fermé, sans chevauchement, de 3 à 6 m', () => {
+test('chaque modèle de salle est valide, fermé, sans chevauchement, départ libre, de 3 à 6 m', () => {
   for (const id of Object.keys(roomTemplates) as TemplateId[]) {
     for (const size of [{ width: 3, depth: 3, height: 2.2 }, { width: 6, depth: 6, height: 3 }, { width: 5, depth: 4, height: 2.5 }]) {
       const built = buildTemplate(id, size);
       expect(built.entities.some(entity => entity.id === 'ceiling')).toBe(true);
       for (const entity of built.entities) expect(overlapping(built, entity), `${id} ${entity.id}`).toBeUndefined();
+      // The robot start is free: a 45 cm box around it touches no solid body.
+      const robot = { id: 'robot-probe', label: 'R-01', position: [built.spawn[0], 0.2, built.spawn[2]], size: [0.45, 0.38, 0.45], color: '#ffffff', solid: true } as const;
+      expect(overlapping(built, robot as never), `${id} départ`).toBeUndefined();
     }
   }
 });

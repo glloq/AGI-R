@@ -9,7 +9,8 @@ import { mountStudioTools } from './studio-tools';
 import { mountStudioSettings } from './studio-settings';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { roomSchema } from '../content/room';
-import { buildTemplate, type TemplateId } from '../content/room-templates';
+import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
+import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
@@ -311,6 +312,17 @@ export function mount(host: HTMLElement) {
   const textures = mountTextures(host, () => catalog.refresh());
   // New room from a model: built, validated, then opened in edit mode.
   const newRoom = host.querySelector<HTMLFormElement>('[data-new-room-form]')!;
+  // Room models are chosen by picture: a 3D thumbnail of each model, rendered when the form opens.
+  const templatePicker = imagePicker(newRoom.querySelector<HTMLSelectElement>('select[name="template"]')!, () => undefined, undefined, true);
+  templatePicker.refresh();
+  const newRoomDetails = host.querySelector<HTMLDetailsElement>('[data-new-room]')!;
+  let templatePictures = false;
+  newRoomDetails.addEventListener('toggle', () => {
+    if (!newRoomDetails.open || templatePictures) return;
+    templatePictures = true;
+    void import('../rendering/thumbnails').then(({ renderThumbnails }) => renderThumbnails(
+      Object.keys(roomTemplates).map(id => `template:${id}`), (value, url) => templatePicker.setPicture(value.slice(9), url), new AbortController().signal));
+  });
   newRoom.onsubmit = async event => {
     event.preventDefault();
     const values = new FormData(newRoom);

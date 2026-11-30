@@ -1,6 +1,7 @@
 import { AmbientLight, Box3, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
+import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { roomSchema, type Room } from '../content/room';
 import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { KitLibrary } from './kit/scene';
@@ -23,7 +24,11 @@ function materialPicture(id: ProceduralMaterialId) {
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {
   const group = new Group();
-  const entities = value.startsWith('prefab:')
+  // Room models: seen from the south-east corner, without the ceiling and the two near walls.
+  const entities = value.startsWith('template:')
+    ? buildTemplate(value.slice(9) as TemplateId, { width: 4, depth: 4, height: 2.5 }).entities
+      .filter(entity => !['ceiling', 'south', 'east'].includes(entity.id) && entity.mechanism?.type !== 'light')
+    : value.startsWith('prefab:')
     ? insertPrefab(empty, value.slice(7), [0, 0, 0]).entities
     : [createPiece(empty, value, 0, 0)];
   for (const entity of entities) {
