@@ -80,6 +80,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
   canvas.tabIndex = 0;
+  let gripNotice = '';
   let terminal: HTMLDialogElement | undefined;
   function suspend() {
     pressed.clear();
@@ -143,7 +144,11 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       const message = firstPerson
         ? `Vue du robot · E · Photographier${captureFailed ? ' · Capture indisponible, réessayez' : photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
         : prompt + (projecting ? ' · Projecteur actif' : '');
-      if (status.textContent !== message) status.textContent = message;
+      const held = world.heldObject;
+      const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
+        ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
+      const statusMessage = message + grip + gripNotice;
+      if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
@@ -182,6 +187,13 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
     if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
+    if (key === 'g' && !event.repeat) {
+      const result = world.toggleGrip();
+      gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
+        : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
+          : result === 'placed' ? ' · Objet posé' : '';
+    }
+    if ((key === 'r' || key === 't') && !event.repeat && world.rotateGrip(key === 'r' ? -1 : 1)) gripNotice = '';
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         capturePending = true;

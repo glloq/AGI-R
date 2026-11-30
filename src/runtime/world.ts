@@ -1,3 +1,4 @@
+import { Gripper, gripHeight } from './gripper';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
@@ -21,6 +22,7 @@ export class World {
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
   private readonly blocks: PushBlocks;
+  private readonly gripper = new Gripper();
   private readonly traction = new TrackedDrive();
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
@@ -99,7 +101,7 @@ export class World {
 
   angle(id: string): number {
     const value = this.signal(id);
-    return typeof value === 'number' ? value : 0;
+    return this.gripper.angle(id, this.heading) + (typeof value === 'number' ? value : 0);
   }
 
   get carriedItem() {
@@ -137,12 +139,16 @@ export class World {
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
     // Validation excludes immediate feedback from detectors to optical controls.
-    this.optics = traceBeams(this.room.entities, id => direct.get(id), entity => this.position(entity, direct));
+    this.optics = traceBeams(this.room.entities, id => {
+      const value = direct.get(id);
+      const offset = this.gripper.angle(id, this.heading);
+      return offset ? Number(value ?? 0) + offset : value;
+    }, entity => this.position(entity, direct), this.gripper.held);
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
-    const [x, y, z] = this.blocks.position(entity) ?? entity.position;
+    const [x, y, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'door' && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
@@ -259,6 +265,57 @@ export class World {
       if (contact !== null) fraction = Math.min(fraction, contact);
     }
     return fraction;
+  }
+
+  get heldObject() {
+    return this.gripper.held;
+  }
+
+  rotateGrip(direction: -1 | 1) {
+    return this.gripper.rotate(direction);
+  }
+
+  toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
+    const held = this.gripper.held;
+    const palm = this.gripper.front(this.player, this.heading, gripHeight);
+    const origin: Position = [this.player[0], palm[1], this.player[2]];
+    if (held) {
+      const drop = this.gripper.front(this.player, this.heading, held.size[1] / 2);
+      const angle = this.angle(held.id);
+      const halfWidth = (Math.abs(Math.cos(angle)) * held.size[0] + Math.abs(Math.sin(angle)) * held.size[2]) / 2;
+      const halfDepth = (Math.abs(Math.sin(angle)) * held.size[0] + Math.abs(Math.cos(angle)) * held.size[2]) / 2;
+      const blocked = this.room.entities.some(entity => {
+        if (!(entity.solid || entity.grippable) || entity === held) return false;
+        const [x, y, z] = this.position(entity);
+        const radius = entity.grippable ? Math.hypot(entity.size[0], entity.size[2]) / 2 : undefined;
+        return Math.abs(drop[0] - x) < halfWidth + (radius ?? entity.size[0] / 2) &&
+          Math.abs(drop[1] - y) < (held.size[1] + entity.size[1]) / 2 - 1e-6 &&
+          Math.abs(drop[2] - z) < halfDepth + (radius ?? entity.size[2] / 2);
+      });
+      if (blocked || this.obstruction(origin, palm) < 1) return 'blocked';
+      const undo = this.gripper.place(drop, this.heading);
+      if (this.commitOutputs([], true)) return 'placed';
+      undo();
+      return 'blocked';
+    }
+    let nearest: Entity | undefined;
+    let reach = 0.23;
+    for (const entity of this.room.entities) {
+      if (!entity.grippable) continue;
+      const contact = this.position(entity);
+      const distance = Math.hypot(contact[0] - palm[0], contact[1] - palm[1], contact[2] - palm[2]);
+      const inFront = (contact[0] - origin[0]) * (palm[0] - origin[0]) +
+        (contact[2] - origin[2]) * (palm[2] - origin[2]) > 0;
+      if (distance <= reach && inFront && this.obstruction(origin, contact) >= 1) {
+        nearest = entity;
+        reach = distance;
+      }
+    }
+    if (!nearest) return 'empty';
+    this.gripper.take(nearest, this.heading);
+    if (this.commitOutputs([], true)) return 'picked';
+    this.gripper.held = undefined;
+    return 'blocked';
   }
 
   nearestInteractable(): Entity | undefined {

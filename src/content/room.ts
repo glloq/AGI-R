@@ -165,6 +165,7 @@ export const roomSchema = z.strictObject({
     size: z.tuple([dimension, dimension, dimension]),
     color: z.string().regex(/^#[0-9a-f]{6}$/i),
     solid: z.boolean(),
+    grippable: z.literal(true).optional(),
     finish: z.literal('industrial-wall').optional(),
     mechanism: mechanisms.optional(),
   })).max(150),
@@ -201,7 +202,12 @@ export const roomSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
   const assigned = new Set<string>();
-  room.entities.forEach(({ mechanism, solid }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size }, index) => {
+    if (grippable && (solid || Math.max(...size) > 0.24 ||
+        (mechanism && (mechanism.type !== 'mirror' || mechanism.axis !== 'y')))) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
+        message: 'La pince accepte les accessoires non solides et les miroirs Y de 24 cm maximum.' });
+    }
     if ((mechanism?.type === 'plate' || mechanism?.type === 'weight-plate') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });
     }

@@ -42,14 +42,15 @@ export function traceBeams(
   entities: Entity[],
   signal: (id: string) => boolean | number | undefined,
   position: (entity: Entity) => Point,
+  held?: Entity,
 ) {
   const segments: Segment[] = [];
   const colors: [number, number, number][] = [];
   const receivers = new Set<string>();
-  const surfaces = entities.filter(entity => (entity.solid && entity.mechanism?.type !== 'door' &&
+  const surfaces = entities.filter(entity => entity !== held && ((entity.solid && entity.mechanism?.type !== 'door' &&
     (entity.mechanism?.type !== 'slider' || entity.mechanism.blocksLight)) ||
     entity.mechanism?.type === 'receiver' || entity.mechanism?.type === 'optical-filter' ||
-    entity.mechanism?.type === 'mirror');
+    entity.mechanism?.type === 'mirror'));
 
   for (const source of entities) {
     const projector = source.mechanism;

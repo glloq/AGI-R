@@ -58,6 +58,8 @@ Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire pro
 
 **& / é** monte ou descend la tête, **" / '** la tourne vers Y− ou Y+. **B** active les jumelles en vue extérieure et **F** allume la lampe. La photo est conservée lors des changements de salle du Player pendant la visite.
 
+Dans le Lab, ouvre « Pince et miroir mobile ». **G** saisit un petit objet devant le châssis ou le pose au sol. **R/T** tourne le miroir tenu par crans de 15°. Dans cette scène, saisis le miroir, appuie trois fois sur **T**, puis pose-le avec **G** pour éclairer le détecteur. Le Studio propose « Objet à saisir » et « Miroir à saisir » dans le menu des éléments.
+
 Dans `#/play`, l’interrupteur ouvre l’accès à l’annexe. Le Player enregistre la salle active, la position du robot et les interrupteurs dans IndexedDB. Après rechargement, la visite reprend au dernier point enregistré, y compris après un aller-retour par l’annexe.
 
 `#/studio` permet de créer une salle fermée, de placer et relier des éléments depuis le plan, puis de jouer la salle avec le même moteur. Le [guide de construction](docs/13-audit-construction.md) décrit le parcours. Studio valide aussi le JSON v1. Exporter le GLB et le JSON séparément. Dans Blender, importer le GLB, garder chaque propriété personnalisée `agirId` sur sa racine et activer l’export des propriétés personnalisées lors du retour. Réimporter le modèle dans Studio. Les positions des racines, les collisions et les signaux du jeu suivent le JSON.

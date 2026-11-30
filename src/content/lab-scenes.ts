@@ -43,10 +43,30 @@ const transmission = insertPrefab(
   'transmission', [0, 0, 0],
 );
 
+const gripLab = createClosedRoom('grip-lab', 'Pince et miroir mobile', { width: 4, depth: 4, height: 2.4 });
+export const gripRoom = {
+  ...gripLab,
+  spawn: [0, 0, 0.5],
+  entities: [...gripLab.entities,
+    { id: 'mobile-mirror', label: 'Miroir mobile', position: [0.16, 0.11, 0.1], size: [0.18, 0.22, 0.035],
+      color: '#75aea9', solid: false, grippable: true, mechanism: { type: 'mirror', axis: 'y' } },
+    { id: 'sample', label: 'Échantillon à déplacer', position: [-0.7, 0.04, 0.1], size: [0.08, 0.08, 0.08],
+      color: '#d8a45f', solid: false, grippable: true },
+    { id: 'beam-source', label: 'Projecteur', position: [0, 0.11, 1.2], size: [0.15, 0.18, 0.15],
+      color: '#b87944', solid: false, mechanism: { type: 'projector', radians: 0, range: 4 } },
+    { id: 'grip-receiver', label: 'Détecteur', position: [0.8, 0.11, 0.1], size: [0.15, 0.18, 0.16],
+      color: '#76da9b', solid: false, mechanism: { type: 'receiver' } },
+    { id: 'grip-indicator', label: 'Voyant', position: [0.8, 0.29, 0.1], size: [0.16, 0.16, 0.16],
+      color: '#a6f0c4', solid: false, mechanism: { type: 'lamp' } },
+  ],
+  links: [{ from: 'grip-receiver', to: 'grip-indicator', input: 'in' }],
+};
+
 export const labScenes = [
   { key: 'switch', label: 'Interrupteur et porte', room: reference, guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.' },
   { key: 'socket', label: socket.title, room: socket, guide: 'Ramassez le module, déposez-le dans le socle et vérifiez que la porte s’ouvre. Retirez-le pour refermer la porte.' },
   { key: 'optics', label: optics.title, room: optics, guide: 'Tournez la manivelle d’un cran. Le rayon réfléchi doit atteindre le détecteur. Tournez encore pour couper le signal.' },
+  { key: 'grip', label: gripRoom.title, room: gripRoom, guide: 'Sans bouger, saisissez le miroir avec G, tournez-le trois fois avec T, puis posez-le avec G. Le rayon doit atteindre le détecteur. Essayez ensuite de déplacer l’échantillon orange.' },
   { key: 'angle', label: angle.title, room: angle, guide: 'Tournez la manivelle. Vérifiez que le miroir tourne deux fois plus et que la manivelle revient à zéro après un tour.' },
   { key: 'timed', label: timed.title, room: timed, guide: 'Activez l’armement puis le bouton temporisé. La porte doit s’ouvrir pendant quatre secondes de simulation.' },
   { key: 'plate', label: plate.title, room: plate, guide: 'Appuyez trois fois sur le compteur, puis marchez sur la plaque et traversez la porte.' },
