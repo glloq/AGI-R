@@ -1,0 +1,79 @@
+import { kitAssets, type KitAssetId } from './asset-kit';
+import type { Entity, Room } from './room';
+
+/**
+ * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
+ * so a room built in either editor is the same document.
+ */
+const pieces = {
+  block: { label: 'Bloc', solid: true },
+  portable: { label: 'Objet à saisir', solid: false, grippable: true },
+  'portable-mirror': { label: 'Miroir à saisir', solid: false, grippable: true, mechanism: { type: 'mirror', axis: 'y' } },
+  switch: { label: 'Interrupteur', solid: false, mechanism: { type: 'switch', initial: false } },
+  lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
+  door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
+  ramp: { label: 'Rampe', solid: false, shape: 'ramp', slope: '-z', size: [0.8, 0.3, 1.4], y: 0.15 },
+  lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
+    mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
+  'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,
+    mechanism: { type: 'light', kind: 'point', style: 'ceiling', intensity: 4, range: 4 } },
+  'spot-light': { label: 'Spot à ombre', solid: false, size: [0.2, 0.2, 0.3], y: 1.1,
+    mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 6, range: 6, angle: 0.5, pitch: -0.1, shadows: true } },
+  'light-sensor': { label: 'Capteur de lumière', solid: false, size: [0.18, 0.12, 0.18], y: 0.06,
+    mechanism: { type: 'light-sensor', robotLamp: true } },
+  decal: { label: 'Marquage', solid: false, size: [0.4, 0.4, 0.01], y: 0.6,
+    mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'arrow', clue: false, reveal: 'always' } },
+  'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
+    surface: { material: 'brick' } },
+} as const;
+
+export type PieceKind = keyof typeof pieces;
+export const pieceKinds = Object.keys(pieces) as PieceKind[];
+
+/** Raised decor sits at a fixed height instead of on the floor. */
+const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1 };
+
+function freeId(room: Pick<Room, 'entities'>, prefix: string) {
+  let serial = 1;
+  while (room.entities.some(entity => entity.id === `${prefix}-${serial}`)) serial++;
+  return `${prefix}-${serial}`;
+}
+
+/**
+ * A new entity for a palette entry (`kind` or `kit:<asset>`), centred at (x, z) on the floor or
+ * at its usual height. The caller validates the room it is added to.
+ */
+export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.6, z = -0.6): Entity {
+  if (choice.startsWith('kit:')) {
+    const asset = choice.slice(4) as KitAssetId;
+    const info = kitAssets[asset];
+    if (!info) throw new Error(`Élément inconnu : ${choice}`);
+    return {
+      id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
+      color: '#7d8f99', solid: raised[asset] === undefined, model: asset,
+    } as Entity;
+  }
+  if (!Object.hasOwn(pieces, choice)) throw new Error(`Élément inconnu : ${choice}`);
+  const kind = choice as PieceKind;
+  const chosen = pieces[kind] as (typeof pieces)[PieceKind] & { size?: readonly number[]; y?: number };
+  const size = chosen.size ? [...chosen.size] : kind === 'portable-mirror' ? [0.18, 0.22, 0.035]
+    : kind === 'portable' ? [0.08, 0.08, 0.08]
+      : kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22];
+  const y = chosen.y ?? (kind === 'portable' || kind === 'portable-mirror' ? size[1]! / 2 : 0.4);
+  const { size: _size, y: _y, ...definition } = chosen;
+  void _size;
+  void _y;
+  return structuredClone({
+    ...definition, id: freeId(room, kind), position: [x, y, z],
+    size, color: kind === 'portable-mirror' ? '#75aea9' : '#d8a45f',
+  }) as unknown as Entity;
+}
+
+/** Palette entries for a select: built-in pieces, then low-poly decor (`kit:<asset>`). */
+export function pieceOptions(): [value: string, label: string][] {
+  const options: [string, string][] = pieceKinds.map(kind => [kind, pieces[kind].label]);
+  for (const [asset, info] of Object.entries(kitAssets)) {
+    if ('decor' in info && info.decor && asset !== 'block') options.push([`kit:${asset}`, `Décor · ${info.label}`]);
+  }
+  return options;
+}

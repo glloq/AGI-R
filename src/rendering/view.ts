@@ -61,6 +61,9 @@ export class View {
     vertexColors: true, depthTest: true,
   }));
   private lastBeams: World['beams'] | undefined;
+  private readonly previews = new Map<string, readonly [number, number, number]>();
+  private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
+  private focus: readonly [number, number, number] | undefined;
   private shadowsDirty = true;
   private disposed = false;
   private changes = 0;
@@ -78,8 +81,10 @@ export class View {
   readonly textureLimit: number;
 
   constructor(
-    private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack,
-    textures?: TextureSource,
+    private readonly host: HTMLElement, world: World, photo: RobotPhoto, private readonly model?: RoomModel,
+    private kitPack?: KitPack, textures?: TextureSource,
+    /** Edit mode (E1): no merged batches, every entity is its own object and can be replaced in place. */
+    readonly editable = false,
   ) {
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
@@ -120,38 +125,12 @@ export class View {
 
     const statics = [];
     for (const entity of world.room.entities) {
-      // Markings are always drawn by the runtime: an imported model can never hide a clue.
-      const marking = entity.mechanism?.type === 'decal';
-      const glb = marking ? undefined : model?.nodes.get(entity.id);
-      // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
-      const instance = glb || !packable(entity) ? undefined : kitPack?.instantiate(entity);
-      const packed = instance && this.lease.adopt(instance);
-      const source = glb ?? packed;
-      if (!source && isStatic(entity)) {
-        statics.push(entity);
-        continue;
-      }
-      let object: T.Object3D;
-      let indicator: Indicator | undefined;
-      const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
-      if (source) {
-        object = packed ?? clone(source);
-        object.traverse(node => {
-          if (!(node instanceof T.Mesh)) return;
-          node.castShadow = castsShadow(entity);
-          node.receiveShadow = true;
-        });
-        if (clue) {
-          const glow = glbIndicator(object, entity.color);
-          indicator = glow.indicator;
-          this.imported.push(glow);
-        }
-      } else {
-        ({ object, indicator } = this.kit.instantiate(entity));
-      }
-      this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
-      this.scene.add(object);
+      if (!this.addEntity(entity)) statics.push(entity);
     }
+    this.selection.visible = false;
+    this.selection.renderOrder = 2;
+    (this.selection.material as T.LineBasicMaterial).depthTest = false;
+    this.scene.add(this.selection);
     this.statics = statics;
     this.staticMeshes = this.kit.buildStatic(statics);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
@@ -249,8 +228,9 @@ export class View {
     }
     for (const item of this.dynamic) {
       const { entity, object } = item;
-      object.visible = world.visible(entity);
-      const [x, y, z] = world.position(entity);
+      // Edit mode shows the document: every entity (hidden markings too) at its authored place.
+      object.visible = this.editable || world.visible(entity);
+      const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? entity.position : world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         this.shadowsDirty ||= castsShadow(entity);
@@ -297,7 +277,7 @@ export class View {
     if (!this.visual && world.moving) this.tracks.forEach((tread, i) => {
       tread.position.z = ((i % 4 * 0.1 + ticks * 0.03) % 0.4) - 0.2;
     });
-    const target = this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
+    const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
@@ -336,6 +316,8 @@ export class View {
    * Returns the number of entities now shown with the pack.
    */
   applyKitPack(pack: KitPack) {
+    // Entities recreated later (edit mode) use the same pack.
+    this.kitPack = pack;
     let count = 0;
     for (const item of this.dynamic) {
       if (item.imported || !packable(item.entity)) continue;
@@ -442,6 +424,105 @@ export class View {
   }
 
   /**
+   * Creates the visual of one entity and adds it to the scene. Returns false for a static prop
+   * that belongs in the merged batches (never in edit mode).
+   */
+  private addEntity(entity: Entity) {
+    // Markings are always drawn by the runtime: an imported model can never hide a clue.
+    const marking = entity.mechanism?.type === 'decal';
+    const glb = marking ? undefined : this.model?.nodes.get(entity.id);
+    // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
+    const instance = glb || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
+    const packed = instance && this.lease.adopt(instance);
+    const source = glb ?? packed;
+    if (!source && isStatic(entity) && !this.editable) return false;
+    let object: T.Object3D;
+    let indicator: Indicator | undefined;
+    const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+    if (source) {
+      object = packed ?? clone(source);
+      object.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(entity);
+        node.receiveShadow = true;
+      });
+      if (clue) {
+        const glow = glbIndicator(object, entity.color);
+        indicator = glow.indicator;
+        this.imported.push(glow);
+      }
+    } else {
+      ({ object, indicator } = this.kit.instantiate(entity));
+    }
+    object.position.set(...entity.position);
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
+    this.scene.add(object);
+    return true;
+  }
+
+  /** Edit mode: replaces (or adds) the visual of an entity after a document change. */
+  upsertEntity(entity: Entity) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    this.removeEntity(entity.id);
+    this.addEntity(entity);
+    this.invalidateShadows();
+  }
+
+  /** Edit mode: removes the visual of an entity (its kit resources stay cached for reuse). */
+  removeEntity(id: string) {
+    const index = this.dynamic.findIndex(item => item.entity.id === id);
+    if (index < 0) return;
+    const [item] = this.dynamic.splice(index, 1);
+    item!.object.removeFromParent();
+    this.kit.releaseInstance(item!.object);
+    this.previews.delete(id);
+    this.invalidateShadows();
+  }
+
+  /** Edit mode: shows an entity at a temporary position while it is dragged. */
+  setPreview(id: string, position: readonly [number, number, number] | undefined) {
+    if (position) this.previews.set(id, position);
+    else this.previews.delete(id);
+    this.changes++;
+  }
+
+  /** Edit mode: outlines the selected box (world-axis collision box), or hides the outline. */
+  setSelection(box: { position: readonly number[]; size: readonly number[] } | undefined) {
+    if (!box) {
+      this.selection.visible = false;
+    } else {
+      const [x, y, z] = box.position as [number, number, number];
+      const [w, h, d] = box.size as [number, number, number];
+      this.selection.box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      this.selection.box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      this.selection.visible = true;
+    }
+    this.changes++;
+  }
+
+  /** Camera target in orbit view; undefined follows the robot. */
+  setFocus(point: readonly [number, number, number] | undefined) {
+    this.focus = point;
+    this.changes++;
+  }
+
+  /** Client coordinates of a world point seen by the last frame's camera. */
+  project(point: readonly [number, number, number]) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new T.Vector3(...point).project(this.camera);
+    return [rect.left + (ndc.x + 1) / 2 * rect.width, rect.top + (1 - ndc.y) / 2 * rect.height] as const;
+  }
+
+  /** Picking ray through a client point (orbit or robot camera of the last frame). */
+  ray(clientX: number, clientY: number) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new T.Vector2((clientX - rect.left) / rect.width * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const caster = new T.Raycaster();
+    caster.setFromCamera(ndc, this.camera);
+    return { origin: caster.ray.origin.toArray(), direction: caster.ray.direction.toArray() };
+  }
+
+  /**
    * Hiding a light changes the light count and forces every material to recompile.
    * Compile the lamp-on variant once after the first frame so pressing F does not stall.
    */
@@ -475,6 +556,7 @@ export class View {
     this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
+    this.selection.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();

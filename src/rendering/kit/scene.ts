@@ -103,6 +103,8 @@ export class KitLibrary {
   private readonly cache = new Map<string, Parts>();
   private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
   private readonly owned = new Set<{ dispose(): void }>();
+  /** Resources that belong to one instance only (markings): freed when that instance is released. */
+  private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
   private finishTexture?: Texture;
 
@@ -192,6 +194,7 @@ export class KitLibrary {
       const group = new Group();
       group.name = entity.id;
       group.add(mesh);
+      this.perObject.set(group, resources);
       return { object: group };
     }
     if (entity.surface) {
@@ -230,6 +233,15 @@ export class KitLibrary {
     if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
     return { object: group, indicator };
+  }
+
+  /** Frees what an instance owns alone (edit mode replaces visuals); shared kit parts stay cached. */
+  releaseInstance(object: Object3D) {
+    for (const resource of this.perObject.get(object) ?? []) {
+      resource.dispose();
+      this.owned.delete(resource);
+    }
+    this.perObject.delete(object);
   }
 
   /**
@@ -306,6 +318,7 @@ export class KitLibrary {
   dispose() {
     for (const resource of this.owned) resource.dispose();
     this.owned.clear();
+    this.perObject.clear();
     this.cache.clear();
     this.stateMaterials.clear();
     this.bodyMaterial.dispose();

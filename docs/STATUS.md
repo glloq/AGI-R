@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-11-30. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v2, fusion statique, pack Blender et allègement du démarrage.
+Date : 2026-11-30. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v4, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -65,6 +65,23 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 **Clavier.** Les lettres et chiffres sont lus par position physique (`event.code`) et traduits vers la disposition AZERTY documentée : rien ne change en AZERTY, WASD/Q/1–4 fonctionnent en QWERTY et sur les claviers non latins.
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
+
+## Sandbox éditable : rotation, matériaux, textures, marquages et édition 3D (2026-11-30)
+
+Décision : [ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md). État détaillé et écarts : [suivi d’avancement § 3](17-suivi-avancement.md).
+
+- **E2 Rotation** : schéma v4 (migration identité depuis v2/v3), `yaw` par quarts de tour, collisions AABB exactes (largeur et profondeur permutées), directions monde tournées avec l’entité.
+- **E3 Matériaux** : dix matériaux procéduraux déterministes (canvas de 256 px), réglables par face (matériau, teinte, taille du motif en mètres), UV en coordonnées monde, un matériau par identifiant, lots statiques par matériau.
+- **E4 Textures** : import PNG/JPEG/WebP validé par octets magiques, 8 Mio, 2 048 px, 64 textures, identifiant `tex-` + SHA-256, base locale `agi-r-assets` v2, secours visible. Pack GLB de textures, aller-retour Blender 5.3 avec image retouchée et identifiants conservés.
+- **E5 Marquages** : mécanisme `decal` (texte, symbole, texture), indices jamais fusionnés ni remplaçables, légère émission pour rester lisibles en économique, révélation `always`/`robot-lamp`/`light` calculée par le monde (rejouable, câblable).
+- **E1 Édition 3D** : bouton « Éditer »/« Jouer » dans la Sandbox, sélection par rayon sur les boîtes de collision, glisser sur grille, quarts de tour, inspecteur (surface, marquage, signaux), palette commune avec le Studio, annuler/rétablir, reprise du jeu depuis le document édité.
+- **Contenu** : scène « Matériaux et marquages » (29ᵉ scène) avec objectifs : plafonnier, flèche révélée, œil sous la lampe du robot, code au plafond saisi au terminal.
+
+Vérification : `npx tsc --noEmit`, `npm run lint`, `npm run build` et `npm test` passent (202 tests unitaires, 35 fichiers). Les nouveaux tests couvrent la rotation, les surfaces, les marquages (révélation, sens de lecture, terminal), la validation des textures, le picking et la palette, ainsi que l’aller-retour édition puis jeu sur les 29 scènes. E2e : suite complète en cours de vérification (résultat consigné au commit suivant). Nouveaux e2e : surface et quart de tour dans le Studio ; import de texture, export du pack, retouche Blender, réimport et jeu ; révélations en profil économique ; édition complète dans la vue 3D.
+
+Mesures (rendu logiciel SwiftShader, non qualifiantes) : scène « Matériaux et marquages », 34 appels de rendu en jeu ; en édition, entités non fusionnées, 19 à 22 appels selon le cadrage. Bundle : `three` 571 Ko non compressé (inchangé), la session 70 Ko ; les modules Studio, texture et pack restent chargés à la demande.
+
+Limites : surfaces à 256 px dans tous les profils ; décalage, rotation et rugosité des motifs non exposés ; pas de test de contraste sur capture ; import de textures seulement depuis le Studio ; déplacement vertical par champ uniquement ; un changement de lampe en édition reconstruit la vue. Aucune mesure GPU ni mémoire des textures sur matériel ancien : **non qualifié**.
 
 ## Pièce fermée : caméra, navigation 3D, lumières et batterie (2026-11-30)
 

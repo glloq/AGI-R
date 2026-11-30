@@ -41,9 +41,19 @@ test('l’œil n’apparaît que sous la lampe du robot, à portée et dans le c
   expect(world.active('uv-mark')).toBe(false);
 });
 
+test('le code peint au plafond ouvre le terminal', () => {
+  const world = new World(materialsRoom());
+  expect(world.active('ceiling-code')).toBe(true);
+  world.player.splice(0, 3, 1.2, 0, 1.75);
+  world.heading = Math.PI;
+  expect(world.apply({ type: 'answer', entity: 'terminal', text: '24' })).toBe('incorrect');
+  expect(world.apply({ type: 'answer', entity: 'terminal', text: '42' })).toBe('accepted');
+  expect(world.active('terminal-lamp')).toBe(true);
+});
+
 test('le marquage est un plan tourné vers sa face, posé devant sa boîte, sans ombre portée', () => {
   const room = materialsRoom();
-  for (const id of ['code-mark', 'uv-mark', 'lamp-mark']) {
+  for (const id of ['code-mark', 'ceiling-code', 'uv-mark', 'lamp-mark']) {
     const entity = room.entities.find(item => item.id === id)!;
     const marking = entity.mechanism!;
     if (marking.type !== 'decal') throw new Error('decal attendu');

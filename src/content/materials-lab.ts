@@ -42,13 +42,19 @@ export function materialsRoom(): Room {
       { id: 'pillar', label: 'Pilier', position: [1.6, 1.2, 0.9], size: [0.4, 2.4, 0.4], color: '#6a6f73', solid: true,
         surface: { material: 'brick', scale: 0.6 } },
       // Markings (E5): a clue that is always painted, one revealed by the robot lamp only, one by the ceiling lamp.
-      { id: 'code-mark', label: 'Code peint', position: [-2.495, 1.3, -0.4], size: [0.01, 0.4, 0.7], color: '#f2c14e', solid: false,
-        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'CODE 42', clue: true } },
+      { id: 'code-mark', label: 'Consigne peinte', position: [-2.495, 1.3, -0.4], size: [0.01, 0.4, 0.9], color: '#f2c14e', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'CODE AU PLAFOND', clue: true } },
+      { id: 'ceiling-code', label: 'Code au plafond', position: [1.2, 2.395, 1.7], size: [0.6, 0.01, 0.4], color: '#f2c14e', solid: false,
+        mechanism: { type: 'decal', facing: '-y', content: 'text', text: '42', clue: true } },
+      { id: 'terminal', label: 'Terminal du code', position: [1.2, 0.19, 2.3], size: [0.4, 0.38, 0.22], color: '#eeae61', solid: false,
+        mechanism: { type: 'terminal', prompt: 'Quel code est peint au plafond ?', answers: ['42'], hint: 'Levez la tête du robot (&) en vue embarquée (A).' } },
+      { id: 'terminal-lamp', label: 'Voyant du terminal', position: [1.2, 1.2, 2.44], size: [0.3, 0.2, 0.12], color: '#7ee0a1', solid: false,
+        mechanism: { type: 'lamp' } },
       { id: 'uv-mark', label: 'Œil invisible', position: [0, 0.4, -2.495], size: [0.5, 0.5, 0.01], color: '#7ef0ff', solid: false,
         mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'eye', clue: true, reveal: 'robot-lamp' } },
       { id: 'lamp-mark', label: 'Flèche au sol', position: [0, 0.005, -0.6], size: [0.4, 0.01, 0.6], color: '#ff8c42', solid: false,
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow', reveal: 'light', light: 'ceiling-lamp' } },
     ],
-    links: [{ from: 'lamp-switch', to: 'ceiling-lamp', input: 'in' }],
+    links: [{ from: 'lamp-switch', to: 'ceiling-lamp', input: 'in' }, { from: 'terminal', to: 'terminal-lamp', input: 'in' }],
   });
 }
