@@ -1,6 +1,6 @@
 # Chargement adaptatif et démarrage du R-01
 
-**Statut de la proposition.** Une première tranche est implémentée. L’[ADR de démarrage progressif](adr/0002-demarrage-progressif.md) décrit le comportement livré et ses limites. La qualification B07 reste à faire.
+**Statut de la proposition.** Le démarrage, la file du modèle du R-01, la régulation de ses admissions et les exports B07 sont implémentés. L’[ADR de démarrage progressif](adr/0002-demarrage-progressif.md) décrit le comportement livré et ses limites. La qualification B07 reste à faire.
 
 Références : [architecture](02-architecture.md), [contrat performance](03-performance.md), [outils](07-tools.md), [roadmap](08-roadmap.md), [état actuel](STATUS.md), [instructions agents](../AGENTS.md).
 

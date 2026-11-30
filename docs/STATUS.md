@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Première tranche de démarrage adaptatif du Sandbox et de l’essai Studio.
+Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Chargement adaptatif du R-01, variante légère et diagnostic B07.
 
 ## Avancement
 
@@ -20,8 +20,8 @@ Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Première tranche 
 ## Vérification
 
 - `npm ci --offline --cache /tmp/agi-r-npm` a réinstallé les dépendances du lockfile.
-- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 68 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
-- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 42 scénarios, dont les deux accès publics, le pilotage indépendant de la caméra, le démarrage avant import du runtime, le GLB retardé et la perte puis la restauration WebGL. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
+- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 73 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
+- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 44 scénarios, dont les deux accès publics, le pilotage indépendant de la caméra, le démarrage avant import du runtime, le GLB retardé, le mode léger, l’annulation d’un transfert et la perte puis la restauration WebGL. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
 - Reproduction manuelle : dans le Lab, sélectionner « Interrupteur et porte », approcher la commande orange, appuyer sur E, vérifier la trace et traverser la porte. Dans « Manivelle et miroir », un appui sur E en position initiale produit environ 0,52 rad à la source et 1,05 rad au miroir. Dans « Module et socle », ramasser le module, marcher jusqu’au socle et appuyer sur E pour ouvrir la porte. Dans « Réflexion et détecteur », un appui sur E dirige le rayon vers le détecteur et le suivant l’en éloigne.
 
 ## Performances et limites
@@ -43,4 +43,26 @@ Consulter [l’audit initial et le guide de construction](13-audit-construction.
 
 Le [document de conception](14-adaptive-loading.md) et son [ADR](adr/0002-demarrage-progressif.md) décrivent la tranche livrée. Le choix Économique, Automatique ou Rapide reste accessible pendant le démarrage et, pour la prochaine scène, dans les réglages du Sandbox. En cas de stockage refusé, il est conservé en mémoire dans le document. L’éditeur 2D reste sans contexte WebGL.
 
-Restent à réaliser pour B07 le graphe de tâches général, les budgets d’octets et de mémoire, les manifestes et variantes d’assets, la régulation continue, les essais cache froid/chaud et la qualification sur anciens PC. Le GLB détaillé reste facultatif et sa lecture locale ou son décodage ne sont pas préemptifs.
+Dans les réglages du Sandbox, le modèle Léger s’applique à la prochaine scène et utilise directement le robot procédural. Le modèle détaillé passe par la file à priorité et par le manifeste. La taille réelle du GLB est vérifiée sur le flux. Quitter le dernier demandeur annule le transfert. Le Studio affiche la taille de l’import GLB par rapport à sa limite de 25 Mio.
+
+[B07](https://glloq.github.io/AGI-R/#/benchmark) expose les durées, les réservations, les tailles HTTP, le retard de la boucle d’événements et les tâches longues quand elles sont disponibles. Le bouton de redémarrage permet de comparer les trois modes sans modifier les mécanismes.
+
+Restent l’application du budget à un ensemble d’assets de salle, la mesure de la mémoire décodée et GPU, le préchargement et les variantes de salles, ainsi que l’endurance et la qualification sur anciens PC. Le décodage GLB en cours reste indivisible.
+
+
+### Mesures B07 locales
+
+Chromium 156.0.8078.79, SwiftShader, fenêtre 1280 × 720, profil graphique normal, GLB détaillé et build statique local. Trois contextes vierges par mode et un rechargement dans chaque contexte, soit 18 démarrages. Les valeurs sont des médianes arrondies en millisecondes. Le premier rendu précède le choix du créneau du GLB.
+
+| Mode | Cache | Premier rendu depuis la navigation | Transfert GLB | Décodage GLB | Retard p95 |
+|---|---|---:|---:|---:|---:|
+| Économique | Froid | 448 | 12 | 20 | 81 |
+| Économique | Rechargement | 523 | 6 | 32 | 120 |
+| Automatique | Froid | 442 | 9 | 31 | 77 |
+| Automatique | Rechargement | 474 | 5 | 17 | 118 |
+| Rapide | Froid | 631 | 14 | 48 | 149 |
+| Rapide | Rechargement | 578 | 7 | 11 | 117 |
+
+Pic de réservation de 256 220 octets par essai. Resource Timing rapporte une taille médiane transférée de 256 520 octets à froid et 300 au rechargement. Ces mesures incluent les coûts de démarrage de Chromium et du rendu logiciel. La cible provisoire de retard p95 inférieur à 50 ms en économique n’est pas atteinte dans cet environnement. Les écarts entre modes ne caractérisent pas le matériel visé.
+
+Essai d’endurance fonctionnel sous Chromium avec SwiftShader. Cinquante allers-retours entre « Interrupteur et porte » et « Réflexion et détecteur » ont effectué 100 changements de scène, avec un seul canvas actif à chaque contrôle, une seule requête GLB et aucune erreur JavaScript. La mémoire résidente n’a pas été mesurée.

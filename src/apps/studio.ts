@@ -85,7 +85,7 @@ export function mount(host: HTMLElement) {
       imported.dispose();
       if (disposed) return;
       model = selected;
-      modelStatus.textContent = `Modèle chargé · ${count} racines identifiées.`;
+      modelStatus.textContent = `Modèle chargé · ${count} racines identifiées · ${Math.ceil(selected.size / 1024)} Kio sur 25 Mio autorisés.`;
     } catch (error) {
       report(error);
     } finally {

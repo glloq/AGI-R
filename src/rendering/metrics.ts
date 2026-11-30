@@ -24,7 +24,7 @@ export class Metrics {
   }
 }
 
-function percentile(samples: number[], quantile: number) {
+export function percentile(samples: number[], quantile: number) {
   samples.sort((a, b) => a - b);
   return samples[Math.ceil(samples.length * quantile) - 1] ?? null;
 }

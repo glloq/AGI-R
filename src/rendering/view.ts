@@ -107,12 +107,11 @@ export class View {
     canvas.dataset.robotModel = 'loading';
   }
 
-  async prepareRobot(signal: AbortSignal, economy: boolean) {
+  async prepareRobot(signal: AbortSignal, economy: () => boolean) {
     const canvas = this.renderer.domElement;
     try {
-      if (!await loadingSlot(signal, economy)) return;
-      const template = await loadRobotModel();
-      if (!await loadingSlot(signal, economy)) return;
+      const template = await loadRobotModel(signal, economy);
+      if (!await loadingSlot(signal, economy())) return;
       this.visual = new RobotVisual(template);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
