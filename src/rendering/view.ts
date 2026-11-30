@@ -1,3 +1,4 @@
+import { loadingSlot } from '../loading/browser';
 import { makeWallFinish } from './wall-finish';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
@@ -29,7 +30,6 @@ export class View {
   private wallFinish?: T.Texture;
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
-  private disposed = false;
   private readonly tracks: T.Mesh[] = [];
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
@@ -105,16 +105,22 @@ export class View {
     });
     this.observer.observe(host);
     canvas.dataset.robotModel = 'loading';
-    void loadRobotModel().then(template => {
-      if (this.disposed) return;
+  }
+
+  async prepareRobot(signal: AbortSignal, economy: boolean) {
+    const canvas = this.renderer.domElement;
+    try {
+      if (!await loadingSlot(signal, economy)) return;
+      const template = await loadRobotModel();
+      if (!await loadingSlot(signal, economy)) return;
       this.visual = new RobotVisual(template);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
       canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
       canvas.dataset.robotModel = 'r01-v4-1';
-    }).catch(() => {
-      if (!this.disposed) canvas.dataset.robotModel = 'fallback';
-    });
+    } catch {
+      if (!signal.aborted) canvas.dataset.robotModel = 'fallback';
+    }
   }
 
   private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0, texture?: T.Texture) {
@@ -230,7 +236,6 @@ export class View {
   }
 
   dispose() {
-    this.disposed = true;
     this.visual?.dispose();
     this.projection.dispose();
     this.observer.disconnect();

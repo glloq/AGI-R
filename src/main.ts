@@ -1,4 +1,5 @@
 import './style.css';
+import { loadingMode, saveLoadingMode, type BootUpdate, type LoadingMode } from './loading/browser';
 
 const routes = {
   '/play': () => import('./apps/play'),
@@ -9,6 +10,26 @@ const routes = {
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;
+const boot = document.querySelector<HTMLElement>('#boot')!;
+const bootMessage = boot.querySelector<HTMLElement>('[data-boot-message]')!;
+const loadingSelect = boot.querySelector<HTMLSelectElement>('[data-loading-mode]')!;
+const retry = boot.querySelector<HTMLButtonElement>('[data-boot-retry]')!;
+if (loadingSelect.value === 'auto') loadingSelect.value = loadingMode();
+else saveLoadingMode(loadingSelect.value as LoadingMode);
+loadingSelect.onchange = () => saveLoadingMode(loadingSelect.value as LoadingMode);
+retry.onclick = () => location.reload();
+
+function showBoot(update: BootUpdate) {
+  boot.hidden = update.state === 'ready';
+  retry.hidden = update.state !== 'error';
+  bootMessage.setAttribute('role', update.state === 'error' ? 'alert' : 'status');
+  if (update.state !== 'ready') {
+    bootMessage.textContent = update.text;
+    loadingSelect.value = loadingMode();
+  }
+}
+app.addEventListener('agi-boot', event => showBoot((event as CustomEvent<BootUpdate>).detail));
+
 let cleanup: (() => void) | undefined;
 let revision = 0;
 async function navigate() {
@@ -28,15 +49,15 @@ async function navigate() {
     if ((href === './?page=sandbox' && path === '/lab') || (href === './?page=studio' && path === '/studio')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
+  showBoot({ state: 'loading', text: path === '/studio' ? 'Ouverture de l’éditeur…' : 'Chargement du moteur…' });
   try {
     const { mount } = await routes[path]();
-    if (current === revision) cleanup = mount(app);
+    if (current !== revision) return;
+    cleanup = mount(app);
+    if (path === '/studio') showBoot({ state: 'ready' });
   } catch (error) {
     if (current !== revision) return;
-    const message = document.createElement('p');
-    message.setAttribute('role', 'alert');
-    message.textContent = error instanceof Error ? error.message : String(error);
-    app.replaceChildren(message);
+    showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });
   }
 }
 

@@ -1,0 +1,63 @@
+import type { LoadingMode } from '../core/loading';
+export type { LoadingMode } from '../core/loading';
+
+const preference = 'agi-r-loading-v1';
+let localMode: LoadingMode | undefined;
+
+export function loadingMode(): LoadingMode {
+  if (localMode) return localMode;
+  try {
+    const value = localStorage.getItem(preference);
+    return value === 'eco' || value === 'fast' ? value : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function saveLoadingMode(mode: LoadingMode) {
+  localMode = mode;
+  try { localStorage.setItem(preference, mode); } catch { /* private or restricted browsing */ }
+}
+
+// Returns false on cancellation. Hidden documents wait for visibility before admitting optional work.
+export function loadingSlot(signal: AbortSignal, economy: boolean): Promise<boolean> {
+  if (signal.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    let cancel: (() => void) | undefined;
+    function finish(allowed: boolean) {
+      cancel?.();
+      document.removeEventListener('visibilitychange', schedule);
+      signal.removeEventListener('abort', abort);
+      resolve(allowed);
+    }
+    function abort() { finish(false); }
+    function schedule() {
+      cancel?.();
+      cancel = undefined;
+      if (document.hidden) return;
+      const ready = () => {
+        if (document.hidden) return;
+        finish(true);
+      };
+      if (economy && typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(ready, { timeout: 350 });
+        cancel = () => window.cancelIdleCallback(id);
+      } else {
+        const id = window.setTimeout(ready, 0);
+        cancel = () => window.clearTimeout(id);
+      }
+    }
+    document.addEventListener('visibilitychange', schedule);
+    signal.addEventListener('abort', abort, { once: true });
+    schedule();
+  });
+}
+
+export type BootUpdate =
+  | { state: 'loading'; text: string }
+  | { state: 'ready' }
+  | { state: 'error'; text: string };
+
+export function reportBoot(host: HTMLElement, detail: BootUpdate) {
+  host.dispatchEvent(new CustomEvent<BootUpdate>('agi-boot', { detail, bubbles: true }));
+}

@@ -10,6 +10,18 @@
     <a href="./?page=sandbox">Prototype Sandbox</a>
     <a href="./?page=studio">Studio de création</a>
   </nav></header>
+  <section id="boot" aria-label="Démarrage du R-01">
+    <div>
+      <strong>AGI-R · R‑01</strong>
+      <p data-boot-message role="status">Chargement du moteur…</p>
+    </div>
+    <label>Chargement <select data-loading-mode>
+      <option value="auto">Automatique</option>
+      <option value="eco">Économique</option>
+      <option value="fast">Rapide</option>
+    </select></label>
+    <button type="button" data-boot-retry hidden>Réessayer</button>
+  </section>
   <main id="app"></main>
   <script type="module" src="/src/main.ts"></script>
 </body>

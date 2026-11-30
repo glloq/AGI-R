@@ -1,3 +1,4 @@
+import { reportBoot } from '../loading/browser';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, writeCheckpoint } from './checkpoint-store';
 import annex from '../content/connection.json';
@@ -65,8 +66,7 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       title.textContent = journey.active.room.title;
     } catch (error) {
-      notice.textContent = error instanceof Error ? error.message : String(error);
-      notice.setAttribute('role', 'alert');
+      reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
     }
   }
 

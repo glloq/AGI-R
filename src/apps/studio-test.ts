@@ -1,3 +1,4 @@
+import { reportBoot } from '../loading/browser';
 import { roomSchema } from '../content/room';
 import { importRoomModel, type RoomModel } from '../rendering/glb';
 import { layout } from './layout';
@@ -11,7 +12,6 @@ export function mount(host: HTMLElement) {
       <h2>Trace des signaux</h2><pre data-trace aria-label="Trace de propagation"></pre>
     </section>`);
   const title = host.querySelector('h1')!;
-  const status = host.querySelector<HTMLElement>('[data-status]')!;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const trace = host.querySelector<HTMLElement>('[data-trace]')!;
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
@@ -40,7 +40,7 @@ export function mount(host: HTMLElement) {
       model = undefined;
       if (disposed) return;
       hud.textContent = '';
-      status.textContent = error instanceof Error ? error.message : String(error);
+      reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
     }
   })();
 
