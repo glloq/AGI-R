@@ -66,6 +66,13 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Arborescence de scène et liaisons (2026-11-30)
+
+- Onglet « Arborescence » (panneau de gauche) : arbre d’assemblage replié par défaut, branche de l’objet actif ouverte, sélection et Maj+clic.
+- Liaisons parent/enfant (`parent`) : K lie la sélection à l’objet actif (dernier choisi), Maj+K délie ; boutons dans l’inspecteur ; liaison au dépôt depuis le catalogue, prefabs liés par contact, arbre déduit des contacts à l’entrée en édition si la salle n’en a pas.
+- Déplacements et quarts de tour d’un parent emportent ses enfants (propagation à chaque validation, aperçu pendant le glisser) ; duplication, masquage et isolement par branche ; suppression d’un parent = enfants libérés.
+- Tests : `tests/hierarchy.test.ts` (contacts, boucles, propagation, suppression), e2e « arborescence ». 297 tests unitaires ; e2e complet 81/81 avec Blender.
+
 ## Vitrine du projet (2026-11-30)
 
 - La page d’accueil (`https://glloq.github.io/AGI-R/`) ouvre « Vitrine AGI-R » (`content/showcase-room.ts`) : salle de 12 × 10 × 2,8 m, dix stations (plaque de poids, clé et serrure, coffre à code, indice photographique, levier et transmission, rampe et plateforme, capteur de lumière et œil caché, passage bas, rayon et miroir, console AGI-R et disquettes), décor modéré fusionné.

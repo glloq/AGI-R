@@ -7,6 +7,7 @@ import { aimEntity, placeOn, surfaceHit, type SurfaceHit } from '../runtime/plac
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
+import { inferParents } from '../content/hierarchy';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 
@@ -67,7 +68,9 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     }
     try {
       const entity = createPiece(room, choice, hit.point[0], hit.point[2]);
-      return { kind: 'entity', ...placeOn(room, entity, hit, pieceMount(choice), editor.grid) };
+      const placed = placeOn(room, entity, hit, pieceMount(choice), editor.grid);
+      // Linked to what it was dropped on (table, wall, ceiling): it follows it in the editor.
+      return { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id } };
     } catch (error) {
       return { kind: 'entity', entity: createPiece(room, 'block'), valid: false, reason: describeError(error) };
     }
@@ -97,7 +100,9 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, proposal.entity] }, proposal.entity.id);
     if (proposal.kind === 'prefab') {
       try {
-        return editor.commit(insertPrefab(room, proposal.key, proposal.at));
+        const inserted = insertPrefab(room, proposal.key, proposal.at);
+        const added = inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id)).map(entity => entity.id);
+        return editor.commit(inferParents(inserted, added));
       } catch (error) {
         editor.report(describeError(error));
         return false;

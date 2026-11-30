@@ -1,4 +1,5 @@
 import { roomTemplates } from '../content/room-templates';
+import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 
 /**
@@ -65,7 +66,14 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="studio-body" data-studio-body>
-        <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">${catalogMarkup}</aside>
+        <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
+          <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
+            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
+            <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
+          </div>
+          <div data-left-catalog>${catalogMarkup}</div>
+          ${sceneTreeMarkup}
+        </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
           <div class="stage">
@@ -133,6 +141,15 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       const visible = toggle.getAttribute('aria-pressed') !== 'true';
       apply(visible);
       remember(`${name}-hidden`, String(!visible));
+    };
+  }
+  // Left panel: catalogue or scene tree.
+  for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')) {
+    tab.onclick = () => {
+      const tree = tab.dataset.leftTab === 'tree';
+      for (const other of host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')) other.setAttribute('aria-selected', String(other === tab));
+      host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = tree;
+      host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = !tree;
     };
   }
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {

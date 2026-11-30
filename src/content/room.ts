@@ -313,6 +313,12 @@ export const roomDocumentSchema = z.strictObject({
      * props without a mechanism: their world box (`size`) and colliders follow, like with `yaw`.
      */
     tilt: z.optional(z.tuple([z.int().check(z.gte(0), z.lte(3)), z.int().check(z.gte(0), z.lte(3))])),
+    /**
+     * Editor link (like a CAD assembly tree): the entity is attached to `parent` (a paper on a
+     * table, a table on the floor, a lamp on the ceiling). Moving or turning the parent in the
+     * Studio carries its children. Positions stay in world space: the runtime ignores the link.
+     */
+    parent: z.optional(id),
     /** Materials of the box faces, sized in metres (`scale` = metres per texture repeat). */
     surface: z.optional(z.strictObject({
       material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
@@ -389,6 +395,20 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
+    }
+    const parent = room.entities[index]!.parent;
+    if (parent !== undefined) {
+      // The parent exists, and following parents never comes back to this entity.
+      let current: string | undefined = parent;
+      const seen = new Set([room.entities[index]!.id]);
+      while (current !== undefined && !seen.has(current)) {
+        seen.add(current);
+        current = entities.get(current)?.parent;
+        if (seen.size > 16) break;
+      }
+      if (!entities.has(parent) || current !== undefined) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
+      }
     }
     if (room.entities[index]!.tilt && (mechanism || shape === 'ramp')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'tilt'], message: 'Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.' });

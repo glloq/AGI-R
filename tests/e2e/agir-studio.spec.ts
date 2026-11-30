@@ -427,3 +427,42 @@ test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode
   room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[1]).toBeGreaterThan(before + 0.2);
 });
+
+test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier choisi, le parent emporte ses enfants', async ({ page }) => {
+  await page.goto('./?page=studio&scene=demo');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  // Collapsed by default: the floor holds the furniture but its branch is closed.
+  const floor = tree.locator('[data-tree-item="floor"]');
+  await expect(floor).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.locator('[data-tree-item="desk"]')).toHaveCount(0);
+  // Choosing the note on the desk opens its branch.
+  await page.locator('[data-sandbox-editor]').getByLabel(/^Entité/).selectOption('desk-note');
+  await expect(tree.locator('[data-tree-item="desk"] [data-tree-item="desk-note"]')).toHaveAttribute('aria-selected', 'true');
+  // Link the crate to the desk: choose the crate, Shift+click the desk (active), K.
+  await page.getByRole('button', { name: 'Tout déplier' }).click();
+  await tree.locator('[data-tree-item="crate"] > .scene-tree-row').click();
+  await tree.locator('[data-tree-item="desk"] > .scene-tree-row').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('k');
+  await expect(tree.locator('[data-tree-item="desk"] [data-tree-item="crate"]')).toHaveCount(1);
+  let room = await downloadRoom(page);
+  const desk = room.entities.find((entity: { id: string }) => entity.id === 'desk');
+  const crate = room.entities.find((entity: { id: string }) => entity.id === 'crate');
+  const note = room.entities.find((entity: { id: string }) => entity.id === 'desk-note');
+  expect(crate.parent).toBe('desk');
+  // Moving the desk carries the note and the crate.
+  await page.locator('[data-sandbox-editor]').getByLabel(/^Entité/).selectOption('desk');
+  await page.locator('[data-sandbox-editor]').getByLabel('X (m)').fill(String(desk.position[0] + 0.5));
+  await page.locator('[data-sandbox-editor]').getByRole('button', { name: 'Appliquer à l’entité' }).click();
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'desk-note').position[0]).toBeCloseTo(note.position[0] + 0.5, 3);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[0]).toBeCloseTo(crate.position[0] + 0.5, 3);
+  // Shift+K detaches.
+  await page.locator('[data-sandbox-editor]').getByLabel(/^Entité/).selectOption('crate');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('Shift+K');
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').parent).toBeUndefined();
+});

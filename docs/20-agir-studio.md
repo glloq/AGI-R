@@ -66,6 +66,15 @@ Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotatio
 
 Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite « Position, forme et apparence » (nom, position, dimensions, couleur, matériaux par face, marquage), l’alignement, les signaux, puis l’ajout rapide et l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
 
+## Arborescence et liaisons (assemblage)
+
+L’onglet « Arborescence » du panneau de gauche présente la salle comme l’arbre d’un logiciel de CAO : chaque objet sous ce qui le porte (Sol → Bureau → Note, Mur nord → Affiche, Plafond → Plafonnier), branches **repliées par défaut** ; la branche de l’objet actif s’ouvre d’elle-même. Clic : choisir ; Maj+clic : ajouter à la sélection (le dernier choisi devient l’objet actif).
+
+- **Lier** : choisir l’objet à attacher, Maj+clic sur son support, puis **K** (ou « Lier (K) » dans l’inspecteur) : la sélection est attachée à l’objet actif. **Maj+K** (ou « Délier ») la détache.
+- **Liaisons automatiques** : un élément déposé depuis le catalogue est lié à la surface où il est posé (table, mur, plafond) ; un prefab est lié par contact ; une salle sans liaison reçoit à l’entrée en édition l’arbre déduit des contacts (« Lier par contact » le refait pour les objets libres). Murs et dalles restent à la racine.
+- **Effet** : déplacer ou tourner un parent (glisser, flèches, axes, alignement, inspecteur, quart de tour) emporte ses enfants autour de son centre ; dupliquer, masquer ou isoler un parent agit aussi sur ses enfants ; supprimer un parent libère ses enfants. Une rotation sur X/Z est refusée si un enfant est un mécanisme.
+- Données : champ `parent` (identifiant), validé (parent existant, pas de boucle). Le jeu l’ignore : les positions restent dans le monde.
+
 ## Outils de la vue et transformations sur trois axes
 
 Une barre en haut à gauche de la vue choisit ce que fait le clic :

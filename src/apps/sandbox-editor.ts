@@ -1,5 +1,6 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { rotateEntity, tiltEntity } from '../content/room-edit';
+import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, snap, type Axis } from '../runtime/editor-pick';
@@ -59,6 +60,8 @@ export const sandboxEditorMarkup = `
           <button type="button" data-edit-rotate title="Quart de tour autour de la verticale (Y)">Tourner ¼</button>
           <button type="button" data-edit-tilt="x" title="Coucher : quart de tour autour de X (décor et blocs)">Coucher ¼ X</button>
           <button type="button" data-edit-tilt="z" title="Coucher : quart de tour autour de Z (décor et blocs)">Coucher ¼ Z</button>
+          <button type="button" data-edit-link-parent title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">Lier (K)</button>
+          <button type="button" data-edit-unlink-parent title="Détache la sélection de son parent (Maj+K)">Délier</button>
           <button type="button" data-edit-duplicate>Dupliquer</button>
           <button type="button" data-edit-delete>Supprimer</button>
           <button type="button" data-edit-center>Centrer la vue</button>
@@ -219,6 +222,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const item = id ? entity(id) : undefined;
     return item ? [item] : [];
   });
+  /** The selection and everything linked below it (previews, duplicates, hiding). */
+  const assembly = () => {
+    const members = group();
+    const below = descendants(draft?.entities ?? [], members.map(item => item.id)).filter(id => !members.some(item => item.id === id));
+    return [...members, ...below.flatMap(id => entity(id) ?? [])];
+  };
   function groupBox(items: readonly Entity[]) {
     if (!items.length) return undefined;
     const min = [0, 1, 2].map(axis => Math.min(...items.map(item => item.position[axis]! - item.size[axis]! / 2)));
@@ -325,6 +334,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Validates a candidate document; on success it becomes the draft (undoable). */
   function commit(candidate: unknown, keepSelection = selected) {
     if (!draft) return false;
+    // Linked objects follow their parent (moves and quarter turns); deleted parents free them.
+    try {
+      if (candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) candidate = carryChildren(draft, candidate as Room);
+    } catch (error) {
+      message.textContent = describeError(error);
+      return false;
+    }
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -357,7 +373,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   async function enter(start?: Room) {
-    const room = structuredClone(start ?? host.session().world.room);
+    let room = structuredClone(start ?? host.session().world.room);
+    // A room without any link gets its assembly tree from the contacts (table on the floor,
+    // paper on the table, poster on its wall…); authors refine it with K / Maj+K.
+    if (!room.entities.some(item => item.parent)) {
+      try {
+        room = roomSchema.parse(inferParents(room));
+      } catch {
+        // Keep the room as it is: links are an editing aid.
+      }
+    }
     host.rebuild(room, true);
     draft = room;
     past.length = future.length = 0;
@@ -420,7 +445,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (!start) return;
       axisDrag = {
         pointer: event.pointerId, axis: handle.axis, t0: start.t, center: handle.center, delta: 0,
-        members: new Map(group().map(item => [item.id, [...item.position] as Vec3])),
+        members: new Map(assembly().map(item => [item.id, [...item.position] as Vec3])),
       };
       event.target.setPointerCapture(event.pointerId);
       return;
@@ -435,16 +460,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     event.preventDefault();
     event.target.focus();
     if (event.shiftKey) {
-      // Shift+click adds to or removes from the selection.
-      if (!selected) select(hit.id);
-      else if (hit.id === selected) select([...extra][0], true);
-      else if (extra.has(hit.id)) {
-        extra.delete(hit.id);
-        showSelection();
-      } else {
-        extra.add(hit.id);
-        showSelection();
-      }
+      // Shift+click adds to or removes from the selection; the last added becomes the active one.
+      toggleInSelection(hit.id);
       return;
     }
     // The face under the pointer becomes the face shown in « Apparence ».
@@ -467,7 +484,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!point) return;
     drag = {
       pointer: event.pointerId, id: hit.id, offset: [hit.position[0] - point[0], hit.position[2] - point[2]], height: hit.position[1],
-      members: new Map(group().map(item => [item.id, [...item.position] as Vec3])),
+      members: new Map(assembly().map(item => [item.id, [...item.position] as Vec3])),
     };
     event.target.setPointerCapture(event.pointerId);
   }, { capture: true, signal });
@@ -594,6 +611,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } else if (current && (key === 'pageup' || key === 'pagedown')) {
       const step = Number(gridStep.value) || 0.01;
       changeGroup(item => ({ ...item, position: [item.position[0], snap(item.position[1] + (key === 'pageup' ? step : -step), 0.001), item.position[2]] }));
+    } else if (current && key === 'k' && !event.ctrlKey) {
+      if (event.shiftKey) unlinkSelection();
+      else linkSelection();
     } else if (current && key === 'h' && !event.ctrlKey) hideGroup();
     else if (current && key === 'l' && !event.ctrlKey) lockGroup();
     else if (current && key === 'i' && !event.ctrlKey) isolateGroup();
@@ -603,6 +623,50 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       event.stopPropagation();
     }
   }, { capture: true, signal });
+
+  /** Multiple selection: adds `id` as the new active object, or removes it when already chosen. */
+  function toggleInSelection(id: string) {
+    if (!selected) select(id);
+    else if (id === selected) {
+      const next = [...extra].pop();
+      if (next) extra.delete(next);
+      selected = next;
+      showSelection();
+    } else if (extra.has(id)) {
+      extra.delete(id);
+      showSelection();
+    } else {
+      extra.add(selected);
+      selected = id;
+      showSelection();
+    }
+  }
+
+  /**
+   * Links the selected objects to the active one (the last chosen), like a CAD assembly: select
+   * the paper, Shift+click the table, press K. The table then carries the paper.
+   */
+  function linkSelection() {
+    const parent = entity();
+    const children = [...extra].filter(id => id !== selected);
+    if (!draft || !parent || !children.length) {
+      message.textContent = 'Lier : choisissez l’objet à attacher, puis Maj+clic sur son support (l’objet actif), puis K.';
+      return;
+    }
+    try {
+      if (commitGroup(attach(draft, children, parent.id))) message.textContent = `${children.length} objet(s) lié(s) à « ${parent.label} ».`;
+    } catch (error) {
+      message.textContent = describeError(error);
+    }
+  }
+  function unlinkSelection() {
+    const members = group().filter(item => item.parent);
+    if (!draft || !members.length) {
+      message.textContent = 'Aucun objet lié dans la sélection.';
+      return;
+    }
+    if (commitGroup(detach(draft, members.map(item => item.id)))) message.textContent = `${members.length} liaison(s) retirée(s).`;
+  }
 
   /** Applies a change to every selected entity in one undo step. */
   function changeGroup(change: (item: Entity) => Entity) {
@@ -635,7 +699,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   function hideGroup() {
-    for (const item of group()) hidden.add(item.id);
+    for (const item of assembly()) hidden.add(item.id);
     message.textContent = `${hidden.size} élément(s) masqué(s) dans l’éditeur. « Tout afficher » les rend visibles.`;
     select(undefined);
     applyVisibility();
@@ -648,7 +712,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showSelection();
   }
   function isolateGroup() {
-    const keep = new Set(group().map(item => item.id));
+    const keep = new Set(assembly().map(item => item.id));
     for (const item of draft?.entities ?? []) if (!keep.has(item.id)) hidden.add(item.id);
     message.textContent = 'Seule la sélection est affichée. « Tout afficher » rétablit la salle.';
     applyVisibility();
@@ -686,20 +750,30 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (commitGroup({ ...draft, entities: draft.entities.map(item => moved.get(item.id) ?? item) })) message.textContent = `${result.moved.length} objet(s) déplacé(s).`;
   };
   q<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
+  q<HTMLButtonElement>('[data-edit-link-parent]').onclick = linkSelection;
+  q<HTMLButtonElement>('[data-edit-unlink-parent]').onclick = unlinkSelection;
   q<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
-    const members = group().filter(item => item.mechanism?.type !== 'socket');
+    // The selection and what is linked to it are copied together; links inside the copy follow.
+    const members = assembly().filter(item => item.mechanism?.type !== 'socket');
     if (!draft || !members.length) return;
     const taken = new Set(draft.entities.map(item => item.id));
-    const copies = members.map(source => {
+    const ids = new Map<string, string>();
+    for (const source of members) {
       let serial = 1;
       while (taken.has(`${source.id.slice(0, 50)}-copy-${serial}`)) serial++;
       const id = `${source.id.slice(0, 50)}-copy-${serial}`;
       taken.add(id);
+      ids.set(source.id, id);
+    }
+    const copies = members.map(source => {
       const [x, y, z] = source.position;
-      return { ...structuredClone(source), id, position: [x + 0.25, y, z + 0.25] as Vec3 };
+      const copy: Entity = { ...structuredClone(source), id: ids.get(source.id)!, position: [x + 0.25, y, z + 0.25] as Vec3 };
+      if (source.parent && ids.has(source.parent)) copy.parent = ids.get(source.parent);
+      return copy;
     });
-    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, copies[0]!.id)) {
-      for (const copy of copies.slice(1)) extra.add(copy.id);
+    const heads = copies.filter(copy => group().some(item => ids.get(item.id) === copy.id));
+    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, heads[0]!.id)) {
+      for (const copy of heads.slice(1)) extra.add(copy.id);
       showSelection();
     }
   };
@@ -762,6 +836,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
     select(id: string | undefined) { select(id); },
+    /** Adds or removes an entity from the multiple selection (Shift+click in a list). */
+    toggle(id: string) { toggleInSelection(id); },
+    /** Ids of the multiple selection, the active one first. */
+    get selectedIds() { return group().map(item => item.id); },
+    link: linkSelection,
+    unlink: unlinkSelection,
     report(text: string) { message.textContent = text; },
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },

@@ -7,6 +7,8 @@ import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
+import { mountSceneTree } from './scene-tree';
+import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { roomSchema } from '../content/room';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
@@ -255,6 +257,15 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
+  // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
+  const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
+    const room = editor.document;
+    if (!room) return;
+    const linked = inferParents(room);
+    const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
+    if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
+    else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
+  });
   // Right panel: settings of the selection adapted to its type, or of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor);
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
@@ -379,6 +390,7 @@ export function mount(host: HTMLElement) {
     tools.dispose();
     textures.dispose();
     settings.dispose();
+    sceneTreePanel.dispose();
     catalog.dispose();
     editor.dispose();
     checks.dispose();
