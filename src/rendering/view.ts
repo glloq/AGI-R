@@ -16,6 +16,9 @@ import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 import type { Entity } from '../content/room';
+import { localSize } from '../content/room-edit';
+import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
+import { ConsoleScreen } from './console/screen';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -62,6 +65,8 @@ export class View {
   }));
   private lastBeams: World['beams'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
+  /** CRT screens of AGI-R consoles, children of their console visual. */
+  private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   private focus: readonly [number, number, number] | undefined;
   private shadowsDirty = true;
@@ -251,6 +256,11 @@ export class View {
         }
       }
     }
+    for (const { entity, screen } of this.screens.values()) {
+      const view = this.screenView(world, entity);
+      if (view && screen.update(view)) this.changes++;
+    }
+    if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
     if (this.lastBeams !== world.beams) {
       this.lastBeams = world.beams;
       this.beam.geometry.dispose();
@@ -336,6 +346,8 @@ export class View {
         node.receiveShadow = true;
       });
       item.object.removeFromParent();
+      const screen = this.screens.get(item.entity.id)?.screen;
+      if (screen) replacement.add(screen.mesh);
       item.object = replacement;
       if (item.indicator) {
         const glow = glbIndicator(replacement, item.entity.color);
@@ -459,6 +471,11 @@ export class View {
       ({ object, indicator } = this.kit.instantiate(entity));
     }
     object.position.set(...entity.position);
+    if (entity.mechanism?.type === 'ai-console') {
+      const screen = new ConsoleScreen(localSize(entity));
+      object.add(screen.mesh);
+      this.screens.set(entity.id, { entity, screen });
+    }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
     this.scene.add(object);
     return true;
@@ -479,6 +496,8 @@ export class View {
     const [item] = this.dynamic.splice(index, 1);
     item!.object.removeFromParent();
     this.kit.releaseInstance(item!.object);
+    this.screens.get(id)?.screen.dispose();
+    this.screens.delete(id);
     this.previews.delete(id);
     this.invalidateShadows();
   }
@@ -508,6 +527,22 @@ export class View {
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
     this.changes++;
+  }
+
+  private screenView(world: World, entity: Entity) {
+    const state = world.consoles.get(entity.id);
+    if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
+    return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+  }
+
+  /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
+  consoleKey(world: World) {
+    let key = '';
+    for (const { entity } of this.screens.values()) {
+      const view = this.screenView(world, entity);
+      if (view) key += screenKey(view) + ';';
+    }
+    return key;
   }
 
   /** Client coordinates of a world point seen by the last frame's camera. */
@@ -569,6 +604,7 @@ export class View {
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     this.selection.dispose();
+    for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();

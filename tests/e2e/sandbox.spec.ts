@@ -655,3 +655,37 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
   await page.clock.runFor(600);
   await expect(page.locator('[data-trace]')).toContainText('wall-switch · actif');
 });
+
+test('console AGI-R : allumer, insérer la disquette d’accès, voir la réaction et ouvrir la niche', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=console');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(canvas).toHaveAttribute('data-console-screens', /^off/);
+  await goTo(page, -1.2, 0.75);
+  await face(page, 0, true);
+  await expect(status).toContainText('E · Disquette « Accès porte »');
+  await page.keyboard.press('e');
+  await page.clock.runFor(300);
+  await goTo(page, -0.6, -1.25);
+  await face(page, 0, true);
+  await expect(status).toContainText('E · Console AGI-R');
+  await page.keyboard.press('e');
+  await page.clock.runFor(500);
+  await expect(canvas).toHaveAttribute('data-console-screens', /^boot/);
+  await page.clock.runFor(2000);
+  await expect(canvas).toHaveAttribute('data-console-screens', /^face\|friendly/);
+  await page.keyboard.press('e');
+  await page.clock.runFor(1500);
+  await expect(trace).toContainText('console · actif');
+  await expect(canvas).toHaveAttribute('data-console-screens', /^disk\|happy\|Accès porte/);
+});

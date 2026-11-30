@@ -23,6 +23,10 @@ const pieces = {
     mechanism: { type: 'light-sensor', robotLamp: true } },
   decal: { label: 'Marquage', solid: false, size: [0.4, 0.4, 0.01], y: 0.6,
     mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'arrow', clue: false, reveal: 'always' } },
+  'ai-console': { label: 'Console AGI-R', solid: true, size: [0.5, 0.5, 0.32], y: 0.25,
+    mechanism: { type: 'ai-console', power: false, faces: ['neutral', 'friendly', 'blink', 'loading', 'complete', 'error', 'confused'], idle: 'neutral', accepts: [] } },
+  floppy: { label: 'Disquette', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
+    mechanism: { type: 'item', disk: { kind: 'memory', label: 'MÉMOIRE' } } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -67,7 +71,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   void _y;
   return structuredClone({
     ...definition, id: freeId(room, kind), position: [x, y, z],
-    size, color: kind === 'portable-mirror' ? '#75aea9' : '#d8a45f',
+    size, color: kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
   }) as unknown as Entity;
 }
 

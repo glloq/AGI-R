@@ -216,7 +216,7 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        world.revision, view.revision, view.consoleKey(world), orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
         headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;

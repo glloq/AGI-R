@@ -326,8 +326,8 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
  * (seen from the front, +Z). The screen picture itself is drawn at runtime (console-layout).
  */
 const aiConsole: Builder = ({ body, light }, { size: [w, h, d] }) => {
-  const olive = rgb('#9aa63a');
-  const oliveDark = rgb('#5d6a24');
+  const olive = rgb('#7f8c2c');
+  const oliveDark = rgb('#4f5a1c');
   const cream = rgb('#e9dcb0');
   const y0 = -h / 2;
   const front = d / 2;
