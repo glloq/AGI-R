@@ -341,23 +341,27 @@ export function mount(host: HTMLElement) {
   };
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();
   reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
-  // Back from the 2D plan: the room edited there comes back into the 3D editor (same world).
+  // Back from the 2D plan: the room edited there comes straight back into the 3D editor (same
+  // world); the default scene is not loaded first.
   const fromPlan = new URLSearchParams(location.search).has('draft');
-  void reset().then(async ready => {
-    if (!ready || !fromPlan || !mounted) return;
+  async function openDraft() {
     const { readStudioDraft } = await import('./studio-draft');
     const draft = await readStudioDraft().catch(() => undefined);
-    if (!draft || !mounted) return;
+    if (!draft || !mounted) return false;
     try {
       const room = roomSchema.parse(JSON.parse(draft.json));
       title.textContent = room.title;
       await editor.edit(room);
       syncMode();
       editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+      return true;
     } catch (error) {
       editStatus.textContent = describeError(error);
+      return false;
     }
-  });
+  }
+  if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
+  else void reset();
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');

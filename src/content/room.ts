@@ -147,7 +147,8 @@ const mechanisms = z.discriminatedUnion('type', [
     texture: z.optional(z.string().check(z.regex(TEXTURE_ID))),
     /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
     artwork: z.optional(z.enum(artworkIds)),
-    document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12) })),
+    /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
+    document: z.optional(z.strictObject({ title: text(1, 40), lines: list(z.string().check(z.maxLength(60)), 0, 12), style: z.optional(z.enum(['note', 'panel'])) })),
     frame: z._default(z.enum(frameStyles), 'none'),
     clue: z._default(z.boolean(), false),
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),

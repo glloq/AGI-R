@@ -93,7 +93,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
       },
     });
   });
-  await page.goto('./#/lab');
+  await page.goto('./?page=studio&scene=switch');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.keyboard.press('KeyQ');

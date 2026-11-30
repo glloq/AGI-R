@@ -11,6 +11,9 @@ export interface LabScene {
 }
 
 export const labCatalog: readonly LabScene[] = [
+  // First entry: the public link opens the project showcase.
+  { key: 'showcase', label: 'Vitrine AGI-R', roomId: 'showcase', guide: 'Bienvenue ! Le grand panneau en face donne les commandes. Chaque station présente une mécanique, expliquée sur son panneau : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et console AGI-R.',
+    load: () => import('./showcase-room').then(module => module.showcaseRoom()) },
   { key: 'switch', label: 'Interrupteur et porte', roomId: 'reference', guide: 'Actionnez l’interrupteur, puis traversez la porte. Le voyant suit le même signal.',
     load: () => import('./reference.json').then(module => module.default) },
   { key: 'socket', label: 'Module et socle', roomId: 'socket-lab', guide: 'Ramassez le module, déposez-le dans le socle et vérifiez que la porte s’ouvre. Retirez-le pour refermer la porte.',

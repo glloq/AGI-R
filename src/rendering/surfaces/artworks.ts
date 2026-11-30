@@ -272,8 +272,97 @@ export function paintArtwork(artwork: Artwork, extent: [number, number], frame: 
   return canvas;
 }
 
+/** A line of a control panel split into text and keys: `[Z] avancer` → key Z, text « avancer ». */
+export function panelTokens(line: string): { key: boolean; text: string }[] {
+  const tokens: { key: boolean; text: string }[] = [];
+  const pattern = /\[([^\]]{1,12})\]/g;
+  let last = 0;
+  for (let match = pattern.exec(line); match; match = pattern.exec(line)) {
+    if (match.index > last) tokens.push({ key: false, text: line.slice(last, match.index) });
+    tokens.push({ key: true, text: match[1]! });
+    last = match.index + match[0].length;
+  }
+  if (last < line.length) tokens.push({ key: false, text: line.slice(last) });
+  return tokens;
+}
+
+/**
+ * A control board: dark sign, yellow title, and lines where [X] is drawn as a key cap. Painted
+ * once per room at load (no per-frame cost); 512 px on its long side to stay legible.
+ */
+function paintPanel(document_: { title: string; lines: readonly string[] }, extent: [number, number], resolution: number) {
+  const aspect = extent[0] / extent[1];
+  const width = Math.max(64, Math.round(aspect >= 1 ? resolution : resolution * aspect));
+  const height = Math.max(64, Math.round(aspect >= 1 ? resolution / aspect : resolution));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext('2d');
+  if (!g) return canvas;
+  g.fillStyle = '#15222c';
+  g.fillRect(0, 0, width, height);
+  g.strokeStyle = '#f2c14e';
+  g.lineWidth = Math.max(3, width * 0.008);
+  g.strokeRect(g.lineWidth / 2, g.lineWidth / 2, width - g.lineWidth, height - g.lineWidth);
+  const margin = width * 0.05;
+  const rows = Math.max(1, document_.lines.length);
+  const titleSize = Math.min(height * 0.12, width * 0.07);
+  g.textBaseline = 'middle';
+  g.fillStyle = '#f2c14e';
+  g.font = `bold ${titleSize}px sans-serif`;
+  g.fillText(document_.title, margin, margin + titleSize / 2, width - 2 * margin);
+  const top = margin + titleSize * 1.5;
+  const row = Math.min((height - top - margin) / rows, titleSize * 1.15);
+  const size = row * 0.58;
+  g.font = `${size}px sans-serif`;
+  // Older browsers lack roundRect: plain rectangles then.
+  const rounded = (x: number, y: number, w: number, h: number, r: number) => {
+    if (typeof g.roundRect === 'function') g.roundRect(x, y, w, h, r);
+    else g.rect(x, y, w, h);
+  };
+  document_.lines.forEach((line, index) => {
+    let x = margin;
+    const y = top + row * (index + 0.5);
+    for (const token of panelTokens(line)) {
+      if (!token.key) {
+        g.fillStyle = '#e8eef0';
+        g.font = `${size}px sans-serif`;
+        g.fillText(token.text, x, y);
+        x += g.measureText(token.text).width;
+        continue;
+      }
+      // Key cap: dark key, light outline, large white label. Bright strokes on dark survive the
+      // lighting and the minification of a board seen from afar (dark on white washes out).
+      const h = row * 0.86;
+      g.font = `bold ${h * 0.68}px sans-serif`;
+      const label = g.measureText(token.text).width;
+      const w = Math.max(h, label + h * 0.45);
+      const r = h * 0.16;
+      g.fillStyle = '#05080a';
+      g.beginPath();
+      rounded(x, y - h / 2 + h * 0.1, w, h, r);
+      g.fill();
+      g.fillStyle = '#3a454d';
+      g.beginPath();
+      rounded(x, y - h / 2, w, h * 0.9, r);
+      g.fill();
+      g.strokeStyle = '#c9d3d8';
+      g.lineWidth = Math.max(1, h * 0.07);
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.fillText(token.text, x + w / 2, y - h * 0.02);
+      g.textAlign = 'left';
+      x += w + size * 0.25;
+    }
+  });
+  return canvas;
+}
+
 /** A paper document: title and lines of text, legible at a glance (clue-friendly). */
-export function paintDocument(document_: { title: string; lines: readonly string[] }, extent: [number, number], resolution = 256) {
+export function paintDocument(document_: { title: string; lines: readonly string[]; style?: 'note' | 'panel' }, extent: [number, number], resolution = 256) {
+  // Large boards (2 m and more) get a sharper picture.
+  if (document_.style === 'panel') return paintPanel(document_, extent, Math.max(resolution, Math.max(...extent) >= 2 ? 1024 : 512));
   const aspect = extent[0] / extent[1];
   const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
   const height = Math.max(16, Math.round(aspect >= 1 ? resolution / aspect : resolution));

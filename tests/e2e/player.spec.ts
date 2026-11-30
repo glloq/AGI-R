@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { west, face, approachPrompt, driveUntil, goTo, faceTowards } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
-  await page.goto('./#/lab');
+  await page.goto('./?page=studio&scene=switch');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await expect(page.locator('[data-hud]')).toContainText(/\d+ appels/);

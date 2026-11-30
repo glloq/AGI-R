@@ -6,7 +6,7 @@ AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D
 
 ## ▶ AGI-R Studio — un seul lien
 
-**[Ouvrir AGI-R Studio](https://glloq.github.io/AGI-R/)**
+**[Ouvrir AGI-R Studio](https://glloq.github.io/AGI-R/)** — le lien ouvre la **vitrine** : une salle de 12 × 10 m où chaque station présente une mécanique (poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et miroir, console AGI-R) et où des panneaux muraux montrent les commandes, touches du clavier dessinées.
 
 Une seule interface pour jouer, construire une salle, régler ses énigmes et la tester immédiatement. En jeu, la vue occupe tout l’écran sous une barre de boutons. En édition apparaissent le catalogue en images à gauche (glisser-déposer dans la vue 3D) et **les réglages de la sélection à droite** (adaptés au type : apparence de la face cliquée, lumière, interaction, capteur, affichage, console…) ; les outils de test s’ouvrent sous la vue. « Éditer » met la simulation en pause et rend la salle modifiable ; « Jouer » la relance. « Nouvelle salle » part d’un modèle choisi par image (salle vide, laboratoires technique et optique, atelier, bureau, salle de pause, salon, réserve). Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
 
@@ -18,6 +18,7 @@ Une seule interface pour jouer, construire une salle, régler ses énigmes et la
 
 Chaque lien ouvre le Studio sur une salle préparée qui montre une mécanique existante ; « Éditer » permet de voir comment elle est construite.
 
+- **Vitrine** — [Vitrine AGI-R](https://glloq.github.io/AGI-R/?page=studio&scene=showcase) (salle d’accueil du lien public).
 - **Démo** — [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) (R‑01 de 38 cm sous 2,50 m de plafond, module, planche, interrupteur, porte).
 - **Signaux et logique** — [Interrupteur et porte](https://glloq.github.io/AGI-R/?page=studio&scene=switch) · [Double commande temporisée](https://glloq.github.io/AGI-R/?page=studio&scene=timed) · [Plaque et compteur](https://glloq.github.io/AGI-R/?page=studio&scene=plate) · [Mémoire et réinitialisation](https://glloq.github.io/AGI-R/?page=studio&scene=memory) · [Séquence de commandes](https://glloq.github.io/AGI-R/?page=studio&scene=sequence) · [Minuterie et bascule](https://glloq.github.io/AGI-R/?page=studio&scene=relay).
 - **Objets, socles et poids** — [Module et socle](https://glloq.github.io/AGI-R/?page=studio&scene=socket) · [Deux modules et deux socles](https://glloq.github.io/AGI-R/?page=studio&scene=inventory) · [Bloc poussable et plaque de poids](https://glloq.github.io/AGI-R/?page=studio&scene=weight) · [Pince et miroir mobile](https://glloq.github.io/AGI-R/?page=studio&scene=grip).
