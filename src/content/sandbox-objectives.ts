@@ -1,0 +1,32 @@
+import type { ExpectedSignal } from '../core/sandbox-check';
+
+export interface SandboxObjective {
+  readonly steps: readonly ExpectedSignal[];
+  readonly manual?: string;
+}
+
+export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
+  switch: { steps: [['gate', true], ['indicator', true], ['gate', false]], manual: 'Franchir la porte ouverte et vérifier qu’elle bloque le passage une fois fermée.' },
+  socket: { steps: [['socket', true], ['gate', true], ['socket', false], ['gate', false]], manual: 'Vérifier que le retrait rend exactement un module au robot.' },
+  optics: { steps: [['receiver', true], ['indicator', true], ['receiver', false]], manual: 'Voir le rayon réfléchi puis détourné, notamment en profil économique.' },
+  grip: { steps: [['grip-receiver', true], ['grip-indicator', true]], manual: 'Vérifier que la pince tient le miroir et conserve son angle à la pose.' },
+  angle: { steps: [['mirror', Math.PI / 3], ['mirror', 0]], manual: 'Vérifier que le miroir suit visuellement la transmission.' },
+  timed: { steps: [['enable', true], ['gate', true], ['gate', false]] },
+  plate: { steps: [['enable', true], ['gate', true], ['gate', false]], manual: 'Franchir la porte commandée par la plaque.' },
+  memory: { steps: [['gate', true], ['set', false], ['gate', true], ['reset', true], ['gate', false]] },
+  sequence: { steps: [['code', true], ['gate', true]] },
+  alignment: { steps: [['sum', Math.PI / 4], ['sum', Math.PI / 2], ['indicator', true]] },
+  terminal: { steps: [['terminal', true], ['gate', true]], manual: 'Rejeter une réponse incorrecte et afficher l’indice avant de valider la bonne réponse.' },
+  slider: { steps: [['routing', Math.PI / 2], ['routing', 0]], manual: 'Vérifier la butée et le retour de la coulisse.' },
+  shutter: { steps: [['power', true], ['receiver', false], ['receiver', true]], manual: 'Voir le faisceau bloqué avant d’ouvrir l’obturateur.' },
+  relay: { steps: [['timer', true], ['gate', true], ['timer', false], ['gate', true], ['reset', true], ['gate', false]] },
+  inventory: { steps: [['both', true], ['gate', true]], manual: 'Vérifier que les deux modules sont transportés sans duplication et que le premier socle seul laisse la porte fermée.' },
+  facing: { steps: [['target', true], ['hold', true], ['gate', true], ['target', false], ['gate', true]] },
+  weight: { steps: [['weigh', true], ['gate', true]], manual: 'Contourner le bloc appuyé sur la plaque et franchir la porte.' },
+  filter: { steps: [['filter-1-indicator', true], ['filter-1-indicator', false]], manual: 'Vérifier les couleurs successives du faisceau.' },
+  'vertical-light': { steps: [['receiver', true], ['lamp', true], ['receiver', false]], manual: 'Voir le faisceau atteindre le détecteur en hauteur.' },
+  'photo-lock': { steps: [['photo-lock-1-reader', true], ['photo-lock-1-door', true]], manual: 'Vérifier la photo et la lisibilité de la projection.' },
+  moire: { steps: [['moire-1-reader', true], ['moire-1-door', true]], manual: 'Vérifier que les deux grilles superposées restent visibles.' },
+  cipher: { steps: [['cipher-1-reader', true], ['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Lire le chiffre dans les trames avant de le saisir.' },
+  transmission: { steps: [['transmission-1-door', true], ['transmission-1-door', false], ['transmission-1-door', true]] },
+};

@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Chargement adaptatif du R-01, variante légère et diagnostic B07.
+Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Objectifs, matrice de couverture et export de validation du Sandbox.
 
 ## Avancement
 
@@ -20,8 +20,8 @@ Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Chargement adaptat
 ## Vérification
 
 - `npm ci --offline --cache /tmp/agi-r-npm` a réinstallé les dépendances du lockfile.
-- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 73 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
-- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 44 scénarios, dont les deux accès publics, le pilotage indépendant de la caméra, le démarrage avant import du runtime, le GLB retardé, le mode léger, l’annulation d’un transfert et la perte puis la restauration WebGL. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
+- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 76 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
+- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 46 scénarios, dont les deux accès publics, le pilotage indépendant de la caméra, le démarrage avant import du runtime, le GLB retardé, le mode léger, l’annulation d’un transfert, la perte puis la restauration WebGL et l’export de validation du Sandbox, le pas manuel et le transfert vers Studio. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
 - Reproduction manuelle : dans le Lab, sélectionner « Interrupteur et porte », approcher la commande orange, appuyer sur E, vérifier la trace et traverser la porte. Dans « Manivelle et miroir », un appui sur E en position initiale produit environ 0,52 rad à la source et 1,05 rad au miroir. Dans « Module et socle », ramasser le module, marcher jusqu’au socle et appuyer sur E pour ouvrir la porte. Dans « Réflexion et détecteur », un appui sur E dirige le rayon vers le détecteur et le suivant l’en éloigne.
 
 ## Performances et limites
@@ -66,3 +66,13 @@ Chromium 156.0.8078.79, SwiftShader, fenêtre 1280 × 720, profil graphique norm
 Pic de réservation de 256 220 octets par essai. Resource Timing rapporte une taille médiane transférée de 256 520 octets à froid et 300 au rechargement. Ces mesures incluent les coûts de démarrage de Chromium et du rendu logiciel. La cible provisoire de retard p95 inférieur à 50 ms en économique n’est pas atteinte dans cet environnement. Les écarts entre modes ne caractérisent pas le matériel visé.
 
 Essai d’endurance fonctionnel sous Chromium avec SwiftShader. Cinquante allers-retours entre « Interrupteur et porte » et « Réflexion et détecteur » ont effectué 100 changements de scène, avec un seul canvas actif à chaque contrôle, une seule requête GLB et aucune erreur JavaScript. La mémoire résidente n’a pas été mesurée.
+
+
+## Validation technique du Sandbox
+
+Les 23 scènes ont des objectifs qui observent des valeurs du graphe moteur dans l’ordre attendu. Les contrôles visuels et physiques restent à confirmer manuellement. Le Sandbox exporte la couverture locale, les preuves et les observations au format JSON v1. Les résultats restent disponibles en mémoire pendant la visite. Les tests matériels, le pipeline Blender et les mesures B07 ont leurs propres protocoles. [Guide des objectifs](16-validation-sandbox.md)
+
+
+Le lot SB‑01 est entamé. Le Sandbox possède une recherche et des catégories dans la matrice, une pause sans rattrapage et un pas manuel d’un tick à 30 Hz. Le transfert vers Studio utilise le brouillon partagé et part de la définition initiale de la scène. La file d’actions typées pour le rejeu et le chargement des données de scènes à la demande restent ouverts. Les lots SB‑02 à SB‑10 conservent leurs critères dans la [spécification](15-sandbox-objectives.md).
+
+Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le panneau d’objectifs monté. Il a relevé un seul canvas de jeu à chaque contrôle, un seul téléchargement du GLB du R-01 et aucune erreur JavaScript.

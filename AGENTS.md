@@ -1,6 +1,6 @@
 # Instructions permanentes pour les agents (Codex)
 
-Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance.
+Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance. Pour tout chantier Lab/Sandbox, lire également docs/15-sandbox-objectives.md ; respecter les lots SB, leurs dépendances, les scènes de qualification et le contrat de chargement docs/14-adaptive-loading.md.
 
 ## Règles impératives
 - Rendu normal 20 FPS, plafond 30 FPS pour tous les profils, y compris Studio/Lab en prévisualisation jouable. Ne pas confondre simulation et rendu ; pas de rendu supplémentaire à chaque requestAnimationFrame.

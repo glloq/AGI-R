@@ -9,7 +9,7 @@ AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D
 - [Prototype Sandbox](https://glloq.github.io/AGI-R/?page=sandbox) — piloter le R‑01, choisir une scène et tester ses mécanismes.
 - [Studio de création](https://glloq.github.io/AGI-R/?page=studio) — construire une salle, relier ses mécanismes et lancer un essai avec « Jouer ici ».
 
-[État du moteur](docs/STATUS.md) · [Guide des tests bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
+[État du moteur](docs/STATUS.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide des tests bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
 
 ## Priorité : le moteur avant le contenu
 
@@ -41,6 +41,7 @@ Le premier livrable réunit un prototype Sandbox jouable et un Studio de créati
 - [Player, Studio et outils](docs/07-tools.md)
 - [Roadmap et critères d'acceptation](docs/08-roadmap.md)
 - [Mission d'implémentation Codex](docs/09-codex.md)
+- [Objectifs et qualification Sandbox](docs/15-sandbox-objectives.md)
 
 ## Démarrage
 

@@ -49,6 +49,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let viewZoom = 52;
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   let unavailable = false;
+  let paused = false;
   let awaitingRestore = false;
   let robotLoad: AbortController | undefined;
   let nextUpdate = 0;
@@ -131,21 +132,26 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     void view.prepareRobot(robotLoad.signal, () => governor?.economy ?? true);
   }
 
+  function tickSimulation(seconds: number) {
+    const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
+    const x = held('d', 'arrowright') - held('q', 'arrowleft');
+    const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
+    const damping = 1 - Math.exp(-18 * seconds);
+    smoothYaw += (viewYaw - smoothYaw) * damping;
+    smoothPitch += (pitch - smoothPitch) * damping;
+    world.drive(-z, x, seconds);
+    if (projecting && photo.code) {
+      const target = photoTarget();
+      if (target) world.readPhoto(target, photo.code);
+    }
+  }
+
+  function readyToSimulate() {
+    return firstPlayableMs !== undefined && !unavailable && !awaitingRestore && !document.hidden;
+  }
+
   function loop(time: number) {
-    const render = clock.advance(time, rate, seconds => {
-      if (firstPlayableMs === undefined || awaitingRestore) return;
-      const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
-      const x = held('d', 'arrowright') - held('q', 'arrowleft');
-      const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
-      const damping = 1 - Math.exp(-18 * seconds);
-      smoothYaw += (viewYaw - smoothYaw) * damping;
-      smoothPitch += (pitch - smoothPitch) * damping;
-      world.drive(-z, x, seconds);
-      if (projecting && photo.code) {
-        const target = photoTarget();
-        if (target) world.readPhoto(target, photo.code);
-      }
-    });
+    const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
       try {
@@ -186,6 +192,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
           }
         }
       }
+      canvas.dataset.simulationTicks = String(clock.ticks);
       canvas.dataset.robotHeading = world.heading.toFixed(3);
       canvas.dataset.robotPosition = world.player.map(value => value.toFixed(3)).join(',');
       canvas.dataset.photos = String(photo.revision);
@@ -232,7 +239,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       event.preventDefault();
       pressed.add(key);
     }
-    if (firstPlayableMs === undefined || unavailable || awaitingRestore) return;
+    if (!readyToSimulate() || paused) return;
     if (key === 'escape') { binoculars = false; firstPerson = false; }
     if (key === 'a' && !event.repeat) {
       firstPerson = !firstPerson;
@@ -320,6 +327,15 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   return {
     world, trace,
     get diagnostics() { return latest; },
+    setPaused(value: boolean) {
+      if (paused === value) return;
+      paused = value;
+      clock.resetSimulation();
+      pressed.clear();
+    },
+    step() {
+      if (paused && readyToSimulate()) clock.step(tickSimulation);
+    },
     setProfile(profile: string) {
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;

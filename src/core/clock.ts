@@ -13,22 +13,30 @@ export class EngineClock {
   ticks = 0;
 
   pause() {
-    this.previous = undefined;
+    this.resetSimulation();
     this.deadline = undefined;
+  }
+
+  resetSimulation() {
+    this.previous = undefined;
     this.accumulator = 0;
   }
 
-  advance(now: number, rate: RenderRate, tick: (seconds: number) => void): boolean {
+  step(tick: (seconds: number) => void) {
+    tick(STEP / 1000);
+    this.ticks++;
+  }
+
+  advance(now: number, rate: RenderRate, tick: (seconds: number) => void, simulate = true): boolean {
     const elapsed = this.previous === undefined ? 0 : Math.max(0, now - this.previous);
     this.previous = now;
-    this.accumulator += elapsed;
+    this.accumulator = simulate ? this.accumulator + elapsed : 0;
     const due = Math.floor((this.accumulator + EPSILON) / STEP);
     this.accumulator = Math.max(0, this.accumulator - due * STEP);
     const executed = Math.min(3, due);
     this.lostTicks += due - executed;
     for (let i = 0; i < executed; i++) {
-      tick(STEP / 1000);
-      this.ticks++;
+      this.step(tick);
     }
 
     const period = 1000 / rate;
