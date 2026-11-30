@@ -3,6 +3,7 @@ import './style.css';
 const routes = {
   '/play': () => import('./apps/play'),
   '/studio': () => import('./apps/studio'),
+  '/studio-test': () => import('./apps/studio-test'),
   '/lab': () => import('./apps/lab'),
   '/benchmark': () => import('./apps/benchmark'),
 };
@@ -15,9 +16,16 @@ async function navigate() {
   cleanup = undefined;
   const current = ++revision;
   const hash = location.hash.slice(1).split('?')[0] ?? '';
-  const path = Object.hasOwn(routes, hash) ? hash as keyof typeof routes : '/play';
+  const page = new URLSearchParams(location.search).get('page');
+  if (!page && hash === '/studio') {
+    location.replace('./?page=studio');
+    return;
+  }
+  const path: keyof typeof routes = page === 'studio' || page === 'studio-test' ? `/${page}`
+    : Object.hasOwn(routes, hash) && hash !== '/studio-test' ? hash as keyof typeof routes : '/play';
   for (const link of document.querySelectorAll('nav a')) {
-    if (link.getAttribute('href') === `#${path}`) link.setAttribute('aria-current', 'page');
+    const href = link.getAttribute('href');
+    if (href === `./#${path}` || (href === './?page=studio' && path === '/studio')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   try {
@@ -30,6 +38,18 @@ async function navigate() {
     message.textContent = error instanceof Error ? error.message : String(error);
     app.replaceChildren(message);
   }
+}
+
+// Release the preview renderer even when the browser keeps the document in its back/forward cache.
+if (new URLSearchParams(location.search).get('page') === 'studio-test') {
+  window.addEventListener('pagehide', () => {
+    revision++;
+    cleanup?.();
+    cleanup = undefined;
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) void navigate();
+  });
 }
 
 window.addEventListener('hashchange', () => void navigate());

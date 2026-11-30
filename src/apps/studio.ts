@@ -4,17 +4,21 @@ import room from '../content/reference.json';
 import { labScenes } from '../content/lab-scenes';
 import { editorMarkup, mountEditor } from './studio-editor';
 import { ports, roomSchema } from '../content/room';
-import { exportRoomModel, importRoomModel, type RoomModel } from '../rendering/glb';
-import { download, fillSceneOptions, layout } from './layout';
-import { startSession } from './session';
+import { download, fillSceneOptions } from './layout';
+import { readStudioDraft, writeStudioDraft } from './studio-draft';
 
 export function mount(host: HTMLElement) {
-  const stage = layout(host, 'Éditeur de salle', 'Studio', `
-    ${editorMarkup}
-    <div class="studio-toolbar" data-studio-toolbar>
+  host.innerHTML = `
+    <section class="workspace studio-workspace">
+    <div class="toolbar">
+      <div><p class="mode">Studio</p><h1>Éditeur de salle</h1></div>
+      <div class="studio-toolbar">
       <button type="button" data-play>Jouer ici</button>
       <button type="button" data-save>Exporter JSON</button>
+      </div>
+      <p data-result role="status"></p>
     </div>
+    ${editorMarkup}
     <details class="panel studio-advanced" data-studio-advanced>
       <summary>Fichiers, JSON et catalogue</summary>
       <div class="actions">
@@ -34,22 +38,8 @@ export function mount(host: HTMLElement) {
       <button type="button" data-glb>Exporter GLB</button>
       <p data-model role="status"></p>
     </details>
-    <section class="panel studio-trace" data-studio-trace>
-      <h2>Trace du jeu</h2><pre data-trace aria-label="Trace de propagation"></pre>
-    </section>`);
-  const workspace = host.querySelector<HTMLElement>('.workspace')!;
-  workspace.classList.add('studio-workspace');
-  const toolbar = workspace.querySelector('.toolbar')!;
-  toolbar.append(workspace.querySelector('[data-studio-toolbar]')!);
-  const result = document.createElement('p');
-  result.dataset.result = '';
-  result.setAttribute('role', 'status');
-  toolbar.append(result);
-  const center = document.createElement('div');
-  center.className = 'studio-center';
-  stage.before(center);
-  center.append(stage, workspace.querySelector('[data-plan-panel]')!, workspace.querySelector('[data-studio-trace]')!);
-  const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
+    </section>`;
+  const result = host.querySelector<HTMLElement>('[data-result]')!;
   const input = host.querySelector('textarea')!;
   input.value = JSON.stringify(room, null, 2);
   const { replace } = mountEditor(host, input);
@@ -74,8 +64,7 @@ export function mount(host: HTMLElement) {
     row.textContent = labels.join(' · ');
     catalog.append(row);
   }
-  let session = startSession(stage, room);
-  let model: RoomModel | undefined;
+  let model: Blob | undefined;
   let disposed = false;
   const modelStatus = host.querySelector('[data-model]')!;
   const file = host.querySelector<HTMLInputElement>('#model-file')!;
@@ -90,23 +79,13 @@ export function mount(host: HTMLElement) {
     try {
       const next = validate();
       if (selected.size > 25 * 1024 * 1024) throw new Error('Le fichier dépasse 25 Mio.');
+      const { importRoomModel } = await import('../rendering/glb');
       const imported = await importRoomModel(await selected.arrayBuffer(), next);
-      if (disposed) {
-        imported.dispose();
-        return;
-      }
-      try {
-        const replacement = startSession(stage, next, imported);
-        session.dispose();
-        session = replacement;
-        session.setProfile(profile.value);
-      } catch (error) {
-        imported.dispose();
-        throw error;
-      }
-      model?.dispose();
-      model = imported;
-      modelStatus.textContent = `Modèle chargé · ${imported.nodes.size} racines identifiées.`;
+      const count = imported.nodes.size;
+      imported.dispose();
+      if (disposed) return;
+      model = selected;
+      modelStatus.textContent = `Modèle chargé · ${count} racines identifiées.`;
     } catch (error) {
       report(error);
     } finally {
@@ -118,33 +97,51 @@ export function mount(host: HTMLElement) {
     file.disabled = exportButton.disabled = true;
     try {
       const next = validate();
-      model?.validate(next);
-      const bytes = await exportRoomModel(next, model);
-      if (!disposed) download(`${next.id}.glb`, bytes, 'model/gltf-binary');
+      const { exportRoomModel, importRoomModel } = await import('../rendering/glb');
+      const imported = model && await importRoomModel(await model.arrayBuffer(), next);
+      try {
+        const bytes = await exportRoomModel(next, imported);
+        if (!disposed) download(`${next.id}.glb`, bytes, 'model/gltf-binary');
+      } finally {
+        imported?.dispose();
+      }
     } catch (error) {
       report(error);
     } finally {
       file.disabled = exportButton.disabled = false;
     }
   };
-  profile.onchange = () => session.setProfile(profile.value);
   function validate() {
     const parsed = roomSchema.parse(JSON.parse(input.value));
     result.textContent = 'Salle validée.';
     return parsed;
   }
-  host.querySelector<HTMLButtonElement>('[data-play]')!.onclick = () => {
+  const play = host.querySelector<HTMLButtonElement>('[data-play]')!;
+  play.onclick = async () => {
+    play.disabled = true;
     try {
-      const next = validate();
-      model?.validate(next);
-      const replacement = startSession(stage, next, model);
-      session.dispose();
-      session = replacement;
-      session.setProfile(profile.value);
+      validate();
+      await writeStudioDraft({ json: input.value, model });
+      if (!disposed) location.assign('./?page=studio-test');
     } catch (error) {
       result.textContent = error instanceof Error ? error.message : String(error);
+      play.disabled = false;
     }
   };
+  if (new URLSearchParams(location.search).has('resume')) {
+    play.disabled = true;
+    input.readOnly = true;
+    void readStudioDraft().then(draft => {
+      if (disposed || !draft) return;
+      roomSchema.parse(JSON.parse(draft.json));
+      replace(draft.json);
+      model = draft.model;
+      if (model) modelStatus.textContent = 'Modèle GLB restauré.';
+    }).catch(report).finally(() => {
+      play.disabled = false;
+      input.readOnly = false;
+    });
+  }
   const roomFile = host.querySelector<HTMLInputElement>('#room-file')!;
   roomFile.onchange = async () => {
     const selected = roomFile.files?.[0];
@@ -176,11 +173,5 @@ export function mount(host: HTMLElement) {
       result.textContent = error instanceof Error ? error.message : String(error);
     }
   };
-  const trace = host.querySelector('[data-trace]')!;
-  stage.addEventListener('diagnostic', () => { trace.textContent = session.trace.join('\n'); });
-  return () => {
-    disposed = true;
-    session.dispose();
-    model?.dispose();
-  };
+  return () => { disposed = true; };
 }
