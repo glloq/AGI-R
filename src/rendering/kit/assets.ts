@@ -905,6 +905,178 @@ const shadowGlyph: Builder = ({ body }, { size: [w, h, d], color }) => {
   for (const side of [-1, 1]) body.box([side * 0.4 * w, -0.3 * h, 0], [0.12 * w, 0.2 * h, t], c.dark);
 };
 
+
+// ---- Kit lot 3: furniture and equipment for offices, laboratories and workshops (front +Z). ----
+
+const whiteboard: Builder = ({ body }, { size: [w, h, d] }) => {
+  body.box([0, 0, -0.1 * d], [w, h, 0.8 * d], steel);
+  body.box([0, 0.03 * h, 0.1 * d], [0.94 * w, 0.86 * h, 0.4 * d], white);
+  body.box([0, -0.46 * h, 0.25 * d], [0.6 * w, 0.06 * h, 0.5 * d], steel);
+  for (const [x, color] of [[-0.25, '#d1495b'], [-0.15, '#1f6fd1'], [-0.05, '#1b1f23']] as const) {
+    body.box([x * w, -0.42 * h, 0.4 * d], [0.06 * w, 0.03 * h, 0.2 * d], rgb(color));
+  }
+};
+
+const filingCabinet: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, -0.02 * d], [w, h, 0.96 * d], c.base);
+  for (let i = 0; i < 4; i++) {
+    const y = -h / 2 + (i + 0.5) * h / 4;
+    body.box([0, y, 0.47 * d], [0.9 * w, 0.22 * h, 0.06 * d], c.light);
+    body.box([0, y + 0.04 * h, 0.495 * d], [0.3 * w, 0.025 * h, 0.01 * d], darkSteel);
+  }
+};
+
+const plant: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  body.prism([0, 0, 0], 1, y0, y0 + 0.32 * h, 0.7 * r, 8, rgb('#b0603c'), 0.85 * r);
+  body.prism([0, 0, 0], 1, y0 + 0.3 * h, y0 + 0.34 * h, 0.8 * r, 8, rgb('#4a3423'));
+  const leaf = rgb('#3f8f4a');
+  const leafDark = rgb('#2f6b38');
+  body.frustum([0, y0 + 0.62 * h, 0], [1.6 * r, 0.5 * h, 1.6 * r], [0.5 * r, 0.5 * r], leaf);
+  body.frustum([0.15 * r, y0 + 0.86 * h, -0.1 * r], [1.0 * r, 0.28 * h, 1.0 * r], [0.2 * r, 0.2 * r], leafDark);
+};
+
+const sofa: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.25 * h, 0.05 * d], [w, 0.3 * h, 0.9 * d], c.base);
+  body.box([0, y0 + 0.65 * h, -0.38 * d], [w, 0.7 * h, 0.24 * d], c.dark);
+  for (const side of [-1, 1]) body.box([side * 0.45 * w, y0 + 0.5 * h, 0.05 * d], [0.1 * w, 0.5 * h, 0.9 * d], c.dark);
+  for (const x of [-0.2, 0.2]) body.box([x * w, y0 + 0.44 * h, 0.08 * d], [0.38 * w, 0.1 * h, 0.7 * d], c.light);
+  for (const x of [-0.45, 0.45]) for (const z of [-0.4, 0.4]) body.box([x * w, y0 + 0.05 * h, z * d], [0.06 * w, 0.1 * h, 0.06 * d], darkSteel);
+};
+
+const bookcase: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, -0.45 * d], [w, h, 0.1 * d], c.dark);
+  for (const side of [-1, 1]) body.box([side * 0.47 * w, 0, 0], [0.06 * w, h, d], c.base);
+  const shelves = 5;
+  const colors = ['#8c2f39', '#2a6f97', '#c9a227', '#3d5a40', '#6d597a', '#b56576'];
+  for (let i = 0; i < shelves; i++) {
+    const y = -h / 2 + i * h / (shelves - 1) * 0.96 + 0.02 * h;
+    body.box([0, y, 0], [0.9 * w, 0.03 * h, d], c.base);
+    if (i === shelves - 1) continue;
+    for (let b = 0; b < 6; b++) {
+      const bw = 0.11 * w;
+      body.box([-0.36 * w + b * 0.145 * w, y + 0.09 * h, 0.05 * d], [bw, 0.14 * h, 0.7 * d], rgb(colors[(b + i) % colors.length]!));
+    }
+  }
+};
+
+const clock: Builder = ({ body }, { size }) => {
+  const thin = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
+  const radius = 0.5 * Math.min(...size.filter((_, k) => k !== thin));
+  body.prism([0, 0, 0], thin, -size[thin] / 2, size[thin] / 2 - 0.2 * size[thin], radius, 12, darkSteel);
+  body.prism([0, 0, 0], thin, size[thin] / 2 - 0.2 * size[thin], size[thin] / 2, 0.88 * radius, 12, white);
+  const hand = (length: number, angle: number) => {
+    const center: Vec3 = [0, 0, 0];
+    const half: Vec3 = [0, 0, 0];
+    const [u, v] = ([0, 1, 2] as Axis[]).filter(k => k !== thin) as [Axis, Axis];
+    center[u] = Math.cos(angle) * length / 2;
+    center[v] = Math.sin(angle) * length / 2;
+    center[thin] = size[thin] / 2 - 0.05 * size[thin];
+    half[u] = Math.abs(Math.cos(angle)) * length / 2 + 0.02 * radius;
+    half[v] = Math.abs(Math.sin(angle)) * length / 2 + 0.02 * radius;
+    half[thin] = 0.04 * size[thin];
+    body.box(center, [2 * half[0], 2 * half[1], 2 * half[2]], black);
+  };
+  hand(0.5 * radius, Math.PI / 2);
+  hand(0.75 * radius, 0);
+};
+
+const trashBin: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = 0.5 * Math.min(w, d);
+  body.prism([0, 0, 0], 1, -h / 2, h / 2 - 0.06 * h, 0.82 * r, 8, c.base, r);
+  body.prism([0, 0, 0], 1, h / 2 - 0.06 * h, h / 2, r, 8, c.dark);
+};
+
+const microscope: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], white);
+  body.box([0, y0 + 0.45 * h, -0.3 * d], [0.25 * w, 0.75 * h, 0.25 * d], white);
+  body.box([0, y0 + 0.35 * h, 0.1 * d], [0.7 * w, 0.06 * h, 0.6 * d], darkSteel);
+  body.frustum([0, y0 + 0.78 * h, -0.12 * d], [0.2 * w, 0.3 * h, 0.2 * d], [0.12 * w, 0.12 * d], black, [0, 0.06 * d]);
+  light.box([0, y0 + 0.2 * h, 0.1 * d], [0.2 * w, 0.06 * h, 0.2 * d], rgb('#fff6c0'));
+};
+
+const beakerRack: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.04 * h, 0], [w, 0.08 * h, d], steel);
+  body.box([0, y0 + 0.5 * h, 0], [w, 0.05 * h, d], steel);
+  const colors = ['#7fe8ff', '#9be564', '#f7b267', '#e56b6f'];
+  for (let i = 0; i < 4; i++) {
+    const x = -0.36 * w + i * 0.24 * w;
+    const r = Math.min(0.08 * w, 0.4 * d);
+    body.prism([x, 0, 0], 1, y0 + 0.08 * h, y0 + 0.9 * h, r, 6, glass);
+    body.prism([x, 0, 0], 1, y0 + 0.08 * h, y0 + 0.45 * h, 0.85 * r, 6, rgb(colors[i]!));
+  }
+};
+
+const computerTower: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, 0], [w, h, 0.96 * d], c.base);
+  body.box([0, 0.2 * h, 0.47 * d], [0.7 * w, 0.4 * h, 0.06 * d], c.dark);
+  for (let i = 0; i < 6; i++) body.box([0, -0.05 * h - i * 0.06 * h, 0.485 * d], [0.7 * w, 0.02 * h, 0.03 * d], black);
+  light.box([0.25 * w, 0.42 * h, 0.49 * d], [0.12 * w, 0.03 * h, 0.02 * d], rgb('#7cff3a'));
+};
+
+const drillPress: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.04 * h, -0.1 * d], [w, 0.08 * h, 0.8 * d], darkSteel);
+  body.prism([0, 0, -0.35 * d], 1, y0 + 0.08 * h, y0 + 0.82 * h, 0.06 * Math.min(w, d), 8, steel);
+  body.box([0, y0 + 0.4 * h, 0.05 * d], [0.5 * w, 0.03 * h, 0.5 * d], steel);
+  body.box([0, y0 + 0.86 * h, -0.1 * d], [0.5 * w, 0.22 * h, 0.75 * d], c.base);
+  body.prism([0, 0, 0.15 * d], 1, y0 + 0.6 * h, y0 + 0.76 * h, 0.035 * Math.min(w, d), 6, darkSteel);
+  body.box([0.3 * w, y0 + 0.82 * h, 0.1 * d], [0.35 * w, 0.03 * h, 0.03 * d], black);
+};
+
+const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  const belt = Math.max(w, d) === w ? 0 : 2;
+  const length: Vec3 = belt === 0 ? [w, 0.08 * h, 0.8 * d] : [0.8 * w, 0.08 * h, d];
+  body.box([0, y0 + 0.9 * h, 0], length, black);
+  body.box([0, y0 + 0.82 * h, 0], belt === 0 ? [w, 0.1 * h, d] : [w, 0.1 * h, d], c.base);
+  for (const t of [-0.42, 0, 0.42]) for (const s of [-0.4, 0.4]) {
+    const center: Vec3 = belt === 0 ? [t * w, y0 + 0.4 * h, s * d] : [s * w, y0 + 0.4 * h, t * d];
+    body.box(center, [0.06 * Math.min(w, d), 0.8 * h, 0.06 * Math.min(w, d)], darkSteel);
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = -0.44 + i * 0.125;
+    body.box(belt === 0 ? [t * w, y0 + 0.955 * h, 0] : [0, y0 + 0.955 * h, t * d], belt === 0 ? [0.02 * w, 0.03 * h, 0.78 * d] : [0.78 * w, 0.03 * h, 0.02 * d], hazard);
+  }
+};
+
+const opticalTable: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, h / 2 - 0.06 * h, 0], [w, 0.12 * h, d], darkSteel);
+  for (let i = 1; i < 6; i++) body.box([-w / 2 + i * w / 6, h / 2 - 0.001, 0], [0.01 * w, 0.002, 0.96 * d], black);
+  const leg = 0.12 * Math.min(w, d);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    body.box([x * (w / 2 - leg), y0 + 0.44 * h, z * (d / 2 - leg)], [leg, 0.88 * h, leg], steel);
+  }
+};
+
+const laserEmitter: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, -0.35 * h, 0], [0.6 * w, 0.3 * h, 0.8 * d], darkSteel);
+  body.box([0, 0.1 * h, -0.05 * d], [w, 0.6 * h, 0.8 * d], c.base);
+  body.prism([0, 0.1 * h, 0], 2, 0.35 * d, 0.5 * d, 0.2 * Math.min(w, h), 8, black);
+  light.prism([0, 0.1 * h, 0], 2, 0.48 * d, 0.5 * d, 0.1 * Math.min(w, h), 8, rgb('#ff3b3b'));
+};
+
+const lensMount: Builder = ({ body }, { size: [w, h, d] }) => {
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.04 * h, 0], [w, 0.08 * h, d], darkSteel);
+  body.prism([0, 0, 0], 1, y0 + 0.08 * h, y0 + 0.55 * h, 0.12 * Math.min(w, d), 6, steel);
+  body.prism([0, y0 + 0.75 * h, 0], 2, -0.2 * d, 0.2 * d, 0.45 * Math.min(w, h * 0.5), 10, darkSteel);
+  body.prism([0, y0 + 0.75 * h, 0], 2, -0.1 * d, 0.1 * d, 0.36 * Math.min(w, h * 0.5), 10, glass);
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
@@ -918,4 +1090,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'platform-block': platformBlock, 'lift-platform': liftPlatform, 'lamp-bulb': lampBulb, 'lamp-ceiling': lampCeiling,
   'lamp-wall': lampWall, 'lamp-floor': lampFloor, 'lamp-spot': lampSpot, 'lamp-strip': lampStrip,
   'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,
+  whiteboard, 'filing-cabinet': filingCabinet, plant, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
+  'beaker-rack': beakerRack, 'computer-tower': computerTower, 'drill-press': drillPress, conveyor,
+  'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount,
 };

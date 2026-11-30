@@ -9,11 +9,12 @@ import { surfaceMaterials } from '../content/surface-materials';
  */
 const categories: readonly { id: string; label: string; match: (value: string) => boolean }[] = [
   { id: 'construction', label: 'Construction', match: value => ['block', 'surfaced-block', 'partition', 'ramp', 'kit:pillar', 'kit:platform-plate', 'kit:platform-block', 'kit:girder', 'kit:pipe-vertical', 'kit:pipe-horizontal'].includes(value) },
-  { id: 'furniture', label: 'Mobilier', match: value => ['kit:table', 'kit:chair', 'kit:shelf', 'kit:workbench', 'kit:locker', 'kit:server-rack', 'kit:monitor', 'kit:desk-lamp'].includes(value) },
-  { id: 'objects', label: 'Objets', match: value => ['portable', 'floppy', 'kit:cargo-crate', 'kit:toolbox', 'kit:barrel', 'kit:cable-reel', 'kit:pallet', 'kit:traffic-cone'].includes(value) },
+  { id: 'furniture', label: 'Mobilier', match: value => ['kit:table', 'kit:chair', 'kit:shelf', 'kit:workbench', 'kit:locker', 'kit:server-rack', 'kit:monitor', 'kit:desk-lamp', 'kit:sofa', 'kit:bookcase', 'kit:filing-cabinet', 'kit:whiteboard'].includes(value) },
+  { id: 'equipment', label: 'Équipement', match: value => ['kit:microscope', 'kit:beaker-rack', 'kit:computer-tower', 'kit:drill-press', 'kit:conveyor', 'kit:optical-table', 'kit:lens-mount', 'kit:generator', 'kit:tank'].includes(value) },
+  { id: 'objects', label: 'Objets', match: value => ['portable', 'floppy', 'kit:cargo-crate', 'kit:toolbox', 'kit:barrel', 'kit:cable-reel', 'kit:pallet', 'kit:traffic-cone', 'kit:plant', 'kit:trash-bin', 'kit:clock'].includes(value) },
   { id: 'mechanisms', label: 'Mécanismes', match: value => ['switch', 'door', 'lift'].includes(value) },
   { id: 'signals', label: 'Électricité et signaux', match: value => ['lamp'].includes(value) },
-  { id: 'optics', label: 'Optique', match: value => ['portable-mirror', 'light-sensor'].includes(value) },
+  { id: 'optics', label: 'Optique', match: value => ['portable-mirror', 'light-sensor', 'laser'].includes(value) },
   { id: 'lighting', label: 'Éclairage', match: value => ['ceiling-light', 'spot-light'].includes(value) },
   { id: 'displays', label: 'Affichage', match: value => ['poster', 'painting', 'photo', 'plan', 'document'].includes(value) },
   { id: 'puzzles', label: 'Énigmes', match: value => ['decal', 'kit:sign', 'kit:keypad'].includes(value) },

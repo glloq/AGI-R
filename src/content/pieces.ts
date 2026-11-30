@@ -38,6 +38,8 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'blueprint', frame: 'metal', clue: false, reveal: 'always' } },
   document: { label: 'Document', solid: false, size: [0.21, 0.297, 0.01], y: 1.1,
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note', lines: ['Code du casier : 4 1 7', 'Ne pas oublier.'] }, frame: 'none', clue: true, reveal: 'always' } },
+  laser: { label: 'Émetteur laser', solid: false, size: [0.18, 0.16, 0.3], y: 0.08, model: 'laser-emitter',
+    mechanism: { type: 'projector', radians: 0, range: 6, controlled: false } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -100,7 +102,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
-  if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve'].includes(choice)) return 'wall';
+  if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';
   return 'floor';
 }

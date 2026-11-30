@@ -72,6 +72,12 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         { id: 'keypad', label: 'Panneau de commande', position: [west + 0.03, 1.2, 0], size: [0.05, 0.3, 0.2], color: '#3a4a52', solid: false, model: 'keypad', yaw: 1 },
         { id: 'lab-sign', label: 'Signalétique', position: [0, 1.7, north + 0.005], size: [0.8, 0.2, 0.01], color: '#2a6f9a', solid: false,
           mechanism: { type: 'decal', facing: '+z', content: 'text', text: 'LABO TECHNIQUE', clue: false, reveal: 'always', frame: 'none' } },
+        { id: 'microscope', label: 'Microscope', position: [bench / 4, 1.07, north + 0.4], size: [0.22, 0.34, 0.28], color: '#e9eef0', solid: true, model: 'microscope' },
+        { id: 'whiteboard', label: 'Tableau blanc', position: [east - 0.03, 1.4, 0.2], size: [0.05, 0.8, Math.min(1.2, size.depth - 1.6)], color: '#9aa4ab', solid: false, model: 'whiteboard', yaw: 3 },
+        { id: 'filing', label: 'Classeur', position: [west + 0.33, 0.65, north + 0.3], size: [0.6, 1.3, 0.45], color: '#7d8a92', solid: true, model: 'filing-cabinet', yaw: 1 },
+        { id: 'plant', label: 'Plante', position: [east - 0.3, 0.45, d / 2 - 0.3], size: [0.45, 0.9, 0.45], color: '#3f8f4a', solid: true, model: 'plant' },
+        { id: 'lab-plan', label: 'Plan affiché', position: [west + 0.005, 1.4, 0.6], size: [0.01, 0.5, 0.75], color: '#1f4e8c', solid: false,
+          mechanism: { type: 'decal', facing: '+x', content: 'artwork', artwork: 'blueprint', frame: 'metal', clue: false, reveal: 'always' } },
       ];
       break;
     }
@@ -85,6 +91,9 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         prop('tank', 'Citerne', 'tank', [east - 0.45, 0.8, 0], [0.8, 1.6, 0.8], '#7d8a8f'),
         { id: 'hazard-step', label: 'Marche', position: [0, 0.06, 0.2], size: [1.2, 0.12, 0.6], color: '#3d4a52', solid: true,
           surface: { material: 'grating', faces: { south: { material: 'hazard' } } } },
+        prop('drill', 'Perceuse à colonne', 'drill-press', [west + 0.35, 0.8, d / 2 - 0.5], [0.6, 1.6, 0.5], '#5e6f3a', { yaw: 1 }),
+        { id: 'safety', label: 'Affiche de sécurité', position: [0, 1.5, north + 0.005], size: [0.5, 0.7, 0.01], color: '#f2c232', solid: false,
+          mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'safety-poster', frame: 'none', clue: false, reveal: 'always' } },
       ];
       break;
     case 'optics-lab':
@@ -96,7 +105,10 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         { id: 'receiver', label: 'Détecteur', position: [Math.min(1.2, east - 0.4), 0.5, -0.6], size: [0.17, 0.21, 0.18], color: '#76da9b', solid: false,
           mechanism: { type: 'receiver' } },
         { id: 'indicator', label: 'Voyant', position: [Math.min(1.2, east - 0.4), 0.73, -0.6], size: [0.2, 0.16, 0.2], color: '#a6f0c4', solid: false, mechanism: { type: 'lamp' } },
-        { id: 'spot', label: 'Spot à ombre', position: [west + 0.3, 1.2, 0], size: [0.2, 0.2, 0.3], color: '#f4efe0', solid: false,
+        prop('optical-table', 'Table optique', 'optical-table', [west + 0.6, 0.4, d / 2 - 0.9], [1, 0.8, 0.8], '#2c343a',
+          { colliders: kitColliders('optical-table', [1, 0.8, 0.8]) }),
+        { id: 'lens', label: 'Support de lentille', position: [west + 0.4, 0.95, d / 2 - 0.9], size: [0.14, 0.3, 0.12], color: '#9aa4ab', solid: true, model: 'lens-mount' },
+                { id: 'spot', label: 'Spot à ombre', position: [west + 0.3, 1.2, 0], size: [0.2, 0.2, 0.3], color: '#f4efe0', solid: false,
           mechanism: { type: 'light', kind: 'spot', style: 'spot', intensity: 6, range: 6, angle: 0.5, yaw: Math.PI / 2, pitch: -0.15, shadows: true, on: true } },
       ];
       break;

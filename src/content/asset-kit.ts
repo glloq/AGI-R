@@ -86,6 +86,21 @@ export const kitAssets = {
   'lamp-strip': { label: 'Réglette lumineuse', size: [1.2, 0.06, 0.1], category: 'éclairage', mechanisms: ['light'] },
   'light-sensor': { label: 'Capteur de lumière', size: [0.18, 0.12, 0.18], category: 'éclairage', mechanisms: ['light-sensor'] },
   'shadow-glyph': { label: 'Silhouette à ombre', size: [0.5, 0.6, 0.06], category: 'éclairage', mechanisms: ['gear'] },
+  whiteboard: { label: 'Tableau blanc', size: [1.2, 0.8, 0.05], category: 'décor', mechanisms: [], decor: true },
+  'filing-cabinet': { label: 'Classeur à tiroirs', size: [0.45, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
+  plant: { label: 'Plante en pot', size: [0.45, 0.9, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
+  sofa: { label: 'Canapé', size: [1.6, 0.8, 0.8], category: 'décor', mechanisms: [], decor: true },
+  bookcase: { label: 'Bibliothèque', size: [0.9, 1.9, 0.35], category: 'décor', mechanisms: [], decor: true },
+  clock: { label: 'Horloge murale', size: [0.35, 0.35, 0.05], category: 'décor', mechanisms: [], decor: true },
+  'trash-bin': { label: 'Corbeille', size: [0.32, 0.45, 0.32], category: 'décor', mechanisms: ['push-block', 'item'], decor: true },
+  microscope: { label: 'Microscope', size: [0.22, 0.34, 0.28], category: 'décor', mechanisms: ['item'], decor: true },
+  'beaker-rack': { label: 'Portoir à béchers', size: [0.4, 0.24, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
+  'computer-tower': { label: 'Unité centrale', size: [0.2, 0.45, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'drill-press': { label: 'Perceuse à colonne', size: [0.5, 1.6, 0.6], category: 'décor', mechanisms: [], decor: true },
+  conveyor: { label: 'Convoyeur', size: [2, 0.8, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'optical-table': { label: 'Table optique', size: [1.4, 0.8, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'laser-emitter': { label: 'Émetteur laser', size: [0.18, 0.16, 0.3], category: 'optique', mechanisms: ['projector'] },
+  'lens-mount': { label: 'Support de lentille', size: [0.14, 0.3, 0.12], category: 'optique', mechanisms: ['optical-filter'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -146,6 +161,10 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
     const iz = inset / d;
     return [[ix, iz], [1 - ix - fx, iz], [ix, 1 - iz - fz], [1 - ix - fx, 1 - iz - fz]].map(([x, z]) => box([x!, 0, z!], [x! + fx, top, z! + fz]));
   };
+  if (asset === 'optical-table') {
+    const leg = 0.12 * Math.min(w, d);
+    return [box([0, 0.88, 0], [1, 1, 1]), ...legs(leg / 2, leg, 0.88)];
+  }
   if (asset === 'table') {
     const leg = 0.06 * Math.min(w, d);
     return [box([0, 0.88, 0], [1, 1, 1]), ...legs(leg, leg, 0.88)];
