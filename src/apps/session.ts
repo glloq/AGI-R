@@ -6,7 +6,7 @@ import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
-import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
+import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
@@ -42,7 +42,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number } | undefined;
+  let drag: { x: number; y: number; pan?: boolean } | undefined;
   let firstPerson = false;
   let headYaw = 0;
   let viewYaw = 0;
@@ -147,9 +147,24 @@ export function startSession(
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
     const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
-    orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
+    // Editor: the camera is free (walls in the way are cut away by the view).
+    orbit = editorCamera()
+      ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
+      : adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
     expose('orbitPitch', orbit.pitch.toFixed(2));
     expose('orbitTilt', (orbit.tilt ?? 0).toFixed(2));
+  }
+  const editorCamera = () => Boolean(options.editable && focus);
+  /** Editor: moves the focus in the ground plane, relative to the camera (right, forward). */
+  function panFocus(right: number, forward: number) {
+    if (!focus) return;
+    const { yaw } = orbit;
+    focus = [
+      focus[0] + Math.cos(yaw) * right - Math.sin(yaw) * forward,
+      focus[1],
+      focus[2] - Math.sin(yaw) * right - Math.cos(yaw) * forward,
+    ].map(value => Number(value.toFixed(3))) as [number, number, number];
+    view.setFocus(focus);
   }
   /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
   function seen(value: Orbit): Orbit {
@@ -322,6 +337,15 @@ export function startSession(
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
     const key = controlKey(event);
+    // Editor: movement keys slide the view over the room instead of driving.
+    // (An arrow already used by the editor moves the selection instead.)
+    if (editorCamera() && movement.has(key) && !event.ctrlKey && !event.metaKey && !event.defaultPrevented) {
+      event.preventDefault();
+      const step = Math.max(0.1, orbit.distance * 0.06);
+      panFocus(key === 'd' || key === 'arrowright' ? step : key === 'q' || key === 'arrowleft' ? -step : 0,
+        key === 'z' || key === 'w' || key === 'arrowup' ? step : key === 's' || key === 'arrowdown' ? -step : 0);
+      return;
+    }
     if (movement.has(key)) {
       event.preventDefault();
       pressed.add(key);
@@ -368,29 +392,39 @@ export function startSession(
   }, { signal });
   canvas.addEventListener('pointerdown', event => {
     canvas.focus();
-    if (event.button !== 0) return;
-    drag = { x: event.clientX, y: event.clientY };
+    // Editor: right or middle button (or Shift+left on empty space) slides the view.
+    const pan = editorCamera() && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
+    if (event.button !== 0 && !pan) return;
+    event.preventDefault();
+    drag = { x: event.clientX, y: event.clientY, pan };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener('pointermove', event => {
     if (drag === undefined) return;
     const dx = event.clientX - drag.x;
     const dy = event.clientY - drag.y;
-    if (firstPerson) {
+    if (drag.pan) {
+      // Grab the floor: the room follows the pointer.
+      const scale = orbit.distance * 0.0022;
+      panFocus(-dx * scale, dy * scale);
+    } else if (firstPerson) {
       viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
       pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
     } else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
-    drag = { x: event.clientX, y: event.clientY };
+    drag = { x: event.clientX, y: event.clientY, pan: drag.pan };
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
   canvas.addEventListener('contextmenu', event => {
     event.preventDefault();
+    if (options.editable) return;
     binoculars = !binoculars;
   }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) return;
     event.preventDefault();
     if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
+    // Editor: zoom in proportion to the distance, so far and near views both react.
+    else if (editorCamera()) turnOrbit({ distance: Math.sign(event.deltaY) * Math.max(0.15, orbit.distance * 0.12) });
     else turnOrbit({ distance: Math.sign(event.deltaY) * 0.25 });
   }, { signal, passive: false });
   canvas.addEventListener('webglcontextlost', event => {
@@ -440,6 +474,10 @@ export function startSession(
         focus = point;
         view.setFocus(point);
       },
+      /** Walls and ceiling cut away by the editor camera (not pickable). */
+      get cutaway() { return view.cutaway; },
+      /** Current editor focus (the point the camera turns around). */
+      get focusPoint() { return focus; },
       ray: (x: number, y: number) => view.ray(x, y),
       project: (point: readonly [number, number, number]) => view.project(point),
       canvas,

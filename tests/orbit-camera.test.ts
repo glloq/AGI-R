@@ -133,3 +133,23 @@ test('dos au mur, la caméra forcée vers le haut regarde devant le robot, qui r
   const cos = toRobot.reduce((sum, value, axis) => sum + value * toLook[axis]!, 0) / Math.hypot(...toRobot) / Math.hypot(...toLook);
   expect(Math.acos(cos)).toBeCloseTo(0.38, 2);
 });
+
+test('la caméra d’édition accepte une vue de dessus au-delà de la limite du jeu', () => {
+  const placed = placeOrbit([0, 0, 0], { yaw: 0, pitch: 1.55, distance: 7, tilt: 0 }, undefined, () => 1);
+  expect(placed.pitch).toBeCloseTo(1.55, 9);
+  expect(placed.distance).toBeCloseTo(7, 9);
+  expect(placed.position[1]).toBeGreaterThan(6.9);
+});
+
+test('les vues prédéfinies de l’éditeur cadrent toute la salle', async () => {
+  const { cameraPreset, roomBounds } = await import('../src/apps/editor-camera-bar');
+  const room = createClosedRoom('p', 'Vues', { width: 6, depth: 4, height: 2.5 });
+  const bounds = roomBounds(room);
+  expect(bounds.width).toBeCloseTo(6.3, 6);
+  expect(bounds.height).toBeCloseTo(2.65, 6);
+  const plan = cameraPreset(room, 'plan');
+  // Seen from above with a 60° field: the half-height at the floor covers the longest side.
+  expect(plan.orbit.distance * Math.tan(Math.PI / 6)).toBeGreaterThan(6.3 / 2);
+  expect(plan.orbit.pitch).toBeGreaterThan(1.5);
+  expect(cameraPreset(room, 'robot').focus[2]).toBeCloseTo(room.spawn[2], 6);
+});

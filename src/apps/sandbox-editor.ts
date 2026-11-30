@@ -3,7 +3,9 @@ import { rotateEntity } from '../content/room-edit';
 import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
 import { hitHorizontal, pickEntity, snap } from '../runtime/editor-pick';
+import { defaultOrbit } from '../runtime/orbit-camera';
 import { arrange, type ArrangeMode } from '../runtime/placement';
+import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { entityFieldsMarkup, mountEntityFields, type Choice } from './entity-fields';
 import { download } from './layout';
 import type { startSession } from './session';
@@ -88,6 +90,7 @@ export interface EditorHost {
  */
 export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle: HTMLButtonElement, host: EditorHost) {
   const panel = root.querySelector<HTMLElement>('[data-sandbox-editor]')!;
+  const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft);
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
   const selection = q<HTMLSelectElement>('[data-edit-entity]');
@@ -265,8 +268,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     panel.hidden = false;
     toggle.textContent = 'Jouer';
     toggle.setAttribute('aria-pressed', 'true');
-    host.session().edit.focus(roomCentre(room));
-    message.textContent = 'Mode édition : simulation en pause.';
+    // Overview of the whole room; the view bar switches to plan, front or robot views.
+    const overview = cameraPreset(room, 'three-quarter');
+    host.session().edit.focus(overview.focus);
+    host.session().orbit = overview.orbit;
+    cameraBar.show(true);
+    message.textContent = 'Mode édition : simulation en pause. Vue : glisser pour tourner, clic droit ou flèches pour déplacer, molette pour zoomer.';
     select(undefined);
     const { listTextures } = await import('../loading/texture-store');
     textures = (await listTextures()).map(texture => ({ id: texture.id, label: texture.label }));
@@ -279,9 +286,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     drag = undefined;
     selected = undefined;
     panel.hidden = true;
+    cameraBar.show(false);
     toggle.textContent = 'Éditer';
     toggle.setAttribute('aria-pressed', 'false');
-    if (play && room) host.rebuild(room, false);
+    if (play && room) {
+      host.rebuild(room, false);
+      // Back to the third-person camera behind R-01.
+      host.session().orbit = defaultOrbit();
+    }
   }
 
   toggle.onclick = () => { if (editing()) leave(); else void enter(); };
@@ -292,7 +304,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const session = host.session();
     const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
     // Hidden and locked entities are not pickable: what is behind them can be reached.
-    const hit = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id)) }, origin as Vec3, direction as Vec3);
+    const cut = session.edit.cutaway;
+    const hit = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)) }, origin as Vec3, direction as Vec3);
     if (!hit) return;
     event.stopPropagation();
     event.preventDefault();
@@ -571,6 +584,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     get selection() { return entity(); },
     /** Leaves edit mode without restarting (scene change). */
     cancel() { leave(false); },
-    dispose() { controller.abort(); },
+    dispose() {
+      controller.abort();
+      cameraBar.dispose();
+    },
   };
 }

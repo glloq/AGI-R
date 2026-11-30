@@ -66,6 +66,12 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Caméra d’édition libre, vues prêtes et coupe des murs (2026-11-30)
+
+- Caméra d’édition hors collisions (0,4 à 18 m, jusqu’à la vue de dessus), coupe automatique des murs, du plafond et de ce qui y est accroché entre la caméra et le point regardé ; barre de vue (Dessus, ¾, Face, Robot ; curseurs Angle, Hauteur, Distance) ; déplacement au clic droit/milieu, Maj+glisser, Z/Q/S/D ; molette proportionnelle. Retour à la caméra de jeu en « Jouer ».
+- Correctif : une vue au-delà de 1,45 rad faisait échouer le placement de l’orbite (rendu interrompu) ; testé.
+- Vérification : tests unitaires (vues prêtes, vue de dessus), e2e « caméra d’édition » ; specs Studio 10/10, Sandbox et Plan 2D 43/43. Les e2e de dépôt utilisent désormais les vues prêtes (positions d’écran déterministes).
+
 ## Studio : sélection par images, matériaux S4, kit lot 4 et nouveaux modèles de salle (2026-11-30)
 
 - Sélection par vignettes dans l’inspecteur (matériaux, symboles, œuvres, cadres), appliquée au clic ; modèles de salle choisis par vignette 3D. Test e2e dédié.

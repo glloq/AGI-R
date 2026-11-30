@@ -198,3 +198,11 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .image-picker.image-picker-large button { display: grid; gap: 2px; padding: 3px; min-height: 0; place-items: stretch; }
 .image-picker.image-picker-large img, .image-picker-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; display: block; background: #12171b; }
 .image-picker-caption { font-size: .68rem; line-height: 1.1; text-align: center; }
+/* Editor view bar, over the 3D view (top left). */
+.editor-camera { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
+  max-width: calc(100% - 16px); padding: 6px 8px; border-radius: 6px; background: rgba(12, 17, 21, .82); font-size: .76rem; }
+.editor-camera[hidden] { display: none; }
+.editor-camera-presets { display: flex; gap: 3px; }
+.editor-camera button { padding: 3px 8px; font-size: .76rem; }
+.editor-camera label { display: flex; align-items: center; gap: 4px; }
+.editor-camera input[type="range"] { width: 84px; }

@@ -47,6 +47,20 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
 
+## Caméra d’édition
+
+En mode Édition, la caméra n’est plus bornée par la pièce : elle tourne autour d’un point regardé, peut sortir de la salle, et les grands volumes situés entre elle et ce point (murs, plafond, grandes cloisons) sont masqués, avec ce qui y est accroché (vue « maison de poupée »). L’entrée en édition montre toute la salle en trois-quarts.
+
+| Action | Souris / clavier | Barre de vue |
+|---|---|---|
+| Tourner autour | glisser (clic gauche) dans le vide | Angle (0 à 89°) |
+| Déplacer la vue | clic droit ou milieu glissé, Maj+glisser, Z/Q/S/D (flèches sans sélection) | — |
+| Rapprocher, éloigner | molette (pas proportionnel à la distance) | Distance (0,4 à 18 m) |
+| Monter, descendre le point regardé | — | Hauteur (du sol au plafond) |
+| Vues prêtes | — | Dessus (plan), ¾, Face, Robot (autour du départ) |
+
+Les objets masqués par la coupe ne se sélectionnent pas et ne reçoivent pas les dépôts : le clic atteint ce qui est derrière. « Jouer » rétablit la caméra à la troisième personne derrière le R‑01.
+
 ## Signaux dans la vue
 
 En mode Édition, chaque liaison est dessinée comme un fil, orange à la source et cyan à la destination, visible à travers les objets ; masquer un objet masque ses fils. « Relier dans la vue » part de l’objet sélectionné (il doit émettre un signal) : le clic suivant sur un récepteur crée la liaison vers sa première entrée libre du même type (tout-ou-rien ou angle). Les refus sont expliqués : objet sans sortie, récepteur sans entrée, type incompatible, entrées toutes reliées, objets déjà reliés (`content/room-edit.ts`, `proposeLink`). La liste « Signaux » de l’inspecteur reste disponible pour choisir une entrée précise.

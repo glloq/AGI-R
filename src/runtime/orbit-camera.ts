@@ -29,6 +29,12 @@ export const ORBIT_LIMITS = {
   margin: 0.14,
 } as const;
 
+/**
+ * Editor camera: free around the focus, outside the room if needed (walls and ceiling between the
+ * camera and the focus are cut away by the view), from a grazing view to a plan view.
+ */
+export const EDITOR_LIMITS = { ...ORBIT_LIMITS, minPitch: -0.1, maxPitch: 1.55, minDistance: 0.4, maxDistance: 18 } as const;
+
 /** Just behind and above the robot: about 0.85 m back, camera 0.55 m above the floor. */
 export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.25, distance: 0.85, tilt: 0 });
 
@@ -109,7 +115,8 @@ export function placeOrbit(
   // wins. Rising is the cheapest, then a small swing, then shortening; a top-down view is last.
   let best: { yaw: number; pitch: number; direction: Vec3; reach: number; cost: number } | undefined;
   for (const swing of [0, ...SWINGS]) {
-    for (let pitch = orbit.pitch; pitch <= ORBIT_LIMITS.maxPitch + 1e-9; pitch += 0.05) {
+    // At least the requested pitch is tried, even above the play limit (editor plan view).
+    for (let pitch = orbit.pitch; pitch <= Math.max(ORBIT_LIMITS.maxPitch, orbit.pitch) + 1e-9; pitch += 0.05) {
       const cost = 0.6 * Math.max(0, Math.min(pitch, RISE) - orbit.pitch) + 1.6 * Math.max(0, pitch - Math.max(RISE, orbit.pitch)) +
         0.8 * Math.abs(swing);
       if (best && cost >= best.cost) continue;
@@ -154,13 +161,14 @@ export function orbitLook(target: Vec3, placed: { pitch: number; distance: numbe
  */
 export function adjustOrbit(
   orbit: Orbit, change: Partial<{ yaw: number; pitch: number; distance: number }>, fits: (orbit: Orbit) => number,
+  limits: { minPitch: number; maxPitch: number; maxTilt: number; minDistance: number; maxDistance: number } = ORBIT_LIMITS,
 ): Orbit {
   // Pitch below the lowest camera turns into an upward look; raising the camera first lowers it.
   let tilt = orbit.tilt ?? 0;
   let pitch = orbit.pitch + (change.pitch ?? 0);
-  if (pitch < ORBIT_LIMITS.minPitch) {
-    tilt = Math.min(ORBIT_LIMITS.maxTilt, tilt + ORBIT_LIMITS.minPitch - pitch);
-    pitch = ORBIT_LIMITS.minPitch;
+  if (pitch < limits.minPitch) {
+    tilt = Math.min(limits.maxTilt, tilt + limits.minPitch - pitch);
+    pitch = limits.minPitch;
   } else if (tilt > 0 && (change.pitch ?? 0) > 0) {
     const used = Math.min(tilt, change.pitch ?? 0);
     tilt -= used;
@@ -168,13 +176,13 @@ export function adjustOrbit(
   }
   const next: Orbit = {
     yaw: orbit.yaw + (change.yaw ?? 0),
-    pitch: Math.max(ORBIT_LIMITS.minPitch, Math.min(ORBIT_LIMITS.maxPitch, pitch)),
+    pitch: Math.max(limits.minPitch, Math.min(limits.maxPitch, pitch)),
     distance: orbit.distance,
     tilt,
   };
   if (change.distance) {
-    const fit = Math.max(ORBIT_LIMITS.minDistance, Math.min(ORBIT_LIMITS.maxDistance, fits(next)));
-    next.distance = Math.max(ORBIT_LIMITS.minDistance, Math.min(fit, orbit.distance + change.distance));
+    const fit = Math.max(limits.minDistance, Math.min(limits.maxDistance, fits(next)));
+    next.distance = Math.max(limits.minDistance, Math.min(fit, orbit.distance + change.distance));
   }
   return next;
 }

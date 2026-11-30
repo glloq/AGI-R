@@ -43,7 +43,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const room = editor.document;
     if (!room) return undefined;
     const { origin, direction } = session().edit.ray(x, y);
-    return surfaceHit(room, origin as Vec3, direction as Vec3, ignore);
+    // Walls and ceiling cut away by the editor camera let the pointer reach the room behind.
+    const cut = session().edit.cutaway;
+    const visible = cut.size ? { entities: room.entities.filter(entity => !cut.has(entity.id)) } : room;
+    return surfaceHit(visible, origin as Vec3, direction as Vec3, ignore);
   }
 
   function propose(choice: string, x: number, y: number): Proposal | undefined {

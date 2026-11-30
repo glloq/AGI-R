@@ -76,6 +76,9 @@ export class View {
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
+  private cutKey = '';
+  private cutIds = new Set<string>();
+  get cutaway(): ReadonlySet<string> { return this.cutIds; }
   private hiddenIds: ReadonlySet<string> = new Set();
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
@@ -246,7 +249,7 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = this.editable ? !this.hiddenIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity);
+      object.visible = this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity);
       const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? entity.position : world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -322,7 +325,10 @@ export class View {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));
     } else {
-      const placed = placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
+      // Editor: the camera is free; the walls and ceiling in the way are cut away below.
+      const placed = this.editable && this.focus
+        ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
+        : placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
       const now = performance.now();
@@ -348,6 +354,7 @@ export class View {
       this.camera.lookAt(this.smoothedLook);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
+      if (this.editable) this.cutAway(target);
       this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
     }
     if (this.camera.fov !== zoom) {
@@ -572,6 +579,57 @@ export class View {
       this.selection.box.max.set(x + w / 2, y + h / 2, z + d / 2);
       this.selection.visible = true;
     }
+    this.changes++;
+  }
+
+  /**
+   * Edit mode « dollhouse »: large solids crossing the line from the camera to the focus (walls,
+   * ceiling, big partitions) are hidden, so the room is seen from outside or from above without
+   * any collision for the editor camera. Small objects always stay visible.
+   */
+  private cutAway(target: T.Vector3) {
+    const from = this.camera.position;
+    const direction = target.clone().sub(from);
+    const length = direction.length();
+    direction.normalize();
+    const ray = new T.Ray(from.clone(), direction);
+    const box = new T.Box3();
+    const hit = new T.Vector3();
+    const cut = new Set<string>();
+    for (const { entity } of this.dynamic) {
+      const id = entity.id;
+      if (!entity.solid || Math.max(...entity.size) < 1.2) continue;
+      const [x, y, z] = entity.position;
+      const [w, h, d] = entity.size;
+      box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      // The floor under the focus never hides; anything else between camera and focus does.
+      if (box.containsPoint(target)) continue;
+      if (ray.intersectBox(box, hit) && hit.distanceTo(from) < length) cut.add(id);
+    }
+    // What hangs on a cut wall (displays, switches, lamps: non-solid) goes with it.
+    if (cut.size) {
+      const cutBoxes = this.dynamic.filter(item => cut.has(item.entity.id)).map(({ entity }) => {
+        const [x, y, z] = entity.position;
+        const [w, h, d] = entity.size;
+        return new T.Box3(new T.Vector3(x - w / 2 - 0.12, y - h / 2 - 0.12, z - d / 2 - 0.12), new T.Vector3(x + w / 2 + 0.12, y + h / 2 + 0.12, z + d / 2 + 0.12));
+      });
+      for (const { entity } of this.dynamic) {
+        if (entity.solid || cut.has(entity.id)) continue;
+        const [x, y, z] = entity.position;
+        const [w, h, d] = entity.size;
+        box.min.set(x - w / 2, y - h / 2, z - d / 2);
+        box.max.set(x + w / 2, y + h / 2, z + d / 2);
+        if (box.containsPoint(target)) continue;
+        if (cutBoxes.some(wall => wall.containsBox(box))) cut.add(entity.id);
+      }
+    }
+    const key = [...cut].sort().join('|');
+    if (key === this.cutKey) return;
+    this.cutKey = key;
+    this.cutIds = cut;
+    for (const { entity, object } of this.dynamic) object.visible = !this.hiddenIds.has(entity.id) && !cut.has(entity.id);
+    this.renderer.domElement.dataset.editCutaway = String(cut.size);
     this.changes++;
   }
 
