@@ -35,6 +35,12 @@ function quarterTurn(entity: Entity): Entity {
     for (const [face, value] of Object.entries(entity.surface.faces) as [Face, Faces[Face]][]) faces[turnFace[face]] = value;
     turned.surface = { ...entity.surface, faces };
   }
+  // Collider fractions: new x = old z, new z = 1 - old x (+X turns to -Z).
+  if (entity.colliders) {
+    turned.colliders = entity.colliders.map(({ min, max }) => ({
+      min: [min[2], min[1], 1 - max[0]], max: [max[2], max[1], 1 - min[0]],
+    }));
+  }
   const mechanism = entity.mechanism;
   if (!mechanism) return turned;
   switch (mechanism.type) {

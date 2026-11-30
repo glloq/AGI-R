@@ -2,7 +2,10 @@ import type { Room } from '../content/room';
 
 type Vec3 = [number, number, number];
 
-/** Orbit around the robot: yaw and pitch in radians, distance in metres. */
+/**
+ * Orbit around the robot: yaw and pitch in radians, distance in metres. In play the yaw is
+ * relative to the robot heading (third-person camera behind R-01); the editor uses it as is.
+ */
 export interface Orbit {
   yaw: number;
   pitch: number;
@@ -12,13 +15,18 @@ export interface Orbit {
 export const ORBIT_LIMITS = {
   minPitch: -0.12,
   maxPitch: 1.45,
-  minDistance: 0.55,
-  maxDistance: 4.5,
+  /** R-01 is 38 cm tall in a 2.5 m human room: the camera stays close, at robot scale. */
+  minDistance: 0.4,
+  maxDistance: 3,
   /** Gap kept between the camera and walls, floor or ceiling (near plane is 0.1 m). */
   margin: 0.14,
 } as const;
 
-export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: Math.atan2(1.35, 2), distance: Math.hypot(2, 1.35) });
+/** Just behind and above the robot: about 1 m back, camera 0.65 m above the floor. */
+export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.3, distance: 1.05 });
+
+/** Sideways swings tried, in order, when rising is not enough to keep the distance. */
+const SWINGS = [0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6];
 
 /** Shell thickness assumed when no wall data says otherwise (createClosedRoom uses 0.15 m). */
 const SHELL = 0.15;
@@ -68,31 +76,38 @@ export function interiorReach(origin: Vec3, direction: Vec3, interior: Interior 
 }
 
 /**
- * Camera placement for an orbit around `target`: the requested distance, shortened so the
- * camera stays inside the room and in front of the first solid along the way.
- * `obstruction` returns the free fraction of a segment (World.obstruction).
+ * Camera placement for an orbit around `target`. The requested distance is kept when possible:
+ * first by rising (higher pitch, like sliding up a wall), then by swinging slightly sideways.
+ * Only when nothing fits is the camera brought closer, in front of the first solid: it never
+ * leaves the room nor crosses a wall. `obstruction` returns the free fraction of a segment.
  */
 export function placeOrbit(
   target: Vec3, orbit: Orbit, interior: Interior | undefined,
   obstruction: (start: Vec3, end: Vec3, margin: number) => number,
 ) {
-  // Near a wall the requested distance may not fit: slide the camera up the wall (higher pitch)
-  // until it does, like a third-person camera, instead of collapsing onto the robot.
-  let pitch = orbit.pitch;
-  let best = { pitch, reach: interiorReach(target, orbitDirection(orbit), interior) };
-  for (let candidate = orbit.pitch; best.reach < orbit.distance && candidate <= ORBIT_LIMITS.maxPitch + 1e-9; candidate += 0.05) {
-    const reach = interiorReach(target, orbitDirection({ yaw: orbit.yaw, pitch: candidate }), interior);
-    if (reach > best.reach + 1e-6) best = { pitch: candidate, reach };
+  const reachFor = (yaw: number, pitch: number) => {
+    const direction = orbitDirection({ yaw, pitch });
+    const inside = Math.min(orbit.distance, interiorReach(target, direction, interior));
+    if (inside <= 0) return { direction, reach: 0 };
+    const end: Vec3 = [target[0] + direction[0] * inside, target[1] + direction[1] * inside, target[2] + direction[2] * inside];
+    const free = obstruction(target, end, 0.07);
+    return { direction, reach: free < 1 ? Math.max(0, inside * free - 0.03) : inside };
+  };
+  let best: { yaw: number; pitch: number; direction: Vec3; reach: number } | undefined;
+  search: for (const swing of [0, ...SWINGS]) {
+    for (let pitch = orbit.pitch; pitch <= ORBIT_LIMITS.maxPitch + 1e-9; pitch += 0.05) {
+      const yaw = orbit.yaw + swing;
+      const { direction, reach } = reachFor(yaw, pitch);
+      if (!best || reach > best.reach + 1e-6) best = { yaw, pitch, direction, reach };
+      if (reach >= orbit.distance - 1e-6) break search;
+    }
   }
-  pitch = best.pitch;
-  const direction = orbitDirection({ yaw: orbit.yaw, pitch });
-  const wanted = Math.min(orbit.distance, best.reach);
-  const end: Vec3 = [target[0] + direction[0] * wanted, target[1] + direction[1] * wanted, target[2] + direction[2] * wanted];
-  const free = wanted > 0 ? obstruction(target, end, 0.07) : 1;
-  const distance = Math.max(0.02, wanted * free - (free < 1 ? 0.03 : 0));
+  const { yaw, pitch, direction, reach } = best!;
+  const distance = Math.max(0.02, reach);
   return {
     distance,
     pitch,
+    yaw,
     position: [target[0] + direction[0] * distance, target[1] + direction[1] * distance, target[2] + direction[2] * distance] as Vec3,
   };
 }

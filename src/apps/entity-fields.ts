@@ -1,6 +1,7 @@
 import type { Entity } from '../content/room';
 import { faces, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceSurface } from '../rendering/surfaces/geometry';
+import { kitColliders } from '../content/asset-kit';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -19,6 +20,7 @@ const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', 
  * markup, same rules, so both editors produce identical documents.
  */
 export const entityFieldsMarkup = `
+  <label class="inline" data-colliders-label hidden><input data-colliders type="checkbox"> Plateau et pieds : le robot passe dessous</label>
   <fieldset class="entity-surface" data-surface-fields>
     <legend>Matériau des faces</legend>
     <label>Faces <select data-surface-face></select></label>
@@ -63,6 +65,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const reveal = q<HTMLSelectElement>('[data-decal-reveal]');
   const light = q<HTMLSelectElement>('[data-decal-light]');
   const clue = q<HTMLInputElement>('[data-decal-clue]');
+  const colliders = q<HTMLInputElement>('[data-colliders]');
+  const collidersLabel = q<HTMLLabelElement>('[data-colliders-label]');
   face.add(new Option('Toutes les faces', ''));
   for (const name of faces) face.add(new Option(faceNames[name], name));
   for (const [value, label] of Object.entries(facingNames)) facing.add(new Option(label, value));
@@ -118,6 +122,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const mechanism = next?.mechanism;
       const isDecal = mechanism?.type === 'decal';
       decalFields.hidden = !isDecal;
+      const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
+      collidersLabel.hidden = !preset;
+      colliders.checked = Boolean(next?.colliders);
       surfaceFields.hidden = !next || isDecal || next.shape === 'ramp';
       for (const element of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-surface-fields] :is(input,select)')) element.disabled = !next;
       showSurface();
@@ -154,6 +161,11 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale };
           next.surface = { ...next.surface, faces: Object.keys(facesNow).length ? facesNow : undefined };
         }
+      }
+      if (!collidersLabel.hidden && next.model) {
+        const preset = kitColliders(next.model, next.size);
+        if (colliders.checked && preset) next.colliders = preset;
+        else delete next.colliders;
       }
       if (next.mechanism?.type === 'decal') {
         const kind = content.value as 'text' | 'symbol' | 'texture';
