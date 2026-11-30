@@ -41,7 +41,8 @@ export async function approachPrompt(page: Page, heading: number, prompt: string
   await face(page, heading);
   await page.keyboard.down('w');
   try {
-    await expect(page.locator('[data-status]')).toContainText(prompt);
+    // Real time: on a slow software renderer (CI) frames drop ticks and R-01 advances slower.
+    await expect(page.locator('[data-status]')).toContainText(prompt, { timeout: 15_000 });
   } finally {
     await page.keyboard.up('w');
   }
