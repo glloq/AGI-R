@@ -4,18 +4,12 @@
 
 AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D sur navigateur. Un petit robot à chenilles, équipé de jumelles, se réveille dans un complexe inconnu. Une IA communique via des terminaux, reçoit les réponses et propose des indices facultatifs. Le joueur explore des salles, ouvre des portes, manipule des mécanismes, collecte des objets et relie des indices parfois éloignés dans le donjon.
 
-## Jouer, tester et créer
+## Prototype et Studio
 
-| Accès | À quoi il sert |
-|---|---|
-| [Jouer au prototype](https://glloq.github.io/AGI-R/#/play) | Parcourir l’atelier et son annexe pour essayer le pilotage et les mécanismes en situation de jeu. |
-| [Tester les mécanismes dans le Lab bêta](https://glloq.github.io/AGI-R/#/lab) | Choisir une scène, reproduire une énigme et observer ses signaux. |
-| [Ouvrir le Studio de création](https://glloq.github.io/AGI-R/?page=studio) | Construire une salle, relier ses mécanismes et l’essayer avec « Jouer ici ». |
-| [Ouvrir le Benchmark](https://glloq.github.io/AGI-R/#/benchmark) | Mesurer le rendu et exporter les résultats. |
+- [Prototype Sandbox](https://glloq.github.io/AGI-R/?page=sandbox) — piloter le R‑01, choisir une scène et tester ses mécanismes.
+- [Studio de création](https://glloq.github.io/AGI-R/?page=studio) — construire une salle, relier ses mécanismes et lancer un essai avec « Jouer ici ».
 
-Pour suivre le développement, consulter [l’état du moteur et des prochaines étapes](docs/STATUS.md), le [guide des tests bêta](docs/11-beta.md) et les [résultats de la CI et archives bêta](https://github.com/glloq/AGI-R/actions/workflows/ci.yml).
-
-Les liens GitHub Pages suivent le dernier déploiement réussi de `main`.
+[État du moteur](docs/STATUS.md) · [Guide des tests bêta](docs/11-beta.md)
 
 ## Priorité : le moteur avant le contenu
 
@@ -33,7 +27,7 @@ Construire un moteur générique, modulaire, déterministe autant que possible, 
 
 Three.js + WebGL 2, TypeScript strict, Vite, glTF/GLB, IndexedDB ; physique dynamique optionnelle, pas de LLM ni backend obligatoire. Import/export Blender bidirectionnel avec métadonnées de jeu séparées et identifiants stables. Déploiement statique GitHub Pages visé : https://glloq.github.io/AGI-R/.
 
-Quatre entrées envisagées : Player, Studio, Lab (mécanismes isolés), Benchmark. Le premier livrable est un laboratoire jouable, pas une campagne complète.
+Le premier livrable réunit un prototype Sandbox jouable et un Studio de création. Le Player et le Benchmark restent des outils de développement.
 
 ## Documentation de référence
 
@@ -57,7 +51,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir `#/lab` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Dans les deux vues, **Q/D** ou **←/→** font pivoter le châssis, et **Z/S** ou **↑/↓** font avancer ou reculer dans son axe. Combine les touches pour braquer en roulant. **A** change la vue sans modifier la conduite. Dans la vue du robot, glisse à la souris pour viser, utilise **+ / −** pour zoomer et appuie sur **E** pour prendre la photo. **P** affiche la dernière photo sur la première surface visée et la masque au second appui. En reculant, la projection grandit jusqu’aux bords disponibles. Sous un angle oblique, elle se déforme avec la perspective. La photo ajoute de la lumière à la surface, dont la texture reste visible. Le zoom de la caméra agit sur le cadrage de la photo. Hors de la vue du robot, **E** interagit avec les mécanismes.
+Ouvrir `?page=sandbox` pour choisir une scène et suivre les signaux. Le laboratoire propose un interrupteur et sa porte, une transmission angulaire, un module à déposer dans un socle, un rayon à orienter vers un détecteur, une double commande temporisée, une combinaison plaque-compteur, une séquence A → C → B et une mémoire à rétroaction. Dans les deux vues, **Q/D** ou **←/→** font pivoter le châssis, et **Z/S** ou **↑/↓** font avancer ou reculer dans son axe. Combine les touches pour braquer en roulant. **A** change la vue sans modifier la conduite. Dans la vue du robot, glisse à la souris pour viser, utilise **+ / −** pour zoomer et appuie sur **E** pour prendre la photo. **P** affiche la dernière photo sur la première surface visée et la masque au second appui. En reculant, la projection grandit jusqu’aux bords disponibles. Sous un angle oblique, elle se déforme avec la perspective. La photo ajoute de la lumière à la surface, dont la texture reste visible. Le zoom de la caméra agit sur le cadrage de la photo. Hors de la vue du robot, **E** interagit avec les mécanismes.
 
 **& / é** monte ou descend la tête, **" / '** la tourne vers Y− ou Y+. **B** active les jumelles en vue extérieure et **F** allume la lampe. La photo est conservée lors des changements de salle du Player pendant la visite.
 

@@ -22,10 +22,10 @@ async function navigate() {
     return;
   }
   const path: keyof typeof routes = page === 'studio' || page === 'studio-test' ? `/${page}`
-    : Object.hasOwn(routes, hash) && hash !== '/studio-test' ? hash as keyof typeof routes : '/play';
+    : page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' ? '/lab' : hash as keyof typeof routes;
   for (const link of document.querySelectorAll('nav a')) {
     const href = link.getAttribute('href');
-    if (href === `./#${path}` || (href === './?page=studio' && path === '/studio')) link.setAttribute('aria-current', 'page');
+    if ((href === './?page=sandbox' && path === '/lab') || (href === './?page=studio' && path === '/studio')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
   try {

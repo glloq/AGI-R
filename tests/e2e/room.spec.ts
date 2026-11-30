@@ -50,7 +50,7 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
   await expect(page.locator('[data-trace]')).toBeEmpty();
-  await page.getByRole('link', { name: 'Player' }).click();
+  await page.goto('./#/play');
   await expect(canvas).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
   await page.reload();
@@ -65,7 +65,7 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Benchmark' }).click();
+  await page.goto('./#/benchmark');
   await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter JSON' }).click();
@@ -304,7 +304,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
 });
 
 test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
-  await page.goto('./#/lab?scene=alignment');
+  await page.goto('./?page=sandbox&scene=alignment');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
   await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
   await page.getByText('Signaux en direct', { exact: true }).click();
@@ -323,7 +323,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await expect(sum).toContainText('0.00 rad');
   await expect(lamp.getByRole('cell').last()).toHaveText('inactif');
   await page.getByLabel('Scène', { exact: true }).selectOption('memory');
-  await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', '#/lab?scene=memory');
+  await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', './?page=sandbox&scene=memory');
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
 });
@@ -420,7 +420,7 @@ test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', 
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
   await expect(canvas).toHaveAttribute('data-robot-size', /^[\d.]+,0\.380,[\d.]+$/);
-  await page.getByRole('link', { name: 'Lab' }).click();
+  await page.goto('./#/lab');
   await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
   await expect(canvas).toHaveCount(1);
   expect(requests).toBe(1);
@@ -433,9 +433,8 @@ test('conserve la scène jouable si le GLB du robot est indisponible', async ({ 
   await expect(page.locator('[data-hud]')).toContainText('FPS');
 });
 
-test('ouvre la page autonome d’articulation depuis la navigation', async ({ page }) => {
-  await page.goto('./#/play');
-  await page.getByRole('link', { name: 'Atelier R‑01' }).click();
+test('ouvre la page autonome d’articulation', async ({ page }) => {
+  await page.goto('./robot/r01-v4-1-preview.html');
   await expect(page).toHaveURL(/\/AGI-R\/robot\/r01-v4-1-preview\.html$/);
   await expect(page).toHaveTitle('AGI-R — Atelier R-01');
   await expect(page.locator('canvas').first()).toBeVisible();
@@ -872,4 +871,17 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   await page.keyboard.up('d');
   expect(await heading()).toBeLessThan(headingBeforeReverse);
   expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
+});
+
+test('ouvre le Sandbox et le Studio depuis les deux accès publics', async ({ page }) => {
+  await page.goto('./');
+  const navigation = page.getByRole('navigation', { name: 'Modes' });
+  await expect(navigation.getByRole('link')).toHaveCount(2);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await navigation.getByRole('link', { name: 'Studio de création' }).click();
+  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+  await navigation.getByRole('link', { name: 'Prototype Sandbox' }).click();
+  await expect(page).toHaveURL(/\?page=sandbox$/);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
 });

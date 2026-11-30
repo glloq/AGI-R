@@ -3,9 +3,10 @@ import { fillSceneOptions, layout } from './layout';
 import { startSession } from './session';
 
 export function mount(host: HTMLElement) {
-  const request = new URLSearchParams(location.hash.split('?')[1]).get('scene');
+  const request = new URLSearchParams(location.search).get('scene')
+    ?? new URLSearchParams(location.hash.split('?')[1]).get('scene');
   const initial = labScenes.find(entry => entry.key === request) ?? labScenes[0]!;
-  const stage = layout(host, initial.label, 'Lab', `
+  const stage = layout(host, initial.label, 'Sandbox', `
     <section class="panel">
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
       <button type="button" data-reset>Réinitialiser la scène</button>
@@ -46,7 +47,7 @@ export function mount(host: HTMLElement) {
   function describe(selected: typeof initial) {
     title.textContent = selected.label;
     guide.textContent = selected.guide;
-    link.href = `#/lab?scene=${selected.key}`;
+    link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
     body.replaceChildren();
     const linked = new Set(selected.room.links.flatMap(({ from, to }) => [from, to]));
     cells = session.world.room.entities.flatMap(entity => {
