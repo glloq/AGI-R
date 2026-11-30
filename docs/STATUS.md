@@ -66,6 +66,18 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Projecteur photo : vraie focale (2026-11-30)
+
+Avant, la photo était un plan collé sur une seule face de collider, rétréci pour tenir dans ses bords. Elle ne débordait jamais et ne grandissait plus avec la distance dès que l’objet visé était plus petit que l’image.
+
+Maintenant, le projecteur du R‑01 est un spot dont la carte de lumière est la photo, centrée dans une diapositive carrée bordée de noir. Le rapport de projection est fixe (1,5) : l’image mesure la distance divisée par 1,5, sans aucune limite de surface. Elle déborde sur tout ce qui se trouve dans le cône, l’objet visé porte une ombre sur ce qui est derrière lui, et la luminosité décroît avec le carré de la distance. Le cône passe par les coins de l’image : rien n’est coupé.
+
+Les trames codées (moiré, chiffre masqué) restent dans la face du lecteur, comme indice fonctionnel à la lisibilité garantie. La lecture d’un lecteur reste géométrique et ne dépend jamais des pixels.
+
+Coût : une lumière avec ombre, présente seulement pendant la projection. Sa carte d’ombre (512 px en économique, 1 024 px sinon) n’est recalculée que si le projecteur bouge. Les programmes de rendu sont compilés d’avance pour la lampe, le projecteur et les deux ensemble.
+
+Vérification : tests unitaires de la focale et e2e d’optique 10/10 (l’image s’agrandit en reculant, `data-projection-width`). Contrôle visuel sous SwiftShader. Non mesuré sur matériel ancien.
+
 ## Échelle humaine : caméra proche, mobilier franchissable et salle de démo (2026-11-30)
 
 - **Caméra 3e personne** : l’orbite suit le cap du robot, à 1,05 m derrière et environ 0,65 m de haut, avec un zoom de 0,4 à 3 m borné par la pièce. Près d’un mur ou d’un meuble, la caméra monte d’abord, puis pivote par crans de 0,15 rad jusqu’à 0,6 rad. Elle ne se rapproche qu’en dernier recours et ne traverse jamais un solide (tests sur la salle de référence, tous angles). En édition, l’orbite reste absolue autour du point visé.

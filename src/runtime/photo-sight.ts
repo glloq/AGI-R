@@ -7,6 +7,23 @@ type Position = [number, number, number];
 const photoRange = 6;
 const photoThrowRatio = 1.5;
 
+/**
+ * Size of the projected picture on a surface at `distance`, like a real projector with a fixed
+ * throw ratio: twice as far, twice as large. Never limited by the surface it lands on: what does
+ * not fit spills over onto what lies behind.
+ */
+export function projectedImageSize(distance: number, aspect: number) {
+  const width = distance / photoThrowRatio;
+  return { width, height: width / aspect };
+}
+
+/** Half-angle of the projector cone that circumscribes the picture rectangle. */
+export function projectorConeAngle(aspect: number) {
+  const half = 0.5 / photoThrowRatio;
+  return Math.atan(Math.hypot(half, half / aspect));
+}
+
+/** Picture width on a photo reader face (the trames stay inside the reader). */
 export function projectedPhotoWidth(distance: number, aspect: number, availableWidth: number, availableHeight: number) {
   return Math.min(distance / photoThrowRatio, availableWidth, availableHeight * aspect);
 }

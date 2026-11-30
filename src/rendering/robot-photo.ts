@@ -1,7 +1,7 @@
 import { paintCipher } from './visual-cipher';
 import { paintMoire } from './moire';
-import { AdditiveBlending, CanvasTexture, Mesh, MeshBasicMaterial, NormalBlending, PlaneGeometry, SRGBColorSpace, Vector3, type Scene } from 'three';
-import { firstPhotoSurface, projectedPhotoWidth } from '../runtime/photo-sight';
+import { CanvasTexture, Mesh, MeshBasicMaterial, NormalBlending, PlaneGeometry, SpotLight, SRGBColorSpace, Vector3, type Scene } from 'three';
+import { firstPhotoSurface, projectedImageSize, projectedPhotoWidth, projectorConeAngle } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
 
 export class RobotPhoto {
@@ -57,12 +57,16 @@ export class PhotoProjection {
   private readonly photoHorizontal = { value: new Vector3() };
   private readonly photoVertical = { value: new Vector3() };
   private readonly projectorDepth = { value: new Vector3() };
-  private readonly right = new Vector3();
-  private readonly up = new Vector3();
-  private readonly planeX = new Vector3();
-  private readonly planeY = new Vector3();
   private readonly composite = document.createElement('canvas');
+  /** Plain photos: a real projector (spot light whose cookie is the photo, with shadows). */
+  readonly projector = new SpotLight(0xffffff, 0, 7, 0.4, 0.02, 2);
+  private readonly slide = document.createElement('canvas');
+  private readonly slideTexture: CanvasTexture;
+  private slideRevision = 0;
+  private lastPose = '';
   mode: 'plain' | 'moire' | 'cipher' = 'plain';
+  /** Width of the picture on the surface aimed at, in metres (diagnostics and tests). */
+  footprint = 0;
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     this.texture = new CanvasTexture(photo.image);
@@ -93,13 +97,82 @@ export class PhotoProjection {
     this.mesh = new Mesh(new PlaneGeometry(), material);
     this.mesh.visible = false;
     scene.add(this.mesh);
+    this.slide.width = this.slide.height = 512;
+    this.slideTexture = new CanvasTexture(this.slide);
+    this.slideTexture.colorSpace = SRGBColorSpace;
+    this.projector.map = this.slideTexture;
+    this.projector.castShadow = true;
+    this.projector.shadow.mapSize.set(512, 512);
+    this.projector.shadow.camera.near = 0.05;
+    this.projector.shadow.bias = -0.0005;
+    this.projector.shadow.normalBias = 0.02;
+    this.projector.visible = false;
+    scene.add(this.projector, this.projector.target);
   }
 
+  /**
+   * The slide: the photo centred in a square, black around it (black emits no light). The cone
+   * circumscribes the picture, so its proportions and the throw ratio are exact.
+   */
+  private paintSlide() {
+    const g = this.slide.getContext('2d');
+    if (!g) return;
+    const aspect = this.photo.image.width / this.photo.image.height;
+    const angle = projectorConeAngle(aspect);
+    const extent = Math.tan(angle);
+    const half = this.slide.width / 2;
+    const width = (0.5 / 1.5) / extent * half * 2;
+    const height = width / aspect;
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, this.slide.width, this.slide.height);
+    g.drawImage(this.photo.image, half - width / 2, half - height / 2, width, height);
+    this.projector.angle = angle;
+    this.slideTexture.needsUpdate = true;
+    this.slideRevision = this.photo.revision;
+  }
+
+  /** Shadow map size of the projector (follows the quality profile). */
+  setShadowSize(size: number) {
+    if (this.projector.shadow.mapSize.x === size) return;
+    this.projector.shadow.mapSize.set(size, size);
+    this.projector.shadow.map?.dispose();
+    this.projector.shadow.map = null;
+  }
+
+  /**
+   * Places the projection for this frame. Returns whether the photo is projected and whether the
+   * projector moved (its shadow map then needs a refresh).
+   */
   place(world: World, origin: Vector3, direction: Vector3, enabled: boolean) {
     this.mesh.visible = false;
-    if (!enabled || !this.photo.revision) return false;
+    const wasOn = this.projector.visible;
+    this.projector.visible = false;
+    if (!enabled || !this.photo.revision) return { lit: false, moved: wasOn };
     const surface = firstPhotoSurface(world, origin.toArray(), direction.toArray());
-    if (!surface) return false;
+    const reader = surface?.entity.mechanism;
+    const pattern = reader?.type === 'photo-reader' ? reader.cipher ?? reader.moire : undefined;
+    if (!surface || !pattern) {
+      // A real projector: the picture grows with distance, spills past the object aimed at and
+      // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
+      if (this.slideRevision !== this.photo.revision) this.paintSlide();
+      this.mode = 'plain';
+      this.projector.position.copy(origin).addScaledVector(direction, 0.02);
+      this.projector.target.position.copy(origin).addScaledVector(direction, 2);
+      this.projector.target.updateMatrixWorld();
+      this.projector.intensity = 28;
+      this.projector.visible = true;
+      const aspect = this.photo.image.width / this.photo.image.height;
+      this.footprint = surface ? projectedImageSize(surface.distance, aspect).width : 0;
+      const pose = `${origin.toArray().map(value => value.toFixed(4))}|${direction.toArray().map(value => value.toFixed(4))}|${this.photo.revision}`;
+      const moved = pose !== this.lastPose || !wasOn;
+      this.lastPose = pose;
+      return { lit: true, moved };
+    }
+    return { lit: this.placeOnReader(world, surface, direction), moved: wasOn };
+  }
+
+  /** Coded photos (moiré, cipher) stay inside the reader face: their trames are the clue. */
+  private placeOnReader(world: World, surface: NonNullable<ReturnType<typeof firstPhotoSurface>>, direction: Vector3) {
     const { contact: point, center, distance, entity: { size } } = surface;
     const contact = new Vector3(...point);
     const directionValues = direction.toArray();
@@ -147,22 +220,7 @@ export class PhotoProjection {
     this.mesh.position.copy(contact).addScaledVector(normal, 0.002);
     this.mesh.lookAt(this.mesh.position.clone().add(normal));
     const material = this.mesh.material;
-    if (this.mode === 'plain') {
-      const incidence = Math.abs(direction.dot(normal));
-      material.blending = AdditiveBlending;
-      material.opacity = 0.64 * Math.sqrt(incidence) / (1 + (distance / 4) ** 2);
-      const warp = 1 + 2 * (1 - incidence);
-      const planeWidth = Math.min(width, imageWidth * warp);
-      const planeHeight = Math.min(height, imageWidth / aspect * warp);
-      this.mesh.scale.set(planeWidth, planeHeight, 1);
-      this.right.set(-direction.z, 0, direction.x).normalize();
-      this.up.crossVectors(this.right, direction);
-      this.planeX.set(planeWidth, 0, 0).applyQuaternion(this.mesh.quaternion);
-      this.planeY.set(0, planeHeight, 0).applyQuaternion(this.mesh.quaternion);
-      this.photoHorizontal.value.set(this.planeX.dot(this.right) / imageWidth, this.planeY.dot(this.right) / imageWidth, 0);
-      this.photoVertical.value.set(this.planeX.dot(this.up) * aspect / imageWidth, this.planeY.dot(this.up) * aspect / imageWidth, 0);
-      this.projectorDepth.value.set(this.planeX.dot(direction) / distance, this.planeY.dot(direction) / distance, 1);
-    } else {
+    {
       // The trames use dark cells as part of their legibility contract.
       material.blending = NormalBlending;
       material.opacity = 0.92;
@@ -176,6 +234,10 @@ export class PhotoProjection {
   }
 
   dispose() {
+    this.projector.removeFromParent();
+    this.projector.target.removeFromParent();
+    this.projector.shadow.dispose();
+    this.slideTexture.dispose();
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();

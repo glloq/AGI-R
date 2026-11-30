@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
-import { firstPhotoSurface, projectedPhotoWidth, robotSight } from '../src/runtime/photo-sight';
+import { firstPhotoSurface, projectedImageSize, projectedPhotoWidth, projectorConeAngle, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
 
 function fixture() {
@@ -82,4 +82,16 @@ it('ajuste la projection à la largeur et à la hauteur disponibles sans déform
   expect(projectedPhotoWidth(3, 16 / 9, 4, 0.45)).toBeCloseTo(0.8);
   expect(projectedPhotoWidth(3, 9 / 16, 4, 0.8)).toBeCloseTo(0.45);
   expect(projectedPhotoWidth(3, 16 / 9, 0, 2)).toBe(0);
+});
+
+it('le projecteur a une focale fixe : deux fois plus loin, une image deux fois plus grande, sans limite de surface', () => {
+  const near = projectedImageSize(1, 16 / 9);
+  const far = projectedImageSize(2, 16 / 9);
+  expect(far.width).toBeCloseTo(2 * near.width, 9);
+  expect(far.height).toBeCloseTo(2 * near.height, 9);
+  expect(near.width / near.height).toBeCloseTo(16 / 9, 9);
+  expect(projectedImageSize(3, 16 / 9).width).toBeCloseTo(2, 9);
+  // The cone passes through the picture corners: nothing of the photo is cut, nothing extra is lit.
+  const angle = projectorConeAngle(16 / 9);
+  expect(Math.tan(angle)).toBeCloseTo(Math.hypot(near.width / 2, near.height / 2), 9);
 });

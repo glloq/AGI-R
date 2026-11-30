@@ -288,9 +288,12 @@ export class View {
     this.placeholder.visible = !look.firstPerson && !this.visual;
     if (this.visual) this.visual.group.visible = !look.firstPerson;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const lit = this.projection.place(world, eye, direction, look.projecting);
+    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting);
+    // The projector casts shadows: refresh shadow maps when it moves or switches.
+    if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
+    this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
     if (look.firstPerson) {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));
@@ -414,6 +417,7 @@ export class View {
   }
 
   setShadowQuality(size: 512 | 1024) {
+    this.projection.setShadowSize(size === 512 ? 512 : 1024);
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x === size) return;
     shadow.mapSize.set(size, size);
@@ -529,12 +533,20 @@ export class View {
   warmShaders() {
     if (this.warmed || this.disposed) return;
     this.warmed = true;
-    const visible = this.lamp.visible;
-    this.lamp.visible = true;
+    // Programs depend on the visible light set: compile lamp, projector and both once, so neither
+    // F nor P stalls on first use.
+    const projector = this.projection.projector;
+    const lamp = this.lamp.visible;
+    const projecting = projector.visible;
     try {
-      void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      for (const [withLamp, withProjector] of [[true, false], [false, true], [true, true]] as const) {
+        this.lamp.visible = withLamp;
+        projector.visible = withProjector;
+        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      }
     } finally {
-      this.lamp.visible = visible;
+      this.lamp.visible = lamp;
+      projector.visible = projecting;
     }
   }
 
