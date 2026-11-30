@@ -1,7 +1,7 @@
 import './studio.css';
 import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
-import { labScenes } from '../content/lab-scenes';
+import { findLabScene, labCatalog } from '../content/lab-catalog';
 import { editorMarkup, mountEditor } from './studio-editor';
 import { ports, roomSchema } from '../content/room';
 import { download, fillSceneOptions } from './layout';
@@ -51,11 +51,13 @@ export function mount(host: HTMLElement) {
   input.value = JSON.stringify(room, null, 2);
   const { replace } = mountEditor(host, input);
   const examples = host.querySelector<HTMLSelectElement>('#studio-example')!;
-  fillSceneOptions(examples, labScenes);
-  host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = () => {
-    const example = labScenes.find(entry => entry.key === examples.value);
+  fillSceneOptions(examples, labCatalog);
+  host.querySelector<HTMLButtonElement>('[data-example]')!.onclick = async () => {
+    const example = findLabScene(examples.value);
     if (example) {
-      replace(JSON.stringify(example.room, null, 2));
+      const room = await example.load();
+      if (disposed) return;
+      replace(JSON.stringify(room, null, 2));
       result.textContent = 'Exemple chargé dans l’éditeur.';
     }
   };

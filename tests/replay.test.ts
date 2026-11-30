@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
-import { labScenes } from '../src/content/lab-scenes';
+import { loadLabScenes } from './lab-scenes';
 import { replay, roomFingerprint, simulateTick, type ReplayEntry } from '../src/runtime/replay';
 import { World } from '../src/runtime/world';
+
+const labScenes = await loadLabScenes();
 
 const scene = (key: string) => labScenes.find(entry => entry.key === key)!.room;
 

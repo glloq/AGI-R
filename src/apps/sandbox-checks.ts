@@ -1,4 +1,4 @@
-import { labScenes } from '../content/lab-scenes';
+import { labCatalog as labScenes } from '../content/lab-catalog';
 import { sandboxObjectives } from '../content/sandbox-objectives';
 import { SandboxCheck } from '../core/sandbox-check';
 import type { World } from '../runtime/world';
@@ -139,7 +139,7 @@ export function mountSandboxChecks(host: HTMLElement, selectScene: (key: string)
       return {
         scene: scene.key,
         label: scene.label,
-        room: scene.room.id,
+        room: scene.roomId,
         status: result ? outcome(result) : 'untested',
         expected: sandboxObjectives[scene.key],
         evidence: result?.check.evidence ?? [],

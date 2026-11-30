@@ -2,8 +2,10 @@ import { describe, expect, test } from 'vitest';
 import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../src/content/asset-kit';
 import { buildKitAsset, KIT_TRIANGLE_BUDGET } from '../src/rendering/kit/build';
 import type { Mechanism } from '../src/content/room';
-import { labScenes } from '../src/content/lab-scenes';
+import { loadLabScenes } from './lab-scenes';
 import { roomSchema } from '../src/content/room';
+
+const labScenes = await loadLabScenes();
 
 const sizes: [number, number, number][] = [[0.2, 0.15, 0.18], [1.4, 1, 0.15], [0.12, 2.4, 0.4], [0.65, 0.08, 0.1], [0.08, 0.3, 0.6]];
 

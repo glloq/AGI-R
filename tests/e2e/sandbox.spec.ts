@@ -409,3 +409,20 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
+
+test('n’applique que la dernière scène choisie quand les chargements se chevauchent', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  const select = page.getByLabel('Scène', { exact: true });
+  await select.evaluate((element: HTMLSelectElement) => {
+    for (const key of ['optics', 'kit', 'memory']) {
+      element.value = key;
+      element.dispatchEvent(new Event('change'));
+    }
+  });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+  await expect(page).toHaveURL(/scene=memory$/);
+  await page.waitForTimeout(500);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+});

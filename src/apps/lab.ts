@@ -1,7 +1,7 @@
 import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
-import { labScenes } from '../content/lab-scenes';
+import { findLabScene, labCatalog, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions, layout } from './layout';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
@@ -10,7 +10,7 @@ import { followActiveKit } from './active-kit';
 export function mount(host: HTMLElement) {
   const request = new URLSearchParams(location.search).get('scene')
     ?? new URLSearchParams(location.hash.split('?')[1]).get('scene');
-  const initial = labScenes.find(entry => entry.key === request) ?? labScenes[0]!;
+  const initial = findLabScene(request) ?? labCatalog[0]!;
   const stage = layout(host, initial.label, 'Sandbox', `
     <section class="panel">
       <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
@@ -64,9 +64,11 @@ export function mount(host: HTMLElement) {
   const link = host.querySelector<HTMLAnchorElement>('[data-scene-link]')!;
   const inspector = host.querySelector<HTMLDetailsElement>('[data-inspector]')!;
   const body = host.querySelector<HTMLTableSectionElement>('[data-signals]')!;
-  fillSceneOptions(scene, labScenes);
+  fillSceneOptions(scene, labCatalog);
   scene.value = initial.key;
-  let session = startSession(stage, initial.room);
+  // Assigned once the first scene chunk is loaded; `active` guards every use before that.
+  let session!: ReturnType<typeof startSession>;
+  let generation = 0;
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   const checks = mountSandboxChecks(host, key => {
@@ -78,7 +80,7 @@ export function mount(host: HTMLElement) {
   const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
   const editStatus = host.querySelector('[data-edit-status]')!;
   let paused = false;
-  let active = true;
+  let active = false;
   let mounted = true;
   pause.onclick = () => {
     if (!active) return;
@@ -134,13 +136,13 @@ export function mount(host: HTMLElement) {
     }
   }
 
-  function describe(selected: typeof initial) {
+  function describe(selected: LabScene) {
     checks.start(selected.key, session.world, profile.value);
     title.textContent = selected.label;
     guide.textContent = selected.guide;
     link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
     body.replaceChildren();
-    const linked = new Set(selected.room.links.flatMap(({ from, to }) => [from, to]));
+    const linked = new Set(session.world.room.links.flatMap(({ from, to }) => [from, to]));
     cells = session.world.room.entities.flatMap(entity => {
       if (!linked.has(entity.id) && entity.mechanism?.type !== 'receiver') return [];
       const row = body.insertRow();
@@ -151,20 +153,33 @@ export function mount(host: HTMLElement) {
     updateSignals();
   }
 
-  describe(initial);
   inspector.ontoggle = updateSignals;
   profile.onchange = () => {
     if (!active) return;
     session.setProfile(profile.value);
     checks.profile(profile.value);
   };
-  function reset() {
-    const selected = labScenes.find(entry => entry.key === scene.value);
+  /**
+   * Loads the selected scene chunk, then replaces the session. A newer selection or an unmount
+   * makes an older load obsolete: it never reaches the DOM or the GPU.
+   */
+  async function reset() {
+    const selected = findLabScene(scene.value);
     if (!selected) return false;
+    const token = ++generation;
+    let room: unknown;
+    try {
+      room = await selected.load();
+    } catch (error) {
+      if (token === generation && mounted) reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      return false;
+    }
+    if (token !== generation || !mounted) return false;
+    const previous = active ? session.world.room.id : undefined;
     try {
       if (active) session.dispose();
       active = false;
-      session = startSession(stage, selected.room);
+      session = startSession(stage, room);
       active = true;
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
@@ -175,16 +190,19 @@ export function mount(host: HTMLElement) {
       describe(selected);
       return true;
     } catch (error) {
-      scene.value = labScenes.find(entry => entry.room.id === session.world.room.id)?.key ?? initial.key;
+      scene.value = labCatalog.find(entry => entry.roomId === previous)?.key ?? initial.key;
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
       return false;
     }
   }
-  scene.onchange = () => {
-    if (reset()) history.replaceState(history.state, '', link.href);
+  scene.onchange = async () => {
+    if (await reset()) history.replaceState(history.state, '', link.href);
   };
-  host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
+  host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();
+  reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
+  void reset();
   stage.addEventListener('diagnostic', () => {
+    if (!active) return;
     trace.textContent = session.trace.join('\n');
     checks.model(stage.querySelector('canvas')?.dataset.robotModel ?? '');
     const metrics = session.diagnostics;
