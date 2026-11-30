@@ -390,6 +390,205 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
   await expect(trace).toContainText('gate · inactif');
 });
 
+/** Holds forward on the paused clock until the status shows `prompt`. */
+async function driveUntil(page: Page, prompt: string, limit = 4000) {
+  const status = page.locator('[data-status]');
+  await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < limit && !(await status.textContent())?.includes(prompt); elapsed += 100) {
+      await page.clock.runFor(100);
+    }
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.clock.runFor(400);
+  await expect(status).toContainText(prompt);
+}
+
+async function robotPosition(page: Page) {
+  const [x, , z] = (await page.locator('canvas[data-robot-model]').getAttribute('data-robot-position'))!.split(',').map(Number);
+  return { x: x!, z: z! };
+}
+
+/**
+ * Turns towards a floor point and drives there on the paused clock (waypoint navigation). Each
+ * leg stops at the closest approach, then the robot re-aims: small heading errors never add up.
+ */
+async function goTo(page: Page, x: number, z: number, limit = 6000) {
+  const distance = async () => {
+    const here = await robotPosition(page);
+    return Math.hypot(x - here.x, z - here.z);
+  };
+  for (let leg = 0; leg < 4 && await distance() > 0.15; leg++) {
+    const start = await robotPosition(page);
+    await face(page, Math.atan2(-(x - start.x), -(z - start.z)), true);
+    let best = await distance();
+    await page.keyboard.down('w');
+    try {
+      for (let elapsed = 0; elapsed < limit; elapsed += 50) {
+        await page.clock.runFor(50);
+        const now = await distance();
+        if (now < 0.1 || now > best + 0.02) break;
+        best = Math.min(best, now);
+      }
+    } finally {
+      await page.keyboard.up('w');
+    }
+    await page.clock.runFor(400);
+  }
+  expect(await distance(), `waypoint ${x}, ${z}`).toBeLessThan(0.3);
+}
+
+async function faceTowards(page: Page, x: number, z: number, prompt?: string) {
+  const here = await robotPosition(page);
+  await face(page, Math.atan2(-(x - here.x), -(z - here.z)), true);
+  if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
+}
+
+test('termine la campagne au clavier jusqu’au message final', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./#/play');
+  const canvas = page.locator('canvas[data-robot-model]');
+  const title = page.getByRole('heading', { level: 1 });
+  const arrive = async (room: string) => {
+    await expect(title).toHaveText(room);
+    await page.clock.runFor(300);
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+    await canvas.focus();
+  };
+  await canvas.focus();
+  await page.clock.runFor(300);
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // Atelier → annexe → salle des relais.
+  await goTo(page, 1.075, 0.85);
+  await faceTowards(page, 1.075, 0.325, 'Interrupteur');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 0, 0.2);
+  await goTo(page, 0, -1.35);
+  await page.keyboard.press('e');
+  await arrive('Annexe de liaison');
+  await goTo(page, 0, -1.0);
+  await page.keyboard.press('e');
+  await arrive('Salle des relais');
+  await goTo(page, -2.2, 1.05);
+  await faceTowards(page, -2.2, 0.6, 'Relais gauche');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 2.2, 1.05);
+  await faceTowards(page, 2.2, 0.6, 'Relais droit');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 0, 0.2);
+  await goTo(page, 0, -1.75);
+  await faceTowards(page, 0, -2.2);
+  await page.keyboard.press('e');
+  await arrive('Baie optique');
+  // Baie optique : trois crans de manivelle orientent le rayon rouge vers le détecteur.
+  await goTo(page, 1.4, 1.35);
+  await faceTowards(page, 1.4, 0.9, 'Manivelle du miroir');
+  for (let press = 0; press < 3; press++) {
+    await page.keyboard.press('e');
+    await page.clock.runFor(100);
+  }
+  await goTo(page, 0.35, 0.2);
+  await goTo(page, 0.35, -1.75);
+  await faceTowards(page, 0, -2.2);
+  await page.keyboard.press('e');
+  await arrive('Chambre forte');
+  // Chambre forte : code observé dans la salle des relais, puis module à rapporter sur le socle.
+  await goTo(page, 1.3, 1.4);
+  await faceTowards(page, 1.3, 0.9, 'Terminal d’accès');
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: 'Terminal d’accès' });
+  await dialog.getByLabel('Réponse').fill('3');
+  await dialog.getByRole('button', { name: 'Valider' }).click();
+  await expect(dialog.locator('[data-answer-result]')).toHaveText('Réponse acceptée.');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await canvas.focus();
+  await page.clock.runFor(100);
+  await goTo(page, 0.35, 0.2);
+  await goTo(page, 0.35, -1.5);
+  await goTo(page, 1.6, -1.55);
+  await faceTowards(page, 1.6, -2.0, 'Module du cœur');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await expect(page.locator('[data-status]')).toContainText('Module transporté');
+  await goTo(page, 0.35, -1.5);
+  await goTo(page, 0.35, 0.2);
+  await goTo(page, -1.5, 1.4);
+  await faceTowards(page, -1.5, 0.9, 'Socle du module');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 0.35, 0.2);
+  await goTo(page, 0, -1.75);
+  await faceTowards(page, 0, -2.2);
+  await page.keyboard.press('e');
+  await arrive('Cœur du complexe');
+  // Cœur : pousser le bloc de lest deux fois sur la plaque, puis répondre à la console finale.
+  await goTo(page, 0, 1.45);
+  await faceTowards(page, 0, 1.0, 'Bloc de lest');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 0, 1.2);
+  await faceTowards(page, 0, 0.75, 'Bloc de lest');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 0.5, 0.6);
+  await goTo(page, 0.35, -1.55);
+  await faceTowards(page, 0, -2.0, 'Console de l’IA');
+  await page.keyboard.press('e');
+  const console = page.getByRole('dialog', { name: 'Console de l’IA' });
+  await console.getByLabel('Réponse').fill('agir');
+  await console.getByRole('button', { name: 'Valider' }).click();
+  await expect(console.locator('[data-answer-result]')).toHaveText('Réponse acceptée.');
+  await console.getByRole('button', { name: 'Fermer' }).click();
+  await page.clock.runFor(700);
+  await expect(page.locator('[data-completion]')).toContainText('Complexe R-01 terminé');
+});
+
+test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la porte des relais', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./#/play');
+  const canvas = page.locator('canvas[data-robot-model]');
+  const title = page.getByRole('heading', { level: 1 });
+  await canvas.focus();
+  await face(page, -Math.PI / 4, true);
+  await driveUntil(page, 'Interrupteur');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await face(page, west, true);
+  await page.keyboard.down('w');
+  await page.clock.runFor(720);
+  await page.keyboard.up('w');
+  await face(page, 0, true);
+  await driveUntil(page, 'Vers l’annexe');
+  await page.keyboard.press('e');
+  await expect(title).toHaveText('Annexe de liaison');
+  await face(page, 0, true);
+  await driveUntil(page, 'Vers la salle des relais');
+  await page.keyboard.press('e');
+  await expect(title).toHaveText('Salle des relais');
+  await expect(page.locator('[data-progress]')).toContainText('Salle 3/6');
+  await face(page, Math.atan2(2.2, 0.9), true);
+  await driveUntil(page, 'Relais gauche');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await face(page, Math.atan2(-3.65, 0.6), true);
+  await driveUntil(page, 'Relais droit', 6000);
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await face(page, Math.atan2(1.15, 2.05), true);
+  await driveUntil(page, 'Vers la baie optique', 6000);
+  await page.keyboard.press('e');
+  await expect(title).toHaveText('Baie optique');
+  await page.clock.runFor(600);
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+});
+
 test('visite l’annexe du Player et retraverse la porte déjà ouverte', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
