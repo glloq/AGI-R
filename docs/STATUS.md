@@ -66,6 +66,11 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Intégration continue : tests temps réel (2026-11-30)
+
+- Sur les machines GitHub (rendu WebGL logiciel lent), quelques tests qui conduisent le R-01 en temps réel échouent par intermittence (fenêtre de temps manquée, un crash du navigateur) : les échecs varient d’une exécution à l’autre sur le même code (97c3a25 réussi sur `main`, échoué sur la branche). Localement, la suite complète passe (81/81).
+- Mesure : `retries: 2` en CI seulement (`playwright.config.ts`) ; aucun test retiré ni désactivé, le rapport signale les tests instables (« flaky »). À traiter à terme : piloter ces tests sur l’horloge simulée plutôt qu’en temps réel.
+
 ## Arborescence de scène et liaisons (2026-11-30)
 
 - Onglet « Arborescence » (panneau de gauche) : arbre d’assemblage replié par défaut, branche de l’objet actif ouverte, sélection et Maj+clic.
