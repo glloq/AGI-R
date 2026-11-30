@@ -185,6 +185,7 @@ export class View {
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
+    this.visual?.holdObject(Boolean(world.heldObject));
     this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
     this.lamp.visible = lamp;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.

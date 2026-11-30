@@ -19,6 +19,8 @@ export const editorMarkup = `
           <option value="switch">Interrupteur</option>
           <option value="lamp">Voyant</option>
           <option value="door">Porte verticale</option>
+          <option value="portable">Objet à saisir</option>
+          <option value="portable-mirror">Miroir à saisir</option>
         </select>
         <button type="button" data-add>Ajouter un élément</button>
         <button type="button" data-undo>Annuler</button>
@@ -183,6 +185,8 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
 
   const pieces = {
     block: { label: 'Bloc', solid: true },
+    portable: { label: 'Objet à saisir', solid: false, grippable: true },
+    'portable-mirror': { label: 'Miroir à saisir', solid: false, grippable: true, mechanism: { type: 'mirror', axis: 'y' } },
     switch: { label: 'Interrupteur', solid: false, mechanism: { type: 'switch', initial: false } },
     lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
     door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
@@ -194,9 +198,13 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     const kind = piece.value as keyof typeof pieces;
     let index = 1;
     while (next.entities.some(entity => entity.id === `${kind}-${index}`)) index++;
+    const size = kind === 'portable-mirror' ? [0.18, 0.22, 0.035]
+      : kind === 'portable' ? [0.08, 0.08, 0.08]
+        : kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22];
+    const y = kind === 'portable' || kind === 'portable-mirror' ? size[1]! / 2 : 0.4;
     update({ ...next, entities: [...next.entities, {
-      ...pieces[kind], id: `${kind}-${index}`, position: [0.6, 0.4, -0.6],
-      size: kind === 'door' ? [0.65, 0.8, 0.15] : [0.22, 0.22, 0.22], color: '#d8a45f',
+      ...pieces[kind], id: `${kind}-${index}`, position: [0.6, y, -0.6],
+      size, color: kind === 'portable-mirror' ? '#75aea9' : '#d8a45f',
     }] });
   };
   const prefabForm = host.querySelector<HTMLFormElement>('[data-prefab]')!;

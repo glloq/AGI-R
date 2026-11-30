@@ -35,6 +35,9 @@ export class RobotVisual {
   readonly size: Vector3Tuple;
   private readonly head: Object3D;
   private readonly pitch: Object3D;
+  private readonly arm: Object3D;
+  private readonly armCover: Object3D;
+  private readonly jaws: Object3D[];
   private readonly neck: Object3D[];
   private readonly restHeight: number;
   private readonly sizeScale: number;
@@ -67,7 +70,11 @@ export class RobotVisual {
     };
     for (const index of [106, 107, 131, 134, 138, 148]) reset(index);
     find(134).visible = false;
-    find(148).visible = false;
+    this.arm = find(148);
+    this.arm.visible = false;
+    this.armCover = find(138);
+    this.jaws = [160, 167].map(reset);
+    find(152).position.z = 0.083;
     this.head = find(106);
     this.pitch = find(107);
     this.neck = [103, 104, 105].map(reset);
@@ -124,6 +131,14 @@ export class RobotVisual {
     this.poseNeck(Math.max(rig.limits.neckMinY, Math.min(rig.limits.neckMaxY, height)));
     this.head.rotation.y = yaw;
     this.pitch.rotation.x = -pitch;
+  }
+
+  holdObject(held: boolean) {
+    this.arm.visible = held;
+    this.arm.position.z = held ? 0.17 : -0.16;
+    this.armCover.rotation.x = held ? 98 * Math.PI / 180 : 0;
+    this.jaws[0]!.position.x = -0.025;
+    this.jaws[1]!.position.x = 0.025;
   }
 
   update(position: Vector3Tuple, heading: number) {

@@ -788,3 +788,19 @@ test('déplace un objet sur le plan avec la grille, annule le glissé et déplac
   await plan.press('ArrowRight');
   await expect(position).toHaveValue('0.85');
 });
+
+test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page }) => {
+  await page.goto('./#/lab?scene=grip');
+  const canvas = page.locator('canvas[data-robot-model]');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await canvas.focus();
+  await page.keyboard.press('g');
+  await expect(status).toContainText('Pince : Miroir mobile (0°)');
+  for (let step = 0; step < 3; step++) await page.keyboard.press('t');
+  await expect(status).toContainText('Miroir mobile (45°)');
+  await expect(trace).not.toContainText('grip-receiver · actif');
+  await page.keyboard.press('g');
+  await expect(status).toContainText('Objet posé');
+  await expect(trace).toContainText('grip-receiver · actif');
+});
