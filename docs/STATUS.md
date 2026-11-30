@@ -74,3 +74,5 @@ Les 23 scènes ont des objectifs qui observent des valeurs du graphe moteur dans
 
 
 Le lot SB‑01 est entamé. Le Sandbox possède une recherche et des catégories dans la matrice, une pause sans rattrapage et un pas manuel d’un tick à 30 Hz. Le transfert vers Studio utilise le brouillon partagé et part de la définition initiale de la scène. La file d’actions typées pour le rejeu et le chargement des données de scènes à la demande restent ouverts. Les lots SB‑02 à SB‑10 conservent leurs critères dans la [spécification](15-sandbox-objectives.md).
+
+Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le panneau d’objectifs monté. Il a relevé un seul canvas de jeu à chaque contrôle, un seul téléchargement du GLB du R-01 et aucune erreur JavaScript.
