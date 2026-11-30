@@ -578,7 +578,14 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
-  await expect(editCanvas).toHaveAttribute('data-edit-anchor', /^\d+,\d+$/);
+  // The anchor is refreshed every half second: wait until it reflects the centred camera.
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await editCanvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
   const [x, y] = (await editCanvas.getAttribute('data-edit-anchor'))!.split(',').map(Number) as [number, number];
   // The crate is already selected: pressing on it drags it on the horizontal grid.
   await page.mouse.move(x, y);
