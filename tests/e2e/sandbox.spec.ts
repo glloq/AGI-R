@@ -1,0 +1,411 @@
+// Sandbox : mécanismes, rejeu et contrôles.
+import { expect, test } from '@playwright/test';
+import { east, west, face, approachPrompt } from './helpers';
+
+test('rejoue à l’identique les actions du Sandbox et exporte l’état', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await canvas.focus();
+  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await page.keyboard.down('d');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('d');
+  await page.getByRole('button', { name: 'Vérifier le rejeu' }).click();
+  await expect(page.locator('[data-replay-result]')).toContainText(/Rejeu identique · \d+ ticks/);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter l’état et le rejeu' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('agi-r-replay-switch.json');
+  const { readFile } = await import('node:fs/promises');
+  const data = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(data).toMatchObject({ version: 1, room: 'reference', scene: 'switch', truncated: false });
+  expect(data.entries.some((entry: { actions?: { type: string }[] }) => entry.actions?.some(action => action.type === 'interact'))).toBe(true);
+  expect(data.final.outputs.control).toBe(true);
+});
+
+test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
+  await expect(page.locator('[data-hud]')).toContainText('au repos');
+  await canvas.focus();
+  await page.keyboard.down('d');
+  await expect(canvas).toHaveAttribute('data-render-state', 'active');
+  await page.keyboard.up('d');
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
+});
+
+test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('angle');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
+  await expect(page.locator('[data-status]')).toContainText('Manivelle');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
+  await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
+});
+
+test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('socket');
+  await expect(page.locator('[data-status]')).toContainText('Module transportable');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-status]')).toContainText('Module transporté');
+  await approachPrompt(page, -Math.PI / 8, 'Socle du module');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await expect(page.locator('[data-status]')).not.toContainText('Module transporté');
+});
+
+test('arme le compteur et traverse la porte commandée par la plaque', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('plate');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Compteur');
+  await page.locator('canvas[data-robot-model]').focus();
+  for (let press = 0; press < 3; press++) await page.keyboard.press('e');
+  await expect(trace).toContainText('enable · actif');
+  await page.keyboard.down('w');
+  await expect(trace).toContainText('gate · actif');
+  await expect(trace).toContainText('gate · inactif', { timeout: 8000 });
+  await page.keyboard.up('w');
+});
+
+test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('sequence');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Commande B');
+  await page.locator('canvas[data-robot-model]').focus();
+  for (const [heading, button] of [[west, 'A'], [east, 'C'], [west, 'B']] as const) {
+    await approachPrompt(page, heading, `Commande ${button}`);
+    await page.keyboard.press('e');
+    await expect(trace).toContainText(`button-${button.toLowerCase()} · actif`);
+  }
+  await expect(trace).toContainText('gate · actif');
+});
+
+test('maintient la porte ouverte après l’impulsion puis efface la mémoire', async ({ page }) => {
+  await page.goto('./#/lab');
+  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Impulsion de réinitialisation');
+  await page.locator('canvas[data-robot-model]').focus();
+  await approachPrompt(page, west, 'Impulsion de mémorisation');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+  await expect(trace).toContainText('set · inactif');
+  await expect(trace).not.toContainText('gate · inactif');
+  await approachPrompt(page, east, 'Impulsion de réinitialisation');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · inactif');
+});
+
+test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=alignment');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
+  await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
+  await page.getByText('Signaux en direct', { exact: true }).click();
+  const lamp = page.getByRole('row').filter({ hasText: 'Voyant d’alignement' });
+  const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
+  await expect(lamp).toContainText('inactif');
+  await page.locator('canvas[data-robot-model]').focus();
+  await approachPrompt(page, west, 'Manivelle gauche');
+  await page.keyboard.press('e');
+  await expect(sum).toContainText('0.79 rad');
+  await approachPrompt(page, east, 'Manivelle droite');
+  await page.keyboard.press('e');
+  await expect(sum).toContainText('1.57 rad');
+  await expect(lamp.getByRole('cell').last()).toHaveText('actif');
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(sum).toContainText('0.00 rad');
+  await expect(lamp.getByRole('cell').last()).toHaveText('inactif');
+  await page.getByLabel('Scène', { exact: true }).selectOption('memory');
+  await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', './?page=sandbox&scene=memory');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
+});
+
+test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
+  await page.goto('./#/lab?scene=terminal');
+  await expect(page.locator('[data-status]')).toContainText('Terminal de test');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  const dialog = page.getByRole('dialog', { name: 'Terminal de test' });
+  await dialog.getByText('Indice', { exact: true }).click();
+  await expect(dialog).toContainText('commence par');
+  const answer = dialog.getByLabel('Réponse');
+  await answer.fill('faux');
+  await dialog.getByRole('button', { name: 'Valider' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Réponse incorrecte.');
+  await answer.fill('  RÉTROACTION  ');
+  await answer.press('Enter');
+  await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+});
+
+test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule', async ({ page }) => {
+  await page.goto('./#/lab?scene=relay');
+  const trace = page.locator('[data-trace]');
+  await page.locator('canvas[data-robot-model]').focus();
+  await approachPrompt(page, west, 'Commande de minuterie');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('timer · actif', { timeout: 6500 });
+  await expect(trace).toContainText('gate · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('timer · inactif');
+  await expect(trace).not.toContainText('gate · inactif');
+  await approachPrompt(page, east, 'Impulsion de réinitialisation');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · inactif');
+});
+
+test('transporte deux modules et ouvre la porte avec les deux socles', async ({ page }) => {
+  await page.goto('./#/lab?scene=inventory');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Module bleu');
+  await page.locator('canvas[data-robot-model]').focus();
+  await approachPrompt(page, west, 'Module ambre');
+  await page.keyboard.press('e');
+  await approachPrompt(page, east, 'Module bleu');
+  await page.keyboard.press('e');
+  await expect(status).toContainText('2 modules transportés');
+  await approachPrompt(page, -Math.PI / 10, 'Socle bleu');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('blue-socket · actif');
+  await expect(trace).not.toContainText('gate · actif');
+  await approachPrompt(page, west, 'Socle ambre');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+});
+
+test('maintient le robot face à la balise pour déverrouiller la porte', async ({ page }) => {
+  await page.goto('./#/lab?scene=facing');
+  const trace = page.locator('[data-trace]');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.down('w');
+  await expect(trace).toContainText('target · actif');
+  await page.keyboard.up('w');
+  await expect(trace).toContainText('gate · actif');
+  await page.keyboard.down('d');
+  await expect(trace).toContainText('target · inactif');
+  await page.keyboard.up('d');
+  await expect(trace).not.toContainText('gate · inactif');
+});
+
+test('ouvre la page autonome d’articulation', async ({ page }) => {
+  await page.goto('./robot/r01-v4-1-preview.html');
+  await expect(page).toHaveURL(/\/AGI-R\/robot\/r01-v4-1-preview\.html$/);
+  await expect(page).toHaveTitle('AGI-R — Atelier R-01');
+  await expect(page.locator('canvas').first()).toBeVisible();
+});
+
+test('pousse le bloc sur la plaque et conserve la porte ouverte en contournant le bloc', async ({ page }) => {
+  await page.goto('./#/lab?scene=weight');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Bloc poussable');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(status).not.toContainText('Bloc poussable');
+  await page.keyboard.down('w');
+  await expect(status).toContainText('Bloc poussable');
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('gate · actif');
+  await face(page, west);
+  await page.keyboard.down('w');
+  await expect(status).not.toContainText('Bloc poussable');
+  await page.keyboard.up('w');
+  await expect(trace).not.toContainText('gate · inactif');
+});
+
+test('règle le levier sur le cran qui aligne la transmission', async ({ page }) => {
+  await page.goto('./#/lab?scene=transmission');
+  const status = page.locator('[data-status]');
+  const trace = page.locator('[data-trace]');
+  await expect(status).toContainText('Levier à trois crans');
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('transmission-1-gear · 0.20 rad');
+  await expect(trace).toContainText('transmission-1-door · actif');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('transmission-1-door · inactif');
+});
+
+test('pivote progressivement sur place en vue robot puis stabilise le cap', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  await page.goto('./#/lab');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.clock.runFor(100);
+  await page.keyboard.press('KeyQ');
+  await page.clock.runFor(100);
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  const heading = async () => Number(await canvas.getAttribute('data-robot-heading'));
+  await page.keyboard.down('d');
+  await page.clock.runFor(100);
+  const start = await heading();
+  expect(start).toBeLessThan(0);
+  expect(start).toBeGreaterThan(-0.12);
+  await page.clock.runFor(400);
+  const turning = await heading();
+  expect(turning).toBeLessThan(-0.35);
+  await page.keyboard.up('d');
+  await page.clock.runFor(300);
+  const settled = await heading();
+  expect(settled).toBeLessThan(turning);
+  await page.keyboard.down('s');
+  await page.clock.runFor(300);
+  await page.keyboard.up('s');
+  expect(await heading()).toBe(settled);
+});
+
+test('pilote les chenilles indépendamment de la caméra et braque en roulant', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  await page.goto('./#/lab');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  await page.clock.runFor(100);
+  const position = async () => (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number);
+  const heading = async () => Number(await canvas.getAttribute('data-robot-heading'));
+  const start = await position();
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 270, box.y + 100);
+  await page.mouse.up();
+
+  await page.keyboard.down('ArrowUp');
+  await page.clock.runFor(350);
+  await page.keyboard.up('ArrowUp');
+  await page.clock.runFor(300);
+  const straight = await position();
+  expect(straight[0]).toBe(start[0]);
+  expect(straight[2]).toBeLessThan(start[2]!);
+  expect(await heading()).toBe(0);
+
+  await page.keyboard.down('ArrowRight');
+  await page.clock.runFor(250);
+  expect(await heading()).toBeLessThan(0);
+  expect(await position()).toEqual(straight);
+  await page.keyboard.down('ArrowUp');
+  await page.clock.runFor(250);
+  const forward = await position();
+  expect(forward[0]).toBeGreaterThan(straight[0]!);
+  expect(forward[2]).toBeLessThan(straight[2]!);
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.up('ArrowRight');
+  await page.clock.runFor(400);
+
+  await page.keyboard.press('KeyQ');
+  const beforeReverse = await position();
+  const headingBeforeReverse = await heading();
+  await page.keyboard.down('s');
+  await page.keyboard.down('d');
+  await page.clock.runFor(200);
+  await page.keyboard.up('s');
+  await page.keyboard.up('d');
+  expect(await heading()).toBeLessThan(headingBeforeReverse);
+  expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
+});
+
+test('ouvre le Sandbox et le Studio depuis les deux accès publics', async ({ page }) => {
+  await page.goto('./');
+  const navigation = page.getByRole('navigation', { name: 'Modes' });
+  await expect(navigation.getByRole('link')).toHaveCount(2);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await navigation.getByRole('link', { name: 'Studio de création' }).click();
+  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+  await navigation.getByRole('link', { name: 'Prototype Sandbox' }).click();
+  await expect(page).toHaveURL(/\?page=sandbox$/);
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+});
+
+test('valide une scène par les signaux et l’observation puis exporte la couverture', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=optics');
+  await page.locator('[data-profile]').selectOption('eco');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  await canvas.focus();
+  await page.keyboard.press('e');
+  const checks = page.locator('[data-objectives]');
+  await checks.locator('summary').click();
+  await expect(checks.locator('[data-check-status]')).toContainText('2/3 étapes observées');
+  await page.getByLabel('Rechercher une scène').fill('reflexion');
+  const matrix = checks.locator('[data-check-matrix]');
+  await expect(matrix.getByRole('button', { name: 'Réflexion et détecteur' })).toBeVisible();
+  await expect(matrix.getByRole('button', { name: 'Module et socle' })).toHaveCount(0);
+  await page.getByLabel('Famille de qualification').selectOption('logic');
+  await expect(matrix.getByRole('button')).toHaveCount(0);
+  await page.getByLabel('Famille de qualification').selectOption('');
+  await page.getByLabel('Rechercher une scène').fill('');
+
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
+  await page.getByLabel('Contrôle visuel confirmé').check();
+  await expect(checks.locator('[data-check-count]')).toHaveText('1/24 scènes validées');
+  await page.getByLabel('Échec signalé', { exact: true }).check();
+  await expect(checks.locator('[data-check-count]')).toHaveText('0/24 scènes validées');
+  await page.getByLabel('Échec signalé', { exact: true }).uncheck();
+  await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
+  await page.getByLabel('Scène', { exact: true }).selectOption('switch');
+  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le rapport JSON' }).click();
+  const report = await pending;
+  expect(report.suggestedFilename()).toBe('agi-r-validation-sandbox.json');
+  const { readFile } = await import('node:fs/promises');
+  const data = JSON.parse(await readFile(await report.path(), 'utf8'));
+  expect(data.scenes).toHaveLength(24);
+  expect(data.scenes.find((entry: { scene: string }) => entry.scene === 'optics')).toMatchObject({
+    status: 'passed', manualConfirmed: true, note: 'Rayon lisible en mode économique.',
+    profiles: ['normal', 'eco'],
+  });
+});
+
+test('avance exactement un tick en pause puis ouvre la salle initiale dans Studio', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=timed');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.waitFor();
+  await page.clock.runFor(300);
+  await page.getByRole('button', { name: 'Pause simulation' }).click();
+  await page.clock.runFor(100);
+  const ticks = Number(await canvas.getAttribute('data-simulation-ticks'));
+  expect(ticks).toBeGreaterThan(0);
+  await page.clock.runFor(1700);
+  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks));
+  await page.getByRole('button', { name: 'Avancer d’un tick' }).click();
+  await page.clock.runFor(100);
+  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks + 1));
+  await page.getByRole('button', { name: 'Reprendre la simulation' }).click();
+  await page.clock.runFor(120);
+  const after = Number(await canvas.getAttribute('data-simulation-ticks'));
+  expect(after).toBeGreaterThan(ticks + 1);
+  expect(after).toBeLessThan(ticks + 7);
+  await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+});

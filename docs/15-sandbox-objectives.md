@@ -24,7 +24,7 @@ Lire [AGENTS](../AGENTS.md), [architecture](02-architecture.md), [performance](0
 | src/rendering/view.ts, wall-finish.ts, glb.ts, robot-visual.ts | Matériaux partagés, ombres sur invalidation, GLB séparé de logique |
 | src/rendering/metrics.ts, src/apps/benchmark.ts | Fenêtre glissante 301 échantillons ; collecte longue à compléter |
 | src/core/loading.ts, src/loading/browser.ts, main.ts, session.ts | Chargement auto/eco/fast, premier rendu avant GLB robot, reprise WebGL ; étendre sans réécrire |
-| tests/*.test.ts, tests/e2e/room.spec.ts | Préserver tous les tests et ajouter une couverture par capacité |
+| tests/*.test.ts, tests/e2e/*.spec.ts (studio, sandbox, player, optics, loading, helpers.ts) | Préserver tous les tests et ajouter une couverture par capacité |
 
 ## Architecture et UX
 

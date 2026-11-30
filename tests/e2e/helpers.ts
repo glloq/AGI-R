@@ -1,0 +1,95 @@
+/** Shared Playwright helpers: robot orientation, approach and waypoint navigation. */
+import { expect, type Page } from '@playwright/test';
+
+export const east = -Math.PI / 2;
+export const west = Math.PI / 2;
+
+export async function face(page: Page, heading: number, paused = false) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  const error = async () => {
+    const angle = Number(await canvas.getAttribute('data-robot-heading')) - heading;
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  };
+  const initial = await error();
+  if (Math.abs(initial) < 0.17) return;
+  const direction = Math.sign(initial);
+  // Physical AZERTY Q (rotate left) is KeyA on the US layout used by Playwright.
+  const key = direction > 0 ? 'd' : 'KeyA';
+  await page.keyboard.down(key);
+  try {
+    // Allow for the chassis to keep turning briefly after key release.
+    await expect.poll(async () => {
+      if (paused) await page.clock.runFor(33);
+      return direction * await error();
+    }, { intervals: [20], timeout: 3500 }).toBeLessThan(0.16);
+  } finally {
+    await page.keyboard.up(key);
+  }
+  if (paused) await page.clock.runFor(233);
+  else await page.waitForTimeout(233);
+}
+
+export async function approachPrompt(page: Page, heading: number, prompt: string) {
+  await face(page, heading);
+  await page.keyboard.down('w');
+  try {
+    await expect(page.locator('[data-status]')).toContainText(prompt);
+  } finally {
+    await page.keyboard.up('w');
+  }
+}
+
+/** Holds forward on the paused clock until the status shows `prompt`. */
+export async function driveUntil(page: Page, prompt: string, limit = 4000) {
+  const status = page.locator('[data-status]');
+  await page.keyboard.down('w');
+  try {
+    for (let elapsed = 0; elapsed < limit && !(await status.textContent())?.includes(prompt); elapsed += 100) {
+      await page.clock.runFor(100);
+    }
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.clock.runFor(400);
+  await expect(status).toContainText(prompt);
+}
+
+export async function robotPosition(page: Page) {
+  const [x, , z] = (await page.locator('canvas[data-robot-model]').getAttribute('data-robot-position'))!.split(',').map(Number);
+  return { x: x!, z: z! };
+}
+
+/**
+ * Turns towards a floor point and drives there on the paused clock (waypoint navigation). Each
+ * leg stops at the closest approach, then the robot re-aims: small heading errors never add up.
+ */
+export async function goTo(page: Page, x: number, z: number, limit = 6000) {
+  const distance = async () => {
+    const here = await robotPosition(page);
+    return Math.hypot(x - here.x, z - here.z);
+  };
+  for (let leg = 0; leg < 4 && await distance() > 0.15; leg++) {
+    const start = await robotPosition(page);
+    await face(page, Math.atan2(-(x - start.x), -(z - start.z)), true);
+    let best = await distance();
+    await page.keyboard.down('w');
+    try {
+      for (let elapsed = 0; elapsed < limit; elapsed += 50) {
+        await page.clock.runFor(50);
+        const now = await distance();
+        if (now < 0.1 || now > best + 0.02) break;
+        best = Math.min(best, now);
+      }
+    } finally {
+      await page.keyboard.up('w');
+    }
+    await page.clock.runFor(400);
+  }
+  expect(await distance(), `waypoint ${x}, ${z}`).toBeLessThan(0.3);
+}
+
+export async function faceTowards(page: Page, x: number, z: number, prompt?: string) {
+  const here = await robotPosition(page);
+  await face(page, Math.atan2(-(x - here.x), -(z - here.z)), true);
+  if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
+}
