@@ -1,0 +1,9 @@
+{
+  "entities": [
+    {"id":"deeper","label":"Vers la salle des relais","position":[0,0.04,-1.5],"size":[0.65,0.08,0.3],"color":"#6ed1ff","solid":false,"mechanism":{"type":"exit","locked":false}},
+    {"id":"annex-crate","label":"Caisse","position":[-1.55,0.25,-1.55],"size":[0.5,0.5,0.5],"color":"#a0703c","solid":true,"model":"cargo-crate"},
+    {"id":"annex-barrel","label":"Fût","position":[1.6,0.4,-1.55],"size":[0.5,0.8,0.5],"color":"#2f7f74","solid":true,"model":"barrel"},
+    {"id":"annex-pipe","label":"Conduite","position":[1.8,1.2,1.75],"size":[0.3,2.4,0.3],"color":"#8a9aa3","solid":true,"model":"pipe-vertical"}
+  ],
+  "links": []
+}

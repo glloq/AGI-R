@@ -4,11 +4,12 @@ import annex from '../src/content/connection.json';
 import manifest from '../src/content/connection-campaign.json';
 import overlay from '../src/content/connection-overlay.json';
 import { Journey } from '../src/runtime/journey';
+import { campaignRooms } from '../src/content/campaign';
 
 const landing = { ...room, entities: [...room.entities, ...overlay.entities], links: [...room.links, ...overlay.links] };
 
 it('valide le passage, place le robot et conserve l’état au retour', () => {
-  const journey = new Journey([landing, annex], manifest);
+  const journey = new Journey(campaignRooms, manifest);
   const first = journey.active;
   first.player.splice(0, 3, 0, 0, -1.4);
   expect(journey.enter('annex-exit')).toBeUndefined();
@@ -31,18 +32,45 @@ it('refuse une destination manquante ou un point d’arrivée bloqué', () => {
 });
 
 it('recharge un point de reprise et ignore atomiquement un état incompatible', () => {
-  const source = new Journey([landing, annex], manifest);
+  const source = new Journey(campaignRooms, manifest);
   source.active.player.splice(0, 3, 1.075, 0, 0.85);
   expect(source.active.interact('control')).toBe(true);
   source.active.player.splice(0, 3, 0, 0, -1.4);
   expect(source.enter('annex-exit')).toBeDefined();
   const saved = source.checkpoint();
-  const restored = new Journey([landing, annex], manifest);
+  const restored = new Journey(campaignRooms, manifest);
   const initial = restored.checkpoint();
-  expect(restored.restore({ ...saved, version: 2 })).toBe(false);
-  expect(restored.restore({ ...saved, position: [2, 0, 0] })).toBe(false);
+  expect(restored.restore({ ...saved, version: 3 })).toBe(false);
+  expect(restored.restore({ ...saved, campaign: 'autre-campagne' })).toBe(false);
+  const blocked = structuredClone(saved);
+  blocked.worlds.find(world => world.room === 'annex')!.snapshot.player = [2, 0, 0];
+  expect(restored.restore(blocked)).toBe(false);
   expect(restored.checkpoint()).toEqual(initial);
   expect(restored.restore(saved)).toBe(true);
   expect(restored.checkpoint()).toEqual(saved);
   expect(restored.enter('return')?.active('gate')).toBe(true);
+});
+
+it('migre une sauvegarde v1 sans perdre les interrupteurs ni la position', () => {
+  const journey = new Journey(campaignRooms, manifest);
+  const legacy = {
+    version: 1, campaign: 'atelier-annexe-v1', room: 'annex', position: [0.4, 0, 0.2],
+    switches: [{ room: 'reference', values: { control: true } }, { room: 'annex', values: {} }],
+  };
+  expect(journey.restore(legacy)).toBe(true);
+  expect(journey.active.room.id).toBe('annex');
+  expect(journey.active.player).toEqual([0.4, 0, 0.2]);
+  expect(journey.checkpoint().version).toBe(2);
+  expect(journey.enter('return')?.active('gate')).toBe(true);
+  expect(new Journey(campaignRooms, manifest).restore({ ...legacy, campaign: 'inconnue' })).toBe(false);
+});
+
+it('conserve les objets transportés et les terminaux validés dans la sauvegarde v2', () => {
+  const journey = new Journey(campaignRooms, manifest);
+  const saved = journey.checkpoint();
+  const reference = saved.worlds.find(world => world.room === 'reference')!;
+  reference.snapshot.outputs.control = true;
+  const restored = new Journey(campaignRooms, manifest);
+  expect(restored.restore(saved)).toBe(true);
+  expect(restored.active.active('gate')).toBe(true);
 });

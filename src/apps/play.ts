@@ -1,22 +1,28 @@
 import { reportBoot } from '../loading/browser';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openCheckpointStore, readCheckpoint, writeCheckpoint } from './checkpoint-store';
-import annex from '../content/connection.json';
-import overlay from '../content/connection-overlay.json';
-import manifest from '../content/connection-campaign.json';
-import room from '../content/reference.json';
+import { campaignManifest, campaignRooms } from '../content/campaign';
 import { Journey } from '../runtime/journey';
 import { layout } from './layout';
 import { startSession } from './session';
 
 export function mount(host: HTMLElement) {
-  const landing = {
-    ...room,
-    entities: [...room.entities, ...overlay.entities],
-    links: [...room.links, ...overlay.links],
-  };
-  const journey = new Journey([landing, annex], manifest);
-  const stage = layout(host, room.title, 'Player', '<p data-checkpoint role="status">Lecture de la sauvegarde…</p>');
+  const journey = new Journey(campaignRooms, campaignManifest);
+  const stage = layout(host, journey.active.room.title, 'Player', `
+    <p data-checkpoint role="status">Lecture de la sauvegarde…</p>
+    <p data-progress></p>
+    <p data-completion role="status" hidden></p>`);
+  const progress = host.querySelector<HTMLElement>('[data-progress]')!;
+  const completion = host.querySelector<HTMLElement>('[data-completion]')!;
+  const visited = new Set<string>();
+  function describe() {
+    const rooms = journey.roomIds;
+    visited.add(journey.active.room.id);
+    progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session`;
+    const message = journey.completion;
+    completion.hidden = !message;
+    if (message && completion.textContent !== message) completion.textContent = message;
+  }
   const notice = host.querySelector<HTMLElement>('[data-checkpoint]')!;
   const photo = new RobotPhoto();
   const lifecycle = new AbortController();
@@ -65,6 +71,7 @@ export function mount(host: HTMLElement) {
       session = startSession(stage, journey.active, undefined, transition, photo);
       session.setProfile(profile.value);
       title.textContent = journey.active.room.title;
+      describe();
     } catch (error) {
       reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
     }
@@ -83,6 +90,7 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       title.textContent = next.room.title;
       stage.querySelector('canvas')?.focus();
+      describe();
       save();
     } catch {
       journey.active = previous;
@@ -91,7 +99,10 @@ export function mount(host: HTMLElement) {
   }
 
   profile.onchange = () => session?.setProfile(profile.value);
-  stage.addEventListener('diagnostic', save, { signal: lifecycle.signal });
+  stage.addEventListener('diagnostic', () => {
+    save();
+    describe();
+  }, { signal: lifecycle.signal });
   window.addEventListener('pagehide', save, { signal: lifecycle.signal });
   void start();
   return () => {
