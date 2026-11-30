@@ -1,3 +1,5 @@
+import { economyLoading } from '../core/loading';
+import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
@@ -12,6 +14,7 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 
 export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto()) {
   const loadingStarted = performance.now();
+  reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
   const controller = new AbortController();
   const { signal } = controller;
@@ -45,10 +48,15 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   let viewZoom = 52;
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   let unavailable = false;
+  let awaitingRestore = false;
+  let robotLoad: AbortController | undefined;
   let nextUpdate = 0;
   let started = performance.now();
   let baselineLost = clock.lostTicks;
   const loadMs = started - loadingStarted;
+  let firstPlayableMs: number | undefined;
+  let selectedLoadingMode = loadingMode();
+  let economicalLoading = false;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
 
@@ -73,6 +81,9 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       room: world.room.id,
       elapsedMs: performance.now() - started,
       loadMs,
+      firstPlayableMs,
+      loadingMode: selectedLoadingMode,
+      economicalLoading,
     };
   }
 
@@ -101,8 +112,14 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
+  function prepareRobot() {
+    robotLoad = new AbortController();
+    void view.prepareRobot(robotLoad.signal, economicalLoading);
+  }
+
   function loop(time: number) {
     const render = clock.advance(time, rate, seconds => {
+      if (firstPlayableMs === undefined || awaitingRestore) return;
       const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
       const x = held('d', 'arrowright') - held('q', 'arrowleft');
       const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
@@ -117,7 +134,31 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
     });
     if (render) {
       const begin = performance.now();
-      view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, look());
+      try {
+        view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, look());
+      } catch (error) {
+        unavailable = true;
+        suspend();
+        reportBoot(host, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+        return;
+      }
+      if (firstPlayableMs === undefined && !view.renderer.getContext().isContextLost()) {
+        const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+        firstPlayableMs = performance.now() - loadingStarted;
+        selectedLoadingMode = loadingMode();
+        economicalLoading = economyLoading(selectedLoadingMode, {
+          cores: hints.hardwareConcurrency, memory: hints.deviceMemory,
+          saveData: hints.connection?.saveData, firstRenderMs: performance.now() - begin,
+        });
+        canvas.dataset.loadingMode = economicalLoading ? 'eco' : 'fast';
+        reportBoot(host, { state: 'ready' });
+        if (!awaitingRestore) prepareRobot();
+      }
+      if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
+        awaitingRestore = false;
+        reportBoot(host, { state: 'ready' });
+        if (canvas.dataset.robotModel === 'loading') prepareRobot();
+      }
       if (capturePending) {
         capturePending = false;
         if (firstPerson) {
@@ -170,6 +211,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       event.preventDefault();
       pressed.add(key);
     }
+    if (firstPlayableMs === undefined || unavailable || awaitingRestore) return;
     if (key === 'escape') { binoculars = false; firstPerson = false; }
     if (key === 'a' && !event.repeat) {
       firstPerson = !firstPerson;
@@ -239,11 +281,14 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     unavailable = true;
+    robotLoad?.abort();
     suspend();
     status.textContent = 'Contexte WebGL perdu. En attente de restauration.';
+    reportBoot(host, { state: 'loading', text: status.textContent });
   }, { signal });
   canvas.addEventListener('webglcontextrestored', () => {
     unavailable = false;
+    awaitingRestore = true;
     view.invalidateShadows();
     run();
   }, { signal });
@@ -267,6 +312,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
       terminal?.remove();
       unsubscribe();
       controller.abort();
+      robotLoad?.abort();
       suspend();
       view.dispose();
     },

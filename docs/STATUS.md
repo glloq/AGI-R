@@ -1,13 +1,13 @@
 # État du prototype AGI-R
 
-Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Accès publics centrés sur le prototype Sandbox et le Studio de création.
+Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Première tranche de démarrage adaptatif du Sandbox et de l’essai Studio.
 
 ## Avancement
 
 | Lot | État | Preuves, limites et suite |
 |---|---|---|
 | P0 | Socle vérifié | Node 24, npm et lockfile, TypeScript strict. Horloge fixe 30 Hz, rendu 20/30 FPS simulé aux fréquences écran 60/75/120/144 Hz pendant 120 s par paire. Tests de pause, rattrapage borné, bus, validation de salle v1 et routage du build statique. Les schémas de campagne, prefab et sauvegarde attendent leurs usages. |
-| P1 | Partiel | Scène WebGL 2, message d’incompatibilité, géométrie et matériaux partagés, ombres recalculées après invalidation, diagnostic et exports JSON/CSV. À compléter avec scénarios B01/B02 dédiés, gestionnaire d’assets, budgets contrôlés et test de fuite sur transitions. |
+| P1 | Partiel | Scène WebGL 2, message d’incompatibilité, géométrie et matériaux partagés, ombres recalculées après invalidation, diagnostic et exports JSON/CSV. Écran HTML de démarrage et reprise WebGL, premier rendu jouable avant le GLB facultatif du robot, modes de chargement indépendants du profil graphique et mesures locales de démarrage. À compléter avec scénarios B01/B02 dédiés, gestionnaire d’assets, budgets contrôlés et test de fuite sur transitions. |
 | P2 | Partiel, jouable | R-01 V4.1 de 38 cm à chenilles instanciées, vue embarquée, tête orientable et prise de photo, accélération et freinage partagés en marche avant, en marche arrière et en rotation, avec les mêmes commandes de chenilles dans les deux vues, avec robot provisoire en secours, salles du Lab de 6 × 6 m au maximum et murs de 2,40 m, orbite, collisions AABB, caméra avec test de segment, interaction contextuelle avec occlusion, zoom et lampe. Test de déplacement équivalent sous les deux cadences. Pince à un emplacement, accessoires non solides de 24 cm maximum, pose au sol avec contrôle des obstacles. La pince ne persiste pas après rechargement. À compléter avec la reconfiguration des commandes et le scénario B03. |
 | P3 | Partiel, aller-retour Blender vérifié | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. Proxys, anchors, pivots de jeu, animation en runtime, mapping manuel et annulation restent à qualifier ou à implémenter. |
 | P4 | Partiel, base de composition éprouvée | Ports nommés et typés, graphe multiétape, ET/OU/XOR/NON, seuil, somme et fenêtre angulaires, bouton temporisé, compteur et plaque. Anciennes liaisons v1 compatibles. Les commandes qui refermeraient une porte sur le robot sont différées ou refusées selon la source. Rétroaction via mémoire booléenne cadencée avec mise à jour simultanée. Séquences configurables sur fronts montants, verrouillage en sortie et reset. Sélecteurs booléen et angulaire, coulisse proportionnelle, minuterie pilotée, bascule à réinitialisation prioritaire et capteur d’orientation avec test d’occlusion, blocs poussables et plaques calculant une masse logique. Les blocs se déplacent sur un plan horizontal fixe. La gravité et la persistance de leur position restent à faire. Levier à crans et transmission angulaire inversable avec phase. Les règles d’actions générales restent à faire. |
@@ -19,9 +19,9 @@ Date : 2026-11-30. Base : `6f7df45` (documentation initiale). Accès publics cen
 
 ## Vérification
 
-- `npm ci --cache /tmp/agi-r-npm` a réinstallé les dépendances du lockfile.
-- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 66 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
-- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 40 scénarios, dont les deux accès publics et le pilotage indépendant de la caméra. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
+- `npm ci --offline --cache /tmp/agi-r-npm` a réinstallé les dépendances du lockfile.
+- `npm run typecheck`, `npm run lint`, `npm test` et `npm run build` passent. Vitest exécute 68 tests, dont le déplacement à la pince, la pose bloquée, le miroir mobile, la taille de projection selon la distance, le braquage identique en marche avant et arrière et le pivot sur place.
+- `AGI_R_CHROMIUM=/usr/bin/chromium AGI_R_BLENDER=/usr/bin/blender XDG_CONFIG_HOME=/tmp/agi-r-xdg npm run test:e2e` lance le build statique, Chromium avec SwiftShader et l’aller-retour optionnel dans Blender 4.3.2. La suite a validé 42 scénarios, dont les deux accès publics, le pilotage indépendant de la caméra, le démarrage avant import du runtime, le GLB retardé et la perte puis la restauration WebGL. Les scénarios couvrent notamment la pince et le miroir mobile, le déplacement sur le plan Studio, le pilotage embarqué, le chiffre masqué, la photo embarquée, sa projection, la réflexion verticale et les filtres en profil économique. Sans `AGI_R_BLENDER`, le test vérifie l’aller-retour GLB entre deux sessions du même outil d’import/export.
 - Reproduction manuelle : dans le Lab, sélectionner « Interrupteur et porte », approcher la commande orange, appuyer sur E, vérifier la trace et traverser la porte. Dans « Manivelle et miroir », un appui sur E en position initiale produit environ 0,52 rad à la source et 1,05 rad au miroir. Dans « Module et socle », ramasser le module, marcher jusqu’au socle et appuyer sur E pour ouvrir la porte. Dans « Réflexion et détecteur », un appui sur E dirige le rayon vers le détecteur et le suivant l’en éloigne.
 
 ## Performances et limites
@@ -37,3 +37,10 @@ Les décisions structurantes figurent dans [l’ADR 0001](adr/0001-runtime-et-ex
 Consulter le [guide d’assemblage des mécanismes](10-mecanismes.md) pour ajouter une liaison ou un nouveau type.
 
 Consulter [l’audit initial et le guide de construction](13-audit-construction.md).
+
+
+## Chargement adaptatif
+
+Le [document de conception](14-adaptive-loading.md) et son [ADR](adr/0002-demarrage-progressif.md) décrivent la tranche livrée. Le choix Économique, Automatique ou Rapide reste accessible pendant le démarrage et, pour la prochaine scène, dans les réglages du Sandbox. En cas de stockage refusé, il est conservé en mémoire dans le document. L’éditeur 2D reste sans contexte WebGL.
+
+Restent à réaliser pour B07 le graphe de tâches général, les budgets d’octets et de mémoire, les manifestes et variantes d’assets, la régulation continue, les essais cache froid/chaud et la qualification sur anciens PC. Le GLB détaillé reste facultatif et sa lecture locale ou son décodage ne sont pas préemptifs.

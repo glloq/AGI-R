@@ -1,3 +1,4 @@
+import { loadingMode, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { labScenes } from '../content/lab-scenes';
 import { fillSceneOptions, layout } from './layout';
 import { startSession } from './session';
@@ -12,6 +13,14 @@ export function mount(host: HTMLElement) {
       <button type="button" data-reset>Réinitialiser la scène</button>
       <a data-scene-link> Lien direct vers la scène</a>
       <p data-guide></p>
+      <details>
+        <summary>Réglages de chargement</summary>
+        <label>Chargement de la prochaine scène <select data-next-loading>
+          <option value="auto">Automatique</option>
+          <option value="eco">Économique</option>
+          <option value="fast">Rapide</option>
+        </select></label>
+      </details>
       <h2>Trace des changements</h2>
       <pre data-trace aria-label="Trace de propagation"></pre>
       <details data-inspector>
@@ -24,6 +33,10 @@ export function mount(host: HTMLElement) {
     </section>`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
+  const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
+  nextLoading.value = loadingMode();
+  nextLoading.onchange = () => saveLoadingMode(nextLoading.value as LoadingMode);
+  stage.addEventListener('agi-boot', () => { nextLoading.value = loadingMode(); });
   const title = host.querySelector('h1')!;
   const trace = host.querySelector<HTMLElement>('[data-trace]')!;
   const guide = host.querySelector<HTMLElement>('[data-guide]')!;
@@ -65,16 +78,22 @@ export function mount(host: HTMLElement) {
   profile.onchange = () => session.setProfile(profile.value);
   function reset() {
     const selected = labScenes.find(entry => entry.key === scene.value);
-    if (!selected) return;
-    session.dispose();
-    session = startSession(stage, selected.room);
-    session.setProfile(profile.value);
-    trace.textContent = '';
-    describe(selected);
+    if (!selected) return false;
+    try {
+      session.dispose();
+      session = startSession(stage, selected.room);
+      session.setProfile(profile.value);
+      trace.textContent = '';
+      describe(selected);
+      return true;
+    } catch (error) {
+      scene.value = labScenes.find(entry => entry.room.id === session.world.room.id)?.key ?? initial.key;
+      reportBoot(stage, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+      return false;
+    }
   }
   scene.onchange = () => {
-    reset();
-    history.replaceState(history.state, '', link.href);
+    if (reset()) history.replaceState(history.state, '', link.href);
   };
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = reset;
   stage.addEventListener('diagnostic', () => {

@@ -755,6 +755,7 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
   await page.goto('./#/lab');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
+  await page.clock.runFor(100);
   await page.keyboard.press('a');
   await page.clock.runFor(100);
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
@@ -884,4 +885,62 @@ test('ouvre le Sandbox et le Studio depuis les deux accès publics', async ({ pa
   await navigation.getByRole('link', { name: 'Prototype Sandbox' }).click();
   await expect(page).toHaveURL(/\?page=sandbox$/);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+});
+
+test('affiche le démarrage avant le moteur et joue en économique pendant le transfert du GLB', async ({ page }) => {
+  let resumeImport!: () => void;
+  let resumeModel!: () => void;
+  const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
+  const model = new Promise<void>(resolve => { resumeModel = resolve; });
+  await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
+    await runtime;
+    await route.continue();
+  });
+  await page.route('**/r01-v4-1.glb', async route => {
+    await model;
+    await route.continue();
+  });
+  try {
+    const requestedRuntime = page.waitForRequest(/\/assets\/lab-[^/]+\.js$/);
+    await page.goto('./?page=sandbox&scene=optics', { waitUntil: 'commit' });
+    await requestedRuntime;
+    const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+    await expect(boot).toContainText('Chargement du moteur');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
+    await boot.getByRole('combobox', { name: 'Chargement', exact: true }).selectOption('eco');
+    resumeImport();
+    const canvas = page.locator('canvas[data-robot-model]');
+    await expect(canvas).toHaveAttribute('data-loading-mode', 'eco');
+    await expect(boot).toBeHidden();
+    await expect(page.locator('[data-profile]')).toHaveValue('normal');
+    await expect(canvas).toHaveAttribute('data-robot-model', 'loading');
+    await canvas.focus();
+    await page.keyboard.press('e');
+    await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
+    resumeModel();
+    await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
+  } finally {
+    resumeImport();
+    resumeModel();
+  }
+});
+
+test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
+  await page.goto('./?page=sandbox');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
+  const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+  await canvas.evaluate(element => {
+    const extension = (element as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    if (!extension) throw new Error('Extension de test WebGL indisponible.');
+    Reflect.set(window, 'agiRestoreContext', () => extension.restoreContext());
+    extension.loseContext();
+  });
+  await expect(boot).toContainText('Contexte WebGL perdu');
+  await page.evaluate(() => Reflect.get(window, 'agiRestoreContext')());
+  await expect(boot).toBeHidden();
+  await canvas.focus();
+  await page.keyboard.down('d');
+  await expect.poll(async () => Number(await canvas.getAttribute('data-robot-heading'))).toBeLessThan(-0.1);
+  await page.keyboard.up('d');
 });
