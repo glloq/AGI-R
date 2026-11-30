@@ -1,5 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
+import { openTests } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -71,16 +72,25 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
     .toBeCloseTo(after.spawn[0], 1);
 });
 
-test('les panneaux se masquent et la vue garde la place libérée', async ({ page }) => {
+test('en jeu, seule la vue reste ; en édition, les panneaux se masquent et la vue garde la place libérée', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
   const stage = page.locator('.stage');
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  // Play: no catalogue, no inspector, no edit-only buttons; the view takes the width.
+  await expect(page.locator('[data-panel="left"]')).toBeHidden();
+  await expect(page.locator('[data-panel="right"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Catalogue', exact: true })).toBeHidden();
+  const playWidth = (await stage.boundingBox())!.width;
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await expect(page.locator('[data-panel="left"]')).toBeVisible();
   const wide = (await stage.boundingBox())!.width;
+  expect(wide).toBeLessThan(playWidth - 300);
   await page.getByRole('button', { name: 'Catalogue', exact: true }).click();
   await page.getByRole('button', { name: 'Inspecteur', exact: true }).click();
   await expect(page.locator('[data-panel="left"]')).toBeHidden();
   await expect.poll(async () => (await stage.boundingBox())!.width).toBeGreaterThan(wide + 300);
   await page.reload();
+  await page.getByRole('button', { name: 'Éditer' }).click();
   await expect(page.locator('[data-panel="left"]')).toBeHidden();
   await page.getByRole('button', { name: 'Catalogue', exact: true }).click();
   await expect(page.locator('[data-panel="left"]')).toBeVisible();
@@ -90,11 +100,11 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await expect(page.locator('[data-catalog-item="kit:table"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
   await page.locator('[data-new-room] summary').click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
+  await expect(page.locator('[data-catalog-item="kit:table"] img')).toHaveAttribute('src', /^data:image\/png/, { timeout: 20_000 });
   // Front view: the north wall faces the camera (the near wall is cut away).
   await page.locator('[data-view="front"]').click();
   const box = (await canvas.boundingBox())!;
@@ -172,6 +182,7 @@ test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fich
   await page.goto('./?page=studio&scene=materials');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await openTests(page);
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter la salle JSON' }).click();
   const { readFileSync } = await import('node:fs');
@@ -352,4 +363,25 @@ test('vue du robot : cadre photo, photo au format du cadre, angle de projection 
   for (let i = 0; i < 3; i++) await page.keyboard.press('PageUp');
   await expect.poll(async () => Number(await canvas.getAttribute('data-projection-width'))).toBeGreaterThan(before * 1.3);
   await expect(page.locator('[data-status]')).toContainText('angle');
+});
+
+test('un clic sur une face la choisit dans « Apparence » et son matériau change aussitôt', async ({ page }) => {
+  await page.goto('./?page=studio&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.locator('[data-view="front"]').click();
+  const box = (await canvas.boundingBox())!;
+  // Front view: the north wall faces the camera; its inner face is the south one.
+  await expect.poll(async () => {
+    await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.45 } });
+    return canvas.getAttribute('data-edit-selection');
+  }, { timeout: 15_000 }).toBe('north');
+  await expect(page.locator('[data-surface-face]')).toHaveValue('south');
+  await page.locator('.image-picker[data-picker="surface-material"] button[data-value="wallpaper"]').click();
+  const room = await downloadRoom(page);
+  const wall = room.entities.find((entity: { id: string }) => entity.id === 'north');
+  expect(wall.surface.faces.south.material).toBe('wallpaper');
+  // Other faces keep their material.
+  expect(wall.surface.faces.north?.material).not.toBe('wallpaper');
 });

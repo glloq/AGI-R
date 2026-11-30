@@ -4,7 +4,8 @@ import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
 import { hitHorizontal, pickEntity, snap } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { arrange, type ArrangeMode } from '../runtime/placement';
+import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
+import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { entityFieldsMarkup, mountEntityFields, type Choice } from './entity-fields';
 import { download } from './layout';
@@ -30,7 +31,12 @@ export const sandboxEditorMarkup = `
       <form data-edit-form>
         <label>Entité <select data-edit-entity></select></label>
         <div class="object-settings" data-object-settings></div>
-        <details class="edit-group" open><summary>Position, forme et apparence</summary>
+        <details class="edit-group" open data-appearance><summary>Apparence</summary>
+        <p class="hint">Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
+        <label>Couleur <input data-edit-color type="color"></label>
+        ${entityFieldsMarkup}
+        </details>
+        <details class="edit-group" open><summary>Position et forme</summary>
         <label>Nom <input data-edit-label maxlength="80"></label>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
@@ -40,8 +46,6 @@ export const sandboxEditorMarkup = `
           <label>Hauteur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
           <label>Profondeur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
         </div>
-        <label>Couleur <input data-edit-color type="color"></label>
-        ${entityFieldsMarkup}
         <button type="submit">Appliquer à l’entité</button>
         </details>
         <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
@@ -118,6 +122,31 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
+  /** Shows the material of one face of the selection and outlines it in the view. */
+  function chooseFace(face: Face | undefined) {
+    const current = entity();
+    const shown = current && face && !current.model && current.mechanism?.type !== 'decal' ? face : '';
+    fields.selectFace(shown);
+    highlightFace();
+  }
+  function highlightFace() {
+    const current = entity();
+    const face = fields.face;
+    if (!current || !face) {
+      host.session().edit.ghost();
+      return;
+    }
+    const axis = face === 'east' || face === 'west' ? 0 : face === 'top' || face === 'bottom' ? 1 : 2;
+    const sign = face === 'east' || face === 'top' || face === 'south' ? 1 : -1;
+    const size = [...current.size] as Vec3;
+    const position = [...current.position] as Vec3;
+    size[axis] = 0.02;
+    position[axis] = current.position[axis]! + sign * current.size[axis]! / 2;
+    host.session().edit.ghost({ position, size }, true);
+  }
+  fields.onFaceChange(() => highlightFace());
+  // The body colour, like the other appearance settings, applies at once.
+  color.addEventListener('change', () => { if (entity()) form.requestSubmit(); });
 
   let draft: Room | undefined;
   let selected: string | undefined;
@@ -169,6 +198,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
+    if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       if (!control.closest('[data-object-settings]')) control.disabled = !current;
     }
@@ -208,8 +238,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   function select(id: string | undefined, keepGroup = false) {
     if (!keepGroup) extra.clear();
+    const changed = id !== selected;
     selected = id;
+    if (changed) fields.selectFace('');
     showSelection();
+    if (changed && editing()) highlightFace();
   }
 
   /** Lighting, battery and lights are built once per view: those changes need a new edit view. */
@@ -337,10 +370,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }
       return;
     }
+    // The face under the pointer becomes the face shown in « Apparence ».
+    const clicked = surfaceHit({ entities: [hit] }, origin as Vec3, direction as Vec3)?.face;
     if (hit.id !== selected && !extra.has(hit.id)) {
       select(hit.id);
+      chooseFace(clicked);
       return;
     }
+    chooseFace(clicked);
     if (hit.id !== selected) {
       // Pressing another member of the group makes it the main one and drags the whole group.
       extra.delete(hit.id);

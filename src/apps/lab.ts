@@ -24,31 +24,14 @@ export function mount(host: HTMLElement) {
   const initial = findLabScene(request) ?? labCatalog[0]!;
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, `
     <section class="panel">
-      <h2>Scènes de référence et simulation</h2>
-      <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
-      <button type="button" data-reset>Réinitialiser la scène</button>
+      <h2>Simulation</h2>
       <a data-scene-link> Lien direct vers la scène</a>
       <button type="button" data-pause aria-pressed="false">Pause simulation</button>
       <button type="button" data-step disabled>Avancer d’un tick</button>
       <button type="button" data-replay-check>Vérifier le rejeu</button>
       <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
       <output data-replay-result></output>
-      <button type="button" data-edit-scene>Plan 2D et fichiers</button>
       <p data-edit-status role="status"></p>
-      <p data-guide></p>
-      <details>
-        <summary>Réglages de chargement</summary>
-        <label>Chargement de la prochaine scène <select data-next-loading>
-          <option value="auto">Automatique</option>
-          <option value="eco">Économique</option>
-          <option value="fast">Rapide</option>
-        </select></label>
-        <label>Modèle du robot à la prochaine scène <select data-robot-detail>
-          <option value="light">Low poly (par défaut, moins de 600 triangles)</option>
-          <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
-        </select></label>
-        <output data-load-details></output>
-      </details>
       <h2>Trace des changements</h2>
       <pre data-trace aria-label="Trace de propagation"></pre>
       <details data-inspector>
@@ -64,6 +47,7 @@ export function mount(host: HTMLElement) {
       <label for="studio-room-file">Ouvrir une salle JSON</label>
       <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
       <button type="button" data-room-export>Exporter la salle JSON</button>
+      <button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button>
       ${texturesMarkup}
     </section>
     ${checksMarkup}`);
@@ -138,7 +122,7 @@ export function mount(host: HTMLElement) {
     edit.disabled = true;
     try {
       await writeStudioDraft({ json: JSON.stringify(editor.document ?? session.world.room, null, 2) });
-      if (mounted) location.assign('./?page=atelier&resume=1');
+      if (mounted) location.assign('./?page=atelier&resume=1&from=studio');
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
       edit.disabled = false;
@@ -155,10 +139,21 @@ export function mount(host: HTMLElement) {
     }
   }
 
+  // The objective of a scene appears over the view for a few seconds (also in « Aide »).
+  const toast = host.querySelector<HTMLElement>('[data-toast]')!;
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  function showToast(text: string) {
+    toast.textContent = text;
+    toast.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
+  }
+  toast.onclick = () => { toast.hidden = true; };
   function describe(selected: LabScene) {
     checks.start(selected.key, session.world, profile.value);
     title.textContent = selected.label;
     guide.textContent = selected.guide;
+    showToast(selected.guide);
     link.setAttribute('href', `./?page=sandbox&scene=${selected.key}`);
     body.replaceChildren();
     const linked = new Set(session.world.room.links.flatMap(({ from, to }) => [from, to]));
@@ -249,10 +244,12 @@ export function mount(host: HTMLElement) {
   });
   const tools = mountStudioTools(stage, editor, () => session);
   const sceneTools = host.querySelector<HTMLElement>('[data-scene-tools]')!;
-  const playHint = host.querySelector<HTMLElement>('[data-play-hint]')!;
+  const shell = host.querySelector<HTMLElement>('[data-studio]')!;
+  // Play: only the game view and the header; edit: catalogue, view and inspector.
   const syncMode = () => {
     sceneTools.hidden = !editor.editing;
-    playHint.hidden = editor.editing;
+    shell.dataset.mode = editor.editing ? 'edit' : 'play';
+    if (editor.editing) toast.hidden = true;
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
@@ -268,7 +265,6 @@ export function mount(host: HTMLElement) {
     add: value => {
       if (!editor.editing) {
         editor.report('Passez en « Éditer » pour ajouter des éléments.');
-        playHint.textContent = 'Passez en « Éditer » pour ajouter des éléments du catalogue.';
         return;
       }
       const rect = stage.getBoundingClientRect();
@@ -345,19 +341,36 @@ export function mount(host: HTMLElement) {
   };
   host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();
   reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
-  void reset();
+  // Back from the 2D plan: the room edited there comes back into the 3D editor (same world).
+  const fromPlan = new URLSearchParams(location.search).has('draft');
+  void reset().then(async ready => {
+    if (!ready || !fromPlan || !mounted) return;
+    const { readStudioDraft } = await import('./studio-draft');
+    const draft = await readStudioDraft().catch(() => undefined);
+    if (!draft || !mounted) return;
+    try {
+      const room = roomSchema.parse(JSON.parse(draft.json));
+      title.textContent = room.title;
+      await editor.edit(room);
+      syncMode();
+      editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  });
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
     checks.model(stage.querySelector('canvas')?.dataset.robotModel ?? '');
     const metrics = session.diagnostics;
-    if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('details')?.open) {
+    if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('dialog')?.open) {
       loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms · ${metrics.pending} en attente · ${metrics.active} en cours`;
     }
     updateSignals();
   });
   return () => {
     mounted = false;
+    if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
     tools.dispose();
     textures.dispose();

@@ -12,8 +12,10 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
   host.innerHTML = `
     <section class="workspace studio-shell" data-studio>
       <div class="toolbar studio-top">
-        <div><p class="mode">AGI-R Studio</p><h1></h1></div>
+        <div class="studio-title"><p class="mode">AGI-R Studio</p><h1></h1></div>
         <div class="studio-actions">
+          <span class="studio-scene"><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></span>
+          <button type="button" data-reset title="Recommencer la salle depuis le début">Réinitialiser la scène</button>
           <button type="button" data-edit-mode aria-pressed="false">Éditer</button>
           <details class="studio-new" data-new-room>
             <summary>Nouvelle salle</summary>
@@ -25,18 +27,43 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="submit">Créer et éditer</button>
             </form>
           </details>
-          <label>Profil <select data-profile>
-            <option value="normal">Normal · 20 FPS</option>
-            <option value="eco">Économique · 20 FPS</option>
-            <option value="fluid">Fluidité · 30 FPS</option>
-          </select></label>
           <span class="studio-toggles" role="group" aria-label="Panneaux">
-            <button type="button" data-toggle-panel="left" aria-pressed="true">Catalogue</button>
-            <button type="button" data-toggle-panel="right" aria-pressed="true">Inspecteur</button>
-            <button type="button" data-toggle-panel="tests" aria-pressed="true">Tests</button>
+            <button type="button" data-toggle-panel="left" data-edit-only aria-pressed="true">Catalogue</button>
+            <button type="button" data-toggle-panel="right" data-edit-only aria-pressed="true">Inspecteur</button>
+            <button type="button" data-toggle-panel="tests" aria-pressed="false">Tests</button>
           </span>
+          <button type="button" data-open-help>Aide</button>
+          <button type="button" data-open-settings>Réglages</button>
         </div>
       </div>
+      <dialog class="studio-modal" data-help aria-label="Aide">
+        <h2>Aide</h2>
+        <p data-guide></p>
+        <h3>En jeu</h3>
+        <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : conduire · <kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · glisser : tourner la caméra, vers le haut pour le plafond · molette : distance · <kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir · <kbd>F</kbd> : lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> : tête · <kbd>P</kbd> : projeter la photo, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>B</kbd> : jumelles.</p>
+        <h3>En édition</h3>
+        <p>Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · glisser l’objet : le déplacer · <kbd>R</kbd> : quart de tour · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>. Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer, barre Dessus / ¾ / Face / Robot.</p>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
+      <dialog class="studio-modal" data-settings aria-label="Réglages">
+        <h2>Réglages</h2>
+        <label>Profil <select data-profile>
+          <option value="normal">Normal · 20 FPS</option>
+          <option value="eco">Économique · 20 FPS</option>
+          <option value="fluid">Fluidité · 30 FPS</option>
+        </select></label>
+        <label>Chargement de la prochaine scène <select data-next-loading>
+          <option value="auto">Automatique</option>
+          <option value="eco">Économique</option>
+          <option value="fast">Rapide</option>
+        </select></label>
+        <label>Modèle du robot à la prochaine scène <select data-robot-detail>
+          <option value="light">Low poly (par défaut, moins de 600 triangles)</option>
+          <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
+        </select></label>
+        <output data-load-details></output>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">${catalogMarkup}</aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
@@ -45,12 +72,12 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             <span class="robot-aim" aria-hidden="true">+</span>
             <output data-hud>Initialisation WebGL 2…</output>
             <output data-status role="status"></output>
+            <p class="stage-toast" data-toast hidden></p>
           </div>
-          <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : clic pour choisir, glisser l’objet pour le déplacer, <kbd>R</kbd> quart de tour ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, barre Dessus / ¾ / Face / Robot.</p>
+          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : clic pour choisir, glisser l’objet pour le déplacer, <kbd>R</kbd> quart de tour ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, barre Dessus / ¾ / Face / Robot.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
-          <p class="hint" data-play-hint>Mode Jeu. Passez en « Éditer » pour construire la salle : la simulation se met en pause.</p>
           <div class="actions studio-scene-tools" data-scene-tools hidden>
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
@@ -100,12 +127,17 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       shell.toggleAttribute(`data-hide-${name}`, !visible);
       toggle.setAttribute('aria-pressed', String(visible));
     };
-    apply(remember(`${name}-hidden`) !== 'true');
+    // Catalogue and inspector open by default (edit mode only); the tests panel stays closed.
+    apply(name === 'tests' ? remember('tests-hidden') === 'false' : remember(`${name}-hidden`) !== 'true');
     toggle.onclick = () => {
       const visible = toggle.getAttribute('aria-pressed') !== 'true';
       apply(visible);
       remember(`${name}-hidden`, String(!visible));
     };
   }
+  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
+    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+  }
+  shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

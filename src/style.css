@@ -222,3 +222,28 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
     linear-gradient(#fff, #fff) bottom right / 22px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 22px no-repeat;
   outline: 1px dashed rgba(255, 255, 255, .35); filter: drop-shadow(0 0 2px #000); }
 .photo-frame[hidden] { display: none; }
+/* Play mode: the game view first; the editing panels only appear in edit mode. */
+.studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
+.studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
+.studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
+.studio-shell[data-mode="play"] .studio-center .stage { height: clamp(360px, calc(100vh - 150px), 1400px); }
+.studio-top { align-items: center; }
+.studio-title .mode { margin: 0; }
+.studio-title h1 { margin: 0; font-size: 1.35rem; }
+.studio-scene { display: flex !important; align-items: center; gap: 6px; }
+.studio-scene select { max-width: 16rem; }
+.stage-toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); max-width: min(46rem, calc(100% - 32px)); margin: 0;
+  padding: 8px 14px; border-radius: 6px; background: rgba(12, 17, 21, .85); color: #e8eef0; font-size: .9rem; z-index: 3; cursor: pointer; }
+.stage-toast[hidden] { display: none; }
+.studio-modal { width: min(40rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; color: inherit; background: #17252e;
+  border: 1px solid var(--line); border-radius: 8px; padding: 16px 20px; }
+.studio-modal::backdrop { background: rgba(0, 0, 0, .55); }
+.studio-modal label { display: grid; gap: 4px; margin: 8px 0; }
+.studio-modal h2 { margin-top: 0; }
+/* Loading: a modal card over the page, not a block that pushes the game down. */
+#boot { position: fixed; z-index: 50; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); margin: 0;
+  box-shadow: 0 0 0 100vmax rgba(5, 10, 14, .6), 0 12px 40px #000a; border-radius: 8px; }
+#boot > div::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid #e6b77f; border-right-color: transparent; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #boot > div::before { animation: none; } }

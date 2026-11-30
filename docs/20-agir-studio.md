@@ -13,18 +13,14 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 
 ## Organisation de l’interface
 
-| Zone | Contenu |
-|---|---|
-| Barre supérieure | Éditer / Jouer, Nouvelle salle (modèle et dimensions), profil, affichage des panneaux |
-| Gauche | Catalogue universel : recherche, catégories, glisser-déposer |
-| Centre | La vue 3D, qui prend toute la place libre, aussi pendant les tests |
-| Droite | Inspecteur : outils de scène (viser une cible, départ du robot, réglages de l’objet, réglages de la salle), entité, grilles, matériaux par face, marquages, signaux, annuler/rétablir |
-| Fenêtre de réglages | Selon la sélection : affichage (œuvre et cadre en images, document), lampe (curseurs avec aperçu), console AGI-R (visages en images), terminal, mécanisme en JSON ; salle (dimensions, ambiance, batterie) |
-| Bas | Outils de test : scène de référence, pause, pas d’un tick, rejeu, trace, signaux en direct, objectifs et couverture |
+Tous les boutons sont dans l’en-tête : scène, Réinitialiser, Éditer/Jouer, Nouvelle salle, Catalogue, Inspecteur, Tests, Aide, Réglages.
 
-Les panneaux latéraux se redimensionnent avec leurs séparateurs (souris ou flèches du clavier) et se masquent depuis la barre ; ces réglages sont retenus par le navigateur. Le plan 2D et les fichiers (JSON, GLB, packs de kit et de textures) restent pour l’instant un outil séparé, « Plan 2D et fichiers » (`?page=atelier`), ouvert avec le document en cours (phase S3).
+- **En jeu**, seule la vue du jeu reste, sur toute la largeur ; l’objectif de la scène apparaît quelques secondes en bandeau (il reste dans « Aide »). Le catalogue et l’inspecteur n’existent qu’en édition.
+- **En édition**, le catalogue (images) est à gauche, la vue au centre avec sa barre de vue, l’inspecteur à droite ; leurs largeurs se règlent et ils se masquent depuis l’en-tête.
+- **Tests** (simulation pas à pas, rejeu, trace, signaux en direct, fichiers, textures, plan 2D) s’ouvre sous la vue, en jeu comme en édition, fermé par défaut.
+- **Aide** (commandes, objectif) et **Réglages** (profil, chargement, modèle du robot) sont des fenêtres modales ; le chargement s’affiche lui aussi en fenêtre modale au-dessus de la page.
 
-Adresses : `./`, `?page=studio` et `?page=sandbox` ouvrent AGI-R Studio. `?page=studio&scene=<clé>` ouvre une scène de référence.
+Le **plan 2D** n’est plus un onglet séparé : « Plan 2D et fichiers » (panneau Tests) ouvre la salle en cours dans le plan 2D (GLB, packs Blender) et « Revenir au Studio 3D » la rapporte dans l’éditeur 3D. Les deux outils travaillent sur le même monde.
 
 ## Modèles de salle
 
@@ -46,6 +42,10 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 | Prefab | assemblages câblés | posé sur une face horizontale |
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
+
+## Apparence d’une face
+
+Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. Position, dimensions et nom restent dans « Position et forme » avec « Appliquer à l’entité ».
 
 ## Panneau droit contextuel
 

@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt, goTo, robotPosition } from './helpers';
+import { east, west, face, approachPrompt, goTo, robotPosition, setProfile, openTests } from './helpers';
 import { labCatalog } from '../../src/content/lab-catalog';
 
 const sceneCount = labCatalog.length;
@@ -16,6 +16,7 @@ test('rejoue à l’identique les actions du Sandbox et exporte l’état', asyn
   await page.keyboard.down('d');
   await page.waitForTimeout(300);
   await page.keyboard.up('d');
+  await openTests(page);
   await page.getByRole('button', { name: 'Vérifier le rejeu' }).click();
   await expect(page.locator('[data-replay-result]')).toContainText(/Rejeu identique · \d+ ticks/);
   const pending = page.waitForEvent('download');
@@ -117,6 +118,7 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await page.goto('./?page=sandbox&scene=alignment');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
   await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
+  await openTests(page);
   await page.getByText('Signaux en direct', { exact: true }).click();
   const lamp = page.getByRole('row').filter({ hasText: 'Voyant d’alignement' });
   const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
@@ -327,27 +329,35 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
 });
 
-test('ouvre AGI-R Studio et son plan 2D depuis les deux accès publics', async ({ page }) => {
-  await page.goto('./');
+test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', async ({ page }) => {
+  await page.goto('./?page=studio&scene=socket');
   const navigation = page.getByRole('navigation', { name: 'Modes' });
-  await expect(navigation.getByRole('link')).toHaveCount(2);
+  await expect(navigation.getByRole('link')).toHaveCount(1);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
-  await navigation.getByRole('link', { name: 'Plan 2D et fichiers' }).click();
+  // The 2D plan opens the room being played and brings it back into the 3D editor.
+  await openTests(page);
+  await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
-  await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
-  await navigation.getByRole('link', { name: 'AGI-R Studio' }).click();
-  await expect(page).toHaveURL(/\?page=studio$/);
-  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await expect(page.locator('#room-data')).toHaveValue(/socket-lab/);
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const json = JSON.parse(await page.locator('#room-data').inputValue());
+  json.title = 'Socle modifié en 2D';
+  await page.locator('#room-data').fill(JSON.stringify(json));
+  await page.getByRole('button', { name: 'Revenir au Studio 3D' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Socle modifié en 2D');
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await expect(page.locator('[data-studio]')).toHaveAttribute('data-mode', 'edit');
 });
 
 test('valide une scène par les signaux et l’observation puis exporte la couverture', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=optics');
-  await page.locator('[data-profile]').selectOption('eco');
+  await setProfile(page, 'eco');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await canvas.focus();
   await page.keyboard.press('e');
+  await openTests(page);
   const checks = page.locator('[data-objectives]');
   await checks.locator('summary').click();
   await expect(checks.locator('[data-check-status]')).toContainText('2/3 étapes observées');
@@ -393,6 +403,7 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.waitFor();
   await page.clock.runFor(300);
+  await openTests(page);
   await page.getByRole('button', { name: 'Pause simulation' }).click();
   await page.clock.runFor(100);
   const ticks = Number(await canvas.getAttribute('data-simulation-ticks'));
@@ -549,7 +560,7 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
     await page.clock.runFor(100);
     return canvas.getAttribute('data-robot-position');
   }).toMatch(/,/);
-  await page.getByLabel('Profil').selectOption('eco');
+  await setProfile(page, 'eco');
   await canvas.focus();
   const trace = page.locator('[data-trace]');
   await goTo(page, -1.9, 1.75);
@@ -572,6 +583,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await page.getByRole('button', { name: 'Éditer' }).click();
   const panel = page.locator('[data-sandbox-editor]');
   await expect(panel).toBeVisible();
+  await openTests(page);
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
   await panel.getByLabel(/^Entité/).selectOption('crate');

@@ -100,18 +100,18 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   for (const [value, label] of Object.entries(facingNames)) facing.add(new Option(label, value));
   for (const name of markingSymbols) symbol.add(new Option(symbolNames[name], name));
   let entity: Entity | undefined;
-  // Picture tiles: a click applies the choice at once (the form is the inspector).
+  let onFace: ((face: Face | '') => void) | undefined;
+  // Picture tiles: a click selects the option and fires `change`, which applies it at once.
   const form = root instanceof HTMLFormElement ? root : root.closest('form');
-  const submit = () => { if (entity) form?.requestSubmit(); };
   const pickers = [
     imagePicker(material, value => {
       if (Object.hasOwn(surfaceMaterials, value)) return paintSurface(value as keyof typeof surfaceMaterials, 48);
       if (value.startsWith('tex-')) void importedPicture(value);
       return undefined;
-    }, submit),
-    imagePicker(symbol, value => paintMarking({ type: 'decal', content: 'symbol', symbol: value, facing: '+z', reveal: 'always', clue: false, frame: 'none' } as Extract<Mechanism, { type: 'decal' }>, '#f4f1e8', [1, 1], 48), submit),
-    imagePicker(artwork, value => paintArtwork(value as (typeof artworkIds)[number], [1.4, 1], 'none', 64), submit),
-    imagePicker(frame, value => paintArtwork('landscape', [1.4, 1], value as 'none', 48), submit),
+    }),
+    imagePicker(symbol, value => paintMarking({ type: 'decal', content: 'symbol', symbol: value, facing: '+z', reveal: 'always', clue: false, frame: 'none' } as Extract<Mechanism, { type: 'decal' }>, '#f4f1e8', [1, 1], 48)),
+    imagePicker(artwork, value => paintArtwork(value as (typeof artworkIds)[number], [1.4, 1], 'none', 64)),
+    imagePicker(frame, value => paintArtwork('landscape', [1.4, 1], value as 'none', 48)),
   ];
   const refreshPickers = () => { for (const picker of pickers) picker.refresh(); };
   /** Imported textures: their own picture, read from the local store when first shown. */
@@ -173,7 +173,19 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     refreshPickers();
   }
 
-  face.onchange = showSurface;
+  face.onchange = () => {
+    showSurface();
+    onFace?.(face.value as Face | '');
+  };
+  // Appearance applies at once: any change of material, colour, finish or marking submits the
+  // inspector (one validated undo step). Choosing which face is shown does not.
+  const instant = (event: Event) => {
+    if (event.target === face || !entity) return;
+    form?.requestSubmit();
+  };
+  surfaceFields.addEventListener('change', instant);
+  decalFields.addEventListener('change', instant);
+  colliders.addEventListener('change', instant);
   material.onchange = () => {
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
       scale.placeholder = String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile);
@@ -183,6 +195,14 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
 
   return {
     /** Shows the fields of an entity (or clears them). */
+    /** The face shown in the material fields ('' = all faces), e.g. the face clicked in the view. */
+    selectFace(next: Face | '') {
+      face.value = next;
+      showSurface();
+    },
+    get face() { return face.value as Face | ''; },
+    /** Called when the author picks another face in the list. */
+    onFaceChange(listener: (face: Face | '') => void) { onFace = listener; },
     load(next: Entity | undefined) {
       entity = next;
       const mechanism = next?.mechanism;

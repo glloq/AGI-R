@@ -1,4 +1,5 @@
 // Chargement, WebGL et benchmark.
+import { settings } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -154,13 +155,14 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
   try {
     await page.goto('./?page=sandbox');
     await requested;
-    await page.getByText('Réglages de chargement', { exact: true }).click();
-    await page.getByLabel('Modèle du robot à la prochaine scène').selectOption('light');
+    await settings(page, dialog => dialog.getByLabel('Modèle du robot à la prochaine scène').selectOption('light'));
     await page.getByLabel('Scène', { exact: true }).selectOption('optics');
     const canvas = page.locator('canvas[data-robot-model]');
     await expect(canvas).toHaveCount(1);
     await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
+    await page.getByRole('button', { name: 'Réglages', exact: true }).click();
     await expect(page.locator('[data-load-details]')).toContainText('0 en cours');
+    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Fermer' }).click();
     await canvas.focus();
     await page.keyboard.press('e');
     await expect(page.locator('[data-trace]')).toContainText('receiver · actif');

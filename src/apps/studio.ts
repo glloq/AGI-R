@@ -15,6 +15,7 @@ export function mount(host: HTMLElement) {
     <div class="toolbar">
       <div><p class="mode">AGI-R Studio · outil</p><h1>Plan 2D et fichiers</h1></div>
       <div class="studio-toolbar">
+      <button type="button" data-back-studio title="Rapporte cette salle (et son GLB, son pack de kit) dans l’éditeur 3D du Studio">Revenir au Studio 3D</button>
       <button type="button" data-play>Jouer ici</button>
       <button type="button" data-save>Exporter JSON</button>
       </div>
@@ -214,6 +215,19 @@ export function mount(host: HTMLElement) {
     } catch (error) {
       result.textContent = describeError(error);
       play.disabled = false;
+    }
+  };
+  // The 2D plan edits the Studio's room: going back carries the edited room into the 3D editor.
+  const back = host.querySelector<HTMLButtonElement>('[data-back-studio]')!;
+  back.onclick = async () => {
+    back.disabled = true;
+    try {
+      validate();
+      await writeStudioDraft({ json: input.value, model, kit });
+      if (!disposed) location.assign('./?page=studio&draft=1');
+    } catch (error) {
+      result.textContent = describeError(error);
+      back.disabled = false;
     }
   };
   if (new URLSearchParams(location.search).has('resume')) {

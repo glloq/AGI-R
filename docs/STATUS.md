@@ -66,6 +66,13 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Studio : mode jeu épuré, apparence des faces, plan 2D lié (2026-11-30)
+
+- En jeu : la vue seule, sur toute la largeur ; tous les boutons dans l’en-tête ; objectif en bandeau temporaire ; catalogue et inspecteur seulement en édition ; panneau Tests fermé par défaut ; Aide et Réglages en fenêtres modales ; chargement en fenêtre modale (carte centrée avec indicateur, fond assombri).
+- Inspecteur : clic sur une face → section « Apparence » en tête, face présélectionnée et entourée dans la vue ; tous les réglages d’apparence s’appliquent aussitôt.
+- Plan 2D : plus d’onglet séparé qui chargeait un autre monde ; aller-retour Studio ↔ plan 2D sur la même salle (« Revenir au Studio 3D »).
+- Vérification : 285 tests unitaires ; e2e complet 76/79 puis les 3 tests adaptés (panneau Tests fermé par défaut, JSON du plan 2D replié) 3/3 ; spec Studio 13/13 dont le clic sur une face.
+
 ## Retours sur vieux PC : lampe, cadre photo, angle de projection, ombre du robot (2026-11-30)
 
 - La lampe frontale suit la hauteur de la tête (rendu et logique de révélation des marquages, même décalage) ; test unitaire.

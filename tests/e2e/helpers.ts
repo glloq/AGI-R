@@ -101,3 +101,21 @@ export async function faceTowards(page: Page, x: number, z: number, prompt?: str
   await face(page, Math.atan2(-(x - here.x), -(z - here.z)), true);
   if (prompt) await expect(page.locator('[data-status]')).toContainText(`E · ${prompt}`);
 }
+
+/** Opens the « Réglages » dialog of AGI-R Studio, runs `change`, then closes it. */
+export async function settings(page: Page, change: (dialog: ReturnType<Page['getByRole']>) => Promise<unknown>) {
+  await page.getByRole('button', { name: 'Réglages', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Réglages' });
+  await change(dialog);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+}
+
+export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid') {
+  await settings(page, dialog => dialog.locator('[data-profile]').selectOption(profile));
+}
+
+/** Shows the tests panel (simulation, replay, files), closed by default in play. */
+export async function openTests(page: Page) {
+  const toggle = page.getByRole('button', { name: 'Tests', exact: true });
+  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
+}

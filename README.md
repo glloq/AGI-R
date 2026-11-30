@@ -8,7 +8,7 @@ AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D
 
 **[Ouvrir AGI-R Studio](https://glloq.github.io/AGI-R/)**
 
-Une seule interface pour construire une salle, régler ses énigmes et la tester immédiatement : catalogue en images à gauche (glisser-déposer dans la vue 3D), vue 3D au centre, **réglages de l’objet sélectionné à droite** (adaptés au type : matériau, lumière, interaction, capteur, affichage, console…), outils de test en bas. « Éditer » met la simulation en pause et rend la salle modifiable ; « Jouer » la relance. « Nouvelle salle » part d’un modèle choisi par image (salle vide, laboratoires technique et optique, atelier, bureau, salle de pause, salon, réserve). Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
+Une seule interface pour jouer, construire une salle, régler ses énigmes et la tester immédiatement. En jeu, la vue occupe tout l’écran sous une barre de boutons. En édition apparaissent le catalogue en images à gauche (glisser-déposer dans la vue 3D) et **les réglages de la sélection à droite** (adaptés au type : apparence de la face cliquée, lumière, interaction, capteur, affichage, console…) ; les outils de test s’ouvrent sous la vue. « Éditer » met la simulation en pause et rend la salle modifiable ; « Jouer » la relance. « Nouvelle salle » part d’un modèle choisi par image (salle vide, laboratoires technique et optique, atelier, bureau, salle de pause, salon, réserve). Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
 
 | En jeu | En édition |
 |---|---|
@@ -27,7 +27,7 @@ Chaque lien ouvre le Studio sur une salle préparée qui montre une mécanique e
 - **Console, terminaux et IA** — [Console AGI-R et disquettes](https://glloq.github.io/AGI-R/?page=studio&scene=console) · [Terminal et indice](https://glloq.github.io/AGI-R/?page=studio&scene=terminal).
 - **Matériaux, kit et rendu** — [Matériaux et marquages (métal, reflets)](https://glloq.github.io/AGI-R/?page=studio&scene=materials) · [Galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
 
-Outils secondaires pour le développement : [plan 2D et fichiers](https://glloq.github.io/AGI-R/?page=atelier) (JSON, GLB, packs Blender) et [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (six salles enchaînées, sauvegarde locale).
+Outils secondaires pour le développement : le plan 2D (JSON, GLB, packs Blender) s’ouvre depuis le panneau Tests sur la salle en cours et la rapporte dans le Studio ; [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (six salles enchaînées, sauvegarde locale).
 
 [État du moteur](docs/STATUS.md) · [Assets à prévoir](docs/21-assets-a-prevoir.md) · [Suivi d’avancement](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Console AGI-R](docs/19-terminal-interactif.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide des tests bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
 

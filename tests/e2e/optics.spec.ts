@@ -1,11 +1,11 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt } from './helpers';
+import { east, west, face, approachPrompt, setProfile } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
   await page.goto('./#/lab');
   await page.getByLabel('Scène', { exact: true }).selectOption('optics');
-  await page.locator('[data-profile]').selectOption('eco');
+  await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -30,7 +30,7 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
 
 test('insère et retire un filtre coloré, même en profil économique', async ({ page }) => {
   await page.goto('./#/lab?scene=filter');
-  await page.locator('[data-profile]').selectOption('eco');
+  await setProfile(page, 'eco');
   const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
   const trace = page.locator('[data-trace]');
@@ -64,7 +64,7 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
 
 test('incline le miroir et éclaire le détecteur en hauteur en profil économique', async ({ page }) => {
   await page.goto('./#/lab?scene=vertical-light');
-  await page.locator('[data-profile]').selectOption('eco');
+  await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle d’inclinaison');
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('e');
@@ -157,7 +157,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
 
 test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', async ({ page }) => {
   await page.goto('./#/lab?scene=photo-lock');
-  await page.locator('[data-profile]').selectOption('eco');
+  await setProfile(page, 'eco');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.keyboard.press('KeyQ');
