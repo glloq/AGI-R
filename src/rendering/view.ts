@@ -3,6 +3,7 @@ import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, ty
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
+import { placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
@@ -58,6 +59,8 @@ export class View {
   private hostHeight = 0;
   private readonly observer: ResizeObserver;
   readonly software: boolean | undefined;
+  /** Camera volume of the closed room (orbit view never leaves it). */
+  readonly interior: Interior | undefined;
   readonly textureLimit: number;
 
   constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack) {
@@ -70,6 +73,7 @@ export class View {
       String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)),
     ) : undefined;
     this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
+    this.interior = roomInterior(world.room);
     this.renderer = new T.WebGLRenderer({ canvas, context });
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
@@ -184,7 +188,7 @@ export class View {
     return mesh;
   }
 
-  draw(world: World, yaw: number, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+  draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
@@ -253,11 +257,10 @@ export class View {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));
     } else {
-      const offset = new T.Vector3(Math.sin(yaw) * 2, 1.35, Math.cos(yaw) * 2);
-      const end = target.clone().add(offset);
-      const fraction = world.obstruction(target.toArray(), end.toArray(), 0.07);
-      this.camera.position.copy(target).addScaledVector(offset, Math.max(0.02, fraction - 0.01));
+      const placed = placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
+      this.camera.position.set(...placed.position);
       this.camera.lookAt(target);
+      this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
     }
     if (this.camera.fov !== zoom) {
       this.camera.fov = zoom;

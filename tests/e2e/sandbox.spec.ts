@@ -426,3 +426,21 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(1);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
 });
+
+test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-orbit-distance', /\d/);
+  const box = (await canvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 150, { steps: 6 });
+  await page.mouse.up();
+  await expect(canvas).toHaveAttribute('data-orbit-pitch', /^1\.\d\d$/);
+  for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 200);
+  await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeGreaterThan(0.5);
+  const far = Number(await canvas.getAttribute('data-orbit-distance'));
+  expect(far).toBeLessThan(4.6);
+  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -200);
+  await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(far);
+});

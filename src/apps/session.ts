@@ -6,6 +6,8 @@ import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
+import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
+import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -33,7 +35,7 @@ export function startSession(
   let frame = 0;
   let rate: RenderRate = 20;
   let scale = 1;
-  let yaw = 0;
+  let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
   let lamp = false;
@@ -140,6 +142,12 @@ export function startSession(
   function expose(key: string, value: string) {
     if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
   }
+  /** Orbit input, bounded by what fits inside the closed room along the new direction. */
+  function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
+    const eye: [number, number, number] = [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
+    orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(next), view.interior));
+    expose('orbitPitch', orbit.pitch.toFixed(2));
+  }
   function run() {
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
@@ -202,13 +210,13 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, yaw.toFixed(4), fov, scale, lamp, firstPerson, projecting, photo.revision,
+        world.revision, view.revision, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, lamp, firstPerson, projecting, photo.revision,
         headHeight.toFixed(3), headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
         try {
-          view.draw(world, yaw, fov, scale, clock.ticks, lamp, look());
+          view.draw(world, orbit, fov, scale, clock.ticks, lamp, look());
         } catch (error) {
           unavailable = true;
           suspend();
@@ -317,6 +325,7 @@ export function startSession(
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) viewZoom = clamp(viewZoom + delta, 12, 65);
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
+      else turnOrbit({ distance: delta / 12 });
     }
     if (key === '&') headHeight = clamp(headHeight + 0.02, -0.1, 0.12);
     if (key === 'é') headHeight = clamp(headHeight - 0.02, -0.1, 0.12);
@@ -358,7 +367,7 @@ export function startSession(
     if (firstPerson) {
       viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
       pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
-    } else yaw -= dx * 0.007;
+    } else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
     drag = { x: event.clientX, y: event.clientY };
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
@@ -367,9 +376,10 @@ export function startSession(
     binoculars = !binoculars;
   }, { signal });
   canvas.addEventListener('wheel', event => {
-    if (!binoculars) return;
+    if (firstPerson) return;
     event.preventDefault();
-    zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
+    if (binoculars) zoom = Math.max(12, Math.min(38, zoom + Math.sign(event.deltaY) * 2));
+    else turnOrbit({ distance: Math.sign(event.deltaY) * 0.25 });
   }, { signal, passive: false });
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
