@@ -72,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-Ouvrir l’adresse affichée : la page d’accueil est AGI-R Studio (`?page=studio&scene=<clé>` ouvre une salle prête). Dans la vue du robot (**A**), glisser vise, **+/−** zoome et **E** prend une photo ; **P** la projette sur la surface visée, sa taille suit la distance. **B** active les jumelles en vue extérieure. Tête baissée (**é**), le R‑01 passe sous les obstacles de 32 cm. Les touches sont lues par position (sur QWERTY, **WASD** conduit).
+Ouvrir l’adresse affichée : la page d’accueil est AGI-R Studio (`?page=studio&scene=<clé>` ouvre une salle prête). Dans la vue du robot (**A**), glisser vise, **+/−** zoome et **E** prend une photo ; **P** la projette sur la surface visée : sa taille suit la distance, et **Page↑/Page↓** élargit ou resserre l’angle de projection. En vue du robot, un cadre montre la partie gardée par la photo. **B** active les jumelles en vue extérieure. Tête baissée (**é**), le R‑01 passe sous les obstacles de 32 cm. Les touches sont lues par position (sur QWERTY, **WASD** conduit).
 
 La campagne (`#/play`) enregistre l’état logique de chaque salle dans IndexedDB et reprend au dernier point. Le plan 2D (`?page=atelier`) exporte la salle en JSON et en GLB pour Blender (`agirId` sur chaque racine) ; « Exporter le pack de kit GLB » produit les assets du kit à remodeler, `tools/blender/kit_roundtrip.py` et `tools/blender/texture_roundtrip.py` montrent les allers-retours automatisés.
 

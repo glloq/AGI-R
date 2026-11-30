@@ -1,7 +1,7 @@
 import { paintCipher } from './visual-cipher';
 import { paintMoire } from './moire';
 import { CanvasTexture, Mesh, MeshBasicMaterial, NormalBlending, PlaneGeometry, SpotLight, SRGBColorSpace, Vector3, type Scene } from 'three';
-import { firstPhotoSurface, projectedImageSize, projectedPhotoWidth, projectorConeAngle } from '../runtime/photo-sight';
+import { firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectedPhotoWidth, projectorConeAngle } from '../runtime/photo-sight';
 import type { World } from '../runtime/world';
 
 export class RobotPhoto {
@@ -36,10 +36,12 @@ export class RobotPhoto {
     }
     if (!hasColor) return false;
     raw.putImageData(frame, 0, 0);
-    const scale = Math.min(1, 768 / Math.max(width, height));
-    this.canvas.width = Math.max(1, Math.round(width * scale));
-    this.canvas.height = Math.max(1, Math.round(height * scale));
-    context.drawImage(source, 0, 0, this.canvas.width, this.canvas.height);
+    // Only the outlined photo frame is kept (centred 4:3 part of the view).
+    const crop = photoFrame(width, height);
+    const scale = Math.min(1, 768 / Math.max(crop.width, crop.height));
+    this.canvas.width = Math.max(1, Math.round(crop.width * scale));
+    this.canvas.height = Math.max(1, Math.round(crop.height * scale));
+    context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, this.canvas.width, this.canvas.height);
     this.code = code;
     this.revision++;
     return true;
@@ -64,6 +66,7 @@ export class PhotoProjection {
   private readonly slideTexture: CanvasTexture;
   private slideRevision = 0;
   private lastPose = '';
+  private throwRatio: number = PROJECTOR_THROW.default;
   mode: 'plain' | 'moire' | 'cipher' = 'plain';
   /** Width of the picture on the surface aimed at, in metres (diagnostics and tests). */
   footprint = 0;
@@ -118,10 +121,11 @@ export class PhotoProjection {
     const g = this.slide.getContext('2d');
     if (!g) return;
     const aspect = this.photo.image.width / this.photo.image.height;
-    const angle = projectorConeAngle(aspect);
+    const angle = projectorConeAngle(aspect, this.throwRatio);
     const extent = Math.tan(angle);
     const half = this.slide.width / 2;
-    const width = (0.5 / 1.5) / extent * half * 2;
+    // The picture fills the same share of the slide whatever the angle: only the cone changes.
+    const width = (0.5 / this.throwRatio) / extent * half * 2;
     const height = width / aspect;
     g.fillStyle = '#000';
     g.fillRect(0, 0, this.slide.width, this.slide.height);
@@ -143,8 +147,13 @@ export class PhotoProjection {
    * Places the projection for this frame. Returns whether the photo is projected and whether the
    * projector moved (its shadow map then needs a refresh).
    */
-  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean) {
+  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default) {
     this.mesh.visible = false;
+    if (throwRatio !== this.throwRatio) {
+      // A new projection angle: the cone widens or narrows (the slide keeps its proportions).
+      this.throwRatio = throwRatio;
+      if (this.photo.revision) this.projector.angle = projectorConeAngle(this.photo.image.width / this.photo.image.height, throwRatio);
+    }
     const wasOn = this.projector.visible;
     this.projector.visible = false;
     if (!enabled || !this.photo.revision) return { lit: false, moved: wasOn };
@@ -162,8 +171,8 @@ export class PhotoProjection {
       this.projector.intensity = 28;
       this.projector.visible = true;
       const aspect = this.photo.image.width / this.photo.image.height;
-      this.footprint = surface ? projectedImageSize(surface.distance, aspect).width : 0;
-      const pose = `${origin.toArray().map(value => value.toFixed(4))}|${direction.toArray().map(value => value.toFixed(4))}|${this.photo.revision}`;
+      this.footprint = surface ? projectedImageSize(surface.distance, aspect, this.throwRatio).width : 0;
+      const pose = `${origin.toArray().map(value => value.toFixed(4))}|${direction.toArray().map(value => value.toFixed(4))}|${this.photo.revision}|${this.throwRatio}`;
       const moved = pose !== this.lastPose || !wasOn;
       this.lastPose = pose;
       return { lit: true, moved };
@@ -192,7 +201,7 @@ export class PhotoProjection {
     const width = Math.max(0, size[horizontal] - 2 * Math.abs(point[horizontal] - center[horizontal]));
     const height = Math.max(0, size[vertical] - 2 * Math.abs(point[vertical] - center[vertical]));
     const aspect = this.photo.image.width / this.photo.image.height;
-    const imageWidth = projectedPhotoWidth(distance, aspect, width, height);
+    const imageWidth = projectedPhotoWidth(distance, aspect, width, height, this.throwRatio);
     if (imageWidth < 0.06) return false;
     const reader = surface.entity.mechanism;
     const pattern = reader?.type === 'photo-reader' ? reader.cipher ?? reader.moire : undefined;

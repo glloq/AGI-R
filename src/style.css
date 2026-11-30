@@ -213,3 +213,12 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .sandbox-editor details.edit-group, .sandbox-editor details.edit-help { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 6px; }
 .sandbox-editor details > summary { cursor: pointer; font-weight: 600; color: var(--accent); margin: 4px 0; }
 .sandbox-editor .edit-quick { align-items: end; }
+/* Robot camera: the photo frame (what a photo keeps), corners only so the view stays clear. */
+.photo-frame { position: absolute; pointer-events: none; box-sizing: border-box; z-index: 2;
+  background:
+    linear-gradient(#fff, #fff) top left / 22px 2px no-repeat, linear-gradient(#fff, #fff) top left / 2px 22px no-repeat,
+    linear-gradient(#fff, #fff) top right / 22px 2px no-repeat, linear-gradient(#fff, #fff) top right / 2px 22px no-repeat,
+    linear-gradient(#fff, #fff) bottom left / 22px 2px no-repeat, linear-gradient(#fff, #fff) bottom left / 2px 22px no-repeat,
+    linear-gradient(#fff, #fff) bottom right / 22px 2px no-repeat, linear-gradient(#fff, #fff) bottom right / 2px 22px no-repeat;
+  outline: 1px dashed rgba(255, 255, 255, .35); filter: drop-shadow(0 0 2px #000); }
+.photo-frame[hidden] { display: none; }

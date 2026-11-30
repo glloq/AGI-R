@@ -21,12 +21,15 @@ export interface Emitter {
   readonly ignore?: string;
 }
 
-/** Robot head lamp as an emitter, from the robot pose. */
-export function robotLampEmitter(player: Vec3, heading: number): Emitter {
+/**
+ * Robot head lamp as an emitter, from the robot pose. The lamp sits on the head: it rises and
+ * lowers with the neck (`head`, metres from the rest pose) and keeps its aim.
+ */
+export function robotLampEmitter(player: Vec3, heading: number, head = 0): Emitter {
   const rotate = ([x, y, z]: Vec3): Vec3 => [x * Math.cos(heading) + z * Math.sin(heading), y, -x * Math.sin(heading) + z * Math.cos(heading)];
   const offset = rotate(ROBOT_LAMP.offset);
   const target = rotate(ROBOT_LAMP.target);
-  const origin: Vec3 = [player[0] + offset[0], player[1] + offset[1], player[2] + offset[2]];
+  const origin: Vec3 = [player[0] + offset[0], player[1] + offset[1] + head, player[2] + offset[2]];
   const aim: Vec3 = [target[0] - offset[0], target[1] - offset[1], target[2] - offset[2]];
   const length = Math.hypot(...aim);
   return { origin, range: ROBOT_LAMP.range, cone: { direction: aim.map(value => value / length) as Vec3, angle: ROBOT_LAMP.angle } };

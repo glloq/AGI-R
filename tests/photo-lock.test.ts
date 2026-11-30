@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
-import { firstPhotoSurface, projectedImageSize, projectedPhotoWidth, projectorConeAngle, robotSight } from '../src/runtime/photo-sight';
+import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectedPhotoWidth, projectorConeAngle, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
 
 function fixture() {
@@ -94,4 +94,25 @@ it('le projecteur a une focale fixe : deux fois plus loin, une image deux fois p
   // The cone passes through the picture corners: nothing of the photo is cut, nothing extra is lit.
   const angle = projectorConeAngle(16 / 9);
   expect(Math.tan(angle)).toBeCloseTo(Math.hypot(near.width / 2, near.height / 2), 9);
+});
+
+it('le cadre photo garde la partie centrale 4:3 de la vue', () => {
+  const wide = photoFrame(1600, 900);
+  expect(wide.height).toBeCloseTo(720, 6);
+  expect(wide.width / wide.height).toBeCloseTo(4 / 3, 9);
+  expect(wide.x).toBeCloseTo((1600 - wide.width) / 2, 9);
+  const tall = photoFrame(600, 1000);
+  expect(tall.width).toBeCloseTo(480, 6);
+  expect(tall.y).toBeCloseTo((1000 - 360) / 2, 9);
+});
+
+it('l’angle de projection réglable agrandit ou réduit l’image à distance égale', () => {
+  const normal = projectedImageSize(3, 4 / 3);
+  const wide = projectedImageSize(3, 4 / 3, clampThrow(PROJECTOR_THROW.default / PROJECTOR_THROW.step));
+  expect(wide.width).toBeGreaterThan(normal.width);
+  expect(projectorConeAngle(4 / 3, 0.8)).toBeGreaterThan(projectorConeAngle(4 / 3));
+  expect(clampThrow(0.1)).toBe(PROJECTOR_THROW.min);
+  expect(clampThrow(9)).toBe(PROJECTOR_THROW.max);
+  // On a reader, a wider angle still never leaves its face.
+  expect(projectedPhotoWidth(3, 4 / 3, 0.8, 2, 0.6)).toBeCloseTo(0.8, 9);
 });

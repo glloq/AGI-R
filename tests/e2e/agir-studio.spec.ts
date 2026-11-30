@@ -329,3 +329,27 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   expect(room.lighting.ambient).toBeCloseTo(1.2, 3);
   expect(room.entities.find((item: { id: string }) => item.id === 'wall-switch').mechanism.initial).toBe(true);
 });
+
+test('vue du robot : cadre photo, photo au format du cadre, angle de projection réglable', async ({ page }) => {
+  await page.goto('./?page=studio&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  const frame = page.locator('.photo-frame');
+  await expect(frame).toBeHidden();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(frame).toBeVisible();
+  const box = (await frame.boundingBox())!;
+  expect(box.width / box.height).toBeCloseTo(4 / 3, 1);
+  await page.keyboard.press('KeyE');
+  await expect(canvas).not.toHaveAttribute('data-photos', '0');
+  await page.keyboard.press('KeyQ');
+  await expect(frame).toBeHidden();
+  await page.keyboard.press('KeyP');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  const before = Number(await canvas.getAttribute('data-projection-width'));
+  for (let i = 0; i < 3; i++) await page.keyboard.press('PageUp');
+  await expect.poll(async () => Number(await canvas.getAttribute('data-projection-width'))).toBeGreaterThan(before * 1.3);
+  await expect(page.locator('[data-status]')).toContainText('angle');
+});

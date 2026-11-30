@@ -54,3 +54,13 @@ test('le schéma refuse deux lampes à ombre ou une ombre ponctuelle', () => {
   const point = { ...spot, id: 'shadow-spot', mechanism: { ...spot.mechanism, kind: 'point' } };
   expect(() => new World({ ...room, entities: room.entities.map(entity => entity.id === 'shadow-spot' ? point : entity) })).toThrow(/Seul un spot/);
 });
+
+test('la lampe frontale suit la hauteur de la tête et garde sa visée', () => {
+  const rest = robotLampEmitter([1, 0, 2], 0);
+  const raised = robotLampEmitter([1, 0, 2], 0, 0.12);
+  const lowered = robotLampEmitter([1, 0, 2], 0, -0.06);
+  expect(raised.origin[1] - rest.origin[1]).toBeCloseTo(0.12, 9);
+  expect(lowered.origin[1] - rest.origin[1]).toBeCloseTo(-0.06, 9);
+  expect(raised.cone!.direction).toEqual(rest.cone!.direction);
+  expect([raised.origin[0], raised.origin[2]]).toEqual([rest.origin[0], rest.origin[2]]);
+});

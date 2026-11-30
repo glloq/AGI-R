@@ -64,6 +64,23 @@ export function contactPatches(entities: readonly Entity[], include: (entity: En
   return patches;
 }
 
+/** Height of R-01 casting its soft shadow (head down, as a mean). */
+const ROBOT_HEIGHT = 0.36;
+
+/**
+ * The robot's stretched shadow for a key light coming from `light` (unit vector towards the
+ * light): horizontal offset of its centre, length along the ground and turn about Y. Undefined
+ * when the light is overhead (the patch under the chassis is then enough).
+ */
+export function robotCastShadow(light: { x: number; y: number; z: number }) {
+  const horizontal = Math.hypot(light.x, light.z);
+  if (light.y <= 0.05 || horizontal < 0.05) return undefined;
+  const reach = Math.min(1.2, ROBOT_HEIGHT * horizontal / light.y);
+  const away = [-light.x / horizontal, -light.z / horizontal] as const;
+  const length = 0.4 + reach;
+  return { offset: [away[0] * reach / 2, away[1] * reach / 2] as [number, number], length, angle: Math.atan2(away[0], away[1]) };
+}
+
 let picture: T.Texture | undefined;
 let users = 0;
 
@@ -99,6 +116,8 @@ export class ContactShadows {
   private readonly material: T.MeshBasicMaterial;
   private statics: T.Mesh | undefined;
   private readonly robot: T.Mesh;
+  /** Soft shadow cast by the robot away from the key light (no shadow map, follows every frame). */
+  private readonly cast: T.Mesh;
 
   constructor() {
     users++;
@@ -111,7 +130,13 @@ export class ContactShadows {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }));
     this.robot.renderOrder = 1;
-    this.group.add(this.robot);
+    this.cast = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({
+      map: patchTexture(), color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    }));
+    this.cast.renderOrder = 1;
+    this.cast.visible = false;
+    this.group.add(this.robot, this.cast);
     this.group.name = 'contact-shadows';
   }
 
@@ -147,10 +172,20 @@ export class ContactShadows {
     this.group.add(this.statics);
   }
 
-  /** The robot's patch: under the chassis, turned with it. */
-  follow(position: readonly number[], heading: number) {
+  /**
+   * The robot's shadow: a patch under the chassis turned with it and, when a key light shines
+   * (`light` points towards it), a softer patch stretched away from it, longer when the light
+   * is low. Cheaper than refreshing a shadow map whenever the robot moves.
+   */
+  follow(position: readonly number[], heading: number, light?: { x: number; y: number; z: number }) {
     this.robot.position.set(position[0]!, position[1]! + LIFT, position[2]!);
     this.robot.rotation.y = heading;
+    const shadow = light ? robotCastShadow(light) : undefined;
+    this.cast.visible = shadow !== undefined;
+    if (!shadow) return;
+    this.cast.position.set(position[0]! + shadow.offset[0], position[1]! + LIFT * 1.5, position[2]! + shadow.offset[1]);
+    this.cast.rotation.y = shadow.angle;
+    this.cast.scale.set(0.42, 1, shadow.length);
   }
 
   get count() {
@@ -161,6 +196,8 @@ export class ContactShadows {
     this.statics?.geometry.dispose();
     this.robot.geometry.dispose();
     (this.robot.material as T.Material).dispose();
+    this.cast.geometry.dispose();
+    (this.cast.material as T.Material).dispose();
     this.material.dispose();
     this.group.removeFromParent();
     if (--users === 0) {

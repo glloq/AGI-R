@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
-import { contactPatches } from '../src/rendering/contact-shadows';
+import { contactPatches, robotCastShadow } from '../src/rendering/contact-shadows';
 import { roomSchema } from '../src/content/room';
 
 const shell = createClosedRoom('c', 'Ombres', { width: 5, depth: 5, height: 2.5 }).entities;
@@ -44,4 +44,17 @@ test('le schéma accepte la lumière principale, les ombres de contact et les re
   expect(roomSchema.parse(lit).lighting).toMatchObject({ key: { intensity: 3, color: '#fff1db', azimuth: 90, elevation: 70 }, contact: false, reflections: 0.4 });
   expect(roomSchema.safeParse({ ...lit, lighting: { ...lit.lighting, key: { elevation: 5 } } }).success).toBe(false);
   expect(roomSchema.safeParse({ ...lit, lighting: { ...lit.lighting, reflections: 2 } }).success).toBe(false);
+});
+
+test('l’ombre du robot s’allonge à l’opposé de la lumière principale, plus longue quand elle est basse', () => {
+  const unit = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z); return { x: x / l, y: y / l, z: z / l }; };
+  // Light from +X: the shadow goes towards −X.
+  const side = robotCastShadow(unit(1, 1, 0))!;
+  expect(side.offset[0]).toBeLessThan(0);
+  expect(side.offset[1]).toBeCloseTo(0, 9);
+  expect(Math.sin(side.angle)).toBeCloseTo(-1, 6);
+  const low = robotCastShadow(unit(1, 0.4, 0))!;
+  expect(low.length).toBeGreaterThan(side.length);
+  // Overhead light: the patch under the chassis is enough.
+  expect(robotCastShadow({ x: 0, y: 1, z: 0 })).toBeUndefined();
 });

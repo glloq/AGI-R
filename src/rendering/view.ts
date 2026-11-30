@@ -1,6 +1,7 @@
 import { loadingSlot } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
+import { ROBOT_LAMP } from '../runtime/lighting';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
 import { ContactShadows, contactPatches } from './contact-shadows';
@@ -26,6 +27,8 @@ import { ConsoleScreen } from './console/screen';
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
   projecting: boolean;
+  /** Projector throw ratio (smaller: wider angle, larger picture). */
+  throwRatio?: number;
 }
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
@@ -186,9 +189,12 @@ export class View {
       this.batteryGauge.add(shell, this.batteryFill);
       this.robot.add(this.batteryGauge);
     }
-    this.lamp.position.set(0, 0.31, -0.18);
-    this.lamp.target.position.set(0, 0.06, -2);
+    this.lamp.position.set(...ROBOT_LAMP.offset);
+    this.lamp.target.position.set(...ROBOT_LAMP.target);
     this.robot.add(this.placeholder, this.lamp, this.lamp.target);
+    // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
+    // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
+    this.noCachedShadow(this.robot);
     this.beam.frustumCulled = false;
     this.scene.add(this.robot, this.beam);
 
@@ -216,6 +222,7 @@ export class View {
       this.visual = new RobotVisual(template);
       this.lease.adopt(this.visual.group);
       this.robot.add(this.visual.group);
+      this.noCachedShadow(this.visual.group);
       this.placeholder.visible = false;
       this.changes++;
       this.warmed = false;
@@ -295,6 +302,9 @@ export class View {
     this.tilt.setFromUnitVectors(this.up, this.normal.set(...world.groundNormal));
     this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
     this.lamp.intensity = lamp ? 6 : 0;
+    // The lamp is on the head: it follows the neck height (same offset as the game logic).
+    this.lamp.position.y = ROBOT_LAMP.offset[1] + world.body.head;
+    this.lamp.target.position.y = ROBOT_LAMP.target[1] + world.body.head;
     if (this.roomLights.update(world)) this.shadowsDirty = true;
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
@@ -303,7 +313,8 @@ export class View {
       this.contactDirty = false;
       this.renderer.domElement.dataset.contactShadows = String(this.contact.count);
     }
-    this.contact.follow(world.player, world.heading);
+    // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
+    this.contact.follow(world.player, world.heading, this.sunOn ? this.sun.position.clone().sub(this.sun.target.position).normalize() : undefined);
     if (world.room.battery) {
       const level = world.body.level;
       this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
@@ -328,7 +339,7 @@ export class View {
     this.placeholder.visible = !look.firstPerson && !this.visual;
     if (this.visual) this.visual.group.visible = !look.firstPerson;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting);
+    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
@@ -628,6 +639,15 @@ export class View {
       this.selection.visible = true;
     }
     this.changes++;
+  }
+
+  /** CSS size of the view (cached by the resize observer: no layout read). */
+  get viewSize() {
+    return { width: this.hostWidth, height: this.hostHeight };
+  }
+
+  private noCachedShadow(object: T.Object3D) {
+    object.traverse(node => { node.castShadow = false; });
   }
 
   /**

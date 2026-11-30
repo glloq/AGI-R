@@ -1,7 +1,7 @@
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
-import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
+import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
@@ -59,6 +59,14 @@ export function startSession(
   if (photo.revision) thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
   host.append(thumbnail);
   let viewZoom = 52;
+  /** Projector throw ratio chosen by the player (Page↑ widens the angle, Page↓ narrows it). */
+  let projectionThrow: number = PROJECTOR_THROW.default;
+  // First-person photo frame: the part of the view the photo keeps.
+  const frameOutline = host.querySelector<HTMLElement>('.photo-frame') ?? Object.assign(document.createElement('span'), { className: 'photo-frame' });
+  frameOutline.setAttribute('aria-hidden', 'true');
+  frameOutline.hidden = true;
+  host.append(frameOutline);
+  let frameKey = '';
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
   let unavailable = false;
   let paused = false;
@@ -174,7 +182,7 @@ export function startSession(
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
   function look() {
-    return { firstPerson, height: world.body.head, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting };
+    return { firstPerson, height: world.body.head, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting, throwRatio: projectionThrow };
   }
 
   function photoTarget() {
@@ -234,7 +242,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
-        headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
+        headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3), projectionThrow,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -299,14 +307,26 @@ export function startSession(
         metrics.record(time, renderMs);
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
+      expose('projectionThrow', projectionThrow.toFixed(2));
+      // The photo frame follows the view size; it is only drawn in the robot view.
+      const size = view.viewSize;
+      const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
+      if (nextFrame !== frameKey) {
+        frameKey = nextFrame;
+        frameOutline.hidden = !firstPerson;
+        if (firstPerson) {
+          const box = photoFrame(size.width, size.height);
+          Object.assign(frameOutline.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
+        }
+      }
       const target = world.nearestInteractable();
       const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
         : world.carriedCount === 1 ? ' · Module transporté' : '';
       const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
       const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
       const message = firstPerson
-        ? `Vue du robot · E · Photographier${captureFailed ? ' · Capture indisponible, réessayez' : photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
-        : prompt + (projecting ? ' · Projecteur actif' : '');
+        ? `Vue du robot · E · Photographier le cadre${captureFailed ? ' · Capture indisponible, réessayez' : photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
+        : prompt + (projecting ? ` · Projecteur actif · angle ${Math.round(2 * Math.atan(0.5 / projectionThrow) * 180 / Math.PI)}° (Page↑ / Page↓)` : '');
       const held = world.heldObject;
       const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
         ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
@@ -368,6 +388,11 @@ export function startSession(
     if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
     if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
+    // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
+    if ((key === 'pageup' || key === 'pagedown') && photo.revision && !event.defaultPrevented) {
+      event.preventDefault();
+      projectionThrow = clampThrow(key === 'pageup' ? projectionThrow / PROJECTOR_THROW.step : projectionThrow * PROJECTOR_THROW.step);
+    }
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
     if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {

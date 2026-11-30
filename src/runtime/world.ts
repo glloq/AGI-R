@@ -417,7 +417,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -428,7 +428,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head), point, blocked)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
 

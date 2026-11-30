@@ -66,6 +66,14 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Retours sur vieux PC : lampe, cadre photo, angle de projection, ombre du robot (2026-11-30)
+
+- La lampe frontale suit la hauteur de la tête (rendu et logique de révélation des marquages, même décalage) ; test unitaire.
+- Vue du robot : un cadre (coins) montre la partie gardée par la photo, la partie centrale 4:3 à 80 % ; la capture est recadrée exactement sur ce cadre.
+- Projecteur : angle réglable avec Page↑ (plus large, image plus grande) et Page↓ (plus serré), rapport de projection de 0,6 à 2,5 ; l’angle est affiché dans la barre d’état. Sur un lecteur photo, l’image reste dans sa face.
+- Ombre du robot : le R‑01 ne s’inscrit plus dans les cartes d’ombre mises en cache (elles ne se recalculent que lorsque la salle change, d’où l’ombre restée au départ). Son ombre est une tache douce sous le châssis et une ombre allongée à l’opposé de la lumière principale, qui le suivent à chaque image sans recalcul de carte.
+- Vérification : 285 tests unitaires ; e2e complet 77/77 avec Blender, puis e2e dédié (cadre photo, projection élargie) 1/1.
+
 ## Passe graphique du kit, README et liste d’assets (2026-11-30)
 
 - Couleur naturelle par asset à l’ajout depuis le catalogue (bois, tissus, métal peint… au lieu d’un gris unique) ; les vignettes du catalogue en profitent.
