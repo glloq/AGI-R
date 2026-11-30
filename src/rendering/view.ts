@@ -9,6 +9,7 @@ import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
+import { ResourceLease } from './lease';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 
@@ -25,6 +26,8 @@ export class View {
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly kit = new KitLibrary();
+  /** View-owned copies of resources shared with later sessions (robot template, kit pack). */
+  private readonly lease = new ResourceLease();
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
   private readonly dynamic: {
     entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
@@ -85,7 +88,8 @@ export class View {
     for (const entity of world.room.entities) {
       const glb = model?.nodes.get(entity.id);
       // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
-      const packed = glb ? undefined : kitPack?.instantiate(entity);
+      const instance = glb ? undefined : kitPack?.instantiate(entity);
+      const packed = instance && this.lease.adopt(instance);
       const source = glb ?? packed;
       if (!source && isStatic(entity)) {
         statics.push(entity);
@@ -155,6 +159,7 @@ export class View {
       if (!await loadingSlot(signal, economy())) return;
       if (this.disposed) return;
       this.visual = new RobotVisual(template);
+      this.lease.adopt(this.visual.group);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
       this.changes++;
@@ -273,8 +278,9 @@ export class View {
     let count = 0;
     for (const item of this.dynamic) {
       if (item.imported) continue;
-      const replacement = pack.instantiate(item.entity);
-      if (!replacement) continue;
+      const instance = pack.instantiate(item.entity);
+      if (!instance) continue;
+      const replacement = this.lease.adopt(instance);
       replacement.position.copy(item.object.position);
       replacement.rotation.copy(item.object.rotation);
       replacement.visible = item.object.visible;
@@ -296,11 +302,12 @@ export class View {
     }
     const kept = [];
     for (const entity of this.statics) {
-      const replacement = pack.instantiate(entity);
-      if (!replacement) {
+      const instance = pack.instantiate(entity);
+      if (!instance) {
         kept.push(entity);
         continue;
       }
+      const replacement = this.lease.adopt(instance);
       replacement.position.set(...entity.position);
       replacement.traverse(node => {
         if (!(node instanceof T.Mesh)) return;
@@ -394,6 +401,7 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
+    this.lease.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     for (const material of this.materials.values()) material.dispose();
