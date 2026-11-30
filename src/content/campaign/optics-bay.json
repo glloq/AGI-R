@@ -477,6 +477,91 @@
     "type": "exit",
     "locked": false
    }
+  },
+  {
+   "id": "table-1",
+   "label": "Table",
+   "position": [
+    -1.6,
+    0.375,
+    2.45
+   ],
+   "size": [
+    1.2,
+    0.75,
+    0.7
+   ],
+   "color": "#8a6440",
+   "solid": true,
+   "model": "table"
+  },
+  {
+   "id": "chair-1",
+   "label": "Chaise",
+   "position": [
+    -1.6,
+    0.425,
+    1.8
+   ],
+   "size": [
+    0.45,
+    0.85,
+    0.45
+   ],
+   "color": "#3f6f8a",
+   "solid": true,
+   "model": "chair"
+  },
+  {
+   "id": "monitor-1",
+   "label": "Écran",
+   "position": [
+    -1.85,
+    0.95,
+    2.5
+   ],
+   "size": [
+    0.5,
+    0.4,
+    0.2
+   ],
+   "color": "#3fa7c4",
+   "solid": false,
+   "model": "monitor"
+  },
+  {
+   "id": "lamp-desk-1",
+   "label": "Lampe de bureau",
+   "position": [
+    -1.2,
+    0.95,
+    2.55
+   ],
+   "size": [
+    0.2,
+    0.4,
+    0.2
+   ],
+   "color": "#e48a3c",
+   "solid": false,
+   "model": "desk-lamp"
+  },
+  {
+   "id": "fan-1",
+   "label": "Ventilateur",
+   "position": [
+    2.95,
+    1.5,
+    1.0
+   ],
+   "size": [
+    0.08,
+    0.6,
+    0.6
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "fan"
   }
  ],
  "links": [

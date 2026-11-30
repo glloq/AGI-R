@@ -709,10 +709,12 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await expect(canvas).toHaveAttribute('data-photos', '1');
   await expect(page.locator('html')).toHaveAttribute('data-photo-pixels', 'true');
   await expect(page.getByRole('img', { name: 'Dernière photo du robot' })).toBeVisible();
-  const baseline = await canvas.screenshot();
+  // Text overlays (HUD cadence, status) change between frames and are not part of the projection.
+  const overlays = { mask: [page.locator('[data-hud]'), page.locator('[data-status]')] };
+  const baseline = await canvas.screenshot(overlays);
   await page.keyboard.press('p');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
-  const lit = await canvas.screenshot();
+  const lit = await canvas.screenshot(overlays);
   const pixels = await page.evaluate(async ([before, after]) => {
     async function decode(base64: string) {
       const response = await fetch(`data:image/png;base64,${base64}`);

@@ -425,6 +425,74 @@
     "type": "exit",
     "locked": false
    }
+  },
+  {
+   "id": "tank-2",
+   "label": "Citerne",
+   "position": [
+    -2.4,
+    0.8,
+    -1.6
+   ],
+   "size": [
+    0.8,
+    1.6,
+    0.8
+   ],
+   "color": "#5d7f8f",
+   "solid": true,
+   "model": "tank"
+  },
+  {
+   "id": "tank-3",
+   "label": "Citerne",
+   "position": [
+    2.4,
+    0.8,
+    -1.6
+   ],
+   "size": [
+    0.8,
+    1.6,
+    0.8
+   ],
+   "color": "#5d7f8f",
+   "solid": true,
+   "model": "tank"
+  },
+  {
+   "id": "tray-2",
+   "label": "Chemin de câbles",
+   "position": [
+    0,
+    2.2,
+    -1.5
+   ],
+   "size": [
+    5,
+    0.15,
+    0.3
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "cable-tray"
+  },
+  {
+   "id": "ladder-1",
+   "label": "Échelle",
+   "position": [
+    -2.92,
+    1.1,
+    0.6
+   ],
+   "size": [
+    0.08,
+    2.2,
+    0.5
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "model": "ladder"
   }
  ],
  "links": [

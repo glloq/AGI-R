@@ -491,6 +491,203 @@ const girder: Builder = ({ body }, { size, color }) => {
   body.box([0, 0, 0], web, c.dark);
 };
 
+const table: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, h / 2 - 0.04 * h, 0], [w, 0.08 * h, d], c.base);
+  body.box([0, h / 2 - 0.1 * h, 0], [0.9 * w, 0.04 * h, 0.9 * d], c.dark);
+  const leg = 0.06 * Math.min(w, d);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    body.box([x * (w / 2 - 1.5 * leg), -0.04 * h, z * (d / 2 - 1.5 * leg)], [leg, 0.92 * h, leg], darkSteel);
+  }
+};
+
+const chair: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  const leg = 0.08 * Math.min(w, d);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    body.box([x * (w / 2 - leg), y0 + 0.24 * h, z * (d / 2 - leg)], [leg, 0.48 * h, leg], darkSteel);
+  }
+  body.box([0, y0 + 0.5 * h, 0], [w, 0.06 * h, d], c.base);
+  body.box([0, y0 + 0.78 * h, d / 2 - 0.06 * d], [w, 0.44 * h, 0.12 * d], c.base);
+  body.box([0, y0 + 0.6 * h, d / 2 - 0.04 * d], [0.9 * w, 0.06 * h, 0.08 * d], c.dark);
+};
+
+const ladder: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const thin: Axis = size[0] < size[2] ? 0 : 2;
+  const wide: Axis = thin === 0 ? 2 : 0;
+  const rail = 0.1 * size[wide];
+  for (const s of [-1, 1]) {
+    const rails: Vec3 = [0, 0, 0];
+    rails[wide] = rail;
+    rails[1] = size[1];
+    rails[thin] = size[thin];
+    body.box(along(wide, s * (size[wide] - rail) / 2), rails, c.base);
+  }
+  const rungs = Math.max(3, Math.min(10, Math.round(size[1] / 0.3)));
+  for (let i = 0; i < rungs; i++) {
+    const rung: Vec3 = [0, 0, 0];
+    rung[wide] = size[wide] - 2 * rail;
+    rung[1] = 0.035 * size[1] / rungs * 6;
+    rung[thin] = 0.5 * size[thin];
+    body.box([0, -size[1] / 2 + (i + 0.5) * size[1] / rungs, 0], rung, steel);
+  }
+};
+
+const deskLamp: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  const r = Math.min(w, d) / 2;
+  body.prism([0, 0, 0], 1, y0, y0 + 0.08 * h, 0.8 * r, 8, darkSteel);
+  body.box([0, y0 + 0.4 * h, 0], [0.08 * w, 0.64 * h, 0.08 * d], steel);
+  body.frustum([0, y0 + 0.82 * h, 0.1 * d], [0.9 * w, 0.24 * h, 0.7 * d], [0.4 * w, 0.3 * d], c.base);
+  body.prism([0, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.72 * h, 0.22 * r, 6, rgb('#fff2b0'));
+};
+
+const monitor: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.03 * h, 0], [0.5 * w, 0.06 * h, 0.8 * d], darkSteel);
+  body.box([0, y0 + 0.2 * h, -0.1 * d], [0.1 * w, 0.3 * h, 0.2 * d], darkSteel);
+  body.box([0, y0 + 0.66 * h, -0.05 * d], [w, 0.68 * h, 0.4 * d], black);
+  body.box([0, y0 + 0.66 * h, 0.2 * d], [0.9 * w, 0.58 * h, 0.1 * d], c.light);
+};
+
+const keypad: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const thin = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
+  const [u, v] = ([0, 1, 2] as Axis[]).filter(k => k !== thin) as [Axis, Axis];
+  const plate: Vec3 = [...size];
+  plate[thin] = 0.6 * size[thin];
+  body.box(along(thin, -0.2 * size[thin]), plate, darkSteel);
+  for (let row = 0; row < 4; row++) for (let col = 0; col < 3; col++) {
+    const center: Vec3 = [0, 0, 0];
+    center[u] = (col - 1) * 0.26 * size[u];
+    center[v] = (1.5 - row) * 0.2 * size[v];
+    center[thin] = 0.3 * size[thin];
+    const key: Vec3 = [0, 0, 0];
+    key[u] = 0.2 * size[u];
+    key[v] = 0.14 * size[v];
+    key[thin] = 0.4 * size[thin];
+    body.box(center, key, row === 3 && col !== 1 ? c.light : steel);
+  }
+};
+
+const fan: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const axis = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
+  const [u, v] = planar(size, axis);
+  const R = Math.min(size[u], size[v]) / 2;
+  const t = size[axis];
+  const frameSize: Vec3 = [...size];
+  frame(body, frameSize, axis, 0.08 * Math.min(size[u], size[v]), darkSteel);
+  body.prism([0, 0, 0], axis, -0.3 * t, 0.3 * t, 0.18 * R, 8, steel);
+  for (let i = 0; i < 4; i++) {
+    const angle = i * Math.PI / 2 + Math.PI / 8;
+    const radial: Vec3 = [0, 0, 0];
+    radial[u] = Math.cos(angle);
+    radial[v] = Math.sin(angle);
+    const tangent: Vec3 = [0, 0, 0];
+    tangent[u] = -Math.sin(angle);
+    tangent[v] = Math.cos(angle);
+    const center: Vec3 = [radial[0] * 0.5 * R, radial[1] * 0.5 * R, radial[2] * 0.5 * R];
+    body.orientedBox(center, [radial, tangent, unit(axis)], [0.3 * R, 0.12 * R, 0.1 * t], c.base);
+  }
+};
+
+const generator: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], darkSteel);
+  body.box([0, y0 + 0.5 * h, 0], [0.86 * w, 0.8 * h, 0.86 * d], c.base);
+  for (let i = 0; i < 5; i++) body.box([-0.3 * w + i * 0.15 * w, y0 + 0.5 * h, 0], [0.04 * w, 0.82 * h, 0.9 * d], c.dark);
+  body.box([0.3 * w, y0 + 0.6 * h, 0.45 * d], [0.2 * w, 0.3 * h, 0.1 * d], black);
+  body.box([0.3 * w, y0 + 0.66 * h, 0.48 * d], [0.12 * w, 0.06 * h, 0.04 * d], hazard);
+  body.prism([-0.32 * w, 0, -0.3 * d], 1, y0 + 0.9 * h, y0 + h, 0.1 * Math.min(w, d), 6, darkSteel);
+};
+
+const tank: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = Math.min(w, d) / 2;
+  const y0 = -h / 2;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * 0.5 * r, y0 + 0.06 * h, z * 0.5 * r], [0.12 * r, 0.12 * h, 0.12 * r], darkSteel);
+  body.prism([0, 0, 0], 1, y0 + 0.12 * h, y0 + 0.82 * h, 0.96 * r, 10, c.base);
+  body.prism([0, 0, 0], 1, y0 + 0.82 * h, y0 + 0.96 * h, 0.96 * r, 10, c.dark, 0.5 * r);
+  body.prism([0, 0, 0], 1, y0 + 0.96 * h, y0 + h, 0.2 * r, 6, steel);
+  for (const f of [0.3, 0.6]) body.prism([0, 0, 0], 1, y0 + f * h, y0 + (f + 0.04) * h, r, 10, c.dark);
+  body.box([0, y0 + 0.45 * h, 0.96 * r - 0.02 * r], [0.3 * r, 0.12 * h, 0.06 * r], hazard);
+};
+
+const valve: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const axis = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
+  const [u, v] = planar(size, axis);
+  const R = Math.min(size[u], size[v]) / 2;
+  const t = size[axis];
+  body.prism([0, 0, 0], axis, -0.5 * t, 0, 0.3 * R, 8, darkSteel);
+  body.prism([0, 0, 0], axis, 0, 0.3 * t, 0.16 * R, 6, steel);
+  const spokes = 8;
+  for (let i = 0; i < spokes; i++) {
+    const angle = i * 2 * Math.PI / spokes;
+    const radial: Vec3 = [0, 0, 0];
+    radial[u] = Math.cos(angle);
+    radial[v] = Math.sin(angle);
+    const tangent: Vec3 = [0, 0, 0];
+    tangent[u] = -Math.sin(angle);
+    tangent[v] = Math.cos(angle);
+    const rim: Vec3 = [radial[0] * 0.88 * R, radial[1] * 0.88 * R, radial[2] * 0.88 * R];
+    rim[axis] = 0.35 * t;
+    body.orientedBox(rim, [radial, tangent, unit(axis)], [0.1 * R, 0.36 * R, 0.15 * t], c.base);
+    if (i % 2 === 0) {
+      const spoke: Vec3 = [radial[0] * 0.45 * R, radial[1] * 0.45 * R, radial[2] * 0.45 * R];
+      spoke[axis] = 0.35 * t;
+      body.orientedBox(spoke, [radial, tangent, unit(axis)], [0.35 * R, 0.05 * R, 0.08 * t], c.dark);
+    }
+  }
+};
+
+const sign: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  body.box([0, y0 + 0.02 * h, 0], [0.6 * w, 0.04 * h, d], darkSteel);
+  body.box([0, y0 + 0.35 * h, 0], [0.06 * w, 0.7 * h, 0.3 * d], steel);
+  body.box([0, y0 + 0.82 * h, 0], [w, 0.36 * h, 0.5 * d], c.base);
+  const stripes = 5;
+  for (let i = 0; i < stripes; i++) {
+    body.box([-w / 2 + (i + 0.5) * w / stripes, y0 + 0.68 * h, 0], [w / stripes, 0.06 * h, 0.6 * d], i % 2 ? black : hazard);
+  }
+  body.box([0, y0 + 0.86 * h, 0], [0.12 * w, 0.18 * h, 0.6 * d], black);
+};
+
+const cableTray: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const axis: Axis = size[0] >= size[2] ? 0 : 2;
+  const cross: Axis = axis === 0 ? 2 : 0;
+  const plate: Vec3 = [...size];
+  plate[1] = 0.12 * size[1];
+  body.box([0, -0.44 * size[1], 0], plate, steel);
+  for (const s of [-1, 1]) {
+    const side: Vec3 = [...size];
+    side[cross] = 0.08 * size[cross];
+    side[1] = 0.6 * size[1];
+    body.box(along(cross, s * 0.46 * size[cross], [0, -0.2 * size[1], 0]), side, darkSteel);
+  }
+  const colors = [c.base, rgb('#c4473a'), rgb('#2f7f74')];
+  colors.forEach((cable, i) => {
+    const center = along(cross, (i - 1) * 0.26 * size[cross], [0, -0.2 * size[1], 0]);
+    body.prism(center, axis, -0.48 * size[axis], 0.48 * size[axis], 0.12 * Math.min(size[cross], size[1]), 6, cable);
+  });
+};
+
+const pallet: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  for (let i = 0; i < 5; i++) body.box([0, h / 2 - 0.15 * h, -d / 2 + (i + 0.5) * d / 5], [w, 0.3 * h, 0.7 * d / 5], c.base);
+  for (const x of [-0.42, 0, 0.42]) {
+    for (const z of [-0.4, 0, 0.4]) body.box([x * w, -0.2 * h, z * d], [0.14 * w, 0.6 * h, 0.16 * d], c.dark);
+  }
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
@@ -499,5 +696,6 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'pipe-vertical': pipe(1), 'pipe-horizontal': ({ body, light }, spec) =>
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,
-  'traffic-cone': trafficCone, toolbox, girder,
+  'traffic-cone': trafficCone, toolbox, girder, table, chair, ladder, 'desk-lamp': deskLamp, monitor, keypad, fan,
+  generator, tank, valve, sign, 'cable-tray': cableTray, pallet,
 };

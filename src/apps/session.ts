@@ -284,7 +284,8 @@ export function startSession(
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
         latest = readMetrics();
-        const count = latest.fps?.toFixed(1) ?? '…';
+        // At rest no frame is submitted: report 0 rather than the last active cadence.
+        const count = idle ? '0' : latest.fps?.toFixed(1) ?? '…';
         hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}${idle ? ' · au repos' : ''}`;
         expose('drawCalls', String(latest.calls));
         expose('triangles', String(latest.triangles));

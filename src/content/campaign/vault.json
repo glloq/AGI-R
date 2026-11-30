@@ -424,6 +424,74 @@
     "type": "exit",
     "locked": false
    }
+  },
+  {
+   "id": "tank-1",
+   "label": "Citerne",
+   "position": [
+    2.45,
+    0.8,
+    1.9
+   ],
+   "size": [
+    0.8,
+    1.6,
+    0.8
+   ],
+   "color": "#2f7f74",
+   "solid": true,
+   "model": "tank"
+  },
+  {
+   "id": "valve-1",
+   "label": "Vanne",
+   "position": [
+    2.92,
+    0.7,
+    0.8
+   ],
+   "size": [
+    0.15,
+    0.4,
+    0.4
+   ],
+   "color": "#c4473a",
+   "solid": false,
+   "model": "valve"
+  },
+  {
+   "id": "keypad-1",
+   "label": "Clavier mural",
+   "position": [
+    0.95,
+    0.7,
+    -0.795
+   ],
+   "size": [
+    0.2,
+    0.3,
+    0.05
+   ],
+   "color": "#3fa7c4",
+   "solid": false,
+   "model": "keypad"
+  },
+  {
+   "id": "pallet-1",
+   "label": "Palette",
+   "position": [
+    -2.4,
+    0.075,
+    1.8
+   ],
+   "size": [
+    1.0,
+    0.15,
+    0.8
+   ],
+   "color": "#8a6440",
+   "solid": true,
+   "model": "pallet"
   }
  ],
  "links": [

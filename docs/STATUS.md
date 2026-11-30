@@ -34,7 +34,7 @@ Date : 2026-11-30. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`
 
 Décisions dans [l’ADR 0003](adr/0003-kit-low-poly.md).
 
-- **Kit** : 34 assets low poly à identifiants stables (`src/content/asset-kit.ts`), construits par `src/rendering/kit/` en couleurs par sommet et normales plates, au plus 600 triangles chacun, toujours dans la boîte de l’entité. Les 23 scènes existantes reçoivent leurs visuels sans modification de JSON. Nouvelle scène « Galerie du kit low poly » (`?page=sandbox&scene=kit`).
+- **Kit** : 47 assets low poly à identifiants stables (`src/content/asset-kit.ts`), construits par `src/rendering/kit/` en couleurs par sommet et normales plates, au plus 600 triangles chacun, toujours dans la boîte de l’entité. Les 23 scènes existantes reçoivent leurs visuels sans modification de JSON. Nouvelle scène « Galerie du kit low poly » (`?page=sandbox&scene=kit`).
 - **Indices** : les indicateurs (dôme, LED, écran, plaque) ont un matériau d’état atténué ou émissif. Un nœud GLB importé garde sa texture et reçoit un terme émissif sur ses maillages `agirIndicator`, ou sur tous ses maillages sans marquage. Corrige le cas où un groupe GLB ne s’allumait jamais.
 - **Fusion** : décor statique fusionné par matériau et rôle d’ombre ; R‑01 détaillé fusionné par pièce rigide et par matériau, pièces animées conservées.
 - **Schéma v2** : champs `model` et `castShadow`, migration explicite depuis le v1 (`migrateRoom`), Studio exporte le v2 et le schéma `agi-r-room-v2.schema.json`. Les plafonds migrés ne projettent plus d’ombre.

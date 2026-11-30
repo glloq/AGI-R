@@ -450,6 +450,57 @@
     "type": "exit",
     "locked": false
    }
+  },
+  {
+   "id": "tray-1",
+   "label": "Chemin de câbles",
+   "position": [
+    0,
+    2.2,
+    0.5
+   ],
+   "size": [
+    5,
+    0.15,
+    0.3
+   ],
+   "color": "#6b7b84",
+   "solid": false,
+   "model": "cable-tray"
+  },
+  {
+   "id": "generator-1",
+   "label": "Générateur",
+   "position": [
+    2.4,
+    0.4,
+    2.3
+   ],
+   "size": [
+    1,
+    0.8,
+    0.6
+   ],
+   "color": "#c2a23a",
+   "solid": true,
+   "model": "generator"
+  },
+  {
+   "id": "sign-1",
+   "label": "Panneau",
+   "position": [
+    1.0,
+    0.6,
+    -0.6
+   ],
+   "size": [
+    0.6,
+    1.2,
+    0.08
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "model": "sign"
   }
  ],
  "links": [

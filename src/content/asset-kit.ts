@@ -59,6 +59,19 @@ export const kitAssets = {
   'traffic-cone': { label: 'Cône de balisage', size: [0.3, 0.5, 0.3], category: 'décor', mechanisms: [], decor: true },
   toolbox: { label: 'Caisse à outils', size: [0.4, 0.25, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
   girder: { label: 'Poutrelle', size: [3, 0.25, 0.2], category: 'décor', mechanisms: [], decor: true },
+  table: { label: 'Table', size: [1.2, 0.75, 0.7], category: 'décor', mechanisms: [], decor: true },
+  chair: { label: 'Chaise', size: [0.45, 0.85, 0.45], category: 'décor', mechanisms: [], decor: true },
+  ladder: { label: 'Échelle murale', size: [0.5, 2.2, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'desk-lamp': { label: 'Lampe de bureau', size: [0.2, 0.4, 0.2], category: 'décor', mechanisms: [], decor: true },
+  monitor: { label: 'Écran', size: [0.5, 0.4, 0.2], category: 'décor', mechanisms: [], decor: true },
+  keypad: { label: 'Clavier mural', size: [0.2, 0.3, 0.05], category: 'décor', mechanisms: [], decor: true },
+  fan: { label: 'Ventilateur', size: [0.6, 0.6, 0.12], category: 'décor', mechanisms: [], decor: true },
+  generator: { label: 'Générateur', size: [1, 0.8, 0.6], category: 'décor', mechanisms: [], decor: true },
+  tank: { label: 'Citerne', size: [0.8, 1.6, 0.8], category: 'décor', mechanisms: [], decor: true },
+  valve: { label: 'Vanne', size: [0.4, 0.4, 0.15], category: 'décor', mechanisms: [], decor: true },
+  sign: { label: 'Panneau de signalisation', size: [0.6, 1.2, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'cable-tray': { label: 'Chemin de câbles', size: [2, 0.15, 0.3], category: 'décor', mechanisms: [], decor: true },
+  pallet: { label: 'Palette', size: [1.2, 0.15, 0.8], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
