@@ -256,6 +256,7 @@ export function mount(host: HTMLElement) {
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
+  host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
   const settings = mountStudioSettings(host, editor);
   host.querySelector<HTMLButtonElement>('[data-open-settings]')!.onclick = () => void settings.open('entity');

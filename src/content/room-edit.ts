@@ -1,4 +1,4 @@
-import type { Entity } from './room';
+import { ports, type Entity } from './room';
 import type { Face } from './surface-materials';
 
 type Vec3 = [number, number, number];
@@ -116,4 +116,26 @@ export function roomSize(room: { entities: readonly Entity[] }) {
   const north = room.entities.find(entity => entity.id === 'north');
   if (!east || !north) return undefined;
   return { width: Number((2 * east.position[0] - east.size[0]).toFixed(3)), depth: Number((-2 * north.position[2] - north.size[2]).toFixed(3)), height: east.size[1] };
+}
+
+/**
+ * A signal link from one entity to another, chosen like a wire drawn in the view: the first free
+ * input of the destination whose type matches the source output. Returns why it is refused
+ * otherwise (no output, no compatible input, all taken, same entity, already linked).
+ */
+export function proposeLink(room: { entities: readonly Entity[]; links: readonly { from: string; to: string; input: string }[] }, from: string, to: string):
+  { link: { from: string; to: string; input: string } } | { reason: string } {
+  if (from === to) return { reason: 'Choisissez un autre objet que la source.' };
+  const source = room.entities.find(entity => entity.id === from);
+  const target = room.entities.find(entity => entity.id === to);
+  const output = source?.mechanism && ports[source.mechanism.type].output;
+  if (!source || !output) return { reason: `« ${source?.label ?? from} » n’émet pas de signal.` };
+  const inputs = target?.mechanism ? Object.entries(ports[target.mechanism.type].inputs ?? {}) : [];
+  if (!target || !inputs.length) return { reason: `« ${target?.label ?? to} » ne reçoit pas de signal.` };
+  if (room.links.some(link => link.from === from && link.to === to)) return { reason: 'Ces deux objets sont déjà reliés.' };
+  const compatible = inputs.filter(([, type]) => type === output);
+  if (!compatible.length) return { reason: `Signal ${output === 'angle' ? 'angulaire' : 'tout-ou-rien'} incompatible avec « ${target.label} ».` };
+  const free = compatible.find(([name]) => !room.links.some(link => link.to === to && link.input === name));
+  if (!free) return { reason: `Toutes les entrées compatibles de « ${target.label} » sont déjà reliées.` };
+  return { link: { from, to, input: free[0] } };
 }

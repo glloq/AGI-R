@@ -47,6 +47,10 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
 
+## Signaux dans la vue
+
+En mode Édition, chaque liaison est dessinée comme un fil, orange à la source et cyan à la destination, visible à travers les objets ; masquer un objet masque ses fils. « Relier dans la vue » part de l’objet sélectionné (il doit émettre un signal) : le clic suivant sur un récepteur crée la liaison vers sa première entrée libre du même type (tout-ou-rien ou angle). Les refus sont expliqués : objet sans sortie, récepteur sans entrée, type incompatible, entrées toutes reliées, objets déjà reliés (`content/room-edit.ts`, `proposeLink`). La liste « Signaux » de l’inspecteur reste disponible pour choisir une entrée précise.
+
 ## Alignement
 
 « Aligner la sélection » (inspecteur) déplace la sélection sans la tourner (`runtime/placement.ts`, `arrange`) : côtés ou centres alignés en X ou en Z sur l’objet actif (le dernier sélectionné), centres répartis régulièrement (trois objets ou plus), pose sur la surface située dessous (sol, dessus de table, pile : le plus bas d’abord), et collage contre la paroi la plus proche. Les boîtes utilisées sont les boîtes de collision. Le résultat est refusé s’il fait chevaucher un solide ; la sélection multiple est conservée pour enchaîner les alignements. Une seule étape d’annulation.

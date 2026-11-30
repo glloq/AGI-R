@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, ORBIT_LIMITS, placeOrbit, roomInterior } from '../src/runtime/orbit-camera';
+import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, ORBIT_LIMITS, orbitLook, placeOrbit, roomInterior } from '../src/runtime/orbit-camera';
 import { World } from '../src/runtime/world';
 import reference from '../src/content/reference.json';
 
@@ -113,4 +113,23 @@ test('un point visé juste au-dessus d’une boîte ne colle pas la caméra cont
     { id: 'crate', label: 'Caisse', position: [0, 0.35, 0], size: [0.6, 0.7, 0.9], color: '#996633', solid: true }] });
   const placed = placeOrbit([0, 0.75, 0], { yaw: 0, pitch: 0.65, distance: 2, tilt: 0 }, roomInterior(world.room), (a, b, m) => world.obstruction(a, b, m));
   expect(placed.distance).toBeGreaterThan(1);
+});
+
+test('dos au mur, la caméra forcée vers le haut regarde devant le robot, qui reste visible', () => {
+  const target: [number, number, number] = [0, 0.34, 0];
+  const orbit = defaultOrbit();
+  // Free placement: the camera looks at the robot.
+  expect(orbitLook(target, { pitch: orbit.pitch, distance: 0.85 }, orbit)).toEqual(target);
+  // Forced to a near-vertical view: the gaze moves ahead (−Z for yaw 0) by a bounded amount.
+  const placed = { pitch: 1.4, distance: 0.85 };
+  const look = orbitLook(target, placed, orbit);
+  expect(look[2]).toBeLessThan(-0.2);
+  expect(look[0]).toBeCloseTo(0, 9);
+  expect(look[1]).toBe(target[1]);
+  // The robot stays about 22° from the gaze: inside a 60° field of view.
+  const camera = [0, target[1] + placed.distance * Math.sin(placed.pitch), placed.distance * Math.cos(placed.pitch)];
+  const toRobot = target.map((value, axis) => value - camera[axis]!);
+  const toLook = look.map((value, axis) => value - camera[axis]!);
+  const cos = toRobot.reduce((sum, value, axis) => sum + value * toLook[axis]!, 0) / Math.hypot(...toRobot) / Math.hypot(...toLook);
+  expect(Math.acos(cos)).toBeCloseTo(0.38, 2);
 });

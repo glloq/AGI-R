@@ -23,6 +23,8 @@ export function consoleRoom(): Room {
         mechanism: { type: 'item', disk: { kind: 'access', label: 'Accès porte', text: 'Niche déverrouillée.', face: 'happy' } } },
       { id: 'disk-corrupt', label: 'Disquette « Archive 7 »', position: [1.2, 0.01, 0.4], size: [0.12, 0.02, 0.12], color: '#c0392b', solid: false,
         mechanism: { type: 'item', disk: { kind: 'corrupt', label: 'Archive 7' } } },
+      { id: 'disk-plan', label: 'Disquette « Plan B2 »', position: [-1.4, 0.01, 1.3], size: [0.12, 0.02, 0.12], color: '#2a9d8f', solid: false,
+        mechanism: { type: 'item', disk: { kind: 'memory', label: 'Plan B2', image: 'blueprint' } } },
       { id: 'niche-west', label: 'Cloison', position: [0.8, 0.5, -1.6], size: [0.1, 1, 0.8], color: '#536a76', solid: true },
       { id: 'niche-door', label: 'Porte de la niche', position: [1.4, 0.5, -1.15], size: [1.1, 1, 0.1], color: '#8a5a3a', solid: true,
         mechanism: { type: 'door', travel: [0, 0.95, 0] } },

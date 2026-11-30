@@ -3,7 +3,7 @@ import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, ty
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
-import { placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
+import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
@@ -71,8 +71,11 @@ export class View {
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
+  /** Edit mode: signal links as wires, orange at the source fading to cyan at the destination. */
+  private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
+  private readonly smoothedLook = new T.Vector3();
   private hiddenIds: ReadonlySet<string> = new Set();
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
@@ -150,6 +153,10 @@ export class View {
     this.ghost.renderOrder = 2;
     (this.ghost.material as T.LineBasicMaterial).depthTest = false;
     this.scene.add(this.ghost);
+    this.wires.visible = false;
+    this.wires.renderOrder = 2;
+    this.wires.frustumCulled = false;
+    this.scene.add(this.wires);
     this.statics = statics;
     this.staticMeshes = this.kit.buildStatic(statics);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
@@ -322,13 +329,23 @@ export class View {
       const goal = new T.Vector3(...placed.position);
       const step = this.lastCameraTime === undefined ? 1 : 1 - Math.exp(-Math.min(0.25, (now - this.lastCameraTime) / 1000) * 14);
       this.lastCameraTime = now;
-      if (!this.cameraReady || this.smoothed.distanceTo(goal) > 1.2) this.smoothed.copy(goal);
-      else this.smoothed.lerp(goal, step);
+      // In play, a camera forced up by a wall looks ahead of the robot (editor: at the focus).
+      const look = new T.Vector3(...(this.focus ? target.toArray() : orbitLook(target.toArray(), placed, orbit)));
+      if (!this.cameraReady || this.smoothed.distanceTo(goal) > 1.2) {
+        this.smoothed.copy(goal);
+        this.smoothedLook.copy(look);
+      } else {
+        this.smoothed.lerp(goal, step);
+        this.smoothedLook.lerp(look, step);
+      }
       this.cameraReady = true;
-      this.settling = this.smoothed.distanceToSquared(goal) > 1e-6;
-      if (!this.settling) this.smoothed.copy(goal);
+      this.settling = this.smoothed.distanceToSquared(goal) > 1e-6 || this.smoothedLook.distanceToSquared(look) > 1e-6;
+      if (!this.settling) {
+        this.smoothed.copy(goal);
+        this.smoothedLook.copy(look);
+      }
       this.camera.position.copy(this.smoothed);
-      this.camera.lookAt(target);
+      this.camera.lookAt(this.smoothedLook);
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
@@ -558,6 +575,25 @@ export class View {
     this.changes++;
   }
 
+  /** Edit mode: draws signal links between entity centres (an empty list hides them). */
+  setLinks(segments: readonly (readonly [readonly number[], readonly number[]])[]) {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    // Each link is split in four pieces so its colour shows the direction of the signal.
+    for (const [from, to] of segments) {
+      for (let k = 0; k < 4; k++) {
+        for (const t of [k / 4, (k + 1) / 4]) {
+          positions.push(...[0, 1, 2].map(axis => from[axis]! + (to[axis]! - from[axis]!) * t));
+          colors.push(1 - 0.7 * t, 0.6 + 0.3 * t, 0.2 + 0.8 * t);
+        }
+      }
+    }
+    this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.wires.visible = segments.length > 0;
+    this.changes++;
+  }
+
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
     this.hiddenIds = new Set(ids);
@@ -661,6 +697,8 @@ export class View {
     this.beam.material.dispose();
     this.selection.dispose();
     this.ghost.dispose();
+    this.wires.geometry.dispose();
+    this.wires.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();

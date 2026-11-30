@@ -174,6 +174,33 @@ export function mountStudioSettings(host: HTMLElement, editor: Editor) {
     return section;
   }
 
+  async function diskSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const { paintArtwork } = await import('../rendering/surfaces/artworks');
+    const disk = mechanism.disk!;
+    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
+    const label = el('input', { maxLength: 24, value: disk.label });
+    const kind = el('select');
+    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue' })) kind.add(new Option(name, value));
+    kind.value = disk.kind;
+    const text = el('input', { maxLength: 240, value: disk.text ?? '' });
+    let image: Artwork | undefined = disk.image;
+    const colour = el('input', { type: 'checkbox', checked: disk.colour ?? false });
+    const none = el('button', { type: 'button' }, 'Sans image');
+    const grid = tiles(artworkIds, disk.image, value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value], value => { image = value as Artwork; });
+    none.onclick = () => {
+      image = undefined;
+      for (const button of grid.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
+    };
+    const apply = el('button', { type: 'button' }, 'Appliquer à la disquette');
+    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: { type: 'item', disk: {
+      ...disk, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+      image, colour: image && colour.checked ? true : undefined,
+    } } }));
+    section.append(field('Étiquette', label), field('Type', kind), field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
+      el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
+    return section;
+  }
+
   function terminalSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>) {
     const prompt = el('textarea', { rows: 2, value: mechanism.prompt });
     const answers = el('textarea', { rows: 3, value: mechanism.answers.join('\n') });
@@ -255,6 +282,7 @@ export function mountStudioSettings(host: HTMLElement, editor: Editor) {
       else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
       else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
       else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
+      else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
       else body.append(el('p', { className: 'hint' }, 'Les réglages courants sont dans l’inspecteur. Le mécanisme complet se règle ci-dessous.'));
       body.append(jsonSection(entity));
     }

@@ -57,6 +57,9 @@ const mechanisms = z.discriminatedUnion('type', [
     label: text(1, 24),
     text: z.optional(text(1, 240)),
     face: z.optional(z.enum(faceIds)),
+    /** Picture shown on the screen once read (plan, photo…), in phosphor green unless `colour`. */
+    image: z.optional(z.enum(artworkIds)),
+    colour: z.optional(z.boolean()),
   })) }),
   /**
    * AGI-R console (the AI's face). E powers it on, inserts a carried floppy, ejects it, or powers

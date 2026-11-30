@@ -57,3 +57,23 @@ test('éditer puis jouer sans modification redonne exactement chaque scène du S
     for (const entity of room.entities) expect(rotateEntity(entity, 4), `${scene.key}/${entity.id}`).toEqual(entity);
   }
 });
+
+test('relier dans la vue choisit la première entrée libre et compatible, sinon explique le refus', async () => {
+  const { proposeLink } = await import('../src/content/room-edit');
+  const { buildTemplate } = await import('../src/content/room-templates');
+  const { createPiece } = await import('../src/content/pieces');
+  const lab = buildTemplate('optics-lab', { width: 5, depth: 5, height: 2.5 });
+  const and = createPiece(lab, 'and');
+  const lever = createPiece(lab, 'lever');
+  const room = { ...lab, entities: [...lab.entities, and, lever], links: [] };
+  expect(proposeLink(room, 'receiver', 'indicator')).toEqual({ link: { from: 'receiver', to: 'indicator', input: 'in' } });
+  // An AND gate has two boolean inputs: the second wire takes the free one.
+  const first = proposeLink(room, 'receiver', and.id);
+  expect(first).toEqual({ link: { from: 'receiver', to: and.id, input: 'a' } });
+  const wired = { ...room, links: [(first as { link: { from: string; to: string; input: string } }).link] };
+  expect(proposeLink(wired, 'receiver', and.id)).toMatchObject({ reason: expect.stringMatching(/déjà reliés/) });
+  expect(proposeLink(room, 'indicator', 'receiver')).toMatchObject({ reason: expect.stringMatching(/n’émet pas/) });
+  expect(proposeLink(room, 'receiver', 'mirror')).toMatchObject({ reason: expect.stringMatching(/incompatible|ne reçoit pas/) });
+  expect(proposeLink(room, lever.id, 'indicator')).toMatchObject({ reason: expect.stringMatching(/incompatible/) });
+  expect(proposeLink(room, 'receiver', 'receiver')).toMatchObject({ reason: expect.stringMatching(/autre objet/) });
+});

@@ -129,6 +129,25 @@ export function placeOrbit(
   };
 }
 
+/** Angle kept between the gaze and the robot when a wall forces the camera up (about 22°). */
+const LEAD_ANGLE = 0.38;
+
+/**
+ * Where the camera looks. Normally at the target; when a wall forced the camera higher than
+ * requested (backed against a wall or into a corner), the gaze leads ahead of the robot, along
+ * the requested heading, so the player sees where R-01 goes instead of the top of its head.
+ * The robot stays in view, about LEAD_ANGLE above the bottom of the gaze.
+ */
+export function orbitLook(target: Vec3, placed: { pitch: number; distance: number }, orbit: Pick<Orbit, 'yaw' | 'pitch'>): Vec3 {
+  const forced = Math.max(0, Math.min(1, (placed.pitch - orbit.pitch) / 0.5));
+  if (forced === 0 || placed.pitch <= 0.1) return [...target];
+  const drop = placed.distance * Math.sin(placed.pitch);
+  const behind = placed.distance * Math.cos(placed.pitch);
+  const gaze = Math.max(0.05, placed.pitch - LEAD_ANGLE * forced);
+  const lead = Math.max(0, drop / Math.tan(gaze) - behind);
+  return [target[0] - Math.sin(orbit.yaw) * lead, target[1], target[2] - Math.cos(orbit.yaw) * lead];
+}
+
 /**
  * Applies user input to the orbit. Zooming out stops at the room: the request never grows past
  * what fits along the current direction, so zooming back in reacts immediately.

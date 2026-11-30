@@ -181,6 +181,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     existing.replaceChildren(...(draft?.links ?? []).map((link, index) => new Option(`${link.from} → ${link.to} / ${link.input}`, String(index))));
     unlink.disabled = !existing.options.length;
+    // Wires in the view, from source to destination (hidden objects hide their wires).
+    if (draft) {
+      const at = new Map(draft.entities.map(item => [item.id, item.position]));
+      host.session().edit.links(draft.links.flatMap(link => {
+        const from = at.get(link.from);
+        const to = at.get(link.to);
+        return from && to && !hidden.has(link.from) && !hidden.has(link.to) ? [[from, to] as const] : [];
+      }));
+    }
   }
 
   function select(id: string | undefined, keepGroup = false) {

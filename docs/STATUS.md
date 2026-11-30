@@ -72,8 +72,12 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 - Matériaux par face : rotation du motif par quart de tour, rugosité, émission (tests de géométrie et de schéma). Six matériaux procéduraux d’intérieur ajoutés (16 au total).
 - Kit lot 4 (18 objets, 96 au total) : bureau à caisson (le robot passe dessous), fauteuil de bureau, imprimante, fontaine, portemanteau, tableau de liège, carton, réfrigérateur, plan de travail avec évier, machine à café, micro-ondes, distributeur, fauteuil, table basse, tapis (non solide), meuble télé, rayonnage lourd, pile de cartons. Chaque objet reste dans sa boîte et sous le budget de triangles (tests du kit).
 - Modèles de salle Bureau, Salle de pause, Salon, Réserve : valides, sans chevauchement, départ libre, de 3 à 6 m.
+- Signaux dans la vue : fils des liaisons en mode Édition, outil « Relier dans la vue » (premier port libre compatible, refus expliqués). Tests unitaire et e2e.
+- Caméra : quand un mur force la caméra à monter (dos au mur, coin), le regard se porte devant le robot, qui reste visible à environ 22° du centre ; la vue n’est plus un simple plan zénithal sur le robot. Test unitaire.
+- Console AGI-R, mode IMAGE : une disquette peut porter une image (plan, carte, photo…) affichée une fois lue, en vert CRT (luminance conservée) ou en couleurs d’origine sans scanlines quand une couleur est un indice ; jamais pour une disquette corrompue. Réglage « Disquette » dans la fenêtre de réglages (image choisie par vignettes). Scène : disquette « Plan B2 » de la console. Test unitaire ; rendu vérifié visuellement.
+- Prefab « Coffre à code » : niche fermée par une trappe, clé à l’intérieur, clavier à code, code peint au sol révélé par la lampe du robot (indice nécessaire). Test de jouabilité complet (code lu à 65 cm, mauvais code refusé, trappe ouverte, clé ramassée).
 - Alignement de la sélection (S2) : aligner, répartir, poser sur la surface dessous, coller à la paroi ; refus en cas de chevauchement. Test unitaire et e2e.
-- Vérification : 271 tests unitaires, lint, build ; e2e complet 72/72 au commit `d335a9a` (avant ces changements), puis specs AGI-R Studio (8/8, dont la sélection par images et l’alignement), Sandbox et Plan 2D (43/43) après.
+- Vérification : 276 tests unitaires, lint, build ; e2e complet 74/74 (avec l’aller-retour Blender) après la sélection par images, l’alignement et la caméra ; puis specs AGI-R Studio et Sandbox 38/38 après les liaisons dans la vue, le coffre à code et le mode image.
 - Limites : non qualifié sur matériel ancien ; les vignettes de textures importées sont lues dans le stockage local à la première ouverture.
 
 ## Robot low poly, caméra, catalogue en images et affichages (2026-11-30)

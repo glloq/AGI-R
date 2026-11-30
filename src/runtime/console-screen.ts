@@ -12,8 +12,11 @@ const BLINK_SECONDS = 0.15;
 
 /** What the console screen shows: a pure function of world state and time, never of the view. */
 export interface ScreenView {
-  readonly mode: 'off' | 'boot' | 'face' | 'disk';
+  readonly mode: 'off' | 'boot' | 'face' | 'disk' | 'image';
   readonly face?: FaceId;
+  /** Image mode: the picture of the floppy, in its original colours or phosphor green. */
+  readonly image?: string;
+  readonly colour?: boolean;
   readonly title?: string;
   readonly text?: string;
 }
@@ -29,6 +32,10 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
   if (disk) {
     if (time - state.diskAt < READ_SECONDS) return { mode: 'disk', face: allowed(config, 'loading'), title: disk.content.label, text: 'Lecture…' };
     const accepted = config.accepts.includes(disk.id);
+    // A readable floppy with a picture shows it (a corrupt one never does).
+    if (disk.content.image && disk.content.kind !== 'corrupt') {
+      return { mode: 'image', image: disk.content.image, colour: disk.content.colour ?? false, title: disk.content.label };
+    }
     const reaction = disk.content.face ?? (disk.content.kind === 'corrupt' ? 'error' : accepted ? 'complete' : 'confused');
     const text = disk.content.kind === 'corrupt' ? 'Données corrompues.' : disk.content.text ?? (accepted ? 'Accès accordé.' : 'Contenu lu.');
     return { mode: 'disk', face: allowed(config, reaction), title: disk.content.label, text };
@@ -41,7 +48,7 @@ export function consoleScreen(config: AiConsole, state: Readonly<ConsoleState>, 
 
 /** Stable key of a screen view: the canvas is redrawn only when it changes. */
 export function screenKey(view: ScreenView) {
-  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}`;
+  return `${view.mode}|${view.face ?? ''}|${view.title ?? ''}|${view.text ?? ''}|${view.image ?? ''}|${view.colour ? 1 : 0}`;
 }
 
 /** The floppy currently in a console, with its content. */

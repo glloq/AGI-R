@@ -3,6 +3,8 @@ import { consoleFaces } from '../../content/console-faces';
 import { screenKey, type ScreenView } from '../../runtime/console-screen';
 import { consoleScreenRect } from '../kit/console-layout';
 import { paintFace } from './face-painter';
+import { paintArtwork } from '../surfaces/artworks';
+import type { artworkIds } from '../../content/surface-materials';
 
 const PHOSPHOR = '#a6ff3a';
 const BACKGROUND = '#041a0b';
@@ -54,6 +56,8 @@ export class ConsoleScreen {
       g.fill();
     } else if (view.mode === 'boot') {
       paintLogo(g, width, height);
+    } else if (view.mode === 'image' && view.image) {
+      paintPicture(g, view.image as (typeof artworkIds)[number], view.colour ?? false, view.title, width, height);
     } else {
       const face = view.face ? consoleFaces[view.face] : undefined;
       const compact = view.mode === 'disk' || view.text !== undefined;
@@ -70,7 +74,8 @@ export class ConsoleScreen {
         g.fillText(view.text, width / 2, height * (view.title ? 0.86 : 0.8), width * 0.92);
       }
     }
-    if (view.mode !== 'off') {
+    // Original-colour pictures are shown sharp: scanlines must never hide a colour clue.
+    if (view.mode !== 'off' && !(view.mode === 'image' && view.colour)) {
       // Scanlines: cheap and drawn once per change, not a post-process.
       g.fillStyle = 'rgba(0,0,0,0.22)';
       for (let y = 0; y < height; y += 3) g.fillRect(0, y, width, 1);
@@ -83,6 +88,44 @@ export class ConsoleScreen {
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.texture.dispose();
+  }
+}
+
+/**
+ * A floppy picture under a title band. In CRT mode the picture keeps its contrast in phosphor
+ * green (luminance only); `colour` keeps the original colours when a clue depends on them.
+ */
+function paintPicture(g: CanvasRenderingContext2D, image: (typeof artworkIds)[number], colour: boolean, title: string | undefined, width: number, height: number) {
+  const band = title ? 22 : 0;
+  const box = { w: width - 16, h: height - band - 12 };
+  const picture = paintArtwork(image, [box.w, box.h], 'none', Math.max(box.w, box.h));
+  const scale = Math.min(box.w / picture.width, box.h / picture.height);
+  const w = picture.width * scale;
+  const h = picture.height * scale;
+  const x = (width - w) / 2;
+  const y = band + 6 + (box.h - h) / 2;
+  if (colour) g.drawImage(picture, x, y, w, h);
+  else {
+    // Luminance to phosphor: each pixel becomes a shade of the console green.
+    const pixels = picture.getContext('2d')?.getImageData(0, 0, picture.width, picture.height);
+    if (pixels) {
+      const [r, gr, b] = [0xa6, 0xff, 0x3a];
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const l = (0.3 * pixels.data[i]! + 0.59 * pixels.data[i + 1]! + 0.11 * pixels.data[i + 2]!) / 255;
+        pixels.data[i] = 4 + l * (r - 4);
+        pixels.data[i + 1] = 26 + l * (gr - 26);
+        pixels.data[i + 2] = 11 + l * (b - 11);
+      }
+      picture.getContext('2d')!.putImageData(pixels, 0, 0);
+    }
+    g.drawImage(picture, x, y, w, h);
+  }
+  if (title) {
+    g.fillStyle = PHOSPHOR;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = 'bold 15px monospace';
+    g.fillText(title.toUpperCase(), width / 2, 13, width * 0.9);
   }
 }
 

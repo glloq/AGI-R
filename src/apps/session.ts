@@ -435,6 +435,7 @@ export function startSession(
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
+      links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);

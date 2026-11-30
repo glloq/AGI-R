@@ -42,6 +42,24 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     ],
     links: [{ from: 'lock', to: 'door' }],
   },
+  'code-safe': {
+    label: 'Coffre à code (clé dans la niche)',
+    entities: [
+      box('back', 'Fond du coffre', [0, 0.225, -0.2], [0.5, 0.45, 0.05], '#3b4248', true),
+      box('left', 'Flanc gauche du coffre', [-0.225, 0.225, 0.025], [0.05, 0.45, 0.4], '#3b4248', true),
+      box('right', 'Flanc droit du coffre', [0.225, 0.225, 0.025], [0.05, 0.45, 0.4], '#3b4248', true),
+      box('top', 'Dessus du coffre', [0, 0.475, 0], [0.5, 0.05, 0.45], '#2c343a', true),
+      { ...box('door', 'Trappe du coffre', [0, 0.225, 0.205], [0.4, 0.45, 0.03], '#59636b', true, { type: 'door', travel: [0, 0.48, 0] }) },
+      { ...box('key', 'Clé du coffre', [0, 0.02, 0], [0.16, 0.04, 0.08], '#e1b12c', false, { type: 'item' }), model: 'key' },
+      box('keypad', 'Clavier du coffre', [0.31, 0.3, 0.1], [0.12, 0.25, 0.2], '#58ad91', false, {
+        type: 'terminal', prompt: 'Code du coffre ?', answers: ['1984'], hint: 'Éclairez le sol devant le coffre.',
+      }),
+      box('code', 'Code au sol', [0, 0.001, 0.55], [0.3, 0.01, 0.2], '#f4f1e8', false, {
+        type: 'decal', facing: '+y', content: 'text', text: '1984', clue: true, reveal: 'robot-lamp', frame: 'none',
+      }),
+    ],
+    links: [{ from: 'keypad', to: 'door' }],
+  },
   'weighted-gate': {
     label: 'Porte avec bloc et plaque de poids',
     entities: [

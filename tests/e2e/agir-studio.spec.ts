@@ -223,3 +223,36 @@ test('aligne la sélection : poser sur la surface dessous et coller à la paroi'
   await inspector.getByLabel('Aligner la sélection').selectOption('wall');
   await expect(inspector.getByLabel('X (m)')).toHaveValue('2.339');
 });
+
+test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
+  const panel = page.locator('[data-sandbox-editor]');
+  // Remove the model's receiver → indicator link, then draw it again in the view.
+  await panel.getByRole('button', { name: 'Déconnecter' }).click();
+  expect((await downloadRoom(page)).links).toEqual([]);
+  await panel.getByLabel(/^Entité/).selectOption('indicator');
+  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  let previous = '';
+  await expect.poll(async () => {
+    const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+    const stable = now === previous && /^\d+,\d+$/.test(now);
+    previous = now;
+    return stable;
+  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  const [x, y] = previous.split(',').map(Number) as [number, number];
+  // A lamp emits nothing: the tool refuses to start from it.
+  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
+  await expect(panel.locator('[data-edit-message]')).toContainText('émet un signal');
+  await panel.getByLabel(/^Entité/).selectOption('receiver');
+  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
+  await expect(canvas).toHaveAttribute('data-studio-tool', 'link');
+  await page.mouse.click(x, y);
+  await expect(panel.locator('[data-edit-message]')).toContainText('Relié');
+  expect((await downloadRoom(page)).links).toEqual([{ from: 'receiver', to: 'indicator', input: 'in' }]);
+});

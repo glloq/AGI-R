@@ -102,3 +102,19 @@ test('la bibliothèque de visages tient en paramètres : chaque visage a des yeu
   // A whole face is a few numbers: the library stays a few kilobytes of JSON.
   expect(JSON.stringify(consoleFaces).length).toBeLessThan(8000);
 });
+
+test('une disquette à image affiche son plan en vert CRT ou en couleurs, jamais si elle est corrompue', () => {
+  const on = { power: true, disk: 'map', poweredAt: 0, diskAt: 5 };
+  const memory = { id: 'map', content: { kind: 'memory' as const, label: 'Plan B2', image: 'blueprint' as const } };
+  // Reading first, then the picture with its label.
+  expect(consoleScreen(config, on, memory, 5 + READ_SECONDS / 2).mode).toBe('disk');
+  expect(consoleScreen(config, on, memory, 5 + READ_SECONDS + 0.1)).toEqual({ mode: 'image', image: 'blueprint', colour: false, title: 'Plan B2' });
+  expect(consoleScreen(config, on, { ...memory, content: { ...memory.content, colour: true } }, 9).colour).toBe(true);
+  expect(consoleScreen(config, on, { ...memory, content: { ...memory.content, kind: 'corrupt' as const } }, 9).mode).toBe('disk');
+  // The schema only accepts known pictures.
+  const room = consoleRoom();
+  const withImage = (image: string) => ({ ...room, entities: room.entities.map(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk
+    ? { ...entity, mechanism: { ...entity.mechanism, disk: { ...entity.mechanism.disk, image } } } : entity) });
+  expect(roomSchema.safeParse(withImage('map')).success).toBe(true);
+  expect(roomSchema.safeParse(withImage('selfie')).success).toBe(false);
+});

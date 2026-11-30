@@ -10,6 +10,8 @@
 
 Statut : spécification de conception, pas une implémentation. Direction artistique validée avec une dernière correction : inversion caméra / bouton ON/OFF. Les références sont des concept arts générés, non des plans cotés ni des rendus d'un GLB réel.
 
+Mode IMAGE (2026-11-30) : `disk.image` (une œuvre procédurale du jeu : plan, carte, photo, schéma…) et `disk.colour`. L’écran montre l’image sous l’étiquette de la disquette, en vert phosphore par luminance ou en couleurs d’origine sans scanlines. Galerie (suite d’images), zoom, mode SCAN et audio restent à faire.
+
 ## Références et décision visuelle
 
 La console est le visage de l'IA (distincte du robot mobile R-01). Elle peut servir au menu, à l'écran de chargement et comme terminal physique dans une salle. L'IA pense et communique ; le R-01 agit. Conserver cette séparation.

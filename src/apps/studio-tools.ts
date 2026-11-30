@@ -4,7 +4,9 @@ import type { Entity } from '../content/room';
 import type { Face } from '../content/surface-materials';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeOn, surfaceHit, type SurfaceHit } from '../runtime/placement';
-import { snap } from '../runtime/editor-pick';
+import { pickEntity, snap } from '../runtime/editor-pick';
+import { ports } from '../content/room';
+import { proposeLink } from '../content/room-edit';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 
@@ -34,7 +36,7 @@ function faceBox(entity: Entity, hit: SurfaceHit) {
  * and move the robot start. Every change goes through the editor (schema, undo).
  */
 export function mountStudioTools(stage: HTMLElement, editor: Editor, session: () => Session) {
-  let tool: 'aim' | 'spawn' | undefined;
+  let tool: 'aim' | 'spawn' | 'link' | undefined;
   const controller = new AbortController();
 
   function hitAt(x: number, y: number, ignore?: string) {
@@ -112,10 +114,26 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     event.preventDefault();
     const room = editor.document!;
     const current = editor.selection;
-    const hit = hitAt(event.clientX, event.clientY, tool === 'aim' ? current?.id : undefined);
     const chosen = tool;
     tool = undefined;
     stage.querySelector('canvas')?.removeAttribute('data-studio-tool');
+    if (chosen === 'link' && current) {
+      // Wire: the clicked object that receives signals (nearest along the ray) becomes the destination.
+      const { origin, direction } = session().edit.ray(event.clientX, event.clientY);
+      const receivers = room.entities.filter(item => item.id !== current.id && item.mechanism && ports[item.mechanism.type].inputs);
+      const target = pickEntity({ entities: receivers }, origin as Vec3, direction as Vec3);
+      if (!target) {
+        editor.report('Aucun objet récepteur sous le curseur (porte, voyant, porte logique…).');
+        return;
+      }
+      const proposal = proposeLink(room, current.id, target.id);
+      if ('reason' in proposal) editor.report(proposal.reason);
+      else if (editor.commit({ ...room, links: [...room.links, proposal.link] }, current.id)) {
+        editor.report(`Relié : « ${current.label} » → « ${target.label} » (entrée ${proposal.link.input}).`);
+      }
+      return;
+    }
+    const hit = hitAt(event.clientX, event.clientY, chosen === 'aim' ? current?.id : undefined);
     if (!hit) return;
     if (chosen === 'aim' && current) {
       editor.commit({ ...room, entities: room.entities.map(item => item.id === current.id ? aimEntity(item, hit.point) : item) }, current.id);
@@ -151,9 +169,19 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     clear() {
       if (editor.editing) session().edit.ghost();
     },
-    /** Arms a pointer tool: 'aim' (spot or projector of the selection) or 'spawn'. */
-    arm(kind: 'aim' | 'spawn') {
+    /** Arms a pointer tool: 'aim' (spot or projector of the selection), 'spawn' or 'link' (wire from the selection). */
+    arm(kind: 'aim' | 'spawn' | 'link') {
       const current = editor.selection;
+      if (kind === 'link') {
+        if (!current?.mechanism || !ports[current.mechanism.type].output) {
+          editor.report('Sélectionnez d’abord un objet qui émet un signal (interrupteur, plaque, capteur…).');
+          return false;
+        }
+        tool = kind;
+        stage.querySelector('canvas')?.setAttribute('data-studio-tool', kind);
+        editor.report(`Cliquez l’objet qui doit recevoir le signal de « ${current.label} » (Échap pour annuler).`);
+        return true;
+      }
       if (kind === 'aim' && !(current?.mechanism?.type === 'projector' || (current?.mechanism?.type === 'light' && current.mechanism.kind === 'spot'))) {
         editor.report('Sélectionnez d’abord un spot ou un projecteur.');
         return false;
