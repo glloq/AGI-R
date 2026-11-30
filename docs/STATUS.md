@@ -75,7 +75,7 @@ Guide : [AGI-R Studio](20-agir-studio.md). Le Lab, l’éditeur 3D et les outils
 - **Outils** : grilles de 1 cm à 1 m, rotation limitée aux quarts de tour (les autres pas sont désactivés, avec leur raison), hauteur au clavier, visée d’un spot ou d’un projecteur sur un point cliqué, départ du robot.
 - **Mutualisation** : palette, champs d’inspecteur, éditeur 3D, scènes de référence, prefabs, matériaux et objectifs sont repris tels quels. Le moteur n’a pas été réécrit.
 
-Vérification : tests unitaires du placement (faces, normales, grille, chevauchement, montage mural, plafond, visée exacte) et des modèles ; e2e 71/71 en local, dont trois propres au Studio (modèle, glisser-déposer, refus du plafonnier au sol, matériau sur une face, visée, départ du robot, panneaux masqués et retenus). Les e2e de l’ancien éditeur visent désormais `?page=atelier`. Un défaut réel a été corrigé grâce à ces tests : avec les deux panneaux masqués, la vue 3D tombait dans une colonne de largeur nulle.
+Vérification : tests unitaires du placement (faces, normales, grille, chevauchement, montage mural, plafond, visée exacte) et des modèles ; 69 e2e en local : 68 verts au run complet (sans Blender), puis le test des panneaux corrigé et repassé avec les trois tests propres au Studio (modèle, glisser-déposer, refus du plafonnier au sol, matériau sur une face, visée, départ du robot, panneaux masqués et retenus). Les e2e de l’ancien éditeur visent désormais `?page=atelier`. Un défaut réel a été corrigé grâce à ces tests : avec les deux panneaux masqués, la vue 3D tombait dans une colonne de largeur nulle.
 
 ## Console AGI-R et disquettes (2026-11-30)
 
