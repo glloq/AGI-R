@@ -129,3 +129,73 @@ export function aimEntity(entity: Entity, target: readonly number[]): Entity {
   if (mechanism?.type === 'projector') return { ...entity, mechanism: { ...mechanism, radians: round(yaw), elevation: round(pitch) } };
   return entity;
 }
+
+/** Alignment tools of the Studio (selection of one or more entities). */
+export type ArrangeMode = 'min-x' | 'centre-x' | 'max-x' | 'min-z' | 'centre-z' | 'max-z' | 'distribute-x' | 'distribute-z' | 'drop' | 'wall';
+
+export interface Arrangement {
+  /** Entities with their new position (only those that moved). */
+  readonly moved: readonly Entity[];
+  readonly reason?: string;
+}
+
+const round3 = (value: number) => Number(value.toFixed(3));
+
+/**
+ * Moves the selected entities without rotating them: align their sides or centres on the first
+ * id (the active object, the reference), spread their centres evenly, drop each onto the surface below, or push
+ * each against the nearest wall. Bodies are the collision boxes, so a lamp lands on a table top.
+ * The result is refused when an entity would overlap a solid.
+ */
+export function arrange(room: Pick<Room, 'entities'>, ids: readonly string[], mode: ArrangeMode): Arrangement {
+  const selected = ids.map(id => room.entities.find(entity => entity.id === id)).filter((entity): entity is Entity => Boolean(entity));
+  if (!selected.length) return { moved: [], reason: 'Aucune sélection.' };
+  let entities = [...room.entities];
+  const replace = (entity: Entity) => { entities = entities.map(item => item.id === entity.id ? entity : item); };
+  const moveTo = (entity: Entity, axis: number, value: number) => {
+    const position = [...entity.position] as Vec3;
+    position[axis] = round3(value);
+    return { ...entity, position };
+  };
+  if (mode === 'distribute-x' || mode === 'distribute-z') {
+    const axis = mode === 'distribute-x' ? 0 : 2;
+    if (selected.length < 3) return { moved: [], reason: 'Répartir demande au moins trois objets.' };
+    const sorted = [...selected].sort((a, b) => a.position[axis]! - b.position[axis]!);
+    const first = sorted[0]!.position[axis]!;
+    const step = (sorted.at(-1)!.position[axis]! - first) / (sorted.length - 1);
+    sorted.forEach((entity, index) => replace(moveTo(entity, axis, first + index * step)));
+  } else if (mode === 'drop') {
+    // Lowest first, so a stack settles from the bottom up.
+    for (const original of [...selected].sort((a, b) => (a.position[1]! - a.size[1]! / 2) - (b.position[1]! - b.size[1]! / 2))) {
+      const entity = entities.find(item => item.id === original.id)!;
+      const hit = surfaceHit({ entities }, [...entity.position] as Vec3, [0, -1, 0], entity.id);
+      if (hit) replace(moveTo(entity, 1, hit.point[1] + entity.size[1]! / 2 + 0.001));
+    }
+  } else if (mode === 'wall') {
+    for (const original of selected) {
+      const entity = entities.find(item => item.id === original.id)!;
+      let best: { hit: SurfaceHit; axis: number; gap: number } | undefined;
+      for (const direction of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]] as Vec3[]) {
+        const hit = surfaceHit({ entities }, [...entity.position] as Vec3, direction, entity.id);
+        if (!hit) continue;
+        const axis = direction[0] ? 0 : 2;
+        const gap = Math.abs(hit.point[axis]! - entity.position[axis]!) - entity.size[axis]! / 2;
+        if (!best || gap < best.gap) best = { hit, axis, gap };
+      }
+      if (best) replace(moveTo(entity, best.axis, best.hit.point[best.axis]! + best.hit.normal[best.axis]! * (entity.size[best.axis]! / 2 + 0.001)));
+    }
+  } else {
+    const axis = mode.endsWith('x') ? 0 : 2;
+    const side = mode.startsWith('min') ? -1 : mode.startsWith('max') ? 1 : 0;
+    const reference = selected[0]!;
+    if (selected.length < 2) return { moved: [], reason: 'Aligner demande au moins deux objets : l’objet actif sert de référence.' };
+    const target = reference.position[axis]! + side * reference.size[axis]! / 2;
+    for (const entity of selected.slice(1)) replace(moveTo(entity, axis, target - side * entity.size[axis]! / 2));
+  }
+  const moved = entities.filter(entity => selected.some(item => item.id === entity.id && item.position.some((value, axis) => value !== entity.position[axis])));
+  for (const entity of moved) {
+    const blocker = overlapping({ entities }, entity);
+    if (blocker) return { moved: [], reason: `« ${entity.label} » chevaucherait « ${blocker.label} ».` };
+  }
+  return { moved };
+}

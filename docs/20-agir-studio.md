@@ -47,6 +47,10 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
 
+## Alignement
+
+« Aligner la sélection » (inspecteur) déplace la sélection sans la tourner (`runtime/placement.ts`, `arrange`) : côtés ou centres alignés en X ou en Z sur l’objet actif (le dernier sélectionné), centres répartis régulièrement (trois objets ou plus), pose sur la surface située dessous (sol, dessus de table, pile : le plus bas d’abord), et collage contre la paroi la plus proche. Les boîtes utilisées sont les boîtes de collision. Le résultat est refusé s’il fait chevaucher un solide ; la sélection multiple est conservée pour enchaîner les alignements. Une seule étape d’annulation.
+
 ## Sélection par images
 
 L’inspecteur double chaque liste visuelle d’une grille de vignettes (`apps/image-picker.ts`) : matériaux de face, symboles de marquage, œuvres et cadres. Un clic choisit l’option et l’applique aussitôt (une étape d’annulation) ; la liste reste la référence pour le clavier et les tests. Les modèles de salle, les visages de la console, les œuvres, les cadres et les températures de lampe de la fenêtre de réglages utilisent le même principe.
@@ -96,7 +100,7 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 | Phase | Contenu | État |
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
-| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
+| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; alignement, répartition, pose sur la surface dessous, collage à la paroi ✅ ; référentiel local et pivots ⬜ | 🟡 |
 | S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createPiece, pieceMount } from '../src/content/pieces';
 import { buildTemplate, roomTemplates, type TemplateId } from '../src/content/room-templates';
 import { roomSchema } from '../src/content/room';
-import { aimAngles, aimEntity, overlapping, placeOn, surfaceHit } from '../src/runtime/placement';
+import { aimAngles, aimEntity, arrange, overlapping, placeOn, surfaceHit } from '../src/runtime/placement';
 import { lightDirection } from '../src/runtime/lighting';
 
 const room = buildTemplate('empty', { width: 4, depth: 4, height: 2.5 });
@@ -75,4 +75,32 @@ test('chaque modèle de salle est valide, fermé, sans chevauchement, départ li
       expect(overlapping(built, robot as never), `${id} départ`).toBeUndefined();
     }
   }
+});
+
+test('aligne, répartit, pose sur la surface dessous et colle à la paroi la plus proche', () => {
+  const crate = (id: string, x: number, y: number, z: number) => ({ ...createPiece(room, 'kit:cargo-crate'), id, position: [x, y, z] as [number, number, number] });
+  const boxes = [crate('a', -1, 0.25, -1), crate('b', 0.2, 1.2, 0.3), crate('c', 1.1, 0.8, 0.9)];
+  const scene = { ...room, entities: [...room.entities, ...boxes] };
+  const ids = ['a', 'b', 'c'];
+  const by = (moved: readonly { id: string; position: readonly number[] }[], id: string) => moved.find(item => item.id === id)?.position;
+  // Left sides on the first selected: same min X (a crate is 0.5 m wide).
+  const left = arrange(scene, ids, 'min-x');
+  expect(by(left.moved, 'b')![0]).toBeCloseTo(-1, 3);
+  expect(by(left.moved, 'a')).toBeUndefined();
+  // Centres spread evenly between the extremes.
+  expect(by(arrange(scene, ids, 'distribute-z').moved, 'b')![2]).toBeCloseTo(-0.05, 3);
+  // Floating crates fall on the floor; the lowest first, so a stack settles.
+  const dropped = arrange(scene, ['b', 'c'], 'drop');
+  expect(by(dropped.moved, 'b')![1]).toBeCloseTo(0.251, 3);
+  expect(by(dropped.moved, 'c')![1]).toBeCloseTo(0.251, 3);
+  const stacked = { ...room, entities: [...room.entities, crate('low', 0, 0.25, 0), crate('high', 0, 1.6, 0)] };
+  expect(by(arrange(stacked, ['high'], 'drop').moved, 'high')![1]).toBeCloseTo(0.751, 3);
+  // Against the nearest wall: c is 0.9 m from the east wall (x = 2) and 1.1 m from the south one.
+  const wall = arrange(scene, ['c'], 'wall');
+  expect(by(wall.moved, 'c')![0]).toBeCloseTo(1.749, 3);
+  // Refusals: too few objects, or an overlap.
+  expect(arrange(scene, ['a'], 'centre-x').reason).toMatch(/au moins deux/);
+  expect(arrange(scene, ['a', 'b'], 'distribute-x').reason).toMatch(/trois/);
+  const clash = { ...room, entities: [...room.entities, crate('p', 0, 0.25, 0), crate('q', 0.8, 0.25, 0)] };
+  expect(arrange(clash, ['p', 'q'], 'centre-x').reason).toMatch(/chevaucherait/);
 });

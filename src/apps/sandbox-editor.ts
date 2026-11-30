@@ -3,6 +3,7 @@ import { rotateEntity } from '../content/room-edit';
 import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
 import { hitHorizontal, pickEntity, snap } from '../runtime/editor-pick';
+import { arrange, type ArrangeMode } from '../runtime/placement';
 import { entityFieldsMarkup, mountEntityFields, type Choice } from './entity-fields';
 import { download } from './layout';
 import type { startSession } from './session';
@@ -43,6 +44,13 @@ export const sandboxEditorMarkup = `
         <label>Couleur <input data-edit-color type="color"></label>
         ${entityFieldsMarkup}
         <button type="submit">Appliquer à l’entité</button>
+        <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
+          <option value="">Choisir…</option>
+          <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
+          <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
+          <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
+          <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
+        </select></label>
         <div class="actions">
           <button type="button" data-edit-rotate>Tourner ¼</button>
           <button type="button" data-edit-duplicate>Dupliquer</button>
@@ -399,7 +407,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function changeGroup(change: (item: Entity) => Entity) {
     if (!draft) return;
     const ids = new Set(group().map(item => item.id));
-    commit({ ...draft, entities: draft.entities.map(item => ids.has(item.id) ? change(item) : item) });
+    commitGroup({ ...draft, entities: draft.entities.map(item => ids.has(item.id) ? change(item) : item) });
+  }
+
+  /** Commits a change to the selection and keeps the whole group selected (chained edits). */
+  function commitGroup(candidate: Room) {
+    const kept = [...extra];
+    if (!commit(candidate)) return false;
+    for (const id of kept) if (draft?.entities.some(item => item.id === id) && id !== selected) extra.add(id);
+    showSelection();
+    return true;
   }
 
   function removeSelected() {
@@ -450,6 +467,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
   q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) changeGroup(item => rotateEntity(item, 1)); };
+  const align = q<HTMLSelectElement>('[data-edit-align]');
+  align.onchange = () => {
+    const mode = align.value as ArrangeMode | '';
+    align.value = '';
+    if (!draft || !mode) return;
+    const result = arrange(draft, group().map(item => item.id), mode);
+    if (result.reason) message.textContent = result.reason;
+    if (!result.moved.length) {
+      if (!result.reason) message.textContent = 'Rien à déplacer.';
+      return;
+    }
+    const moved = new Map(result.moved.map(item => [item.id, item]));
+    if (commitGroup({ ...draft, entities: draft.entities.map(item => moved.get(item.id) ?? item) })) message.textContent = `${result.moved.length} objet(s) déplacé(s).`;
+  };
   q<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
   q<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
     const members = group().filter(item => item.mechanism?.type !== 'socket');

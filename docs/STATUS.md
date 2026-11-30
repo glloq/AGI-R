@@ -72,7 +72,8 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 - Matériaux par face : rotation du motif par quart de tour, rugosité, émission (tests de géométrie et de schéma). Six matériaux procéduraux d’intérieur ajoutés (16 au total).
 - Kit lot 4 (18 objets, 96 au total) : bureau à caisson (le robot passe dessous), fauteuil de bureau, imprimante, fontaine, portemanteau, tableau de liège, carton, réfrigérateur, plan de travail avec évier, machine à café, micro-ondes, distributeur, fauteuil, table basse, tapis (non solide), meuble télé, rayonnage lourd, pile de cartons. Chaque objet reste dans sa boîte et sous le budget de triangles (tests du kit).
 - Modèles de salle Bureau, Salle de pause, Salon, Réserve : valides, sans chevauchement, départ libre, de 3 à 6 m.
-- Vérification : 271 tests unitaires, lint, build ; e2e complet 72/72 au commit `d335a9a` (avant ces changements), puis specs AGI-R Studio (7/7, dont la sélection par images) et Sandbox (29/29) après.
+- Alignement de la sélection (S2) : aligner, répartir, poser sur la surface dessous, coller à la paroi ; refus en cas de chevauchement. Test unitaire et e2e.
+- Vérification : 271 tests unitaires, lint, build ; e2e complet 72/72 au commit `d335a9a` (avant ces changements), puis specs AGI-R Studio (8/8, dont la sélection par images et l’alignement), Sandbox et Plan 2D (43/43) après.
 - Limites : non qualifié sur matériel ancien ; les vignettes de textures importées sont lues dans le stockage local à la première ouverture.
 
 ## Robot low poly, caméra, catalogue en images et affichages (2026-11-30)

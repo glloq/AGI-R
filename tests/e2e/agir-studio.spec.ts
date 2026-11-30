@@ -199,3 +199,27 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
   expect(floor.surface.rotation).toBe(90);
   expect(room.entities.some((entity: { model?: string }) => entity.model === 'desk')).toBe(true);
 });
+
+test('aligne la sélection : poser sur la surface dessous et coller à la paroi', async ({ page }) => {
+  await page.goto('./?page=studio');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('office');
+  await page.getByLabel('Largeur (m)').fill('5');
+  await page.getByLabel('Profondeur (m)').fill('5');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bureau');
+  const inspector = page.locator('[data-sandbox-editor]');
+  // Lift the bin into the air, then drop it back onto the floor.
+  await inspector.getByLabel(/^Entité/).selectOption('bin');
+  await inspector.getByLabel('Y (m)').fill('1.4');
+  await inspector.getByRole('button', { name: 'Appliquer à l’entité' }).click();
+  await inspector.getByLabel('Aligner la sélection').selectOption('drop');
+  await expect(inspector.getByLabel('Y (m)')).toHaveValue('0.226');
+  // The water cooler slides against the east wall (x = 2.5, half width 0.16).
+  await inspector.getByLabel(/^Entité/).selectOption('water-cooler');
+  await inspector.getByLabel('X (m)').fill('1.2');
+  await inspector.getByRole('button', { name: 'Appliquer à l’entité' }).click();
+  await inspector.getByLabel('Aligner la sélection').selectOption('wall');
+  await expect(inspector.getByLabel('X (m)')).toHaveValue('2.339');
+});
