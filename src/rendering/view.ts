@@ -26,7 +26,12 @@ export class View {
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
   private readonly kit = new KitLibrary();
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
-  private readonly dynamic: { entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean }[] = [];
+  private readonly dynamic: {
+    entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
+  }[] = [];
+  private statics: World['room']['entities'] = [];
+  private staticMeshes: T.Mesh[] = [];
+  private packed: T.Object3D[] = [];
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
@@ -104,10 +109,12 @@ export class View {
       } else {
         ({ object, indicator } = this.kit.instantiate(entity));
       }
-      this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined });
+      this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
       this.scene.add(object);
     }
-    for (const mesh of this.kit.buildStatic(statics)) this.scene.add(mesh);
+    this.statics = statics;
+    this.staticMeshes = this.kit.buildStatic(statics);
+    for (const mesh of this.staticMeshes) this.scene.add(mesh);
 
     this.placeholder.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
     this.placeholder.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
@@ -255,6 +262,65 @@ export class View {
     this.shadowsDirty = false;
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /**
+   * Swaps procedural kit visuals for an artist pack after the first frame. Imported room GLB
+   * nodes keep priority; static props in the pack leave the merged batches, which are rebuilt.
+   * Returns the number of entities now shown with the pack.
+   */
+  applyKitPack(pack: KitPack) {
+    let count = 0;
+    for (const item of this.dynamic) {
+      if (item.imported) continue;
+      const replacement = pack.instantiate(item.entity);
+      if (!replacement) continue;
+      replacement.position.copy(item.object.position);
+      replacement.rotation.copy(item.object.rotation);
+      replacement.visible = item.object.visible;
+      replacement.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(item.entity);
+        node.receiveShadow = true;
+      });
+      item.object.removeFromParent();
+      item.object = replacement;
+      if (item.indicator) {
+        const glow = glbIndicator(replacement, item.entity.color);
+        this.imported.push(glow);
+        item.indicator = glow.indicator;
+        item.lit = undefined;
+      }
+      this.scene.add(replacement);
+      count++;
+    }
+    const kept = [];
+    for (const entity of this.statics) {
+      const replacement = pack.instantiate(entity);
+      if (!replacement) {
+        kept.push(entity);
+        continue;
+      }
+      replacement.position.set(...entity.position);
+      replacement.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(entity);
+        node.receiveShadow = true;
+      });
+      this.packed.push(replacement);
+      this.scene.add(replacement);
+      count++;
+    }
+    if (kept.length !== this.statics.length) {
+      for (const mesh of this.staticMeshes) this.kit.release(mesh);
+      this.statics = kept;
+      this.staticMeshes = this.kit.buildStatic(kept);
+      for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    }
+    this.shadowsDirty = true;
+    this.changes++;
+    this.renderer.domElement.dataset.kitPack = String(count);
+    return count;
   }
 
   /**

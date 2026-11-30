@@ -1,9 +1,9 @@
 import './studio.css';
-import { z } from 'zod';
+import { describeError } from '../content/validation-messages';
 import room from '../content/reference.json';
 import { labScenes } from '../content/lab-scenes';
 import { editorMarkup, mountEditor } from './studio-editor';
-import { ports, roomDocumentSchema, roomSchema } from '../content/room';
+import { ports, roomSchema } from '../content/room';
 import { download, fillSceneOptions } from './layout';
 import { readStudioDraft, writeStudioDraft } from './studio-draft';
 
@@ -40,7 +40,10 @@ export function mount(host: HTMLElement) {
       <label for="kit-file">Importer un pack de kit GLB</label>
       <input id="kit-file" type="file" accept=".glb">
       <button type="button" data-kit-export>Exporter le pack de kit GLB</button>
+      <button type="button" data-kit-activate disabled>Activer ce pack dans le Sandbox et le Player</button>
+      <button type="button" data-kit-deactivate>Désactiver le pack actif</button>
       <p data-kit role="status"></p>
+      <p data-kit-active role="status"></p>
     </details>
     </section>`;
   const result = host.querySelector<HTMLElement>('[data-result]')!;
@@ -73,6 +76,36 @@ export function mount(host: HTMLElement) {
   const kitStatus = host.querySelector('[data-kit]')!;
   const kitFile = host.querySelector<HTMLInputElement>('#kit-file')!;
   const kitExport = host.querySelector<HTMLButtonElement>('[data-kit-export]')!;
+  const kitActivate = host.querySelector<HTMLButtonElement>('[data-kit-activate]')!;
+  const kitDeactivate = host.querySelector<HTMLButtonElement>('[data-kit-deactivate]')!;
+  const kitActive = host.querySelector('[data-kit-active]')!;
+  let kitName = 'pack';
+  async function showActivePack() {
+    const { readActiveKitPack } = await import('../loading/kit-store');
+    const stored = await readActiveKitPack();
+    if (disposed) return;
+    kitActive.textContent = stored ? `Pack actif dans le jeu : ${stored.name}.` : 'Aucun pack actif : le jeu utilise le kit procédural.';
+    kitDeactivate.disabled = !stored;
+  }
+  void showActivePack();
+  kitActivate.onclick = async () => {
+    if (!kit) return;
+    kitActivate.disabled = true;
+    try {
+      const { writeActiveKitPack } = await import('../loading/kit-store');
+      await writeActiveKitPack(kitName, kit);
+      await showActivePack();
+    } catch (error) {
+      kitStatus.textContent = describeError(error);
+    } finally {
+      kitActivate.disabled = !kit;
+    }
+  };
+  kitDeactivate.onclick = async () => {
+    const { clearActiveKitPack } = await import('../loading/kit-store');
+    await clearActiveKitPack().catch(() => undefined);
+    await showActivePack();
+  };
   async function loadPack(blob: Blob) {
     const { parseKitPack } = await import('../rendering/kit/pack');
     return parseKitPack(await blob.arrayBuffer());
@@ -88,9 +121,11 @@ export function mount(host: HTMLElement) {
       pack.dispose();
       if (disposed) return;
       kit = selected;
+      kitName = selected.name.slice(0, 80) || 'pack';
+      kitActivate.disabled = false;
       kitStatus.textContent = `Pack de kit chargé · ${count} assets remplacés · utilisé par « Jouer ici » et l’export GLB.`;
     } catch (error) {
-      kitStatus.textContent = error instanceof Error ? error.message : String(error);
+      kitStatus.textContent = describeError(error);
     } finally {
       kitFile.disabled = kitExport.disabled = false;
       kitFile.value = '';
@@ -103,7 +138,7 @@ export function mount(host: HTMLElement) {
       const bytes = await exportKitPack();
       if (!disposed) download('agi-r-kit-v1.glb', bytes, 'model/gltf-binary');
     } catch (error) {
-      kitStatus.textContent = error instanceof Error ? error.message : String(error);
+      kitStatus.textContent = describeError(error);
     } finally {
       kitFile.disabled = kitExport.disabled = false;
     }
@@ -113,7 +148,7 @@ export function mount(host: HTMLElement) {
   const file = host.querySelector<HTMLInputElement>('#model-file')!;
   const exportButton = host.querySelector<HTMLButtonElement>('[data-glb]')!;
   function report(error: unknown) {
-    modelStatus.textContent = error instanceof Error ? error.message : String(error);
+    modelStatus.textContent = describeError(error);
   }
   file.onchange = async () => {
     const selected = file.files?.[0];
@@ -169,7 +204,7 @@ export function mount(host: HTMLElement) {
       await writeStudioDraft({ json: input.value, model, kit });
       if (!disposed) location.assign('./?page=studio-test');
     } catch (error) {
-      result.textContent = error instanceof Error ? error.message : String(error);
+      result.textContent = describeError(error);
       play.disabled = false;
     }
   };
@@ -183,6 +218,7 @@ export function mount(host: HTMLElement) {
       model = draft.model;
       if (model) modelStatus.textContent = 'Modèle GLB restauré.';
       kit = draft.kit;
+      kitActivate.disabled = !kit;
       if (kit) kitStatus.textContent = 'Pack de kit restauré.';
     }).catch(report).finally(() => {
       play.disabled = false;
@@ -202,14 +238,14 @@ export function mount(host: HTMLElement) {
       replace(text);
       result.textContent = 'Salle importée. Cliquez sur « Jouer ici » pour l’essayer.';
     } catch (error) {
-      result.textContent = error instanceof Error ? error.message : String(error);
+      result.textContent = describeError(error);
     } finally {
       roomFile.disabled = false;
       roomFile.value = '';
     }
   };
-  host.querySelector<HTMLButtonElement>('[data-schema]')!.onclick = () => {
-    const schema = z.toJSONSchema(roomDocumentSchema, { io: 'input' });
+  host.querySelector<HTMLButtonElement>('[data-schema]')!.onclick = async () => {
+    const schema = (await import('./room-json-schema')).roomJsonSchema();
     download('agi-r-room-v2.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
   };
   host.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => {
@@ -217,7 +253,7 @@ export function mount(host: HTMLElement) {
       const next = validate();
       download(`${next.id}.json`, JSON.stringify(next, null, 2), 'application/json');
     } catch (error) {
-      result.textContent = error instanceof Error ? error.message : String(error);
+      result.textContent = describeError(error);
     }
   };
   return () => { disposed = true; };

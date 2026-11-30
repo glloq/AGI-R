@@ -1,9 +1,11 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
-const coordinate = z.number().min(-100).max(100);
+const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
-const finite = z.number().refine(Number.isFinite);
-const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+/** zod rejects NaN and ±Infinity for numbers by default. */
+const finite = z.number();
+const positive = z.number().check(z.gte(0));
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 
 /**
  * Complete logical state of one room, JSON-safe and versioned. Derived values (signals, optical
@@ -12,19 +14,19 @@ const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 export const worldSnapshotSchema = z.strictObject({
   version: z.literal(1),
   room: id,
-  time: finite.min(0),
+  time: positive,
   player: position,
   heading: finite,
   drive: z.strictObject({ speed: finite, angularSpeed: finite }),
   outputs: z.record(id, z.union([z.boolean(), finite])),
-  counts: z.record(id, z.int().min(0)),
-  levers: z.record(id, z.int().min(0)),
+  counts: z.record(id, z.int().check(z.gte(0))),
+  levers: z.record(id, z.int().check(z.gte(0))),
   timers: z.record(id, finite),
-  elapsed: z.record(id, finite.min(0)),
-  sequences: z.record(id, z.strictObject({ previous: z.array(z.enum(['a', 'b', 'c'])), progress: z.int().min(0) })),
-  inventory: z.array(id).max(16),
+  elapsed: z.record(id, positive),
+  sequences: z.record(id, z.strictObject({ previous: z.array(z.enum(['a', 'b', 'c'])), progress: z.int().check(z.gte(0)) })),
+  inventory: z.array(id).check(z.maxLength(16)),
   gripper: z.strictObject({
-    held: id.nullable(),
+    held: z.nullable(id),
     pickupHeading: finite,
     placements: z.record(id, position),
     angles: z.record(id, finite),

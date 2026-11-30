@@ -408,6 +408,10 @@ export function startSession(
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
     },
+    /** Applies an artist kit pack to the running view (owned by the caller). */
+    applyKitPack(pack: KitPack) {
+      return view.applyKitPack(pack);
+    },
     setProfile(profile: string) {
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;

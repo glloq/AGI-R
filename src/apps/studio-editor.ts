@@ -1,4 +1,5 @@
 import { insertPrefab, prefabLibrary } from '../content/prefabs';
+import { describeError } from '../content/validation-messages';
 import { createClosedRoom } from '../content/room-builder';
 import { ports, roomSchema, type Room } from '../content/room';
 import { kitAssets, type KitAssetId } from '../content/asset-kit';
@@ -146,7 +147,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
   function update(candidate: unknown) {
     const parsed = roomSchema.safeParse(candidate);
     if (parsed.success) write(parsed.data);
-    else editResult.textContent = parsed.error.issues.map(issue => issue.message).join(' ');
+    else editResult.textContent = describeError(parsed.error);
   }
 
   unlink.onclick = () => {
@@ -182,7 +183,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       }));
     } catch (error) {
-      editResult.textContent = error instanceof Error ? error.message : String(error);
+      editResult.textContent = describeError(error);
     }
   };
 
@@ -242,7 +243,7 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
         Number(values.get('x')), Number(values.get('y')), Number(values.get('z')),
       ]));
     } catch (error) {
-      editResult.textContent = error instanceof Error ? error.message : String(error);
+      editResult.textContent = describeError(error);
     }
   };
   connect.onsubmit = event => {

@@ -1,10 +1,18 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds } from './asset-kit';
 
-const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
-const coordinate = z.number().min(-100).max(100);
+// zod/mini keeps the startup bundle small; these helpers keep the schema readable.
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const pos = (max: number) => z.number().check(z.gt(0), z.lte(max));
+const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
+const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
+const flag = (value: boolean) => z._default(z.boolean(), value);
+const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
+
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const coordinate = num(-100, 100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
-const dimension = z.number().positive().max(100);
+const dimension = pos(100);
 
 export const sequencePorts = ['a', 'b', 'c'] as const;
 
@@ -12,13 +20,13 @@ export const spectrum = z.enum(['red', 'green', 'blue', 'cyan', 'magenta', 'yell
 
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
-  z.strictObject({ type: z.literal('exit'), locked: z.boolean().default(false) }),
+  z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
   z.strictObject({ type: z.literal('door'), travel: position }),
-  z.strictObject({ type: z.literal('slider'), travel: position, radians: z.number().positive().max(100), blocksLight: z.boolean().default(false) }),
+  z.strictObject({ type: z.literal('slider'), travel: position, radians: pos(100), blocksLight: flag(false) }),
   z.strictObject({
-    type: z.literal('terminal'), prompt: z.string().min(1).max(240),
-    answers: z.array(z.string().trim().min(1).max(80)).min(1).max(12),
-    hint: z.string().min(1).max(240).optional(),
+    type: z.literal('terminal'), prompt: text(1, 240),
+    answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 12),
+    hint: z.optional(text(1, 240)),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   z.strictObject({ type: z.literal('angle-select') }),
@@ -26,15 +34,15 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
   z.strictObject({
     type: z.literal('photo-reader'), code: id,
-    cipher: z.strictObject({
+    cipher: z.optional(z.strictObject({
       glyph: z.enum(['4', '7']),
-      target: z.number().min(-7).max(7),
-      tolerance: z.number().positive().max(Math.PI / 2),
-    }).optional(),
-    moire: z.strictObject({
-      target: z.number().min(-7).max(7),
-      tolerance: z.number().positive().max(Math.PI / 2),
-    }).optional(),
+      target: num(-7, 7),
+      tolerance: pos(Math.PI / 2),
+    })),
+    moire: z.optional(z.strictObject({
+      target: num(-7, 7),
+      tolerance: pos(Math.PI / 2),
+    })),
   }),
   z.strictObject({ type: z.literal('item') }),
   z.strictObject({ type: z.literal('socket'), item: id }),
@@ -43,40 +51,40 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('or') }),
   z.strictObject({ type: z.literal('xor') }),
   z.strictObject({ type: z.literal('angle-sum') }),
-  z.strictObject({ type: z.literal('angle-window'), target: z.number().min(-100).max(100), tolerance: z.number().positive().max(Math.PI) }),
+  z.strictObject({ type: z.literal('angle-window'), target: num(-100, 100), tolerance: pos(Math.PI) }),
   z.strictObject({ type: z.literal('plate') }),
-  z.strictObject({ type: z.literal('push-block'), weight: z.number().positive().max(100) }),
-  z.strictObject({ type: z.literal('weight-plate'), threshold: z.number().positive().max(1000) }),
+  z.strictObject({ type: z.literal('push-block'), weight: pos(100) }),
+  z.strictObject({ type: z.literal('weight-plate'), threshold: pos(1000) }),
   z.strictObject({
-    type: z.literal('facing-sensor'), range: z.number().positive().max(20),
-    halfAngle: z.number().positive().max(Math.PI / 2),
+    type: z.literal('facing-sensor'), range: pos(20),
+    halfAngle: pos(Math.PI / 2),
   }),
-  z.strictObject({ type: z.literal('signal-timer'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('latch'), initial: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('tick-delay'), initial: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('sequence'), steps: z.array(z.enum(sequencePorts)).min(2).max(16) }),
-  z.strictObject({ type: z.literal('counter'), presses: z.int().min(2).max(32) }),
-  z.strictObject({ type: z.literal('timed-button'), seconds: z.number().min(0.1).max(120) }),
-  z.strictObject({ type: z.literal('projector'), radians: z.number().min(-7).max(7), elevation: z.number().min(-Math.PI / 2).max(Math.PI / 2).optional(), range: dimension, controlled: z.boolean().default(false) }),
-  z.strictObject({ type: z.literal('receiver'), spectrum: spectrum.optional() }),
+  z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120) }),
+  z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
+  z.strictObject({ type: z.literal('tick-delay'), initial: flag(false) }),
+  z.strictObject({ type: z.literal('sequence'), steps: list(z.enum(sequencePorts), 2, 16) }),
+  z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
+  z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
+  z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
+  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum) }),
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
-    controlled: z.boolean().default(false),
+    controlled: flag(false),
   }),
-  z.strictObject({ type: z.literal('threshold'), radians: z.number().min(-100).max(100) }),
+  z.strictObject({ type: z.literal('threshold'), radians: num(-100, 100) }),
   z.strictObject({
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
-    stops: z.int().min(2).max(32),
+    stops: int(2, 32),
   }),
   z.strictObject({
     type: z.literal('lever'), axis: z.enum(['x', 'y', 'z']),
-    detents: z.array(z.number().min(-Math.PI).max(Math.PI)).min(2).max(12)
-      .refine(values => values.every((value, i) => i === 0 || value > values[i - 1]!), 'Crans strictement croissants requis.'),
+    detents: list(num(-Math.PI, Math.PI), 2, 12)
+      .check(z.refine(values => values.every((value, i) => i === 0 || value > values[i - 1]!), 'Crans strictement croissants requis.')),
   }),
   z.strictObject({
     type: z.literal('gear'), axis: z.enum(['x', 'y', 'z']),
-    ratio: z.number().min(-16).max(16).refine(value => value !== 0),
-    phase: z.number().min(-Math.PI).max(Math.PI).default(0),
+    ratio: num(-16, 16).check(z.refine(value => value !== 0)),
+    phase: z._default(num(-Math.PI, Math.PI), 0),
   }),
   z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
 ]);
@@ -181,25 +189,25 @@ export function migrateRoom(input: unknown): unknown {
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
-  title: z.string().min(1).max(80),
+  title: text(1, 80),
   spawn: position,
   entities: z.array(z.strictObject({
     id,
-    label: z.string().min(1).max(80),
+    label: text(1, 80),
     position,
     size: z.tuple([dimension, dimension, dimension]),
-    color: z.string().regex(/^#[0-9a-f]{6}$/i),
+    color: z.string().check(z.regex(/^#[0-9a-f]{6}$/i)),
     solid: z.boolean(),
-    grippable: z.literal(true).optional(),
-    finish: z.literal('industrial-wall').optional(),
-    model: z.enum(kitAssetIds).optional(),
-    castShadow: z.boolean().optional(),
-    mechanism: mechanisms.optional(),
-  })).max(150),
+    grippable: z.optional(z.literal(true)),
+    finish: z.optional(z.literal('industrial-wall')),
+    model: z.optional(z.enum(kitAssetIds)),
+    castShadow: z.optional(z.boolean()),
+    mechanism: z.optional(mechanisms),
+  })).check(z.maxLength(150)),
   links: z.array(z.strictObject({
-    from: id, to: id, input: id.default('in'), factor: z.number().min(-16).max(16).optional(),
-  })).max(150),
-}).superRefine((room, context) => {
+    from: id, to: id, input: z._default(id, 'in'), factor: z.optional(num(-16, 16)),
+  })).check(z.maxLength(150)),
+}).check(z.superRefine((room, context) => {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
@@ -259,10 +267,10 @@ export const roomDocumentSchema = z.strictObject({
     }
     assigned.add(mechanism.item);
   });
-});
+}));
 
 /** Accepts every supported version and returns the current one. */
-export const roomSchema = z.preprocess(migrateRoom, roomDocumentSchema);
+export const roomSchema = z.pipe(z.transform(migrateRoom), roomDocumentSchema);
 
 export type Room = z.infer<typeof roomDocumentSchema>;
 export type Entity = Room['entities'][number];

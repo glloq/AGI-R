@@ -206,6 +206,13 @@ export class KitLibrary {
     return this.finishMaterial;
   }
 
+  /** Releases a merged batch built by buildStatic (it is replaced by a new set of batches). */
+  release(mesh: Mesh) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    this.owned.delete(mesh.geometry);
+  }
+
   /** Number of distinct cached geometries (diagnostics). */
   get geometries() {
     return this.cache.size;

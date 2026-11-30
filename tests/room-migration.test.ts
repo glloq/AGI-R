@@ -30,3 +30,13 @@ test('valide les modèles du kit selon le mécanisme', () => {
   expect(roomSchema.safeParse({ ...room, entities: [...room.entities,
     { ...prop, solid: false, model: 'signal-lamp', mechanism: { type: 'lamp' } }] }).success).toBe(true);
 });
+
+test('décrit les erreurs de validation en français avec leur chemin', async () => {
+  const { describeError } = await import('../src/content/validation-messages');
+  const result = roomSchema.safeParse({ schemaVersion: 2, id: 'x', title: '', spawn: [0, 0, 0], entities: [], links: [], extra: 1 });
+  expect(result.success).toBe(false);
+  const text = describeError(result.error);
+  expect(text).toContain('title : valeur trop petite');
+  expect(text).toContain('clé inconnue extra');
+  expect(describeError(new Error('simple'))).toBe('simple');
+});

@@ -1,4 +1,5 @@
 import { roomSchema, spectrum, type Entity, type Room } from '../content/room';
+import { describeError } from '../content/validation-messages';
 import { kitAssetFits, kitAssetFor, kitAssetIds, kitAssets } from '../content/asset-kit';
 
 export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void, report: (message: string) => void) {
@@ -168,7 +169,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       entity.id === id ? { ...entity, position } : entity,
     ) });
     if (!revised.success) {
-      report(revised.error.issues.map(issue => issue.message).join(' '));
+      report(describeError(revised.error));
       return false;
     }
     write(revised.data);
@@ -226,7 +227,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       }),
     });
     if (revised.success) write(revised.data);
-    else report(revised.error.issues.map(issue => issue.message).join(' '));
+    else report(describeError(revised.error));
   };
 
   duplicate.onclick = () => {

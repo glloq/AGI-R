@@ -1,16 +1,17 @@
 import { checkpointSchema, checkpointV1Schema, type Checkpoint } from './checkpoint';
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { World } from './world';
 
-const position = z.tuple([z.number().min(-100).max(100), z.number().min(-100).max(100), z.number().min(-100).max(100)]);
+const coordinate = z.number().check(z.gte(-100), z.lte(100));
+const position = z.tuple([coordinate, coordinate, coordinate]);
 const manifestSchema = z.strictObject({
-  id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).default('atelier-annexe-v1'),
-  title: z.string().min(1).max(80).optional(),
+  id: z._default(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/)), 'atelier-annexe-v1'),
+  title: z.optional(z.string().check(z.minLength(1), z.maxLength(80))),
   entry: z.string(),
   /** Earlier campaign ids whose v1 checkpoints can be migrated into this campaign. */
-  migratesFrom: z.array(z.string()).max(8).default([]),
+  migratesFrom: z._default(z.array(z.string()).check(z.maxLength(8)), []),
   /** Optional end of the campaign: an entity whose active signal means the visit is complete. */
-  goal: z.strictObject({ room: z.string(), entity: z.string(), message: z.string().min(1).max(160) }).optional(),
+  goal: z.optional(z.strictObject({ room: z.string(), entity: z.string(), message: z.string().check(z.minLength(1), z.maxLength(160)) })),
   routes: z.array(z.strictObject({
     from: z.string(), exit: z.string(), to: z.string(), spawn: position,
   })),

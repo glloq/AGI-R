@@ -5,6 +5,7 @@ import { campaignManifest, campaignRooms } from '../content/campaign';
 import { Journey } from '../runtime/journey';
 import { layout } from './layout';
 import { startSession } from './session';
+import { followActiveKit } from './active-kit';
 
 export function mount(host: HTMLElement) {
   const journey = new Journey(campaignRooms, campaignManifest);
@@ -87,6 +88,8 @@ export function mount(host: HTMLElement) {
       const replacement = startSession(stage, next, undefined, transition, photo);
       session.dispose();
       session = replacement;
+      const pack = activeKit();
+      if (pack) session.applyKitPack(pack);
       session.setProfile(profile.value);
       title.textContent = next.room.title;
       stage.querySelector('canvas')?.focus();
@@ -98,6 +101,7 @@ export function mount(host: HTMLElement) {
     }
   }
 
+  const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
   profile.onchange = () => session?.setProfile(profile.value);
   stage.addEventListener('diagnostic', () => {
     save();

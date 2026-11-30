@@ -1,10 +1,10 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { roomSchema, type Entity, type Room } from './room';
 
 const dimensions = z.strictObject({
-  width: z.number().min(2).max(6),
-  depth: z.number().min(2).max(6),
-  height: z.number().min(2).max(3),
+  width: z.number().check(z.gte(2), z.lte(6)),
+  depth: z.number().check(z.gte(2), z.lte(6)),
+  height: z.number().check(z.gte(2), z.lte(3)),
 });
 const thickness = 0.15;
 

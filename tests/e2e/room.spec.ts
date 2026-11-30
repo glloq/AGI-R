@@ -174,6 +174,34 @@ test('exporte le pack de kit low poly, le réimporte et l’utilise pour jouer l
   await expect(page.locator('[data-kit]')).toContainText('Pack de kit restauré');
 });
 
+test('active le pack de kit pour le Sandbox après le premier rendu puis le désactive', async ({ page }) => {
+  await page.goto('./?page=studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.locator('[data-kit-active]')).toContainText('Aucun pack actif');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le pack de kit GLB' }).click();
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile(await (await pending).path());
+  await page.getByLabel('Importer un pack de kit GLB').setInputFiles({ name: 'atelier-kit.glb', mimeType: 'model/gltf-binary', buffer: bytes });
+  await expect(page.locator('[data-kit]')).toContainText('Pack de kit chargé');
+  await page.getByRole('button', { name: 'Activer ce pack dans le Sandbox et le Player' }).click();
+  await expect(page.locator('[data-kit-active]')).toContainText('Pack actif dans le jeu : atelier-kit.glb');
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
+  await canvas.focus();
+  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await page.goto('./?page=studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await page.getByRole('button', { name: 'Désactiver le pack actif' }).click();
+  await expect(page.locator('[data-kit-active]')).toContainText('Aucun pack actif');
+  await page.goto('./?page=sandbox&scene=switch');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-render-state', /idle|active/);
+  await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-kit-pack', /.*/);
+});
+
 test('ajoute un décor low poly depuis le Studio et choisit son modèle', async ({ page }) => {
   await page.goto('./?page=studio');
   await page.getByLabel('Élément').selectOption('kit:barrel');

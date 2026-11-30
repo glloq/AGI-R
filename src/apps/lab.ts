@@ -5,6 +5,7 @@ import { labScenes } from '../content/lab-scenes';
 import { download, fillSceneOptions, layout } from './layout';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
+import { followActiveKit } from './active-kit';
 
 export function mount(host: HTMLElement) {
   const request = new URLSearchParams(location.search).get('scene')
@@ -66,6 +67,8 @@ export function mount(host: HTMLElement) {
   fillSceneOptions(scene, labScenes);
   scene.value = initial.key;
   let session = startSession(stage, initial.room);
+  const kitLifetime = new AbortController();
+  const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   const checks = mountSandboxChecks(host, key => {
     scene.value = key;
     scene.dispatchEvent(new Event('change'));
@@ -163,6 +166,8 @@ export function mount(host: HTMLElement) {
       active = false;
       session = startSession(stage, selected.room);
       active = true;
+      const pack = activeKit();
+      if (pack) session.applyKitPack(pack);
       session.setProfile(profile.value);
       session.setPaused(paused);
       trace.textContent = '';
@@ -190,6 +195,7 @@ export function mount(host: HTMLElement) {
   });
   return () => {
     mounted = false;
+    kitLifetime.abort();
     checks.dispose();
     if (active) session.dispose();
   };
