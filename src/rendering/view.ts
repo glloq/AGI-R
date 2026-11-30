@@ -72,6 +72,11 @@ export class View {
   /** Catalogue drop preview: green when the placement is valid, red otherwise. */
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
   private focus: readonly [number, number, number] | undefined;
+  private readonly smoothed = new T.Vector3();
+  private cameraReady = false;
+  private lastCameraTime: number | undefined;
+  /** True while the orbit camera is still easing towards its placement (frames continue). */
+  settling = false;
   private shadowsDirty = true;
   private disposed = false;
   private changes = 0;
@@ -309,8 +314,21 @@ export class View {
       this.camera.lookAt(eye.clone().add(direction));
     } else {
       const placed = placeOrbit(target.toArray(), orbit, this.interior, (a, b, margin) => world.obstruction(a, b, margin));
-      this.camera.position.set(...placed.position);
+      // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
+      // jumps on teleports and large changes. Frames continue only until it has settled.
+      const now = performance.now();
+      const goal = new T.Vector3(...placed.position);
+      const step = this.lastCameraTime === undefined ? 1 : 1 - Math.exp(-Math.min(0.25, (now - this.lastCameraTime) / 1000) * 14);
+      this.lastCameraTime = now;
+      if (!this.cameraReady || this.smoothed.distanceTo(goal) > 1.2) this.smoothed.copy(goal);
+      else this.smoothed.lerp(goal, step);
+      this.cameraReady = true;
+      this.settling = this.smoothed.distanceToSquared(goal) > 1e-6;
+      if (!this.settling) this.smoothed.copy(goal);
+      this.camera.position.copy(this.smoothed);
       this.camera.lookAt(target);
+      // Upward look once the camera is at its lowest: see the ceiling in third person.
+      if (orbit.tilt) this.camera.rotateX(orbit.tilt);
       this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
     }
     if (this.camera.fov !== zoom) {

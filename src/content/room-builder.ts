@@ -2,9 +2,10 @@ import * as z from 'zod/mini';
 import { roomSchema, type Entity, type Room } from './room';
 
 const dimensions = z.strictObject({
-  width: z.number().check(z.gte(2), z.lte(6)),
-  depth: z.number().check(z.gte(2), z.lte(6)),
-  height: z.number().check(z.gte(2), z.lte(3)),
+  // Up to 12 × 12 m and 4 m high: rooms at human scale for a 38 cm robot.
+  width: z.number().check(z.gte(2), z.lte(12)),
+  depth: z.number().check(z.gte(2), z.lte(12)),
+  height: z.number().check(z.gte(2), z.lte(4)),
 });
 const thickness = 0.15;
 

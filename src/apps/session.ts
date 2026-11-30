@@ -149,6 +149,7 @@ export function startSession(
     const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
     orbit = adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
     expose('orbitPitch', orbit.pitch.toFixed(2));
+    expose('orbitTilt', (orbit.tilt ?? 0).toFixed(2));
   }
   /** The orbit in world axes: behind the robot in play, absolute around the editor focus. */
   function seen(value: Orbit): Orbit {
@@ -213,10 +214,11 @@ export function startSession(
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
-      const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
+      // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
+      const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
         headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;

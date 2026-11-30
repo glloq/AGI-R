@@ -12,9 +12,9 @@ export const editorMarkup = `
       <h2>Construction</h2>
       <form data-builder>
         <label>Nom <input name="title" value="Nouvel atelier" maxlength="80" required></label>
-        <label>Largeur (m) <input name="width" type="number" min="2" max="6" step="0.1" value="4" required></label>
-        <label>Profondeur (m) <input name="depth" type="number" min="2" max="6" step="0.1" value="4" required></label>
-        <label>Hauteur (m) <input name="height" type="number" min="2" max="3" step="0.1" value="2.4" required></label>
+        <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="4" required></label>
+        <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="4" required></label>
+        <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.4" required></label>
         <button type="submit">Créer la salle fermée</button>
       </form>
       <div class="actions">

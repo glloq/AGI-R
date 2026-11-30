@@ -70,9 +70,9 @@ test('si monter ne suffit pas, la caméra pivote légèrement avant de se rappro
 test('la vue par défaut est une troisième personne proche, à l’échelle du robot', () => {
   const orbit = defaultOrbit();
   const placed = placeOrbit([0, 0.34, 0], orbit, undefined, () => 1);
-  expect(placed.distance).toBeLessThan(1.2);
-  expect(placed.position[1]).toBeLessThan(0.8);
-  expect(placed.position[2]).toBeGreaterThan(0.9);
+  expect(placed.distance).toBeLessThan(1);
+  expect(placed.position[1]).toBeLessThan(0.7);
+  expect(placed.position[2]).toBeGreaterThan(0.75);
 });
 
 test('près d’un mur la caméra monte pour garder sa distance au lieu de se coller au robot', () => {
@@ -88,4 +88,21 @@ test('près d’un mur la caméra monte pour garder sa distance au lieu de se co
   const open = placeOrbit([0, 0.34, 0], orbit, interior, () => 1);
   expect(open.pitch).toBe(orbit.pitch);
   expect(open.distance).toBeCloseTo(1.6, 6);
+});
+
+test('vers le bas, la caméra descend puis le regard se lève vers le plafond, et revient dans l’ordre inverse', () => {
+  const fits = () => 10;
+  let orbit = defaultOrbit();
+  orbit = adjustOrbit(orbit, { pitch: -0.7 }, fits);
+  expect(orbit.pitch).toBe(ORBIT_LIMITS.minPitch);
+  expect(orbit.tilt).toBeCloseTo(0.7 - (0.25 - ORBIT_LIMITS.minPitch), 6);
+  orbit = adjustOrbit(orbit, { pitch: -5 }, fits);
+  expect(orbit.tilt).toBe(ORBIT_LIMITS.maxTilt);
+  // Raising first lowers the gaze, then the camera.
+  orbit = adjustOrbit(orbit, { pitch: 0.5 }, fits);
+  expect(orbit.tilt).toBeCloseTo(ORBIT_LIMITS.maxTilt - 0.5, 6);
+  expect(orbit.pitch).toBe(ORBIT_LIMITS.minPitch);
+  orbit = adjustOrbit(orbit, { pitch: 1 }, fits);
+  expect(orbit.tilt).toBe(0);
+  expect(orbit.pitch).toBeCloseTo(ORBIT_LIMITS.minPitch + 1 - (ORBIT_LIMITS.maxTilt - 0.5), 6);
 });

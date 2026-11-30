@@ -5,7 +5,7 @@ import { roomSchema, type Entity, type Room } from './room';
 /**
  * Room models of AGI-R Studio: closed, windowless rooms that stay fully editable (size,
  * materials, partitions, obstacles, doors, robot start, lights). Furniture is placed relative to
- * the walls, so every size the builder accepts (2–6 m wide or deep, 2–3 m high) stays valid.
+ * the walls, so every size the builder accepts (2–12 m wide or deep, 2–4 m high) stays valid.
  */
 export interface TemplateSize {
   readonly width: number;

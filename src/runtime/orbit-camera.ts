@@ -10,20 +10,27 @@ export interface Orbit {
   yaw: number;
   pitch: number;
   distance: number;
+  /**
+   * Upward look (radians) once the camera is as low as it goes: the view tilts towards the ceiling
+   * without leaving third person. Dragging down first lowers the camera, then raises the gaze.
+   */
+  tilt?: number;
 }
 
 export const ORBIT_LIMITS = {
-  minPitch: -0.12,
+  minPitch: -0.25,
   maxPitch: 1.45,
+  /** Highest upward look: enough to see the ceiling of a 2.5 m room from the floor. */
+  maxTilt: 1.2,
   /** R-01 is 38 cm tall in a 2.5 m human room: the camera stays close, at robot scale. */
-  minDistance: 0.4,
+  minDistance: 0.3,
   maxDistance: 3,
   /** Gap kept between the camera and walls, floor or ceiling (near plane is 0.1 m). */
   margin: 0.14,
 } as const;
 
-/** Just behind and above the robot: about 1 m back, camera 0.65 m above the floor. */
-export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.3, distance: 1.05 });
+/** Just behind and above the robot: about 0.85 m back, camera 0.55 m above the floor. */
+export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.25, distance: 0.85, tilt: 0 });
 
 /** Sideways swings tried, in order, when rising is not enough to keep the distance. */
 const SWINGS = [0.15, -0.15, 0.3, -0.3, 0.45, -0.45, 0.6, -0.6];
@@ -95,15 +102,18 @@ export function placeOrbit(
     const free = obstruction(target, end, 0.07);
     return { direction, reach: free < 1 ? Math.max(0, inside * free - 0.03) : inside };
   };
-  let best: { yaw: number; pitch: number; direction: Vec3; reach: number } | undefined;
-  // First rise moderately (up to RISE), then swing sideways; a near top-down view comes last.
-  const passes = [Math.max(orbit.pitch, RISE), ORBIT_LIMITS.maxPitch];
-  search: for (const [pass, ceiling] of passes.entries()) for (const swing of [0, ...SWINGS]) {
-    for (let pitch = pass ? Math.max(orbit.pitch, RISE) : orbit.pitch; pitch <= ceiling + 1e-9; pitch += 0.05) {
+  // Candidates combine rising, swinging sideways and coming closer; the cheapest clear view
+  // wins. Rising is the cheapest, then a small swing, then shortening; a top-down view is last.
+  let best: { yaw: number; pitch: number; direction: Vec3; reach: number; cost: number } | undefined;
+  for (const swing of [0, ...SWINGS]) {
+    for (let pitch = orbit.pitch; pitch <= ORBIT_LIMITS.maxPitch + 1e-9; pitch += 0.05) {
+      const cost = 0.6 * Math.max(0, Math.min(pitch, RISE) - orbit.pitch) + 1.6 * Math.max(0, pitch - Math.max(RISE, orbit.pitch)) +
+        0.8 * Math.abs(swing);
+      if (best && cost >= best.cost) continue;
       const yaw = orbit.yaw + swing;
       const { direction, reach } = reachFor(yaw, pitch);
-      if (!best || reach > best.reach + 1e-6) best = { yaw, pitch, direction, reach };
-      if (reach >= orbit.distance - 1e-6) break search;
+      const total = cost + 2.2 * Math.max(0, orbit.distance - reach) / orbit.distance;
+      if (!best || total < best.cost) best = { yaw, pitch, direction, reach, cost: total };
     }
   }
   const { yaw, pitch, direction, reach } = best!;
@@ -123,10 +133,22 @@ export function placeOrbit(
 export function adjustOrbit(
   orbit: Orbit, change: Partial<{ yaw: number; pitch: number; distance: number }>, fits: (orbit: Orbit) => number,
 ): Orbit {
+  // Pitch below the lowest camera turns into an upward look; raising the camera first lowers it.
+  let tilt = orbit.tilt ?? 0;
+  let pitch = orbit.pitch + (change.pitch ?? 0);
+  if (pitch < ORBIT_LIMITS.minPitch) {
+    tilt = Math.min(ORBIT_LIMITS.maxTilt, tilt + ORBIT_LIMITS.minPitch - pitch);
+    pitch = ORBIT_LIMITS.minPitch;
+  } else if (tilt > 0 && (change.pitch ?? 0) > 0) {
+    const used = Math.min(tilt, change.pitch ?? 0);
+    tilt -= used;
+    pitch = orbit.pitch + (change.pitch ?? 0) - used;
+  }
   const next: Orbit = {
     yaw: orbit.yaw + (change.yaw ?? 0),
-    pitch: Math.max(ORBIT_LIMITS.minPitch, Math.min(ORBIT_LIMITS.maxPitch, orbit.pitch + (change.pitch ?? 0))),
+    pitch: Math.max(ORBIT_LIMITS.minPitch, Math.min(ORBIT_LIMITS.maxPitch, pitch)),
     distance: orbit.distance,
+    tilt,
   };
   if (change.distance) {
     const fit = Math.max(ORBIT_LIMITS.minDistance, Math.min(ORBIT_LIMITS.maxDistance, fits(next)));
