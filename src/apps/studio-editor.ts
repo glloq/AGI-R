@@ -33,8 +33,16 @@ export const editorMarkup = `
       </form>
     </aside>
     <section class="panel studio-map" data-plan-panel>
-      <h2>Plan de la salle</h2>
-      <canvas data-plan width="640" height="320" aria-label="Plan du dessus de la salle"></canvas>
+      <div class="studio-plan-heading">
+        <h2>Plan de la salle</h2>
+        <label for="plan-snap">Accrochage</label>
+        <select id="plan-snap" data-snap>
+          <option value="0.25">25 cm</option>
+          <option value="0.1">10 cm</option>
+          <option value="0">Libre</option>
+        </select>
+      </div>
+      <canvas data-plan width="640" height="320" tabindex="0" aria-label="Plan du dessus de la salle. Glisser un objet ou utiliser les flèches pour le déplacer."></canvas>
     </section>
     <aside class="panel studio-properties">
       <h2>Inspecteur</h2>

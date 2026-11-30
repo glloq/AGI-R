@@ -41,7 +41,7 @@
 .studio-workspace select, .studio-workspace input { max-width: 100%; min-width: 0; }
 .studio-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .studio-dimensions label { font-size: 0.72rem; }
-.studio-map canvas { width: 100%; height: auto; max-height: 290px; object-fit: contain; border: 1px solid #42606e; border-radius: 5px; background: #14232d; }
+.studio-map canvas { width: 100%; height: auto; border: 1px solid #42606e; border-radius: 5px; background: #14232d; }
 .studio-trace pre { margin: 0; max-height: 7rem; overflow: auto; }
 .studio-workspace [hidden] { display: none; }
 .studio-properties [data-existing-links] { width: 100%; margin-bottom: 6px; }
@@ -69,3 +69,8 @@
 .studio-workspace .actions button + button { margin-left: 4px; }
 .studio-shelf .actions button + button { margin-left: 0; }
 .studio-workspace .panel button:hover:enabled { border-color: #d7a464; }
+.studio-plan-heading { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.studio-workspace .studio-plan-heading h2 { margin: 0 auto 0 0; }
+.studio-plan-heading select { padding: 4px 7px; }
+.studio-map canvas { cursor: grab; }
+.studio-map canvas:active { cursor: grabbing; }

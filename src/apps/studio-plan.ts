@@ -1,4 +1,4 @@
-import { roomSchema, spectrum, type Room } from '../content/room';
+import { roomSchema, spectrum, type Entity, type Room } from '../content/room';
 
 export function mountPlan(host: HTMLElement, read: () => Room | undefined, write: (room: Room) => void, report: (message: string) => void) {
   const canvas = host.querySelector<HTMLCanvasElement>('[data-plan]')!;
@@ -23,6 +23,15 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   let originX = 0;
   let originZ = 0;
   let scale = 1;
+
+  const snap = host.querySelector<HTMLSelectElement>('[data-snap]')!;
+  let drag: {
+    pointer: number;
+    entity: Entity;
+    start: { x: number; z: number };
+    preview: Entity['position'];
+    changed: boolean;
+  } | undefined;
 
   function paint() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -52,13 +61,15 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
       ctx.lineTo(canvas.width, y);
     }
     ctx.stroke();
-    for (const { id, color, position: [x, , z], size: [w, , d] } of footprints) {
+    for (const entity of footprints) {
+      const { id, color, size: [w, , d] } = entity;
+      const [x, , z] = drag?.entity.id === id ? drag.preview : entity.position;
       const px = originX + (x - w / 2) * scale;
       const py = originZ + (z - d / 2) * scale;
       ctx.fillStyle = color;
       ctx.fillRect(px, py, w * scale, d * scale);
       if (id === selection.value) {
-        ctx.strokeStyle = '#fff';
+        ctx.strokeStyle = drag?.entity.id === id ? '#e6b77f' : '#fff';
         ctx.strokeRect(px, py, w * scale, d * scale);
       }
     }
@@ -98,17 +109,89 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   }
 
   selection.onchange = select;
-  canvas.onclick = event => {
+  function worldPoint(event: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((event.clientX - rect.left) * canvas.width / rect.width - originX) / scale;
-    const z = ((event.clientY - rect.top) * canvas.height / rect.height - originZ) / scale;
-    const entity = room?.entities.slice().reverse().find(({ id, position: [cx, y, cz], size: [w, h, d] }) =>
-      id !== 'ceiling' && y + h / 2 > 0 && Math.abs(cx - x) <= w / 2 && Math.abs(cz - z) <= d / 2,
+    return {
+      x: ((event.clientX - rect.left) * canvas.width / rect.width - originX) / scale,
+      z: ((event.clientY - rect.top) * canvas.height / rect.height - originZ) / scale,
+    };
+  }
+
+  canvas.onpointerdown = event => {
+    if (event.button !== 0 || drag) return;
+    const point = worldPoint(event);
+    const entity = room?.entities.slice().reverse().find(({ id, position: [x, y, z], size: [w, h, d] }) =>
+      id !== 'ceiling' && y + h / 2 > 0 && Math.abs(x - point.x) <= w / 2 && Math.abs(z - point.z) <= d / 2,
     );
-    if (entity) {
-      selection.value = entity.id;
-      select();
+    if (!entity) return;
+    selection.value = entity.id;
+    select();
+    canvas.focus({ preventScroll: true });
+    drag = { pointer: event.pointerId, entity, start: point, preview: entity.position, changed: false };
+    canvas.setPointerCapture(event.pointerId);
+  };
+
+  canvas.onpointermove = event => {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    const point = worldPoint(event);
+    const dx = point.x - drag.start.x;
+    const dz = point.z - drag.start.z;
+    if (!drag.changed && Math.hypot(dx, dz) * scale < 4) return;
+    drag.changed = true;
+    const spacing = Number(snap.value);
+    const align = (value: number) => {
+      const rounded = spacing ? Math.round(value / spacing) * spacing : value;
+      return Math.max(-100, Math.min(100, Number(rounded.toFixed(3))));
+    };
+    const [x, y, z] = drag.entity.position;
+    drag.preview = [align(x + dx), y, align(z + dz)];
+    fields[0]!.value = String(drag.preview[0]);
+    fields[2]!.value = String(drag.preview[2]);
+    paint();
+  };
+
+  function moveEntity(id: string, position: Entity['position']) {
+    const latest = read();
+    if (!latest) return false;
+    const revised = roomSchema.safeParse({ ...latest, entities: latest.entities.map(entity =>
+      entity.id === id ? { ...entity, position } : entity,
+    ) });
+    if (!revised.success) {
+      report(revised.error.issues.map(issue => issue.message).join(' '));
+      return false;
     }
+    write(revised.data);
+    return true;
+  }
+
+  function endDrag(commit: boolean) {
+    const current = drag;
+    if (!current) return;
+    drag = undefined;
+    if (canvas.hasPointerCapture(current.pointer)) canvas.releasePointerCapture(current.pointer);
+    if (commit && current.changed && current.preview.some((value, i) => value !== current.entity.position[i]) &&
+        moveEntity(current.entity.id, current.preview)) return;
+    select();
+  }
+
+  canvas.onpointerup = event => { if (event.pointerId === drag?.pointer) endDrag(true); };
+  canvas.onpointercancel = event => { if (event.pointerId === drag?.pointer) endDrag(false); };
+  canvas.onlostpointercapture = event => { if (event.pointerId === drag?.pointer) endDrag(false); };
+  canvas.onkeydown = event => {
+    if (event.key === 'Escape' && drag) {
+      event.preventDefault();
+      endDrag(false);
+      return;
+    }
+    const entity = room?.entities.find(item => item.id === selection.value);
+    if (!entity || drag) return;
+    const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+    const dz = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+    if (!dx && !dz) return;
+    event.preventDefault();
+    const step = Number(snap.value) || 0.01;
+    const [x, y, z] = entity.position;
+    moveEntity(entity.id, [Number((x + dx * step).toFixed(3)), y, Number((z + dz * step).toFixed(3))]);
   };
   inspector.onsubmit = event => {
     event.preventDefault();
@@ -162,6 +245,7 @@ export function mountPlan(host: HTMLElement, read: () => Room | undefined, write
   };
 
   return function refresh() {
+    endDrag(false);
     room = read();
     const id = selection.value;
     selection.replaceChildren();
