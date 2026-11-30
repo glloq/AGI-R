@@ -23,6 +23,17 @@ export class PushBlocks {
     this.solids = entities.filter(entity => entity.solid);
   }
 
+  get state(): Record<string, Position> {
+    return Object.fromEntries(this.positions);
+  }
+
+  restore(state: Record<string, Position>) {
+    if (!Object.keys(state).every(id => this.blocks.some(block => block.id === id))) return false;
+    this.positions.clear();
+    for (const [id, position] of Object.entries(state)) this.positions.set(id, [...position]);
+    return true;
+  }
+
   position(entity: Entity) {
     return this.positions.get(entity.id);
   }

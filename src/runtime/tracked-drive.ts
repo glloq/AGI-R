@@ -11,6 +11,15 @@ export class TrackedDrive {
   private speed = 0;
   private angularSpeed = 0;
 
+  get state() {
+    return { speed: this.speed, angularSpeed: this.angularSpeed };
+  }
+
+  restore({ speed, angularSpeed }: { speed: number; angularSpeed: number }) {
+    this.speed = speed;
+    this.angularSpeed = angularSpeed;
+  }
+
   stop() {
     this.speed = 0;
     this.angularSpeed = 0;

@@ -8,6 +8,7 @@ import { traceBeams } from './optics';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 
 type Position = [number, number, number];
 const INVENTORY_CAPACITY = 4;
@@ -38,6 +39,8 @@ export class World {
     sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => boolean;
   }[] = [];
   private readonly timers = new Map<string, number>();
+  /** Accumulated true-input time of each signal timer. */
+  private readonly elapsed = new Map<string, number>();
   private time = 0;
   private signals = new Map<string, Signal>();
   private optics!: ReturnType<typeof traceBeams>;
@@ -60,10 +63,11 @@ export class World {
           signals.get(sources.get(input) ?? '') === true;
         if (mechanism.type === 'signal-timer') {
           const duration = mechanism.seconds;
-          let elapsed = 0;
           this.outputs.set(id, false);
+          this.elapsed.set(id, 0);
           this.clocked.push({ id, sample: (signals, seconds) => {
-            elapsed = read(signals, 'in') ? Math.min(duration, elapsed + seconds) : 0;
+            const elapsed = read(signals, 'in') ? Math.min(duration, (this.elapsed.get(id) ?? 0) + seconds) : 0;
+            this.elapsed.set(id, elapsed);
             return elapsed + 1e-9 >= duration;
           } });
         } else {
@@ -93,6 +97,88 @@ export class World {
       this.sequences.push({ id, sequence, sources });
     }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
+  }
+
+  /** Complete, JSON-safe logical state (see world-snapshot.ts). */
+  snapshot(): WorldSnapshot {
+    const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
+    return {
+      version: 1,
+      room: this.room.id,
+      time: this.time,
+      player: [...this.player],
+      heading: this.heading,
+      drive: this.traction.state,
+      outputs: record(this.outputs),
+      counts: record(this.counts),
+      levers: record(this.leverSteps),
+      timers: record(this.timers),
+      elapsed: record(this.elapsed),
+      sequences: Object.fromEntries(this.sequences.map(({ id, sequence }) => [id, sequence.state])) as WorldSnapshot['sequences'],
+      inventory: [...this.inventory],
+      gripper: this.gripper.state,
+      blocks: this.blocks.state,
+    };
+  }
+
+  /**
+   * Builds a world for `room` in the state of `input`, or undefined when the snapshot does not
+   * belong to this room or describes an impossible state. Never partially applied.
+   */
+  static restore(room: unknown, input: unknown): World | undefined {
+    const world = new World(room);
+    const parsed = worldSnapshotSchema.safeParse(input);
+    return parsed.success && world.load(parsed.data) ? world : undefined;
+  }
+
+  private load(state: WorldSnapshot) {
+    const entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
+    const sameKeys = (a: Iterable<string>, b: Iterable<string>) => {
+      const left = [...a].sort();
+      const right = [...b].sort();
+      return left.length === right.length && left.every((value, index) => value === right[index]);
+    };
+    if (state.room !== this.room.id || !sameKeys(this.outputs.keys(), Object.keys(state.outputs))) return false;
+    for (const [id, value] of Object.entries(state.outputs)) {
+      if (typeof value !== typeof this.outputs.get(id)) return false;
+    }
+    const of = (type: string) => (id: string) => entities.get(id)?.mechanism?.type === type;
+    if (!Object.keys(state.counts).every(of('counter')) || !Object.keys(state.levers).every(of('lever')) ||
+        !Object.keys(state.timers).every(of('timed-button')) || !sameKeys(this.elapsed.keys(), Object.keys(state.elapsed)) ||
+        !sameKeys(this.sequences.map(({ id }) => id), Object.keys(state.sequences)) ||
+        !state.inventory.every(of('item'))) return false;
+    if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
+    if (!this.blocks.restore(state.blocks)) return false;
+    for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
+    this.time = state.time;
+    this.player.splice(0, 3, ...state.player);
+    this.heading = state.heading;
+    this.traction.restore(state.drive);
+    for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, value);
+    const assign = (map: Map<string, number>, values: Record<string, number>) => {
+      map.clear();
+      for (const [id, value] of Object.entries(values)) map.set(id, value);
+    };
+    assign(this.counts, state.counts);
+    assign(this.leverSteps, state.levers);
+    assign(this.timers, state.timers);
+    assign(this.elapsed, state.elapsed);
+    this.inventory.clear();
+    for (const id of state.inventory) this.inventory.add(id);
+    this.refreshSignals();
+    return !this.collides(this.player[0], this.player[2]);
+  }
+
+  /** Applies one validated player action; the result tells the UI what happened. */
+  apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
+    if (action.type === 'interact') return this.interact(action.entity);
+    if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
+    if (action.type === 'grip') return this.toggleGrip();
+    if (action.type === 'read-photo') {
+      const target = this.room.entities.find(entity => entity.id === action.entity);
+      return target ? this.readPhoto(target, action.code) : false;
+    }
+    return this.rotateGrip(action.direction);
   }
 
   active(id: string): boolean {

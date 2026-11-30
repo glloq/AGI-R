@@ -1,7 +1,11 @@
 import type { Entity } from '../content/room';
 import type { World } from '../runtime/world';
+import type { WorldAction } from '../runtime/world-snapshot';
 
-export function openTerminal(host: HTMLElement, canvas: HTMLCanvasElement, world: World, entity: Entity) {
+export function openTerminal(
+  host: HTMLElement, canvas: HTMLCanvasElement, world: World, entity: Entity,
+  act: (action: WorldAction) => ReturnType<World['apply']> = action => world.apply(action),
+) {
   const config = entity.mechanism;
   if (config?.type !== 'terminal') return;
   const dialog = document.createElement('dialog');
@@ -26,7 +30,7 @@ export function openTerminal(host: HTMLElement, canvas: HTMLCanvasElement, world
   dialog.querySelector('form')!.onsubmit = event => {
     event.preventDefault();
     const value = dialog.querySelector('input')!.value;
-    const response = world.submitAnswer(entity.id, value);
+    const response = act({ type: 'answer', entity: entity.id, text: value });
     if (response === 'accepted') result.textContent = 'Réponse acceptée.';
     else if (response === 'incorrect') result.textContent = 'Réponse incorrecte.';
     else result.textContent = 'Commande indisponible.';

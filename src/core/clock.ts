@@ -1,6 +1,8 @@
 export type RenderRate = 20 | 30;
 
 const STEP = 1000 / 30;
+/** Fixed simulation step in seconds (30 Hz). */
+export const TICK_SECONDS = STEP / 1000;
 const EPSILON = 0.00001;
 
 /** Time arguments are monotonic milliseconds. Simulation ticks use seconds. */

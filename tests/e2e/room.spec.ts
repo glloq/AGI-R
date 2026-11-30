@@ -186,6 +186,30 @@ test('ajoute un décor low poly depuis le Studio et choisit son modèle', async 
   await expect(editor).toHaveValue(/"model": "cable-reel"/);
 });
 
+test('rejoue à l’identique les actions du Sandbox et exporte l’état', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await canvas.focus();
+  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  await page.keyboard.down('d');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('d');
+  await page.getByRole('button', { name: 'Vérifier le rejeu' }).click();
+  await expect(page.locator('[data-replay-result]')).toContainText(/Rejeu identique · \d+ ticks/);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter l’état et le rejeu' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('agi-r-replay-switch.json');
+  const { readFile } = await import('node:fs/promises');
+  const data = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(data).toMatchObject({ version: 1, room: 'reference', scene: 'switch', truncated: false });
+  expect(data.entries.some((entry: { actions?: { type: string }[] }) => entry.actions?.some(action => action.type === 'interact'))).toBe(true);
+  expect(data.final.outputs.control).toBe(true);
+});
+
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
   await page.goto('./#/lab');
   await page.getByLabel('Scène', { exact: true }).selectOption('angle');

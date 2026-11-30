@@ -19,6 +19,18 @@ export class Sequence {
     }
   }
 
+  get state() {
+    return { previous: [...this.previous], progress: this.progress };
+  }
+
+  restore(state: { previous: readonly string[]; progress: number }) {
+    if (!Number.isInteger(state.progress) || state.progress < 0 || state.progress > this.steps.length ||
+        !state.previous.every(port => (sequencePorts as readonly string[]).includes(port))) return false;
+    this.previous = new Set(state.previous as Port[]);
+    this.progress = state.progress;
+    return true;
+  }
+
   sample(read: Read, publish: (active: boolean) => boolean) {
     const active = sequencePorts.filter(read);
     const rising = active.filter(port => !this.previous.has(port));

@@ -6,6 +6,8 @@ import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { World } from '../runtime/world';
+import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
+import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
@@ -69,6 +71,15 @@ export function startSession(
   let previousRenderAt: number | undefined;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
+  /** Player actions wait here until the next fixed tick, so they are replayable and pause-safe. */
+  const queue: WorldAction[] = [];
+  /** Actions the UI needed to resolve at once (terminal answers), applied before the next tick. */
+  const applied: WorldAction[] = [];
+  const initial = world.snapshot();
+  const log: ReplayEntry[] = [];
+  const LOG_LIMIT = 20000;
+  let tickIndex = 0;
+  let logTruncated = false;
 
   const unsubscribe = world.events.subscribe(({ entity, value }) => {
     trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
@@ -109,6 +120,7 @@ export function startSession(
   let terminal: HTMLDialogElement | undefined;
   function suspend() {
     pressed.clear();
+    queue.length = 0;
     world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
@@ -148,11 +160,27 @@ export function startSession(
     const damping = 1 - Math.exp(-18 * seconds);
     smoothYaw += (viewYaw - smoothYaw) * damping;
     smoothPitch += (pitch - smoothPitch) * damping;
-    world.drive(-z, x, seconds);
+    const actions = queue.splice(0);
+    const immediate = applied.splice(0);
     if (projecting && photo.code) {
       const target = photoTarget();
-      if (target) world.readPhoto(target, photo.code);
+      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: photo.code });
     }
+    const drive = [-z, x] as const;
+    simulateTick(world, { drive, actions }, (action, result) => {
+      if (action.type === 'grip') {
+        gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
+          : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
+            : result === 'placed' ? ' · Objet posé' : '';
+      } else if (action.type === 'rotate-grip' && result) gripNotice = '';
+    });
+    // Actions already applied between ticks are logged first: replay applies them at tick start.
+    const logged = [...immediate, ...actions];
+    if (logged.length || drive[0] || drive[1]) {
+      if (log.length < LOG_LIMIT) log.push({ tick: tickIndex, ...(drive[0] || drive[1] ? { drive } : {}), ...(logged.length ? { actions: logged } : {}) });
+      else logTruncated = true;
+    }
+    tickIndex++;
   }
 
   function readyToSimulate() {
@@ -268,13 +296,8 @@ export function startSession(
     if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
     if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
-    if (key === 'g' && !event.repeat) {
-      const result = world.toggleGrip();
-      gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
-        : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
-          : result === 'placed' ? ' · Objet posé' : '';
-    }
-    if ((key === 'r' || key === 't') && !event.repeat && world.rotateGrip(key === 'r' ? -1 : 1)) gripNotice = '';
+    if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
+    if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
         capturePending = true;
@@ -286,8 +309,11 @@ export function startSession(
       } else if (entity?.mechanism?.type === 'terminal') {
         pressed.clear();
         world.stopDrive();
-        terminal = openTerminal(host, canvas, world, entity);
-      } else if (entity) world.interact(entity.id);
+        terminal = openTerminal(host, canvas, world, entity, action => {
+          applied.push(action);
+          return world.apply(action);
+        });
+      } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
     if (key === 'f' && !event.repeat) lamp = !lamp;
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
@@ -338,6 +364,13 @@ export function startSession(
 
   return {
     world, trace,
+    /** Versioned replay: initial state, sparse inputs per tick and final state (SB-08). */
+    recording() {
+      return {
+        version: 1 as const, room: world.room.id, fingerprint: roomFingerprint(world.room), tickSeconds: 1 / 30,
+        ticks: tickIndex, truncated: logTruncated, initial, entries: [...log], final: world.snapshot(),
+      };
+    },
     get diagnostics() { return latest; },
     setPaused(value: boolean) {
       if (paused === value) return;

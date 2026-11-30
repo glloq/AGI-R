@@ -2,7 +2,8 @@ import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { labScenes } from '../content/lab-scenes';
-import { fillSceneOptions, layout } from './layout';
+import { download, fillSceneOptions, layout } from './layout';
+import { replay } from '../runtime/replay';
 import { startSession } from './session';
 
 export function mount(host: HTMLElement) {
@@ -16,6 +17,9 @@ export function mount(host: HTMLElement) {
       <a data-scene-link> Lien direct vers la scène</a>
       <button type="button" data-pause aria-pressed="false">Pause simulation</button>
       <button type="button" data-step disabled>Avancer d’un tick</button>
+      <button type="button" data-replay-check>Vérifier le rejeu</button>
+      <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
+      <output data-replay-result></output>
       <button type="button" data-edit-scene>Ouvrir la scène dans Studio</button>
       <p data-edit-status role="status"></p>
       <p data-guide></p>
@@ -82,6 +86,29 @@ export function mount(host: HTMLElement) {
     step.disabled = !paused;
   };
   step.onclick = () => { if (active) session.step(); };
+  const replayResult = host.querySelector<HTMLOutputElement>('[data-replay-result]')!;
+  host.querySelector<HTMLButtonElement>('[data-replay-check]')!.onclick = () => {
+    if (!active) return;
+    const recording = session.recording();
+    if (recording.truncated) {
+      replayResult.textContent = 'Journal tronqué : rejeu non vérifiable.';
+      return;
+    }
+    try {
+      const replayed = replay(session.world.room, recording.entries, recording.ticks, recording.initial).snapshot();
+      const same = JSON.stringify(replayed) === JSON.stringify(recording.final);
+      replayResult.textContent = same
+        ? `Rejeu identique · ${recording.ticks} ticks · ${recording.entries.length} entrées`
+        : `Rejeu divergent après ${recording.ticks} ticks`;
+    } catch (error) {
+      replayResult.textContent = error instanceof Error ? error.message : String(error);
+    }
+  };
+  host.querySelector<HTMLButtonElement>('[data-replay-export]')!.onclick = () => {
+    if (!active) return;
+    const recording = session.recording();
+    download(`agi-r-replay-${scene.value}.json`, JSON.stringify({ ...recording, scene: scene.value, exportedAt: new Date().toISOString() }, null, 2), 'application/json');
+  };
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -139,6 +166,7 @@ export function mount(host: HTMLElement) {
       session.setProfile(profile.value);
       session.setPaused(paused);
       trace.textContent = '';
+      replayResult.textContent = '';
       describe(selected);
       return true;
     } catch (error) {
