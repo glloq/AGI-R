@@ -5,6 +5,7 @@ import { firstPhotoSurface, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
+import { controlKey } from './controls';
 import { World } from '../runtime/world';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
@@ -17,7 +18,7 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
-  options: { kit?: KitPack } = {},
+  options: { kit?: KitPack; continuous?: boolean } = {},
 ) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
@@ -69,6 +70,11 @@ export function startSession(
   const detailedRobot = robotDetail();
   let constrainedLoading = false;
   let previousRenderAt: number | undefined;
+  /** Continuous rendering for benchmarks; otherwise frames are submitted only when the image changes. */
+  const continuous = options.continuous ?? false;
+  let drawnSignature: string | undefined;
+  let idle = false;
+  let skippedFrames = 0;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
   /** Player actions wait here until the next fixed tick, so they are replayable and pause-safe. */
@@ -97,6 +103,8 @@ export function startSession(
       geometries: memory.geometries,
       textures: memory.textures,
       lostTicks: clock.lostTicks - baselineLost,
+      idleFramesSkipped: skippedFrames,
+      continuousRendering: continuous,
       software: view.software ?? null,
       maxTextureSize: view.textureLimit,
       room: world.room.id,
@@ -191,13 +199,28 @@ export function startSession(
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
-      try {
-        view.draw(world, yaw, firstPerson ? viewZoom : binoculars ? zoom : 52, scale, clock.ticks, lamp, look());
-      } catch (error) {
-        unavailable = true;
-        suspend();
-        reportBoot(host, { state: 'error', text: error instanceof Error ? error.message : String(error) });
-        return;
+      const fov = firstPerson ? viewZoom : binoculars ? zoom : 52;
+      // Same world, camera and view state as the last frame: the image would be identical.
+      const signature = continuous ? '' : [
+        world.revision, view.revision, yaw.toFixed(4), fov, scale, lamp, firstPerson, projecting, photo.revision,
+        headHeight.toFixed(3), headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3),
+      ].join('|');
+      const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
+      if (draw) {
+        try {
+          view.draw(world, yaw, fov, scale, clock.ticks, lamp, look());
+        } catch (error) {
+          unavailable = true;
+          suspend();
+          reportBoot(host, { state: 'error', text: error instanceof Error ? error.message : String(error) });
+          return;
+        }
+        drawnSignature = signature;
+        if (idle) metrics.interrupt();
+        idle = false;
+      } else {
+        idle = true;
+        skippedFrames++;
       }
       if (firstPlayableMs === undefined && !view.renderer.getContext().isContextLost()) {
         const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -239,8 +262,11 @@ export function startSession(
       expose('headYaw', headYaw.toFixed(2));
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
-      previousRenderAt = time;
-      metrics.record(time, renderMs);
+      if (draw) {
+        previousRenderAt = time;
+        metrics.record(time, renderMs);
+      } else previousRenderAt = undefined;
+      expose('renderState', idle ? 'idle' : 'active');
       const target = world.nearestInteractable();
       const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
         : world.carriedCount === 1 ? ' · Module transporté' : '';
@@ -255,11 +281,11 @@ export function startSession(
       const statusMessage = message + grip + gripNotice;
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
-        governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
+        if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
-        hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;
+        hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}${idle ? ' · au repos' : ''}`;
         expose('drawCalls', String(latest.calls));
         expose('triangles', String(latest.triangles));
         host.dispatchEvent(new CustomEvent('diagnostic'));
@@ -271,10 +297,10 @@ export function startSession(
 
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); }, { signal });
-  window.addEventListener('keyup', event => pressed.delete(event.key.toLowerCase()), { signal });
+  window.addEventListener('keyup', event => pressed.delete(controlKey(event)), { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
-    const key = event.key.toLowerCase();
+    const key = controlKey(event);
     if (movement.has(key)) {
       event.preventDefault();
       pressed.add(key);
@@ -385,6 +411,7 @@ export function startSession(
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;
       view.setShadowQuality(profile === 'eco' ? 512 : 1024);
+      drawnSignature = undefined;
       metrics.reset();
       started = performance.now();
       baselineLost = clock.lostTicks;

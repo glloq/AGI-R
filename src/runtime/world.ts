@@ -47,6 +47,12 @@ export class World {
   private readonly inventory = new Set<string>();
   heading = 0;
   moving = false;
+  private changes = 0;
+
+  /** Increments whenever something visible may have changed (renderer idles otherwise). */
+  get revision() {
+    return this.changes;
+  }
 
   constructor(input: unknown) {
     this.room = roomSchema.parse(input);
@@ -166,6 +172,7 @@ export class World {
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.refreshSignals();
+    this.changes++;
     return !this.collides(this.player[0], this.player[2]);
   }
 
@@ -282,9 +289,16 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    const heading = this.heading;
+    this.driveStep(throttle, steering, seconds);
+    if (this.moving || this.heading !== heading) this.changes++;
+  }
+
+  private driveStep(throttle: number, steering: number, seconds: number) {
     const { speed, turn } = this.traction.advance(throttle, steering, seconds);
     const middle = this.heading + turn / 2;
-    this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
+    // Normalising through atan2 is not idempotent to the last bit: only do it when turning.
+    if (turn !== 0) this.heading = Math.atan2(Math.sin(this.heading + turn), Math.cos(this.heading + turn));
     const sign = Math.sign(speed);
     this.step(-Math.sin(middle) * sign, -Math.cos(middle) * sign, seconds, false, Math.abs(speed));
   }
@@ -343,7 +357,9 @@ export class World {
   }
 
   rotateGrip(direction: -1 | 1) {
-    return this.gripper.rotate(direction);
+    const rotated = this.gripper.rotate(direction);
+    if (rotated) this.changes++;
+    return rotated;
   }
 
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
@@ -420,6 +436,7 @@ export class World {
         switches.some(id => !Object.hasOwn(values, id))) return false;
     for (const id of switches) this.outputs.set(id, values[id]!);
     this.refreshSignals();
+    this.changes++;
     return true;
   }
 
@@ -475,6 +492,7 @@ export class World {
     }
     if (mechanism.type === 'item') {
       this.inventory.add(id);
+      this.changes++;
       this.events.emit({ entity: id, value: true });
       return true;
     }
@@ -540,6 +558,7 @@ export class World {
     for (const [entity, value] of this.signals) {
       if (!Object.is(value, previousSignals.get(entity))) this.events.emit({ entity, value });
     }
+    this.changes++;
     return true;
   }
 }

@@ -39,6 +39,9 @@ export class View {
   private lastBeams: World['beams'] | undefined;
   private shadowsDirty = true;
   private disposed = false;
+  private changes = 0;
+  /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
+  get revision() { return this.changes; }
   private warmed = false;
   private width = 0;
   private height = 0;
@@ -129,6 +132,7 @@ export class View {
       // Cached here so draw() never forces a synchronous layout read.
       this.hostWidth = entry ? Math.round(entry.contentRect.width) : host.clientWidth;
       this.hostHeight = entry ? Math.round(entry.contentRect.height) : host.clientHeight;
+      this.changes++;
     });
     this.observer.observe(host);
     canvas.dataset.robotModel = 'loading';
@@ -145,6 +149,7 @@ export class View {
       this.visual = new RobotVisual(template);
       this.robot.add(this.visual.group);
       this.placeholder.visible = false;
+      this.changes++;
       this.warmed = false;
       this.warmShaders();
       canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
@@ -289,6 +294,7 @@ export class View {
     shadow.mapSize.set(size, size);
     shadow.map?.dispose();
     shadow.map = null;
+    this.changes++;
     this.shadowsDirty = true;
   }
 
@@ -309,6 +315,7 @@ export class View {
   }
 
   invalidateShadows() {
+    this.changes++;
     this.shadowsDirty = true;
   }
 

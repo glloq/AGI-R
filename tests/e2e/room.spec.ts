@@ -12,7 +12,8 @@ async function face(page: Page, heading: number, paused = false) {
   const initial = await error();
   if (Math.abs(initial) < 0.17) return;
   const direction = Math.sign(initial);
-  const key = direction > 0 ? 'd' : 'q';
+  // Physical AZERTY Q (rotate left) is KeyA on the US layout used by Playwright.
+  const key = direction > 0 ? 'd' : 'KeyA';
   await page.keyboard.down(key);
   try {
     // Allow for the chassis to keep turning briefly after key release.
@@ -208,6 +209,26 @@ test('rejoue à l’identique les actions du Sandbox et exporte l’état', asyn
   expect(data).toMatchObject({ version: 1, room: 'reference', scene: 'switch', truncated: false });
   expect(data.entries.some((entry: { actions?: { type: string }[] }) => entry.actions?.some(action => action.type === 'interact'))).toBe(true);
   expect(data.final.outputs.control).toBe(true);
+});
+
+test('affiche la progression de la campagne du Player', async ({ page }) => {
+  await page.goto('./#/play');
+  await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+  await expect(page.locator('[data-progress]')).toContainText('Salle 1/6');
+  await expect(page.locator('[data-completion]')).toBeHidden();
+});
+
+test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
+  await page.goto('./?page=sandbox&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
+  await expect(page.locator('[data-hud]')).toContainText('au repos');
+  await canvas.focus();
+  await page.keyboard.down('d');
+  await expect(canvas).toHaveAttribute('data-render-state', 'active');
+  await page.keyboard.up('d');
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle', { timeout: 10_000 });
 });
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
@@ -672,7 +693,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   await page.goto('./#/lab');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('+');
   await expect(canvas).toHaveAttribute('data-view-zoom', '49');
@@ -715,7 +736,7 @@ test('cadre depuis le R-01, prend une vraie photo et la projette sur une surface
   }, [baseline.toString('base64'), lit.toString('base64')]);
   expect(pixels.brighter).toBeGreaterThan(100);
   expect(pixels.darker).toBeLessThan(pixels.brighter / 10);
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
   await page.keyboard.press('p');
@@ -728,11 +749,11 @@ test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', asy
   await page.locator('[data-profile]').selectOption('eco');
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await face(page, east);
   await page.keyboard.press('p');
@@ -749,11 +770,11 @@ test('compose deux grilles sur la photo et conserve le cap en reculant', async (
   await canvas.focus();
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('moire-1-crank · 0.39 rad');
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await face(page, east);
   const headingBeforeReverse = await canvas.getAttribute('data-robot-heading');
@@ -772,11 +793,11 @@ test('superpose la photo et la trame du lecteur puis saisit le chiffre au termin
   await expect(page.locator('[data-status]')).toContainText('Molette des trames');
   await canvas.focus();
   await page.keyboard.press('e');
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   await page.keyboard.press('e');
   await expect(canvas).toHaveAttribute('data-photos', '1');
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await face(page, east);
   await page.keyboard.press('p');
@@ -836,7 +857,7 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(100);
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   await page.clock.runFor(100);
   await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
   const heading = async () => Number(await canvas.getAttribute('data-robot-heading'));
@@ -942,7 +963,7 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   await page.keyboard.up('ArrowRight');
   await page.clock.runFor(400);
 
-  await page.keyboard.press('a');
+  await page.keyboard.press('KeyQ');
   const beforeReverse = await position();
   const headingBeforeReverse = await heading();
   await page.keyboard.down('s');
