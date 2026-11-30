@@ -10,7 +10,7 @@ AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D
 - [Studio de création](https://glloq.github.io/AGI-R/?page=studio) — construire une salle, relier ses mécanismes et lancer un essai avec « Jouer ici ».
 - [Campagne « Complexe R-01 »](https://glloq.github.io/AGI-R/#/play) — six salles à traverser, de l’atelier au cœur du complexe, avec sauvegarde locale complète.
 
-[État du moteur](docs/STATUS.md) · [Suivi d’avancement et étapes suivantes](docs/17-suivi-avancement.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide des tests bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
+[État du moteur](docs/STATUS.md) · [Suivi d’avancement et étapes suivantes](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide des tests bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
 
 ## Priorité : le moteur avant le contenu
 

@@ -4,6 +4,9 @@ on:
     workflows: [CI]
     branches: [main]
     types: [completed]
+  # Manual deployment of the selected branch (« Run workflow »). The github-pages environment
+  # must allow that branch; the published site then replaces main's until the next deployment.
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,12 +14,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc

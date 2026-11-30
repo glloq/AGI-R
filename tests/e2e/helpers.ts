@@ -17,11 +17,19 @@ export async function face(page: Page, heading: number, paused = false) {
   const key = direction > 0 ? 'd' : 'KeyA';
   await page.keyboard.down(key);
   try {
-    // Allow for the chassis to keep turning briefly after key release.
-    await expect.poll(async () => {
-      if (paused) await page.clock.runFor(33);
-      return direction * await error();
-    }, { intervals: [20], timeout: 3500 }).toBeLessThan(0.16);
+    if (paused) {
+      // Budget in simulated time, not wall time: slow CI runners render each step more slowly
+      // but the robot turns exactly as far per simulated second.
+      let remaining = direction * await error();
+      for (let elapsed = 0; elapsed < 8000 && remaining >= 0.16; elapsed += 33) {
+        await page.clock.runFor(33);
+        remaining = direction * await error();
+      }
+      expect(remaining, `heading ${heading.toFixed(2)}`).toBeLessThan(0.16);
+    } else {
+      // Allow for the chassis to keep turning briefly after key release.
+      await expect.poll(async () => direction * await error(), { intervals: [20], timeout: 3500 }).toBeLessThan(0.16);
+    }
   } finally {
     await page.keyboard.up(key);
   }

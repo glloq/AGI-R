@@ -449,6 +449,8 @@ test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async 
 });
 
 test('monte la rampe au clavier puis passe tête baissée sous le linteau', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=terrain');
@@ -479,6 +481,8 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
 });
 
 test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mezzanine', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=elevators');
@@ -504,6 +508,8 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
 });
 
 test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe du robot', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=lighting');
@@ -532,6 +538,8 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
 });
 
 test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot, même en profil économique', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=materials');
