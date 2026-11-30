@@ -6,6 +6,7 @@ import { kitAssetFor } from '../../content/asset-kit';
 import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import { surfacePatches, type FacePatch } from '../surfaces/geometry';
 import { SurfaceLibrary } from '../surfaces/library';
+import { buildDecal } from '../surfaces/decal';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -185,6 +186,14 @@ export class KitLibrary {
 
   /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
   instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+    if (entity.mechanism?.type === 'decal') {
+      const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id));
+      for (const resource of resources) this.owned.add(resource);
+      const group = new Group();
+      group.name = entity.id;
+      group.add(mesh);
+      return { object: group };
+    }
     if (entity.surface) {
       const group = this.surfaced(entity);
       group.name = entity.id;

@@ -6,7 +6,8 @@ type Surface = NonNullable<Entity['surface']>;
 /**
  * Surface showcase: every wall, the floor and the ceiling carry a generated material at real scale,
  * with per-face overrides (the inner face of the north wall differs from its outer face) and
- * surfaced blocks, turned by a quarter, standing on the floor.
+ * surfaced blocks, turned by a quarter, standing on the floor. Painted markings show the three
+ * reveal modes: always, under the robot lamp, under a designated room light.
  */
 export function materialsRoom(): Room {
   const shell = createClosedRoom('materials-lab', 'Matériaux et marquages', { width: 5, depth: 5, height: 2.4 });
@@ -40,6 +41,13 @@ export function materialsRoom(): Room {
         surface: { material: 'grating', faces: { south: { material: 'hazard' }, north: { material: 'hazard' } } } },
       { id: 'pillar', label: 'Pilier', position: [1.6, 1.2, 0.9], size: [0.4, 2.4, 0.4], color: '#6a6f73', solid: true,
         surface: { material: 'brick', scale: 0.6 } },
+      // Markings (E5): a clue that is always painted, one revealed by the robot lamp only, one by the ceiling lamp.
+      { id: 'code-mark', label: 'Code peint', position: [-2.495, 1.3, -0.4], size: [0.01, 0.4, 0.7], color: '#f2c14e', solid: false,
+        mechanism: { type: 'decal', facing: '+x', content: 'text', text: 'CODE 42', clue: true } },
+      { id: 'uv-mark', label: 'Œil invisible', position: [0, 0.4, -2.495], size: [0.5, 0.5, 0.01], color: '#7ef0ff', solid: false,
+        mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'eye', clue: true, reveal: 'robot-lamp' } },
+      { id: 'lamp-mark', label: 'Flèche au sol', position: [0, 0.005, -0.6], size: [0.4, 0.01, 0.6], color: '#ff8c42', solid: false,
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow', reveal: 'light', light: 'ceiling-lamp' } },
     ],
     links: [{ from: 'lamp-switch', to: 'ceiling-lamp', input: 'in' }],
   });

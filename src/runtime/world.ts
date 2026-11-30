@@ -252,6 +252,8 @@ export class World {
   }
 
   visible(entity: Entity) {
+    // A hidden marking is only painted while revealed (robot lamp or its light).
+    if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (
       !this.inventory.has(entity.id) && !this.room.entities.some(
         socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),

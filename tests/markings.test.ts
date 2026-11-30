@@ -1,0 +1,95 @@
+import { expect, test } from 'vitest';
+import { Texture } from 'three';
+import { roomSchema } from '../src/content/room';
+import { createClosedRoom } from '../src/content/room-builder';
+import { materialsRoom } from '../src/content/materials-lab';
+import { rotateEntity } from '../src/content/room-edit';
+import { World } from '../src/runtime/world';
+import { buildDecal, decalExtent } from '../src/rendering/surfaces/decal';
+
+test('un marquage toujours visible l’est dès le départ, les marquages cachés attendent leur lumière', () => {
+  const world = new World(materialsRoom());
+  const byId = (id: string) => world.room.entities.find(entity => entity.id === id)!;
+  expect(world.active('code-mark')).toBe(true);
+  expect(world.visible(byId('code-mark'))).toBe(true);
+  expect(world.active('lamp-mark')).toBe(false);
+  expect(world.visible(byId('lamp-mark'))).toBe(false);
+  world.player.splice(0, 3, -1.9, 0, 1.75);
+  expect(world.apply({ type: 'interact', entity: 'lamp-switch' })).toBe(true);
+  world.drive(0, 0, 1 / 30);
+  expect(world.active('lamp-mark')).toBe(true);
+  expect(world.visible(byId('lamp-mark'))).toBe(true);
+});
+
+test('l’œil n’apparaît que sous la lampe du robot, à portée et dans le cône', () => {
+  const world = new World(materialsRoom());
+  world.player.splice(0, 3, 0, 0, -0.5);
+  world.heading = 0;
+  world.drive(0, 0, 1 / 30);
+  expect(world.active('uv-mark')).toBe(false);
+  expect(world.apply({ type: 'lamp' })).toBe(true);
+  world.drive(0, 0, 1 / 30);
+  expect(world.active('uv-mark')).toBe(true);
+  // Turned away: the cone no longer reaches the wall.
+  world.heading = Math.PI / 2;
+  world.drive(0, 0, 1 / 30);
+  expect(world.active('uv-mark')).toBe(false);
+  // Facing it again but too far (lamp range 4 m).
+  world.heading = 0;
+  world.player.splice(0, 3, 0, 0, 2.2);
+  world.drive(0, 0, 1 / 30);
+  expect(world.active('uv-mark')).toBe(false);
+});
+
+test('le marquage est un plan tourné vers sa face, posé devant sa boîte, sans ombre portée', () => {
+  const room = materialsRoom();
+  for (const id of ['code-mark', 'uv-mark', 'lamp-mark']) {
+    const entity = room.entities.find(item => item.id === id)!;
+    const marking = entity.mechanism!;
+    if (marking.type !== 'decal') throw new Error('decal attendu');
+    const { mesh } = buildDecal({ ...entity, mechanism: { ...marking, content: 'texture', texture: 'tex-0123456789abcdef' } }, () => new Texture());
+    const normal = mesh.geometry.getAttribute('normal');
+    const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
+    const sign = marking.facing[0] === '+' ? 1 : -1;
+    expect(normal.getComponent(0, axis)).toBeCloseTo(sign);
+    const position = mesh.geometry.getAttribute('position');
+    expect(position.getComponent(0, axis) * sign).toBeGreaterThan(entity.size[axis] / 2);
+    expect(mesh.castShadow).toBe(false);
+    const extent = decalExtent(entity, marking.facing);
+    mesh.geometry.computeBoundingBox();
+    const box = mesh.geometry.boundingBox!;
+    const spans = [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z].filter((_, i) => i !== axis).sort();
+    expect(spans).toEqual(expect.arrayContaining([expect.closeTo(extent[0]), expect.closeTo(extent[1])]));
+  }
+});
+
+test('le schéma exige le contenu choisi et une vraie lampe ; la rotation suit l’orientation', () => {
+  const shell = createClosedRoom('m', 'M', { width: 4, depth: 4, height: 2.4 });
+  const decal = { id: 'm1', label: 'M', position: [0, 1, -1.99], size: [0.4, 0.4, 0.01], color: '#ffffff', solid: false,
+    mechanism: { type: 'decal', facing: '+z', content: 'text' } };
+  expect(roomSchema.safeParse({ ...shell, entities: [...shell.entities, decal] }).success).toBe(false);
+  const text = { ...decal, mechanism: { ...decal.mechanism, text: 'A' } };
+  expect(roomSchema.safeParse({ ...shell, entities: [...shell.entities, text] }).success).toBe(true);
+  const byLight = { ...decal, mechanism: { ...text.mechanism, reveal: 'light', light: 'north' } };
+  expect(roomSchema.safeParse({ ...shell, entities: [...shell.entities, byLight] }).success).toBe(false);
+  const parsed = roomSchema.parse({ ...shell, entities: [...shell.entities, text] });
+  const turned = rotateEntity(parsed.entities.at(-1)!, 1);
+  expect(turned.mechanism?.type === 'decal' && turned.mechanism.facing).toBe('+x');
+  expect(turned.size).toEqual([0.01, 0.4, 0.4]);
+});
+
+test('un texte peint se lit de gauche à droite pour qui regarde la face', () => {
+  const base = { id: 'm', label: 'M', position: [0, 1, 0] as [number, number, number], size: [0.4, 0.4, 0.4] as [number, number, number], color: '#fff', solid: false };
+  for (const facing of ['+x', '-x', '+z', '-z'] as const) {
+    const { mesh } = buildDecal({ ...base, mechanism: { type: 'decal', facing, content: 'texture', texture: 'tex-0123456789abcdef', clue: true, reveal: 'always' } }, () => new Texture());
+    const position = mesh.geometry.getAttribute('position');
+    const uv = mesh.geometry.getAttribute('uv');
+    // Vertex 0 and 1 of a PlaneGeometry share v and differ in u (left → right of the picture).
+    expect(uv.getX(1)).toBeGreaterThan(uv.getX(0));
+    const right = [position.getX(1) - position.getX(0), position.getY(1) - position.getY(0), position.getZ(1) - position.getZ(0)];
+    const n = { '+x': [1, 0, 0], '-x': [-1, 0, 0], '+z': [0, 0, 1], '-z': [0, 0, -1] }[facing];
+    // Viewer looks along -n with +Y up: their right is (-n) × up = (n_z, 0, -n_x).
+    const expected = [n[2]!, 0, -n[0]!];
+    expect(right[0]! * expected[0]! + right[2]! * expected[2]!).toBeGreaterThan(0);
+  }
+});

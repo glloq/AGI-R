@@ -530,3 +530,28 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   await page.clock.runFor(600);
   await expect(trace).toContainText('dark-sensor · inactif');
 });
+
+test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot, même en profil économique', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await page.getByLabel('Profil').selectOption('eco');
+  await canvas.focus();
+  const trace = page.locator('[data-trace]');
+  await goTo(page, -1.9, 1.75);
+  await face(page, 0, true);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('lamp-mark · actif');
+  await goTo(page, 0, -0.5);
+  await face(page, 0, true);
+  await page.keyboard.press('f');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('uv-mark · actif');
+});

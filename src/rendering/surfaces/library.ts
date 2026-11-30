@@ -47,6 +47,11 @@ export class SurfaceLibrary {
     return material;
   }
 
+  /** The picture of a surface id (imported textures for markings share it with surfaces). */
+  texture(id: string): Texture {
+    return this.material(id).map!;
+  }
+
   get count() {
     return this.materials.size;
   }

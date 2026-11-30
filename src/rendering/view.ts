@@ -15,11 +15,15 @@ import { RoomLights } from './room-lights';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
+import type { Entity } from '../content/room';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
   projecting: boolean;
 }
+
+/** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
+const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
 
 export class View {
   readonly renderer: T.WebGLRenderer;
@@ -111,9 +115,11 @@ export class View {
 
     const statics = [];
     for (const entity of world.room.entities) {
-      const glb = model?.nodes.get(entity.id);
+      // Markings are always drawn by the runtime: an imported model can never hide a clue.
+      const marking = entity.mechanism?.type === 'decal';
+      const glb = marking ? undefined : model?.nodes.get(entity.id);
       // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
-      const instance = glb ? undefined : kitPack?.instantiate(entity);
+      const instance = glb || !packable(entity) ? undefined : kitPack?.instantiate(entity);
       const packed = instance && this.lease.adopt(instance);
       const source = glb ?? packed;
       if (!source && isStatic(entity)) {
@@ -327,7 +333,7 @@ export class View {
   applyKitPack(pack: KitPack) {
     let count = 0;
     for (const item of this.dynamic) {
-      if (item.imported) continue;
+      if (item.imported || !packable(item.entity)) continue;
       const instance = pack.instantiate(item.entity);
       if (!instance) continue;
       const replacement = this.lease.adopt(instance);
@@ -352,7 +358,7 @@ export class View {
     }
     const kept = [];
     for (const entity of this.statics) {
-      const instance = pack.instantiate(entity);
+      const instance = packable(entity) ? pack.instantiate(entity) : undefined;
       if (!instance) {
         kept.push(entity);
         continue;
