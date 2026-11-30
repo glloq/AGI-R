@@ -56,7 +56,8 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 | Hauteur | champ Y, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> d’un pas de grille ; la pose depuis le catalogue suit la surface |
 | Cible | « Viser une cible » : spot ou projecteur sélectionné, puis clic sur un point de la vue |
 | Départ du robot | « Placer le départ du robot », puis clic sur une surface horizontale |
-| Sélection | simple (clic, liste) ; multiple, groupes, masquer, isoler et verrouiller : phase S2 |
+| Sélection | simple (clic, liste), multiple (<kbd>Maj</kbd>+clic) : le groupe se déplace, tourne, se duplique et se supprime en une seule commande annulable |
+| Visibilité | Masquer (<kbd>H</kbd>), Verrouiller (<kbd>L</kbd>), Isoler (<kbd>I</kbd>), Tout afficher : états d’édition, jamais enregistrés dans la salle ; un objet masqué ou verrouillé ne se sélectionne plus dans la vue |
 | Référentiel, pivot | global, centre de la boîte de collision ; local et pivots d’ancrage : phase S2 |
 
 ## Composants proposés et contrats du moteur
@@ -87,7 +88,7 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 | Phase | Contenu | État |
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
-| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux ✅ ; sélection multiple et groupes, masquer, isoler, verrouiller, référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
+| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
 | S3 | Plan 2D, JSON, GLB, packs de kit et de textures dans des panneaux du Studio ; retrait de l’outil séparé | ⬜ |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux : rotation UV, rugosité, émission ⬜ | 🟡 |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |

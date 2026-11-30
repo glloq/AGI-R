@@ -73,6 +73,7 @@ export class View {
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
+  private hiddenIds: ReadonlySet<string> = new Set();
   private cameraReady = false;
   private lastCameraTime: number | undefined;
   /** True while the orbit camera is still easing towards its placement (frames continue). */
@@ -237,7 +238,7 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = this.editable || world.visible(entity);
+      object.visible = this.editable ? !this.hiddenIds.has(entity.id) : world.visible(entity);
       const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? entity.position : world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
@@ -538,6 +539,12 @@ export class View {
       this.selection.box.max.set(x + w / 2, y + h / 2, z + d / 2);
       this.selection.visible = true;
     }
+    this.changes++;
+  }
+
+  /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
+  setHidden(ids: ReadonlySet<string>) {
+    this.hiddenIds = new Set(ids);
     this.changes++;
   }
 

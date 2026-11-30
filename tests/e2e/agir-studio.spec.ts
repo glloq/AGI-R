@@ -113,3 +113,51 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   const east = room.entities.find((entity: { id: string }) => entity.id === 'east');
   expect(2 * east.position[0] - east.size[0]).toBeCloseTo(8, 3);
 });
+
+test('sélection multiple : Maj+clic, duplication et suppression du groupe ; verrouiller empêche la sélection dans la vue', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
+  const box = (await canvas.boundingBox())!;
+  await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
+  const crate = page.locator('[data-catalog-item="kit:cargo-crate"]');
+  await crate.dragTo(canvas, { targetPosition: { x: box.width * 0.3, y: box.height * 0.8 } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
+  await crate.dragTo(canvas, { targetPosition: { x: box.width * 0.7, y: box.height * 0.8 } });
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-2');
+  // Screen anchor of crate 2, then make crate 1 the main selection and Shift+click crate 2.
+  const anchor = async () => {
+    let previous = '';
+    await expect.poll(async () => {
+      const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+      const stable = now === previous && /^\d+,\d+$/.test(now);
+      previous = now;
+      return stable;
+    }, { intervals: [700], timeout: 15_000 }).toBe(true);
+    return previous.split(',').map(Number) as [number, number];
+  };
+  const [x2, y2] = await anchor();
+  const panel = page.locator('[data-sandbox-editor]');
+  await panel.getByLabel(/^Entité/).selectOption('cargo-crate-1');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(x2, y2);
+  await page.keyboard.up('Shift');
+  await expect(canvas).toHaveAttribute('data-edit-group', '2');
+  await page.getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  await expect(canvas).toHaveAttribute('data-edit-group', '2');
+  await expect(panel.getByLabel(/^Entité/).locator('option[value="cargo-crate-2-copy-1"]')).toHaveCount(1);
+  await canvas.focus();
+  await page.keyboard.press('Delete');
+  await expect(panel.getByLabel(/^Entité/).locator('option[value^="cargo-crate-1-copy"]')).toHaveCount(0);
+  await expect(panel.getByLabel(/^Entité/).locator('option[value="cargo-crate-2-copy-1"]')).toHaveCount(0);
+  // Lock crate 2: a click on it no longer selects it.
+  await panel.getByLabel(/^Entité/).selectOption('cargo-crate-2');
+  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await panel.getByLabel(/^Entité/).selectOption('');
+  await page.mouse.click(x2, y2);
+  await expect(canvas).not.toHaveAttribute('data-edit-selection', 'cargo-crate-2');
+});

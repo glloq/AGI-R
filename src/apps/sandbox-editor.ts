@@ -13,7 +13,7 @@ type Vec3 = [number, number, number];
 export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
       <h2>Édition dans la vue 3D</h2>
-      <p class="hint">Cliquez un objet pour le choisir, puis glissez-le pour le déplacer sur la grille. Glisser ailleurs tourne la vue.
+      <p class="hint">Cliquez un objet pour le choisir (<kbd>Maj</kbd>+clic : plusieurs), puis glissez-le pour le déplacer sur la grille. Glisser ailleurs tourne la vue.
         <kbd>R</kbd> quart de tour · <kbd>Suppr</kbd> supprimer · <kbd>Échap</kbd> désélectionner · flèches : déplacer d’un pas · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>.</p>
       <div class="actions">
         <label>Élément <select data-edit-piece></select></label>
@@ -48,6 +48,10 @@ export const sandboxEditorMarkup = `
           <button type="button" data-edit-duplicate>Dupliquer</button>
           <button type="button" data-edit-delete>Supprimer</button>
           <button type="button" data-edit-center>Centrer la vue</button>
+          <button type="button" data-edit-hide title="Masquer dans l’éditeur (H)">Masquer</button>
+          <button type="button" data-edit-lock title="Verrouiller : ne se sélectionne plus dans la vue (L)">Verrouiller</button>
+          <button type="button" data-edit-isolate title="N’afficher que la sélection (I)">Isoler</button>
+          <button type="button" data-edit-show-all>Tout afficher</button>
         </div>
       </form>
       <fieldset class="sandbox-links">
@@ -101,11 +105,30 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let selected: string | undefined;
   const past: Room[] = [];
   const future: Room[] = [];
-  let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3 } | undefined;
+  let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3> } | undefined;
+  /** Other selected entities (Shift+click): moved, turned, duplicated and deleted with the main one. */
+  const extra = new Set<string>();
+  /** Editor-only visibility and locking (never saved in the room, as in classic level editors). */
+  const hidden = new Set<string>();
+  const locked = new Set<string>();
   const controller = new AbortController();
   const { signal } = controller;
 
   const entity = (id = selected) => draft?.entities.find(item => item.id === id);
+  /** The whole selection: the main entity first, then the others that still exist. */
+  const group = () => [selected, ...extra].flatMap(id => {
+    const item = id ? entity(id) : undefined;
+    return item ? [item] : [];
+  });
+  function groupBox(items: readonly Entity[]) {
+    if (!items.length) return undefined;
+    const min = [0, 1, 2].map(axis => Math.min(...items.map(item => item.position[axis]! - item.size[axis]! / 2)));
+    const max = [0, 1, 2].map(axis => Math.max(...items.map(item => item.position[axis]! + item.size[axis]! / 2)));
+    return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
+  }
+  function applyVisibility() {
+    host.session().edit.hide(hidden);
+  }
   const editing = () => draft !== undefined;
 
   function roomCentre(room: Room): Vec3 {
@@ -116,8 +139,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   function showSelection() {
     const current = entity();
-    host.session().edit.select(current ? { position: current.position, size: current.size } : undefined);
-    selection.replaceChildren(new Option('— Aucune —', ''), ...(draft?.entities ?? []).map(item => new Option(item.label, item.id)));
+    for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
+    host.session().edit.select(groupBox(group()));
+    selection.replaceChildren(new Option('— Aucune —', ''), ...(draft?.entities ?? []).map(item =>
+      new Option(`${item.label}${locked.has(item.id) ? ' · verrouillé' : ''}${hidden.has(item.id) ? ' · masqué' : ''}`, item.id)));
     selection.value = current?.id ?? '';
     label.value = current?.label ?? '';
     positions.forEach((field, i) => { field.value = current ? String(current.position[i]) : ''; });
@@ -129,6 +154,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     redoButton.disabled = !future.length;
     showLinks();
     stage.querySelector('canvas')?.setAttribute('data-edit-selection', current?.id ?? '');
+    stage.querySelector('canvas')?.setAttribute('data-edit-group', String(group().length));
   }
 
   /** Same wiring rules as the Studio: typed ports, one link per input. */
@@ -149,7 +175,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     unlink.disabled = !existing.options.length;
   }
 
-  function select(id: string | undefined) {
+  function select(id: string | undefined, keepGroup = false) {
+    if (!keepGroup) extra.clear();
     selected = id;
     showSelection();
   }
@@ -166,6 +193,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (needsRebuild(previous, next)) {
       host.rebuild(next, true);
       host.session().edit.focus(roomCentre(next));
+      applyVisibility();
       return;
     }
     const edit = host.session().edit;
@@ -214,6 +242,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     host.rebuild(room, true);
     draft = room;
     past.length = future.length = 0;
+    hidden.clear();
+    locked.clear();
+    extra.clear();
     panel.hidden = false;
     toggle.textContent = 'Jouer';
     toggle.setAttribute('aria-pressed', 'true');
@@ -243,18 +274,41 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
     const session = host.session();
     const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
-    const hit = pickEntity(draft!, origin as Vec3, direction as Vec3);
+    // Hidden and locked entities are not pickable: what is behind them can be reached.
+    const hit = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id)) }, origin as Vec3, direction as Vec3);
     if (!hit) return;
     event.stopPropagation();
     event.preventDefault();
     event.target.focus();
-    if (hit.id !== selected) {
+    if (event.shiftKey) {
+      // Shift+click adds to or removes from the selection.
+      if (!selected) select(hit.id);
+      else if (hit.id === selected) select([...extra][0], true);
+      else if (extra.has(hit.id)) {
+        extra.delete(hit.id);
+        showSelection();
+      } else {
+        extra.add(hit.id);
+        showSelection();
+      }
+      return;
+    }
+    if (hit.id !== selected && !extra.has(hit.id)) {
       select(hit.id);
       return;
     }
+    if (hit.id !== selected) {
+      // Pressing another member of the group makes it the main one and drags the whole group.
+      extra.delete(hit.id);
+      if (selected) extra.add(selected);
+      selected = hit.id;
+    }
     const point = hitHorizontal(origin as Vec3, direction as Vec3, hit.position[1]);
     if (!point) return;
-    drag = { pointer: event.pointerId, id: hit.id, offset: [hit.position[0] - point[0], hit.position[2] - point[2]], height: hit.position[1] };
+    drag = {
+      pointer: event.pointerId, id: hit.id, offset: [hit.position[0] - point[0], hit.position[2] - point[2]], height: hit.position[1],
+      members: new Map(group().map(item => [item.id, [...item.position] as Vec3])),
+    };
     event.target.setPointerCapture(event.pointerId);
   }, { capture: true, signal });
 
@@ -267,8 +321,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (!point || !current) return;
     const step = Number(gridStep.value);
     drag.preview = [snap(point[0] + drag.offset[0], step), drag.height, snap(point[2] + drag.offset[1], step)];
-    host.session().edit.preview(drag.id, drag.preview);
-    host.session().edit.select({ position: drag.preview, size: current.size });
+    // The main entity snaps to the grid; the others keep their offsets to it.
+    const origin0 = drag.members.get(drag.id)!;
+    const dx = drag.preview[0] - origin0[0];
+    const dz = drag.preview[2] - origin0[2];
+    const moved: Entity[] = [];
+    for (const [id, start] of drag.members) {
+      const position: Vec3 = [Number((start[0] + dx).toFixed(3)), start[1], Number((start[2] + dz).toFixed(3))];
+      host.session().edit.preview(id, position);
+      const item = entity(id);
+      if (item) moved.push({ ...item, position });
+    }
+    host.session().edit.select(groupBox(moved));
     positions[0]!.value = String(drag.preview[0]);
     positions[2]!.value = String(drag.preview[2]);
   }, { capture: true, signal });
@@ -276,12 +340,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const endDrag = (event: PointerEvent, keep: boolean) => {
     if (!drag || event.pointerId !== drag.pointer) return;
     event.stopPropagation();
-    const { id, preview } = drag;
+    const { id, preview, members } = drag;
     drag = undefined;
-    host.session().edit.preview(id);
+    for (const member of members.keys()) host.session().edit.preview(member);
     const current = entity(id);
-    if (keep && preview && current && preview.some((value, i) => value !== current.position[i])) {
-      replaceEntity(id, item => ({ ...item, position: preview }));
+    if (keep && preview && current && draft && preview.some((value, i) => value !== current.position[i])) {
+      const start = members.get(id)!;
+      const dx = preview[0] - start[0];
+      const dz = preview[2] - start[2];
+      commit({ ...draft, entities: draft.entities.map(item => {
+        const from = members.get(item.id);
+        return from ? { ...item, position: [Number((from[0] + dx).toFixed(3)), from[1], Number((from[2] + dz).toFixed(3))] } : item;
+      }) }, id);
     } else showSelection();
   };
   stage.addEventListener('pointerup', event => endDrag(event, true), { capture: true, signal });
@@ -306,34 +376,64 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     else if ((event.ctrlKey || event.metaKey) && key === 'y') travel(future, past);
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
-    else if (current && key === 'r' && !event.repeat) replaceEntity(current.id, item => rotateEntity(item, 1));
+    else if (current && key === 'r' && !event.repeat) changeGroup(item => rotateEntity(item, 1));
     else if (current && key.startsWith('arrow')) {
       const step = Number(gridStep.value) || 0.01;
       const dx = Number(key === 'arrowright') - Number(key === 'arrowleft');
       const dz = Number(key === 'arrowdown') - Number(key === 'arrowup');
-      const [x, y, z] = current.position;
-      replaceEntity(current.id, item => ({ ...item, position: [snap(x + dx * step, 0.001), y, snap(z + dz * step, 0.001)] }));
+      changeGroup(item => ({ ...item, position: [snap(item.position[0] + dx * step, 0.001), item.position[1], snap(item.position[2] + dz * step, 0.001)] }));
     } else if (current && (key === 'pageup' || key === 'pagedown')) {
       const step = Number(gridStep.value) || 0.01;
-      const [x, y, z] = current.position;
-      replaceEntity(current.id, item => ({ ...item, position: [x, snap(y + (key === 'pageup' ? step : -step), 0.001), z] }));
-    } else handled = false;
+      changeGroup(item => ({ ...item, position: [item.position[0], snap(item.position[1] + (key === 'pageup' ? step : -step), 0.001), item.position[2]] }));
+    } else if (current && key === 'h' && !event.ctrlKey) hideGroup();
+    else if (current && key === 'l' && !event.ctrlKey) lockGroup();
+    else if (current && key === 'i' && !event.ctrlKey) isolateGroup();
+    else handled = false;
     if (handled) {
       event.preventDefault();
       event.stopPropagation();
     }
   }, { capture: true, signal });
 
+  /** Applies a change to every selected entity in one undo step. */
+  function changeGroup(change: (item: Entity) => Entity) {
+    if (!draft) return;
+    const ids = new Set(group().map(item => item.id));
+    commit({ ...draft, entities: draft.entities.map(item => ids.has(item.id) ? change(item) : item) });
+  }
+
   function removeSelected() {
-    const current = entity();
-    if (!draft || !current) return;
-    if (draft.links.some(link => link.from === current.id || link.to === current.id) ||
-        draft.entities.some(item => item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
-        draft.entities.some(item => item.mechanism?.type === 'decal' && item.mechanism.light === current.id)) {
-      message.textContent = 'Cet élément est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.';
+    const members = group();
+    if (!draft || !members.length) return;
+    const ids = new Set(members.map(item => item.id));
+    const referenced = members.find(current => draft!.links.some(link => (link.from === current.id && !ids.has(link.to)) || (link.to === current.id && !ids.has(link.from))) ||
+        draft!.entities.some(item => !ids.has(item.id) && ((item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
+          (item.mechanism?.type === 'decal' && item.mechanism.light === current.id))));
+    if (referenced) {
+      message.textContent = `« ${referenced.label} » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.`;
       return;
     }
-    commit({ ...draft, entities: draft.entities.filter(item => item.id !== current.id) }, undefined);
+    commit({ ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)) }, undefined);
+  }
+
+  function hideGroup() {
+    for (const item of group()) hidden.add(item.id);
+    message.textContent = `${hidden.size} élément(s) masqué(s) dans l’éditeur. « Tout afficher » les rend visibles.`;
+    select(undefined);
+    applyVisibility();
+  }
+  function lockGroup() {
+    const members = group();
+    const lock = members.some(item => !locked.has(item.id));
+    for (const item of members) if (lock) locked.add(item.id); else locked.delete(item.id);
+    message.textContent = lock ? 'Verrouillé : ne se sélectionne plus dans la vue (liste « Entité » pour le déverrouiller).' : 'Déverrouillé.';
+    showSelection();
+  }
+  function isolateGroup() {
+    const keep = new Set(group().map(item => item.id));
+    for (const item of draft?.entities ?? []) if (!keep.has(item.id)) hidden.add(item.id);
+    message.textContent = 'Seule la sélection est affichée. « Tout afficher » rétablit la salle.';
+    applyVisibility();
   }
 
   selection.onchange = () => select(selection.value || undefined);
@@ -349,16 +449,33 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
-  q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) replaceEntity(selected, item => rotateEntity(item, 1)); };
+  q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) changeGroup(item => rotateEntity(item, 1)); };
   q<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
   q<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
-    const current = entity();
-    if (!draft || !current || current.mechanism?.type === 'socket') return;
-    let serial = 1;
-    while (draft.entities.some(item => item.id === `${current.id.slice(0, 50)}-copy-${serial}`)) serial++;
-    const id = `${current.id.slice(0, 50)}-copy-${serial}`;
-    const [x, y, z] = current.position;
-    commit({ ...draft, entities: [...draft.entities, { ...structuredClone(current), id, position: [x + 0.25, y, z + 0.25] }] }, id);
+    const members = group().filter(item => item.mechanism?.type !== 'socket');
+    if (!draft || !members.length) return;
+    const taken = new Set(draft.entities.map(item => item.id));
+    const copies = members.map(source => {
+      let serial = 1;
+      while (taken.has(`${source.id.slice(0, 50)}-copy-${serial}`)) serial++;
+      const id = `${source.id.slice(0, 50)}-copy-${serial}`;
+      taken.add(id);
+      const [x, y, z] = source.position;
+      return { ...structuredClone(source), id, position: [x + 0.25, y, z + 0.25] as Vec3 };
+    });
+    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, copies[0]!.id)) {
+      for (const copy of copies.slice(1)) extra.add(copy.id);
+      showSelection();
+    }
+  };
+  q<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
+  q<HTMLButtonElement>('[data-edit-lock]').onclick = lockGroup;
+  q<HTMLButtonElement>('[data-edit-isolate]').onclick = isolateGroup;
+  q<HTMLButtonElement>('[data-edit-show-all]').onclick = () => {
+    hidden.clear();
+    applyVisibility();
+    message.textContent = 'Tout est affiché.';
+    showSelection();
   };
   q<HTMLButtonElement>('[data-edit-center]').onclick = () => {
     const current = entity();

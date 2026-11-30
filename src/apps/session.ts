@@ -434,6 +434,7 @@ export function startSession(
       preview: (id: string, position?: readonly [number, number, number]) => view.setPreview(id, position),
       select: (box?: Parameters<View['setSelection']>[0]) => view.setSelection(box),
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
+      hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);
