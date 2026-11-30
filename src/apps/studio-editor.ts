@@ -1,6 +1,7 @@
 import { insertPrefab, prefabLibrary } from '../content/prefabs';
 import { createClosedRoom } from '../content/room-builder';
 import { ports, roomSchema, type Room } from '../content/room';
+import { kitAssets, type KitAssetId } from '../content/asset-kit';
 import { mountPlan } from './studio-plan';
 
 export const editorMarkup = `
@@ -21,6 +22,7 @@ export const editorMarkup = `
           <option value="door">Porte verticale</option>
           <option value="portable">Objet à saisir</option>
           <option value="portable-mirror">Miroir à saisir</option>
+          <optgroup label="Décor low poly" data-kit-pieces></optgroup>
         </select>
         <button type="button" data-add>Ajouter un élément</button>
         <button type="button" data-undo>Annuler</button>
@@ -64,6 +66,7 @@ export const editorMarkup = `
           <label>Profondeur de l’objet <input data-size type="number" min="0.001" max="100" step="any" required></label>
         </div>
         <label>Finition <select data-finish><option value="">Unie</option><option value="industrial-wall">Panneaux industriels</option></select></label>
+        <label>Modèle low poly <select data-kit-model></select></label>
         <label>Couleur <input data-color type="color"></label>
         <button type="submit">Appliquer les paramètres</button>
         <div class="actions"><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
@@ -192,9 +195,26 @@ export function mountEditor(host: HTMLElement, input: HTMLTextAreaElement) {
     door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
   } as const;
   const piece = host.querySelector<HTMLSelectElement>('[data-piece]')!;
+  const kitPieces = host.querySelector<HTMLOptGroupElement>('[data-kit-pieces]')!;
+  for (const [asset, info] of Object.entries(kitAssets)) {
+    if ('decor' in info && info.decor && asset !== 'block') kitPieces.append(new Option(info.label, `kit:${asset}`));
+  }
+  const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1 };
   host.querySelector<HTMLButtonElement>('[data-add]')!.onclick = () => {
     const next = read();
     if (!next) return;
+    if (piece.value.startsWith('kit:')) {
+      const asset = piece.value.slice(4) as KitAssetId;
+      const info = kitAssets[asset];
+      let serial = 1;
+      while (next.entities.some(entity => entity.id === `${asset}-${serial}`)) serial++;
+      const y = raised[asset] ?? info.size[1] / 2;
+      update({ ...next, entities: [...next.entities, {
+        id: `${asset}-${serial}`, label: info.label, position: [0.6, y, -0.6], size: [...info.size],
+        color: '#7d8f99', solid: raised[asset] === undefined, model: asset,
+      }] });
+      return;
+    }
     const kind = piece.value as keyof typeof pieces;
     let index = 1;
     while (next.entities.some(entity => entity.id === `${kind}-${index}`)) index++;

@@ -8,11 +8,15 @@ import { EngineClock, type RenderRate } from '../core/clock';
 import { World } from '../runtime/world';
 import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
+import type { KitPack } from '../rendering/kit/pack';
 import { View } from '../rendering/view';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
-export function startSession(host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto()) {
+export function startSession(
+  host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
+  options: { kit?: KitPack } = {},
+) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
@@ -20,7 +24,7 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
   const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
-  const view = new View(host, world, photo, model);
+  const view = new View(host, world, photo, model, options.kit);
   const metrics = new Metrics();
   const pressed = new Set<string>();
   let frame = 0;
@@ -228,6 +232,8 @@ export function startSession(host: HTMLElement, input: unknown, model?: RoomMode
         latest = readMetrics();
         const count = latest.fps?.toFixed(1) ?? '…';
         hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}`;
+        expose('drawCalls', String(latest.calls));
+        expose('triangles', String(latest.triangles));
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }

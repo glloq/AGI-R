@@ -1,0 +1,94 @@
+import type { Mechanism } from './room';
+
+type MechanismType = Mechanism['type'];
+
+/**
+ * Stable identifiers of the low-poly asset kit. The catalogue is pure data: geometry builders
+ * live in src/rendering/kit and must cover every identifier listed here.
+ *
+ * - `mechanisms`: mechanism types the visual may represent. `decor` assets also fit entities
+ *   without mechanism and the listed movable props.
+ * - Every visual stays inside the entity box: collisions and interaction never depend on it.
+ */
+export interface KitAssetInfo {
+  readonly label: string;
+  /** Reference size in metres (pack export, Studio defaults); visuals adapt to the entity box. */
+  readonly size: readonly [number, number, number];
+  readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor';
+  readonly mechanisms: readonly MechanismType[];
+  readonly decor?: true;
+}
+
+const logic: MechanismType[] = [
+  'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'angle-sum',
+  'angle-select', 'boolean-select', 'angle-window', 'threshold',
+];
+
+export const kitAssets = {
+  block: { label: 'Bloc brut', size: [0.4, 0.4, 0.4], category: 'structure', mechanisms: ['photo-clue', 'photo-reader', 'door', 'slider', 'push-block'], decor: true },
+  'switch-panel': { label: 'Boîtier interrupteur', size: [0.22, 0.12, 0.22], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button'] },
+  'push-button': { label: 'Bouton champignon', size: [0.18, 0.14, 0.18], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button'] },
+  'logic-unit': { label: 'Module logique', size: [0.15, 0.13, 0.15], category: 'mécanisme', mechanisms: logic },
+  'signal-lamp': { label: 'Voyant à dôme', size: [0.2, 0.16, 0.2], category: 'mécanisme', mechanisms: ['lamp'] },
+  'blast-door': { label: 'Porte industrielle', size: [1.4, 1, 0.15], category: 'structure', mechanisms: ['door', 'slider'] },
+  shutter: { label: 'Obturateur à lames', size: [0.3, 0.34, 0.12], category: 'optique', mechanisms: ['slider', 'door'] },
+  crank: { label: 'Manivelle', size: [0.3, 0.1, 0.1], category: 'mécanisme', mechanisms: ['crank'] },
+  lever: { label: 'Levier', size: [0.1, 0.4, 0.1], category: 'mécanisme', mechanisms: ['lever'] },
+  gear: { label: 'Engrenage', size: [0.4, 0.4, 0.08], category: 'mécanisme', mechanisms: ['gear'] },
+  mirror: { label: 'Miroir cerclé', size: [0.5, 0.5, 0.05], category: 'optique', mechanisms: ['mirror'] },
+  projector: { label: 'Projecteur à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
+  receiver: { label: 'Détecteur optique', size: [0.17, 0.21, 0.18], category: 'optique', mechanisms: ['receiver'] },
+  'filter-frame': { label: 'Cadre de filtre', size: [0.22, 0.22, 0.04], category: 'optique', mechanisms: ['optical-filter'] },
+  module: { label: 'Module transportable', size: [0.22, 0.16, 0.18], category: 'mécanisme', mechanisms: ['item'] },
+  socket: { label: 'Socle de module', size: [0.33, 0.17, 0.33], category: 'mécanisme', mechanisms: ['socket'] },
+  'floor-plate': { label: 'Plaque au sol', size: [0.6, 0.03, 0.6], category: 'mécanisme', mechanisms: ['plate', 'weight-plate'] },
+  'cargo-crate': { label: 'Caisse renforcée', size: [0.5, 0.5, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
+  terminal: { label: 'Console terminal', size: [0.4, 0.38, 0.22], category: 'mécanisme', mechanisms: ['terminal'] },
+  'exit-hatch': { label: 'Trappe de sortie', size: [0.65, 0.08, 0.3], category: 'structure', mechanisms: ['exit'] },
+  beacon: { label: 'Balise de visée', size: [0.25, 0.2, 0.12], category: 'optique', mechanisms: ['facing-sensor'] },
+  barrel: { label: 'Fût', size: [0.5, 0.8, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
+  pillar: { label: 'Pilier', size: [0.5, 2.4, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'pipe-vertical': { label: 'Conduite verticale', size: [0.3, 2.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'pipe-horizontal': { label: 'Conduite horizontale', size: [1.8, 0.3, 0.3], category: 'décor', mechanisms: [], decor: true },
+  shelf: { label: 'Étagère', size: [1, 1.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  workbench: { label: 'Établi', size: [1.2, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
+  locker: { label: 'Casier', size: [0.6, 1.8, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'server-rack': { label: 'Baie serveur', size: [0.6, 2, 0.7], category: 'décor', mechanisms: [], decor: true },
+  vent: { label: 'Grille de ventilation', size: [0.8, 0.5, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'cable-reel': { label: 'Touret de câble', size: [0.36, 0.6, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'traffic-cone': { label: 'Cône de balisage', size: [0.3, 0.5, 0.3], category: 'décor', mechanisms: [], decor: true },
+  toolbox: { label: 'Caisse à outils', size: [0.4, 0.25, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  girder: { label: 'Poutrelle', size: [3, 0.25, 0.2], category: 'décor', mechanisms: [], decor: true },
+} as const satisfies Record<string, KitAssetInfo>;
+
+export type KitAssetId = keyof typeof kitAssets;
+export const kitAssetIds = Object.keys(kitAssets) as [KitAssetId, ...KitAssetId[]];
+
+const defaults: Partial<Record<MechanismType, KitAssetId>> = {
+  switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button',
+  lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
+  mirror: 'mirror', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
+  item: 'module', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
+  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon',
+};
+for (const type of logic) defaults[type] = 'logic-unit';
+
+interface VisualEntity {
+  readonly size: readonly [number, number, number];
+  readonly model?: KitAssetId;
+  readonly mechanism?: Mechanism;
+}
+
+/** The visual used by an entity: explicit model, mechanism default, or a plain block. */
+export function kitAssetFor(entity: VisualEntity): KitAssetId {
+  if (entity.model) return entity.model;
+  const type = entity.mechanism?.type;
+  if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
+  return (type && defaults[type]) ?? 'block';
+}
+
+/** Whether `asset` may represent an entity with this mechanism (undefined = static prop). */
+export function kitAssetFits(asset: KitAssetId, mechanism?: MechanismType) {
+  const info: KitAssetInfo = kitAssets[asset];
+  return mechanism === undefined ? info.decor === true : info.mechanisms.includes(mechanism);
+}

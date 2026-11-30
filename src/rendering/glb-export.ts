@@ -1,30 +1,63 @@
 import { makeWallFinish } from './wall-finish';
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Texture } from 'three';
+import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, type Texture } from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { disposeModel } from './glb-core';
 import type { RoomModel } from './glb';
+import { kitAssetFor } from '../content/asset-kit';
 import type { Room } from '../content/room';
+import { KitLibrary } from './kit/scene';
+import { buildKitPackScene, type KitPack } from './kit/pack';
 
-export async function exportRoomModel(room: Room, model?: RoomModel) {
-  const source = model?.scene ?? new Group();
-  if (!model) {
-    let wallFinish: Texture | undefined;
+async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] = []) {
+  const result = await new GLTFExporter().parseAsync(nodes, { binary: true, onlyVisible: false, animations });
+  if (!(result instanceof ArrayBuffer)) throw new Error('Échec de l’export binaire GLB.');
+  return result;
+}
+
+/**
+ * Room GLB for Blender: one root per entity (agirId) holding its low-poly visual, never the
+ * merged runtime batches. Indicator meshes keep `agirIndicator` so clues survive a round trip.
+ */
+export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack) {
+  if (model) return writeGlb(model.scene.children, model.animations);
+  const source = new Group();
+  const kit = new KitLibrary();
+  let wallFinish: Texture | undefined;
+  // Kit geometry belongs to `kit`, pack geometry to the pack: only wall boxes are created here.
+  const created: { dispose(): void }[] = [];
+  try {
     for (const entity of room.entities) {
-      const node = new Group();
+      let node: Object3D;
+      if (entity.finish && !entity.model) {
+        node = new Group();
+        const geometry = new BoxGeometry(...entity.size);
+        const material = new MeshStandardMaterial({ color: entity.color, map: wallFinish ??= makeWallFinish() });
+        created.push(geometry, material);
+        node.add(new Mesh(geometry, material));
+      } else {
+        node = pack?.instantiate(entity) ?? kit.instantiate(entity).object;
+      }
       node.name = entity.id;
-      node.userData = { agirId: entity.id, agirRole: entity.solid ? 'solid' : 'mesh', agirVersion: 1 };
+      node.userData = {
+        agirId: entity.id, agirRole: entity.solid ? 'solid' : 'mesh', agirVersion: 2, agirAsset: kitAssetFor(entity),
+      };
       node.position.set(...entity.position);
-      node.add(new Mesh(new BoxGeometry(...entity.size), new MeshStandardMaterial({ color: entity.color, map: entity.finish ? (wallFinish ??= makeWallFinish()) : null })));
       source.add(node);
     }
-  }
-  try {
-    const result = await new GLTFExporter().parseAsync(source.children, {
-      binary: true, onlyVisible: false, animations: model?.animations ?? [],
-    });
-    if (!(result instanceof ArrayBuffer)) throw new Error('Échec de l’export binaire GLB.');
-    return result;
+    return await writeGlb(source.children);
   } finally {
-    if (!model) disposeModel(source);
+    for (const resource of created) resource.dispose();
+    wallFinish?.dispose();
+    kit.dispose();
   }
 }
+
+/** Every kit asset at its reference size, ready to be remodelled in Blender. */
+export async function exportKitPack() {
+  const { scene, dispose } = buildKitPackScene();
+  try {
+    return await writeGlb(scene.children);
+  } finally {
+    dispose();
+  }
+}
+

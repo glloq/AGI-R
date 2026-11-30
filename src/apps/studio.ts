@@ -3,7 +3,7 @@ import { z } from 'zod';
 import room from '../content/reference.json';
 import { labScenes } from '../content/lab-scenes';
 import { editorMarkup, mountEditor } from './studio-editor';
-import { ports, roomSchema } from '../content/room';
+import { ports, roomDocumentSchema, roomSchema } from '../content/room';
 import { download, fillSceneOptions } from './layout';
 import { readStudioDraft, writeStudioDraft } from './studio-draft';
 
@@ -27,7 +27,7 @@ export function mount(host: HTMLElement) {
         <button type="button" data-example>Remplacer le JSON par l’exemple</button>
       </div>
       <details><summary>Catalogue des mécanismes et ports</summary><ul data-catalog></ul></details>
-      <label for="room-data">Salle JSON v1</label>
+      <label for="room-data">Salle JSON v2</label>
       <textarea id="room-data" rows="11" spellcheck="false"></textarea>
       <button type="button" data-schema>Exporter le schéma JSON</button>
       <label for="room-file">Importer une salle JSON</label>
@@ -37,6 +37,10 @@ export function mount(host: HTMLElement) {
       <input id="model-file" type="file" accept=".glb">
       <button type="button" data-glb>Exporter GLB</button>
       <p data-model role="status"></p>
+      <label for="kit-file">Importer un pack de kit GLB</label>
+      <input id="kit-file" type="file" accept=".glb">
+      <button type="button" data-kit-export>Exporter le pack de kit GLB</button>
+      <p data-kit role="status"></p>
     </details>
     </section>`;
   const result = host.querySelector<HTMLElement>('[data-result]')!;
@@ -65,6 +69,45 @@ export function mount(host: HTMLElement) {
     catalog.append(row);
   }
   let model: Blob | undefined;
+  let kit: Blob | undefined;
+  const kitStatus = host.querySelector('[data-kit]')!;
+  const kitFile = host.querySelector<HTMLInputElement>('#kit-file')!;
+  const kitExport = host.querySelector<HTMLButtonElement>('[data-kit-export]')!;
+  async function loadPack(blob: Blob) {
+    const { parseKitPack } = await import('../rendering/kit/pack');
+    return parseKitPack(await blob.arrayBuffer());
+  }
+  kitFile.onchange = async () => {
+    const selected = kitFile.files?.[0];
+    if (!selected) return;
+    kitFile.disabled = kitExport.disabled = true;
+    try {
+      if (selected.size > 25 * 1024 * 1024) throw new Error('Le pack dépasse 25 Mio.');
+      const pack = await loadPack(selected);
+      const count = pack.assets.length;
+      pack.dispose();
+      if (disposed) return;
+      kit = selected;
+      kitStatus.textContent = `Pack de kit chargé · ${count} assets remplacés · utilisé par « Jouer ici » et l’export GLB.`;
+    } catch (error) {
+      kitStatus.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      kitFile.disabled = kitExport.disabled = false;
+      kitFile.value = '';
+    }
+  };
+  kitExport.onclick = async () => {
+    kitFile.disabled = kitExport.disabled = true;
+    try {
+      const { exportKitPack } = await import('../rendering/glb-export');
+      const bytes = await exportKitPack();
+      if (!disposed) download('agi-r-kit-v1.glb', bytes, 'model/gltf-binary');
+    } catch (error) {
+      kitStatus.textContent = error instanceof Error ? error.message : String(error);
+    } finally {
+      kitFile.disabled = kitExport.disabled = false;
+    }
+  };
   let disposed = false;
   const modelStatus = host.querySelector('[data-model]')!;
   const file = host.querySelector<HTMLInputElement>('#model-file')!;
@@ -99,11 +142,13 @@ export function mount(host: HTMLElement) {
       const next = validate();
       const [{ importRoomModel }, { exportRoomModel }] = await Promise.all([import('../rendering/glb'), import('../rendering/glb-export')]);
       const imported = model && await importRoomModel(await model.arrayBuffer(), next);
+      const pack = !imported && kit ? await loadPack(kit) : undefined;
       try {
-        const bytes = await exportRoomModel(next, imported);
+        const bytes = await exportRoomModel(next, imported, pack);
         if (!disposed) download(`${next.id}.glb`, bytes, 'model/gltf-binary');
       } finally {
         imported?.dispose();
+        pack?.dispose();
       }
     } catch (error) {
       report(error);
@@ -121,7 +166,7 @@ export function mount(host: HTMLElement) {
     play.disabled = true;
     try {
       validate();
-      await writeStudioDraft({ json: input.value, model });
+      await writeStudioDraft({ json: input.value, model, kit });
       if (!disposed) location.assign('./?page=studio-test');
     } catch (error) {
       result.textContent = error instanceof Error ? error.message : String(error);
@@ -137,6 +182,8 @@ export function mount(host: HTMLElement) {
       replace(draft.json);
       model = draft.model;
       if (model) modelStatus.textContent = 'Modèle GLB restauré.';
+      kit = draft.kit;
+      if (kit) kitStatus.textContent = 'Pack de kit restauré.';
     }).catch(report).finally(() => {
       play.disabled = false;
       input.readOnly = false;
@@ -162,8 +209,8 @@ export function mount(host: HTMLElement) {
     }
   };
   host.querySelector<HTMLButtonElement>('[data-schema]')!.onclick = () => {
-    const schema = z.toJSONSchema(roomSchema, { io: 'input' });
-    download('agi-r-room-v1.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
+    const schema = z.toJSONSchema(roomDocumentSchema, { io: 'input' });
+    download('agi-r-room-v2.schema.json', JSON.stringify(schema, null, 2), 'application/schema+json');
   };
   host.querySelector<HTMLButtonElement>('[data-save]')!.onclick = () => {
     try {

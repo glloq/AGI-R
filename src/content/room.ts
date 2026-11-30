@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { kitAssetFits, kitAssetIds } from './asset-kit';
 
 const id = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
 const coordinate = z.number().min(-100).max(100);
@@ -153,8 +154,32 @@ export function signalOrder(
   return ordered;
 }
 
-export const roomSchema = z.strictObject({
-  schemaVersion: z.literal(1),
+export const ROOM_SCHEMA_VERSION = 2;
+
+/**
+ * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
+ * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
+ * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
+ */
+export function migrateRoom(input: unknown): unknown {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
+  const document = input as Record<string, unknown>;
+  if (document.schemaVersion !== 1) return input;
+  const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
+    if (!entity || typeof entity !== 'object') return entity;
+    const { position, size, solid } = entity as { position?: unknown; size?: unknown; solid?: unknown };
+    if (!solid || !Array.isArray(position) || !Array.isArray(size)) return entity;
+    const [width, height, depth] = size as number[];
+    const ceiling = typeof height === 'number' && height <= 0.25 && Math.min(Number(width), Number(depth)) >= 1.5 &&
+      Number(position[1]) - height / 2 >= 1.8;
+    return ceiling ? { ...entity, castShadow: false } : entity;
+  }) : document.entities;
+  return { ...document, schemaVersion: 2, entities };
+}
+
+/** Current document schema (v2), without migration: used for exports and JSON Schema. */
+export const roomDocumentSchema = z.strictObject({
+  schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
   title: z.string().min(1).max(80),
   spawn: position,
@@ -167,6 +192,8 @@ export const roomSchema = z.strictObject({
     solid: z.boolean(),
     grippable: z.literal(true).optional(),
     finish: z.literal('industrial-wall').optional(),
+    model: z.enum(kitAssetIds).optional(),
+    castShadow: z.boolean().optional(),
     mechanism: mechanisms.optional(),
   })).max(150),
   links: z.array(z.strictObject({
@@ -202,7 +229,10 @@ export const roomSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
   const assigned = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model }, index) => {
+    if (model && !kitAssetFits(model, mechanism?.type)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });
+    }
     if (grippable && (solid || Math.max(...size) > 0.24 ||
         (mechanism && (mechanism.type !== 'mirror' || mechanism.axis !== 'y')))) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
@@ -231,5 +261,8 @@ export const roomSchema = z.strictObject({
   });
 });
 
-export type Room = z.infer<typeof roomSchema>;
+/** Accepts every supported version and returns the current one. */
+export const roomSchema = z.preprocess(migrateRoom, roomDocumentSchema);
+
+export type Room = z.infer<typeof roomDocumentSchema>;
 export type Entity = Room['entities'][number];

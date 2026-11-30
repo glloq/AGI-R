@@ -1,5 +1,5 @@
 import { loadingSlot } from '../loading/browser';
-import { makeWallFinish } from './wall-finish';
+import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
@@ -8,11 +8,8 @@ import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
+import type { KitPack } from './kit/pack';
 import type { World } from '../runtime/world';
-
-const emissiveMechanisms = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal', 'latch', 'signal-timer', 'facing-sensor', 'weight-plate', 'photo-reader',
-]);
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -26,9 +23,11 @@ export class View {
   readonly robot = new T.Group();
   private readonly cube = new T.BoxGeometry();
   private readonly materials = new Map<string, T.MeshStandardMaterial>();
-  private readonly objects = new Map<string, T.Object3D>();
+  private readonly kit = new KitLibrary();
+  /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
+  private readonly dynamic: { entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean }[] = [];
+  private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
-  private wallFinish?: T.Texture;
   private readonly placeholder = new T.Group();
   private visual?: RobotVisual;
   private readonly tracks: T.Mesh[] = [];
@@ -49,7 +48,7 @@ export class View {
   readonly software: boolean | undefined;
   readonly textureLimit: number;
 
-  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel) {
+  constructor(private readonly host: HTMLElement, world: World, photo: RobotPhoto, model?: RoomModel, kitPack?: KitPack) {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
     const context = canvas.getContext('webgl2', { antialias: false });
@@ -73,18 +72,38 @@ export class View {
     this.fitShadow(world);
     this.scene.add(sun, sun.target);
 
+    const statics = [];
     for (const entity of world.room.entities) {
-      const source = model?.nodes.get(entity.id);
-      const texture = !source && entity.finish ? (this.wallFinish ??= makeWallFinish()) : undefined;
-      const object = source ? clone(source) : this.box(entity.color, ...entity.size, 0, 0, 0, texture);
-      object.traverse(node => {
-        if (!(node instanceof T.Mesh)) return;
-        node.castShadow = entity.solid;
-        node.receiveShadow = true;
-      });
-      this.objects.set(entity.id, object);
+      const glb = model?.nodes.get(entity.id);
+      // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
+      const packed = glb ? undefined : kitPack?.instantiate(entity);
+      const source = glb ?? packed;
+      if (!source && isStatic(entity)) {
+        statics.push(entity);
+        continue;
+      }
+      let object: T.Object3D;
+      let indicator: Indicator | undefined;
+      const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+      if (source) {
+        object = packed ?? clone(source);
+        object.traverse(node => {
+          if (!(node instanceof T.Mesh)) return;
+          node.castShadow = castsShadow(entity);
+          node.receiveShadow = true;
+        });
+        if (clue) {
+          const glow = glbIndicator(object, entity.color);
+          indicator = glow.indicator;
+          this.imported.push(glow);
+        }
+      } else {
+        ({ object, indicator } = this.kit.instantiate(entity));
+      }
+      this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined });
       this.scene.add(object);
     }
+    for (const mesh of this.kit.buildStatic(statics)) this.scene.add(mesh);
 
     this.placeholder.add(this.box('#e6a66a', 0.325, 0.18, 0.34, 0, 0.17));
     this.placeholder.add(this.box('#91dbed', 0.21, 0.12, 0.18, 0, robotDimensions.height - 0.06, -0.065));
@@ -135,12 +154,11 @@ export class View {
     }
   }
 
-  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0, texture?: T.Texture) {
-    const key = texture ? `wall:${color}` : color;
-    let material = this.materials.get(key);
+  private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0) {
+    let material = this.materials.get(color);
     if (!material) {
-      material = new T.MeshStandardMaterial({ color, roughness: 0.86, map: texture ?? null });
-      this.materials.set(key, material);
+      material = new T.MeshStandardMaterial({ color, roughness: 0.86 });
+      this.materials.set(color, material);
     }
     const mesh = new T.Mesh(this.cube, material);
     mesh.position.set(x, y, z);
@@ -160,27 +178,28 @@ export class View {
       this.renderer.setSize(width, height, false);
       this.camera.updateProjectionMatrix();
     }
-    for (const entity of world.room.entities) {
-      const object = this.objects.get(entity.id);
-      if (!object) continue;
+    for (const item of this.dynamic) {
+      const { entity, object } = item;
       object.visible = world.visible(entity);
       const [x, y, z] = world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
-        this.shadowsDirty ||= entity.solid;
+        this.shadowsDirty ||= castsShadow(entity);
       }
       const mechanism = entity.mechanism;
       if (mechanism?.type === 'crank' || mechanism?.type === 'mirror' || mechanism?.type === 'lever' || mechanism?.type === 'gear') {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {
           object.rotation[mechanism.axis] = angle;
-          this.shadowsDirty ||= entity.solid;
+          this.shadowsDirty ||= castsShadow(entity);
         }
       }
-      if (object instanceof T.Mesh && mechanism && emissiveMechanisms.has(mechanism.type)) {
-        object.material = world.active(entity.id)
-          ? this.statusMaterial(entity.color)
-          : this.materials.get(entity.finish ? `wall:${entity.color}` : entity.color) ?? object.material;
+      if (item.indicator) {
+        const lit = world.active(entity.id);
+        if (lit !== item.lit) {
+          item.lit = lit;
+          item.indicator(lit);
+        }
       }
     }
     if (this.lastBeams !== world.beams) {
@@ -230,16 +249,6 @@ export class View {
     this.shadowsDirty = false;
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
-  }
-
-  private statusMaterial(color: string) {
-    const key = `active:${color}`;
-    let material = this.materials.get(key);
-    if (!material) {
-      material = new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65 });
-      this.materials.set(key, material);
-    }
-    return material;
   }
 
   /**
@@ -309,7 +318,8 @@ export class View {
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
-    this.wallFinish?.dispose();
+    this.kit.dispose();
+    for (const resource of this.imported) resource.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     for (const material of this.materials.values()) material.dispose();

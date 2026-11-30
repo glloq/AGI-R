@@ -1,6 +1,7 @@
 import verticalLight from './vertical-light-lab.json';
 import { createClosedRoom } from './room-builder';
 import { insertPrefab } from './prefabs';
+import { kitGalleryRoom } from './kit-gallery';
 import weight from './weight-lab.json';
 import facing from './facing-lab.json';
 import inventory from './inventory-lab.json';
@@ -85,5 +86,6 @@ export const labScenes = [
   { key: 'photo-lock', label: photo.title, room: photo, guide: 'En vue robot (A), visez la plaque cyan et prenez-la en photo (E). Orientez-vous vers le lecteur orange sur la droite, puis projetez la photo (P).' },
   { key: 'moire', label: moire.title, room: moire, guide: 'Photographiez la plaque cyan. Alignez les deux grilles du lecteur avec la molette à gauche, puis visez le lecteur et projetez la photo.' },
   { key: 'cipher', label: cipher.title, room: cipher, guide: 'Photographiez la plaque, puis projetez-la sur le lecteur à droite. Réglez la molette à gauche pour aligner les trames. Saisissez le chiffre obtenu au terminal.' },
+  { key: 'kit', label: 'Galerie du kit low poly', room: kitGalleryRoom(), guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».' },
   { key: 'transmission', label: transmission.title, room: transmission, guide: 'Actionnez le levier avec E. Le cran central aligne la transmission et ouvre la porte. Passez au cran suivant puis revenez vers le cran central.' },
 ];

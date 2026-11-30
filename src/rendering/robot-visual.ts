@@ -1,4 +1,5 @@
-import { Box3, Group, InstancedMesh, Mesh, Object3D, type Vector3Tuple } from 'three';
+import { Box3, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, Object3D, type Material, type Vector3Tuple } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { robotDimensions } from '../runtime/robot';
 import rig from '../../public/models/robot/r01-v4-1.rig.json';
 
@@ -24,6 +25,9 @@ export class RobotVisual {
   private readonly treadPose = new Object3D();
   private readonly phases = [0, 0];
   private previous: { position: Vector3Tuple; heading: number } | undefined;
+  private readonly merged: BufferGeometry[];
+  /** Draw calls saved by merging rigid parts (diagnostics). */
+  get mergedMeshes() { return this.merged.length; }
 
   constructor(template: Group) {
     const model = template.clone(true);
@@ -95,6 +99,9 @@ export class RobotVisual {
       return instances;
     });
     this.updateTracks();
+    this.merged = mergeRigidParts(model, new Set([
+      this.head, this.pitch, this.arm, this.armCover, ...this.jaws, ...this.neck, find(152), find(134),
+    ]));
   }
 
   private poseNeck(height: number) {
@@ -155,6 +162,66 @@ export class RobotVisual {
 
   dispose() {
     for (const track of this.tracks) track.dispose();
+    for (const geometry of this.merged) geometry.dispose();
     this.group.removeFromParent();
+  }
+}
+
+/**
+ * Merges every visible, childless mesh into its nearest animated ancestor, one mesh per material.
+ * Animated nodes keep their own transforms, so posing the head, neck or gripper is unchanged.
+ * Geometry is baked into the ancestor space; mirrored transforms get their winding restored.
+ */
+function mergeRigidParts(model: Object3D, animated: ReadonlySet<Object3D>) {
+  model.updateMatrixWorld(true);
+  const buckets = new Map<string, { owner: Object3D; material: Material; geometries: BufferGeometry[]; castShadow: boolean }>();
+  const replaced: Mesh[] = [];
+  const relative = new Matrix4();
+  const inverse = new Matrix4();
+  model.traverseVisible(node => {
+    if (!(node instanceof Mesh) || node instanceof InstancedMesh || animated.has(node) || node.children.length ||
+        Array.isArray(node.material)) return;
+    let owner = node.parent;
+    while (owner && owner !== model && !animated.has(owner)) owner = owner.parent;
+    if (!owner) return;
+    const source = node.geometry as BufferGeometry;
+    const geometry = source.index ? source.toNonIndexed() : source.clone();
+    relative.multiplyMatrices(inverse.copy(owner.matrixWorld).invert(), node.matrixWorld);
+    geometry.applyMatrix4(relative);
+    if (relative.determinant() < 0) flipWinding(geometry);
+    const key = `${owner.uuid}|${node.material.uuid}|${Object.keys(geometry.attributes).sort().join(',')}`;
+    let bucket = buckets.get(key);
+    if (!bucket) buckets.set(key, bucket = { owner, material: node.material, geometries: [], castShadow: node.castShadow });
+    bucket.geometries.push(geometry);
+    replaced.push(node);
+  });
+  const merged: BufferGeometry[] = [];
+  for (const { owner, material, geometries, castShadow } of buckets.values()) {
+    const geometry = geometries.length === 1 ? geometries[0]! : mergeGeometries(geometries);
+    if (geometries.length > 1) for (const part of geometries) part.dispose();
+    if (!geometry) throw new Error('Fusion des pièces R-01 impossible.');
+    const mesh = new Mesh(geometry, material);
+    mesh.name = 'r01-merged';
+    mesh.castShadow = castShadow;
+    owner.add(mesh);
+    merged.push(geometry);
+  }
+  for (const node of replaced) node.removeFromParent();
+  return merged;
+}
+
+function flipWinding(geometry: BufferGeometry) {
+  for (const attribute of Object.values(geometry.attributes)) {
+    const size = attribute.itemSize;
+    const array = attribute.array;
+    for (let vertex = 0; vertex < attribute.count; vertex += 3) {
+      for (let k = 0; k < size; k++) {
+        const b = (vertex + 1) * size + k;
+        const c = (vertex + 2) * size + k;
+        const swap = array[b]!;
+        array[b] = array[c]!;
+        array[c] = swap;
+      }
+    }
   }
 }

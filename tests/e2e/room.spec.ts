@@ -60,8 +60,8 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const data = page.getByLabel('Salle JSON v1');
-  await data.fill('{"schemaVersion":2}');
+  const data = page.getByLabel('Salle JSON v2');
+  await data.fill('{"schemaVersion":3}');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
   await expect(page.locator('[data-result]')).toContainText('schemaVersion');
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
@@ -96,7 +96,7 @@ test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const room = page.getByLabel('Salle JSON v1');
+  const room = page.getByLabel('Salle JSON v2');
   const before = await room.inputValue();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter GLB' }).click();
@@ -137,6 +137,53 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
   const reexport = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter GLB' }).click();
   expect((await reexport).suggestedFilename()).toBe('reference.glb');
+});
+
+test('exporte le pack de kit low poly, le réimporte et l’utilise pour jouer la salle', async ({ page }, testInfo) => {
+  await page.goto('./?page=studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le pack de kit GLB' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('agi-r-kit-v1.glb');
+  const source = testInfo.outputPath('kit.glb');
+  await download.saveAs(source);
+  let pack = source;
+  const blender = process.env.AGI_R_BLENDER;
+  if (blender) {
+    const { execFileSync } = await import('node:child_process');
+    pack = testInfo.outputPath('kit-blender.glb');
+    execFileSync(blender, [
+      '--background', '--python-exit-code', '1',
+      '--python', 'tools/blender/kit_roundtrip.py', '--', source, pack,
+    ], { timeout: 60_000 });
+  }
+  const { readFileSync } = await import('node:fs');
+  await page.getByLabel('Importer un pack de kit GLB').setInputFiles({
+    name: 'kit.glb', mimeType: 'model/gltf-binary', buffer: readFileSync(pack),
+  });
+  await expect(page.locator('[data-kit]')).toContainText(/Pack de kit chargé · \d+ assets remplacés/);
+  await page.getByRole('button', { name: 'Jouer ici' }).click();
+  await expect(page).toHaveURL(/page=studio-test$/);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-draw-calls', /\d+/);
+  await page.getByRole('link', { name: 'Retour au Studio' }).click();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  await expect(page.locator('[data-kit]')).toContainText('Pack de kit restauré');
+});
+
+test('ajoute un décor low poly depuis le Studio et choisit son modèle', async ({ page }) => {
+  await page.goto('./?page=studio');
+  await page.getByLabel('Élément').selectOption('kit:barrel');
+  await page.getByRole('button', { name: 'Ajouter un élément' }).click();
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const editor = page.getByLabel('Salle JSON v2');
+  await expect(editor).toHaveValue(/"model": "barrel"/);
+  await page.getByLabel('Entité', { exact: true }).selectOption('barrel-1');
+  await page.getByLabel('Modèle low poly').selectOption('cable-reel');
+  await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
+  await expect(editor).toHaveValue(/"model": "cable-reel"/);
 });
 
 test('change de scène dans le Lab et observe la transmission d’angle', async ({ page }) => {
@@ -181,7 +228,7 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByLabel('Exemple', { exact: true }).selectOption('timed');
   await page.getByRole('button', { name: 'Remplacer le JSON par l’exemple' }).click();
-  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
@@ -215,7 +262,7 @@ test('arme le compteur et traverse la porte commandée par la plaque', async ({ 
 test('importe une salle JSON validée et exporte le schéma pour l’éditeur', async ({ page }) => {
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  const editor = page.getByLabel('Salle JSON v1');
+  const editor = page.getByLabel('Salle JSON v2');
   const initial = await editor.inputValue();
   const file = page.getByLabel('Importer une salle JSON');
   await file.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{}') });
@@ -229,11 +276,13 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter le schéma JSON' }).click();
   const download = await pending;
-  expect(download.suggestedFilename()).toBe('agi-r-room-v1.schema.json');
+  expect(download.suggestedFilename()).toBe('agi-r-room-v2.schema.json');
   const stream = await download.createReadStream();
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
-  expect(JSON.parse(Buffer.concat(chunks).toString()).properties.links).toBeDefined();
+  const schema = JSON.parse(Buffer.concat(chunks).toString());
+  expect(schema.properties.links).toBeDefined();
+  expect(schema.properties.schemaVersion.const).toBe(2);
 });
 
 test('mémorise les impulsions A, C, B et déverrouille la porte', async ({ page }) => {
@@ -451,7 +500,7 @@ test('construit et joue une salle fermée depuis les formulaires du Studio', asy
   await page.goto('./#/studio');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
-  const editor = page.getByLabel('Salle JSON v1');
+  const editor = page.getByLabel('Salle JSON v2');
   await expect(editor).toHaveValue(/"ceiling"/);
   const piece = page.getByLabel('Élément', { exact: true });
   const add = page.getByRole('button', { name: 'Ajouter un élément' });
@@ -484,7 +533,7 @@ test('insère une porte avec console imbriquée et teste son câblage sans édit
   await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
   await page.getByLabel('Prefab', { exact: true }).selectOption('gate');
   await page.getByRole('button', { name: 'Insérer le prefab câblé ou décoratif' }).click();
-  const editor = page.getByLabel('Salle JSON v1');
+  const editor = page.getByLabel('Salle JSON v2');
   await expect(editor).toHaveValue(/gate-1-console-switch/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(editor).not.toHaveValue(/gate-1-console-switch/);
@@ -526,7 +575,7 @@ test('modifie le seuil du prefab de poids depuis Studio', async ({ page }) => {
   await page.getByLabel('Entité', { exact: true }).selectOption('weighted-gate-1-plate');
   await page.getByLabel('Seuil de la plaque').fill('3');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
-  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"threshold": 3/);
+  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"threshold": 3/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(page.getByLabel('Seuil de la plaque')).toHaveValue('2');
 });
@@ -560,7 +609,7 @@ test('règle le spectre d’un détecteur du banc optique depuis Studio', async 
   await expect(spectrum).toHaveValue('red');
   await spectrum.selectOption('blue');
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
-  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"spectrum": "blue"/);
+  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"spectrum": "blue"/);
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(spectrum).toHaveValue('red');
 });
@@ -1017,9 +1066,9 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   await page.keyboard.press('e');
   await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
   await page.getByLabel('Contrôle visuel confirmé').check();
-  await expect(checks.locator('[data-check-count]')).toHaveText('1/23 scènes validées');
+  await expect(checks.locator('[data-check-count]')).toHaveText('1/24 scènes validées');
   await page.getByLabel('Échec signalé', { exact: true }).check();
-  await expect(checks.locator('[data-check-count]')).toHaveText('0/23 scènes validées');
+  await expect(checks.locator('[data-check-count]')).toHaveText('0/24 scènes validées');
   await page.getByLabel('Échec signalé', { exact: true }).uncheck();
   await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
@@ -1032,7 +1081,7 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   expect(report.suggestedFilename()).toBe('agi-r-validation-sandbox.json');
   const { readFile } = await import('node:fs/promises');
   const data = JSON.parse(await readFile(await report.path(), 'utf8'));
-  expect(data.scenes).toHaveLength(23);
+  expect(data.scenes).toHaveLength(24);
   expect(data.scenes.find((entry: { scene: string }) => entry.scene === 'optics')).toMatchObject({
     status: 'passed', manualConfirmed: true, note: 'Rayon lisible en mode économique.',
     profiles: ['normal', 'eco'],
@@ -1063,6 +1112,6 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
   await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
-  await expect(page.getByLabel('Salle JSON v1')).toHaveValue(/"timed-button"/);
+  await expect(page.getByLabel('Salle JSON v2')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
 });
