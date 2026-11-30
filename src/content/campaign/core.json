@@ -493,6 +493,84 @@
    "color": "#e2b13c",
    "solid": false,
    "model": "ladder"
+  },
+  {
+   "id": "maintenance-plinth",
+   "label": "Socle du boîtier de maintenance",
+   "position": [
+    2.3,
+    0.19,
+    1.6
+   ],
+   "size": [
+    0.4,
+    0.38,
+    0.4
+   ],
+   "color": "#536a76",
+   "solid": true
+  },
+  {
+   "id": "maintenance-fuse",
+   "label": "Fusible de maintenance",
+   "position": [
+    2.3,
+    0.46,
+    1.6
+   ],
+   "size": [
+    0.18,
+    0.16,
+    0.18
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "mechanism": {
+    "type": "item",
+    "carry": {
+     "key": "maintenance-fuse",
+     "home": false
+    }
+   }
+  },
+  {
+   "id": "maintenance-box",
+   "label": "Boîtier de maintenance",
+   "position": [
+    2.3,
+    0.465,
+    1.6
+   ],
+   "size": [
+    0.33,
+    0.17,
+    0.33
+   ],
+   "color": "#75d9af",
+   "solid": false,
+   "mechanism": {
+    "type": "socket",
+    "item": "maintenance-fuse"
+   }
+  },
+  {
+   "id": "maintenance-light",
+   "label": "Éclairage de maintenance",
+   "position": [
+    2.3,
+    1.4,
+    2.85
+   ],
+   "size": [
+    0.3,
+    0.2,
+    0.2
+   ],
+   "color": "#fff2b0",
+   "solid": false,
+   "mechanism": {
+    "type": "lamp"
+   }
   }
  ],
  "links": [
@@ -511,6 +589,10 @@
   {
    "to": "finale-right",
    "from": "ai-console"
+  },
+  {
+   "from": "maintenance-box",
+   "to": "maintenance-light"
   }
  ]
 }

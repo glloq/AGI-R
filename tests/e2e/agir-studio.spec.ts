@@ -500,3 +500,27 @@ test('secret visuel : génère les deux images, les télécharge et ajoute la st
   expect(room.entities.find((entity: { id: string }) => entity.id === 'secret-1-terminal').mechanism.answers).toEqual(['R2']);
   expect(room.links).toContainEqual({ from: 'secret-1-terminal', to: 'secret-1-door', input: 'in' });
 });
+
+test('style de salle : habille sol, murs, plafond et lumière en une étape annulable', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await page.locator('[data-object-settings]').getByLabel('Style de la salle').selectOption('boiler-room');
+  await page.getByRole('button', { name: 'Appliquer le style' }).click();
+  await expect(page.locator('[data-edit-message]')).toContainText('Style « Chaufferie » appliqué');
+  const room = await downloadRoom(page);
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id);
+  expect(byId('floor').surface.material).toBe('tread-plate');
+  expect(byId('north').surface.material).toBe('brick');
+  expect(byId('ceiling').surface.material).toBe('concrete');
+  expect(room.lighting.ambient).toBeCloseTo(0.8);
+  // One undo step brings the previous look back.
+  await canvas.focus();
+  await page.keyboard.press('Control+z');
+  const undone = await downloadRoom(page);
+  expect(undone.entities.find((entity: { id: string }) => entity.id === 'floor').surface.material).not.toBe('tread-plate');
+});

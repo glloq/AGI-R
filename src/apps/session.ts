@@ -3,7 +3,9 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
-import { frameThrow, photographedImages } from '../runtime/photo-match';
+import { frameThrow, photographedClues, photographedImages } from '../runtime/photo-match';
+import { diskNote, Notebook, photoNote, terminalNotes } from '../runtime/notebook';
+import { mountNotebookDialog } from './notebook-dialog';
 import { Vector3 } from 'three';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
@@ -22,7 +24,11 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
-  options: { kit?: KitPack; continuous?: boolean; editable?: boolean } = {},
+  options: {
+    kit?: KitPack; continuous?: boolean; editable?: boolean;
+    /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
+    notebook?: Notebook; roomTitle?: (id: string) => string;
+  } = {},
 ) {
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
@@ -37,6 +43,8 @@ export function startSession(
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
+  const notebook = options.notebook ?? new Notebook();
+  const note = (entry: ReturnType<typeof diskNote>) => { if (entry) notebook.add(entry); };
   const pressed = new Set<string>();
   let frame = 0;
   let rate: RenderRate = 20;
@@ -137,6 +145,7 @@ export function startSession(
   const status = host.querySelector<HTMLElement>('[data-status]')!;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
+  const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
   canvas.tabIndex = 0;
   let gripNotice = '';
   let terminal: HTMLDialogElement | undefined;
@@ -221,6 +230,12 @@ export function startSession(
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
+      else if (action.type === 'interact' && result) {
+        // A floppy just inserted into a console has been read: its text goes to the notebook.
+        const disk = world.consoles.state[action.entity]?.disk;
+        const floppy = disk ? world.room.entities.find(item => item.id === disk) : undefined;
+        if (floppy) note(diskNote(world.room.id, floppy));
+      }
     });
     // Actions already applied between ticks are logged first: replay applies them at tick start.
     const logged = [...immediate, ...actions];
@@ -302,6 +317,13 @@ export function startSession(
           const shotThrow = frameThrow(camera.fov, crop.width, gl.drawingBufferHeight);
           captureFailed = !photo.capture(gl, marker?.type === 'photo-clue' ? marker.code : undefined, images, shotThrow);
           if (!captureFailed) {
+            // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
+            const project = (position: [number, number, number]): [number, number] | undefined => {
+              point.set(...position).project(camera);
+              if (point.z > 1) return undefined;
+              return [((point.x + 1) / 2 * gl.drawingBufferWidth - crop.x) / crop.width, ((1 - point.y) / 2 * gl.drawingBufferHeight - crop.y) / crop.height];
+            };
+            for (const clue of photographedClues(world, camera.position.toArray(), project)) note(photoNote(world.room.id, clue));
             // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
             projectionThrow = clampThrow(shotThrow);
             expose('photoImages', images.map(image => image.image).join(','));
@@ -427,11 +449,16 @@ export function startSession(
         terminal = openTerminal(host, canvas, world, entity, action => {
           applied.push(action);
           return world.apply(action);
-        });
+        }, seen => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); });
       } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
+    if (key === 'n' && !event.repeat && !options.editable) {
+      pressed.clear();
+      world.stopDrive();
+      notes.toggle();
+    }
   }, { signal });
   canvas.addEventListener('pointerdown', event => {
     canvas.focus();
@@ -552,9 +579,13 @@ export function startSession(
       baselineLost = clock.lostTicks;
       latest = undefined;
     },
+    /** The robot's notebook (N) and its dialog. */
+    notebook,
+    toggleNotebook: () => notes.toggle(),
     dispose() {
       thumbnail.remove();
       terminal?.remove();
+      notes.dispose();
       unsubscribe();
       controller.abort();
       robotLoad?.abort();

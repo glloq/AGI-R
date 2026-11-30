@@ -5,6 +5,8 @@ import type { WorldAction } from '../runtime/world-snapshot';
 export function openTerminal(
   host: HTMLElement, canvas: HTMLCanvasElement, world: World, entity: Entity,
   act: (action: WorldAction) => ReturnType<World['apply']> = action => world.apply(action),
+  /** What the player saw, for the robot's notebook: the question, the unfolded hint, the accepted answer. */
+  note?: (seen: { hint?: boolean; answer?: string }) => void,
 ) {
   const config = entity.mechanism;
   if (config?.type !== 'terminal') return;
@@ -26,12 +28,17 @@ export function openTerminal(
   hint.hidden = !config.hint;
   dialog.querySelector('[data-hint]')!.textContent = config.hint ?? '';
   const result = dialog.querySelector('[data-answer-result]')!;
+  note?.({});
+  hint.addEventListener('toggle', () => { if (hint.open) note?.({ hint: true }); });
   if (world.active(entity.id)) result.textContent = 'Terminal déjà validé.';
   dialog.querySelector('form')!.onsubmit = event => {
     event.preventDefault();
     const value = dialog.querySelector('input')!.value;
     const response = act({ type: 'answer', entity: entity.id, text: value });
-    if (response === 'accepted') result.textContent = 'Réponse acceptée.';
+    if (response === 'accepted') {
+      result.textContent = 'Réponse acceptée.';
+      note?.({ answer: value });
+    }
     else if (response === 'incorrect') result.textContent = 'Réponse incorrecte.';
     else result.textContent = 'Commande indisponible.';
   };

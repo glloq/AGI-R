@@ -25,6 +25,8 @@ export const worldSnapshotSchema = z.strictObject({
   elapsed: z.record(id, positive),
   sequences: z.record(id, z.strictObject({ previous: z.array(z.enum(['a', 'b', 'c'])), progress: z.int().check(z.gte(0)) })),
   inventory: z.array(id).check(z.maxLength(16)),
+  /** Travelling objects (`carry`) currently in another room; absent in older snapshots. */
+  away: z.optional(z.array(id).check(z.maxLength(64))),
   gripper: z.strictObject({
     held: z.nullable(id),
     pickupHeading: finite,

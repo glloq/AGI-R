@@ -42,7 +42,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <h2>Aide</h2>
         <p data-guide></p>
         <h3>En jeu</h3>
-        <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : conduire · <kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · glisser : tourner la caméra, vers le haut pour le plafond · molette : distance · <kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir · <kbd>F</kbd> : lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> : tête · <kbd>P</kbd> : projeter la photo, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>B</kbd> : jumelles.</p>
+        <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : conduire · <kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · glisser : tourner la caméra, vers le haut pour le plafond · molette : distance · <kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir · <kbd>F</kbd> : lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> : tête · <kbd>P</kbd> : projeter la photo, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>B</kbd> : jumelles · <kbd>N</kbd> : carnet (questions, indices, disquettes, photos).</p>
         <h3>En édition</h3>
         <p>Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · glisser l’objet : le déplacer · <kbd>R</kbd> : quart de tour · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>. Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer, barre Dessus / ¾ / Face / Robot.</p>
         <form method="dialog"><button>Fermer</button></form>

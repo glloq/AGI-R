@@ -501,6 +501,29 @@
    "color": "#e2b13c",
    "solid": false,
    "model": "sign"
+  },
+  {
+   "id": "maintenance-fuse",
+   "label": "Fusible de maintenance",
+   "position": [
+    -2.4,
+    0.08,
+    2.3
+   ],
+   "size": [
+    0.18,
+    0.16,
+    0.18
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "mechanism": {
+    "type": "item",
+    "carry": {
+     "key": "maintenance-fuse",
+     "home": true
+    }
+   }
   }
  ],
  "links": [

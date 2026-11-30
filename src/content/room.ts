@@ -46,7 +46,14 @@ const mechanisms = z.discriminatedUnion('type', [
    * Portable item. With `disk` it is a floppy: carried like any item, inserted into an AGI-R
    * console. Its content is game data (never code); `face` is the console reaction on reading.
    */
-  z.strictObject({ type: z.literal('item'), disk: z.optional(z.strictObject({
+  z.strictObject({ type: z.literal('item'),
+    /**
+     * Object that travels with the robot from room to room (« item différé »): rooms of a
+     * campaign that declare the same `key` share one object. `home: false` means it starts in
+     * another room and only appears here once the robot brings it in.
+     */
+    carry: z.optional(z.strictObject({ key: id, home: z._default(z.boolean(), true) })),
+    disk: z.optional(z.strictObject({
     kind: z.enum(['memory', 'capability', 'system', 'access', 'blank', 'corrupt']),
     label: text(1, 24),
     text: z.optional(text(1, 240)),
@@ -395,6 +402,7 @@ export const roomDocumentSchema = z.strictObject({
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule lampe à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
   }
   const assigned = new Set<string>();
+  const carryKeys = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders }, index) => {
     if (colliders && (!solid || mechanism || grippable || shape === 'ramp')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
@@ -490,6 +498,12 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'item' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un objet transportable ne peut pas être solide.' });
+    }
+    if (mechanism?.type === 'item' && mechanism.carry) {
+      if (carryKeys.has(mechanism.carry.key)) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
+      }
+      carryKeys.add(mechanism.carry.key);
     }
     if (mechanism?.type !== 'socket') return;
     if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {

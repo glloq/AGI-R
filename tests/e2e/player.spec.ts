@@ -56,6 +56,13 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await goTo(page, 0, -1.0);
   await page.keyboard.press('e');
   await arrive('Salle des relais');
+  // Bonus : le fusible de maintenance voyage avec le robot jusqu’au cœur du complexe.
+  await goTo(page, -2.2, 1.75);
+  await faceTowards(page, -2.4, 2.3, 'Fusible de maintenance');
+  await page.keyboard.press('e');
+  // The progress line follows the periodic diagnostic (every half second of game time).
+  await page.clock.runFor(700);
+  await expect(page.locator('[data-progress]')).toContainText('Transporte : Fusible de maintenance');
   await goTo(page, -2.2, 1.05);
   await faceTowards(page, -2.2, 0.6, 'Relais gauche');
   await page.keyboard.press('e');
@@ -81,6 +88,8 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await faceTowards(page, 0, -2.2);
   await page.keyboard.press('e');
   await arrive('Chambre forte');
+  await page.clock.runFor(700);
+  await expect(page.locator('[data-progress]')).toContainText('Transporte : Fusible de maintenance');
   // Chambre forte : code observé dans la salle des relais, puis module à rapporter sur le socle.
   await goTo(page, 1.3, 1.4);
   await faceTowards(page, 1.3, 0.9, 'Terminal d’accès');
@@ -130,6 +139,22 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await console.getByRole('button', { name: 'Fermer' }).click();
   await page.clock.runFor(700);
   await expect(page.locator('[data-completion]')).toContainText('Complexe R-01 terminé');
+  // Le carnet (N) a gardé la question et la réponse du terminal de la chambre forte.
+  await canvas.focus();
+  await page.keyboard.press('n');
+  const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
+  await expect(notebook).toContainText('Chambre forte');
+  await expect(notebook).toContainText('Réponse acceptée : 3');
+  await page.keyboard.press('n');
+  await expect(notebook).toBeHidden();
+  // Le fusible rapporté de la salle des relais alimente le boîtier de maintenance.
+  await goTo(page, 0.35, 0.2);
+  await goTo(page, 1.8, 0.4);
+  await goTo(page, 2.3, 1.05);
+  await faceTowards(page, 2.3, 1.6, 'Boîtier de maintenance');
+  await page.keyboard.press('e');
+  await page.clock.runFor(700);
+  await expect(page.locator('[data-progress]')).not.toContainText('Transporte');
 });
 
 test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la porte des relais', async ({ page }) => {

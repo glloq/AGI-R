@@ -64,6 +64,27 @@ Configurer par exemple `{"type":"sequence","steps":["a","c","b"]}` et relier tro
 
 Un robot peut transporter jusqu’à quatre modules dans une salle. Chaque module est unique. Un socle accepte l’identifiant indiqué dans son champ `item` et laisse récupérer le module tant qu’il reste une place libre. Combiner les sorties de deux socles avec une porte logique ET pour exiger les deux modules à la fois.
 
+### Objets transportés entre salles (« item différé »)
+
+Un objet peut suivre le robot d’une salle à l’autre grâce au champ `carry: { "key": "maintenance-fuse", "home": true }`. Dans une campagne, les salles qui déclarent la même clé partagent un seul objet. Une seule salle le déclare avec `home: true` : c’est là qu’il se trouve au départ. Les autres le déclarent avec `home: false`, et il n’y apparaît que si le robot l’apporte. Leur socle (`item`) l’accepte alors comme un module local.
+
+- En quittant une salle, le robot emporte ses objets transportés. La salle de destination les reçoit si elle les déclare. Sinon, ils restent dans le sac du robot jusqu’à la prochaine salle qui les connaît.
+- Un objet transporté se trouve toujours à un seul endroit : une salle ou le sac. La sauvegarde (`away` dans l’instantané de salle, `bag` dans le point de reprise) est refusée en bloc si un objet se retrouve à deux endroits.
+- Recommencer une salle ne fait ni disparaître ni doubler un objet. Ceux qui sont ailleurs restent ailleurs, et ceux que le robot avait apportés lui sont rendus.
+- Le Player affiche « Transporte : … ». Le manifeste est refusé si une clé n’a pas exactement une salle de départ.
+
+Exemple de la campagne : le fusible de maintenance de la salle des relais traverse la baie optique et la chambre forte dans le sac. Il alimente ensuite le boîtier de maintenance du cœur du complexe. Ce bonus ne bloque pas le chemin principal.
+
+## Carnet du robot
+
+Le carnet (touche **N**, bouton « Carnet » du Player) garde ce que le joueur a rencontré. Le moteur ne le remplit qu’avec du texte tiré des données de la salle, jamais avec une solution que le joueur n’a pas vue :
+
+- la question d’un terminal, dès qu’on l’ouvre, puis son indice une fois déplié, puis la réponse acceptée ;
+- le texte d’une disquette lue à une console ;
+- le texte d’un indice photographié en vue robot : texte, document ou nom d’un symbole peint (`clue`) et révélé, à au moins 3 % de la largeur du cadre, ou une plaque photo. La sélection se fait par la géométrie, jamais par les pixels.
+
+Une note par élément vu (même clé : mise à jour sans doublon), 60 notes au plus, classées par salle. Dans le Player, le carnet est enregistré avec la visite (`notes`, absent des anciennes sauvegardes). Dans le Lab et le Studio, chaque session a son propre carnet.
+
 ## Terminal et optique pilotée
 
 Le terminal accepte plusieurs réponses. Il compare après retrait des espaces de bord, normalisation Unicode NFC et conversion en minuscules. Les accents significatifs restent distincts. Les réponses sont des données locales de la scène et ne constituent pas un contrôle d’accès.

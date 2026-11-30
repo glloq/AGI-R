@@ -13,8 +13,13 @@ export function mount(host: HTMLElement) {
     <p data-checkpoint role="status">Lecture de la sauvegarde…</p>
     <p data-progress></p>
     <p data-completion role="status" hidden></p>
+    <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
+  const notebookOptions = { notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id) };
+  host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
+  // A new note is saved like any other progress.
+  journey.notebook.onChange(() => save());
   const progress = host.querySelector<HTMLElement>('[data-progress]')!;
   const completion = host.querySelector<HTMLElement>('[data-completion]')!;
   const visited = new Set<string>();
@@ -23,7 +28,9 @@ export function mount(host: HTMLElement) {
     visited.add(journey.active.room.id);
     const attempt = journey.attempt > 1 ? ` · essai ${journey.attempt}` : '';
     restart.hidden = !session?.world.body.empty;
-    progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length}${attempt} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session`;
+    const carried = journey.carryingLabels;
+    const cargo = carried.length ? ` · Transporte : ${carried.join(', ')}` : '';
+    progress.textContent = `Salle ${rooms.indexOf(journey.active.room.id) + 1}/${rooms.length}${attempt} · ${visited.size} salle${visited.size > 1 ? 's' : ''} visitée${visited.size > 1 ? 's' : ''} pendant cette session${cargo}`;
     const message = journey.completion;
     completion.hidden = !message;
     if (message && completion.textContent !== message) completion.textContent = message;
@@ -73,7 +80,7 @@ export function mount(host: HTMLElement) {
     }
     if (lifecycle.signal.aborted) return;
     try {
-      session = startSession(stage, journey.active, undefined, transition, photo);
+      session = startSession(stage, journey.active, undefined, transition, photo, notebookOptions);
       session.setProfile(profile.value);
       title.textContent = journey.active.room.title;
       describe();
@@ -89,7 +96,7 @@ export function mount(host: HTMLElement) {
     const next = journey.enter(id);
     if (!next) return;
     try {
-      const replacement = startSession(stage, next, undefined, transition, photo);
+      const replacement = startSession(stage, next, undefined, transition, photo, notebookOptions);
       session.dispose();
       session = replacement;
       const pack = activeKit();
@@ -111,7 +118,7 @@ export function mount(host: HTMLElement) {
     const before = journey.checkpoint();
     let replacement: ReturnType<typeof startSession>;
     try {
-      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo);
+      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, notebookOptions);
     } catch {
       // Keep the room as it was: the visit must never lose state on a failed restart.
       journey.restore(before);

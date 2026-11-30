@@ -158,3 +158,31 @@ export function snapProjection(world: World, photo: ProjectedPhoto, origin: Vec3
   void _score;
   return snap;
 }
+
+/**
+ * The clues a photo shows (for the robot's notebook): revealed clue markings facing the camera,
+ * large enough to be read (3 % of the frame width), and photo clues whose centre is in the frame
+ * and seen directly. Geometry only, like everything the engine decides from a photo.
+ */
+export function photographedClues(world: World, eye: Vec3, project: (point: Vec3) => [number, number] | undefined): Entity[] {
+  const inFrame = (point: [number, number] | undefined) => point !== undefined && point[0] >= 0 && point[0] <= 1 && point[1] >= 0 && point[1] <= 1;
+  const found: Entity[] = [];
+  for (const entity of world.room.entities) {
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'decal' && mechanism.clue && world.visible(entity)) {
+      const picture = pictureOf(world, entity)!;
+      if (dot(picture.normal, sub(eye, picture.centre)) <= 0) continue;
+      const centre = project(picture.centre);
+      const left = project(add(picture.centre, picture.right, -picture.width / 2));
+      const right = project(add(picture.centre, picture.right, picture.width / 2));
+      if (!inFrame(centre) || !left || !right || Math.abs(right[0] - left[0]) < 0.03) continue;
+      if (visible(world, eye, picture.centre)) found.push(entity);
+    } else if (mechanism?.type === 'photo-clue') {
+      const centre = world.position(entity) as Vec3;
+      if (!inFrame(project(centre))) continue;
+      const hit = firstPhotoSurface(world, eye, normalize(sub(centre, eye)));
+      if (hit?.entity.id === entity.id) found.push(entity);
+    }
+  }
+  return found;
+}

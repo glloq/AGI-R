@@ -158,6 +158,14 @@ test('utilise un indice puis valide une réponse de terminal', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  // The notebook (N) kept the question, the unfolded hint and the accepted answer.
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('n');
+  const notebook = page.getByRole('dialog', { name: 'Carnet du robot' });
+  await expect(notebook).toContainText('commence par');
+  await expect(notebook).toContainText('Réponse acceptée : RÉTROACTION');
+  await page.keyboard.press('Escape');
+  await expect(notebook).toBeHidden();
 });
 
 test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule', async ({ page }) => {

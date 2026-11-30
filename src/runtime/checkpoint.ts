@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { worldSnapshotSchema } from './world-snapshot';
+import { notebookSchema } from './notebook';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 
@@ -24,6 +25,10 @@ export const checkpointSchema = z.strictObject({
   /** Attempts per room (battery rule) and where the robot entered each room last. */
   attempts: z._default(z.record(z.string(), z.int().check(z.gte(1))), {}),
   arrivals: z._default(z.record(z.string(), z.tuple([coordinate, coordinate, coordinate])), {}),
+  /** Travelling objects carried by the robot that the active room does not declare. */
+  /** The robot's notebook (absent in older saves). */
+  notes: z._default(notebookSchema, []),
+  bag: z._default(z.array(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/))).check(z.maxLength(16)), []),
 });
 
 export type CheckpointV1 = z.infer<typeof checkpointV1Schema>;

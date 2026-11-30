@@ -240,6 +240,13 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-modal::backdrop { background: rgba(0, 0, 0, .55); }
 .studio-modal label { display: grid; gap: 4px; margin: 8px 0; }
 .studio-modal h2 { margin-top: 0; }
+.notebook { width: min(36rem, calc(100% - 2rem)); max-height: calc(100vh - 3rem); overflow: auto; color: inherit; background: #17252e; border: 1px solid #2f4450; border-radius: 6px; }
+.notebook::backdrop { background: rgba(0, 0, 0, .55); }
+.notebook h2 { margin-top: 0; }
+.notebook h3 { margin: 12px 0 4px; font-size: 1rem; color: var(--accent); }
+.notebook ul { margin: 0; padding-left: 1.1rem; }
+.notebook li { margin: 6px 0; }
+.notebook li p { margin: 2px 0 0; white-space: pre-line; }
 .visual-secret-previews { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 .visual-secret-previews figure { margin: 0; flex: 1 1 8rem; text-align: center; font-size: .85rem; }
 .visual-secret output { position: static; display: block; margin: 6px 0; padding: 0; background: none; color: #b9c9d1; font-size: .9rem; }

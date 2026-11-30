@@ -1,6 +1,6 @@
 # Suivi d’avancement — moteur, Sandbox et étapes suivantes
 
-Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
+Mis à jour le 2026-11-30 (P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
 
 **Légende.** ✅ fait et testé (unitaire et e2e) · 🟡 partiel · ⬜ à faire · 🔬 qualification matérielle à faire (rien n’est qualifié sur anciens PC tant qu’aucune mesure n’existe).
 
@@ -13,9 +13,9 @@ Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenber
 | P2 Robot et collisions | ✅ 🔬 | R‑01 low poly par défaut (< 600 triangles), chenilles, tête orientable et abaissable, lampe, photo, zoom, pince ; rampes, marches de 7 cm, chute, passages bas ; caméra 3e personne proche, lissée, qui regarde aussi le plafond et choisit la vue dégagée la moins coûteuse près des murs ; boîtes de collision composées (passer sous une table) | Physique des objets (chute, empilement), collisions orientées (OBB), lissage de la caméra |
 | P3 Blender | 🟡 | Export et import GLB de salle avec `agirId`, `agirAsset` et `agirIndicator` ; packs de kit et de textures éditables dans Blender ; allers-retours réels testés avec Blender 5.3 | Proxys de collision, ancres et pivots, animations, mapping manuel, UV des surfaces dans le GLB de salle |
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
-| P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), moiré et chiffre masqué, ombres-indices par spot garanties dans tous les profils | Combinaison d’images, B04 |
-| P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise | Transfert d’inventaire entre salles, carnet |
-| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Arbre de scène, styles de salle (E6), échanges groupés (E7) |
+| P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
+| P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
+| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Sandbox de 29 scènes chargées à la demande, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Échanges groupés (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
@@ -26,7 +26,7 @@ Mis à jour le 2026-11-30 (E1 à E5 livrés sur la branche `claude/zen-heisenber
 | SB‑01 Socle Lab/session | ✅ | Catalogue léger chargé à la demande, pause, pas d’un tick, actions typées au tick, instantané et restauration, jeton contre les chargements obsolètes | Extraire caméra et HUD de `session.ts` |
 | SB‑02 Éditeur commun | 🟡 | AGI-R Studio (interface unique, phase S1) : catalogue en glisser-déposer, modèles de salle, vue 3D, inspecteur, outils de test, plan 2D en outil séparé | Phases S2 à S6 du [guide du Studio](20-agir-studio.md) |
 | SB‑03 Matériaux et textures | 🟡 | 10 matériaux procéduraux par face à taille réelle, textures importées, pack GLB, marquages et indices | Styles (E6), décalage et rotation du motif, rugosité réglable, mesures mémoire |
-| SB‑04 Photo et projecteur | 🟡 | Photo, projection sur une face, moiré, chiffre masqué | Projection multi-faces avec carte de profondeur |
+| SB‑04 Photo et projecteur | 🟡 | Photo avec exposition automatique, vrai projecteur (multi-faces, ombres), secrets visuels par images et calage sur écran | Calage d’écrans au sol ou au plafond |
 | SB‑05 Préhension | 🟡 | Pince, miroir mobile, pose contrôlée | Ancres de prise, objets plus variés |
 | SB‑06 Lumière et ombres | ✅ | Ambiance, soleil optionnel, 6 styles de lampe, spots, budgets, ombre-indice garantie, capteurs | Débogage des cônes et des cartes d’ombre, éclairage précalculé |
 | SB‑07 Physique étendue | 🟡 | Terrain cinématique, gravité du robot, ascenseurs | Chute et empilement des objets, OBB |
@@ -59,7 +59,10 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 - Fait : mécanisme `decal` (texte, 10 symboles ou texture importée) sur n’importe quel côté de sa boîte. L’option `clue` n’est jamais fusionnée ni remplaçable par un modèle, et une légère émission la garde lisible. Révélation `always`, `robot-lamp` ou `light`, calculée par le monde à chaque tick, rejouable et câblable. Dans la scène « Matériaux et marquages », le code peint au plafond ouvre le terminal, une flèche au sol n’apparaît que sous le plafonnier et un œil seulement sous la lampe du robot. L’e2e vérifie ces révélations en profil économique.
 - Écart : pas encore de test de contraste sur capture en économique.
 
-### E6 — Styles de salle (thèmes)
+### E6 — Styles de salle (thèmes) — ✅ livré
+- Fait : cinq styles (atelier industriel, laboratoire propre, chaufferie, archives, veille de nuit) appliqués en une commande annulable dans le panneau de la salle du Studio. L’enveloppe est détectée par la géométrie. Mécanismes, marquages et faces à image sont conservés. La logique est identique, vérifiée par rejeu sur les salles de la campagne.
+- Écart : la teinte du décor du kit ne change pas.
+
 - Préréglages qui combinent les matériaux du sol, des murs et du plafond, l’éclairage, la teinte du kit et le décor : atelier, laboratoire propre, chaufferie, archives.
 - Appliquer un style passe par une seule commande annulable. La couleur des luminaires et l’ambiance sont réglées ensemble.
 - **Acceptation** : changer de style sans modifier la logique ni la solution (test de rejeu identique avant et après).

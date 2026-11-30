@@ -1,6 +1,7 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { resizeRoom, roomSize } from '../content/room-edit';
+import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-styles';
 import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { describeError } from '../content/validation-messages';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -268,6 +269,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       };
       section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
     }
+    // Style: floor, walls, ceiling, light and lamp colours in one undoable step (logic untouched).
+    const style = el('select', {});
+    for (const [id, preset] of Object.entries(roomStyles)) style.add(new Option(preset.label, id));
+    const dress = el('button', { type: 'button', title: 'Sol, murs, plafond, lumière et couleur des lampes ; mécanismes, marquages et images conservés' }, 'Appliquer le style');
+    dress.onclick = () => {
+      try {
+        if (editor.commit(applyRoomStyle(editor.document!, style.value as RoomStyleId))) editor.report(`Style « ${style.selectedOptions[0]!.text} » appliqué (Ctrl+Z pour revenir).`);
+      } catch (error) {
+        editor.report(describeError(error));
+      }
+    };
+    section.append(el('h4', {}, 'Style de salle'), field('Style de la salle', style), dress);
     // Light: every slider previews live (no rebuild) and records one undo step when released.
     const light = room.lighting;
     const range = (min: number, max: number, step: number, value: number) =>

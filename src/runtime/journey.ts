@@ -1,6 +1,7 @@
 import { checkpointSchema, checkpointV1Schema, type Checkpoint } from './checkpoint';
 import * as z from 'zod/mini';
 import { World } from './world';
+import { Notebook } from './notebook';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -24,6 +25,13 @@ export class Journey {
   active: World;
   private readonly attempts = new Map<string, number>();
   private readonly arrivals = new Map<string, [number, number, number]>();
+  /**
+   * Travelling objects (`carry` keys) the robot carries that the active room does not know: they
+   * follow the robot until a room that declares them (never lost, never duplicated).
+   */
+  private readonly bag = new Set<string>();
+  /** The robot's notebook for the whole visit (saved with the campaign). */
+  readonly notebook = new Notebook();
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = manifestSchema.parse(manifest);
@@ -44,6 +52,13 @@ export class Journey {
       }
       this.routes.set(key, route);
     }
+    // A travelling object starts in exactly one room (`home`), the other rooms wait for it.
+    const homes = new Map<string, number>();
+    for (const world of worlds) for (const entity of world.room.entities) {
+      const carry = entity.mechanism?.type === 'item' ? entity.mechanism.carry : undefined;
+      if (carry) homes.set(carry.key, (homes.get(carry.key) ?? 0) + (carry.home ? 1 : 0));
+    }
+    for (const [key, count] of homes) if (count !== 1) throw new Error(`Objet transporté « ${key} » : une seule salle de départ attendue (${count}).`);
     const goal = parsed.goal;
     if (goal && !this.rooms.get(goal.room)?.room.entities.some(entity => entity.id === goal.entity)) {
       throw new Error(`Objectif de campagne invalide : ${goal.room}/${goal.entity}`);
@@ -73,6 +88,8 @@ export class Journey {
       worlds: Array.from(this.rooms, ([room, world]) => ({ room, snapshot: world.snapshot() })),
       attempts: Object.fromEntries(this.attempts),
       arrivals: Object.fromEntries(this.arrivals),
+      bag: [...this.bag],
+      notes: [...this.notebook.entries],
     };
   }
 
@@ -81,6 +98,8 @@ export class Journey {
     const current = checkpointSchema.safeParse(input);
     const restored = current.success ? this.fromSnapshots(current.data) : this.fromV1(input);
     if (!restored) return false;
+    // Each travelling object is in exactly one place: one room or the robot's bag.
+    if (current.success && !Journey.consistent(restored.worlds.values(), current.data.bag)) return false;
     for (const [id, world] of restored.worlds) this.rooms.set(id, world);
     this.active = restored.active;
     if (current.success) {
@@ -88,7 +107,46 @@ export class Journey {
       for (const [room, count] of Object.entries(current.data.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
       for (const [room, spawn] of Object.entries(current.data.arrivals)) if (this.rooms.has(room)) this.arrivals.set(room, spawn);
     }
+    this.bag.clear();
+    if (current.success) for (const key of current.data.bag) this.bag.add(key);
+    this.notebook.load(current.success ? current.data.notes : []);
     return true;
+  }
+
+  /** Every travelling key is present in at most one room, and never both in a room and the bag. */
+  private static consistent(worlds: Iterable<World>, bag: readonly string[]) {
+    const seen = new Set(bag);
+    if (seen.size !== bag.length) return false;
+    for (const world of worlds) {
+      for (const key of world.presentKeys) {
+        if (seen.has(key)) return false;
+        seen.add(key);
+      }
+    }
+    return true;
+  }
+
+  /** Travelling objects the robot carries right now (active room and bag). */
+  get carrying(): string[] {
+    const here = this.active.room.entities.flatMap(({ mechanism }) =>
+      mechanism?.type === 'item' && mechanism.carry && this.active.carries(mechanism.carry.key)?.carried ? [mechanism.carry.key] : []);
+    return [...here, ...this.bag];
+  }
+
+  /** Title of a room of the campaign (notebook headings). */
+  roomTitle(id: string) {
+    return this.rooms.get(id)?.room.title ?? id;
+  }
+
+  /** Names of the travelling objects the robot carries (from the room that declares each one). */
+  get carryingLabels(): string[] {
+    return this.carrying.map(key => {
+      for (const world of this.rooms.values()) {
+        const item = world.room.entities.find(({ mechanism }) => mechanism?.type === 'item' && mechanism.carry?.key === key);
+        if (item) return item.label;
+      }
+      return key;
+    });
   }
 
   private fromSnapshots(saved: Checkpoint) {
@@ -139,6 +197,10 @@ export class Journey {
     next.player.splice(0, 3, ...route.spawn);
     next.moving = false;
     next.stopDrive();
+    // The travelling objects follow the robot; the next room takes those it knows.
+    const carried = [...this.bag, ...this.active.release()];
+    this.bag.clear();
+    for (const key of carried) if (!next.receive(key)) this.bag.add(key);
     this.arrivals.set(next.room.id, [...route.spawn]);
     this.active = next;
     return next;
@@ -155,7 +217,18 @@ export class Journey {
    */
   restartActive() {
     const id = this.active.room.id;
+    const previous = this.active;
     const fresh = new World(this.active.room);
+    // Travelling objects: those now in another room (or in the bag) stay there; those brought
+    // into this room from elsewhere go back to the robot instead of vanishing with the reset.
+    const elsewhere = new Set(this.bag);
+    for (const [room, world] of this.rooms) if (room !== id) for (const key of world.presentKeys) elsewhere.add(key);
+    for (const entity of fresh.room.entities) {
+      const carry = entity.mechanism?.type === 'item' ? entity.mechanism.carry : undefined;
+      if (!carry) continue;
+      if (elsewhere.has(carry.key)) fresh.sendAway(carry.key);
+      else if (!carry.home && previous.carries(carry.key)?.here && !fresh.receive(carry.key)) this.bag.add(carry.key);
+    }
     const arrival = this.arrivals.get(id) ?? fresh.room.spawn;
     if (fresh.canSpawn(arrival)) fresh.player.splice(0, 3, ...arrival);
     this.rooms.set(id, fresh);

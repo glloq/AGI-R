@@ -66,6 +66,8 @@ export class World {
   private signals = new Map<string, Signal>();
   private optics!: ReturnType<typeof traceBeams>;
   private readonly inventory = new Set<string>();
+  /** Travelling objects (`carry`) that are in another room or with the robot elsewhere. */
+  private readonly away = new Set<string>();
   heading = 0;
   moving = false;
   /** Vertical speed in m/s (negative while falling). */
@@ -137,7 +139,66 @@ export class World {
       const sequence = new Sequence(mechanism.steps, port => this.signals.get(sources.get(port) ?? '') === true);
       this.sequences.push({ id, sequence, sources });
     }
+    for (const id of this.initialAway()) this.away.add(id);
     this.commands.register('interact', ({ entity }) => this.activate(entity));
+  }
+
+  /** Travelling objects that start in another room of the campaign. */
+  private initialAway() {
+    return this.room.entities.filter(({ mechanism }) => mechanism?.type === 'item' && mechanism.carry?.home === false).map(({ id }) => id);
+  }
+
+  private carryItem(key: string) {
+    return this.room.entities.find(({ mechanism }) => mechanism?.type === 'item' && mechanism.carry?.key === key);
+  }
+
+  /** Keys of the travelling objects present in this room (on the floor, carried, in a socket…). */
+  get presentKeys(): string[] {
+    return this.room.entities.flatMap(({ id, mechanism }) =>
+      mechanism?.type === 'item' && mechanism.carry && !this.away.has(id) ? [mechanism.carry.key] : []);
+  }
+
+  /** Whether this room knows the travelling object `key` (and where it is: here or away). */
+  carries(key: string) {
+    const item = this.carryItem(key);
+    return item ? { here: !this.away.has(item.id), carried: this.inventory.has(item.id) } : undefined;
+  }
+
+  /**
+   * The robot leaves the room: the travelling objects it carries go with it (they become away
+   * here). Returns their keys. Local objects stay in this room's inventory, as before.
+   */
+  release(): string[] {
+    const keys: string[] = [];
+    for (const id of [...this.inventory]) {
+      const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+      if (mechanism?.type !== 'item' || !mechanism.carry) continue;
+      this.inventory.delete(id);
+      this.away.add(id);
+      keys.push(mechanism.carry.key);
+    }
+    if (keys.length) this.changes++;
+    return keys;
+  }
+
+  /** The robot arrives carrying `key`: the object of this room with that key is now in its hands. */
+  receive(key: string) {
+    const item = this.carryItem(key);
+    if (!item || !this.away.has(item.id) || this.inventory.size >= INVENTORY_CAPACITY) return false;
+    this.away.delete(item.id);
+    this.inventory.add(item.id);
+    this.changes++;
+    return true;
+  }
+
+  /** Marks the object `key` as being elsewhere (a restarted room must not duplicate it). */
+  sendAway(key: string) {
+    const item = this.carryItem(key);
+    if (!item || this.away.has(item.id)) return false;
+    this.inventory.delete(item.id);
+    this.away.add(item.id);
+    this.changes++;
+    return true;
   }
 
   /** Complete, JSON-safe logical state (see world-snapshot.ts). */
@@ -157,6 +218,7 @@ export class World {
       elapsed: record(this.elapsed),
       sequences: Object.fromEntries(this.sequences.map(({ id, sequence }) => [id, sequence.state])) as WorldSnapshot['sequences'],
       inventory: [...this.inventory],
+      away: [...this.away],
       gripper: this.gripper.state,
       blocks: this.blocks.state,
       elevators: this.elevators.state,
@@ -192,6 +254,13 @@ export class World {
         !Object.keys(state.timers).every(of('timed-button')) || !sameKeys(this.elapsed.keys(), Object.keys(state.elapsed)) ||
         !sameKeys(this.sequences.map(({ id }) => id), Object.keys(state.sequences)) ||
         !state.inventory.every(of('item'))) return false;
+    // Snapshots made before travelling objects existed: those objects start where the room says.
+    const away = state.away ?? this.initialAway();
+    const travelling = (id: string) => {
+      const mechanism = entities.get(id)?.mechanism;
+      return mechanism?.type === 'item' && mechanism.carry !== undefined && !state.inventory.includes(id);
+    };
+    if (!away.every(travelling)) return false;
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
@@ -218,6 +287,8 @@ export class World {
     assign(this.elapsed, state.elapsed);
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
+    this.away.clear();
+    for (const id of away) this.away.add(id);
     this.refreshSignals();
     this.changes++;
     return !this.collides(this.player[0], this.player[2]);
@@ -272,7 +343,7 @@ export class World {
     // A hidden marking is only painted while revealed (robot lamp or its light).
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (
-      !this.inventory.has(entity.id) && this.consoles.holding(entity.id) === undefined && !this.room.entities.some(
+      !this.inventory.has(entity.id) && !this.away.has(entity.id) && this.consoles.holding(entity.id) === undefined && !this.room.entities.some(
         socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),
       )
     );
