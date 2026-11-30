@@ -76,7 +76,7 @@ Spécification : [console interactive](19-terminal-interactif.md). Décision : [
 - **Visages** : 42 expressions en paramètres de courbes (3,2 Ko). Chaque salle limite celles qui peuvent s’afficher.
 - **Scène** : « Console AGI-R et disquettes » (objectifs : console active, entrée dans la niche).
 
-Vérification : 220 tests unitaires (écran, insertion, éjection, instantané, schéma, bibliothèque de visages) ; e2e au clavier de la disquette d’accès (logo, visage, réaction « happy », niche ouverte). Contrôle visuel sous SwiftShader. Non mesuré sur matériel ancien.
+Vérification : 220 tests unitaires (écran, insertion, éjection, instantané, schéma, bibliothèque de visages) ; e2e 66/66 en local (aller-retours Blender 5.3 compris), dont la disquette d’accès au clavier (logo, visage, réaction « happy », niche ouverte). Contrôle visuel sous SwiftShader. Non mesuré sur matériel ancien.
 
 ## Projecteur photo : vraie focale (2026-11-30)
 
