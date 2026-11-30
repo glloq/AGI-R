@@ -1,5 +1,6 @@
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies } from './collision-bodies';
+import { Consoles } from './consoles';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
@@ -59,6 +60,8 @@ export class World {
   /** Accumulated true-input time of each signal timer. */
   private readonly elapsed = new Map<string, number>();
   private time = 0;
+  /** AGI-R consoles: power and floppy slot. */
+  readonly consoles: Consoles;
   private signals = new Map<string, Signal>();
   private optics!: ReturnType<typeof traceBeams>;
   private readonly inventory = new Set<string>();
@@ -79,6 +82,7 @@ export class World {
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
     this.bodies = collisionBodies(this.room.entities);
+    this.consoles = new Consoles(this.room.entities);
     this.blocks = new PushBlocks(this.bodies);
     this.elevators = new Elevators(this.room.entities);
     for (const link of this.room.links) {
@@ -155,6 +159,7 @@ export class World {
       elevators: this.elevators.state,
       body: this.body.state,
       fall: this.fall,
+      consoles: this.consoles.state,
     };
   }
 
@@ -188,6 +193,11 @@ export class World {
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.body.restore(state.body)) return false;
+    const isDisk = (id: string) => {
+      const mechanism = entities.get(id)?.mechanism;
+      return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
+    };
+    if (!this.consoles.restore(state.consoles, isDisk)) return false;
     this.fall = state.fall;
     for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
     this.time = state.time;
@@ -259,7 +269,7 @@ export class World {
     // A hidden marking is only painted while revealed (robot lamp or its light).
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (
-      !this.inventory.has(entity.id) && !this.room.entities.some(
+      !this.inventory.has(entity.id) && this.consoles.holding(entity.id) === undefined && !this.room.entities.some(
         socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),
       )
     );
@@ -706,6 +716,7 @@ export class World {
       return true;
     },
     switch: ({ id }, _, prior) => prior !== undefined && this.commitOutput(id, !prior),
+    'ai-console': ({ id }) => this.useConsole(id),
     socket: ({ id }, { item }, prior) => {
       if (prior === undefined || !this.commitOutput(id, !prior)) return false;
       if (prior) this.inventory.add(item);
@@ -734,6 +745,44 @@ export class World {
     if (!target || !mechanism) return false;
     const interaction = this.interactions[mechanism.type] as Interaction<Mechanism['type']> | undefined;
     return interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
+  }
+
+  /**
+   * E on an AGI-R console: power it on; when on, insert the first carried floppy, else eject the
+   * floppy inside, else power it off. Each step is atomic: a refused output undoes it.
+   */
+  private useConsole(id: string) {
+    const state = this.consoles.get(id);
+    if (!state) return false;
+    const commit = (undo: () => void, move?: () => void, rollback?: () => void) => {
+      move?.();
+      if (this.commitOutput(id, this.consoles.output(id))) {
+        this.changes++;
+        return true;
+      }
+      undo();
+      rollback?.();
+      return false;
+    };
+    if (!state.power) return commit(this.consoles.change(id, { power: true, poweredAt: this.time }));
+    if (state.disk) {
+      const disk = state.disk;
+      if (this.inventory.size >= INVENTORY_CAPACITY) return false;
+      return commit(this.consoles.change(id, { disk: null, diskAt: this.time }), () => this.inventory.add(disk), () => this.inventory.delete(disk));
+    }
+    const carried = [...this.inventory].find(item => {
+      const mechanism = this.room.entities.find(entity => entity.id === item)?.mechanism;
+      return mechanism?.type === 'item' && mechanism.disk !== undefined;
+    });
+    if (carried) {
+      return commit(this.consoles.change(id, { disk: carried, diskAt: this.time }), () => this.inventory.delete(carried), () => this.inventory.add(carried));
+    }
+    return commit(this.consoles.change(id, { power: false }));
+  }
+
+  /** World time in seconds (console animations read it; the view never writes it). */
+  get seconds() {
+    return this.time;
   }
 
   private commitOutput(id: string, value: Signal) {

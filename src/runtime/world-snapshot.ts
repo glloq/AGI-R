@@ -38,6 +38,10 @@ export const worldSnapshotSchema = z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
   })), {}),
   body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive) }), { head: 0, lamp: false, charge: null }),
+  /** AGI-R consoles (power, floppy slot); times are world seconds, -1 for never. */
+  consoles: z._default(z.record(id, z.strictObject({
+    power: z.boolean(), disk: z.nullable(id), poweredAt: finite, diskAt: finite,
+  })), {}),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

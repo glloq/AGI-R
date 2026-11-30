@@ -44,6 +44,8 @@ export const kitAssets = {
   'floor-plate': { label: 'Plaque au sol', size: [0.6, 0.03, 0.6], category: 'mécanisme', mechanisms: ['plate', 'weight-plate'] },
   'cargo-crate': { label: 'Caisse renforcée', size: [0.5, 0.5, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
   terminal: { label: 'Console terminal', size: [0.4, 0.38, 0.22], category: 'mécanisme', mechanisms: ['terminal'] },
+  'ai-console': { label: 'Console AGI-R', size: [0.5, 0.5, 0.32], category: 'mécanisme', mechanisms: ['ai-console'] },
+  floppy: { label: 'Disquette', size: [0.12, 0.02, 0.12], category: 'mécanisme', mechanisms: ['item'] },
   'exit-hatch': { label: 'Trappe de sortie', size: [0.65, 0.08, 0.3], category: 'structure', mechanisms: ['exit'] },
   beacon: { label: 'Balise de visée', size: [0.25, 0.2, 0.12], category: 'optique', mechanisms: ['facing-sensor'] },
   barrel: { label: 'Fût', size: [0.5, 0.8, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
@@ -97,7 +99,7 @@ const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
   mirror: 'mirror', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
-  item: 'module', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
+  item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
   'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
 };
 for (const type of logic) defaults[type] = 'logic-unit';
@@ -115,6 +117,7 @@ export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.shape === 'ramp') return 'ramp';
   if (entity.mechanism?.type === 'light') return lightAssets[entity.mechanism.style];
   const type = entity.mechanism?.type;
+  if (entity.mechanism?.type === 'item' && entity.mechanism.disk) return 'floppy';
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';
 }
