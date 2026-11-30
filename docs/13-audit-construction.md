@@ -36,3 +36,7 @@ Pour le banc optique, sélectionner le filtre ou le détecteur dans le plan pour
 ## Atelier de construction
 
 La colonne gauche rassemble les outils de création et les prefabs. Au centre, le plan reste à côté de la vue jouable dans le même espace de travail. L’inspecteur à droite permet de régler position, dimensions, couleur et finition, ainsi que les paramètres disponibles pour le type d’objet. Les connexions se créent et se suppriment depuis la section Signaux. La suppression d’un élément référencé demande de déconnecter ses liens au préalable. Les fichiers, le JSON et le catalogue restent accessibles dans le panneau repliable en bas.
+
+### Placement sur le plan
+
+Glisser un objet dans le plan modifie ses coordonnées X et Z. L’altitude Y se règle dans l’inspecteur. Le menu **Accrochage** propose 25 cm, 10 cm ou un placement libre. Le plan reste à la même échelle pendant le glissé. Un relâchement valide un seul déplacement dans l’historique, et Échap annule le glissé en cours. Après sélection, les flèches déplacent aussi l’objet quand le plan a le focus. En mode libre, elles déplacent de 1 cm.

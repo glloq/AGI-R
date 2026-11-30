@@ -752,3 +752,33 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
   await page.keyboard.up('s');
   expect(await heading()).toBe(settled);
 });
+
+test('déplace un objet sur le plan avec la grille, annule le glissé et déplace au clavier', async ({ page }) => {
+  await page.goto('./#/studio');
+  await page.getByRole('button', { name: 'Créer la salle fermée' }).click();
+  await page.getByRole('button', { name: 'Ajouter un élément' }).click();
+  const plan = page.locator('canvas[data-plan]');
+  await plan.scrollIntoViewIfNeeded();
+  const box = (await plan.boundingBox())!;
+  const scale = 296 / 4.3;
+  const x = box.x + (320 + 0.6 * scale) * box.width / 640;
+  const y = box.y + (160 - 0.6 * scale) * box.height / 320;
+  const dx = scale * box.width / 640;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx * 0.63, y, { steps: 5 });
+  await page.mouse.up();
+  const position = page.getByLabel('X (m)', { exact: true });
+  await expect(page.getByLabel('Entité', { exact: true })).toHaveValue('block-1');
+  await expect(position).toHaveValue('1.25');
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await expect(position).toHaveValue('0.6');
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx * 0.63, y, { steps: 5 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(position).toHaveValue('0.6');
+  await plan.press('ArrowRight');
+  await expect(position).toHaveValue('0.85');
+});
