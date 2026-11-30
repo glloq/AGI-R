@@ -7,6 +7,8 @@ import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountStudioSettings } from './studio-settings';
+import { mountTextures, texturesMarkup } from './studio-textures';
+import { roomSchema } from '../content/room';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { describeError } from '../content/validation-messages';
 import { replay } from '../runtime/replay';
@@ -55,6 +57,13 @@ export function mount(host: HTMLElement) {
           <tbody data-signals></tbody>
         </table>
       </details>
+    </section>
+    <section class="panel studio-files">
+      <h2>Fichiers</h2>
+      <label for="studio-room-file">Ouvrir une salle JSON</label>
+      <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
+      <button type="button" data-room-export>Exporter la salle JSON</button>
+      ${texturesMarkup}
     </section>
     ${checksMarkup}`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
@@ -277,6 +286,29 @@ export function mount(host: HTMLElement) {
     tools.drop(dragged, event.clientX, event.clientY);
     dragged = undefined;
   });
+  // Files: open a room (validated, then edited), export the current document, imported textures.
+  const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
+  roomFile.onchange = async () => {
+    const selected = roomFile.files?.[0];
+    roomFile.value = '';
+    if (!selected) return;
+    try {
+      if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
+      const room = roomSchema.parse(JSON.parse(await selected.text()));
+      title.textContent = room.title;
+      await editor.edit(room);
+      syncMode();
+      editStatus.textContent = `Salle « ${room.title} » ouverte en édition.`;
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
+  };
+  host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
+    if (!active) return;
+    const room = editor.document ?? session.world.room;
+    download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+  };
+  const textures = mountTextures(host, () => catalog.refresh());
   // New room from a model: built, validated, then opened in edit mode.
   const newRoom = host.querySelector<HTMLFormElement>('[data-new-room-form]')!;
   newRoom.onsubmit = async event => {
@@ -316,6 +348,7 @@ export function mount(host: HTMLElement) {
     mounted = false;
     kitLifetime.abort();
     tools.dispose();
+    textures.dispose();
     settings.dispose();
     catalog.dispose();
     editor.dispose();

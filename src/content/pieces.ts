@@ -40,6 +40,32 @@ const pieces = {
     mechanism: { type: 'decal', facing: '+z', content: 'document', document: { title: 'Note', lines: ['Code du casier : 4 1 7', 'Ne pas oublier.'] }, frame: 'none', clue: true, reveal: 'always' } },
   laser: { label: 'Émetteur laser', solid: false, size: [0.18, 0.16, 0.3], y: 0.08, model: 'laser-emitter',
     mechanism: { type: 'projector', radians: 0, range: 6, controlled: false } },
+  // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
+  lever: { label: 'Levier', solid: false, size: [0.1, 0.4, 0.1], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
+  crank: { label: 'Manivelle', solid: false, size: [0.3, 0.1, 0.1], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
+  gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, phase: 0 } },
+  slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], radians: Math.PI / 2, blocksLight: true } },
+  'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
+  counter: { label: 'Compteur', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
+  'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
+  plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
+  'weight-plate': { label: 'Plaque de poids', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'weight-plate', threshold: 10 } },
+  exit: { label: 'Sortie', solid: false, size: [0.65, 0.08, 0.3], y: 0.04, mechanism: { type: 'exit', locked: false } },
+  and: { label: 'Porte ET', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'and' } },
+  or: { label: 'Porte OU', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'or' } },
+  xor: { label: 'Porte OU exclusif', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'xor' } },
+  not: { label: 'Inverseur', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'not' } },
+  latch: { label: 'Mémoire', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'latch', initial: false } },
+  'signal-timer': { label: 'Minuterie', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'signal-timer', seconds: 3 } },
+  sequence: { label: 'Séquence', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sequence', steps: ['a', 'b', 'c'] } },
+  mirror: { label: 'Miroir fixe', solid: false, size: [0.5, 0.5, 0.05], y: 0.5, mechanism: { type: 'mirror', axis: 'y' } },
+  projector: { label: 'Projecteur à rayon', solid: false, size: [0.15, 0.18, 0.15], y: 0.4, mechanism: { type: 'projector', radians: 0, range: 5, controlled: false } },
+  receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
+  'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
+  'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
+  terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
+    mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
+  module: { label: 'Module transportable', solid: false, size: [0.22, 0.16, 0.18], y: 0.08, mechanism: { type: 'item' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -100,7 +126,8 @@ export function pieceOptions(): [value: string, label: string][] {
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
-  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo'].includes(choice)) return 'any';
+  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter',
+    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';

@@ -81,7 +81,9 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 | Audio | — | ⬜ à faire |
 | Terminal | `terminal` (questions), `ai-console` (console AGI-R) | ✅ |
 
-Éléments du catalogue demandés qui n’existent pas encore dans le moteur, et ne sont donc pas affichés : pistons, relais et connecteurs autonomes, lentilles, lasers continus, verre (transparence), clés, zones de déclenchement libres, lumière directionnelle par salle, sorties placées depuis le catalogue.
+Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des réglages par défaut valides : leviers, manivelles, engrenages, coulisses, boutons temporisés, compteurs, blocs poussables, plaques, sortie, portes logiques, mémoires, minuteries, séquences, miroirs, projecteurs, détecteurs, filtres, capteurs d’orientation, terminaux, modules, console AGI-R, disquettes.
+
+Éléments demandés qui n’existent pas encore dans le moteur, et ne sont donc pas affichés : pistons, relais et connecteurs autonomes, lentilles réfractives, verre (transparence), clés et serrures dédiées, zones de déclenchement libres, lumière directionnelle par salle.
 
 ## Phases
 
@@ -89,7 +91,7 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
 | S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
-| S3 | Plan 2D, JSON, GLB, packs de kit et de textures dans des panneaux du Studio ; retrait de l’outil séparé | ⬜ |
+| S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux : rotation UV, rugosité, émission ⬜ | 🟡 |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
 | S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |

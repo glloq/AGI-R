@@ -161,3 +161,19 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await page.mouse.click(x2, y2);
   await expect(canvas).not.toHaveAttribute('data-edit-selection', 'cargo-crate-2');
 });
+
+test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fichiers', async ({ page }) => {
+  await page.goto('./?page=studio&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter la salle JSON' }).click();
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync((await (await pending).path())!, 'utf8');
+  expect(JSON.parse(text).id).toBe('materials-lab');
+  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Matériaux et marquages');
+  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":9}') });
+  await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
+});
