@@ -83,7 +83,7 @@ Vérification : typecheck, lint et build passent, ainsi que 177 tests unitaires.
 - la tête sous un linteau et l’épuisement de la batterie ;
 - l’alignement de l’ombre et le capteur de lumière ;
 - les règles du schéma ;
-- l’égalité rejeu/restauration sur les 29 scènes.
+- l’égalité rejeu/restauration sur les 28 scènes.
 
 Contrôle visuel sous SwiftShader : l’ombre de la flèche est lisible de face, réduite à un trait de profil, et conservée en économique.
 
