@@ -50,7 +50,7 @@ export function mount(host: HTMLElement) {
     </details>
     </section>`;
   const result = host.querySelector<HTMLElement>('[data-result]')!;
-  const input = host.querySelector('textarea')!;
+  const input = host.querySelector<HTMLTextAreaElement>('#room-data')!;
   input.value = JSON.stringify(room, null, 2);
   let textureChoices: () => readonly Choice[] = () => [];
   const { replace, refresh: refreshEditor } = mountEditor(host, input, () => textureChoices());

@@ -18,7 +18,8 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | Barre supérieure | Éditer / Jouer, Nouvelle salle (modèle et dimensions), profil, affichage des panneaux |
 | Gauche | Catalogue universel : recherche, catégories, glisser-déposer |
 | Centre | La vue 3D, qui prend toute la place libre, aussi pendant les tests |
-| Droite | Inspecteur : outils de scène (viser une cible, départ du robot), entité, grilles, matériaux par face, marquages, signaux, annuler/rétablir |
+| Droite | Inspecteur : outils de scène (viser une cible, départ du robot, réglages de l’objet, réglages de la salle), entité, grilles, matériaux par face, marquages, signaux, annuler/rétablir |
+| Fenêtre de réglages | Selon la sélection : affichage (œuvre et cadre en images, document), lampe (curseurs avec aperçu), console AGI-R (visages en images), terminal, mécanisme en JSON ; salle (dimensions, ambiance, batterie) |
 | Bas | Outils de test : scène de référence, pause, pas d’un tick, rejeu, trace, signaux en direct, objectifs et couverture |
 
 Les panneaux latéraux se redimensionnent avec leurs séparateurs (souris ou flèches du clavier) et se masquent depuis la barre ; ces réglages sont retenus par le navigateur. Le plan 2D et les fichiers (JSON, GLB, packs de kit et de textures) restent pour l’instant un outil séparé, « Plan 2D et fichiers » (`?page=atelier`), ouvert avec le document en cours (phase S3).
@@ -31,7 +32,7 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique (`con
 
 ## Catalogue et placement
 
-Catégories actuelles : Construction, Mobilier, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées.
+Catégories actuelles : Construction, Mobilier, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées. Chaque élément est présenté par une vignette rendue avec le kit du jeu.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 
@@ -86,8 +87,8 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 | Phase | Contenu | État |
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
-| S2 | Sélection multiple et groupes, masquer, isoler, verrouiller, référentiel local et pivots, alignement objet/axe, édition des dimensions de la salle après création | ⬜ |
+| S2 | Fenêtre de réglages par type d’objet (affichages, lampes, console, terminal, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux ✅ ; sélection multiple et groupes, masquer, isoler, verrouiller, référentiel local et pivots, alignement objet/axe ⬜ | 🟡 |
 | S3 | Plan 2D, JSON, GLB, packs de kit et de textures dans des panneaux du Studio ; retrait de l’outil séparé | ⬜ |
-| S4 | Inspecteur d’éclairage avec aperçu immédiat (intensité, angle, température, ombres) et distinction décoratif / fonctionnel dans l’interface ; matériaux : rotation UV, rugosité, émission | ⬜ |
+| S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux : rotation UV, rugosité, émission ⬜ | 🟡 |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
 | S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |
