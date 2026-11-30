@@ -37,6 +37,26 @@ export async function face(page: Page, heading: number, paused = false) {
   else await page.waitForTimeout(233);
 }
 
+/** Turns by short taps until the heading is within `tolerance` (fine aim, e.g. a projection). */
+export async function aim(page: Page, heading: number, tolerance = 0.04) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  const error = async () => {
+    const angle = Number(await canvas.getAttribute('data-robot-heading')) - heading;
+    return Math.atan2(Math.sin(angle), Math.cos(angle));
+  };
+  await face(page, heading);
+  for (let tries = 0; tries < 60; tries++) {
+    const remaining = await error();
+    if (Math.abs(remaining) < tolerance) return;
+    const key = remaining > 0 ? 'd' : 'KeyA';
+    await page.keyboard.down(key);
+    await page.waitForTimeout(Math.abs(remaining) > 0.3 ? 120 : 35);
+    await page.keyboard.up(key);
+    await page.waitForTimeout(90);
+  }
+  expect(Math.abs(await error()), `heading ${heading.toFixed(2)}`).toBeLessThan(tolerance);
+}
+
 export async function approachPrompt(page: Page, heading: number, prompt: string) {
   await face(page, heading);
   await page.keyboard.down('w');

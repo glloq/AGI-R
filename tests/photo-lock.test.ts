@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { insertPrefab } from '../src/content/prefabs';
 import { createClosedRoom } from '../src/content/room-builder';
-import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectedPhotoWidth, projectorConeAngle, robotSight } from '../src/runtime/photo-sight';
+import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectorConeAngle, robotSight } from '../src/runtime/photo-sight';
 import { World } from '../src/runtime/world';
 
 function fixture() {
@@ -37,22 +37,6 @@ it('identifie le premier obstacle à la place d’un indice masqué', () => {
   expect(look(world)?.id).toBe('obstacle');
 });
 
-it('exige le bon angle de grille même lorsque la photo contient le bon indice', () => {
-  const room = insertPrefab(
-    { ...createClosedRoom('moire-test', 'Atelier', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] },
-    'moire', [0, 0, 0],
-  );
-  const world = new World(room);
-  world.heading = -Math.PI / 2;
-  const reader = look(world)!;
-  expect(world.readPhoto(reader, 'moire-panel')).toBe(false);
-  expect(world.interact('moire-1-crank')).toBe(true);
-  expect(world.photoAngle(reader)).toBeCloseTo(Math.PI / 8);
-  expect(world.readPhoto(reader, 'mauvais-indice')).toBe(false);
-  expect(world.readPhoto(reader, 'moire-panel')).toBe(true);
-  expect(world.active('moire-1-door')).toBe(true);
-});
-
 it('recule dans le référentiel du robot sans changer son cap', () => {
   const world = new World(fixture());
   world.step(1, 0, 1 / 30);
@@ -73,15 +57,7 @@ it('agrandit la projection proportionnellement à la distance de la face visée'
   const far = firstPhotoSurface(world, [0, 0.3, 1.4], [0, 0, -1])!;
   expect(far.entity.id).toBe(near.entity.id);
   expect(far.distance - near.distance).toBeCloseTo(0.6);
-  expect(projectedPhotoWidth(0.75, 16 / 9, 4, 2)).toBeCloseTo(0.5);
-  expect(projectedPhotoWidth(1.5, 16 / 9, 4, 2)).toBeCloseTo(1);
-});
-
-it('ajuste la projection à la largeur et à la hauteur disponibles sans déformer la photo', () => {
-  expect(projectedPhotoWidth(3, 16 / 9, 0.8, 2)).toBeCloseTo(0.8);
-  expect(projectedPhotoWidth(3, 16 / 9, 4, 0.45)).toBeCloseTo(0.8);
-  expect(projectedPhotoWidth(3, 9 / 16, 4, 0.8)).toBeCloseTo(0.45);
-  expect(projectedPhotoWidth(3, 16 / 9, 0, 2)).toBe(0);
+  expect(projectedImageSize(1.5, 16 / 9, 1.5).width / projectedImageSize(0.75, 16 / 9, 1.5).width).toBeCloseTo(2);
 });
 
 it('le projecteur a une focale fixe : deux fois plus loin, une image deux fois plus grande, sans limite de surface', () => {
@@ -113,6 +89,4 @@ it('l’angle de projection réglable agrandit ou réduit l’image à distance 
   expect(projectorConeAngle(4 / 3, 0.8)).toBeGreaterThan(projectorConeAngle(4 / 3));
   expect(clampThrow(0.1)).toBe(PROJECTOR_THROW.min);
   expect(clampThrow(9)).toBe(PROJECTOR_THROW.max);
-  // On a reader, a wider angle still never leaves its face.
-  expect(projectedPhotoWidth(3, 4 / 3, 0.8, 2, 0.6)).toBeCloseTo(0.8, 9);
 });

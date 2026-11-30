@@ -466,3 +466,37 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').parent).toBeUndefined();
 });
+
+test('secret visuel : génère les deux images, les télécharge et ajoute la station autour du départ', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await page.getByRole('button', { name: 'Secret visuel…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Secret visuel en deux images' });
+  await expect(dialog).toBeVisible();
+  // Unsupported characters are explained, the previews follow the text.
+  await dialog.getByLabel(/^Secret/).fill('é');
+  await expect(dialog.locator('[data-visual-secret-status]')).toContainText('non pris en charge');
+  await dialog.getByLabel(/^Secret/).fill('r2');
+  await expect(dialog.locator('[data-visual-secret-status]')).toContainText('416 × 288 px');
+  await dialog.getByLabel('Type').selectOption('moire');
+  await expect(dialog.locator('[data-preview="ab"]')).toHaveJSProperty('width', 416);
+  const pending = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Télécharger A et B (PNG)' }).click();
+  expect((await pending).suggestedFilename()).toBe('secret-r2-a.png');
+  await dialog.getByRole('button', { name: 'Ajouter à la salle' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-edit-message]')).toContainText('Secret « R2 » ajouté');
+  await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
+  const room = await downloadRoom(page);
+  const screen = room.entities.find((entity: { id: string }) => entity.id === 'secret-1-image-b');
+  const image = room.entities.find((entity: { id: string }) => entity.id === 'secret-1-image-a');
+  expect(image.mechanism.texture).toMatch(/^tex-[0-9a-f]{16}$/);
+  expect(screen.mechanism.match).toEqual({ image: image.mechanism.texture, snap: true });
+  expect(room.entities.find((entity: { id: string }) => entity.id === 'secret-1-terminal').mechanism.answers).toEqual(['R2']);
+  expect(room.links).toContainEqual({ from: 'secret-1-terminal', to: 'secret-1-door', input: 'in' });
+});

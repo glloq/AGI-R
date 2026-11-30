@@ -75,6 +75,17 @@ L’onglet « Arborescence » du panneau de gauche présente la salle comme l’
 - **Effet** : déplacer ou tourner un parent (glisser, flèches, axes, alignement, inspecteur, quart de tour) emporte ses enfants autour de son centre ; dupliquer, masquer ou isoler un parent agit aussi sur ses enfants ; supprimer un parent libère ses enfants. Une rotation sur X/Z est refusée si un enfant est un mécanisme.
 - Données : champ `parent` (identifiant), validé (parent existant, pas de boucle). Le jeu l’ignore : les positions restent dans le monde.
 
+## Secret visuel en deux images
+
+« Secret visuel… » (outils de la salle, en édition) fabrique une énigme de cryptographie visuelle **à partir d’images**, sans code. Le créateur saisit un secret de 1 à 4 caractères (chiffres, lettres A–Z, - + ?) et choisit le type :
+
+- **Partage aléatoire** : chaque image seule est du bruit, et seule la superposition montre le secret ;
+- **Moiré** : deux trames de lignes. Le secret apparaît une fois alignées et des franges se forment hors d’échelle. La forme se devine sur B vue de près.
+
+La fenêtre montre A, B et A × B (ce que verra le robot). « Nouveau tirage » change le bruit et « Télécharger A et B (PNG) » enregistre les images. « Ajouter à la salle » range les images comme textures importées et pose la station autour du départ du robot. L’image A se trouve 2 m devant, l’écran B 1,8 m à droite (`match` vers A, calage actif), et le terminal avec la porte à gauche. On peut ensuite tout déplacer.
+
+En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Il reste à le taper au terminal. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence » et dans le catalogue des matériaux.
+
 ## Outils de la vue et transformations sur trois axes
 
 Une barre en haut à gauche de la vue choisit ce que fait le clic :

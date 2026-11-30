@@ -20,7 +20,7 @@ Lire [AGENTS](../AGENTS.md), [architecture](02-architecture.md), [performance](0
 | src/runtime/world.ts, tracked-drive.ts, robot.ts, src/core/segment.ts | Collisions AABB et déplacement horizontal ; pas de rotation physique générique |
 | src/runtime/gripper.ts, world.ts | Portée 0,40 m, hauteur 0,11 m, un accessoire non solide ≤24 cm, rotation miroir Y par 15°, dépose au sol |
 | src/runtime/optics.ts, signals.ts, photo-sight.ts | Rayons 3D, filtres, miroirs, récepteurs ; certaines portes transparentes aux rayons |
-| src/rendering/robot-photo.ts, runtime/photo-sight.ts | Photo max 768 px, capture événementielle, projection sur une face de collider, ratio 1,5, portée 6 m, moiré/cipher |
+| src/rendering/robot-photo.ts, runtime/photo-sight.ts, runtime/photo-match.ts | Photo max 768 px avec exposition automatique, capture événementielle, projecteur réel à 1:1 après la photo, portée 6 m, secrets visuels par images (calage géométrique sur l’écran B, ADR 0010) |
 | src/rendering/view.ts, wall-finish.ts, glb.ts, robot-visual.ts | Matériaux partagés, ombres sur invalidation, GLB séparé de logique |
 | src/rendering/metrics.ts, src/apps/benchmark.ts | Fenêtre glissante 301 échantillons ; collecte longue à compléter |
 | src/core/loading.ts, src/loading/browser.ts, main.ts, session.ts | Chargement auto/eco/fast, premier rendu avant GLB robot, reprise WebGL ; étendre sans réécrire |

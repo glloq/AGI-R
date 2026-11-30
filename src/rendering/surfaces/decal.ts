@@ -4,6 +4,9 @@ import type { markingSymbols } from '../../content/surface-materials';
 import { paintArtwork, paintDocument } from './artworks';
 
 type Decal = Extract<Mechanism, { type: 'decal' }>;
+
+/** Albedo of superimposition screens (sRGB hex). */
+export const SCREEN_GREY = 0x707070;
 type Symbol = (typeof markingSymbols)[number];
 
 /** Painted size of a marking: the two box axes across its facing direction (width, height). */
@@ -98,10 +101,16 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture) {
   const ownedTexture = picture ? new CanvasTexture(picture) : undefined;
   if (ownedTexture) ownedTexture.colorSpace = SRGBColorSpace;
   const map = ownedTexture ?? (marking.texture && imported ? imported(marking.texture) : undefined);
+  // A superimposition screen (visual secret) only reflects light: glowing would add its own
+  // picture everywhere and wash out what the projected photo reveals.
+  const glow = marking.clue && !marking.match;
   const material = new MeshStandardMaterial({
+    // A grey screen, like a real projection screen: room light barely shows on it while the
+    // projector (far stronger) still reaches full white, so the revealed secret keeps its contrast.
+    color: marking.match ? SCREEN_GREY : 0xffffff,
     map, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    emissive: marking.clue ? 0xffffff : 0x000000, emissiveMap: marking.clue ? map ?? null : null, emissiveIntensity: marking.clue ? 0.45 : 0,
+    emissive: glow ? 0xffffff : 0x000000, emissiveMap: glow ? map ?? null : null, emissiveIntensity: glow ? 0.45 : 0,
   });
   material.name = `marking:${entity.id}`;
   const geometry = new PlaneGeometry(extent[0], extent[1]);

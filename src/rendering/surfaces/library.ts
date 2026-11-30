@@ -55,6 +55,9 @@ export class SurfaceLibrary {
       const loaded = texture;
       void this.source(id).then(image => {
         if (!image || this.disposed) return;
+        // The GPU storage was allocated at the fallback size: release it so the picture is
+        // uploaded at its own size (same Texture object, so no material recompiles).
+        loaded.dispose();
         loaded.image = image;
         loaded.needsUpdate = true;
         this.onChange?.();

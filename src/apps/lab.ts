@@ -8,6 +8,7 @@ import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
 import { mountSceneTree } from './scene-tree';
+import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { roomSchema } from '../content/room';
@@ -257,6 +258,7 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
+  mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!);
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
     const room = editor.document;
@@ -281,7 +283,7 @@ export function mount(host: HTMLElement) {
       const rect = stage.getBoundingClientRect();
       tools.drop(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
-    textures: async () => (await import('../loading/texture-store')).listTextures(),
+    textures: async () => (await import('../loading/pictures')).listPictures(),
   });
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;

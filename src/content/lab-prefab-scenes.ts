@@ -12,13 +12,16 @@ export const photoRoom = () => insertPrefab(
   'photo-lock', [0, 0, 0],
 );
 
+/** Dim room: projected light reveals the secret better when the ambient light stays low. */
+const dim = { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 } };
+
 export const moireRoom = () => insertPrefab(
-  { ...createClosedRoom('moire-lab', 'Photo et moiré', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] },
+  { ...createClosedRoom('moire-lab', 'Moiré en deux trames', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8], lighting: dim },
   'moire', [0, 0, 0],
 );
 
 export const cipherRoom = () => insertPrefab(
-  { ...createClosedRoom('cipher-lab', 'Chiffre masqué', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] },
+  { ...createClosedRoom('cipher-lab', 'Secret visuel en deux images', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8], lighting: dim },
   'cipher', [0, 0, 0],
 );
 

@@ -3,6 +3,8 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
+import { frameThrow, photographedImages } from '../runtime/photo-match';
+import { Vector3 } from 'three';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
@@ -29,8 +31,8 @@ export function startSession(
   const clock = new EngineClock();
   const controller = new AbortController();
   const { signal } = controller;
-  // Imported textures load from the local store only when a room actually uses one.
-  const view = new View(host, world, photo, model, options.kit, id => import('../loading/texture-store').then(store => store.textureImage(id)),
+  // Pictures (bundled images, imported textures) load only when a room actually uses one.
+  const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
     options.editable);
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
@@ -285,8 +287,24 @@ export function startSession(
         capturePending = false;
         if (firstPerson) {
           const marker = photoTarget()?.mechanism;
-          captureFailed = !photo.capture(view.renderer.getContext(), marker?.type === 'photo-clue' ? marker.code : undefined);
+          const gl = view.renderer.getContext();
+          const crop = photoFrame(gl.drawingBufferWidth, gl.drawingBufferHeight);
+          const camera = view.camera;
+          const point = new Vector3();
+          // Image markings caught in the frame (geometry): a visual secret knows where its image A is.
+          const images = photographedImages(world, camera.position.toArray(), position => {
+            point.set(...position).project(camera);
+            if (point.z > 1) return undefined;
+            const x = (point.x + 1) / 2 * gl.drawingBufferWidth;
+            const y = (1 - point.y) / 2 * gl.drawingBufferHeight;
+            return [(x - crop.x) / crop.width, (y - crop.y) / crop.height];
+          });
+          const shotThrow = frameThrow(camera.fov, crop.width, gl.drawingBufferHeight);
+          captureFailed = !photo.capture(gl, marker?.type === 'photo-clue' ? marker.code : undefined, images, shotThrow);
           if (!captureFailed) {
+            // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
+            projectionThrow = clampThrow(shotThrow);
+            expose('photoImages', images.map(image => image.image).join(','));
             thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
             thumbnail.hidden = false;
           }

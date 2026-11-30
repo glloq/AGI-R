@@ -666,22 +666,10 @@ export class World {
     return entity.mechanism?.type === 'exit' && (!entity.mechanism.locked || this.active(entity.id));
   }
 
-  photoAngle(target: Entity) {
-    const link = this.room.links.find(link => link.to === target.id && link.input === 'angle');
-    if (!link) return 0;
-    return this.angle(link.from) * (link.factor ?? 1);
-  }
-
+  /** A photo of the matching clue projected on a photo reader (codes compared, never pixels). */
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
     if (reader?.type !== 'photo-reader' || reader.code !== code) return false;
-    const preset = reader.cipher ?? reader.moire;
-    if (preset) {
-      const delta = this.photoAngle(target) - preset.target;
-      const symmetry = reader.cipher ? 1 : 2;
-      const wrapped = Math.atan2(Math.sin(symmetry * delta), Math.cos(symmetry * delta)) / symmetry;
-      if (Math.abs(wrapped) > preset.tolerance) return false;
-    }
     return this.commitOutput(target.id, true);
   }
 

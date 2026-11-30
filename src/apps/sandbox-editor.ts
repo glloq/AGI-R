@@ -401,8 +401,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     setTool(tool);
     message.textContent = 'Mode édition : simulation en pause. Vue : glisser pour tourner, clic droit ou flèches pour déplacer, molette pour zoomer.';
     select(undefined);
-    const { listTextures } = await import('../loading/texture-store');
-    textures = (await listTextures()).map(texture => ({ id: texture.id, label: texture.label }));
+    const { listPictures } = await import('../loading/pictures');
+    textures = await listPictures();
     if (editing()) fields.load(entity());
   }
 

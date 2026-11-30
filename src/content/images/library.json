@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "images": [
+    {
+      "id": "img-share-4-a", "label": "Secret partagé « 4 » · image A (à photographier)", "file": "share-4-a.png",
+      "width": 224, "height": 288,
+      "recipe": { "secret": "4", "kind": "share", "seed": "agi-r/share-4", "part": "a", "scale": 16 }
+    },
+    {
+      "id": "img-share-4-b", "label": "Secret partagé « 4 » · image B (écran de superposition)", "file": "share-4-b.png",
+      "width": 224, "height": 288,
+      "recipe": { "secret": "4", "kind": "share", "seed": "agi-r/share-4", "part": "b", "scale": 16 }
+    },
+    {
+      "id": "img-moire-7-a", "label": "Moiré « 7 » · trame A (à photographier)", "file": "moire-7-a.png",
+      "width": 224, "height": 288,
+      "recipe": { "secret": "7", "kind": "moire", "seed": "agi-r/moire-7", "part": "a", "scale": 8 }
+    },
+    {
+      "id": "img-moire-7-b", "label": "Moiré « 7 » · trame B (écran de superposition)", "file": "moire-7-b.png",
+      "width": 224, "height": 288,
+      "recipe": { "secret": "7", "kind": "moire", "seed": "agi-r/moire-7", "part": "b", "scale": 8 }
+    },
+    {
+      "id": "img-share-r1-a", "label": "Secret partagé « R1 » · image A (à photographier)", "file": "share-r1-a.png",
+      "width": 416, "height": 288,
+      "recipe": { "secret": "R1", "kind": "share", "seed": "agi-r/share-r1", "part": "a", "scale": 16 }
+    },
+    {
+      "id": "img-share-r1-b", "label": "Secret partagé « R1 » · image B (écran de superposition)", "file": "share-r1-b.png",
+      "width": 416, "height": 288,
+      "recipe": { "secret": "R1", "kind": "share", "seed": "agi-r/share-r1", "part": "b", "scale": 16 }
+    }
+  ]
+}

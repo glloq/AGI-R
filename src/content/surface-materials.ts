@@ -28,8 +28,16 @@ export const proceduralMaterialIds = Object.keys(surfaceMaterials) as [Procedura
 /** Imported texture ids: `tex-` followed by the first 16 hex digits of the SHA-256 of the file. */
 export const TEXTURE_ID = /^tex-[0-9a-f]{16}$/;
 
+/** Images bundled with the game (src/content/images/library.json): `img-` and a readable name. */
+export const IMAGE_ID = /^img-[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** A picture reference: an imported texture (browser store) or a bundled image. */
+export function isPictureId(id: string) {
+  return TEXTURE_ID.test(id) || (IMAGE_ID.test(id) && id.length <= 48);
+}
+
 export function isSurfaceMaterial(id: string) {
-  return Object.hasOwn(surfaceMaterials, id) || TEXTURE_ID.test(id);
+  return Object.hasOwn(surfaceMaterials, id) || isPictureId(id);
 }
 
 /** Faces of an entity box, named for authoring (north = -Z, as the robot starts facing it). */

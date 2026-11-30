@@ -82,11 +82,15 @@ Déclarer la structure et les ports d’un nouveau type dans `src/content/room.t
 Photographier en vue robot avec E en visant le centre de la plaque. La première surface solide rencontrée dans l’axe de la vue détermine l’indice enregistré. Projeter avec P sur un lecteur configuré avec le même code. La reconnaissance par la géométrie reste identique dans tous les profils. Une nouvelle photo remplace l’image et son éventuel indice. La reconnaissance reste active jusqu’à la réinitialisation de la salle.
 
 
-Un lecteur muni de `moire` combine la photo avec deux réseaux de bandes. Son port angulaire `angle` commande l’orientation relative des grilles. La lecture exige aussi que l’écart à `moire.target` soit inférieur ou égal à `moire.tolerance`, modulo un demi-tour. Le motif est recalculé uniquement quand la photo ou l’angle change. Cette première version sert à l’alignement optique. La combinaison libre de plusieurs photos reste à implémenter.
+### Secrets visuels en deux images (moiré, partage)
 
+Un secret visuel ne contient pas de code : il se compose de deux **images**. L’image A se photographie, et l’image B est un marquage `texture` qui reçoit la projection. Le projecteur du robot est une vraie lampe dont la diapositive est la photo. La lumière multiplie la couleur de B, de sorte que la photo de A projetée sur B montre A × B, comme deux transparents empilés. Avec le **partage aléatoire**, chaque image seule est du bruit et le secret apparaît en noir sur la superposition. Avec le **moiré**, deux trames de lignes se superposent. Alignées, elles montrent le secret. Un écart d’échelle ou d’angle fait apparaître des franges.
 
-### Chiffre masqué
+- Les images viennent de la bibliothèque livrée (`img-…`, `src/content/images/library.json`) ou du Studio (« Secret visuel… », stockées comme textures importées `tex-…`).
+- La photo note par la géométrie les images marquées présentes dans son cadre. Le projecteur passe à 1:1 : projetée depuis la distance de prise de vue, l’image retrouve sa taille.
+- Un marquage avec `match: { "image": "<id de A>", "snap": true }` est un **écran de superposition**. Il ne brille pas et son albédo est gris. Une projection proche (décalage, taille, incidence) y est calée exactement. Avec `snap: false`, l’alignement reste manuel.
+- Le joueur lit le secret et le saisit à un terminal relié à la porte. Le moteur ne lit jamais les pixels.
 
-Un lecteur peut employer `cipher` à la place de `moire`. Le prefab **Banc de chiffre visuel** utilise `glyph`, `target` et `tolerance`. Le code associé à la photo permet de reconstituer sa trame. Le lecteur fournit la seconde. Chaque trame seule a la même densité de points noirs sur tout le panneau. À l’angle cible, la superposition des points forme un chiffre. La démonstration relie la validation de la projection et celle du terminal à une porte logique ET.
+Les anciens champs `cipher` et `moire` du lecteur photo sont retirés par la migration v4 → v5 ([ADR 0010](adr/0010-secrets-visuels-par-images.md)).
 
 Les leviers et transmissions tournent autour de leur centre sur l’axe configuré. Pour leurs collisions, ajouter un support fixe séparé. Les angles et la phase sont en radians. Un rapport négatif inverse le sens.

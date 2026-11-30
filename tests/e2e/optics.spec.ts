@@ -1,6 +1,6 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt, setProfile } from './helpers';
+import { aim, east, west, face, approachPrompt, setProfile } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
   await page.goto('./#/lab');
@@ -174,58 +174,42 @@ test('ouvre la porte avec une photo de l’indice projetée sur le lecteur', asy
   await expect(page.locator('[data-trace]')).not.toContainText('photo-lock-1-door · inactif');
 });
 
-test('compose deux grilles sur la photo et conserve le cap en reculant', async ({ page }) => {
-  await page.goto('./#/lab?scene=moire');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(page.locator('[data-status]')).toContainText('Molette de grille');
-  await canvas.focus();
-  await page.keyboard.press('e');
-  await expect(page.locator('[data-trace]')).toContainText('moire-1-crank · 0.39 rad');
-  await page.keyboard.press('KeyQ');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.keyboard.press('e');
-  await expect(canvas).toHaveAttribute('data-photos', '1');
-  await page.keyboard.press('KeyQ');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
-  await face(page, east);
-  const headingBeforeReverse = await canvas.getAttribute('data-robot-heading');
-  await page.keyboard.down('s');
-  await page.waitForTimeout(130);
-  await page.keyboard.up('s');
-  await expect(canvas).toHaveAttribute('data-robot-heading', headingBeforeReverse!);
-  await page.keyboard.press('p');
-  await expect(canvas).toHaveAttribute('data-projection-mode', 'moire');
-  await expect(page.locator('[data-trace]')).toContainText('moire-1-door · actif');
-});
-
-test('superpose la photo et la trame du lecteur puis saisit le chiffre au terminal', async ({ page }) => {
-  await page.goto('./#/lab?scene=cipher');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(page.locator('[data-status]')).toContainText('Molette des trames');
-  await canvas.focus();
-  await page.keyboard.press('e');
-  await page.keyboard.press('KeyQ');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
-  await page.keyboard.press('e');
-  await expect(canvas).toHaveAttribute('data-photos', '1');
-  await page.keyboard.press('KeyQ');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
-  await face(page, east);
-  await page.keyboard.press('p');
-  await expect(canvas).toHaveAttribute('data-projection-mode', 'cipher');
-  const trace = page.locator('[data-trace]');
-  await expect(trace).toContainText('cipher-1-reader · actif');
-  await expect(trace).not.toContainText('cipher-1-door · actif');
-  await page.keyboard.press('p');
-  await approachPrompt(page, Math.PI / 5, 'Terminal du chiffre');
-  await page.keyboard.press('e');
-  const dialog = page.getByRole('dialog', { name: 'Terminal du chiffre' });
-  await dialog.getByLabel('Réponse').fill('4');
-  await dialog.getByRole('button', { name: 'Valider' }).click();
-  await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
-  await page.keyboard.press('Escape');
-  await expect(trace).toContainText('cipher-1-door · actif');
-});
+for (const { scene, secret, prefix } of [
+  { scene: 'cipher', secret: '4', prefix: 'cipher-1' },
+  { scene: 'moire', secret: '7', prefix: 'moire-1' },
+]) {
+  test(`secret visuel « ${scene} » : la photo de l’image A projetée sur l’écran B se cale et révèle ${secret}`, async ({ page }) => {
+    await page.goto(`./#/lab?scene=${scene}`);
+    const canvas = page.locator('canvas[data-robot-model]');
+    await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
+    await canvas.focus();
+    await page.keyboard.press('KeyQ');
+    await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+    await page.keyboard.press('e');
+    await expect(canvas).toHaveAttribute('data-photos', '1');
+    // The photo knows it caught image A (geometry), and the projector is now 1:1.
+    await expect(canvas).toHaveAttribute('data-photo-images', `img-${scene === 'cipher' ? 'share-4' : 'moire-7'}-a`);
+    await page.keyboard.press('KeyQ');
+    await aim(page, east);
+    await page.keyboard.press('p');
+    await expect(canvas).toHaveAttribute('data-projection-snap', `${prefix}-image-b`);
+    await expect(canvas).toHaveAttribute('data-projection-mode', 'snapped');
+    // Aimed well away from the screen: a plain projection, no alignment.
+    await face(page, east + 0.6);
+    await expect(canvas).toHaveAttribute('data-projection-mode', 'plain');
+    await expect(canvas).toHaveAttribute('data-projection-snap', '');
+    await page.keyboard.press('p');
+    const trace = page.locator('[data-trace]');
+    await approachPrompt(page, Math.PI / 5, 'Terminal du secret');
+    await page.keyboard.press('e');
+    const dialog = page.getByRole('dialog', { name: 'Terminal du secret' });
+    await dialog.getByLabel('Réponse').fill(secret);
+    await dialog.getByRole('button', { name: 'Valider' }).click();
+    await expect(dialog.getByRole('status')).toHaveText('Réponse acceptée.');
+    await page.keyboard.press('Escape');
+    await expect(trace).toContainText(`${prefix}-door · actif`);
+  });
+}
 
 test('saisit, oriente et pose un miroir avec la pince du R-01', async ({ page }) => {
   await page.goto('./#/lab?scene=grip');

@@ -1,6 +1,7 @@
 import * as z from 'zod/mini';
 import { kitAssetFits, kitAssetIds } from './asset-kit';
-import { artworkIds, faces, frameStyles, isSurfaceMaterial, markingSymbols, TEXTURE_ID } from './surface-materials';
+import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
+import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -13,7 +14,10 @@ const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
-const surfaceId = z.string().check(z.refine(isSurfaceMaterial, 'Matériau de surface inconnu.'));
+/** Bundled images must exist in the library; imported textures are checked when loaded. */
+const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined;
+const surfaceId = z.string().check(z.refine(id => isSurfaceMaterial(id) && knownPicture(id), 'Matériau de surface inconnu.'));
+const pictureId = z.string().check(z.refine(id => isPictureId(id) && knownPicture(id), 'Image inconnue : texture importée (tex-…) ou image de la bibliothèque (img-…).'));
 const coordinate = num(-100, 100);
 const position = z.tuple([coordinate, coordinate, coordinate]);
 const dimension = pos(100);
@@ -36,18 +40,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('angle-select') }),
   z.strictObject({ type: z.literal('lamp') }),
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
-  z.strictObject({
-    type: z.literal('photo-reader'), code: id,
-    cipher: z.optional(z.strictObject({
-      glyph: z.enum(['4', '7']),
-      target: num(-7, 7),
-      tolerance: pos(Math.PI / 2),
-    })),
-    moire: z.optional(z.strictObject({
-      target: num(-7, 7),
-      tolerance: pos(Math.PI / 2),
-    })),
-  }),
+  /** Active while a photo of the matching `photo-clue` is projected on it (code check, no pixels). */
+  z.strictObject({ type: z.literal('photo-reader'), code: id }),
   /**
    * Portable item. With `disk` it is a floppy: carried like any item, inserted into an AGI-R
    * console. Its content is game data (never code); `face` is the console reaction on reading.
@@ -144,7 +138,14 @@ const mechanisms = z.discriminatedUnion('type', [
     content: z.enum(['text', 'symbol', 'texture', 'artwork', 'document']),
     text: z.optional(z.string().check(z.minLength(1), z.maxLength(24))),
     symbol: z.optional(z.enum(markingSymbols)),
-    texture: z.optional(z.string().check(z.regex(TEXTURE_ID))),
+    /** Picture of a `texture` marking: imported texture (tex-…) or bundled image (img-…). */
+    texture: z.optional(pictureId),
+    /**
+     * Superimposition screen (visual secrets): a photo showing image `image` projected on this
+     * marking is the second transparency. With `snap`, a projection close enough (distance,
+     * aim, picture size) is held exactly over the marking, like a projector's auto-alignment.
+     */
+    match: z.optional(z.strictObject({ image: pictureId, snap: z._default(z.boolean(), true) })),
     /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
     artwork: z.optional(z.enum(artworkIds)),
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
@@ -235,19 +236,32 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 4;
+export const ROOM_SCHEMA_VERSION = 5;
+
+/** v4 → v5: photo readers lose their code-generated trames (`cipher`, `moire`); images replace them. */
+function dropCodedTrames(document: Record<string, unknown>) {
+  const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
+    const mechanism = (entity as { mechanism?: Record<string, unknown> } | undefined)?.mechanism;
+    if (!mechanism || mechanism.type !== 'photo-reader' || !('cipher' in mechanism || 'moire' in mechanism)) return entity;
+    const { cipher: _cipher, moire: _moire, ...rest } = mechanism;
+    void _cipher;
+    void _moire;
+    return { ...(entity as object), mechanism: rest };
+  }) : document.entities;
+  return { ...document, schemaVersion: 5, entities };
+}
 
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
+ * v2 → v3 → v4 only add optional fields (v4: quarter-turn yaw, surfaces, painted markings).
+ * v4 → v5 removes the code-generated trames of photo readers (visual secrets are now images).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  // v2 → v3 only adds optional fields (ramps, elevators, lights, battery, room lighting).
-  // v2 → v3 → v4 only add optional fields (v4: quarter-turn yaw, surfaces, painted markings).
-  if (document.schemaVersion === 2 || document.schemaVersion === 3) return { ...document, schemaVersion: 4 };
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return dropCodedTrames(document);
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -258,10 +272,10 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return { ...document, schemaVersion: 4, entities };
+  return dropCodedTrames({ ...document, entities });
 }
 
-/** Current document schema (v4), without migration: used for exports and JSON Schema. */
+/** Current document schema (v5), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -434,6 +448,9 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism'], message: 'Un marquage révélé par une lampe doit désigner une lampe de la salle.' });
       }
       if (solid) context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un marquage est peint : il ne peut pas être solide.' });
+      if (mechanism.match && mechanism.match.image === mechanism.texture) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'match'], message: 'L’écran de superposition attend la photo d’une autre image que la sienne.' });
+      }
     }
     if (shape === 'ramp' && slope) {
       const run = size[slope[1] === 'x' ? 0 : 2];

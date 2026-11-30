@@ -351,6 +351,7 @@ export class View {
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
     this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
+    this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
     if (look.firstPerson) {
       this.camera.position.copy(eye);
       this.camera.lookAt(eye.clone().add(direction));

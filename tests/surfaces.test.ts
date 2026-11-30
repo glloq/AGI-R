@@ -75,7 +75,7 @@ test('rotation du motif par quart de tour, rugosité et émission par face (S4)'
 });
 
 test('le schéma refuse une rotation hors quart de tour et une émission excessive', () => {
-  const room = (surface: unknown) => ({ schemaVersion: 4, id: 's4', title: 'S4', spawn: [0, 0, 0], links: [],
+  const room = (surface: unknown) => ({ schemaVersion: 5, id: 's4', title: 'S4', spawn: [0, 0, 0], links: [],
     entities: [{ id: 'w', label: 'Mur', color: '#888888', position: [0, 0.5, 0], size: [1, 1, 1], solid: true, surface }] });
   expect(roomSchema.safeParse(room({ material: 'wood', rotation: 90, roughness: 0.4, emission: 1 })).success).toBe(true);
   expect(roomSchema.safeParse(room({ material: 'wood', rotation: 45 })).success).toBe(false);

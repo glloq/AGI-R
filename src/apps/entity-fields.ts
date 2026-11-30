@@ -106,7 +106,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const pickers = [
     imagePicker(material, value => {
       if (Object.hasOwn(surfaceMaterials, value)) return paintSurface(value as keyof typeof surfaceMaterials, 48);
-      if (value.startsWith('tex-')) void importedPicture(value);
+      if (value.startsWith('tex-') || value.startsWith('img-')) void importedPicture(value);
       return undefined;
     }),
     imagePicker(symbol, value => paintMarking({ type: 'decal', content: 'symbol', symbol: value, facing: '+z', reveal: 'always', clue: false, frame: 'none' } as Extract<Mechanism, { type: 'decal' }>, '#f4f1e8', [1, 1], 48)),
@@ -114,10 +114,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     imagePicker(frame, value => paintArtwork('landscape', [1.4, 1], value as 'none', 48)),
   ];
   const refreshPickers = () => { for (const picker of pickers) picker.refresh(); };
-  /** Imported textures: their own picture, read from the local store when first shown. */
+  /** Bundled images and imported textures: their own picture, read when first shown. */
   async function importedPicture(id: string) {
-    const { textureImage } = await import('../loading/texture-store');
-    const image = await textureImage(id).catch(() => undefined);
+    const { pictureImage } = await import('../loading/pictures');
+    const image = await pictureImage(id).catch(() => undefined);
     if (!image) return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
@@ -128,7 +128,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   function fillMaterials(selected: string, allowNone: string) {
     material.replaceChildren(new Option(allowNone, ''));
     for (const [id, info] of Object.entries(surfaceMaterials)) material.add(new Option(info.label, id));
-    for (const choice of textures()) material.add(new Option(`Texture · ${choice.label}`, choice.id));
+    for (const choice of textures()) material.add(new Option(`${choice.id.startsWith('img-') ? 'Image' : 'Texture'} · ${choice.label}`, choice.id));
     if (selected && ![...material.options].some(option => option.value === selected)) material.add(new Option(`Texture absente · ${selected}`, selected));
     material.value = selected;
   }

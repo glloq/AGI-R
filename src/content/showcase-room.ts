@@ -31,7 +31,7 @@ const prop = (id: string, label: string, model: Entity['model'], position: Vec3,
  * The project showcase, opened by the public link: a 12 × 10 m hall where each station shows
  * one mechanic of the engine — weight plate, key and lock, code safe, photo clue, lever and
  * transmission, ramp and platform, light sensor and hidden marking, low passage, beam and
- * mirror, AGI-R console and floppies. Boards on the walls explain the keys, drawn as key caps.
+ * mirror, AGI-R console and floppies, visual secret in two images. Boards on the walls explain the keys, drawn as key caps.
  * Built only from existing components and prefabs: no showcase-specific code in the runtime.
  */
 export function showcaseRoom(): Room {
@@ -120,6 +120,17 @@ export function showcaseRoom(): Room {
         mechanism: { type: 'item', disk: { kind: 'memory', label: 'Plan de la vitrine', image: 'blueprint' } } } as Entity,
       { id: 'console-door', label: 'Porte de la console', position: [3.1, 0.43, 0.3], size: [0.9, 0.86, 0.14], color: '#8a5a3a', solid: true,
         mechanism: { type: 'door', travel: [0, 0.95, 0] } } as Entity,
+      // ---- Visual secret in two images: A on the south wall behind the spawn, B 1.4 m east. ----
+      ...board('panel-secret', 'Secret en deux images', ['[A] Vue robot : retournez-vous vers', 'l’image A du mur sud, [E] photo.', 'Face à l’écran B (même distance),', '[P] projette : le code apparaît.', 'Tapez-le au terminal ([E]).'], -2.4, 3.0),
+      { id: 'secret-image-a', label: 'Image A à photographier', position: [0, 0.45, 4.995], size: [0.6, 0.6 * 288 / 416, 0.01], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-z', content: 'texture', texture: 'img-share-r1-a', frame: 'none', clue: true, reveal: 'always' } } as Entity,
+      { id: 'secret-stand-b', label: 'Support de l’écran B', position: [1.45, 0.42, 3.6], size: [0.08, 0.84, 0.8], color: '#3d4a52', solid: true } as Entity,
+      { id: 'secret-image-b', label: 'Écran de superposition B', position: [1.405, 0.45, 3.6], size: [0.01, 0.6 * 288 / 416, 0.6], color: '#ffffff', solid: false,
+        mechanism: { type: 'decal', facing: '-x', content: 'texture', texture: 'img-share-r1-b', frame: 'none', clue: true, reveal: 'always', match: { image: 'img-share-r1-a', snap: true } } } as Entity,
+      { id: 'secret-terminal', label: 'Terminal du secret', position: [-0.9, 0.34, 3.6], size: [0.28, 0.25, 0.12], color: '#58ad91', solid: false,
+        mechanism: { type: 'terminal', prompt: 'Quel code apparaît quand les deux images se superposent ?', answers: ['R1'] } } as Entity,
+      { id: 'secret-lamp', label: 'Voyant du secret', position: [-0.9, 0.55, 3.6], size: [0.14, 0.14, 0.14], color: '#a6f0c4', solid: false,
+        mechanism: { type: 'lamp' } } as Entity,
       // ---- Decor: merged into a few draw calls at load. ----
       { id: 'rug', label: 'Tapis', position: [0, 0.006, 2.2], size: [2.4, 0.012, 1.4], color: '#7a3b2e', solid: false, model: 'rug' } as Entity,
       prop('plant-sw', 'Plante', 'plant', [-5.6, 0.45, 4.55], [0.45, 0.9, 0.45], '#3f8f4a'),
@@ -140,6 +151,7 @@ export function showcaseRoom(): Room {
       { from: 'beam-crank', to: 'beam-mirror', factor: 2 },
       { from: 'beam-receiver', to: 'beam-lamp' },
       { from: 'console', to: 'console-door' },
+      { from: 'secret-terminal', to: 'secret-lamp' },
     ],
   });
   // Stations made of reusable prefabs (wired doors, plates, locks…).

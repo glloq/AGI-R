@@ -1,6 +1,7 @@
 import { roomTemplates } from '../content/room-templates';
 import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
+import { visualSecretMarkup } from './visual-secret-dialog';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the catalogue on the left, the inspector on
@@ -65,6 +66,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
+      ${visualSecretMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
@@ -90,6 +92,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
             <button type="button" data-tool-spawn>Placer le départ du robot</button>
+            <button type="button" data-open-visual-secret title="Deux images : la photo de A projetée sur B révèle un code">Secret visuel…</button>
           </div>
           ${inspector}
         </aside>

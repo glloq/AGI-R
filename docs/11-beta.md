@@ -25,8 +25,8 @@ Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions.
 | Filtre rouge et détecteur | `?page=sandbox&scene=filter` | Insérer puis retirer le filtre et vérifier la couleur du faisceau et l’état du voyant |
 | Miroir vers le plafond | `?page=sandbox&scene=vertical-light` | Incliner le miroir d’un cran, vérifier l’activation du détecteur en hauteur, puis détourner le rayon |
 | Indice photographique | `?page=sandbox&scene=photo-lock` | Photographier la plaque cyan en vue robot et projeter l’image sur le lecteur orange à droite |
-| Photo et moiré | `?page=sandbox&scene=moire` | Photographier la plaque, régler la molette puis projeter sur le lecteur pour observer les grilles superposées |
-| Chiffre masqué | `?page=sandbox&scene=cipher` | Photographier la plaque, superposer les trames du lecteur au bon angle puis saisir le chiffre au terminal |
+| Moiré en deux trames | `?page=sandbox&scene=moire` | Photographier la trame A en face, se tourner vers l’écran B à droite et projeter : le « 7 » apparaît, le saisir au terminal |
+| Secret visuel en deux images | `?page=sandbox&scene=cipher` | Photographier l’image A en face, se tourner vers l’écran B à droite et projeter : le « 4 » apparaît, le saisir au terminal |
 | Levier et transmission | `?page=sandbox&scene=transmission` | Parcourir les trois crans et vérifier que la porte s’ouvre aux deux passages par le cran central |
 
 Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.

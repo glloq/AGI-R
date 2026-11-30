@@ -32,11 +32,6 @@ export function projectorConeAngle(aspect: number, throwRatio: number = PROJECTO
   return Math.atan(Math.hypot(half, half / aspect));
 }
 
-/** Picture width on a photo reader face (the trames stay inside the reader). */
-export function projectedPhotoWidth(distance: number, aspect: number, availableWidth: number, availableHeight: number, throwRatio: number = PROJECTOR_THROW.default) {
-  return Math.min(distance / throwRatio, availableWidth, availableHeight * aspect);
-}
-
 /**
  * The photo frame of the robot camera: the centred 4:3 part of the view, 80 % of its limiting
  * side. The first-person view outlines it and the capture keeps exactly this part.

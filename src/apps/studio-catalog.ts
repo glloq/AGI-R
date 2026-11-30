@@ -70,10 +70,10 @@ export function mountCatalog(root: HTMLElement, actions: {
       if (known) show(value, known);
     }
     await renderThumbnails(values, show, controller.signal);
-    // Imported textures: their own picture, from the local store.
-    const { textureImage } = await import('../loading/texture-store');
-    for (const value of values.filter(item => item.startsWith('material:tex-'))) {
-      const image = await textureImage(value.slice(9)).catch(() => undefined);
+    // Bundled images and imported textures: their own picture.
+    const { pictureImage } = await import('../loading/pictures');
+    for (const value of values.filter(item => item.startsWith('material:tex-') || item.startsWith('material:img-'))) {
+      const image = await pictureImage(value.slice(9)).catch(() => undefined);
       if (!image || controller.signal.aborted) continue;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 96;
@@ -89,7 +89,7 @@ export function mountCatalog(root: HTMLElement, actions: {
 
   async function render() {
     const entries = catalogEntries();
-    for (const texture of await actions.textures()) entries.push({ value: `material:${texture.id}`, label: `Texture · ${texture.label}`, category: 'Matériaux' });
+    for (const texture of await actions.textures()) entries.push({ value: `material:${texture.id}`, label: `${texture.id.startsWith('img-') ? 'Image' : 'Texture'} · ${texture.label}`, category: 'Matériaux' });
     const query = normalise(search.value.trim());
     const order = [...categories.map(item => item.label).filter(label => label !== 'Décor'), 'Décor', 'Prefabs', 'Matériaux'];
     groups.replaceChildren(...order.flatMap(category => {
