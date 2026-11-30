@@ -9,6 +9,7 @@ import * as T from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
+import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 
 export interface RobotLook extends PhotoAim {
@@ -192,7 +193,7 @@ export class View {
         this.shadowsDirty ||= castsShadow(entity);
       }
       const mechanism = entity.mechanism;
-      if (mechanism?.type === 'crank' || mechanism?.type === 'mirror' || mechanism?.type === 'lever' || mechanism?.type === 'gear') {
+      if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {
           object.rotation[mechanism.axis] = angle;

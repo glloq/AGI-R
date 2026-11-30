@@ -7,10 +7,12 @@ import { SignalGraph, type Signal } from './signals';
 import { traceBeams } from './optics';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
-import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
+import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 
 type Position = [number, number, number];
+type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
 
 
@@ -62,14 +64,14 @@ export class World {
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     for (const { id, mechanism } of this.room.entities) {
-      if (mechanism?.type === 'switch') this.outputs.set(id, mechanism.initial);
+      const initial = mechanism && mechanismTraits[mechanism.type].initial;
+      if (mechanism && initial) this.outputs.set(id, initial(mechanism));
       if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
         const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
         const read = (signals: ReadonlyMap<string, Signal>, input: string) =>
           signals.get(sources.get(input) ?? '') === true;
         if (mechanism.type === 'signal-timer') {
           const duration = mechanism.seconds;
-          this.outputs.set(id, false);
           this.elapsed.set(id, 0);
           this.clocked.push({ id, sample: (signals, seconds) => {
             const elapsed = read(signals, 'in') ? Math.min(duration, (this.elapsed.get(id) ?? 0) + seconds) : 0;
@@ -77,7 +79,6 @@ export class World {
             return elapsed + 1e-9 >= duration;
           } });
         } else {
-          this.outputs.set(id, mechanism.initial);
           const sample = mechanism.type === 'tick-delay'
             ? (signals: ReadonlyMap<string, Signal>) => read(signals, 'in')
             : (signals: ReadonlyMap<string, Signal>) =>
@@ -85,12 +86,6 @@ export class World {
           this.clocked.push({ id, sample });
         }
       }
-      if (mechanism?.type === 'timed-button' || mechanism?.type === 'socket' || mechanism?.type === 'counter') {
-        this.outputs.set(id, false);
-      }
-      if (mechanism?.type === 'terminal' || mechanism?.type === 'sequence' || mechanism?.type === 'photo-reader') this.outputs.set(id, false);
-      if (mechanism?.type === 'lever') this.outputs.set(id, mechanism.detents[0]!);
-      if (mechanism?.type === 'crank') this.outputs.set(id, 0);
     }
     for (const plate of this.plates) this.outputs.set(plate.id, this.onPlate(plate));
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
@@ -481,55 +476,60 @@ export class World {
     return this.commands.dispatch({ type: 'interact', entity });
   }
 
-  private activate(id: string): boolean {
-    const target = this.nearestInteractable();
-    if (target?.id !== id) return false;
-    const mechanism = target.mechanism;
-    if (!mechanism) return false;
-    if (mechanism.type === 'push-block') {
-      return this.blocks.push(target, this.player, entity => this.position(entity),
-        () => this.commitOutputs(this.blocks.signals(), true));
-    }
-    if (mechanism.type === 'item') {
+  /**
+   * What pressing E does, per mechanism type. Types without an entry are not interactive here
+   * (exits and terminals are handled by the session UI).
+   */
+  private readonly interactions: { [K in Mechanism['type']]?: Interaction<K> } = {
+    'push-block': entity => this.blocks.push(entity, this.player, item => this.position(item),
+      () => this.commitOutputs(this.blocks.signals(), true)),
+    item: ({ id }) => {
       this.inventory.add(id);
       this.changes++;
       this.events.emit({ entity: id, value: true });
       return true;
-    }
-    const prior = this.outputs.get(id);
-    if (prior === undefined) return false;
-    if (mechanism.type === 'counter') {
-      const count = ((this.counts.get(id) ?? 0) + 1) % (mechanism.presses + 1);
-      if (!this.commitOutput(id, count === mechanism.presses)) return false;
+    },
+    counter: ({ id }, { presses }, prior) => {
+      if (prior === undefined) return false;
+      const count = ((this.counts.get(id) ?? 0) + 1) % (presses + 1);
+      if (!this.commitOutput(id, count === presses)) return false;
       this.counts.set(id, count);
       return true;
-    }
-    if (mechanism.type === 'timed-button') {
-      if (!this.commitOutput(id, true)) return false;
-      this.timers.set(id, this.time + mechanism.seconds);
+    },
+    'timed-button': ({ id }, { seconds }, prior) => {
+      if (prior === undefined || !this.commitOutput(id, true)) return false;
+      this.timers.set(id, this.time + seconds);
       return true;
-    }
-    if (mechanism.type === 'switch') return this.commitOutput(id, !prior);
-    if (mechanism.type === 'socket') {
-      if (!this.commitOutput(id, !prior)) return false;
-      if (prior) this.inventory.add(mechanism.item);
-      else this.inventory.delete(mechanism.item);
+    },
+    switch: ({ id }, _, prior) => prior !== undefined && this.commitOutput(id, !prior),
+    socket: ({ id }, { item }, prior) => {
+      if (prior === undefined || !this.commitOutput(id, !prior)) return false;
+      if (prior) this.inventory.add(item);
+      else this.inventory.delete(item);
       return true;
-    }
-    if (mechanism.type === 'lever') {
-      const end = mechanism.detents.length - 1;
+    },
+    lever: ({ id }, { detents }, prior) => {
+      if (prior === undefined) return false;
+      const end = detents.length - 1;
       const cycle = (this.leverSteps.get(id) ?? 0) + 1;
       const index = cycle > end ? 2 * end - cycle : cycle;
-      if (!this.commitOutput(id, mechanism.detents[index]!)) return false;
+      if (!this.commitOutput(id, detents[index]!)) return false;
       this.leverSteps.set(id, cycle % (2 * end));
       return true;
-    }
-    if (mechanism.type === 'crank' && typeof prior === 'number') {
-      const step = Math.round(prior * mechanism.stops / (2 * Math.PI));
-      const angle = ((step + 1) % mechanism.stops) * 2 * Math.PI / mechanism.stops;
-      return this.commitOutput(id, angle);
-    }
-    return false;
+    },
+    crank: ({ id }, { stops }, prior) => {
+      if (typeof prior !== 'number') return false;
+      const step = Math.round(prior * stops / (2 * Math.PI));
+      return this.commitOutput(id, ((step + 1) % stops) * 2 * Math.PI / stops);
+    },
+  };
+
+  private activate(id: string): boolean {
+    const target = this.nearestInteractable();
+    const mechanism = target?.id === id ? target.mechanism : undefined;
+    if (!target || !mechanism) return false;
+    const interaction = this.interactions[mechanism.type] as Interaction<Mechanism['type']> | undefined;
+    return interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
   }
 
   private commitOutput(id: string, value: Signal) {

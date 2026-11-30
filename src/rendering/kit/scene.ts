@@ -3,16 +3,16 @@ import {
   type Object3D, type Texture,
 } from 'three';
 import { kitAssetFor } from '../../content/asset-kit';
+import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
 import { buildKitAsset } from './build';
 import type { Mesher } from './mesher';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
-export const emissiveMechanisms: ReadonlySet<string> = new Set([
-  'lamp', 'switch', 'socket', 'receiver', 'timed-button', 'plate', 'counter', 'sequence', 'tick-delay', 'terminal',
-  'latch', 'signal-timer', 'facing-sensor', 'weight-plate', 'photo-reader',
-]);
+export const emissiveMechanisms: ReadonlySet<string> = new Set(
+  Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
+);
 
 /** Static props never move, change state or disappear: they can be merged into shared batches. */
 export function isStatic(entity: Entity) {

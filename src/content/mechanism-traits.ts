@@ -1,0 +1,58 @@
+import type { Mechanism } from './room';
+
+type MechanismType = Mechanism['type'];
+type Signal = boolean | number;
+
+/**
+ * Per-type behaviour shared by World, View and tools. The table is exhaustive: adding a mechanism
+ * type to the schema does not compile until its traits are declared here.
+ */
+export interface MechanismTraits {
+  /** The signal is a functional clue: the indicator must light up when it is active. */
+  readonly showsState?: true;
+  /** The visual turns around `mechanism.axis` with the angle signal. */
+  readonly rotates?: true;
+  /** Output owned by the mechanism itself (not computed from inputs), with its initial value. */
+  readonly initial?: (mechanism: Mechanism) => Signal;
+}
+
+const off = () => false;
+
+export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
+  switch: { showsState: true, initial: mechanism => mechanism.type === 'switch' && mechanism.initial },
+  exit: {},
+  door: {},
+  slider: {},
+  terminal: { showsState: true, initial: off },
+  'boolean-select': {},
+  'angle-select': {},
+  lamp: { showsState: true },
+  'photo-clue': {},
+  'photo-reader': { showsState: true, initial: off },
+  item: {},
+  socket: { showsState: true, initial: off },
+  not: {},
+  and: {},
+  or: {},
+  xor: {},
+  'angle-sum': {},
+  'angle-window': {},
+  plate: { showsState: true },
+  'push-block': {},
+  'weight-plate': { showsState: true },
+  'facing-sensor': { showsState: true },
+  'signal-timer': { showsState: true, initial: off },
+  latch: { showsState: true, initial: mechanism => mechanism.type === 'latch' && mechanism.initial },
+  'tick-delay': { showsState: true, initial: mechanism => mechanism.type === 'tick-delay' && mechanism.initial },
+  sequence: { showsState: true, initial: off },
+  counter: { showsState: true, initial: off },
+  'timed-button': { showsState: true, initial: off },
+  projector: {},
+  receiver: { showsState: true },
+  'optical-filter': {},
+  threshold: {},
+  crank: { rotates: true, initial: () => 0 },
+  lever: { rotates: true, initial: mechanism => mechanism.type === 'lever' ? mechanism.detents[0]! : 0 },
+  gear: { rotates: true },
+  mirror: { rotates: true },
+};
