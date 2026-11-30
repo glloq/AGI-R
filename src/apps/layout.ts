@@ -15,7 +15,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
         <output data-status role="status"></output>
       </div>
       <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour viser · <kbd>+</kbd>/<kbd>−</kbd> Zoom · <kbd>E</kbd> Interagir ou photographier · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> Tourner le miroir tenu</p>
-      <p class="controls">En vue robot, <kbd>Q</kbd>/<kbd>D</kbd> tournent le châssis et <kbd>Z</kbd>/<kbd>S</kbd> avancent ou reculent dans son axe.</p>
+      <p class="controls">Dans les deux vues, <kbd>Q</kbd>/<kbd>D</kbd> pivotent et <kbd>Z</kbd>/<kbd>S</kbd> avancent ou reculent dans l’axe du robot. Combinez les touches pour braquer en roulant.</p>
       <p class="controls"><kbd>&amp;</kbd>/<kbd>é</kbd> Monter/descendre la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> Rotation de la tête · <kbd>B</kbd> Jumelles · <kbd>F</kbd> Lampe</p>
       ${controls}
     </section>`;
