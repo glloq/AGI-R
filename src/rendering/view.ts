@@ -68,6 +68,8 @@ export class View {
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
   private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
+  /** Catalogue drop preview: green when the placement is valid, red otherwise. */
+  private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
   private focus: readonly [number, number, number] | undefined;
   private shadowsDirty = true;
   private disposed = false;
@@ -136,6 +138,10 @@ export class View {
     this.selection.renderOrder = 2;
     (this.selection.material as T.LineBasicMaterial).depthTest = false;
     this.scene.add(this.selection);
+    this.ghost.visible = false;
+    this.ghost.renderOrder = 2;
+    (this.ghost.material as T.LineBasicMaterial).depthTest = false;
+    this.scene.add(this.ghost);
     this.statics = statics;
     this.staticMeshes = this.kit.buildStatic(statics);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
@@ -523,6 +529,20 @@ export class View {
     this.changes++;
   }
 
+  /** Edit mode: shows where a dragged catalogue element would land (or hides the preview). */
+  setGhost(box: { position: readonly number[]; size: readonly number[] } | undefined, valid = true) {
+    if (!box) this.ghost.visible = false;
+    else {
+      const [x, y, z] = box.position as [number, number, number];
+      const [w, h, d] = box.size as [number, number, number];
+      this.ghost.box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      this.ghost.box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      (this.ghost.material as T.LineBasicMaterial).color.set(valid ? 0x4cd964 : 0xff4d4d);
+      this.ghost.visible = true;
+    }
+    this.changes++;
+  }
+
   /** Camera target in orbit view; undefined follows the robot. */
   setFocus(point: readonly [number, number, number] | undefined) {
     this.focus = point;
@@ -604,6 +624,7 @@ export class View {
     this.beam.geometry.dispose();
     this.beam.material.dispose();
     this.selection.dispose();
+    this.ghost.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.scene.traverse(object => {

@@ -66,6 +66,17 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## AGI-R Studio, phase S1 : une seule interface (2026-11-30)
+
+Guide : [AGI-R Studio](20-agir-studio.md). Le Lab, l’éditeur 3D et les outils de validation forment une seule interface : catalogue à gauche, vue 3D au centre, inspecteur à droite, outils de test en bas. Les panneaux sont redimensionnables et masquables. `./`, `?page=studio` et `?page=sandbox` y mènent ; l’ancien éditeur 2D devient l’outil « Plan 2D et fichiers » (`?page=atelier`).
+
+- **Modèles de salle** : salle vide, laboratoire technique, atelier industriel et laboratoire optique, de 2 à 6 m de côté et de 2 à 3 m de haut ; chacun est validé sans chevauchement de 3 à 6 m.
+- **Catalogue** : 11 catégories, recherche, glisser-déposer. Le placement détecte la face visée : sol ou dessus de table, mur (quart de tour face à la pièce), plafond, ou matériau sur la seule face visée. L’aperçu est vert ou rouge.
+- **Outils** : grilles de 1 cm à 1 m, rotation limitée aux quarts de tour (les autres pas sont désactivés, avec leur raison), hauteur au clavier, visée d’un spot ou d’un projecteur sur un point cliqué, départ du robot.
+- **Mutualisation** : palette, champs d’inspecteur, éditeur 3D, scènes de référence, prefabs, matériaux et objectifs sont repris tels quels. Le moteur n’a pas été réécrit.
+
+Vérification : tests unitaires du placement (faces, normales, grille, chevauchement, montage mural, plafond, visée exacte) et des modèles ; e2e 71/71 en local, dont trois propres au Studio (modèle, glisser-déposer, refus du plafonnier au sol, matériau sur une face, visée, départ du robot, panneaux masqués et retenus). Les e2e de l’ancien éditeur visent désormais `?page=atelier`. Un défaut réel a été corrigé grâce à ces tests : avec les deux panneaux masqués, la vue 3D tombait dans une colonne de largeur nulle.
+
 ## Console AGI-R et disquettes (2026-11-30)
 
 Spécification : [console interactive](19-terminal-interactif.md). Décision : [ADR 0008](adr/0008-console-agir.md).

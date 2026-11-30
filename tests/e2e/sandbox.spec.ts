@@ -327,16 +327,17 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   expect((await position())[0]).toBeLessThan(beforeReverse[0]!);
 });
 
-test('ouvre le Sandbox et le Studio depuis les deux accès publics', async ({ page }) => {
+test('ouvre AGI-R Studio et son plan 2D depuis les deux accès publics', async ({ page }) => {
   await page.goto('./');
   const navigation = page.getByRole('navigation', { name: 'Modes' });
   await expect(navigation.getByRole('link')).toHaveCount(2);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-  await navigation.getByRole('link', { name: 'Studio de création' }).click();
-  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
+  await navigation.getByRole('link', { name: 'Plan 2D et fichiers' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);
-  await navigation.getByRole('link', { name: 'Prototype Sandbox' }).click();
-  await expect(page).toHaveURL(/\?page=sandbox$/);
+  await navigation.getByRole('link', { name: 'AGI-R Studio' }).click();
+  await expect(page).toHaveURL(/\?page=studio$/);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
 });
 
@@ -406,8 +407,8 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   const after = Number(await canvas.getAttribute('data-simulation-ticks'));
   expect(after).toBeGreaterThan(ticks + 1);
   expect(after).toBeLessThan(ticks + 7);
-  await page.getByRole('button', { name: 'Ouvrir la scène dans Studio' }).click();
-  await expect(page.getByRole('heading', { name: 'Éditeur de salle' })).toBeVisible();
+  await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
+  await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
   await expect(page.locator('canvas[data-robot-model]')).toHaveCount(0);

@@ -3,7 +3,8 @@ import { loadingMode, saveLoadingMode, type BootUpdate, type LoadingMode } from 
 
 const routes = {
   '/play': () => import('./apps/play'),
-  '/studio': () => import('./apps/studio'),
+  // AGI-R Studio (build, configure and test in one view) and its 2D plan and files tool.
+  '/atelier': () => import('./apps/studio'),
   '/studio-test': () => import('./apps/studio-test'),
   '/lab': () => import('./apps/lab'),
   '/benchmark': () => import('./apps/benchmark'),
@@ -42,19 +43,19 @@ async function navigate() {
     location.replace('./?page=studio');
     return;
   }
-  const path: keyof typeof routes = page === 'studio' || page === 'studio-test' ? `/${page}`
-    : page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' ? '/lab' : hash as keyof typeof routes;
+  const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' ? `/${page}`
+    : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' ? '/lab' : hash as keyof typeof routes;
   for (const link of document.querySelectorAll('nav a')) {
     const href = link.getAttribute('href');
-    if ((href === './?page=sandbox' && path === '/lab') || (href === './?page=studio' && path === '/studio')) link.setAttribute('aria-current', 'page');
+    if ((href === './?page=studio' && path === '/lab') || (href === './?page=atelier' && path === '/atelier')) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  showBoot({ state: 'loading', text: path === '/studio' ? 'Ouverture de l’éditeur…' : 'Chargement du moteur…' });
+  showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
     const { mount } = await routes[path]();
     if (current !== revision) return;
     cleanup = mount(app);
-    if (path === '/studio') showBoot({ state: 'ready' });
+    if (path === '/atelier') showBoot({ state: 'ready' });
   } catch (error) {
     if (current !== revision) return;
     showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });

@@ -2,7 +2,7 @@
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
-  await page.goto('./#/studio');
+  await page.goto('./?page=atelier');
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   const data = page.getByLabel('Salle JSON v4');
   await data.fill('{"schemaVersion":5}');

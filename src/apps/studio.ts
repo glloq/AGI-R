@@ -13,7 +13,7 @@ export function mount(host: HTMLElement) {
   host.innerHTML = `
     <section class="workspace studio-workspace">
     <div class="toolbar">
-      <div><p class="mode">Studio</p><h1>Éditeur de salle</h1></div>
+      <div><p class="mode">AGI-R Studio · outil</p><h1>Plan 2D et fichiers</h1></div>
       <div class="studio-toolbar">
       <button type="button" data-play>Jouer ici</button>
       <button type="button" data-save>Exporter JSON</button>

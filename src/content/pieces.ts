@@ -27,6 +27,7 @@ const pieces = {
     mechanism: { type: 'ai-console', power: false, faces: ['neutral', 'friendly', 'blink', 'loading', 'complete', 'error', 'confused'], idle: 'neutral', accepts: [] } },
   floppy: { label: 'Disquette', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
     mechanism: { type: 'item', disk: { kind: 'memory', label: 'MÉMOIRE' } } },
+  partition: { label: 'Cloison', solid: true, size: [1.2, 2.2, 0.12], y: 1.1, surface: { material: 'painted', tint: '#e7e2d6' } },
   'surfaced-block': { label: 'Bloc à matériau', solid: true, size: [0.6, 0.6, 0.6], y: 0.3,
     surface: { material: 'brick' } },
 } as const;
@@ -82,4 +83,13 @@ export function pieceOptions(): [value: string, label: string][] {
     if ('decor' in info && info.decor && asset !== 'block') options.push([`kit:${asset}`, `Décor · ${info.label}`]);
   }
   return options;
+}
+
+/** Where a palette entry is placed by drag and drop (see runtime/placement). */
+export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
+  if (choice === 'ceiling-light') return 'ceiling';
+  if (choice === 'switch' || choice === 'lamp' || choice === 'decal' || choice === 'spot-light' || choice === 'light-sensor') return 'any';
+  if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';
+  return 'floor';
 }
