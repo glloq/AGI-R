@@ -284,3 +284,17 @@ test('déplace un objet sur le plan avec la grille, annule le glissé et déplac
   await plan.press('ArrowRight');
   await expect(position).toHaveValue('0.85');
 });
+
+test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléments', async ({ page }) => {
+  await page.goto('./?page=studio');
+  await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
+  const editor = page.getByLabel('Salle JSON v3');
+  for (const kind of ['ramp', 'lift', 'ceiling-light']) {
+    await page.getByLabel('Élément').selectOption(kind);
+    await page.getByRole('button', { name: 'Ajouter un élément' }).click();
+  }
+  await expect(editor).toHaveValue(/"shape": "ramp"/);
+  await expect(editor).toHaveValue(/"type": "elevator"/);
+  await expect(editor).toHaveValue(/"style": "ceiling"/);
+  await expect(editor).toHaveValue(/"schemaVersion": 3/);
+});

@@ -64,6 +64,31 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
 
+## Pièce fermée : caméra, navigation 3D, lumières et batterie (2026-11-30)
+
+Décisions : [ADR 0004](adr/0004-navigation-verticale-corps-robot.md) (schéma v3, terrain, ascenseurs, corps du robot, caméra) et [ADR 0005](adr/0005-eclairage-piece-fermee.md) (éclairage).
+
+- **Caméra** : lacet, tangage et distance. Elle reste dans la pièce (enveloppe des solides moins la coque), devant le premier obstacle. Le dézoom s’arrête au mur, et près d’un mur la caméra monte pour garder sa distance.
+- **Navigation** : marches de 7 cm, rampes (`shape: 'ramp'`, `slope`), plateformes, chute avec gravité et robot incliné sur les pentes. La tête baissée réduit la hauteur de collision de 38 à 28 cm : un passage de 32 cm se franchit tête baissée. Prefabs « passage bas » et « rampe ».
+- **Ascenseurs** : modes `signal` (bouton), `cycle` et `auto`. Ils portent le robot et ne descendent jamais sur lui.
+- **Éclairage** : ambiance et soleil par salle. Lampes ponctuelles ou spots en six styles, commandables, avec un budget par profil et sans recompilation à l’allumage. Une lampe à ombre par salle, garantie dans tous les profils. Capteur de lumière géométrique, que la lampe du robot active aussi.
+- **Batterie** (option par salle) : consommation au mètre, au radian, à la lampe et à l’action. À zéro, tout s’arrête. Jauge au dos du robot et statut. Le Player propose « Recommencer la salle » et compte les essais dans la sauvegarde.
+- **Contenu** : quatre scènes Sandbox (« Rampes, plateformes et passage bas », « Ascenseurs et mezzanine », « Lampes, ombres et capteurs », « Exploration à batterie limitée »), 14 assets du kit (rampe, plateformes, ascenseur, six luminaires, capteur, silhouette à ombre) et les éléments correspondants dans le Studio.
+
+Vérification : typecheck, lint et build passent, ainsi que 177 tests unitaires. L’e2e passe à 60/60, Blender 5.3 compris. Quatre de ces tests jouent au clavier : rampe et passage bas, ascenseur automatique jusqu’à la mezzanine, plafonnier puis capteur éclairé par la lampe du robot, et ajout des nouveaux éléments dans le Studio. Les tests unitaires couvrent :
+
+- les bornes de la caméra ;
+- les rampes, marches, chutes et l’instantané en pleine chute ;
+- les trois modes d’ascenseur et leur sécurité ;
+- la tête sous un linteau et l’épuisement de la batterie ;
+- l’alignement de l’ombre et le capteur de lumière ;
+- les règles du schéma ;
+- l’égalité rejeu/restauration sur les 29 scènes.
+
+Contrôle visuel sous SwiftShader : l’ombre de la flèche est lisible de face, réduite à un trait de profil, et conservée en économique.
+
+Limites : les objets (blocs, modules) ne tombent pas et ne montent pas sur les plateformes. Les rampes ne bloquent ni rayons ni lignes de vue. Le temps GPU des ombres de spot n’est pas qualifié sur matériel. La batterie n’est utilisée dans aucune salle de la campagne.
+
 Une salle chargée à la fois. Le moteur utilise des boîtes AABB et des déplacements courts par tick. Les rotations de mécanismes ne mettent pas à jour une forme de collision orientée. Le GLB local autonome remplace les représentations graphiques, avec une limite de 25 Mio et des textures jusqu’à 4096 pixels. Les matériaux procéduraux Blender nécessitent un bake. Une réimportation du visuel ne modifie pas les données de jeu.
 
 Les décisions structurantes figurent dans [l’ADR 0001](adr/0001-runtime-et-export.md).

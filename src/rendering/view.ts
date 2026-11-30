@@ -11,6 +11,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
 import { ResourceLease } from './lease';
+import { RoomLights } from './room-lights';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
 
@@ -49,6 +50,7 @@ export class View {
   private visual?: RobotVisual;
   private readonly tracks: T.Mesh[] = [];
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
+  private readonly roomLights: RoomLights;
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
@@ -87,9 +89,15 @@ export class View {
     this.renderer.shadowMap.autoUpdate = false;
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
-    this.scene.add(new T.HemisphereLight('#e8f8ff', '#445260', 2));
+    // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
+    const lighting = world.room.lighting;
+    this.scene.add(new T.HemisphereLight(lighting?.ambientColor ?? '#e8f8ff', '#445260', lighting?.ambient ?? 2));
     const sun = this.sun;
-    sun.castShadow = true;
+    const sunOn = lighting?.sun ?? true;
+    sun.visible = sunOn;
+    sun.castShadow = sunOn;
+    this.roomLights = new RoomLights(this.scene, world, sunOn);
+    sun.castShadow = this.roomLights.setBudget('normal');
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.fitShadow(world);
@@ -260,6 +268,7 @@ export class View {
     this.tilt.setFromUnitVectors(this.up, this.normal.set(...world.groundNormal));
     this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
     this.lamp.intensity = lamp ? 6 : 0;
+    if (this.roomLights.update(world)) this.shadowsDirty = true;
     if (world.room.battery) {
       const level = world.body.level;
       this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
@@ -397,6 +406,14 @@ export class View {
   }
 
   /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
+  /** Profile budget for room lights (dynamic count, shadow casters, map size). */
+  setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
+    this.sun.castShadow = this.roomLights.setBudget(profile);
+    this.renderer.domElement.dataset.lightsCulled = String(this.roomLights.culled);
+    this.shadowsDirty = true;
+    this.changes++;
+  }
+
   setShadowQuality(size: 512 | 1024) {
     const shadow = this.sun.shadow;
     if (shadow.mapSize.x === size) return;
@@ -436,6 +453,7 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
+    this.roomLights.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
     this.beam.geometry.dispose();

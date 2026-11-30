@@ -428,6 +428,7 @@ export function startSession(
       rate = profile === 'fluid' ? 30 : 20;
       scale = profile === 'eco' ? 0.65 : 1;
       view.setShadowQuality(profile === 'eco' ? 512 : 1024);
+      view.setLightProfile(profile === 'eco' || profile === 'fluid' ? profile : 'normal');
       drawnSignature = undefined;
       metrics.reset();
       started = performance.now();

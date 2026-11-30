@@ -100,7 +100,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('light'), kind: z.enum(['point', 'spot']),
     style: z._default(z.enum(['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip']), 'bulb'),
-    intensity: z._default(num(0, 40), 3), range: z._default(pos(20), 5),
+    intensity: z._default(num(0, 20), 3), range: z._default(pos(20), 5),
     angle: z._default(num(0.05, 1.5), 0.6), yaw: z._default(num(-7, 7), 0), pitch: z._default(num(-Math.PI / 2, Math.PI / 2), -Math.PI / 2),
     on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
   }),
@@ -274,6 +274,9 @@ export const roomDocumentSchema = z.strictObject({
   if (!signalOrder(room.entities, [...room.links, ...opticalDependencies])) {
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
+  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.shadows).length > 1) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule lampe à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+  }
   const assigned = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope }, index) => {
     if ((shape === 'ramp') !== (slope !== undefined)) {
@@ -281,6 +284,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (shape === 'ramp' && (solid || mechanism)) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe est une surface de marche : ni solide ni mécanisme.' });
+    }
+    if (mechanism?.type === 'light' && mechanism.shadows && mechanism.kind !== 'spot') {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Seul un spot projette des ombres (une lumière ponctuelle en demanderait six).' });
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });

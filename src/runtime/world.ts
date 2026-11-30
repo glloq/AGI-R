@@ -13,6 +13,7 @@ import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './wor
 import { HEAD, RobotBody } from './robot-body';
 import { GRAVITY, groundAt, groundNormal, rampTop, STEP_HEIGHT } from './terrain';
 import { Elevators } from './elevators';
+import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -37,6 +38,8 @@ export class World {
   readonly body: RobotBody;
   private readonly plates: Entity[];
   private readonly facingSensors: Entity[];
+  private readonly lights: Entity[];
+  private readonly lightSensors: Entity[];
   private readonly leverSteps = new Map<string, number>();
   private readonly counts = new Map<string, number>();
   private readonly sequences: {
@@ -78,6 +81,12 @@ export class World {
     }
     this.plates = this.room.entities.filter(entity => entity.mechanism?.type === 'plate');
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
+    this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
+    this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
+    // A light without input link keeps its configured state as its own output.
+    for (const light of this.lights) {
+      if (light.mechanism?.type === 'light' && !this.room.links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
+    }
     for (const { id, mechanism } of this.room.entities) {
       const initial = mechanism && mechanismTraits[mechanism.type].initial;
       if (mechanism && initial) this.outputs.set(id, initial(mechanism));
@@ -365,6 +374,16 @@ export class World {
     }
   }
 
+  /** A light sensor sees an active room light or, if allowed, the robot head lamp. */
+  private isLit(sensor: Entity) {
+    const point = this.position(sensor);
+    const blocked = (start: Position, end: Position, ignore?: string) =>
+      this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
+    if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
+        illuminates(robotLampEmitter(this.player, this.heading), point, blocked)) return true;
+    return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+  }
+
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
     return groundNormal(this.room.entities, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
@@ -456,6 +475,9 @@ export class World {
     }
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
+    if (this.lightSensors.length) {
+      this.commitOutputs(this.lightSensors.map(entity => [entity.id, this.isLit(entity)]));
+    }
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
     }
@@ -478,10 +500,10 @@ export class World {
     this.events.flush();
   }
 
-  obstruction(start: Position, end: Position, margin = 0, ignored?: string) {
+  obstruction(start: Position, end: Position, margin = 0, ignored?: string | readonly string[]) {
     let fraction = 1;
     for (const entity of this.room.entities) {
-      if (!entity.solid || entity.id === ignored) continue;
+      if (!entity.solid || entity.id === ignored || (Array.isArray(ignored) && ignored.includes(entity.id))) continue;
       const contact = intersectBox(start, end, this.position(entity), entity.size, margin);
       if (contact !== null) fraction = Math.min(fraction, contact);
     }

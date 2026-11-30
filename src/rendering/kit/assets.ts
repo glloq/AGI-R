@@ -767,6 +767,84 @@ const liftPlatform: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
+const warm = rgb('#fff2b0');
+
+const lampBulb: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const r = Math.min(w, d) / 2;
+  body.box([0, h / 2 - 0.03 * h, 0], [0.5 * w, 0.06 * h, 0.5 * d], darkSteel);
+  body.box([0, 0.2 * h, 0], [0.05 * w, 0.5 * h, 0.05 * d], black);
+  body.prism([0, 0, 0], 1, -0.1 * h, -0.05 * h, 0.35 * r, 8, steel);
+  light.prism([0, 0, 0], 1, -0.5 * h, -0.1 * h, 0.75 * r, 8, rgb(color, 1.2), 0.4 * r);
+};
+
+const lampCeiling: Builder = ({ body, light }, { size: [w, h, d] }) => {
+  body.box([0, 0.2 * h, 0], [w, 0.6 * h, d], darkSteel);
+  frame(body, [w, 0.4 * h, d], 1, 0.08 * Math.min(w, d), steel, 0.4 * h, [0, -0.3 * h, 0]);
+  light.box([0, -0.3 * h, 0], [w - 0.16 * Math.min(w, d), 0.4 * h, d - 0.16 * Math.min(w, d)], warm);
+};
+
+const lampWall: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, 0, -0.45 * d], [0.6 * w, h, 0.1 * d], darkSteel);
+  body.box([0, -0.1 * h, -0.15 * d], [0.12 * w, 0.12 * h, 0.5 * d], steel);
+  body.frustum([0, 0.1 * h, 0.2 * d], [w, 0.5 * h, 0.6 * d], [0.6 * w, 0.4 * d], c.base);
+  light.box([0, -0.2 * h, 0.2 * d], [0.8 * w, 0.1 * h, 0.5 * d], warm);
+};
+
+const lampFloor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = Math.min(w, d) / 2;
+  body.prism([0, 0, 0], 1, -h / 2, -h / 2 + 0.03 * h, 0.8 * r, 8, darkSteel);
+  body.prism([0, 0, 0], 1, -h / 2 + 0.03 * h, 0.3 * h, 0.08 * r, 6, steel);
+  body.prism([0, 0, 0], 1, 0.3 * h, h / 2, r, 8, c.base, 0.55 * r);
+  light.prism([0, 0, 0], 1, 0.29 * h, 0.31 * h, 0.9 * r, 8, warm);
+};
+
+/** Modelled pointing -Z, like the projector: the view turns it with the light yaw and pitch. */
+const lampSpot: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = 0.45 * Math.min(w, h);
+  body.box([0, -0.42 * h, 0.1 * d], [0.6 * w, 0.16 * h, 0.5 * d], darkSteel);
+  for (const s of [-1, 1]) body.box([s * 0.45 * w, -0.15 * h, 0.1 * d], [0.1 * w, 0.4 * h, 0.15 * d], steel);
+  body.prism([0, 0.05 * h, 0], 2, 0.5 * d, -0.35 * d, 0.85 * r, 8, c.base);
+  body.prism([0, 0.05 * h, 0], 2, -0.35 * d, -0.45 * d, r, 8, black);
+  light.prism([0, 0.05 * h, 0], 2, -0.45 * d, -0.5 * d, 0.8 * r, 8, warm);
+};
+
+const lampStrip: Builder = ({ body, light }, { size }) => {
+  const axis: Axis = size[0] >= size[2] ? 0 : 2;
+  const housing: Vec3 = [...size];
+  housing[1] = 0.5 * size[1];
+  body.box([0, 0.25 * size[1], 0], housing, darkSteel);
+  const tube: Vec3 = [...size];
+  tube[axis] = 0.94 * size[axis];
+  tube[1] = 0.5 * size[1];
+  tube[axis === 0 ? 2 : 0] = 0.6 * size[axis === 0 ? 2 : 0];
+  light.box([0, -0.25 * size[1], 0], tube, warm);
+};
+
+const lightSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const r = Math.min(w, d) / 2;
+  body.frustum([0, -0.3 * h, 0], [w, 0.4 * h, d], [0.8 * w, 0.8 * d], darkSteel);
+  body.prism([0, 0, 0], 1, -0.1 * h, 0.05 * h, 0.7 * r, 8, c.dark);
+  light.prism([0, 0, 0], 1, 0.05 * h, h / 2, 0.65 * r, 8, c.light, 0.25 * r);
+};
+
+/** Flat arrow-and-ring silhouette in the XY plane: edge-on it casts a line, face-on a sign. */
+const shadowGlyph: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const t = d;
+  body.box([0, -0.1 * h, 0], [0.16 * w, 0.6 * h, t], c.base);
+  for (const side of [-1, 1]) {
+    const angle = side * 0.7;
+    body.orientedBox([side * 0.17 * w, 0.22 * h, 0], [[Math.cos(angle), Math.sin(angle), 0], [-Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]],
+      [0.2 * Math.min(w, h), 0.07 * Math.min(w, h), t / 2], c.base);
+  }
+  body.box([0, -0.45 * h, 0], [0.7 * w, 0.1 * h, t], c.dark);
+  for (const side of [-1, 1]) body.box([side * 0.4 * w, -0.3 * h, 0], [0.12 * w, 0.2 * h, t], c.dark);
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
@@ -777,5 +855,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,
   'traffic-cone': trafficCone, toolbox, girder, table, chair, ladder, 'desk-lamp': deskLamp, monitor, keypad, fan,
   generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, 'platform-plate': platformPlate,
-  'platform-block': platformBlock, 'lift-platform': liftPlatform,
+  'platform-block': platformBlock, 'lift-platform': liftPlatform, 'lamp-bulb': lampBulb, 'lamp-ceiling': lampCeiling,
+  'lamp-wall': lampWall, 'lamp-floor': lampFloor, 'lamp-spot': lampSpot, 'lamp-strip': lampStrip,
+  'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,
 };

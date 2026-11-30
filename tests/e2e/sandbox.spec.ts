@@ -502,3 +502,31 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   await expect(page.locator('[data-trace]')).toContainText('top-switch · actif');
   expect(await height()).toBeCloseTo(0.9, 2);
 });
+
+test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe du robot', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=lighting');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  await expect(canvas).toHaveAttribute('data-lights-culled', /^\d+$/);
+  const trace = page.locator('[data-trace]');
+  await goTo(page, 1.8, 1.85);
+  await face(page, 0, true);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('ceiling-light · actif');
+  await goTo(page, -1.3, -1.3);
+  await face(page, Math.PI / 4, true);
+  await page.keyboard.press('f');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('dark-sensor · actif');
+  await page.keyboard.press('f');
+  await page.clock.runFor(600);
+  await expect(trace).toContainText('dark-sensor · inactif');
+});

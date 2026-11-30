@@ -14,7 +14,7 @@ export interface KitAssetInfo {
   readonly label: string;
   /** Reference size in metres (pack export, Studio defaults); visuals adapt to the entity box. */
   readonly size: readonly [number, number, number];
-  readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor';
+  readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor' | 'éclairage';
   readonly mechanisms: readonly MechanismType[];
   readonly decor?: true;
 }
@@ -76,17 +76,29 @@ export const kitAssets = {
   'platform-plate': { label: 'Plaque de plateforme', size: [1, 0.06, 1], category: 'structure', mechanisms: [], decor: true },
   'platform-block': { label: 'Bloc de plateforme', size: [1, 0.4, 1], category: 'structure', mechanisms: ['elevator'], decor: true },
   'lift-platform': { label: 'Plateforme d’ascenseur', size: [0.8, 0.06, 0.8], category: 'mécanisme', mechanisms: ['elevator'] },
+  'lamp-bulb': { label: 'Ampoule suspendue', size: [0.2, 0.4, 0.2], category: 'éclairage', mechanisms: ['light'] },
+  'lamp-ceiling': { label: 'Plafonnier', size: [0.8, 0.08, 0.4], category: 'éclairage', mechanisms: ['light'] },
+  'lamp-wall': { label: 'Applique murale', size: [0.25, 0.3, 0.2], category: 'éclairage', mechanisms: ['light'] },
+  'lamp-floor': { label: 'Lampadaire', size: [0.4, 1.5, 0.4], category: 'éclairage', mechanisms: ['light'] },
+  'lamp-spot': { label: 'Projecteur orientable', size: [0.2, 0.2, 0.3], category: 'éclairage', mechanisms: ['light'] },
+  'lamp-strip': { label: 'Réglette lumineuse', size: [1.2, 0.06, 0.1], category: 'éclairage', mechanisms: ['light'] },
+  'light-sensor': { label: 'Capteur de lumière', size: [0.18, 0.12, 0.18], category: 'éclairage', mechanisms: ['light-sensor'] },
+  'shadow-glyph': { label: 'Silhouette à ombre', size: [0.5, 0.6, 0.06], category: 'éclairage', mechanisms: ['gear'] },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
 export const kitAssetIds = Object.keys(kitAssets) as [KitAssetId, ...KitAssetId[]];
+
+const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAssetId> = {
+  bulb: 'lamp-bulb', ceiling: 'lamp-ceiling', wall: 'lamp-wall', floor: 'lamp-floor', spot: 'lamp-spot', strip: 'lamp-strip',
+};
 
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
   mirror: 'mirror', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'module', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
-  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform',
+  'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
 };
 for (const type of logic) defaults[type] = 'logic-unit';
 
@@ -101,6 +113,7 @@ interface VisualEntity {
 export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.model) return entity.model;
   if (entity.shape === 'ramp') return 'ramp';
+  if (entity.mechanism?.type === 'light') return lightAssets[entity.mechanism.style];
   const type = entity.mechanism?.type;
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';

@@ -150,6 +150,7 @@ export class KitLibrary {
     }
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
+    if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
     return { object: group, indicator };
   }
 

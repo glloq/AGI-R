@@ -61,6 +61,10 @@ export const labCatalog: readonly LabScene[] = [
     load: () => import('./terrain-lab').then(module => module.terrainRoom()) },
   { key: 'elevators', label: 'Ascenseurs et mezzanine', roomId: 'elevator-lab', guide: 'Trois ascenseurs mènent à la mezzanine : appelez le premier avec le bouton orange puis montez dessus, attendez le passage du cyclique, ou roulez sur l’automatique. Actionnez l’interrupteur de la mezzanine.',
     load: () => import('./elevator-lab').then(module => module.elevatorRoom()) },
+  { key: 'lighting', label: 'Lampes, ombres et capteurs', roomId: 'lighting-lab', guide: 'Pièce fermée sans soleil. Allumez le plafonnier (interrupteur jaune) et le projecteur (orange). Tournez la manivelle jusqu’à ce que l’ombre de la flèche apparaisse de face sur le mur : le voyant vert s’allume. Éclairez le capteur du coin sombre avec la lampe du robot (F).',
+    load: () => import('./lighting-lab').then(module => module.lightingRoom()) },
+  { key: 'battery', label: 'Exploration à batterie limitée', roomId: 'battery-lab', guide: 'La jauge au dos du robot baisse en roulant, en tournant, avec la lampe et à chaque action. Atteignez l’interrupteur du coin opposé avant qu’elle ne soit vide ; « Réinitialiser la scène » lance un nouvel essai.',
+    load: () => import('./battery-lab').then(module => module.batteryRoom()) },
   { key: 'transmission', label: 'Levier et transmission', roomId: 'transmission-lab', guide: 'Actionnez le levier avec E. Le cran central aligne la transmission et ouvre la porte. Passez au cran suivant puis revenez vers le cran central.',
     load: () => import('./lab-prefab-scenes').then(module => module.transmissionRoom()) },
 ];
