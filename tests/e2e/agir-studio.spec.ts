@@ -353,8 +353,8 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await expect(settings).toContainText('S’utilise dans');
   await selectEntity(page, 'door');
   await expect(settings.getByRole('heading', { name: 'Porte' })).toBeVisible();
-  await expect(settings.getByLabel('Ouverture')).toHaveValue('east');
-  await settings.getByLabel('Ouverture').selectOption('up');
+  await expect(settings.getByRole('combobox', { name: /^Ouverture/ })).toHaveValue('east');
+  await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('up');
   // A light shows its lighting section.
   await selectEntity(page, 'ceiling-light');
   await expect(settings.getByRole('heading', { name: 'Éclairage' })).toBeVisible();
