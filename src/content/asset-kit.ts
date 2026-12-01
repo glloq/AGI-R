@@ -51,7 +51,7 @@ export const kitAssets = {
   lever: { label: 'Levier', size: [0.1, 0.4, 0.1], category: 'mécanisme', mechanisms: ['lever'] },
   gear: { label: 'Engrenage', size: [0.4, 0.4, 0.08], category: 'mécanisme', mechanisms: ['gear'] },
   mirror: { label: 'Miroir cerclé', size: [0.5, 0.5, 0.05], category: 'optique', mechanisms: ['mirror'] },
-  projector: { label: 'Projecteur à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
+  projector: { label: 'Émetteur de rayon à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
   receiver: { label: 'Détecteur optique', size: [0.17, 0.21, 0.18], category: 'optique', mechanisms: ['receiver'] },
   'filter-frame': { label: 'Cadre de filtre', size: [0.22, 0.22, 0.04], category: 'optique', mechanisms: ['optical-filter'] },
   module: { label: 'Module transportable', size: [0.22, 0.16, 0.18], category: 'mécanisme', mechanisms: ['item'] },

@@ -1,0 +1,102 @@
+import type { Entity } from '../../content/room';
+import { SPECTRA, type Rgb, type SpectrumName } from './spectrum';
+import { dot, sub, type ReadVec3, type Vec3 } from './vec';
+
+type Signal = boolean | number | undefined;
+type Axis = 'x' | 'y' | 'z';
+
+/**
+ * Optical description of the room, derived from the entities and their signals and independent of
+ * any mesh: what a ray can meet and what it does there. Rendering and logic read the same list.
+ */
+export type OpticalElement =
+  | { readonly kind: 'mirror'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame }
+  | { readonly kind: 'filter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly transmit: Rgb }
+  | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName }
+  /** Anything solid that stops light (walls, props, a light-blocking slider). */
+  | { readonly kind: 'blocker'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3 };
+
+/** A ray source (laser emitter, mechanism `projector`): origin, unit direction, reach, colour. */
+export interface OpticalSource {
+  readonly entity: Entity;
+  readonly origin: Vec3;
+  readonly direction: Vec3;
+  readonly range: number;
+  readonly rgb: Rgb;
+}
+
+/** Plane of a mirror turned by `angle` around its axis: unit normal and the two in-plane axes. */
+export interface MirrorFrame {
+  readonly normal: Vec3;
+  readonly horizontal: Vec3;
+  readonly vertical: Vec3;
+}
+
+export function mirrorFrame(axis: Axis, angle: number): MirrorFrame {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  if (axis === 'x') return { normal: [0, -s, c], horizontal: [1, 0, 0], vertical: [0, c, s] };
+  if (axis === 'y') return { normal: [s, 0, c], horizontal: [c, 0, -s], vertical: [0, 1, 0] };
+  return { normal: [0, 0, 1], horizontal: [c, s, 0], vertical: [-s, c, 0] };
+}
+
+/**
+ * Where a ray from `start` along unit `direction` crosses the mirror rectangle, if it does: its
+ * distance and the mirror normal. The rectangle is the entity box width × height in the plane.
+ */
+export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' }>, epsilon = 1e-4) {
+  const { normal, horizontal, vertical } = element.frame;
+  const denominator = dot(direction, normal);
+  if (Math.abs(denominator) < epsilon) return undefined;
+  const relative = sub(start, element.centre);
+  const distance = -dot(relative, normal) / denominator;
+  if (distance <= epsilon) return undefined;
+  const hit: Vec3 = [relative[0] + direction[0] * distance, relative[1] + direction[1] * distance, relative[2] + direction[2] * distance];
+  if (Math.abs(dot(hit, horizontal)) > element.size[0] / 2 || Math.abs(dot(hit, vertical)) > element.size[1] / 2) return undefined;
+  return { distance, normal };
+}
+
+/** Beam direction from an azimuth (radians, 0 = −Z) and an elevation. */
+export function sourceDirection(radians: number, elevation = 0): Vec3 {
+  const horizontal = Math.cos(elevation);
+  return [Math.sin(radians) * horizontal, Math.sin(elevation), -Math.cos(radians) * horizontal];
+}
+
+/**
+ * The optical elements and sources of a room in its current state. `signal` gives each entity's
+ * signal (mirror angle, filter or projector command), `position` its current centre and `held`
+ * the object in the gripper, which neither blocks nor reflects light.
+ */
+export function opticalScene(
+  entities: readonly Entity[],
+  signal: (id: string) => Signal,
+  position: (entity: Entity) => ReadVec3,
+  held?: Entity,
+) {
+  const elements: OpticalElement[] = [];
+  const sources: OpticalSource[] = [];
+  for (const entity of entities) {
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'projector' && (!mechanism.controlled || signal(entity.id) === true)) {
+      sources.push({
+        entity, origin: [...position(entity)] as Vec3, direction: sourceDirection(mechanism.radians, mechanism.elevation),
+        range: mechanism.range, rgb: SPECTRA.white,
+      });
+    }
+    if (entity === held) continue;
+    const centre = [...position(entity)] as Vec3;
+    if (mechanism?.type === 'mirror') {
+      elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)) });
+    } else if (mechanism?.type === 'optical-filter') {
+      // A controlled filter out of the way lets light through untouched.
+      if (mechanism.controlled && signal(entity.id) !== true) continue;
+      elements.push({ kind: 'filter', entity, centre, size: entity.size, transmit: SPECTRA[mechanism.spectrum] });
+    } else if (mechanism?.type === 'receiver') {
+      elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum });
+    } else if (entity.solid && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {
+      // Classic doors stay transparent to the beam (historical rule of the optics lab).
+      elements.push({ kind: 'blocker', entity, centre, size: entity.size });
+    }
+  }
+  return { elements, sources };
+}

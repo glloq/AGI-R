@@ -6,7 +6,8 @@ import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { Sequence } from './sequence';
 import { SignalGraph, type Signal } from './signals';
-import { traceBeams } from './optics';
+import { opticalScene } from './optics/elements';
+import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
@@ -18,12 +19,16 @@ import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
+import { RobotProjector } from './robot-projector';
+import { firstPhotoSurface, robotSight } from './photo-sight';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
+/** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'projector']);
 
 
 
@@ -42,6 +47,8 @@ export class World {
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
+  /** The robot projector and its two photo slots (logical contents, see robot-projector.ts). */
+  readonly projector = new RobotProjector();
   private readonly plates: Entity[];
   private readonly zones: Entity[];
   private readonly facingSensors: Entity[];
@@ -68,7 +75,7 @@ export class World {
   /** AGI-R consoles: power and floppy slot. */
   readonly consoles: Consoles;
   private signals = new Map<string, Signal>();
-  private optics!: ReturnType<typeof traceBeams>;
+  private optics!: OpticalResult;
   private readonly inventory = new Set<string>();
   /** Travelling objects (`carry`) that are in another room or with the robot elsewhere. */
   private readonly away = new Set<string>();
@@ -229,6 +236,7 @@ export class World {
       body: this.body.state,
       fall: this.fall,
       consoles: this.consoles.state,
+      projector: this.projector.state,
     };
   }
 
@@ -274,6 +282,7 @@ export class World {
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
     };
     if (!this.consoles.restore(state.consoles, isDisk)) return false;
+    if (state.projector && !this.projector.restore(state.projector)) return false;
     this.fall = state.fall;
     for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
     this.time = state.time;
@@ -304,7 +313,7 @@ export class World {
     if (this.body.empty) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
-      if (action.type !== 'head' && action.type !== 'lamp' && action.type !== 'read-photo' && action.type !== 'aim') this.body.spend(this.room.battery?.perAction ?? 0);
+      if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
     }
     return result;
   }
@@ -329,11 +338,37 @@ export class World {
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
+    if (action.type === 'photo') return this.changed(this.projector.takePhoto(action.content));
+    if (action.type === 'memorize') return this.changed(this.photoMemory && this.projector.memorize());
+    if (action.type === 'projector') {
+      const { type: _type, ...change } = action;
+      void _type;
+      return this.changed(this.projector.change(change));
+    }
     if (action.type === 'read-photo') {
       const target = this.room.entities.find(entity => entity.id === action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
     return this.rotateGrip(action.direction);
+  }
+
+  /** Marks a visible change when `done` (the renderer idles otherwise). */
+  private changed(done: boolean) {
+    if (done) this.changes++;
+    return done;
+  }
+
+  /**
+   * The projected photo lands on what the head aims at; a photo reader there reads its code
+   * (geometry and codes, never pixels). Evaluated every tick while the projector is on.
+   */
+  private readProjectedPhoto() {
+    const code = this.projector.on ? this.projector.projected?.code : undefined;
+    if (!code) return;
+    const [yaw, pitch, roll] = this.body.aim;
+    const { eye, direction } = robotSight(this, { height: this.body.head, yaw, pitch, roll });
+    const target = firstPhotoSurface(this, eye, direction)?.entity;
+    if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
   }
 
   active(id: string): boolean {
@@ -380,22 +415,30 @@ export class World {
     return this.signals.get(id) ?? false;
   }
 
+  /** Beam segments as [start, end] pairs (view, tests). */
   get beams() {
-    return this.optics.segments;
+    return this.optics.segments.map(segment => [segment.start, segment.end] as const);
   }
 
+  /** Colour of each beam segment, 0..1 per channel. */
   get beamColors() {
-    return this.optics.colors;
+    return this.optics.segments.map(segment => segment.rgb);
+  }
+
+  /** The full optical result: segments, lit receivers and how each path ended. */
+  get opticalResult(): OpticalResult {
+    return this.optics;
   }
 
   private refreshSignals() {
     const direct = this.graph.evaluate(this.outputs, new Set());
     // Validation excludes immediate feedback from detectors to optical controls.
-    this.optics = traceBeams(this.bodies, id => {
+    const scene = opticalScene(this.bodies, id => {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held);
+    this.optics = traceOptics(scene.elements, scene.sources);
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
@@ -698,6 +741,7 @@ export class World {
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
     }
+    this.readProjectedPhoto();
     this.time += seconds;
     for (const [id, deadline] of this.timers) {
       if (this.time + 1e-9 < deadline) continue;

@@ -91,7 +91,7 @@ export class View {
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
-  private lastBeams: World['beams'] | undefined;
+  private lastOptics: World['opticalResult'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
@@ -393,13 +393,13 @@ export class View {
       if (view && screen.update(view)) this.changes++;
     }
     if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
-    if (this.lastBeams !== world.beams) {
-      this.lastBeams = world.beams;
+    if (this.lastOptics !== world.opticalResult) {
+      this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
       this.beam.geometry = new T.BufferGeometry();
-      this.beam.geometry.setAttribute('position', new T.Float32BufferAttribute(world.beams.flat(2), 3));
-      this.beam.geometry.setAttribute('color', new T.Float32BufferAttribute(world.beamColors.flatMap(color => [...color, ...color]), 3));
-      this.beam.visible = world.beams.length > 0;
+      this.beam.geometry.setAttribute('position', new T.Float32BufferAttribute(world.opticalResult.segments.flatMap(segment => [...segment.start, ...segment.end]), 3));
+      this.beam.geometry.setAttribute('color', new T.Float32BufferAttribute(world.opticalResult.segments.flatMap(({ rgb }) => [...rgb, ...rgb]), 3));
+      this.beam.visible = world.opticalResult.segments.length > 0;
     }
     this.robot.position.set(...world.player);
     // Heading only: the suspension (rig) gives each track its height and slope and keeps the

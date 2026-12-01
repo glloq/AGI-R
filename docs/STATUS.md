@@ -32,6 +32,14 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
+## Moteur optique et photo (lots O0–O7, 2026-12-01)
+
+Plan, faisabilité et critères : [docs/27](27-moteur-optique-faisabilite.md). Décisions : [ADR 0026](adr/0026-couche-optique-et-projecteur-dans-le-monde.md).
+
+| Lot | État | Preuves et limites |
+|---|---|---|
+| O0 Socle | Implémenté et testé | **Couche commune** `runtime/optics/` (éléments, traçage, spectre RGB en flottants), `World.opticalResult` lu par la vue. **Parité** avec l'ancien traceur sur toutes les scènes du Lab et plus de 100 états (`tests/optics-parity.test.ts`). **Projecteur dans le monde** (`runtime/robot-projector.ts`) : actions `photo`, `memorize` et `projector`, instantané, rejeu. Le lecteur photo est lu par le monde au tick (`tests/robot-projector.test.ts`). Libellé « Émetteur de rayon (laser) ». Limite : les réglages du projecteur attendent le tick suivant (un tick de retard, et rien pendant la pause du Lab). |
+
 ## Interactions focalisées : panneau par objet (I1–I5, 2026-12-01)
 
 Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md).

@@ -2,6 +2,7 @@ import { CanvasTexture, SpotLight, SRGBColorSpace, type Vector3, type Scene } fr
 import { firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
 import { snapProjection, type PhotographedImage, type Snap } from '../runtime/photo-match';
 import type { World } from '../runtime/world';
+import type { PhotoContent, PhotoSlotName } from '../runtime/robot-projector';
 
 type Vec3 = [number, number, number];
 
@@ -79,6 +80,19 @@ export class RobotPhoto {
     }
     if (!this.revision) return undefined;
     return { image: this.canvas, code: this.code, images: this.images, throwRatio: this.throwRatio, key: `last:${this.revision}` };
+  }
+
+  /** The two slots as the logic knows them (World adopts them when the robot enters a room). */
+  get contents(): { last?: PhotoContent; memory?: PhotoContent; slot: PhotoSlotName } {
+    const content = (canvas: HTMLCanvasElement, code: string | undefined, images: readonly PhotographedImage[], throwRatio: number): PhotoContent => ({
+      ...(code ? { code } : {}), images: images.map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
+      throwRatio, aspect: canvas.width / Math.max(1, canvas.height),
+    });
+    return {
+      ...(this.revision ? { last: content(this.canvas, this.code, this.images, this.throwRatio) } : {}),
+      ...(this.kept ? { memory: content(this.kept.canvas, this.kept.code, this.kept.images, this.kept.throwRatio) } : {}),
+      slot: this.selected,
+    };
   }
 
   /** Chooses the photo to project; false when that slot is empty. */
@@ -173,7 +187,7 @@ export interface SlideAdjust {
   readonly flip: readonly [boolean, boolean];
 }
 export const NO_ADJUST: SlideAdjust = { keystone: [0, 0], flip: [false, false] };
-export const KEYSTONE = { max: 0.4, step: 0.05 } as const;
+export { KEYSTONE } from '../runtime/robot-projector';
 const adjustKey = (adjust: SlideAdjust) => `${adjust.keystone.map(value => value.toFixed(2)).join(',')}|${adjust.flip.map(Number).join('')}`;
 
 /** Where a point (u, v from 0 to 1 across the picture) lands with the keystone (corners of a quad). */

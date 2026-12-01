@@ -1,10 +1,10 @@
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
-import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
+import { clampThrow, firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
-import { KEYSTONE, RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
+import { RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
@@ -51,6 +51,9 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  // The robot brings its photos (logical contents) into the room before the initial snapshot.
+  world.projector.adopt(photo.contents);
+  const projector = world.projector;
   // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
   const clock = new EngineClock();
   const controller = new AbortController();
@@ -79,9 +82,6 @@ export function startSession(
    */
   const aimGoal: [number, number, number] = [...world.body.aim];
   let aimSmooth: [number, number, number] = [...world.body.aim];
-  let projecting = false;
-  /** Corrections of the projected picture chosen by the player (keystone, mirrors). */
-  let slideAdjust: { keystone: [number, number]; flip: [boolean, boolean] } = { keystone: [0, 0], flip: [false, false] };
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   let capturePending = false;
@@ -91,31 +91,14 @@ export function startSession(
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused) capturePending = true; },
     zoom: fov => { viewZoom = clamp(fov, LENS.min, LENS.max); },
-    toggleProjector: () => { if (photo.projected) projecting = !projecting; },
+    toggleProjector: () => queue.push({ type: 'projector', toggle: true }),
     lean: direction => leanHead(direction),
-    select: slot => {
-      if (!photo.select(slot)) return;
-      // Each photo is projected at its real size from where it was taken (1:1 throw).
-      projectionThrow = clampThrow(photo.projected!.throwRatio);
-    },
-    keystone: (axis, direction) => {
-      const next: [number, number] = [...slideAdjust.keystone];
-      next[axis] = clamp(Math.round((next[axis] + direction * KEYSTONE.step) * 100) / 100, -KEYSTONE.max, KEYSTONE.max);
-      slideAdjust = { ...slideAdjust, keystone: next };
-    },
-    flip: axis => {
-      const next: [boolean, boolean] = [...slideAdjust.flip];
-      next[axis] = !next[axis];
-      slideAdjust = { ...slideAdjust, flip: next };
-    },
-    resetProjection: () => { slideAdjust = { keystone: [0, 0], flip: [false, false] }; },
-    memorize: () => {
-      if (!world.photoMemory) return;
-      const kept = photo.memorize();
-      if (!kept) return;
-      projectionThrow = clampThrow(kept.throwRatio);
-      options.onPhotoMemory?.(kept);
-    },
+    // Each photo is projected at its real size from where it was taken (1:1 throw, set by World).
+    select: slot => queue.push({ type: 'projector', slot }),
+    keystone: (axis, direction) => queue.push({ type: 'projector', keystoneStep: [axis, direction] }),
+    flip: axis => queue.push({ type: 'projector', flipAxis: axis }),
+    resetProjection: () => queue.push({ type: 'projector', reset: true }),
+    memorize: () => { if (world.photoMemory) queue.push({ type: 'memorize' }); },
   });
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
@@ -123,8 +106,6 @@ export function startSession(
   chargeGauge.append(document.createElement('i'));
   host.append(chargeGauge);
   let viewZoom = 52;
-  /** Projector throw ratio chosen by the player (Page↑ widens the angle, Page↓ narrows it). */
-  let projectionThrow: number = PROJECTOR_THROW.default;
   // First-person photo frame: the part of the view the photo keeps.
   const frameOutline = host.querySelector<HTMLElement>('.photo-frame') ?? Object.assign(document.createElement('span'), { className: 'photo-frame' });
   frameOutline.setAttribute('aria-hidden', 'true');
@@ -333,7 +314,7 @@ export function startSession(
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
-    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting, throwRatio: projectionThrow, charge: chargeSeconds(), adjust: slideAdjust };
+    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip } };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -393,14 +374,14 @@ export function startSession(
     const aim = clampAim(aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
-    const slide = photo.projected;
-    if (projecting && slide?.code) {
-      const target = photoTarget();
-      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: slide.code });
-    }
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
+      // World kept the photo (logic): the pixels follow, and the campaign saves them.
+      if (action.type === 'memorize' && result === true) {
+        const kept = photo.memorize();
+        if (kept) options.onPhotoMemory?.(kept);
+      }
       if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
@@ -435,8 +416,8 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision, photo.projected?.key, slideAdjust.keystone.join(','), slideAdjust.flip.join(','),
-        world.body.aim.join(','), projectionThrow, charging?.ticks ?? -1,
+        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -487,8 +468,12 @@ export function startSession(
           if (shot && sounds.play('shutter')) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
             for (const clue of shot.clues) note(photoNote(world.room.id, clue));
-            // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
-            projectionThrow = clampThrow(shot.shotThrow);
+            // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
+            queue.push({ type: 'photo', content: {
+              ...(photo.code ? { code: photo.code } : {}),
+              images: shot.images.map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
+              throwRatio: clampThrow(shot.shotThrow), aspect: photo.image.width / Math.max(1, photo.image.height),
+            } });
             expose('photoImages', shot.images.map(image => image.image).join(','));
             expose('photoClues', JSON.stringify(shot.boxes.map(({ id, box }) => ({ id, box: box.map(value => Number(value.toFixed(3))) }))));
 
@@ -499,6 +484,9 @@ export function startSession(
       expose('robotHeading', world.heading.toFixed(3));
       expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
       expose('photos', String(photo.revision));
+      // The pixels shown follow the slot World projects.
+      const slot = projector.projectedSlot;
+      if (slot && photo.selected !== slot) photo.select(slot);
       expose('projectedPhoto', photo.projected ? photo.selected : 'none');
       expose('photoMemory', photo.memory ? 'kept' : world.photoMemory ? 'ready' : 'none');
       // Slot pictures, encoded once per new photo.
@@ -532,15 +520,15 @@ export function startSession(
         drawnFrames++;
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
-      expose('projectionThrow', projectionThrow.toFixed(2));
+      expose('projectionThrow', projector.throwRatio.toFixed(2));
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
       robotHud.update({
-        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting,
+        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: world.photoMemory, roll: world.body.aim[2], keystone: slideAdjust.keystone, flip: slideAdjust.flip,
+        canMemorize: world.photoMemory, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
       });
-      expose('projectionAdjust', `${slideAdjust.keystone.join(',')}|${slideAdjust.flip.map(Number).join('')}`);
+      expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
@@ -551,7 +539,7 @@ export function startSession(
         }
       }
       const { list, target } = targets();
-      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting, projectionThrow, gripNotice, target, targets: list });
+      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice, target, targets: list });
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
@@ -636,11 +624,11 @@ export function startSession(
     // Lean the head left or right (the photo and the projected picture lean with it).
     if (key === 'c') leanHead(-1);
     if (key === 'v') leanHead(1);
-    if (key === 'p' && !event.repeat && photo.projected) projecting = !projecting;
+    if (key === 'p' && !event.repeat && photo.projected) queue.push({ type: 'projector', toggle: true });
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
     if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
       event.preventDefault();
-      projectionThrow = clampThrow(key === 'pageup' ? projectionThrow / PROJECTOR_THROW.step : projectionThrow * PROJECTOR_THROW.step);
+      queue.push({ type: 'projector', throwStep: key === 'pageup' ? -1 : 1 });
     }
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
     if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
