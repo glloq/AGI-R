@@ -18,18 +18,32 @@ const fieldNames: Record<string, string> = {
   mode: 'Mode', speed: 'Vitesse', dwell: 'Pause (s)', phase: 'Phase', factor: 'Rapport', min: 'Minimum', max: 'Maximum',
   ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
   color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
+  projector: 'Voit le projecteur du robot (direct ou par miroirs)',
+  focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
+  curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
+  diameter: 'Ouverture (m)', gimbal: 'Cardan : entrée « tilt » pour incliner', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
+};
+/**
+ * Optional fields of the schema shown even when absent, with the value they stand for: an author
+ * finds them in the panel instead of having to know them (optical lots O1–O7, docs/27).
+ */
+export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
+  'light-sensor': { projector: false },
+  mirror: { curvature: 0, reflectance: 0.9, gimbal: false },
+  receiver: { threshold: 0 },
 };
 /** Closed choices of the schema, shown as lists rather than free text. */
 const fieldChoices: Record<string, readonly string[]> = {
   axis: ['x', 'y', 'z'], mode: ['signal', 'cycle', 'auto'], kind: ['point', 'spot'], style: ['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip'],
-  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'],
+  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'], form: ['spherical', 'cylindrical'], power: ['horizontal', 'vertical'], shape: ['circle', 'square'],
+  spectrum: ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white'],
 };
 /** Section heading by family: the right panel adapts to what is selected. */
 const families: Record<string, string> = {
   switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
   slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
   plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
-  'photo-reader': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
+  'photo-reader': 'Capteur', 'photo-matrix': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', aperture: 'Optique', splitter: 'Optique', prism: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
   lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
   'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
   'boolean-select': 'Logique', 'angle-select': 'Logique',
@@ -227,7 +241,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
     const label = el('input', { maxLength: 24, value: disk.label });
     const kind = el('select');
-    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Mémoire photo (garde une 2e photo)' })) kind.add(new Option(name, value));
+    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Photo (garde une photo, projetable)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
     let image: Artwork | undefined = disk.image;
@@ -238,12 +252,38 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       image = undefined;
       for (const button of grid.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
     };
+    // Photo floppy (lot O1): a photo recorded by the author, its clue code, write protection.
+    const photoImage = el('select');
+    photoImage.add(new Option('Aucune (vierge)', ''));
+    const { bundledImages } = await import('../content/image-library');
+    for (const picture of bundledImages) photoImage.add(new Option(picture.id, picture.id));
+    if (disk.photo && !bundledImages.some(picture => picture.id === disk.photo!.image)) photoImage.add(new Option(disk.photo.image, disk.photo.image));
+    photoImage.value = disk.photo?.image ?? '';
+    const photoCode = el('input', { maxLength: 64, value: disk.photo?.code ?? '', placeholder: 'code d’un indice photo (facultatif)' });
+    const protect = el('input', { type: 'checkbox', checked: disk.writeProtected ?? false });
+    const photoFields = el('div', {}, el('h4', {}, 'Photo de la disquette'),
+      el('p', { className: 'hint' }, 'Une seule photo par disquette. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
+      field('Photo enregistrée', photoImage), field('Code lu par un lecteur photo', photoCode),
+      el('label', { className: 'inline' }, protect, ' Protégée en écriture'));
+    const showPhoto = () => { photoFields.hidden = kind.value !== 'photo'; };
+    kind.onchange = showPhoto;
+    showPhoto();
     const apply = el('button', { type: 'button' }, 'Appliquer à la disquette');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: { type: 'item', disk: {
-      ...disk, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
-      image, colour: image && colour.checked ? true : undefined,
-    } } }));
-    section.append(field('Étiquette', label), field('Type', kind), field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
+    apply.onclick = () => update(entity.id, item => {
+      const photo = kind.value === 'photo';
+      const code = photoCode.value.trim().toLowerCase();
+      const { photo: _photo, writeProtected: _protected, ...rest } = disk;
+      void _photo;
+      void _protected;
+      // The rest of the item (a travelling key) is kept.
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
+        ...rest, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+        image, colour: image && colour.checked ? true : undefined,
+        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
+        ...(photo && protect.checked ? { writeProtected: true } : {}),
+      } } };
+    });
+    section.append(field('Étiquette', label), field('Type', kind), photoFields, field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
       el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
     return section;
   }
@@ -509,7 +549,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism) {
     const title = families[mechanism.type] ?? 'Mécanisme';
     const section = el('section', {}, el('h3', {}, title));
-    const keys = Object.entries(mechanism).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
+    const keys = Object.entries({ ...optionalFields[mechanism.type], ...mechanism }).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
     if (!keys.length) {
       section.append(el('p', { className: 'hint' }, 'Aucun réglage simple : ce mécanisme se règle par ses liaisons (Signaux) ou en JSON.'));
       return section;

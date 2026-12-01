@@ -1,4 +1,4 @@
-import { checkpointSchema, checkpointV1Schema, keptPhotoSchema, type Checkpoint, type KeptPhotoData } from './checkpoint';
+import { checkpointSchema, checkpointV1Schema, checkpointV2Schema, savedPhotoSchema, type Checkpoint, type CheckpointV2, type KeptPhotoData, type SavedPhoto } from './checkpoint';
 import * as z from 'zod/mini';
 import { World } from './world';
 import { Notebook } from './notebook';
@@ -32,8 +32,13 @@ export class Journey {
   private readonly bag = new Set<string>();
   /** The robot's notebook for the whole visit (saved with the campaign). */
   readonly notebook = new Notebook();
-  /** The photo kept in the red photo memory, saved with the visit. */
-  photoMemory?: KeptPhotoData;
+  /** Photos recorded on the photo floppies (by floppy key), saved with the visit. */
+  readonly photos = new Map<string, SavedPhoto>();
+  /**
+   * A v2 save's red photo memory (inline JPEG), to put on the campaign's first photo floppy once
+   * decoded; saved again as a v3 photo. Undefined once handled or when there is none.
+   */
+  legacyPhoto?: { disk: string; data: KeptPhotoData };
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = manifestSchema.parse(manifest);
@@ -84,7 +89,7 @@ export class Journey {
 
   checkpoint(): Checkpoint {
     return {
-      version: 2,
+      version: 3,
       campaign: this.manifest.id,
       room: this.active.room.id,
       worlds: Array.from(this.rooms, ([room, world]) => ({ room, snapshot: world.snapshot() })),
@@ -92,13 +97,32 @@ export class Journey {
       arrivals: Object.fromEntries(this.arrivals),
       bag: [...this.bag],
       notes: [...this.notebook.entries],
-      ...(this.photoMemory ? { photoMemory: this.photoMemory } : {}),
+      photos: [...this.photos.values()],
     };
   }
 
-  /** Restores a v2 checkpoint or migrates a v1 one; never applies a partial state. */
+  /** v2 → v3: same visit, the inline red photo memory set aside for the first photo floppy. */
+  private static fromV2(saved: CheckpointV2): { checkpoint: Checkpoint; legacy?: KeptPhotoData } {
+    const { photoMemory, version: _version, ...rest } = saved;
+    void _version;
+    return { checkpoint: { ...rest, version: 3, photos: [] }, ...(photoMemory ? { legacy: photoMemory } : {}) };
+  }
+
+  /** The campaign's first photo floppy (room order), where a v2 red photo memory goes. */
+  private firstPhotoDisk() {
+    for (const world of this.rooms.values()) {
+      const disk = world.photoDisks[0];
+      if (disk) return world.photoDiskKey(disk.id);
+    }
+    return undefined;
+  }
+
+  /** Restores a v3 or v2 checkpoint or migrates a v1 one; never applies a partial state. */
   restore(input: unknown) {
-    const current = checkpointSchema.safeParse(input);
+    const v3 = checkpointSchema.safeParse(input);
+    const v2 = v3.success ? undefined : checkpointV2Schema.safeParse(input);
+    const migrated = v2?.success ? Journey.fromV2(v2.data) : undefined;
+    const current = v3.success ? v3 : migrated ? { success: true as const, data: migrated.checkpoint } : { success: false as const };
     const restored = current.success ? this.fromSnapshots(current.data) : this.fromV1(input);
     if (!restored) return false;
     // Each travelling object is in exactly one place: one room or the robot's bag.
@@ -113,7 +137,10 @@ export class Journey {
     this.bag.clear();
     if (current.success) for (const key of current.data.bag) this.bag.add(key);
     this.notebook.load(current.success ? current.data.notes : []);
-    this.photoMemory = current.success ? current.data.photoMemory : undefined;
+    this.photos.clear();
+    if (current.success) for (const photo of current.data.photos) this.photos.set(photo.disk, photo);
+    const legacyDisk = migrated?.legacy ? this.firstPhotoDisk() : undefined;
+    this.legacyPhoto = legacyDisk && migrated?.legacy ? { disk: legacyDisk, data: migrated.legacy } : undefined;
     return true;
   }
 
@@ -137,11 +164,14 @@ export class Journey {
     return [...here, ...this.bag];
   }
 
-  /** Keeps a photo in the red photo memory (a malformed one is ignored). Returns whether it is kept. */
-  keepPhoto(photo: unknown) {
-    const parsed = keptPhotoSchema.safeParse(photo);
+  /**
+   * Records the photo of a photo floppy (its picture is stored beside the save under
+   * `photoBlobKey`). One photo per floppy: it replaces the one before. A malformed one is ignored.
+   */
+  keepDiskPhoto(photo: unknown) {
+    const parsed = savedPhotoSchema.safeParse(photo);
     if (!parsed.success) return false;
-    this.photoMemory = parsed.data;
+    this.photos.set(parsed.data.disk, parsed.data);
     return true;
   }
 

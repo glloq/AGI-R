@@ -230,6 +230,100 @@ const mirror: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
 };
 
+/**
+ * Spherical mirror (lot O3): the rim of the plane mirror, a glass face sunk in its middle
+ * (concave) or raised (convex) by low-poly steps. Visual only: the optics are analytic.
+ */
+const curvedMirror = (concave: boolean): Builder => ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const bar = Math.min(0.08 * Math.min(w, h), 0.03);
+  frame(body, [w, h, d], 2, bar, darkSteel);
+  body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
+  const face = mix(glass, c.light, 0.25);
+  const r = 0.5 * Math.min(w - 2 * bar, h - 2 * bar);
+  // Three rings: deeper (concave) or higher (convex) towards the centre.
+  for (const [k, ratio] of [[0, 1], [1, 0.66], [2, 0.33]] as const) {
+    const depth = concave ? (0.5 - 0.12 * k) * d : (0.5 + 0.12 * k) * d;
+    body.prism([0, 0, 0], 2, -0.26 * d, -0.26 * d + depth, r * ratio, 10, mix(face, c.light, 0.1 * k));
+  }
+};
+
+/**
+ * Thin lens (lot O3): a ring mount and a glass disc, thick in the middle (converging) or at the
+ * edge (diverging); a cylindrical lens is a glass slab with a bar along its power axis.
+ */
+const lens: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
+  const c = shades(color);
+  const r = 0.5 * Math.min(w, h);
+  const focal = mechanism?.type === 'lens' ? mechanism.focal : 1;
+  const cylindrical = mechanism?.type === 'lens' && mechanism.form === 'cylindrical';
+  const pane = mix(glass, c.light, 0.3);
+  if (cylindrical) {
+    frame(body, [w, h, d], 2, 0.08 * Math.min(w, h), darkSteel);
+    body.box([0, 0, 0], [0.84 * w, 0.84 * h, 0.4 * d], pane);
+    const across = mechanism.power === 'horizontal';
+    body.box([0, 0, 0], across ? [0.84 * w, 0.2 * h, (focal > 0 ? 0.9 : 0.2) * d] : [0.2 * w, 0.84 * h, (focal > 0 ? 0.9 : 0.2) * d], mix(pane, c.light, 0.2));
+    return;
+  }
+  body.prism([0, 0, 0], 2, -0.25 * d, 0.25 * d, r, 12, darkSteel);
+  body.prism([0, 0, 0], 2, -0.3 * d, 0.3 * d, 0.86 * r, 12, pane);
+  if (focal > 0) body.prism([0, 0, 0], 2, -0.5 * d, 0.5 * d, 0.5 * r, 12, mix(pane, c.light, 0.2));
+  else body.prism([0, 0, 0], 2, -0.12 * d, 0.12 * d, 0.5 * r, 12, mix(pane, darkSteel, 0.15));
+};
+
+/** Optical rail (lot O6): a steel bar with graduations every tenth of its length. */
+const opticalRail: Builder = ({ body }, { size: [w, h, d] }) => {
+  body.box([0, -0.25 * h, 0], [w, 0.5 * h, d], darkSteel);
+  body.box([0, 0.25 * h, 0], [w, 0.5 * h, 0.4 * d], steel);
+  for (let i = 0; i <= 10; i++) body.box([(-0.5 + i / 10) * w * 0.96, 0.45 * h, 0.35 * d], [0.005 * w, 0.1 * h, 0.25 * d], i % 5 ? white : hazard);
+};
+
+/** Rail carriage (lot O6): a block riding the rail, with a clamp on top. */
+const opticalCarriage: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, -0.2 * h, 0], [w, 0.6 * h, d], c.dark);
+  body.box([0, 0.3 * h, 0], [0.5 * w, 0.4 * h, 0.5 * d], c.base);
+};
+
+/** Beam splitter (lot O5): a thin half-silvered pane in a frame. */
+const beamSplitter: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const bar = 0.08 * Math.min(w, h);
+  frame(body, [w, h, d], 2, bar, darkSteel);
+  body.box([0, 0, 0], [w - 2 * bar, h - 2 * bar, 0.3 * d], mix(glass, rgb(color), 0.4));
+};
+
+/** Prism (lot O5): a triangular glass bar standing on a small base. */
+const prism: Builder = ({ body }, { size: [w, h, d], color }) => {
+  body.box([0, -0.45 * h, 0], [w, 0.1 * h, d], darkSteel);
+  body.prism([0, 0, 0], 1, -0.4 * h, 0.5 * h, 0.5 * Math.min(w, d), 3, mix(glass, rgb(color), 0.25));
+};
+
+/** Diaphragm or mask (lot O4): a dark plate around a square-ish opening (the size at rest). */
+const diaphragm: Builder = ({ body }, { size: [w, h, d], mechanism }) => {
+  const opening = mechanism?.type === 'aperture' ? Math.min(mechanism.diameter, 0.9 * Math.min(w, h)) : 0.5 * Math.min(w, h);
+  const side = (Math.min(w, h) - opening) / 2;
+  // Four bars around the opening (the hole lets the projector's light through).
+  body.box([0, (h - (h - opening) / 2) / 2, 0], [w, (h - opening) / 2, d], darkSteel);
+  body.box([0, -(h - (h - opening) / 2) / 2, 0], [w, (h - opening) / 2, d], darkSteel);
+  body.box([(w - side) / 2, 0, 0], [side, opening, d], black);
+  body.box([-(w - side) / 2, 0, 0], [side, opening, d], black);
+};
+
+/** Photosensitive matrix (lot O4): a frame, a grid of cells, an indicator rim lit when matched. */
+const photodiodeArray: Builder = ({ body, light }, { size: [w, h, d], color, mechanism }) => {
+  const columns = mechanism?.type === 'photo-matrix' ? mechanism.columns : 3;
+  const rows = mechanism?.type === 'photo-matrix' ? mechanism.rows : 3;
+  body.box([0, 0, -0.25 * d], [w, h, 0.5 * d], darkSteel);
+  light.box([0, 0, 0.1 * d], [0.96 * w, 0.96 * h, 0.2 * d], rgb(color));
+  const cw = 0.86 * w / columns;
+  const ch = 0.86 * h / rows;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      body.box([(-0.43 * w + (column + 0.5) * cw), (0.43 * h - (row + 0.5) * ch), 0.3 * d], [0.8 * cw, 0.8 * ch, 0.4 * d], (row + column) % 2 ? black : darkSteel);
+    }
+  }
+};
+
 const projector: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -1341,6 +1435,7 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
+  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism, 'optical-rail': opticalRail, 'optical-carriage': opticalCarriage,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,

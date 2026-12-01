@@ -12,9 +12,55 @@ export interface DebugLayers {
   readonly lights: boolean;
   /** Trigger zones (invisible in play). */
   readonly zones: boolean;
+  /** Optics (lot O7): projections of the photo, element axes and foci, why each beam ended. */
+  readonly optics?: boolean;
 }
 
-export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false };
+export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
+
+/** Why a beam ended, in words (Lab diagnostics, docs/27 § 15). */
+export function opticReason(end: World['opticalResult']['ends'][number]['end'], label: (id: string) => string) {
+  switch (end.reason) {
+    case 'range': return 'portée atteinte sans rien toucher';
+    case 'blocked': return `occulté par ${label(end.entity)}`;
+    case 'absorbed': return `absorbé par le filtre ${label(end.entity)}`;
+    case 'received': return `reçu par ${label(end.entity)}`;
+    case 'wrong-colour': return `couleur incorrecte pour ${label(end.entity)}`;
+    case 'too-weak': return `trop peu concentré pour ${label(end.entity)} (× ${end.concentration.toFixed(1)})`;
+    case 'limit': return `trop de réflexions (dernier : ${label(end.entity)})`;
+  }
+}
+
+/**
+ * Lines of the optics layer: each projection's frustum (4 edges, 2 m), its outline at 1 m, and
+ * each mirror, lens or prism's axis (normal, 30 cm) with its foci (crosses at ± focal).
+ */
+export function opticLines(world: World): number[] {
+  const lines: number[] = [];
+  for (const projection of world.projections) {
+    const corners = ([[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] as const).map(([u, v]) => {
+      const ray = [0, 1, 2].map(k => projection.forward[k]! + projection.right[k]! * u / projection.throwRatio + projection.up[k]! * v / (projection.aspect * projection.throwRatio));
+      return ray;
+    });
+    for (const ray of corners) lines.push(...projection.origin, ...projection.origin.map((value, k) => value + ray[k]! * 2));
+    corners.forEach((ray, index) => {
+      const next = corners[(index + 1) % 4]!;
+      lines.push(...projection.origin.map((value, k) => value + ray[k]!), ...projection.origin.map((value, k) => value + next[k]!));
+    });
+  }
+  const optics = world.photoScene.optics;
+  for (const optic of optics) {
+    const { normal } = optic.frame;
+    lines.push(...optic.centre.map((value, k) => value - normal[k]! * 0.3), ...optic.centre.map((value, k) => value + normal[k]! * 0.3));
+    const focal = optic.kind === 'lens' ? optic.focal.find(Number.isFinite) : optic.kind === 'mirror' && optic.curvature ? optic.curvature / 2 : undefined;
+    if (focal === undefined) continue;
+    for (const side of [-1, 1]) {
+      const point = optic.centre.map((value, k) => value + normal[k]! * focal * side);
+      lines.push(point[0]! - 0.04, point[1]!, point[2]!, point[0]! + 0.04, point[1]!, point[2]!, point[0]!, point[1]! - 0.04, point[2]!, point[0]!, point[1]! + 0.04, point[2]!);
+    }
+  }
+  return lines;
+}
 
 type Vec3 = readonly [number, number, number];
 
@@ -108,12 +154,13 @@ export class DebugOverlay {
   private readonly layers = new Map<keyof DebugLayers, T.LineSegments>();
   private signature = '';
   private room: World['room'] | undefined;
-  counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0 };
+  counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0, optics: 0 };
+  private opticSignature = '';
 
   constructor() {
     this.group.name = 'debug-layers';
-    const colours: Record<keyof DebugLayers, number> = { colliders: 0xff9a3c, lights: 0xffe066, zones: 0x4cd9ff };
-    for (const name of ['colliders', 'lights', 'zones'] as const) {
+    const colours: Record<keyof DebugLayers, number> = { colliders: 0xff9a3c, lights: 0xffe066, zones: 0x4cd9ff, optics: 0xff5cf0 };
+    for (const name of ['colliders', 'lights', 'zones', 'optics'] as const) {
       const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9 }));
       lines.name = `debug:${name}`;
       lines.visible = false;
@@ -134,10 +181,21 @@ export class DebugOverlay {
   /** Shows the asked layers; returns whether the overlay changed (a new frame is needed). */
   update(world: World, layers: DebugLayers) {
     let changed = false;
-    for (const name of ['colliders', 'lights', 'zones'] as const) {
+    for (const name of ['colliders', 'lights', 'zones', 'optics'] as const) {
       const lines = this.layers.get(name)!;
-      if (lines.visible !== layers[name]) changed = true;
-      lines.visible = layers[name];
+      const visible = layers[name] === true;
+      if (lines.visible !== visible) changed = true;
+      lines.visible = visible;
+    }
+    if (layers.optics) {
+      const positions = opticLines(world);
+      const signature = positions.map(value => value.toFixed(3)).join(',');
+      if (signature !== this.opticSignature) {
+        this.opticSignature = signature;
+        this.set('optics', positions);
+        this.counts = { ...this.counts, optics: positions.length / 6 };
+        changed = true;
+      }
     }
     if (this.room !== world.room) {
       this.room = world.room;

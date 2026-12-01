@@ -898,6 +898,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       // A copy of a wall of the floor plan is a free block: the plan only owns what it generated.
       delete copy.structure;
       if (source.parent && ids.has(source.parent)) copy.parent = ids.get(source.parent);
+      // A copy rides the copied carriage, or the same one when only the part is copied.
+      if (source.mount && ids.has(source.mount)) copy.mount = ids.get(source.mount);
       return copy;
     });
     const heads = copies.filter(copy => group().some(item => ids.get(item.id) === copy.id));

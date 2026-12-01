@@ -1,7 +1,8 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { RobotPhoto } from '../rendering/robot-photo';
 import { frameThrow, photographedClues, photographedImages } from '../runtime/photo-match';
-import { photoFrame } from '../runtime/photo-sight';
+import { clampThrow, firstPhotoSurface, photoFrame, PHOTO_FRAME } from '../runtime/photo-sight';
+import { projectedInFrame, type PhotoContent } from '../runtime/robot-projector';
 import type { World } from '../runtime/world';
 
 type Vec3 = [number, number, number];
@@ -9,7 +10,9 @@ type Vec3 = [number, number, number];
 /**
  * Takes the robot's photo from the frame just drawn: the pixels inside the photo frame, the image
  * markings it caught (a visual secret knows where its image A is) and the throw ratio that projects
- * it back at its real size. Returns undefined when the capture failed (context lost, empty frame).
+ * it back at its real size. While the projector is on, the projected photo is part of the new one
+ * (photo of a projection): its images and its code carry over, placed where the projection lies
+ * in the frame. Returns undefined when the capture failed (context lost, empty frame).
  */
 export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2RenderingContext, camera: PerspectiveCamera, photo: RobotPhoto, code?: string) {
   const crop = photoFrame(gl.drawingBufferWidth, gl.drawingBufferHeight);
@@ -22,8 +25,19 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
   };
   const eye = camera.position.toArray() as Vec3;
   const images = photographedImages(world, eye, project);
-  const shotThrow = frameThrow(camera.fov, crop.width, gl.drawingBufferHeight);
-  if (!photo.capture(gl, code, images, shotThrow)) return undefined;
+  const shotThrow = clampThrow(frameThrow(camera.fov, crop.width, gl.drawingBufferHeight));
+  const projector = world.projector;
+  const projected = projector.on ? projector.projected : undefined;
+  // The projection lands on a surface in front of the robot: it is in the photo.
+  const lands = projected !== undefined && firstPhotoSurface(world, eye, camera.getWorldDirection(new Vector3()).toArray() as Vec3) !== undefined;
+  const carried = lands ? projectedInFrame(projected, projector.throwRatio, shotThrow, PHOTO_FRAME.aspect, projector.flip) : [];
+  const content: Omit<PhotoContent, 'aspect' | 'exposure'> = {
+    ...(code ?? (lands ? projected.code : undefined) ? { code: code ?? projected!.code } : {}),
+    images: [...images, ...carried].slice(0, 16).map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
+    throwRatio: shotThrow,
+  };
+  const taken = photo.capture(gl, content);
+  if (!taken) return undefined;
   // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
   const clues = photographedClues(world, eye, project);
   // Where each clue lies in the photo (0..1, its box corners projected): readability checks
@@ -38,5 +52,5 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
     const clamp = (value: number) => Math.min(1, Math.max(0, value));
     return [{ id: clue.id, box: [clamp(Math.min(...us)), clamp(Math.min(...vs)), clamp(Math.max(...us)), clamp(Math.max(...vs))] as const }];
   });
-  return { images, shotThrow, clues, boxes };
+  return { images, shotThrow, clues, boxes, content: taken };
 }

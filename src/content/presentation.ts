@@ -91,6 +91,7 @@ function extract(spec: StationSpec, input: unknown) {
     copy.id = strip(copy.id);
     if (copy.parent) copy.parent = ids.has(copy.parent) ? strip(copy.parent) : undefined;
     if (copy.parent === undefined) delete copy.parent;
+    if (copy.mount) copy.mount = strip(copy.mount);
     const mechanism = copy.mechanism;
     if (mechanism?.type === 'socket') mechanism.item = strip(mechanism.item);
     if (mechanism?.type === 'decal' && mechanism.light) mechanism.light = strip(mechanism.light);

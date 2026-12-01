@@ -6,9 +6,13 @@ import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
+import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+
+// Before any lit material compiles: mirror images of the projector light only in front of their mirror.
+installProjectionClip();
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
-import { DebugOverlay, NO_DEBUG, type DebugLayers } from './debug-layers';
+import { DebugOverlay, NO_DEBUG, opticReason, type DebugLayers } from './debug-layers';
 import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
@@ -91,7 +95,7 @@ export class View {
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
-  private lastBeams: World['beams'] | undefined;
+  private lastOptics: World['opticalResult'] | undefined;
   private readonly previews = new Map<string, readonly [number, number, number]>();
   /** CRT screens of AGI-R consoles, children of their console visual. */
   private readonly screens = new Map<string, { entity: Entity; screen: ConsoleScreen }>();
@@ -182,6 +186,8 @@ export class View {
     /** Edit mode (E1): no merged batches, every entity is its own object and can be replaced in place. */
     readonly editable = false,
   ) {
+    // The view also draws the lenses' layer (lot O3).
+    this.camera.layers.enable(OPTIC_LAYER);
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
     this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => {
@@ -347,10 +353,16 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
-    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debug.group.children.some(child => child.visible)) {
+    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debug.group.children.some(child => child.visible)) {
       if (this.debug.update(world, this.debugLayers)) this.changes++;
       const counts = this.debug.counts;
-      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0}`;
+      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0}`;
+      // Why each beam ended (Lab): written when it changes, read by the debug panel.
+      if (this.debugLayers.optics) {
+        const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;
+        const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${opticReason(end, label)}`).join('\n');
+        if (this.renderer.domElement.dataset.opticReasons !== reasons) this.renderer.domElement.dataset.opticReasons = reasons;
+      }
     }
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
@@ -379,6 +391,15 @@ export class View {
           object.rotation[mechanism.axis] = angle;
           this.shadowsDirty ||= castsShadow(entity);
         }
+        // A gimbal mirror also pitches around its horizontal axis (lot O6, same frame as the optics).
+        if (mechanism.type === 'mirror' && mechanism.gimbal && mechanism.axis === 'y') {
+          const tilt = -Number(world.inputValue(entity.id, 'tilt') ?? 0);
+          if (object.rotation.order !== 'YXZ' || object.rotation.x !== tilt) {
+            object.rotation.order = 'YXZ';
+            object.rotation.x = tilt;
+            this.shadowsDirty ||= castsShadow(entity);
+          }
+        }
       }
       if (item.indicator) {
         const lit = world.active(entity.id);
@@ -393,13 +414,13 @@ export class View {
       if (view && screen.update(view)) this.changes++;
     }
     if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
-    if (this.lastBeams !== world.beams) {
-      this.lastBeams = world.beams;
+    if (this.lastOptics !== world.opticalResult) {
+      this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
       this.beam.geometry = new T.BufferGeometry();
-      this.beam.geometry.setAttribute('position', new T.Float32BufferAttribute(world.beams.flat(2), 3));
-      this.beam.geometry.setAttribute('color', new T.Float32BufferAttribute(world.beamColors.flatMap(color => [...color, ...color]), 3));
-      this.beam.visible = world.beams.length > 0;
+      this.beam.geometry.setAttribute('position', new T.Float32BufferAttribute(world.opticalResult.segments.flatMap(segment => [...segment.start, ...segment.end]), 3));
+      this.beam.geometry.setAttribute('color', new T.Float32BufferAttribute(world.opticalResult.segments.flatMap(({ rgb }) => [...rgb, ...rgb]), 3));
+      this.beam.visible = world.opticalResult.segments.length > 0;
     }
     this.robot.position.set(...world.player);
     // Heading only: the suspension (rig) gives each track its height and slope and keeps the
@@ -487,13 +508,34 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio, look.roll ?? 0, look.adjust);
+    // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
+    for (const entity of world.room.entities) {
+      const type = entity.mechanism?.type;
+      if (type !== 'lens' && type !== 'optical-filter' && type !== 'prism' && type !== 'splitter' && type !== 'mirror') continue;
+      const object = this.scene.getObjectByName(entity.id);
+      if (object && !object.userData.opticLayer) {
+        object.userData.opticLayer = true;
+        // A splitter lets the straight light through: it casts no shadow at all. The others stop
+        // the projector's straight light (their image carries it on), whether solid or not.
+        object.traverse(node => {
+          if (type === 'splitter') node.castShadow = false;
+          else {
+            node.layers.set(OPTIC_LAYER);
+            // An author's explicit « no shadow » is kept (the straight light then shows through).
+            node.castShadow = entity.castShadow !== false;
+          }
+        });
+      }
+    }
+    const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
     this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
     this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
+    // The projector and its images in mirrors (lot O2), as drawn: « direct », then mirror paths.
+    this.renderer.domElement.dataset.projections = lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '';
     if (look.firstPerson) {
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
@@ -552,6 +594,9 @@ export class View {
     this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
     this.shadowsDirty = false;
     this.renderer.info.reset();
+    // View-space clip planes of the projector's mirror images (they follow the camera).
+    this.camera.updateMatrixWorld();
+    setProjectionClip(this.projection.clips, this.camera);
     this.renderer.render(this.scene, this.camera);
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
@@ -1028,20 +1073,23 @@ export class View {
   warmShaders() {
     if (this.warmed || this.disposed) return;
     this.warmed = true;
-    // Programs depend on the visible light set: compile lamp, projector and both once, so neither
-    // F nor P stalls on first use.
-    const projector = this.projection.projector;
+    // Programs depend on the visible light set: compile the lamp with 0 to 3 projection spots (the
+    // projector and its mirror images), so neither F nor P nor a mirror stalls on first use.
+    const spots = this.projection.lights;
     const lamp = this.lamp.visible;
-    const projecting = projector.visible;
+    const shown = spots.map(spot => spot.visible);
     try {
-      for (const [withLamp, withProjector] of [[true, false], [false, true], [true, true]] as const) {
-        this.lamp.visible = withLamp;
-        projector.visible = withProjector;
-        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      for (const withLamp of [false, true]) {
+        for (let count = 0; count <= spots.length; count++) {
+          if (!withLamp && count === 0) continue;
+          this.lamp.visible = withLamp;
+          spots.forEach((spot, index) => { spot.visible = index < count; });
+          void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+        }
       }
     } finally {
       this.lamp.visible = lamp;
-      projector.visible = projecting;
+      spots.forEach((spot, index) => { spot.visible = shown[index]!; });
     }
   }
 

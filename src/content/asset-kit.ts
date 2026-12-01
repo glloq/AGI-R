@@ -51,7 +51,16 @@ export const kitAssets = {
   lever: { label: 'Levier', size: [0.1, 0.4, 0.1], category: 'mécanisme', mechanisms: ['lever'] },
   gear: { label: 'Engrenage', size: [0.4, 0.4, 0.08], category: 'mécanisme', mechanisms: ['gear'] },
   mirror: { label: 'Miroir cerclé', size: [0.5, 0.5, 0.05], category: 'optique', mechanisms: ['mirror'] },
-  projector: { label: 'Projecteur à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
+  'mirror-concave': { label: 'Miroir concave', size: [0.5, 0.5, 0.06], category: 'optique', mechanisms: ['mirror'] },
+  'mirror-convex': { label: 'Miroir convexe', size: [0.5, 0.5, 0.06], category: 'optique', mechanisms: ['mirror'] },
+  lens: { label: 'Lentille sur monture', size: [0.3, 0.3, 0.05], category: 'optique', mechanisms: ['lens'] },
+  'optical-rail': { label: 'Rail optique gradué', size: [1.2, 0.04, 0.1], category: 'optique', mechanisms: [], decor: true },
+  'optical-carriage': { label: 'Chariot de rail', size: [0.14, 0.08, 0.14], category: 'optique', mechanisms: ['slider'] },
+  'beam-splitter': { label: 'Séparateur de faisceau', size: [0.3, 0.3, 0.04], category: 'optique', mechanisms: ['splitter'] },
+  prism: { label: 'Prisme', size: [0.2, 0.25, 0.2], category: 'optique', mechanisms: ['prism'] },
+  'optical-diaphragm': { label: 'Diaphragme ou masque', size: [0.4, 0.4, 0.04], category: 'optique', mechanisms: ['aperture'] },
+  'photodiode-array': { label: 'Matrice photosensible', size: [0.5, 0.5, 0.06], category: 'optique', mechanisms: ['photo-matrix'] },
+  projector: { label: 'Émetteur de rayon à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
   receiver: { label: 'Détecteur optique', size: [0.17, 0.21, 0.18], category: 'optique', mechanisms: ['receiver'] },
   'filter-frame': { label: 'Cadre de filtre', size: [0.22, 0.22, 0.04], category: 'optique', mechanisms: ['optical-filter'] },
   module: { label: 'Module transportable', size: [0.22, 0.16, 0.18], category: 'mécanisme', mechanisms: ['item'] },
@@ -149,7 +158,7 @@ const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAss
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
-  mirror: 'mirror', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
+  mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
   'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
 };
@@ -170,6 +179,8 @@ export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.mechanism?.type === 'light') return lightAssets[entity.mechanism.style];
   const type = entity.mechanism?.type;
   if (entity.mechanism?.type === 'item' && entity.mechanism.disk) return 'floppy';
+  // A curved mirror shows its curvature (the optics stay analytic, docs/27 § 6).
+  if (entity.mechanism?.type === 'mirror' && Math.abs(entity.mechanism.curvature ?? 0) >= 0.05) return entity.mechanism.curvature! > 0 ? 'mirror-concave' : 'mirror-convex';
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';
 }
@@ -229,7 +240,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   locker: 'metal', 'server-rack': 'metal', toolbox: 'metal', girder: 'metal', generator: 'metal', tank: 'metal', valve: 'metal',
   'cable-tray': 'metal', 'platform-block': 'metal', 'lift-platform': 'metal', 'filing-cabinet': 'metal', 'drill-press': 'metal',
   conveyor: 'metal', 'storage-rack': 'metal', fridge: 'metal', vent: 'metal', 'exit-hatch': 'metal', key: 'metal', 'optical-table': 'metal',
-  terminal: 'gloss', 'ai-console': 'gloss', monitor: 'gloss', mirror: 'gloss', projector: 'gloss', receiver: 'gloss', floppy: 'gloss',
+  terminal: 'gloss', 'ai-console': 'gloss', monitor: 'gloss', mirror: 'gloss', 'mirror-concave': 'gloss', 'mirror-convex': 'gloss', lens: 'gloss', 'optical-diaphragm': 'metal', 'optical-rail': 'metal', 'optical-carriage': 'metal', 'beam-splitter': 'gloss', prism: 'gloss', 'photodiode-array': 'gloss', projector: 'gloss', receiver: 'gloss', floppy: 'gloss',
   'computer-tower': 'gloss', microscope: 'gloss', 'beaker-rack': 'gloss', 'coffee-machine': 'gloss', microwave: 'gloss',
   'vending-machine': 'gloss', 'water-cooler': 'gloss', printer: 'gloss', 'tv-stand': 'gloss', 'laser-emitter': 'gloss', 'lens-mount': 'gloss',
   'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', bookcase: 'matte',

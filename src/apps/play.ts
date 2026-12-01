@@ -1,6 +1,7 @@
 import { reportBoot } from '../loading/browser';
-import { RobotPhoto } from '../rendering/robot-photo';
-import { openCheckpointStore, readCheckpoint, writeCheckpoint } from './checkpoint-store';
+import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
+import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } from './checkpoint-store';
+import { photoBlobKey } from '../runtime/checkpoint';
 import { campaignManifest, campaignRooms } from '../content/campaign';
 import { Journey } from '../runtime/journey';
 import { layout } from './layout';
@@ -17,8 +18,8 @@ export function mount(host: HTMLElement) {
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
   const notebookOptions = {
     notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id),
-    // The photo kept in the red photo memory goes into the save, like a note.
-    onPhotoMemory: (kept: unknown) => { if (journey.keepPhoto(kept)) save(); },
+    // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
+    onPhotoDisk: (record: DiskRecord) => keepDiskPhoto(record),
   };
   host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
   // A new note is saved like any other progress.
@@ -47,14 +48,28 @@ export function mount(host: HTMLElement) {
   let database: IDBDatabase | undefined;
   let queued = '';
   let revision = 0;
+  /** Floppy pictures not yet written (PNG Blobs by `photoBlobKey`). */
+  const pictures = new Map<string, Blob>();
+  /** Saves a floppy photo once its PNG is ready (the checkpoint never names a missing picture). */
+  function keepDiskPhoto(record: DiskRecord) {
+    record.canvas.toBlob(blob => {
+      if (!blob) return;
+      const saved = { disk: record.key, revision: record.revision, width: record.canvas.width, height: record.canvas.height, content: record.content };
+      if (!journey.keepDiskPhoto(saved)) return;
+      pictures.set(photoBlobKey(saved), blob);
+      save();
+    }, 'image/png');
+  }
   function save() {
     if (!database || !session) return;
     const checkpoint = journey.checkpoint();
     const signature = JSON.stringify(checkpoint);
-    if (signature === queued) return;
+    if (signature === queued && !pictures.size) return;
     queued = signature;
     const current = ++revision;
-    void writeCheckpoint(database, checkpoint).then(() => {
+    const sent = new Map(pictures);
+    void writeCheckpoint(database, checkpoint, sent).then(() => {
+      for (const [key, blob] of sent) if (pictures.get(key) === blob) pictures.delete(key);
       if (current === revision) notice.textContent = 'Progression sauvegardée.';
     }).catch(() => {
       if (current === revision) {
@@ -78,8 +93,27 @@ export function mount(host: HTMLElement) {
       else if (journey.restore(saved)) notice.textContent = 'Progression restaurée.';
       else notice.textContent = 'Sauvegarde incompatible. Nouvelle visite.';
       queued = JSON.stringify(journey.checkpoint());
-      // A photo kept in a saved visit comes back into the memory slot.
-      if (journey.photoMemory) await photo.restoreMemory(journey.photoMemory).catch(() => undefined);
+      // The photos of the floppies come back (a picture missing from the store is forgotten).
+      for (const saved of [...journey.photos.values()]) {
+        const blob = await readPhotoBlob(opened, photoBlobKey(saved)).catch(() => undefined);
+        const picture = blob ? await createImageBitmap(blob).catch(() => undefined) : undefined;
+        if (picture) photo.setDisk(saved.disk, picture, saved.content, saved.revision);
+        else journey.photos.delete(saved.disk);
+      }
+      // A v2 save: its red photo memory goes on the first photo floppy, saved again as a PNG.
+      const legacy = journey.legacyPhoto;
+      journey.legacyPhoto = undefined;
+      if (legacy) {
+        const picture = new Image();
+        picture.src = legacy.data.image;
+        await picture.decode().then(() => {
+          const content = { ...(legacy.data.code ? { code: legacy.data.code } : {}), images: legacy.data.images, throwRatio: legacy.data.throwRatio, aspect: Math.min(4, Math.max(0.25, picture.naturalWidth / Math.max(1, picture.naturalHeight))) };
+          photo.setDisk(legacy.disk, picture, content, 1);
+          const stored = photo.disk(legacy.disk);
+          if (stored) keepDiskPhoto({ key: legacy.disk, ...stored });
+        }).catch(() => undefined);
+      }
+      if (lifecycle.signal.aborted) return;
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
     }
