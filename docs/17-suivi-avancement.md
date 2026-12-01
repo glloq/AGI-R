@@ -28,7 +28,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | SB‑03 Matériaux et textures | 🟡 | 10 matériaux procéduraux par face à taille réelle, textures importées, pack GLB, marquages et indices | Décalage du motif, résolution par profil |
 | SB‑04 Photo et projecteur | 🟡 | Photo avec exposition automatique, vrai projecteur (multi-faces, ombres), secrets visuels par images et calage sur écran | Calage d’écrans au sol ou au plafond |
 | SB‑05 Préhension | 🟡 | Pince, miroir mobile, pose contrôlée | Ancres de prise, objets plus variés |
-| SB‑06 Lumière et ombres | ✅ | Ambiance, soleil optionnel, 6 styles de lampe, spots, budgets, ombre-indice garantie, capteurs | Débogage des cartes d’ombre, éclairage précalculé |
+| SB‑06 Lumière et ombres | ✅ | Ambiance, soleil optionnel, 6 styles de lampe, spots, budgets, ombre-indice garantie, capteurs, créneaux d’ombre par profil (lampes ponctuelles, lampe du robot, ADR 0016), panneau « Éclairage » du Studio, salle « Une seule lampe » | Débogage des cartes d’ombre, éclairage précalculé |
 | SB‑07 Physique étendue | 🟡 | Terrain cinématique, gravité du robot, ascenseurs, escaliers, blocs poussés qui franchissent un rebord de 7 cm, tombent, s’empilent (poids de la pile sur les plaques) et montent en ascenseur | OBB, empilement des objets portés |
 | SB‑08 Diagnostics et rejeu | ✅ | Rejeu versionné, export JSON, vérification dans la page, couches de débogage (collisions, lumières, zones) | — |
 | SB‑09 Persistance et échanges | ✅ | Schéma v4, migrations, brouillon Studio, pack de kit actif, base locale de textures et pack de textures, salle + images en un fichier validé (`agi-r-room-bundle` v1) | — |

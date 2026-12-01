@@ -16,7 +16,7 @@ import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
-import { View } from '../rendering/view';
+import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
@@ -549,6 +549,8 @@ export function startSession(
       gizmo: (mode: 'move' | 'rotate' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
+      /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
+      lightingView: (mode: EditLight) => view.setEditLight(mode),
       focus(point?: [number, number, number]) {
         focus = point;
         view.setFocus(point);

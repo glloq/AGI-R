@@ -1,6 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { openTests } from './helpers';
+import { approachPrompt, openTests, setProfile } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -650,4 +650,82 @@ test('panneau Fichiers : exporte la salle et le pack de kit en GLB, active un pa
   await page.getByRole('button', { name: 'Revenir au kit procédural' }).click();
   await expect(status).toContainText('Kit procédural rétabli');
   await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-kit-pack', /.*/);
+});
+
+/** Mean luminance (0..1) of the game view, read from a screenshot of the canvas. */
+async function viewLuminance(page: Page) {
+  const shot = (await page.locator('canvas[data-robot-model]').screenshot()).toString('base64');
+  return page.evaluate(async data => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += (0.2126 * pixels[i]! + 0.7152 * pixels[i + 1]! + 0.0722 * pixels[i + 2]!) / 255;
+    return sum / (pixels.length / 4);
+  }, shot);
+}
+
+test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale et ses ombres, dans chaque profil', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // Normal: the bulb casts its shadow, the robot lamp has the second slot, no sun.
+  await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
+  await page.waitForTimeout(600);
+  const dark = await viewLuminance(page);
+  await canvas.focus();
+  await approachPrompt(page, 1.107, 'Interrupteur de la lampe');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('centre-lamp · actif');
+  await expect(page.locator('[data-trace]')).toContainText('floor-mark · actif');
+  await page.waitForTimeout(800);
+  const lit = await viewLuminance(page);
+  console.log('luminance', dark.toFixed(3), lit.toFixed(3));
+  expect(dark).toBeLessThan(0.12);
+  expect(lit).toBeGreaterThan(dark * 2.5);
+  // Eco keeps the bulb and its shadow (the robot lamp gives up its slot), fluid gives all.
+  await setProfile(page, 'eco');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,0');
+  await expect(canvas).toHaveAttribute('data-lights-culled', '0');
+  await setProfile(page, 'fluid');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
+});
+
+test('panneau Éclairage : toutes les lumières, ombres par profil, réglage immédiat et vue d’édition', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éclairage' }).click();
+  const panel = page.getByRole('dialog', { name: 'Éclairage' });
+  await expect(panel).toBeVisible();
+  // The panel enters edit mode: work light by default, the dark room stays readable.
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'work');
+  await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale');
+  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
+  // Intensity of the bulb, then its shadow off: the summary follows at once.
+  const intensity = panel.getByLabel('Lampe centrale : intensité');
+  await intensity.fill('9');
+  await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
+  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot');
+  await panel.getByLabel('Vue en édition').selectOption('lit');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
+  // The panel floats over the inspector: closed to reach the document export, then reopened.
+  await panel.getByRole('button', { name: 'Fermer l’éclairage' }).click();
+  await expect(panel).toBeHidden();
+  const room = await downloadRoom(page);
+  const lamp = room.entities.find((entity: { id: string }) => entity.id === 'centre-lamp');
+  expect(lamp.mechanism).toMatchObject({ intensity: 9, shadows: false });
+  // Ctrl+Z restores the shadow; the edit view keeps its lighting mode across rebuilds.
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('Control+z');
+  await page.getByRole('button', { name: 'Éclairage' }).click();
+  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
 });

@@ -2,6 +2,7 @@ import { roomTemplates } from '../content/room-templates';
 import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 import { visualSecretMarkup } from './visual-secret-dialog';
+import { lightingPanelMarkup } from './lighting-panel';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
 
 /**
@@ -36,10 +37,12 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
             <button type="button" data-toggle-panel="right" data-edit-only aria-pressed="true">Inspecteur</button>
             <button type="button" data-toggle-panel="tests" aria-pressed="false">Tests</button>
           </span>
+          <button type="button" data-open-lighting title="Ambiance et toutes les lumières de la salle, avec leurs ombres">Éclairage</button>
           <button type="button" data-open-help>Aide</button>
           <button type="button" data-open-settings>Réglages</button>
         </div>
       </div>
+${lightingPanelMarkup}
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>

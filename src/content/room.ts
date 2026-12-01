@@ -405,8 +405,10 @@ export const roomDocumentSchema = z.strictObject({
   if (!signalOrder(room.entities, [...room.links, ...opticalDependencies])) {
     context.addIssue({ code: 'custom', path: ['links'], message: 'Cycle combinatoire interdit.' });
   }
-  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.shadows).length > 1) {
-    context.addIssue({ code: 'custom', path: ['entities'], message: 'Une seule lampe à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+  // A spot with a shadow is the room's shadow clue, guaranteed in every profile: one at most.
+  // Point lights may ask for a shadow too, granted by the profile budget (ADR 0016).
+  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.kind === 'spot' && mechanism.shadows).length > 1) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
@@ -483,9 +485,6 @@ export const roomDocumentSchema = z.strictObject({
     }
     if ((shape === 'ramp' || shape === 'stairs') && (solid || mechanism)) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme.' });
-    }
-    if (mechanism?.type === 'light' && mechanism.shadows && mechanism.kind !== 'spot') {
-      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Seul un spot projette des ombres (une lumière ponctuelle en demanderait six).' });
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });

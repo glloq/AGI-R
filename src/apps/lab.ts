@@ -12,6 +12,7 @@ import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
+import { mountLightingPanel } from './lighting-panel';
 import { roomSchema } from '../content/room';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
@@ -22,6 +23,7 @@ import { followActiveKit } from './active-kit';
 import { mountSandboxEditor, sandboxEditorMarkup } from './sandbox-editor';
 import type { Room } from '../content/room';
 import type { RoomModel } from '../rendering/glb';
+import type { EditLight } from '../rendering/view';
 
 export function mount(host: HTMLElement) {
   const params = (name: string) => new URLSearchParams(location.search).get(name)
@@ -99,6 +101,8 @@ export function mount(host: HTMLElement) {
   let generation = 0;
   /** Room GLB imported from Blender for the room shown (visuals only: logic stays in the JSON). */
   let roomModel: { roomId: string; model: RoomModel } | undefined;
+  /** How the edit view is lit (« Éclairage » panel), kept across edit view rebuilds. */
+  let editLight: EditLight = 'work';
   // The view clones the model's nodes: disposed once no session uses it (after the next start).
   const dropModel = () => {
     const dropped = roomModel?.model;
@@ -279,6 +283,7 @@ export function mount(host: HTMLElement) {
     // Entities added since the import have no GLB root: the view draws them with the kit.
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
     active = true;
+    if (editable) session.edit.lightingView(editLight);
     session.setDebug(debugLayers());
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
@@ -312,6 +317,14 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
   mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!, () => void textures.refresh());
+  // « Éclairage » : the ambience and every light of the room, editable at once (floating panel).
+  const lightingPanel = mountLightingPanel(host, editor, host.querySelector<HTMLButtonElement>('[data-open-lighting]')!, {
+    get: () => editLight,
+    set: mode => {
+      editLight = mode;
+      if (active && editor.editing) session.edit.lightingView(mode);
+    },
+  });
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
     const room = editor.document;
@@ -519,6 +532,7 @@ export function mount(host: HTMLElement) {
     roomModel?.model.dispose();
     tools.dispose();
     textures.dispose();
+    lightingPanel.dispose();
     settings.dispose();
     sceneTreePanel.dispose();
     catalog.dispose();

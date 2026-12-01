@@ -14,8 +14,8 @@
 | FPS cible | 20 | 20 | 30 max |
 | Triangles principaux | 30k | 75k | 200k |
 | Draw calls principaux | 50 | 100 | 200 |
-| Lumières dynamiques | 1 | 3 | 6 |
-| Lumières avec ombres | 1 | 1 | 2 |
+| Lumières dynamiques | 2 | 3 | 6 |
+| Lumières avec ombres | 1 | 2 | 3 |
 | Shadow map | 512² | 1024² | 2048² |
 | Textures courantes | 512² | 1024² | 2048² |
 | Corps dynamiques | 5 | 15 | 30 |

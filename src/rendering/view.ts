@@ -18,7 +18,9 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
 import { ResourceLease } from './lease';
-import { RoomLights } from './room-lights';
+import { RoomLights, type ShadowPlan } from './room-lights';
+
+export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 import { mechanismTraits } from '../content/mechanism-traits';
 import type { World } from '../runtime/world';
@@ -104,7 +106,15 @@ export class View {
     return this.movingIndex.byId;
   }
   private movingIndex: { room: World['room'] | undefined; byId: Map<string, World['room']['entities'][number]> } | undefined;
-  private sunShadowAllowed = true;
+  /** Which lights got a shadow slot in the current profile (sun, robot lamp, room lights). */
+  private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
+  /** Pose of the robot when its lamp's shadow was last drawn. */
+  private lampShadowKey = 'init';
+  /**
+   * Edit view only: `work` adds a work light (the room stays readable when it is dark), `lit`
+   * shows the game lighting with every lamp lit, `start` the game lighting as the room starts.
+   */
+  private editLight: EditLight = 'work';
   private sunOn = true;
   private environment: T.Texture | undefined;
   private profile: 'eco' | 'normal' | 'fluid' = 'normal';
@@ -159,6 +169,7 @@ export class View {
     this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
     this.interior = roomInterior(world.room);
     this.renderer = new T.WebGLRenderer({ canvas, context });
+    if (editable) this.renderer.domElement.dataset.editLight = this.editLight;
     // Diagnostic: roots of a room GLB imported from Blender dressing this room.
     if (model) this.renderer.domElement.dataset.roomModel = String(model.nodes.size);
     this.renderer.info.autoReset = false;
@@ -172,8 +183,7 @@ export class View {
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
     this.scene.add(this.hemisphere, this.contact.group, this.debug.group);
     const sun = this.sun;
-    this.roomLights = new RoomLights(this.scene, world, true);
-    this.sunShadowAllowed = this.roomLights.setBudget('normal');
+    this.roomLights = new RoomLights(this.scene, world);
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
@@ -219,6 +229,13 @@ export class View {
     }
     this.lamp.position.set(...ROBOT_LAMP.offset);
     this.lamp.target.position.set(...ROBOT_LAMP.target);
+    // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
+    // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
+    this.lamp.shadow.mapSize.set(512, 512);
+    this.lamp.shadow.camera.near = 0.12;
+    this.lamp.shadow.camera.far = 4;
+    this.lamp.shadow.bias = -0.0008;
+    this.lamp.shadow.normalBias = 0.02;
     this.robot.add(this.placeholder, this.lamp, this.lamp.target);
     // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
     // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
@@ -272,6 +289,15 @@ export class View {
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
     return mesh;
+  }
+
+  /** Edit view lighting (work light, every lamp lit, or the room as it starts). */
+  setEditLight(mode: EditLight) {
+    if (!this.editable || mode === this.editLight) return;
+    this.editLight = mode;
+    this.renderer.domElement.dataset.editLight = mode;
+    if (this.world) this.setLighting(this.lighting, this.world);
+    this.changes++;
   }
 
   /** Shows the debug layers asked for (Studio, Tests panel); a new frame follows. */
@@ -344,7 +370,15 @@ export class View {
     // The lamp is on the head: it follows the neck height (same offset as the game logic).
     this.lamp.position.y = ROBOT_LAMP.offset[1] + world.body.head;
     this.lamp.target.position.y = ROBOT_LAMP.target[1] + world.body.head;
-    if (this.roomLights.update(world)) this.shadowsDirty = true;
+    if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
+    if (this.lamp.castShadow) {
+      // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned.
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}` : 'off';
+      if (key !== this.lampShadowKey) {
+        this.lampShadowKey = key;
+        this.shadowsDirty = true;
+      }
+    }
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
@@ -363,7 +397,10 @@ export class View {
       });
     }
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
-    this.contact.follow(world.player, world.heading, this.sunOn ? this.sun.position.clone().sub(this.sun.target.position).normalize() : undefined);
+    // Without sun, the closest lit lamp does it: R-01's soft shadow stretches away from the bulb.
+    this.contact.follow(world.player, world.heading, this.sunOn
+      ? this.sun.position.clone().sub(this.sun.target.position).normalize()
+      : this.roomLights.towardsNearestLit(world.player));
     if (world.room.battery) {
       const level = world.body.level;
       this.batteryFill.scale.x = Math.max(0.001, 0.13 * level);
@@ -546,13 +583,26 @@ export class View {
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
     this.profile = profile;
-    this.sunShadowAllowed = this.roomLights.setBudget(profile);
+    this.applyShadowPlan();
     // Reflections follow the profile when the room leaves them to the engine.
     if (this.world) this.setLighting(this.lighting, this.world);
-    this.sun.castShadow = this.sunOn && this.sunShadowAllowed;
-    this.renderer.domElement.dataset.lightsCulled = String(this.roomLights.culled);
-    this.shadowsDirty = true;
     this.changes++;
+  }
+
+  /**
+   * Shares the shadow slots of the profile (RoomLights.setBudget): room lights that ask for one,
+   * then the sun, then the robot lamp. Run on a profile change or when the sun is switched, never
+   * per frame: changing which lights cast recompiles the shaders once.
+   */
+  private applyShadowPlan() {
+    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn);
+    this.sun.castShadow = this.sunOn && this.shadowPlan.sun;
+    this.lamp.castShadow = this.shadowPlan.robotLamp;
+    this.lampShadowKey = '';
+    const canvas = this.renderer.domElement;
+    canvas.dataset.lightsCulled = String(this.roomLights.culled);
+    canvas.dataset.shadowLights = `${this.shadowPlan.roomLights},${this.sun.castShadow ? 1 : 0},${this.lamp.castShadow ? 1 : 0}`;
+    this.shadowsDirty = true;
   }
 
   /**
@@ -565,10 +615,14 @@ export class View {
     this.world = world;
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
     this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
-    this.hemisphere.intensity = lighting?.ambient ?? 2;
+    const ambient = lighting?.ambient ?? 2;
+    // In the editor, the work light keeps a dark room readable (the game keeps its own light).
+    this.hemisphere.intensity = this.editable && this.editLight === 'work' ? Math.max(ambient, 1.6) : ambient;
+    const sunWas = this.sunOn;
     this.sunOn = lighting?.sun ?? true;
     this.sun.visible = this.sunOn;
-    this.sun.castShadow = this.sunOn && this.sunShadowAllowed;
+    // Switching the sun frees or takes a shadow slot (the robot lamp may get it).
+    if (sunWas !== this.sunOn || this.lampShadowKey === 'init') this.applyShadowPlan();
     this.sun.intensity = lighting?.key?.intensity ?? 2.4;
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     this.fitShadow(world);

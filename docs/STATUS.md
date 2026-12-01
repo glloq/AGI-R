@@ -85,6 +85,28 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Ombres et éclairage : créneaux, lampe du robot, panneau « Éclairage » et salle à une lampe (2026-12-01)
+
+Décision : [ADR 0016](adr/0016-ombres-par-creneaux.md).
+
+- **Créneaux d’ombre** (`src/content/light-budget.ts`, pur) : 1, 2 et 3 créneaux selon le profil. Ils vont d’abord au spot indice, garanti, puis aux lumières qui demandent une ombre (lampes ponctuelles comprises, avec des cartes cubiques à moitié de résolution), puis au soleil, puis à la lampe du robot. Le profil économique garde désormais une lumière de salle en plus de la lampe du robot. Le canvas expose `data-shadow-lights` (lumières de salle, soleil, lampe du robot).
+- **Lampe du robot** : elle projette des ombres quand un créneau reste libre (carte de 512², redessinée seulement si elle est allumée et que le robot bouge). Sans soleil, l’ombre douce du robot s’étire à l’opposé de la lampe allumée la plus proche.
+- **Panneau « Éclairage »** (bouton dans la barre du Studio, panneau flottant non modal à côté de la vue) :
+  - les ombres portées par profil, en clair ;
+  - chaque lumière de la salle : allumée au départ, intensité, portée, couleur, type, ombre, faisceau, et sélection dans la vue ;
+  - toute l’ambiance de la salle ;
+  - un mode « Vue en édition » : lumière de travail par défaut (une salle noire reste lisible), éclairage du jeu avec toutes les lampes allumées, ou éclairage du départ.
+
+  Chaque réglage passe par l’éditeur : il est validé, annulable et s’applique aussitôt. Le panneau ouvre l’édition au besoin.
+- **Correctif** : une valeur de curseur en attente (enregistrée 200 à 250 ms après le dernier mouvement) était perdue si un autre réglage suivait aussitôt, dans le panneau « Éclairage » comme dans l’inspecteur. Elle est maintenant enregistrée d’abord.
+- **Salle « Une seule lampe »** (`?page=studio&scene=lampe`) : 7 × 7 m sous 3 m, sans soleil, ambiance à 0,06. Une ampoule pend au centre, éteinte, avec ombre. L’interrupteur de l’entrée l’allume. Les caisses, le pilier, l’armoire et la table projettent leurs ombres, et un marquage au sol n’apparaît que sous la lampe.
+- **Tests** :
+  - `tests/shadow-plan.test.ts` (créneaux par profil, spot indice prioritaire) ;
+  - `tests/single-lamp.test.ts` (salle noire, interrupteur, marquage, créneaux, direction de l’ombre du robot) ;
+  - `tests/lighting.test.ts` (le schéma refuse deux spots à ombre et accepte des lampes ponctuelles à ombre) ;
+  - e2e « une seule lampe » : luminance de 0,016 à 0,391, ombres de la lampe dans chaque profil ;
+  - e2e « panneau Éclairage » : résumé par profil, intensité et ombre réglées, vue d’édition conservée entre les reconstructions, Ctrl+Z.
+
 ## Sons (2026-12-01)
 
 Décision : [ADR 0015](adr/0015-sons-synthetises.md).

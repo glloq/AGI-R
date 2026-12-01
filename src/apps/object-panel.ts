@@ -5,6 +5,7 @@ import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-st
 import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { describeError } from '../content/validation-messages';
 import type { mountSandboxEditor } from './sandbox-editor';
+import { ambienceControls } from './lighting-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -53,7 +54,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
   };
   const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
 
-  /** Replaces the selected entity (validated); `live` debounces so sliders preview smoothly. */
+  /** A slider's change waiting to be recorded (one undo step per gesture, not per pixel). */
+  let pending: (() => void) | undefined;
+  function flush() {
+    if (timer) clearTimeout(timer);
+    timer = undefined;
+    const run = pending;
+    pending = undefined;
+    run?.();
+  }
+
+  /**
+   * Replaces the selected entity (validated); `live` debounces so sliders preview smoothly. Any
+   * other change first records the waiting slider value, so a quick second edit never loses it.
+   */
   function update(id: string, change: (entity: Entity) => Entity, live = false) {
     const apply = () => {
       const room = editor.document;
@@ -61,9 +75,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       if (!room || !target) return;
       editor.commit({ ...room, entities: room.entities.map(entity => entity.id === id ? change(entity) : entity) }, id);
     };
-    if (timer) clearTimeout(timer);
-    if (live) timer = setTimeout(apply, 250);
-    else apply();
+    if (live) {
+      if (timer) clearTimeout(timer);
+      pending = apply;
+      timer = setTimeout(flush, 250);
+      return;
+    }
+    flush();
+    apply();
   }
 
   function tiles<T extends string>(values: readonly T[], selected: T | undefined, paint: (value: T) => HTMLElement, label: (value: T) => string, choose: (value: T) => void) {
@@ -114,7 +133,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
-    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Une lampe à ombre est fonctionnelle : elle reste active dans tous les profils (une par salle).'));
+    const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
       const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
       const output = el('output', {}, unit(value));
@@ -141,12 +160,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
     const on = el('input', { type: 'checkbox', checked: mechanism.on });
     on.onchange = () => update(entity.id, with_({ on: on.checked }));
     section.append(el('label', { className: 'inline' }, on, ' Allumée au départ'));
+    const shadows = el('input', { type: 'checkbox', checked: mechanism.shadows });
+    shadows.onchange = () => update(entity.id, with_({ shadows: shadows.checked }));
     if (mechanism.kind === 'spot') {
-      const shadows = el('input', { type: 'checkbox', checked: mechanism.shadows });
-      const other = editor.document?.entities.find(item => item.id !== entity.id && item.mechanism?.type === 'light' && item.mechanism.shadows);
+      // The shadow spot carries the room's shadow clue: one per room, kept in every profile.
+      const other = editor.document?.entities.find(item => item.id !== entity.id && item.mechanism?.type === 'light' && item.mechanism.kind === 'spot' && item.mechanism.shadows);
       shadows.disabled = Boolean(other) && !mechanism.shadows;
-      shadows.onchange = () => update(entity.id, with_({ shadows: shadows.checked }));
-      section.append(el('label', { className: 'inline' }, shadows, ` Ombres portées (lampe fonctionnelle)${shadows.disabled ? ` — déjà utilisées par « ${other!.label} »` : ''}`));
+      section.append(el('label', { className: 'inline' }, shadows, ` Ombres portées (spot fonctionnel, garanti dans tous les profils)${shadows.disabled ? ` — déjà utilisées par « ${other!.label} »` : ''}`));
+    } else {
+      section.append(el('label', { className: 'inline' }, shadows, ' Ombres portées (selon le budget du profil ; recalculées quand un objet bouge)'));
     }
     return section;
   }
@@ -281,38 +303,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       }
     };
     section.append(el('h4', {}, 'Style de salle'), field('Style de la salle', style), dress);
-    // Light: every slider previews live (no rebuild) and records one undo step when released.
-    const light = room.lighting;
-    const range = (min: number, max: number, step: number, value: number) =>
-      el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
-    const ambient = range(0, 4, 0.05, light?.ambient ?? 2);
-    const ambientColor = el('input', { type: 'color', value: light?.ambientColor ?? '#e8f8ff' });
-    const ground = el('input', { type: 'color', value: light?.ground ?? '#445260' });
-    const sun = el('input', { type: 'checkbox', checked: light?.sun ?? true });
-    const keyIntensity = range(0, 8, 0.1, light?.key?.intensity ?? 2.4);
-    const keyColor = el('input', { type: 'color', value: light?.key?.color ?? '#fff1db' });
-    const azimuth = range(-180, 180, 5, light?.key?.azimuth ?? -38.7);
-    const elevation = range(10, 90, 1, light?.key?.elevation ?? 51.3);
-    const contact = el('input', { type: 'checkbox', checked: light?.contact ?? true });
-    const reflections = range(0, 1, 0.05, light?.reflections ?? 0);
-    const read = () => ({
-      ambient: ambient.valueAsNumber, ambientColor: ambientColor.value, ground: ground.value, sun: sun.checked,
-      key: { intensity: keyIntensity.valueAsNumber, color: keyColor.value, azimuth: azimuth.valueAsNumber, elevation: elevation.valueAsNumber },
-      contact: contact.checked, reflections: reflections.valueAsNumber || undefined,
-    });
-    for (const control of [ambient, ambientColor, ground, sun, keyIntensity, keyColor, azimuth, elevation, contact, reflections]) {
-      control.oninput = () => editor.previewLighting(read());
-      control.onchange = () => editor.commit({ ...editor.document!, lighting: read() });
-    }
-    section.append(
-      el('h4', {}, 'Ambiance'), field('Lumière ambiante', ambient), field('Couleur du ciel', ambientColor), field('Couleur renvoyée par le sol', ground),
-      el('h4', {}, 'Lumière principale'),
-      el('label', { className: 'inline' }, sun, ' Allumée, avec ombres portées (calculées une fois, mises à jour quand un objet bouge)'),
-      field('Intensité', keyIntensity), field('Couleur', keyColor), field('Direction (azimut)', azimuth), field('Hauteur dans le ciel', elevation),
-      el('h4', {}, 'Ombres et reflets'),
-      el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
-      field('Reflets de l’environnement (faces brillantes, métal)', reflections),
-    );
+    // Light: the same controls as the « Éclairage » panel (live preview, one undo step on release).
+    section.append(...ambienceControls(room, editor));
     const battery = el('input', { type: 'checkbox', checked: Boolean(room.battery) });
     const capacity = el('input', { type: 'number', min: '1', max: '1000', step: '1', value: String(room.battery?.capacity ?? 30) });
     const batteryChange = () => {

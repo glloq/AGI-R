@@ -47,12 +47,13 @@ test('la silhouette s’aligne après trois crans et l’état se restaure', () 
   expect(World.restore(lightingRoom(), snapshot)?.active('glyph-aligned')).toBe(true);
 });
 
-test('le schéma refuse deux lampes à ombre ou une ombre ponctuelle', () => {
+test('le schéma refuse deux spots à ombre, accepte des lampes ponctuelles à ombre', () => {
   const room = lightingRoom();
   const spot = room.entities.find(entity => entity.id === 'shadow-spot')!;
-  expect(() => new World({ ...room, entities: [...room.entities, { ...spot, id: 'second-spot' }] })).toThrow(/Une seule lampe à ombre/);
-  const point = { ...spot, id: 'shadow-spot', mechanism: { ...spot.mechanism, kind: 'point' } };
-  expect(() => new World({ ...room, entities: room.entities.map(entity => entity.id === 'shadow-spot' ? point : entity) })).toThrow(/Seul un spot/);
+  expect(() => new World({ ...room, entities: [...room.entities, { ...spot, id: 'second-spot' }] })).toThrow(/Un seul spot à ombre/);
+  // Point lights may cast shadows (budgeted), beside the room's clue spot.
+  const point = { ...spot, id: 'shadow-bulb-1', position: [0, 2, 0], mechanism: { ...spot.mechanism, kind: 'point' } };
+  expect(() => new World({ ...room, entities: [...room.entities, point, { ...point, id: 'shadow-bulb-2' }] })).not.toThrow();
 });
 
 test('la lampe frontale suit la hauteur de la tête et garde sa visée', () => {
