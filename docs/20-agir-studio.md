@@ -22,9 +22,9 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON |
 | Exporter | Fenêtre : salle JSON, ou salle avec ses images en un seul fichier |
 | Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
-| Plan | Fenêtre du plan d’étage : modifie celui de la salle en cours (édition), ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
+| Plan | En édition seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
 | Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
-| Éclairage | Panneau flottant de toutes les lumières |
+| Éclairage | En édition seulement. Panneau flottant de toutes les lumières, fermé quand on repasse en jeu |
 | ? | Aide (commandes, objectif) |
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
 

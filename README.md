@@ -29,9 +29,9 @@ L’en-tête contient, dans l’ordre :
 - **Charger** : scène, station, fichier JSON ;
 - **Exporter** : salle JSON, ou salle et ses images en un seul fichier ;
 - **Nouvelle scène** : modèle en vignettes ou plan d’étage ;
-- **Plan** ;
+- **Plan** (en édition seulement) ;
 - **Éditer / Tester** ;
-- **Éclairage** ;
+- **Éclairage** (en édition seulement) ;
 - **Aide** (?) et **Réglages** (⚙).
 
 Guide complet : [AGI-R Studio](docs/20-agir-studio.md).

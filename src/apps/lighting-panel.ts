@@ -257,6 +257,12 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor, open: HTML
   };
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });
   return {
+    /** Closes the panel (back to play: the header no longer shows « Éclairage »). */
+    close() {
+      if (!dialog.open) return;
+      flush();
+      dialog.close();
+    },
     dispose() {
       flush();
       unsubscribe();

@@ -312,10 +312,12 @@ export function mount(host: HTMLElement) {
   });
   const tools = mountStudioTools(stage, editor, () => session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
-  // Play: only the game view and the header; edit: catalogue, view and inspector.
+  // Play: only the game view and the header (without « Plan » and « Éclairage », which edit the
+  // room); edit: catalogue, view and inspector.
   const syncMode = () => {
     shell.dataset.mode = editor.editing ? 'edit' : 'play';
     if (editor.editing) toast.hidden = true;
+    else lightingPanel.close();
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');

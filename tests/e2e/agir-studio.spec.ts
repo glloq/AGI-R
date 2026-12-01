@@ -740,10 +740,14 @@ test('panneau Éclairage : toutes les lumières, ombres par profil, réglage imm
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // « Éclairage » and « Plan » edit the room: they are in the header of the editor only.
+  await expect(page.getByRole('button', { name: 'Éclairage' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Éclairage' }).click();
   const panel = page.getByRole('dialog', { name: 'Éclairage' });
   await expect(panel).toBeVisible();
-  // The panel enters edit mode: work light by default, the dark room stays readable.
+  // In edit mode: work light by default, the dark room stays readable.
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'work');
   await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale');
@@ -775,6 +779,7 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await expect(canvas).toHaveAttribute('data-fill-light', 'off');
   // Edit view lit like the game (no work light), so the fill shows.
+  await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Éclairage' }).click();
   const panel = page.getByRole('dialog', { name: 'Éclairage' });
   await panel.getByLabel('Vue en édition').selectOption('lit');
@@ -916,7 +921,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  // The header « Plan » button opens the plan (also reachable from « Nouvelle scène »).
+  // The header « Plan » button of the editor opens the plan (also reachable from « Nouvelle scène »).
+  await page.getByRole('button', { name: 'Éditer' }).click();
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
