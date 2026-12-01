@@ -877,3 +877,5 @@ Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le 
 - Référence esthétique approuvée : `public/demos/agi-r-loading-v5.html` ; séquence de 1,50 s, orbite de 650 ms, traînée dissipée, collision courte.
 - Intégration dans le HTML initial du modal `#boot` ; événements du moteur et contrôle de chargement préservés, pas de délai artificiel ni de pourcentage fictif en jeu, pas de nouvelle dépendance.
 - Validation : V5 autonome approuvée visuellement par le concepteur ; intégration à qualifier avec lint, typecheck, build, tests navigateur et scénario B07 sur matériel cible. Aucun résultat de performance matérielle revendiqué.
+
+- Transmissions de chargement : 25 textes approuvés (15 humour, 10 lore), tirage sans remise, rotation 6 s, arrêt sur fin/erreur/onglet masqué. Catalogue vérifié statiquement (25 entrées distinctes) ; test navigateur et CI à confirmer.
