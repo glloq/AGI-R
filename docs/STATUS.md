@@ -133,7 +133,7 @@ Autres changements :
 
 Ce dernier réglage a été mesuré sur `e34f93b` : 102/102 tests passés sans aucune relance, en 21 min sur un seul runner, contre 37 min et 4 à 5 tests instables auparavant. Première exécution avec six shards (`f7b36d2`) : 9 min 32 s au total, contre 21 à 37 min avant. Le job `checks` prend 52 s. Les shards e2e prennent 1,3, 1,6, 3,5, 4,9, 6,7 et 8,7 min de tests, avec 2 tests instables passés à la relance. Le plus long est celui qui reçoit les parcours de la campagne (`player.spec.ts`) : on rééquilibrera s’il dépasse 10 min.
 
-Rééquilibrage : sur `a482fbb`, ce shard a pris 13 min, car les parcours de la campagne y arrivaient groupés. Ils ont maintenant deux runners à eux (`player.spec.ts`, 3 + 2 tests). Les autres fichiers se répartissent sur cinq runners, avec un filtre qui exclut `player.spec.ts` par motif : un nouveau fichier de test tourne toujours. Cela fait sept jobs e2e en tout.
+Rééquilibrage : sur `a482fbb`, ce shard a pris 13 min, car les parcours de la campagne y arrivaient groupés. Ils ont maintenant deux runners à eux (`player.spec.ts`, 3 + 2 tests). Les autres fichiers se répartissent sur cinq runners, avec un filtre qui exclut `player.spec.ts` par motif : un nouveau fichier de test tourne toujours. Cela fait sept jobs e2e en tout. Mesure sur `f66a839` : le job le plus long prend 7 min 49 s (contre 13 min). Les deux jobs de la campagne prennent 6 min 46 s et 2 min 9 s, les cinq autres de 2 min 49 s à 7 min 49 s. Le job « campagne 1/2 » a d’abord échoué à l’installation du navigateur (miroir Ubuntu injoignable) ; relancé seul, il est passé (3/3).
 
 ## CI : tests en temps réel sur runner lent (2026-12-01)
 
