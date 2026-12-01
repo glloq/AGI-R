@@ -104,6 +104,16 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Lampes limitées à leur pièce (2026-12-01)
+
+Dans une salle de plusieurs pièces construite avec le plan, la lumière des lampes traversait les murs. Seule une lampe à ombre était arrêtée, et les créneaux d’ombre sont rares sur les anciens PC. Désormais, dans une salle à plan d’étage, chaque lampe ponctuelle ou spot n’éclaire que sa pièce ([ADR 0022](adr/0022-lampes-limitees-a-leur-piece.md), `src/rendering/room-mask.ts`).
+
+- **Principe** : une carte des pièces (texture de 5 cm par case) et un test dans le shader des matériaux éclairés. Chaque surface prend la pièce qui est devant elle, donc chaque face d’un mur appartient à sa pièce. La lampe du robot suit la pièce où il est.
+- **Inchangés** : les salles sans plan, le soleil, l’ambiance et les soleils d’ambiance. La lumière ne passe pas non plus par les portes.
+- **Mesure** (rendu logiciel, salle d’essai à deux pièces) : vue de dessus avec une luminance de 0,61 côté lampe et de 0,10 derrière le mur, contre deux moitiés également éclairées avant.
+- **Coût** : aucune passe, aucune ombre ni aucun appel de rendu en plus. Une lecture de texture par fragment ; les shaders sont recompilés une fois à l’ouverture.
+- **Tests** : 4 tests unitaires (carte des pièces, pièces composées, ordre des lumières du moteur, patch du shader) ; e2e « lampes et murs » avec la salle `tests/e2e/fixtures/lampe-et-mur.json`.
+
 ## Plan d’étage : pièces de toutes formes (PL-3, 2026-12-01)
 
 Le plan ne bloquait la création qu’en rectangles. Une pièce peut maintenant avoir toute forme à murs droits (L, T, U…) : un rectangle principal plus des parties (`parts`, optionnel, sans migration). Complément de l’[ADR 0019](adr/0019-plan-d-etage.md).

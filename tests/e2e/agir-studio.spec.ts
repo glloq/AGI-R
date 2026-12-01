@@ -666,6 +666,50 @@ async function viewLuminance(page: Page) {
   }, shot);
 }
 
+/** Mean luminance (0..1) of a band of the game view, given in fractions of its width and height. */
+async function bandLuminance(page: Page, band: { x0: number; x1: number; y0: number; y1: number }) {
+  const shot = (await page.locator('canvas[data-robot-model]').screenshot()).toString('base64');
+  return page.evaluate(async ({ data, band }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const x = Math.round(band.x0 * image.width);
+    const y = Math.round(band.y0 * image.height);
+    const pixels = context.getImageData(x, y, Math.round((band.x1 - band.x0) * image.width), Math.round((band.y1 - band.y0) * image.height)).data;
+    let sum = 0;
+    for (let i = 0; i < pixels.length; i += 4) sum += (0.2126 * pixels[i]! + 0.7152 * pixels[i + 1]! + 0.0722 * pixels[i + 2]!) / 255;
+    return sum / (pixels.length / 4);
+  }, { data: shot, band });
+}
+
+test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce voisine à travers le mur', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // A room without a floor plan keeps its lights as they were.
+  await expect(canvas).toHaveAttribute('data-room-mask', 'off');
+  // Two 4 × 4 m rooms side by side, no door; a strong ceiling light 60 cm west of the shared wall.
+  await page.getByRole('button', { name: 'Charger' }).click();
+  await page.locator('[data-room-file]').setInputFiles('tests/e2e/fixtures/lampe-et-mur.json');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lampe et mur');
+  await expect(canvas).toHaveAttribute('data-room-mask', /^[1-9]\d*$/);
+  // Seen from above, ceilings hidden: the west half is lit, the east half stays in the dark.
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.getByRole('button', { name: 'Masquer les plafonds' }).click();
+  await page.locator('[data-view="plan"]').click();
+  await page.waitForTimeout(1500);
+  const west = await bandLuminance(page, { x0: 0.25, x1: 0.45, y0: 0.4, y1: 0.6 });
+  const east = await bandLuminance(page, { x0: 0.55, x1: 0.72, y0: 0.4, y1: 0.6 });
+  console.log(`lampe-et-mur ${JSON.stringify({ west: Number(west.toFixed(3)), east: Number(east.toFixed(3)) })}`);
+  expect(west).toBeGreaterThan(0.25);
+  expect(east).toBeLessThan(west * 0.4);
+});
+
 test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale et ses ombres, dans chaque profil', async ({ page }) => {
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');

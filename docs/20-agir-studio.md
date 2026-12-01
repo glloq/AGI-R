@@ -129,6 +129,8 @@ Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle appara�
 - **Contrôle** : les problèmes s’affichent en clair (chevauchement, porte vers l’extérieur ou dans un angle…), avec le nombre d’éléments de structure sur 110.
 - **Créer la salle** construit une nouvelle salle et l’ouvre en édition. **Appliquer à la salle en cours** reconstruit murs, sols et plafonds en gardant le contenu (Ctrl+Z pour revenir).
 
+Dans une salle construite avec le plan, chaque lampe n’éclaire que sa pièce : sa lumière ne traverse pas les murs, ni les ouvertures. Pour éclairer deux pièces, il faut une lampe dans chacune ([ADR 0022](adr/0022-lampes-limitees-a-leur-piece.md)).
+
 Dans l’éditeur 3D, murs, sols, plafonds et linteaux du plan sont verrouillés : pas de poignées, pas de glisser, et les champs de position, Supprimer et Dupliquer sont grisés. Leur apparence reste réglable. Dans l’arborescence, l’œil de chaque ligne masque un objet dans l’éditeur seulement, et « Masquer les plafonds » les masque tous.
 
 ## Modèles de salle

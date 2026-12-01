@@ -30,6 +30,7 @@ import type { Entity } from '../content/room';
 import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { ConsoleScreen } from './console/screen';
+import { RoomLightMask } from './room-mask';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -76,6 +77,8 @@ export class View {
   private visual?: RobotVisual;
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
+  /** Lamps of a floor-plan room light only their own room (no light through walls). */
+  private readonly roomMask: RoomLightMask;
   private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
@@ -195,6 +198,9 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group, this.debug.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
+    this.roomMask = new RoomLightMask(world.room.floorPlan);
+    // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
+    this.scene.onBeforeRender = (_renderer, scene, camera) => this.roomMask.prepare(scene as T.Scene, camera);
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
@@ -495,6 +501,9 @@ export class View {
     this.shadowsDirty = false;
     this.renderer.info.reset();
     this.renderer.render(this.scene, this.camera);
+    // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
+    const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
+    if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
   }
 
   /**
@@ -998,6 +1007,7 @@ export class View {
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
     this.roomLights.dispose();
+    this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();
     this.lease.dispose();
     this.beam.geometry.dispose();

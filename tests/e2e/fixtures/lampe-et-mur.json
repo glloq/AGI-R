@@ -1,0 +1,377 @@
+{
+ "schemaVersion": 6,
+ "id": "lampe-et-mur",
+ "title": "Lampe et mur",
+ "spawn": [
+  3.4,
+  0,
+  1.6
+ ],
+ "lighting": {
+  "ambient": 0.15,
+  "ambientColor": "#eef2f8",
+  "sun": false,
+  "ground": "#5a5450",
+  "fill": {
+   "intensity": 0.05,
+   "color": "#e4ecff",
+   "azimuth": 15,
+   "elevation": 35
+  },
+  "contact": true
+ },
+ "entities": [
+  {
+   "id": "plan-floor-ouest",
+   "label": "Sol · Ouest",
+   "position": [
+    -2,
+    -0.075,
+    0
+   ],
+   "size": [
+    4,
+    0.15,
+    4
+   ],
+   "color": "#7d8589",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#7d8589"
+   },
+   "structure": "floor"
+  },
+  {
+   "id": "plan-ceiling-ouest",
+   "label": "Plafond · Ouest",
+   "position": [
+    -2,
+    2.675,
+    0
+   ],
+   "size": [
+    4,
+    0.15,
+    4
+   ],
+   "color": "#c9ccc8",
+   "solid": true,
+   "surface": {
+    "material": "ceiling-tiles"
+   },
+   "castShadow": false,
+   "structure": "ceiling"
+  },
+  {
+   "id": "plan-floor-est",
+   "label": "Sol · Est",
+   "position": [
+    2,
+    -0.075,
+    0
+   ],
+   "size": [
+    4,
+    0.15,
+    4
+   ],
+   "color": "#7d8589",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#7d8589"
+   },
+   "structure": "floor"
+  },
+  {
+   "id": "plan-ceiling-est",
+   "label": "Plafond · Est",
+   "position": [
+    2,
+    2.675,
+    0
+   ],
+   "size": [
+    4,
+    0.15,
+    4
+   ],
+   "color": "#c9ccc8",
+   "solid": true,
+   "surface": {
+    "material": "ceiling-tiles"
+   },
+   "castShadow": false,
+   "structure": "ceiling"
+  },
+  {
+   "id": "plan-wall-1",
+   "label": "Mur · Ouest",
+   "position": [
+    -2.0375,
+    1.3,
+    -2
+   ],
+   "size": [
+    4.075,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "south": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-2",
+   "label": "Mur · Est",
+   "position": [
+    2.0375,
+    1.3,
+    -2
+   ],
+   "size": [
+    4.075,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "south": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-3",
+   "label": "Mur · Ouest",
+   "position": [
+    -2.0375,
+    1.3,
+    2
+   ],
+   "size": [
+    4.075,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "north": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-4",
+   "label": "Mur · Est",
+   "position": [
+    2.0375,
+    1.3,
+    2
+   ],
+   "size": [
+    4.075,
+    2.6,
+    0.15
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "north": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-5",
+   "label": "Mur · Ouest",
+   "position": [
+    -4,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    3.85
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "east": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-6",
+   "label": "Mur · Ouest / Est",
+   "position": [
+    0,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    3.85
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "west": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     },
+     "east": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plan-wall-7",
+   "label": "Mur · Est",
+   "position": [
+    4,
+    1.3,
+    0
+   ],
+   "size": [
+    0.15,
+    2.6,
+    3.85
+   ],
+   "color": "#d9d4ca",
+   "solid": true,
+   "surface": {
+    "material": "concrete",
+    "tint": "#8a9399",
+    "faces": {
+     "west": {
+      "material": "plaster",
+      "tint": "#d9d4ca"
+     }
+    }
+   },
+   "structure": "wall"
+  },
+  {
+   "id": "plafonnier",
+   "label": "Plafonnier",
+   "position": [
+    -0.6,
+    2.4,
+    0
+   ],
+   "size": [
+    0.8,
+    0.08,
+    0.4
+   ],
+   "color": "#fff3d6",
+   "solid": false,
+   "mechanism": {
+    "type": "light",
+    "kind": "point",
+    "style": "ceiling",
+    "intensity": 8,
+    "range": 6,
+    "angle": 0.6,
+    "yaw": 0,
+    "pitch": -1.5707963267948966,
+    "on": true,
+    "shadows": false
+   }
+  }
+ ],
+ "floorPlan": {
+  "version": 1,
+  "height": 2.6,
+  "wall": 0.15,
+  "rooms": [
+   {
+    "id": "ouest",
+    "label": "Ouest",
+    "x": -4,
+    "z": -2,
+    "width": 4,
+    "depth": 4,
+    "floor": {
+     "material": "concrete",
+     "tint": "#7d8589"
+    },
+    "ceiling": {
+     "material": "ceiling-tiles"
+    },
+    "walls": {
+     "material": "plaster",
+     "tint": "#d9d4ca"
+    }
+   },
+   {
+    "id": "est",
+    "label": "Est",
+    "x": 0,
+    "z": -2,
+    "width": 4,
+    "depth": 4,
+    "floor": {
+     "material": "concrete",
+     "tint": "#7d8589"
+    },
+    "ceiling": {
+     "material": "ceiling-tiles"
+    },
+    "walls": {
+     "material": "plaster",
+     "tint": "#d9d4ca"
+    }
+   }
+  ],
+  "doors": []
+ },
+ "links": []
+}
