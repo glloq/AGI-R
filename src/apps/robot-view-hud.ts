@@ -22,6 +22,12 @@ export interface RobotViewState {
   /** Corrections of the projected picture (keystone across and up, mirrors). */
   readonly keystone: readonly [number, number];
   readonly flip: readonly [boolean, boolean];
+  /** Capabilities of the level (docs/28): a control whose capability is unavailable is disabled. */
+  readonly camera?: boolean;
+  readonly zoomable?: boolean;
+  readonly projector?: boolean;
+  /** The memory slot may be used (false only where the photo memory is forbidden). */
+  readonly memorySlot?: boolean;
 }
 
 export interface RobotViewActions {
@@ -181,7 +187,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     update(next: RobotViewState) {
       state = next;
       // Nothing to write while nothing changed (called once per drawn frame).
-      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.roll, next.keystone, next.flip]);
+      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.roll, next.keystone, next.flip, next.camera, next.zoomable, next.projector, next.memorySlot]);
       if (signature === drawn) return;
       drawn = signature;
       const { frame } = next;
@@ -211,9 +217,12 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         keystoneOut.textContent = `↔ ${Math.round(h * 100)} % · ↕ ${Math.round(v * 100)} %${next.flip[0] ? ' · ⇋' : ''}${next.flip[1] ? ' · ⇵' : ''}`;
         for (const [data, on] of [['flip-h', next.flip[0]], ['flip-v', next.flip[1]]] as const) adjust.querySelector(`[data-projection-adjust="${data}"]`)!.setAttribute('aria-pressed', String(on));
       }
-      projector.disabled = !next.last && !next.memory;
+      projector.disabled = next.projector === false || (!next.last && !next.memory);
+      shutter.disabled = next.camera === false;
+      ring.setAttribute('aria-disabled', String(next.zoomable === false));
+      ring.classList.toggle('is-disabled', next.zoomable === false);
       for (const [entry, url, id] of [[lastSlot, next.last, 'last'], [memorySlot, next.memory, 'memory']] as const) {
-        entry.button.hidden = !url;
+        entry.button.hidden = !url || (id === 'memory' && next.memorySlot === false);
         if (url && entry.image.src !== url) entry.image.src = url;
         entry.button.setAttribute('aria-pressed', String(next.selected === id));
       }

@@ -55,6 +55,27 @@ export function capabilityAvailable(id: CapabilityId, context: CapabilityContext
   return Boolean(context.acquired?.has(id)) || (id === 'photoMemory' && Boolean(context.carriesPhotoDisk));
 }
 
+/** `ready`: usable now; `locked`: waits for its floppy; `off`: forbidden in this level. */
+export type CapabilityStatus = 'ready' | 'locked' | 'off';
+
+export function capabilityStatus(id: CapabilityId, context: CapabilityContext): CapabilityStatus {
+  if (capabilityAvailable(id, context)) return 'ready';
+  return capabilitySource(id, context.room, context.campaign) === 'off' ? 'off' : 'locked';
+}
+
+/** Player-facing names (HUD, Studio). */
+export const capabilityLabels: Readonly<Record<CapabilityId, string>> = {
+  lamp: 'Lampe', jump: 'Saut', camera: 'Appareil photo', projector: 'Projecteur',
+  zoom: 'Zoom', gripper: 'Pince', photoMemory: 'Mémoire photo', notebook: 'Carnet',
+};
+
+/** Short reason shown when an action is refused for want of a capability. */
+export function capabilityRefusal(id: CapabilityId, status: CapabilityStatus): string {
+  const label = capabilityLabels[id];
+  if (status === 'off') return `${label} : désactivé dans cette salle`;
+  return id === 'photoMemory' ? `${label} : disquette photo ou module à installer` : `${label} : module à installer (disquette)`;
+}
+
 /** Every capability at once, as an immutable record. */
 export function resolveCapabilities(context: CapabilityContext): Readonly<Record<CapabilityId, boolean>> {
   return Object.freeze(Object.fromEntries(capabilityIds.map(id => [id, capabilityAvailable(id, context)])) as Record<CapabilityId, boolean>);

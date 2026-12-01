@@ -18,6 +18,16 @@ import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
+import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
+
+/**
+ * Campaign context of a room: capabilities of the manifest and the set of capabilities installed
+ * by floppy, shared by every room of the visit (docs/28-parametres-niveau.md § 3 bis).
+ */
+export type WorldOptions = {
+  readonly campaign?: CapabilitySources;
+  readonly acquired?: Set<CapabilityId>;
+};
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -76,6 +86,10 @@ export class World {
   moving = false;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
+  /** Capabilities of the campaign manifest (undefined outside a campaign). */
+  private readonly campaignCapabilities?: CapabilitySources;
+  /** Capabilities installed by floppy (shared by the rooms of one visit). */
+  private readonly acquired: Set<CapabilityId>;
   private changes = 0;
 
   /** Increments whenever something visible may have changed (renderer idles otherwise). */
@@ -83,8 +97,10 @@ export class World {
     return this.changes;
   }
 
-  constructor(input: unknown) {
+  constructor(input: unknown, options: WorldOptions = {}) {
     this.room = roomSchema.parse(input);
+    this.campaignCapabilities = options.campaign;
+    this.acquired = options.acquired ?? new Set();
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
@@ -229,6 +245,7 @@ export class World {
       body: this.body.state,
       fall: this.fall,
       consoles: this.consoles.state,
+      ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
     };
   }
 
@@ -236,8 +253,8 @@ export class World {
    * Builds a world for `room` in the state of `input`, or undefined when the snapshot does not
    * belong to this room or describes an impossible state. Never partially applied.
    */
-  static restore(room: unknown, input: unknown): World | undefined {
-    const world = new World(room);
+  static restore(room: unknown, input: unknown, options: WorldOptions = {}): World | undefined {
+    const world = new World(room, options);
     const parsed = worldSnapshotSchema.safeParse(input);
     return parsed.success && world.load(parsed.data) ? world : undefined;
   }
@@ -269,6 +286,10 @@ export class World {
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.body.restore(state.body)) return false;
+    // Installed capabilities are never lost (the set is shared with the other rooms of the visit).
+    for (const id of state.capabilities ?? []) this.acquired.add(id);
+    // A lamp saved on in a room where it is not available (any more) is off.
+    if (this.body.lamp && !this.can('lamp')) this.body.lamp = false;
     const isDisk = (id: string) => {
       const mechanism = entities.get(id)?.mechanism;
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
@@ -312,6 +333,8 @@ export class World {
   private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'lamp') {
+      // Switching off always works; switching on needs the capability.
+      if (!this.body.lamp && !this.can('lamp')) return false;
       this.body.lamp = !this.body.lamp;
       this.changes++;
       return true;
@@ -353,13 +376,46 @@ export class World {
     return this.inventory.size;
   }
 
-  /** The robot carries the red photo memory (a `photo` floppy): it may keep a second photo. */
+  /**
+   * The robot may keep a second photo: by default it needs the red photo memory (a `photo` floppy)
+   * in its inventory; level settings can make it available from the start or forbid it.
+   */
   get photoMemory() {
+    return this.can('photoMemory');
+  }
+
+  private get carriesPhotoDisk() {
     for (const id of this.inventory) {
       const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
       if (mechanism?.type === 'item' && mechanism.disk?.kind === 'photo') return true;
     }
     return false;
+  }
+
+  /**
+   * Whether a robot capability can be used now: level settings, then campaign, then the engine
+   * default; `disk` ones once installed (docs/28-parametres-niveau.md § 3 bis). Every action that
+   * needs one is refused here, whatever its entry point.
+   */
+  can(id: CapabilityId): boolean {
+    return capabilityAvailable(id, this.capabilityContext(id));
+  }
+
+  /** `ready`, `locked` (its floppy is not installed yet) or `off` (forbidden in this room). */
+  capability(id: CapabilityId): CapabilityStatus {
+    return capabilityStatus(id, this.capabilityContext(id));
+  }
+
+  private capabilityContext(id: CapabilityId) {
+    return {
+      room: this.room.settings?.capabilities, campaign: this.campaignCapabilities, acquired: this.acquired,
+      carriesPhotoDisk: id === 'photoMemory' && this.carriesPhotoDisk,
+    };
+  }
+
+  /** Capabilities installed by floppy so far (this visit). */
+  get installed(): readonly CapabilityId[] {
+    return [...this.acquired];
   }
 
   visible(entity: Entity) {
@@ -510,7 +566,7 @@ export class World {
    * at least a hop's height. Gravity does the rest (settle); the speed is in the snapshot.
    */
   private jump(power = 0) {
-    if (this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
+    if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
     const ground = groundAt(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius, floor);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
@@ -732,6 +788,7 @@ export class World {
   }
 
   rotateGrip(direction: -1 | 1) {
+    if (!this.can('gripper')) return false;
     const rotated = this.gripper.rotate(direction);
     if (rotated) this.changes++;
     return rotated;
@@ -739,6 +796,8 @@ export class World {
 
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
     const held = this.gripper.held;
+    // Without the gripper nothing is picked up; an object already held can always be put down.
+    if (!held && !this.can('gripper')) return 'blocked';
     const palm = this.gripper.front(this.player, this.heading, gripHeight);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     if (held) {
@@ -867,7 +926,7 @@ export class World {
   /** A photo of the matching clue projected on a photo reader (codes compared, never pixels). */
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
-    if (reader?.type !== 'photo-reader' || reader.code !== code) return false;
+    if (reader?.type !== 'photo-reader' || reader.code !== code || !this.can('projector')) return false;
     return this.commitOutput(target.id, true);
   }
 
@@ -996,6 +1055,7 @@ export class World {
     const commit = (undo: () => void, move?: () => void, rollback?: () => void) => {
       move?.();
       if (this.commitOutput(id, this.consoles.output(id))) {
+        this.install(id);
         this.changes++;
         return true;
       }
@@ -1013,6 +1073,21 @@ export class World {
     }
     if (state.disk || !item || !this.inventory.has(item) || !this.isDisk(item)) return false;
     return commit(this.consoles.change(id, { disk: item, diskAt: this.time }), () => this.inventory.delete(item), () => this.inventory.add(item));
+  }
+
+  /**
+   * A powered console that accepts the capability floppy inside installs it, for good: ejecting
+   * the floppy or restarting the room does not remove it.
+   */
+  private install(consoleId: string) {
+    const disk = this.consoles.get(consoleId)?.disk;
+    if (!disk || !this.consoles.output(consoleId)) return;
+    const mechanism = this.room.entities.find(entity => entity.id === disk)?.mechanism;
+    const grants = mechanism?.type === 'item' && mechanism.disk?.kind === 'capability' ? mechanism.disk.grants : undefined;
+    if (grants && !this.acquired.has(grants)) {
+      this.acquired.add(grants);
+      this.changes++;
+    }
   }
 
   /** World time in seconds (console animations read it; the view never writes it). */

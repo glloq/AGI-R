@@ -61,6 +61,8 @@ export class RobotPhoto {
   /** The photo kept in the red photo memory, if any, and which photo the projector shows. */
   private kept?: { canvas: HTMLCanvasElement; code?: string; images: readonly PhotographedImage[]; throwRatio: number; revision: number };
   selected: 'last' | 'memory' = 'last';
+  /** False where the level forbids the photo memory: the kept photo is neither shown nor projected. */
+  memoryAllowed = true;
 
   get image(): HTMLCanvasElement {
     return this.canvas;
@@ -73,7 +75,7 @@ export class RobotPhoto {
 
   /** The photo the projector shows: the selected slot, or the other one when it is empty. */
   get projected(): PhotoSlot | undefined {
-    const kept = this.kept;
+    const kept = this.memoryAllowed ? this.kept : undefined;
     if (kept && (this.selected === 'memory' || !this.revision)) {
       return { image: kept.canvas, code: kept.code, images: kept.images, throwRatio: kept.throwRatio, key: `memory:${kept.revision}` };
     }
@@ -83,7 +85,7 @@ export class RobotPhoto {
 
   /** Chooses the photo to project; false when that slot is empty. */
   select(slot: 'last' | 'memory') {
-    if (slot === 'memory' ? !this.kept : !this.revision) return false;
+    if (slot === 'memory' ? !this.kept || !this.memoryAllowed : !this.revision) return false;
     this.selected = slot;
     return true;
   }

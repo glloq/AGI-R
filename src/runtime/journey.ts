@@ -1,8 +1,8 @@
 import { checkpointSchema, checkpointV1Schema, keptPhotoSchema, type Checkpoint, type KeptPhotoData } from './checkpoint';
 import * as z from 'zod/mini';
-import { World } from './world';
+import { World, type WorldOptions } from './world';
 import { Notebook } from './notebook';
-import { capabilitySourcesSchema } from '../content/level-settings';
+import { capabilitySourcesSchema, type CapabilityId } from '../content/level-settings';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -40,11 +40,16 @@ export class Journey {
   readonly notebook = new Notebook();
   /** The photo kept in the red photo memory, saved with the visit. */
   photoMemory?: KeptPhotoData;
+  /**
+   * Capabilities installed by floppy during the visit, one set shared by every room (each world
+   * snapshot stores it, so a checkpoint keeps it without a field of its own).
+   */
+  private acquired = new Set<CapabilityId>();
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = campaignManifestSchema.parse(manifest);
     this.manifest = parsed;
-    const worlds = rooms.map(room => new World(room));
+    const worlds = rooms.map(room => new World(room, this.worldOptions()));
     this.rooms = new Map(worlds.map(world => [world.room.id, world]));
     const entry = this.rooms.get(parsed.entry);
     if (!entry || this.rooms.size !== worlds.length) throw new Error('Salles de liaison invalides.');
@@ -71,6 +76,15 @@ export class Journey {
     if (goal && !this.rooms.get(goal.room)?.room.entities.some(entity => entity.id === goal.entity)) {
       throw new Error(`Objectif de campagne invalide : ${goal.room}/${goal.entity}`);
     }
+  }
+
+  private worldOptions(acquired = this.acquired): WorldOptions {
+    return { campaign: this.manifest?.capabilities, acquired };
+  }
+
+  /** Capabilities installed by floppy during the visit. */
+  get installed(): readonly CapabilityId[] {
+    return [...this.acquired];
   }
 
   /** The completion message once the goal signal is active, otherwise undefined. */
@@ -111,6 +125,7 @@ export class Journey {
     if (current.success && !Journey.consistent(restored.worlds.values(), current.data.bag)) return false;
     for (const [id, world] of restored.worlds) this.rooms.set(id, world);
     this.active = restored.active;
+    this.acquired = restored.acquired;
     if (current.success) {
       this.attempts.clear();
       for (const [room, count] of Object.entries(current.data.attempts)) if (this.rooms.has(room)) this.attempts.set(room, count);
@@ -174,14 +189,16 @@ export class Journey {
     // authored (the save does not know it), instead of refusing the whole visit.
     if (records.size !== saved.worlds.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
     const worlds = new Map<string, World>();
+    // A fresh set: a refused checkpoint leaves the current visit untouched.
+    const acquired = new Set<CapabilityId>();
     for (const [id, current] of this.rooms) {
       const snapshot = records.get(id);
-      const world = snapshot ? World.restore(current.room, snapshot) : new World(current.room);
+      const world = snapshot ? World.restore(current.room, snapshot, this.worldOptions(acquired)) : new World(current.room, this.worldOptions(acquired));
       if (!world) return undefined;
       worlds.set(id, world);
     }
     const active = worlds.get(saved.room);
-    return active ? { worlds, active } : undefined;
+    return active ? { worlds, active, acquired } : undefined;
   }
 
   private fromV1(input: unknown) {
@@ -192,8 +209,9 @@ export class Journey {
     const records = new Map(saved.switches.map(record => [record.room, record.values]));
     if (records.size !== saved.switches.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
     const worlds = new Map<string, World>();
+    const acquired = new Set<CapabilityId>();
     for (const [id, current] of this.rooms) {
-      const world = new World(current.room);
+      const world = new World(current.room, this.worldOptions(acquired));
       const values = records.get(id);
       if (values && !world.restoreSwitches(values)) return undefined;
       worlds.set(id, world);
@@ -201,7 +219,7 @@ export class Journey {
     const active = worlds.get(saved.room);
     if (!active?.canSpawn(saved.position)) return undefined;
     active.player.splice(0, 3, ...saved.position);
-    return { worlds, active };
+    return { worlds, active, acquired };
   }
 
   private key(room: string, exit: string) {
@@ -238,7 +256,8 @@ export class Journey {
   restartActive() {
     const id = this.active.room.id;
     const previous = this.active;
-    const fresh = new World(this.active.room);
+    // Installed capabilities stay: a new attempt never takes one away.
+    const fresh = new World(this.active.room, this.worldOptions());
     // Travelling objects: those now in another room (or in the bag) stay there; those brought
     // into this room from elsewhere go back to the robot instead of vanishing with the reset.
     const elsewhere = new Set(this.bag);

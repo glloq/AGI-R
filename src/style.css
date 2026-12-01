@@ -142,6 +142,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .robot-dial { position: relative; width: 92px; height: 92px; }
 .zoom-ring { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .zoom-ring:focus-visible { outline: 2px solid #7fe8ff; border-radius: 50%; }
+.zoom-ring.is-disabled { opacity: .35; cursor: not-allowed; }
 .zoom-track, .zoom-fill { fill: none; stroke-width: 6; stroke-linecap: round; }
 .zoom-track { stroke: #ffffff40; }
 .zoom-fill { stroke: #f2b632; }
