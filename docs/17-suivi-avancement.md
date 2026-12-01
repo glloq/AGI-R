@@ -1,6 +1,6 @@
 # Suivi d’avancement — moteur, Sandbox et étapes suivantes
 
-Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de présentation fermées par famille, aucun mur à mi-hauteur ; P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
+Mis à jour le 2026-12-01 : AGI-R Lab refondu (en-tête, panneaux sur les bords, arborescence par pièces, ambiance à trois soleils), plan d’étage en deux modes Stylo et Main, CI en six shards. Ce document résume où en sont le moteur et AGI-R Lab et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
 
 **Légende.** ✅ fait et testé (unitaire et e2e) · 🟡 partiel · ⬜ à faire · 🔬 qualification matérielle à faire (rien n’est qualifié sur anciens PC tant qu’aucune mesure n’existe).
 
@@ -15,7 +15,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 7 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
-| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Qualification matérielle (E7) |
+| P7 AGI-R Lab (Studio) | 🟡 | Interface unique : en-tête Charger/Exporter/Nouvelle scène/Plan/Éditer/Éclairage, catalogue par familles et arborescence par pièces à gauche, inspecteur adapté à la sélection à droite, outils et cube de vue. 12 salles de présentation chargées à la demande, rejeu vérifiable, édition dans la vue 3D, matériaux par face (rugosité, émission), textures et marquages, salle exportée avec ses images en un fichier. Plan d’étage : pièces, murs, ouvertures typées, thèmes, Stylo et Main, structure verrouillée en 3D | Cotes et sélection multiple du plan (PL-2c, PL-2d), niveaux (PL-5), qualification matérielle (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, scénarios B01–B06 avec export, endurance de 50 changements de salle (e2e, textures et canvas stables) | Mesures B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
@@ -24,7 +24,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | Lot | État | Livré | Reste |
 |---|---|---|---|
 | SB‑01 Socle Lab/session | ✅ | Catalogue léger chargé à la demande, pause, pas d’un tick, actions typées au tick, instantané et restauration, jeton contre les chargements obsolètes | Extraire caméra et entrées de `session.ts` (HUD et photo extraits) |
-| SB‑02 Éditeur commun | 🟡 | AGI-R Studio (interface unique, phase S1) : catalogue en glisser-déposer, modèles de salle, vue 3D, inspecteur, outils de test, plan 2D en outil séparé | Phases S2 à S6 du [guide du Studio](20-agir-studio.md) |
+| SB‑02 Éditeur commun | 🟡 | AGI-R Lab : phases S1 et S4 livrées, S2 et S3 en grande partie (réglages par type, alignement, fichiers, plan d’étage dans le Lab) | Référentiel local et pivots (S2), retrait de l’ancien plan 2D (S3, PL-8), composants (S5), OBB (S6) : [guide du Studio](20-agir-studio.md) |
 | SB‑03 Matériaux et textures | 🟡 | 10 matériaux procéduraux par face à taille réelle, textures importées, pack GLB, marquages et indices | Décalage du motif, résolution par profil |
 | SB‑04 Photo et projecteur | 🟡 | Photo avec exposition automatique, vrai projecteur (multi-faces, ombres), secrets visuels par images et calage sur écran | Calage d’écrans au sol ou au plafond |
 | SB‑05 Préhension | 🟡 | Pince, miroir mobile, pose contrôlée | Ancres de prise, objets plus variés |
@@ -109,10 +109,10 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
    - PL-8 : bâtiments en plusieurs salles et retrait de l’ancien outil 2D.
 
    Étude des outils d’édition 2D : [docs/24](24-outils-plan-2d.md). L’édition tient en deux modes, **Stylo** (crée : pièce, pièce collée à un mur, cloison, ouverture, selon le geste) et **Main** (modifie : déplacer, poignées, supprimer), avec une barre contextuelle. PL-2 est découpé en quatre lots :
-   - PL-2a : modules, modes, zoom, annuler ;
-   - PL-2b : gestes du stylo, poignées, barre contextuelle ;
-   - PL-2c : cotes, guides, problèmes sur le plan ;
-   - PL-2d : sélection multiple, copier/coller, appliquer un thème.
+   - ✅ PL-2a : modules, modes, zoom, annuler ;
+   - 🟡 PL-2b : gestes du stylo et barre contextuelle livrés ; restent les poignées et l’aimantation aux bords voisins ;
+   - ⬜ PL-2c : cotes, guides, problèmes sur le plan ;
+   - ⬜ PL-2d : sélection multiple, copier/coller, appliquer un thème.
 
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).

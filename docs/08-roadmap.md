@@ -1,19 +1,21 @@
 # Roadmap exécutable — moteur d'abord
 
-Tous les lots sont À FAIRE. Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. Ne pas créer le donjon final avant le laboratoire.
+Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. Ne pas créer le donjon final avant le laboratoire. L’état ci-dessous date du 2026-12-01 ; le détail est dans le [suivi d’avancement](17-suivi-avancement.md).
 
-| Lot | Travail | Critère de sortie |
-|---|---|---|
-| P0 | Bootstrap TS/Vite, modules, CI, schémas v1, Core, clock, event/command/registry | build et tests verts ; clock 20/30 simulée ; aucun couplage renderer/core ; pages accessibles en local |
-| P1 | Renderer WebGL2, diagnostics, assets, salle simple, budgets, ombres invalidables | B01/B02 fonctionnels, rendu capé et métriques réelles, échec WebGL explicite, dispose testé |
-| P2 | Robot, caméra, collisions cinématiques, interaction, zoom | B03, parcours clavier, murs/portes, caméra sans traversée, comportement équivalent à 20/30 FPS |
-| P3 | Blender GLB import/export, metadata, prefab et remplacement | fixture machine, réimport préserve IDs et règles, colliders/anchors/pivots, test Blender documenté |
-| P4 | Composants et ports, règles/conditions/actions, signaux | manivelle→miroir, bouton→lampe, socket→porte, cycle refusé, états sauvegardables |
-| P5 | Optique fonctionnelle | B04, rayons/reflets, ombres, moiré, filtres, zoom et variantes graphiques sans perte de résolution d'énigme |
-| P6 | RoomManager, portes, inventaire, carnet, terminal, IndexedDB | 2–3 salles, item différé, retour/chargement/reset, sauvegarde reload, hints et réponse locale |
-| P7 | Studio MVP et Lab | créer/importer/configurer salle et règle sans code, export/import, undo/redo, Jouer ici ; lab par primitive |
-| P8 | Benchmarks complets, packaging GitHub Pages, durcissement | B01–B06, 50 transitions, tests e2e, aucune qualification matérielle sans mesures, build Pages validé |
-| P9 | Contenu prototype six salles | énigmes individuelles et composée, playtests, pas de blocage |
+**Légende.** ✅ fait et testé · 🟡 partiel · 🔬 qualification matérielle à faire.
+
+| Lot | État | Travail | Critère de sortie |
+|---|---|---|---|
+| P0 | ✅ | Bootstrap TS/Vite, modules, CI, schémas v1, Core, clock, event/command/registry | build et tests verts ; clock 20/30 simulée ; aucun couplage renderer/core ; pages accessibles en local |
+| P1 | 🟡 🔬 | Renderer WebGL2, diagnostics, assets, salle simple, budgets, ombres invalidables | B01/B02 fonctionnels, rendu capé et métriques réelles, échec WebGL explicite, dispose testé |
+| P2 | ✅ 🔬 | Robot, caméra, collisions cinématiques, interaction, zoom | B03, parcours clavier, murs/portes, caméra sans traversée, comportement équivalent à 20/30 FPS |
+| P3 | 🟡 | Blender GLB import/export, metadata, prefab et remplacement | fixture machine, réimport préserve IDs et règles, colliders/anchors/pivots, test Blender documenté |
+| P4 | ✅ | Composants et ports, règles/conditions/actions, signaux | manivelle→miroir, bouton→lampe, socket→porte, cycle refusé, états sauvegardables |
+| P5 | 🟡 🔬 | Optique fonctionnelle | B04, rayons/reflets, ombres, moiré, filtres, zoom et variantes graphiques sans perte de résolution d'énigme |
+| P6 | ✅ | RoomManager, portes, inventaire, carnet, terminal, IndexedDB | 2–3 salles, item différé, retour/chargement/reset, sauvegarde reload, hints et réponse locale |
+| P7 | 🟡 | Studio MVP et Lab | créer/importer/configurer salle et règle sans code, export/import, undo/redo, Jouer ici ; lab par primitive |
+| P8 | 🟡 🔬 | Benchmarks complets, packaging GitHub Pages, durcissement | B01–B06, 50 transitions, tests e2e, aucune qualification matérielle sans mesures, build Pages validé |
+| P9 | 🟡 | Contenu prototype six salles | énigmes individuelles et composée, playtests, pas de blocage |
 
 ## Dépendances et parallélisme
 P0 puis P1/P2 (contrats communs stabilisés), P3 et P4 peuvent avancer en parallèle après API entité/assets stable ; P5 dépend rendu et mécanismes ; P6 dépend état et interactions ; P7 consomme APIs existantes, ne les duplique pas. Benchmark et tests commencent P0, pas seulement P8. Ne pas lancer plusieurs branches modifiant mêmes contrats sans coordination ; intégrer en petites PR, rebase selon besoin. Prioriser tranche verticale plutôt qu'une multitude de stubs.

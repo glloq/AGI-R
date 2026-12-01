@@ -2,70 +2,109 @@
 
 **L'IA sait penser, mais ne peut pas agir. Le robot peut agir, mais doit apprendre à penser.**
 
-AGI-R (à lire « agir ») est un jeu solo de chasse au trésor et d'énigmes 3D sur navigateur. Un petit robot à chenilles, équipé de jumelles, se réveille dans un complexe inconnu. Une IA communique via des terminaux, reçoit les réponses et propose des indices facultatifs. Le joueur explore des salles, ouvre des portes, manipule des mécanismes, collecte des objets et relie des indices parfois éloignés dans le donjon.
+AGI-R (à lire « agir ») est un jeu solo d'énigmes et de chasse au trésor en 3D, dans le navigateur. Un petit robot à chenilles de 38 cm, le R‑01, se réveille dans un complexe inconnu. Il a des jumelles, une lampe, un appareil photo qui projette ses images et une pince. Une IA lui parle par les terminaux : elle pense, mais ne peut rien toucher. Le joueur explore des salles fermées, manipule des mécanismes, relie des indices parfois éloignés et ouvre les portes une à une.
 
-## ▶ AGI-R Studio — un seul lien
+## ▶ Essayer : un seul lien
 
-**[Ouvrir AGI-R Studio](https://glloq.github.io/AGI-R/)** — le lien ouvre la **vitrine** : une salle de 12 × 10 m où chaque station présente une mécanique (poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et miroir, console AGI-R) et où des panneaux muraux montrent les commandes, touches du clavier dessinées.
+**[Ouvrir AGI-R Lab](https://glloq.github.io/AGI-R/)**. Le lien ouvre la **vitrine** : une salle de 12 × 10 m où chaque station présente une mécanique, avec ses commandes peintes au mur. Les stations présentées sont :
+- poids, clé, coffre à code ;
+- photo ;
+- levier, rampe ;
+- lumière, passage bas ;
+- rayon et miroir ;
+- console AGI-R.
 
-Une seule interface pour jouer, construire une salle, régler ses énigmes et la tester immédiatement. En jeu, la vue occupe tout l’écran sous une barre de boutons. En édition apparaissent le catalogue en images à gauche (glisser-déposer dans la vue 3D) et **les réglages de la sélection à droite** (adaptés au type : apparence de la face cliquée, lumière, interaction, capteur, affichage, console…) ; les outils de test s’ouvrent sous la vue. « Éditer » met la simulation en pause et rend la salle modifiable ; « Jouer » la relance. « Nouvelle salle » part d’un modèle choisi par image (salle vide, laboratoires technique et optique, atelier, bureau, salle de pause, salon, réserve). Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
+Le même écran sert à jouer, à construire une salle et à la tester aussitôt (Player, Studio et Lab partagent un seul moteur).
 
 | En jeu | En édition |
 |---|---|
-| **Z/Q/S/D** ou flèches : conduire · **A** : vue du robot · glisser : tourner la caméra (vers le haut : plafond) · molette : distance · **E** : interagir · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête | barre d’outils de la vue : **Sélection**, **Déplacer** (flèches X/Y/Z), **Tourner** (anneaux, quarts de tour, décor couché sur X/Z), **Vue** · clic : choisir un objet et sa face (Maj+clic : plusieurs) · **K** : lier la sélection à l’objet actif, **Maj+K** : délier (onglet Arborescence) · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · vue : glisser dans le vide pour tourner, clic droit ou **Z/Q/S/D** pour déplacer, molette pour zoomer, barre **Dessus / ¾ / Face / Robot** et curseurs angle, hauteur, distance |
+| **Z/Q/S/D** ou flèches : conduire · **Espace** : petit saut · **A** : vue du robot · glisser : tourner la caméra · molette : distance · **E** : interagir (ouvre le panneau de l’objet s’il a un réglage) · **Tab** : cible suivante · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête · **N** : carnet · **B** : jumelles | outils en haut à droite : **Sélection**, **Déplacer** (flèches X/Y/Z), **Tourner** (anneaux, quarts de tour), **Vue**, avec les curseurs Grille et Rotation · clic : un objet et sa face (Maj+clic : plusieurs) · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · cube de vue en bas à droite (clic : Dessus, Face, côtés ; glisser : tourner) · molette : zoom |
+
+Les touches sont lues par position : sur un clavier QWERTY, **WASD** conduit.
+
+## AGI-R Lab : jouer, construire, tester
+
+L’en-tête contient, dans l’ordre :
+- **AGI-R Lab** et le nom de la scène, avec ↺ pour la recommencer ;
+- **Charger** : scène, station, fichier JSON ;
+- **Exporter** : salle JSON, ou salle et ses images en un seul fichier ;
+- **Nouvelle scène** : modèle en vignettes ou plan d’étage ;
+- **Plan** ;
+- **Éditer / Tester** ;
+- **Éclairage** ;
+- **Aide** (?) et **Réglages** (⚙).
+
+Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
+
+- **Gauche : choisir et ajouter.** L’**arborescence** est groupée par pièce : l’œil d’une pièce cache tout ce qu’elle contient. Elle montre les liaisons parent/enfant. Le **catalogue** est rangé par familles et s’utilise par glisser-déposer dans la vue.
+- **Droite : régler.** L’**inspecteur** s’adapte à la sélection : apparence de la face cliquée (matériau, rugosité, émission, texture), lumière, interaction, capteur, affichage, console, signaux. Sans sélection, il règle la salle (dimensions, style, départ du robot).
+- **Plan d’étage**, en deux modes :
+  - **Stylo** crée par le geste. Glisser dans le vide trace une pièce, glisser depuis un mur trace une pièce accolée, traverser une pièce pose une cloison. Cliquer sur un mur ouvre une porte, glisser le long d’un mur ouvre un passage de cette largeur.
+  - **Main** déplace les pièces, les murs et les ouvertures. Supprimer un mur entre deux pièces les fusionne.
+
+  Une barre près de la sélection règle le nom, le thème de la pièce, les finitions et le type de porte (passage, porte, coulissante, arche, passage bas). Zoom, « Tout voir », Ctrl+Z/Y. Les murs, sols et plafonds générés sont verrouillés dans la vue 3D, et chaque pièce garde ses textures. Un étage de bureaux avec couloirs est fourni comme exemple.
+- **Éclairage** : une ambiance douce de trois soleils sans ombre, éclairés à 120° et coûtant moins que trois lumières. Un seul soleil orientable porte les ombres. Les lampes ont six styles, s’allument par commande et ont des ombres par créneaux selon le profil. Tout se règle dans un panneau, avec aperçu immédiat.
+- **Tester** relance la salle éditée depuis le début. **Éditer** met la simulation en pause et rend la salle modifiable, et chaque modification est annulable.
 
 ### Salles de présentation, par famille
 
-Chaque salle est **fermée** (plafond, murs jusqu’au plafond, portes encadrées d’un linteau) et regroupe les exemples d’une même famille. Chaque montage a sa cellule ou sa baie et son panneau d’instructions. Le menu « Station » du Studio place le robot devant le montage choisi. « Éditer » montre comment la salle est construite. Les anciens liens par mécanique (`scene=switch`, `scene=elevators`…) ouvrent la salle de leur famille devant la bonne station.
+Chaque salle est fermée (plafond, murs jusqu’au plafond, portes encadrées) et regroupe les exemples d’une même famille, chacun avec sa baie et son panneau d’instructions. « Charger → Station » place le robot devant le montage choisi.
 
-- **Vitrine** — [Vitrine AGI-R](https://glloq.github.io/AGI-R/?page=studio&scene=showcase) : la salle d’accueil du lien public.
-- **Portes et commandes** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=portes) : interrupteur, double commande temporisée, plaque et compteur, terminal et indice, coulisse et sélecteur.
-- **Mémoire, séquences et capteurs** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=logique) : mémoire, séquence, minuterie et bascule, alignement du robot, levier et transmission.
-- **Objets, modules et console** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=objets) : module et socle, deux modules, bloc et plaque de poids, console AGI-R et disquettes.
-- **Rayons, miroirs et filtres** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=optique) : réflexion, manivelle et miroir, somme de manivelles, obturateur, miroir vers le plafond, pince et miroir mobile, filtre rouge.
-- **Photo et secrets visuels** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=photo) : indice photographique, moiré en deux trames, secret en deux images.
-- **Lumières et marquages** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=lumieres) : lampes, ombre-indice et capteur de lumière, marquages révélés par une lampe.
-- **Hauteurs et passerelles** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=hauteurs) : trois niveaux sous 4 m, escaliers, mezzanine suspendue, passerelle, ascenseurs cyclique et automatique, chute, blocs qui tombent, s’empilent et montent en ascenseur.
-- **Plateformes, ascenseurs et mezzanine** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) : rampes, plateforme, passage bas, trois ascenseurs et mezzanine.
-- **Terrain accidenté** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=accidente) : dévers, bosse, lattes, escalier et plateforme, marche de 12 cm à sauter (Espace) ; chaque chenille suit son sol, le châssis reste presque droit.
-- **Une seule lampe** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=lampe) : salle noire, un interrupteur allume la lampe du centre et ses ombres ; la lampe du robot porte les siennes.
-- **Robot et échelle** — [Exploration à batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [Galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
+- [Vitrine](https://glloq.github.io/AGI-R/?page=studio&scene=showcase) — la salle d’accueil.
+- [Portes et commandes](https://glloq.github.io/AGI-R/?page=studio&scene=portes) — interrupteur, double commande temporisée, plaque et compteur, terminal et indice, coulisse et sélecteur.
+- [Mémoire, séquences et capteurs](https://glloq.github.io/AGI-R/?page=studio&scene=logique) — mémoire, séquence, minuterie et bascule, alignement du robot, levier et transmission.
+- [Objets, modules et console](https://glloq.github.io/AGI-R/?page=studio&scene=objets) — module et socle, deux modules, bloc et plaque de poids, console AGI-R et disquettes.
+- [Rayons, miroirs et filtres](https://glloq.github.io/AGI-R/?page=studio&scene=optique) — réflexion, manivelle et miroir, obturateur, miroir mobile, filtre rouge.
+- [Photo et secrets visuels](https://glloq.github.io/AGI-R/?page=studio&scene=photo) — indice photographique, moiré en deux trames, secret en deux images.
+- [Lumières et marquages](https://glloq.github.io/AGI-R/?page=studio&scene=lumieres) — lampes, ombre-indice et capteur de lumière, marquages révélés par une lampe.
+- [Hauteurs et passerelles](https://glloq.github.io/AGI-R/?page=studio&scene=hauteurs) — trois niveaux sous 4 m, escaliers, mezzanine, ascenseurs, blocs qui tombent et s’empilent.
+- [Plateformes et ascenseurs](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) — rampes, plateforme, passage bas, trois ascenseurs.
+- [Terrain accidenté](https://glloq.github.io/AGI-R/?page=studio&scene=accidente) — dévers, bosses, lattes, marche de 12 cm à sauter ; chaque chenille suit son sol.
+- [Une seule lampe](https://glloq.github.io/AGI-R/?page=studio&scene=lampe) — salle noire, une lampe centrale et ses ombres.
+- [Interactions focalisées](https://glloq.github.io/AGI-R/?page=studio&scene=focus) — manivelle, levier à crans, terminal, console et plaque à lire dans leur panneau.
+- Robot et échelle : [batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
 
-Outils secondaires pour le développement : le plan 2D (JSON, GLB, packs Blender) s’ouvre depuis le panneau Tests sur la salle en cours et la rapporte dans le Studio ; [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (sept salles enchaînées, sauvegarde locale).
+La [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) enchaîne sept salles. Elle garde le carnet et les objets transportés d’une salle à l’autre, et sa sauvegarde est locale.
 
-[État du moteur](docs/STATUS.md) · [Assets à prévoir](docs/21-assets-a-prevoir.md) · [Suivi d’avancement](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Console AGI-R](docs/19-terminal-interactif.md) · [Interactions focalisées (étude)](docs/22-interactions-focalisees.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide de la pré-bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
+## Où en est le projet
 
-## Priorité : le moteur avant le contenu
+Le moteur et l’éditeur sont jouables et testés : 428 tests unitaires et 102 scénarios navigateur, dont la campagne terminée au clavier. **Aucune performance n’est qualifiée sur matériel réel** : les mesures viennent du rendu logiciel de la CI.
 
-Construire un moteur générique, modulaire, déterministe autant que possible, piloté par des données. Le Player et le Studio utilisent exactement le même runtime. Les nouvelles salles combinent des composants existants, sans scripts spécifiques. Les effets 3D (perspective, ombres, reflets, filtres, moiré, projections, géométrie) sont des mécanismes de jeu, pas uniquement des décorations.
+| | État |
+|---|---|
+| Moteur (rendu, robot, collisions, mécanismes, optique, sauvegarde) | ✅ jouable ; 🔬 mesures B01–B06 sur anciens PC à faire |
+| AGI-R Lab (édition 3D, inspecteur, éclairage, plan d’étage) | ✅ utilisable ; plan d’étage : cotes, sélection multiple et niveaux à venir |
+| Contenu | 🟡 12 salles de présentation et une campagne de 7 salles ; playtests humains à faire |
+| Pipeline Blender | 🟡 allers-retours GLB de salle, de kit et de textures ; proxys de collision, pivots et animations à faire |
 
-## Contrat de performance
+Détails, preuves et mesures : [suivi d’avancement](docs/17-suivi-avancement.md) et [état du moteur](docs/STATUS.md).
 
-- **20 FPS en fonctionnement normal**, soit une période de rendu cible de 50 ms.
-- **30 FPS maximum**, y compris sur PC puissant. Aucun profil à 60 FPS. Le scheduler de simulation est indépendant du rendu.
-- Cible initiale proposée : 1920 × 1080 natif, DPR plafonné à 1, anciens PC à GPU intégré et 4 à 8 Go de RAM. Le mode économique peut réduire la résolution interne, jamais la lisibilité des indices indispensables.
-- Une seule salle pleinement active, ressources réutilisées, éclairage principalement précalculé, physique cinématique prioritaire, traitements événementiels.
-- Les performances doivent être mesurées sur matériel réel ; aucune garantie matérielle n'est revendiquée à ce stade.
+## Objectifs
 
-## Périmètre du prototype
+**Avant la bêta** (ordre de priorité, détail dans le [suivi](docs/17-suivi-avancement.md#5-avant-la-bêta--ce-qui-reste-par-priorité)) :
+1. **Qualifier les performances sur anciens PC** : passer les scénarios B01–B06 du Benchmark sur les machines cibles, puis ajuster les profils.
+2. **Contenu** : une salle qui combine ascenseurs, lumières, batterie et secrets visuels, et une énigme composée sur plusieurs salles.
+3. **Lisibilité** : mesurer l’ombre-indice comme les marquages (contraste sur la photo, en économique et en normal).
+4. **Playtests humains** de la campagne, puis corrections.
 
-Three.js + WebGL 2, TypeScript strict, Vite, glTF/GLB, IndexedDB ; physique dynamique optionnelle, pas de LLM ni backend obligatoire. Import/export Blender bidirectionnel avec métadonnées de jeu séparées et identifiants stables. Déploiement statique GitHub Pages visé : https://glloq.github.io/AGI-R/.
+**Pour ouvrir la bêta aux créateurs** :
+- **Plan d’étage** : cotes et guides, sélection multiple, puis pièces composées et niveaux reliés par escaliers et ascenseurs ([conception](docs/23-plan-etage-et-niveaux.md), [outils](docs/24-outils-plan-2d.md)).
+- **Règles « quand… alors… »** sans code.
+- **Pivots et composants** ajoutables à un objet.
+- **Collisions orientées** (OBB), puis rotation libre.
 
-Le premier livrable réunit un prototype Sandbox jouable et un Studio de création. Le Player et le Benchmark restent des outils de développement.
+**Ensuite**, selon les retours :
+- proxys, pivots et animations depuis Blender ;
+- empilement des objets portés ;
+- ambiances sonores par salle.
 
-## Documentation de référence
+## Principes
 
-- [AGENTS.md](AGENTS.md) — instructions permanentes de développement pour Codex.
-- [Vision et game design](docs/01-vision.md)
-- [Architecture moteur](docs/02-architecture.md)
-- [Performances et qualification](docs/03-performance.md)
-- [Composants et mécanismes](docs/04-mechanisms.md)
-- [Pipeline Blender et assets](docs/05-blender.md)
-- [Format des salles et persistance](docs/06-content.md)
-- [Player, Studio et outils](docs/07-tools.md)
-- [Roadmap et critères d'acceptation](docs/08-roadmap.md)
-- [Mission d'implémentation Codex](docs/09-codex.md)
-- [Objectifs et qualification Sandbox](docs/15-sandbox-objectives.md)
+- **Le moteur avant le contenu.** Le moteur est générique, piloté par des données JSON versionnées et validées, sans logique propre à une salle. Une nouvelle salle combine des composants existants.
+- **Les effets 3D sont des mécanismes.** Ombres, reflets, filtres, moiré, projections et perspective servent les énigmes.
+- **Un indice nécessaire ne disparaît jamais**, ni en mode économique, ni par LOD, ni par réglage d’ombres.
+- **Contrat de performance** : rendu à 20 FPS et 30 FPS au plus, sur tous les profils. La simulation tourne à 30 Hz, indépendante du rendu. Le DPR est plafonné à 1, en 1080p au plus. Les cibles sont les anciens PC à GPU intégré avec 4 à 8 Go de RAM. Voir [performances](docs/03-performance.md).
+- **Pile technique** : Three.js direct sur WebGL 2, TypeScript strict, Vite, glTF/GLB, IndexedDB. Pas de backend ni de LLM. Le site est statique sur GitHub Pages.
 
 ## Démarrage
 
@@ -73,26 +112,66 @@ Avec Node.js 24 LTS et npm :
 
 ```sh
 npm ci
+```
+
+```sh
 npm run dev
 ```
 
-Ouvrir l’adresse affichée : la page d’accueil est AGI-R Studio (`?page=studio&scene=<clé>` ouvre une salle prête). Dans la vue du robot (**A**), glisser vise, **+/−** zoome et **E** prend une photo ; **P** la projette sur la surface visée : sa taille suit la distance, et **Page↑/Page↓** élargit ou resserre l’angle de projection. En vue du robot, un cadre montre la partie gardée par la photo. **B** active les jumelles en vue extérieure. Tête baissée (**é**), le R‑01 passe sous les obstacles de 32 cm. Les touches sont lues par position (sur QWERTY, **WASD** conduit).
+L’adresse affichée ouvre AGI-R Lab (`?page=studio&scene=<clé>` ouvre une salle précise). `#/play` lance la campagne. `#/benchmark` mesure le rendu en direct et exporte les scénarios B01–B06.
 
-La campagne (`#/play`) enregistre l’état logique de chaque salle dans IndexedDB et reprend au dernier point. Le plan 2D (`?page=atelier`) exporte la salle en JSON et en GLB pour Blender (`agirId` sur chaque racine) ; « Exporter le pack de kit GLB » produit les assets du kit à remodeler, `tools/blender/kit_roundtrip.py` et `tools/blender/texture_roundtrip.py` montrent les allers-retours automatisés.
-
-`#/benchmark` affiche et exporte des mesures du rendu en direct. Pour vérifier le build de production sous `/AGI-R/` :
+Vérifications (les mêmes qu’en CI) :
 
 ```sh
 npm run lint
+```
+
+```sh
 npm run typecheck
+```
+
+```sh
 npm test
+```
+
+```sh
 npm run build
+```
+
+```sh
 npx playwright install chromium
+```
+
+```sh
 npm run test:e2e
 ```
 
-Consulter [l’état des lots et les limites](docs/STATUS.md).
+La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit les tests navigateur sur six machines : environ 10 min. Le site est publié sur GitHub Pages quand la CI de `main` passe ([détails](docs/18-github-pages.md)).
 
-Pour composer ou ajouter un mécanisme, consulter le [guide Studio et signaux](docs/10-mecanismes.md).
+## Documentation
 
-Pour les parcours à tester et l’archive CI, consulter le [guide de la bêta](docs/11-beta.md).
+- [AGENTS.md](AGENTS.md) : règles permanentes de développement.
+- Projet :
+  - [vision et game design](docs/01-vision.md) ;
+  - [roadmap et critères](docs/08-roadmap.md) ;
+  - [suivi d’avancement](docs/17-suivi-avancement.md) ;
+  - [état du moteur](docs/STATUS.md) ;
+  - [guide de la bêta](docs/11-beta.md) ;
+  - [décisions (ADR)](docs/adr/).
+- Moteur :
+  - [architecture](docs/02-architecture.md) ;
+  - [performances](docs/03-performance.md) ;
+  - [mécanismes](docs/04-mechanisms.md) et [guide des signaux](docs/10-mecanismes.md) ;
+  - [format des salles](docs/06-content.md) ;
+  - [chargement adaptatif](docs/14-adaptive-loading.md).
+- Création :
+  - [AGI-R Studio](docs/20-agir-studio.md) ;
+  - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
+  - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
+  - [interactions focalisées](docs/22-interactions-focalisees.md) ;
+  - [console AGI-R](docs/19-terminal-interactif.md) ;
+  - [Blender](docs/05-blender.md) ;
+  - [assets à prévoir](docs/21-assets-a-prevoir.md).
+- Sandbox :
+  - [objectifs et qualification](docs/15-sandbox-objectives.md) ;
+  - [validation technique](docs/16-validation-sandbox.md).
