@@ -1,6 +1,6 @@
 # Suivi d’avancement — moteur, Sandbox et étapes suivantes
 
-Mis à jour le 2026-12-01 (liste de ce qui reste avant la bêta : [22-reste-avant-beta](22-reste-avant-beta.md) ; salles de présentation fermées par famille, aucun mur à mi-hauteur ; P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
+Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de présentation fermées par famille, aucun mur à mi-hauteur ; P6 complété : objets transportés et carnet ; secrets visuels par images ; E1 à E5 livrés sur la branche `claude/zen-heisenberg-xhasfb`, voir l’[ADR 0006](adr/0006-sandbox-editable-surfaces-marquages.md)). Ce document résume où en sont le moteur et la Sandbox et ce qu’il reste à faire, dans l’ordre recommandé. Le détail des preuves, des mesures et des limites est dans [STATUS](STATUS.md). Les critères d’acceptation des lots sont dans la [roadmap](08-roadmap.md) et dans la [spécification Sandbox](15-sandbox-objectives.md).
 
 **Légende.** ✅ fait et testé (unitaire et e2e) · 🟡 partiel · ⬜ à faire · 🔬 qualification matérielle à faire (rien n’est qualifié sur anciens PC tant qu’aucune mesure n’existe).
 
@@ -80,3 +80,22 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 - Les rampes ne bloquent pas les rayons ; la pente est limitée à 0,3 par le schéma.
 - Aucun temps GPU ni aucune mémoire vidéo mesurés ; la CI teste les fonctions, pas les performances matérielles.
 - Pas de playtest humain de la campagne ni des nouvelles scènes.
+
+## 5. Avant la bêta : ce qui reste, par priorité
+
+La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Reste » des tableaux ci-dessus pour atteindre la bêta. Les critères de sortie sont ceux des lots : [roadmap](08-roadmap.md), [spécification Sandbox](15-sandbox-objectives.md), [guide du Studio](20-agir-studio.md). 🧑 demande une personne ou du matériel réel ; le reste se fait dans le dépôt.
+
+**Bloquant**
+1. **Scénarios B01–B06** (P1, P2, P5, P8, SB‑10) : seul B07 existe. Il faut des scénarios déterministes qui suivent le protocole de [03-performance](03-performance.md) : échauffement, 120 s de mesure, 3 passes, export JSON et CSV.
+2. **Qualification sur anciens PC** 🧑 (P8, SB‑10) : passer B01–B06 sur les machines cibles, puis ajuster les profils par ADR. Rien n’est mesuré sur matériel.
+3. **Contenu** (P9) : une ou deux salles de campagne qui utilisent escaliers, ascenseurs, blocs qui tombent ou montent, lumières et marquages, batterie et secrets visuels. Une énigme composée sur plusieurs salles.
+4. **Lisibilité des indices mesurée** (P5, E5) : test de contraste sur capture, en économique et en normal.
+5. **Playtests humains** 🧑 (P6, P9), sur la campagne complétée, puis corrections.
+
+**Si la bêta s’ouvre aux créateurs** (SB‑02, phases S2–S6 du guide du Studio)
+6. Plan 2D dans le Studio et retrait de l’outil séparé (S3).
+7. Règles d’actions générales « quand… alors… » (P4).
+8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).
+9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres, **audio**.
+
+**Ensuite**, selon les mesures et les retours : proxys de collision, ancres, pivots et animations depuis Blender (P3) ; empilement des objets portés et ancres de prise (SB‑05, SB‑07) ; résolution des surfaces par profil et décalage du motif (SB‑03) ; reflets hors profil fluide (après #2) ; rayons bloqués par les rampes ; calage d’écrans au sol ou au plafond à vérifier en scène (SB‑04) ; dettes de la section 4.
