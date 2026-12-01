@@ -731,3 +731,27 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   await expect(trace).toContainText('console · actif');
   await expect(canvas).toHaveAttribute('data-console-screens', /^disk\|happy\|Accès porte/);
 });
+
+test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine à 1,2 m', async ({ page }) => {
+  // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
+  test.setTimeout(120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=hauteurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const height = async () => Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]);
+  await goTo(page, -4.1, 3.4);
+  await goTo(page, -4.1, 0.4);
+  expect(await height()).toBeCloseTo(1.2, 2);
+  await goTo(page, -5.4, -1.0);
+  await face(page, 0, true);
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur de la mezzanine');
+  await page.keyboard.press('e');
+  await page.clock.runFor(600);
+  await expect(page.locator('[data-trace]')).toContainText('under-light · actif');
+});

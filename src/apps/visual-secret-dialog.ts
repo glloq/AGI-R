@@ -52,7 +52,7 @@ const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject)
  * stores them like imported textures and inserts the station (image A, screen B, terminal and
  * door) around the robot start. The runtime only ever shows these pictures.
  */
-export function mountVisualSecret(host: HTMLElement, editor: Editor, opener: HTMLButtonElement) {
+export function mountVisualSecret(host: HTMLElement, editor: Editor, opener: HTMLButtonElement, stored: () => void = () => undefined) {
   const dialog = host.querySelector<HTMLDialogElement>('[data-visual-secret]')!;
   const form = dialog.querySelector<HTMLFormElement>('[data-visual-secret-form]')!;
   const status = dialog.querySelector<HTMLOutputElement>('[data-visual-secret-status]')!;
@@ -111,6 +111,7 @@ export function mountVisualSecret(host: HTMLElement, editor: Editor, opener: HTM
       const name = kind === 'share' ? 'Secret' : 'Moiré';
       const a = await storeTexture(await toPng(toCanvas(pair.a)), `${name} ${secret} · A`);
       const b = await storeTexture(await toPng(toCanvas(pair.b)), `${name} ${secret} · B`);
+      stored();
       const prefab = visualSecretPrefab({
         label: `${name} « ${secret} »`, imageA: a.id, imageB: b.id, aspect: pair.a.width / pair.a.height,
         prompt: 'Quel code apparaît quand les deux images se superposent ?', answer: secret,

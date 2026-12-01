@@ -9,10 +9,9 @@ import { followActiveKit } from './active-kit';
 
 export function mount(host: HTMLElement) {
   const journey = new Journey(campaignRooms, campaignManifest);
-  const stage = layout(host, journey.active.room.title, 'Player', `
-    <p data-checkpoint role="status">Lecture de la sauvegarde…</p>
-    <p data-progress></p>
-    <p data-completion role="status" hidden></p>
+  const stage = layout(host, journey.active.room.title, 'AGI-R · Complexe R-01', `
+    <p class="game-completion" data-completion role="status" hidden></p>`, `
+    <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span></span>
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;

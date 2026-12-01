@@ -18,6 +18,7 @@ export class SurfaceLibrary {
   private readonly materials = new Map<string, MeshStandardMaterial>();
   private readonly textures = new Set<Texture>();
   private readonly pictures = new Map<string, Texture>();
+  private readonly loading = new Set<Promise<void>>();
   private disposed = false;
 
   constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void) {}
@@ -53,7 +54,7 @@ export class SurfaceLibrary {
     this.pictures.set(id, texture);
     if (!procedural && this.source) {
       const loaded = texture;
-      void this.source(id).then(image => {
+      const load = this.source(id).then(image => {
         if (!image || this.disposed) return;
         // The GPU storage was allocated at the fallback size: release it so the picture is
         // uploaded at its own size (same Texture object, so no material recompiles).
@@ -61,13 +62,19 @@ export class SurfaceLibrary {
         loaded.image = image;
         loaded.needsUpdate = true;
         this.onChange?.();
-      }).catch(() => undefined);
+      }).catch(() => undefined).finally(() => this.loading.delete(load));
+      this.loading.add(load);
     }
     return texture;
   }
 
   get count() {
     return this.materials.size;
+  }
+
+  /** Settles once every imported picture asked so far is loaded (or kept as its fallback). */
+  async ready() {
+    while (this.loading.size) await Promise.all([...this.loading]);
   }
 
   dispose() {

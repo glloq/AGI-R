@@ -529,3 +529,76 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   const undone = await downloadRoom(page);
   expect(undone.entities.find((entity: { id: string }) => entity.id === 'floor').surface.material).not.toBe('tread-plate');
 });
+
+test('couches de débogage : boîtes de collision, lumières et zones par-dessus la salle', async ({ page }) => {
+  await page.goto('./?page=studio&scene=hauteurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await openTests(page);
+  await page.getByLabel(/Boîtes de collision/).check();
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,0,0$/);
+  await page.getByLabel(/Lumières : cônes/).check();
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0$/);
+  // The layers stay on when the scene restarts.
+  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0$/);
+  await page.getByLabel(/Boîtes de collision/).uncheck();
+  await page.getByLabel(/Lumières : cônes/).uncheck();
+  await expect(canvas).toHaveAttribute('data-debug-layers', '0,0,0');
+});
+
+test('exporte la salle avec ses images en un fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-new-room] summary').click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  // The visual secret imports two textures (images A and B) used by the room.
+  await page.getByRole('button', { name: 'Secret visuel…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Secret visuel en deux images' });
+  await dialog.getByLabel(/^Secret/).fill('r2');
+  await dialog.getByRole('button', { name: 'Ajouter à la salle' }).click();
+  await expect(page.locator('[data-edit-message]')).toContainText('Secret « R2 » ajouté');
+  await openTests(page);
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter la salle avec ses images' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toMatch(/-avec-images\.json$/);
+  const { readFileSync } = await import('node:fs');
+  const text = readFileSync((await download.path())!, 'utf8');
+  const bundle = JSON.parse(text);
+  expect(bundle.format).toBe('agi-r-room-bundle');
+  expect(bundle.images).toHaveLength(2);
+  // The textures disappear from this browser…
+  const rows = page.locator('[data-texture-list] li');
+  await expect(rows).toHaveCount(2);
+  for (const left of [1, 0]) {
+    await page.locator('[data-texture-list]').getByRole('button', { name: /^Retirer / }).first().click();
+    await expect(rows).toHaveCount(left);
+  }
+  // …and come back with the room.
+  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle-images.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await expect(page.locator('[data-edit-status]')).toContainText('2 image(s) importée(s)');
+  await expect(rows).toHaveCount(2);
+  await expect(canvas).toHaveAttribute('data-imported-textures', '2');
+  // A tampered bundle is refused before anything is stored.
+  bundle.images[0].data = Buffer.from('pas une image').toString('base64');
+  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'alteree.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bundle)) });
+  await expect(page.locator('[data-edit-status]')).toContainText('PNG, JPEG ou WebP attendu');
+});
+
+test('les textures résidentes estimées restent sous 128 Mio dans les salles de présentation', async ({ page }) => {
+  const canvas = page.locator('canvas[data-robot-model]');
+  const measured: Record<string, number> = {};
+  for (const scene of ['showcase', 'lumieres', 'photo', 'hauteurs']) {
+    await page.goto(`./?page=studio&scene=${scene}`);
+    await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
+    measured[scene] = Number(await canvas.getAttribute('data-texture-bytes'));
+    expect(measured[scene], scene).toBeGreaterThan(0);
+    expect(measured[scene], scene).toBeLessThan(128 * 1024 * 1024);
+  }
+  test.info().annotations.push({ type: 'texture-bytes', description: JSON.stringify(measured) });
+  console.log('texture-bytes', JSON.stringify(measured));
+});

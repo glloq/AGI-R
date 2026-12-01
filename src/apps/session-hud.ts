@@ -1,0 +1,45 @@
+import type { World } from '../runtime/world';
+
+/** What the status line needs besides the world: view mode, photo and projector state. */
+export interface StatusState {
+  readonly firstPerson: boolean;
+  readonly captureFailed: boolean;
+  /** Photos taken so far (0: none to project). */
+  readonly photos: number;
+  readonly projecting: boolean;
+  /** Projector throw ratio (width = distance / throw). */
+  readonly projectionThrow: number;
+  /** Last gripper refusal, shown until the next grip action. */
+  readonly gripNotice: string;
+}
+
+/** Projection angle in degrees for a throw ratio. */
+export const projectionAngle = (projectionThrow: number) => Math.round(2 * Math.atan(0.5 / projectionThrow) * 180 / Math.PI);
+
+/**
+ * The line under the view: the action E would do (or why it cannot), what the robot carries and
+ * holds, the photo and projector state, the battery. Rebuilt every frame, written only on change.
+ */
+export function statusLine(world: World, state: StatusState) {
+  const target = world.nearestInteractable();
+  const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
+    : world.carriedCount === 1 ? ' · Module transporté' : '';
+  const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
+  const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
+  const message = state.firstPerson
+    ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
+    : prompt + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');
+  const held = world.heldObject;
+  const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
+    ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
+  const battery = world.room.battery
+    ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %`
+    : '';
+  return message + grip + state.gripNotice + battery;
+}
+
+/** The optional performance counter: frames per second (0 at rest), draw calls, software rendering. */
+export function metricsLine(metrics: { fps?: number | null; calls: number; software?: boolean | null }, idle: boolean) {
+  const count = idle ? '0' : metrics.fps?.toFixed(1) ?? '…';
+  return `${count} FPS · ${metrics.calls} appels${metrics.software ? ' · rendu logiciel' : ''}${idle ? ' · au repos' : ''}`;
+}

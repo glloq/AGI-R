@@ -1,27 +1,73 @@
-export function layout(host: HTMLElement, title: string, mode: string, controls = '') {
+/** The game controls, shown in the « Aide » window of every page. */
+export const controlsHelp = `
+  <h3>Conduire et regarder</h3>
+  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd> : zoom · <kbd>B</kbd> : jumelles.</p>
+  <h3>Agir</h3>
+  <p><kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> : lampe · <kbd>N</kbd> : carnet.</p>
+  <h3>Vue du robot et photo</h3>
+  <p><kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>&amp;</kbd>/<kbd>é</kbd> : monter ou baisser la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> : tourner la tête.</p>
+  <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit, <kbd>Q</kbd> change de vue et <kbd>1</kbd>–<kbd>4</kbd> règlent la tête.</p>`;
+
+const metricsKey = 'agi-r-show-metrics';
+
+/** Shows or hides the performance counter (images per second, draw calls) on every page. */
+export function showMetrics(on?: boolean) {
+  try {
+    if (on === undefined) on = localStorage.getItem(metricsKey) === 'on';
+    else localStorage.setItem(metricsKey, on ? 'on' : 'off');
+  } catch {
+    on ??= false;
+  }
+  document.body.dataset.showMetrics = on ? 'on' : 'off';
+  return on;
+}
+
+/**
+ * Page of a playable view (Player, room test, benchmark): one bar with the title and the
+ * buttons, the game view below over the whole height. Controls are in « Aide », the graphics
+ * profile and the performance counter in « Réglages ». `actions` go into the bar, `controls`
+ * under the view.
+ */
+export function layout(host: HTMLElement, title: string, mode: string, controls = '', actions = '') {
   host.innerHTML = `
-    <section class="workspace">
-      <div class="toolbar">
-        <div><p class="mode"></p><h1></h1></div>
+    <section class="workspace game-shell">
+      <div class="toolbar game-bar">
+        <div class="studio-title"><p class="mode"></p><h1></h1></div>
+        <div class="game-actions">${actions}
+          <button type="button" data-open-help>Aide</button>
+          <button type="button" data-open-settings>Réglages</button>
+        </div>
+      </div>
+      <dialog class="studio-modal" data-help aria-label="Aide">
+        <h2>Aide</h2>
+        ${controlsHelp}
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
+      <dialog class="studio-modal" data-settings aria-label="Réglages">
+        <h2>Réglages</h2>
         <label>Profil <select data-profile>
           <option value="normal">Normal · 20 FPS</option>
           <option value="eco">Économique · 20 FPS</option>
           <option value="fluid">Fluidité · 30 FPS</option>
         </select></label>
-      </div>
+        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
       <div class="stage">
         <span class="robot-aim" aria-hidden="true">+</span>
         <output data-hud>Initialisation WebGL 2…</output>
         <output data-status role="status"></output>
       </div>
-      <p class="controls"><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner ou incliner la vue · Molette pour l’éloigner · <kbd>+</kbd>/<kbd>−</kbd> Zoom · <kbd>E</kbd> Interagir ou photographier · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> Tourner le miroir tenu</p>
-      <p class="controls">Dans les deux vues, <kbd>Q</kbd>/<kbd>D</kbd> pivotent et <kbd>Z</kbd>/<kbd>S</kbd> avancent ou reculent dans l’axe du robot. Combinez les touches pour braquer en roulant.</p>
-      <p class="controls"><kbd>&amp;</kbd>/<kbd>é</kbd> Monter/descendre la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> Rotation de la tête · <kbd>B</kbd> Jumelles · <kbd>F</kbd> Lampe · <kbd>N</kbd> Carnet</p>
-      <p class="controls">Touches lues par position : sur QWERTY, <kbd>WASD</kbd> conduit, <kbd>Q</kbd> change de vue et <kbd>1</kbd>–<kbd>4</kbd> règlent la tête.</p>
       ${controls}
     </section>`;
   host.querySelector('h1')!.textContent = title;
   host.querySelector('.mode')!.textContent = mode;
+  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
+    host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
+  }
+  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
+  metrics.checked = showMetrics();
+  metrics.onchange = () => showMetrics(metrics.checked);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

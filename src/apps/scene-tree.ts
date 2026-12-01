@@ -24,6 +24,7 @@ function kind(entity: Entity) {
   if (type) return 'Mécanisme';
   if (entity.model) return 'Objet';
   if (entity.shape === 'ramp') return 'Rampe';
+  if (entity.shape === 'stairs') return 'Escalier';
   return Math.max(...entity.size) >= 2.4 ? 'Structure' : 'Bloc';
 }
 

@@ -1,44 +1,71 @@
-# Tester le prototype Sandbox
+# Pré-bêta : ce qu’il faut essayer et comment le signaler
 
-Depuis le dépôt, lancer `npm ci` puis `npm run dev`. Ouvrir le Sandbox et choisir une scène. Le lien direct à côté du bouton de réinitialisation permet de partager la scène précise. Le panneau « Signaux en direct » montre l’état courant, et la trace liste les changements récents. Réinitialiser la scène avant de comparer deux profils. Le [panneau de validation technique](16-validation-sandbox.md) suit les objectifs et exporte la couverture.
+La pré-bêta rassemble tout ce qui est prévu pour la bêta, **implémenté et testé automatiquement** (unités, e2e en Chromium logiciel), mais **non qualifié sur anciens PC** : aucune mesure GPU ni de mémoire vidéo n’a encore été faite sur matériel réel (voir [STATUS](STATUS.md)). Le but des essais est de trouver ce qui est illisible, trop difficile, cassé ou trop lent.
 
-Une exécution CI réussie fournit l’archive `agi-r-beta` dans GitHub Actions. Pour essayer ce build, extraire son contenu dans un dossier nommé `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/?page=sandbox`. L’archive utilise la même base statique que GitHub Pages.
+## Accès
 
-Les exemples sont regroupés par famille dans des salles de présentation fermées (`scene=portes`, `logique`, `objets`, `optique`, `photo`, `lumieres`, `plateformes`). Chaque lien ci-dessous ouvre la salle de sa famille, le robot devant la station indiquée. Le menu « Station » permet d’en changer.
+- **En ligne** : [AGI-R Studio](https://glloq.github.io/AGI-R/) (vitrine), [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play), [Benchmark](https://glloq.github.io/AGI-R/#/benchmark).
+- **Depuis le dépôt** : `npm ci` puis `npm run dev`, ou `npm run build` puis `npm run preview`.
+- **Archive CI** : une exécution réussie fournit `agi-r-beta` dans GitHub Actions. Extraire son contenu dans un dossier `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/`. L’archive utilise la même base statique que GitHub Pages.
 
-| Station | Lien relatif | À vérifier |
+Les commandes sont dans **Aide** (barre du haut), le profil graphique et le compteur de performances (« Afficher les mesures ») dans **Réglages**. Réinitialiser la scène avant de comparer deux profils.
+
+## Parcours 1 — La campagne (Player)
+
+`#/play` : six salles enchaînées (atelier, annexe, salle des relais, baie optique, chambre forte, cœur du complexe) avec sauvegarde locale, objets transportés d’une salle à l’autre et carnet du robot (**N**).
+
+À vérifier : la salle se comprend sans aide extérieure ; la progression et « Progression sauvegardée » s’affichent ; « Recommencer la salle » remet la salle dans son état d’arrivée sans perdre ni dupliquer l’objet transporté ; recharger la page reprend au dernier point ; le carnet garde les indices vus. Noter la durée et les blocages.
+
+## Parcours 2 — Les salles de présentation (Studio)
+
+Chaque lien ouvre la salle fermée d’une famille ; le menu « Station » place le robot devant un montage et affiche sa consigne. Les anciens liens (`?scene=switch`, `?scene=moire`…) ouvrent la salle de leur famille devant la bonne station.
+
+| Salle | Lien relatif | Stations et point à vérifier |
 |---|---|---|
-| Interrupteur et porte | `?page=sandbox&scene=switch` | Ouverture et voyant, puis fermeture |
-| Module et socle | `?page=sandbox&scene=socket` | Ramassage, dépôt et retrait sans duplication |
-| Réflexion et détecteur | `?page=sandbox&scene=optics` | Détection après un cran, extinction au suivant, y compris en profil économique |
-| Manivelle et miroir | `?page=sandbox&scene=angle` | Rapport d’angle ×2 et retour à zéro |
-| Double commande temporisée | `?page=sandbox&scene=timed` | La porte nécessite les deux sources et se referme après expiration |
-| Plaque et compteur | `?page=sandbox&scene=plate` | Trois impulsions, passage sur la plaque, fermeture après franchissement |
-| Mémoire | `?page=sandbox&scene=memory` | Maintien après la fin de l’impulsion, puis remise à zéro |
-| Séquence | `?page=sandbox&scene=sequence` | Déverrouillage avec A → C → B |
-| Somme de deux manivelles | `?page=sandbox&scene=alignment` | 0,79 rad après un cran sur une manivelle, 1,57 rad et voyant actif après un cran sur les deux |
-| Terminal et indice | `?page=sandbox&scene=terminal` | Ouvrir l’indice, saisir une mauvaise réponse puis « boucle » et vérifier l’ouverture |
-| Coulisse et sélecteur | `?page=sandbox&scene=slider` | Deux crans jusqu’à la butée, puis sélection de l’angle zéro |
-| Projecteur et obturateur | `?page=sandbox&scene=shutter` | Le rayon allumé reste bloqué, puis atteint le détecteur après un cran |
-| Minuterie et bascule | `?page=sandbox&scene=relay` | Attendre deux secondes, couper la minuterie et vérifier le maintien jusqu’au reset |
-| Deux modules et deux socles | `?page=sandbox&scene=inventory` | Transporter les deux modules, puis vérifier que la porte exige les deux socles |
-| Alignement du robot | `?page=sandbox&scene=facing` | Avancer vers la balise et attendre une seconde face à elle. Tourner ensuite et vérifier que la porte reste ouverte |
-| Bloc poussable et plaque de poids | `?page=sandbox&scene=weight` | Pousser deux fois, contourner le bloc puis vérifier que la porte reste ouverte |
-| Filtre rouge et détecteur | `?page=sandbox&scene=filter` | Insérer puis retirer le filtre et vérifier la couleur du faisceau et l’état du voyant |
-| Miroir vers le plafond | `?page=sandbox&scene=vertical-light` | Incliner le miroir d’un cran, vérifier l’activation du détecteur en hauteur, puis détourner le rayon |
-| Indice photographique | `?page=sandbox&scene=photo-lock` | Photographier la plaque cyan en vue robot et projeter l’image sur le lecteur orange à droite |
-| Moiré en deux trames | `?page=sandbox&scene=moire` | Photographier la trame A en face, se tourner vers l’écran B à droite et projeter : le « 7 » apparaît, le saisir au terminal |
-| Secret visuel en deux images | `?page=sandbox&scene=cipher` | Photographier l’image A en face, se tourner vers l’écran B à droite et projeter : le « 4 » apparaît, le saisir au terminal |
-| Levier et transmission | `?page=sandbox&scene=transmission` | Parcourir les trois crans et vérifier que la porte s’ouvre aux deux passages par le cran central |
+| Vitrine | `?page=studio&scene=showcase` | Chaque station se comprend avec son panneau mural |
+| Portes et commandes | `?page=studio&scene=portes` | Interrupteur, double commande temporisée (4 s), plaque et compteur (3 impulsions), terminal et indice, coulisse et sélecteur |
+| Mémoire, séquences et capteurs | `?page=studio&scene=logique` | Mémoire puis remise à zéro, séquence A → C → B, minuterie et bascule, alignement face à la balise (1 s), levier et transmission (cran central) |
+| Objets, modules et console | `?page=studio&scene=objets` | Module et socle sans duplication, deux modules, bloc poussé sur la plaque, console AGI-R et disquettes (« Accès porte » ouvre la niche) |
+| Rayons, miroirs et filtres | `?page=studio&scene=optique` | Réflexion, manivelle ×2, somme 1,57 rad, obturateur, miroir vers le plafond, pince et miroir mobile (G, T), filtre rouge ; aussi en profil économique |
+| Photo et secrets visuels | `?page=studio&scene=photo` | En vue robot (A) : photo (E), projection (P). Indice photographique, moiré (« 7 »), secret en deux images (« 4 ») |
+| Lumières et marquages | `?page=studio&scene=lumieres` | Plafonnier, projecteur et ombre-indice, capteur éclairé par la lampe du robot (F) ; marquages révélés par une lampe, code du plafond |
+| Hauteurs et passerelles | `?page=studio&scene=hauteurs` | Escaliers (marches de 6 cm), mezzanine sur piliers (passer dessous), passerelle à 2,4 m, ascenseurs cyclique et automatique, chute au coin sans garde-corps, bloc poussé qui tombe sur la plaque, caisse montée par l’ascenseur cyclique jusqu’à la plaque du sommet |
+| Plateformes, ascenseurs et mezzanine | `?page=studio&scene=plateformes` | Rampe et plateforme, passage bas tête baissée (é), ascenseurs à appel, cyclique et automatique |
+| Robot et échelle | `scene=battery`, `scene=demo`, `scene=kit` | Batterie limitée, bureau à taille humaine (passer sous la table), galerie du kit |
 
-Pour signaler un problème, noter le lien de la scène, le profil graphique, les étapes suivies, le résultat attendu et la trace observée. Les mesures de performance peuvent être exportées depuis Benchmark. La qualification sur anciens PC reste ouverte.
+Pour chaque salle : un indice nécessaire reste visible dans tous les profils ; l’ombre du robot et des objets déplacés suit leur position ; aucune paroi à mi-hauteur ne laisse voir l’extérieur.
 
+## Parcours 3 — Construire et échanger (Studio)
+
+1. « Nouvelle salle » : choisir un modèle par son image, puis « Créer et éditer ».
+2. Glisser des éléments du catalogue dans la vue 3D, les régler dans le panneau de droite (dimensions, matériau par face, marquages, lumières, liaisons) ; annuler et rétablir.
+3. « Style de la salle » : habiller sol, murs, plafond et lumière en une étape.
+4. « Secret visuel… » : générer deux images, les ajouter à la salle.
+5. Désactiver « Éditer » pour jouer la salle, puis y revenir ; activer les couches de débogage (collisions, lumières, zones) dans le panneau Tests.
+6. **Échanger** : « Exporter la salle avec ses images » écrit un seul fichier JSON ; « Ouvrir une salle JSON » le rouvre ailleurs avec ses textures. Le plan 2D, le GLB pour Blender et les packs de kit et de textures restent dans « Plan 2D et fichiers ».
+
+À vérifier : rien ne se perd entre l’édition et le jeu ; un fichier modifié à la main est refusé avec un message clair ; la salle rouverte se joue à l’identique.
+
+## Signaler un problème
+
+Noter : le lien exact (avec `scene` et `station`), le navigateur et la machine (processeur, carte graphique, mémoire), le profil graphique, les étapes suivies, le résultat attendu et le résultat observé. Joindre si possible :
+
+- le **rejeu** (« Exporter l’état et le rejeu » dans le panneau Tests) : il rejoue les mêmes actions au même tick ;
+- la **salle** (« Exporter la salle avec ses images ») si elle a été modifiée ;
+- les **mesures** exportées depuis Benchmark pour un problème de lenteur.
+
+## Limites connues de la pré-bêta
+
+- **Anciens PC : NON QUALIFIÉ.** Les tests automatisés utilisent le rendu logiciel ; la série B01–B06 sur matériel reste à faire.
+- Les reflets par défaut sont réservés au profil « fluide » (coût mesuré en rendu logiciel) ; les profils normal et économique gardent des matériaux mats.
+- Les blocs poussés franchissent un rebord de 7 cm, tombent, s’empilent et montent sur un ascenseur ; les objets portés à la main ne s’empilent pas et les collisions restent alignées sur les axes (pas d’OBB).
+- Le GLB de salle n’emporte pas encore les UV ni les textures des surfaces (le pack de textures et le fichier « salle avec ses images » le font).
+- Aucun playtest humain de la campagne n’a encore été mené : difficulté et durée sont à évaluer.
 
 ## Mesurer le chargement B07
 
 Ouvrir [Benchmark](https://glloq.github.io/AGI-R/#/benchmark), sélectionner un mode de chargement puis cliquer sur **Rejouer le démarrage**. Garder le profil graphique et la résolution identiques. Exporter le JSON après le chargement du robot. Pour chaque mode, comparer trois démarrages avec cache froid et trois rechargements dans le même contexte. Relever le navigateur, le matériel et le réglage de cache utilisé.
 
 Le premier rendu, les temps de transfert et de décodage, les octets lus et réservés, le retard de la boucle d’événements et les tâches longues permettent de comparer les démarrages. Les valeurs HTTP peuvent refléter une validation de cache. Les réservations de la file couvrent les données source. Les mesures GPU et la qualification d’anciens PC exigent des essais séparés.
-
 
 Pour répéter automatiquement ces 18 essais sur un build statique déjà servi, lancer `AGI_R_CHROMIUM=/usr/bin/chromium node tools/benchmark-loading.mjs 'http://127.0.0.1:4173/AGI-R/#/benchmark'`. Le script utilise SwiftShader et écrit les échantillons JSON sur la sortie standard.

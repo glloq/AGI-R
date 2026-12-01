@@ -2,6 +2,7 @@ import { roomTemplates } from '../content/room-templates';
 import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 import { visualSecretMarkup } from './visual-secret-dialog';
+import { controlsHelp, showMetrics } from './layout';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the catalogue on the left, the inspector on
@@ -42,8 +43,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>
-        <h3>En jeu</h3>
-        <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : conduire · <kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · glisser : tourner la caméra, vers le haut pour le plafond · molette : distance · <kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir · <kbd>F</kbd> : lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> : tête · <kbd>P</kbd> : projeter la photo, <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>B</kbd> : jumelles · <kbd>N</kbd> : carnet (questions, indices, disquettes, photos).</p>
+        ${controlsHelp}
         <h3>En édition</h3>
         <p>Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · glisser l’objet : le déplacer · <kbd>R</kbd> : quart de tour · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>. Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer, barre Dessus / ¾ / Face / Robot.</p>
         <form method="dialog"><button>Fermer</button></form>
@@ -64,6 +64,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <option value="light">Low poly (par défaut, moins de 600 triangles)</option>
           <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
         </select></label>
+        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -159,6 +160,9 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
+  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
+  metrics.checked = showMetrics();
+  metrics.onchange = () => showMetrics(metrics.checked);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

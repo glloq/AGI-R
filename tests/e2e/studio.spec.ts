@@ -349,6 +349,21 @@ test('importe une texture, l’applique à un mur, exporte puis réimporte le pa
   await page.getByRole('button', { name: 'Appliquer les paramètres' }).click();
   const editor = page.getByLabel('Salle JSON v4');
   await expect(editor).toHaveValue(new RegExp(`"material": "${id}"`));
+  // The room GLB carries the painted faces: UVs and their pictures (the imported one is 64 px).
+  const glbDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter GLB' }).click();
+  const { readFileSync: readGlb } = await import('node:fs');
+  const glb = readGlb((await (await glbDownload).path())!);
+  const jsonLength = glb.readUInt32LE(12);
+  const gltf = JSON.parse(glb.subarray(20, 20 + jsonLength).toString('utf8'));
+  const binary = glb.subarray(20 + jsonLength + 8);
+  expect(gltf.meshes.some((mesh: { primitives: { attributes: Record<string, number> }[] }) =>
+    mesh.primitives.some(primitive => 'TEXCOORD_0' in primitive.attributes))).toBe(true);
+  const widths = (gltf.images as { bufferView: number }[]).map(image => {
+    const view = gltf.bufferViews[image.bufferView];
+    return binary.readUInt32BE((view.byteOffset ?? 0) + 16);
+  });
+  expect(widths).toContain(64);
 
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter le pack de textures GLB' }).click();

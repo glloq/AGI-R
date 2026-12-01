@@ -782,6 +782,39 @@ const ramp: Builder = ({ body }, { size, color, slope = '+z' }) => {
   }
 };
 
+/**
+ * Stairs: one block per tread, from the floor to its top, with a dark nosing on each tread
+ * edge (read from afar as steps). Same tread count as the walking surface (risers of 6 cm).
+ */
+const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
+  const c = shades(color);
+  const axis: Axis = slope[1] === 'x' ? 0 : 2;
+  const rising = slope[0] === '+' ? 1 : -1;
+  const [w, h, d] = size;
+  const run = size[axis];
+  const across = axis === 0 ? d : w;
+  // Every riser drawn up to 48 steps (2.9 m); the nosing only while it fits the triangle budget.
+  const steps = Math.min(48, Math.max(1, Math.ceil(h / 0.06 - 1e-9)));
+  const nosing = steps <= 24;
+  for (let step = 0; step < steps; step++) {
+    // Tread `step` covers the run from step/steps to (step + 1)/steps, at height (step + 1)/steps.
+    const top = (step + 1) / steps * h;
+    const centre: Vec3 = [0, -h / 2 + top / 2, 0];
+    centre[axis] = ((step + 0.5) / steps - 0.5) * run * rising;
+    const extent: Vec3 = [0, top, 0];
+    extent[axis] = run / steps;
+    extent[axis === 0 ? 2 : 0] = across;
+    body.box(centre, extent, step % 2 ? c.base : c.light);
+    if (!nosing && step < steps - 1) continue;
+    const nose: Vec3 = [0, -h / 2 + top - 0.006, 0];
+    nose[axis] = centre[axis]! - rising * (run / steps) * 0.42;
+    const noseSize: Vec3 = [0, 0.012, 0];
+    noseSize[axis] = (run / steps) * 0.16;
+    noseSize[axis === 0 ? 2 : 0] = across * 0.98;
+    body.box(nose, noseSize, step === steps - 1 ? hazard : c.dark);
+  }
+};
+
 const platformPlate: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const border = Math.min(0.08, 0.1 * Math.min(w, d));
@@ -1316,7 +1349,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
     pipe(spec.size[0] >= spec.size[2] ? 0 : 2)({ body, light }, spec),
   shelf, workbench, locker, 'server-rack': serverRack, vent, 'cable-reel': cableReel,
   'traffic-cone': trafficCone, toolbox, girder, table, chair, ladder, 'desk-lamp': deskLamp, monitor, keypad, fan,
-  generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, 'platform-plate': platformPlate,
+  generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, stairs, 'platform-plate': platformPlate,
   'platform-block': platformBlock, 'lift-platform': liftPlatform, 'lamp-bulb': lampBulb, 'lamp-ceiling': lampCeiling,
   'lamp-wall': lampWall, 'lamp-floor': lampFloor, 'lamp-spot': lampSpot, 'lamp-strip': lampStrip,
   'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,

@@ -3,10 +3,8 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
-import { frameThrow, photographedClues, photographedImages } from '../runtime/photo-match';
 import { diskNote, Notebook, photoNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
-import { Vector3 } from 'three';
 import { openTerminal } from './terminal';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
@@ -19,6 +17,10 @@ import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
 import { View } from '../rendering/view';
+import type { DebugLayers } from '../rendering/debug-layers';
+import { metricsLine, statusLine } from './session-hud';
+import { capturePhoto } from './session-photo';
+import { estimateTextureMemory } from '../rendering/texture-memory';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
@@ -129,6 +131,8 @@ export function startSession(
       continuousRendering: continuous,
       software: view.software ?? null,
       maxTextureSize: view.textureLimit,
+      // Estimated resident texture memory (budget: 128 Mio in the normal profile).
+      textureMemory: estimateTextureMemory(view.scene),
       room: world.room.id,
       elapsedMs: performance.now() - started,
       loadMs,
@@ -302,31 +306,13 @@ export function startSession(
         capturePending = false;
         if (firstPerson) {
           const marker = photoTarget()?.mechanism;
-          const gl = view.renderer.getContext();
-          const crop = photoFrame(gl.drawingBufferWidth, gl.drawingBufferHeight);
-          const camera = view.camera;
-          const point = new Vector3();
-          // Image markings caught in the frame (geometry): a visual secret knows where its image A is.
-          const images = photographedImages(world, camera.position.toArray(), position => {
-            point.set(...position).project(camera);
-            if (point.z > 1) return undefined;
-            const x = (point.x + 1) / 2 * gl.drawingBufferWidth;
-            const y = (1 - point.y) / 2 * gl.drawingBufferHeight;
-            return [(x - crop.x) / crop.width, (y - crop.y) / crop.height];
-          });
-          const shotThrow = frameThrow(camera.fov, crop.width, gl.drawingBufferHeight);
-          captureFailed = !photo.capture(gl, marker?.type === 'photo-clue' ? marker.code : undefined, images, shotThrow);
-          if (!captureFailed) {
-            // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
-            const project = (position: [number, number, number]): [number, number] | undefined => {
-              point.set(...position).project(camera);
-              if (point.z > 1) return undefined;
-              return [((point.x + 1) / 2 * gl.drawingBufferWidth - crop.x) / crop.width, ((1 - point.y) / 2 * gl.drawingBufferHeight - crop.y) / crop.height];
-            };
-            for (const clue of photographedClues(world, camera.position.toArray(), project)) note(photoNote(world.room.id, clue));
+          const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
+          captureFailed = !shot;
+          if (shot) {
+            for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
-            projectionThrow = clampThrow(shotThrow);
-            expose('photoImages', images.map(image => image.image).join(','));
+            projectionThrow = clampThrow(shot.shotThrow);
+            expose('photoImages', shot.images.map(image => image.image).join(','));
             thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
             thumbnail.hidden = false;
           }
@@ -359,31 +345,17 @@ export function startSession(
           Object.assign(frameOutline.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
         }
       }
-      const target = world.nearestInteractable();
-      const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
-        : world.carriedCount === 1 ? ' · Module transporté' : '';
-      const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
-      const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
-      const message = firstPerson
-        ? `Vue du robot · E · Photographier le cadre${captureFailed ? ' · Capture indisponible, réessayez' : photo.revision ? ' · Photo disponible · P · Projeter' : ''}`
-        : prompt + (projecting ? ` · Projecteur actif · angle ${Math.round(2 * Math.atan(0.5 / projectionThrow) * 180 / Math.PI)}° (Page↑ / Page↓)` : '');
-      const held = world.heldObject;
-      const grip = held ? ` · Pince : ${held.label}${held.mechanism?.type === 'mirror'
-        ? ` (${Math.round(world.angle(held.id) * 180 / Math.PI)}°)` : ''}` : '';
-      const battery = world.room.battery
-        ? world.body.empty ? ' · Batterie épuisée : recommencez la salle' : ` · Batterie ${Math.ceil(world.body.level * 100)} %`
-        : '';
-      const statusMessage = message + grip + gripNotice + battery;
+      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting, projectionThrow, gripNotice });
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
         latest = readMetrics();
         // At rest no frame is submitted: report 0 rather than the last active cadence.
-        const count = idle ? '0' : latest.fps?.toFixed(1) ?? '…';
-        hud.textContent = `${count} FPS · ${latest.calls} appels${latest.software ? ' · rendu logiciel' : ''}${idle ? ' · au repos' : ''}`;
+        hud.textContent = metricsLine(latest, idle);
         expose('drawCalls', String(latest.calls));
         expose('triangles', String(latest.triangles));
+        expose('textureBytes', String(latest.textureMemory.total));
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
@@ -554,6 +526,10 @@ export function startSession(
       ray: (x: number, y: number) => view.ray(x, y),
       project: (point: readonly [number, number, number]) => view.project(point),
       canvas,
+    },
+    /** Debug layers drawn over the room (collision boxes, lights, zones). */
+    setDebug(layers: DebugLayers) {
+      view.setDebug(layers);
     },
     setPaused(value: boolean) {
       if (paused === value) return;

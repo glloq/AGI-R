@@ -1,0 +1,143 @@
+import * as T from 'three';
+import type { Entity } from '../content/room';
+import { lightDirection } from '../runtime/lighting';
+import type { World } from '../runtime/world';
+
+/** Debug layers of the Studio (SB-08): what the engine sees, drawn over the room. */
+export interface DebugLayers {
+  /** Collision boxes, moving ones included (doors, blocks, lifts), as used by the movement. */
+  readonly colliders: boolean;
+  /** Room lights: cone of each spot, reach of each point light. */
+  readonly lights: boolean;
+  /** Trigger zones (invisible in play). */
+  readonly zones: boolean;
+}
+
+export const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false };
+
+type Vec3 = readonly [number, number, number];
+
+/** The 12 edges of a box, as line segment pairs. */
+export function boxEdges([x, y, z]: Vec3, [w, h, d]: Vec3): number[] {
+  const corner = (i: number) => [x + (i & 1 ? w : -w) / 2, y + (i & 2 ? h : -h) / 2, z + (i & 4 ? d : -d) / 2];
+  const edges = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  return edges.flatMap(([a, b]) => [...corner(a!), ...corner(b!)]);
+}
+
+/** Lines of a light: a spot's cone (apex, 8 generatrices, base circle), a point light's reach (3 circles). */
+export function lightLines(entity: Entity): number[] {
+  const mechanism = entity.mechanism;
+  if (mechanism?.type !== 'light') return [];
+  const [x, y, z] = entity.position;
+  const lines: number[] = [];
+  const circle = (centre: Vec3, u: Vec3, v: Vec3, radius: number) => {
+    for (let i = 0; i < 24; i++) {
+      for (const k of [i, i + 1]) {
+        const a = k / 24 * Math.PI * 2;
+        lines.push(centre[0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * radius,
+          centre[1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * radius,
+          centre[2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * radius);
+      }
+    }
+  };
+  if (mechanism.kind === 'point') {
+    const r = mechanism.range;
+    circle([x, y, z], [1, 0, 0], [0, 0, 1], r);
+    circle([x, y, z], [1, 0, 0], [0, 1, 0], r);
+    circle([x, y, z], [0, 0, 1], [0, 1, 0], r);
+    return lines;
+  }
+  // Spot: the same beam direction as the game logic.
+  const direction = lightDirection(mechanism) as Vec3;
+  const length = mechanism.range;
+  const radius = Math.tan(mechanism.angle) * length;
+  const base: Vec3 = [x + direction[0] * length, y + direction[1] * length, z + direction[2] * length];
+  const helper: Vec3 = Math.abs(direction[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const cross = (a: Vec3, b: Vec3): Vec3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a: Vec3): Vec3 => {
+    const l = Math.hypot(...a) || 1;
+    return [a[0] / l, a[1] / l, a[2] / l];
+  };
+  const u = norm(cross(direction, helper));
+  const v = norm(cross(direction, u));
+  circle(base, u, v, radius);
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2;
+    lines.push(x, y, z, base[0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * radius,
+      base[1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * radius, base[2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * radius);
+  }
+  return lines;
+}
+
+/**
+ * Line overlays of the debug layers, one draw call per layer. Collision boxes are rebuilt when
+ * something moves (doors, blocks, lifts); lights and zones once per room.
+ */
+export class DebugOverlay {
+  readonly group = new T.Group();
+  private readonly layers = new Map<keyof DebugLayers, T.LineSegments>();
+  private signature = '';
+  private room: World['room'] | undefined;
+  counts: Record<keyof DebugLayers, number> = { colliders: 0, lights: 0, zones: 0 };
+
+  constructor() {
+    this.group.name = 'debug-layers';
+    const colours: Record<keyof DebugLayers, number> = { colliders: 0xff9a3c, lights: 0xffe066, zones: 0x4cd9ff };
+    for (const name of ['colliders', 'lights', 'zones'] as const) {
+      const lines = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: colours[name], transparent: true, opacity: 0.9 }));
+      lines.name = `debug:${name}`;
+      lines.visible = false;
+      lines.frustumCulled = false;
+      lines.renderOrder = 3;
+      this.layers.set(name, lines);
+      this.group.add(lines);
+    }
+  }
+
+  private set(name: keyof DebugLayers, positions: number[]) {
+    const lines = this.layers.get(name)!;
+    lines.geometry.dispose();
+    lines.geometry = new T.BufferGeometry();
+    lines.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+  }
+
+  /** Shows the asked layers; returns whether the overlay changed (a new frame is needed). */
+  update(world: World, layers: DebugLayers) {
+    let changed = false;
+    for (const name of ['colliders', 'lights', 'zones'] as const) {
+      const lines = this.layers.get(name)!;
+      if (lines.visible !== layers[name]) changed = true;
+      lines.visible = layers[name];
+    }
+    if (this.room !== world.room) {
+      this.room = world.room;
+      const lights = world.room.entities.filter(entity => entity.mechanism?.type === 'light');
+      this.set('lights', lights.flatMap(lightLines));
+      const zones = world.room.entities.filter(entity => entity.mechanism?.type === 'zone');
+      this.set('zones', zones.flatMap(zone => boxEdges(zone.position, zone.size)));
+      this.counts = { ...this.counts, lights: lights.length, zones: zones.length };
+      this.signature = '';
+      changed = true;
+    }
+    if (layers.colliders) {
+      const solids = world.bodies.filter(entity => entity.solid);
+      const boxes = solids.map(entity => ({ at: world.position(entity) as Vec3, size: entity.size as Vec3 }));
+      const signature = boxes.map(({ at }) => at.map(value => value.toFixed(3)).join(',')).join('|');
+      if (signature !== this.signature) {
+        this.signature = signature;
+        this.set('colliders', boxes.flatMap(({ at, size }) => boxEdges(at, size)));
+        this.counts = { ...this.counts, colliders: boxes.length };
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  dispose() {
+    for (const lines of this.layers.values()) {
+      lines.geometry.dispose();
+      (lines.material as T.Material).dispose();
+    }
+    this.group.removeFromParent();
+  }
+}

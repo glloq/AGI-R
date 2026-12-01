@@ -35,7 +35,7 @@ export class LowPolyRobot {
   private readonly phases = [0, 0];
 
   constructor() {
-    const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
+    const body = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25 });
     const glow = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.2, roughness: 0.3 });
     this.materials = [body, glow];
     let triangles = 0;

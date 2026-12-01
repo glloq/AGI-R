@@ -211,7 +211,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
       colliders.checked = Boolean(next?.colliders);
-      surfaceFields.hidden = !next || isDecal || next.shape === 'ramp';
+      surfaceFields.hidden = !next || isDecal || next.shape === 'ramp' || next.shape === 'stairs';
       for (const element of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-surface-fields] :is(input,select)')) element.disabled = !next;
       showSurface();
       texture.replaceChildren(...textures().map(choice => new Option(choice.label, choice.id)));

@@ -39,7 +39,7 @@ export function contactPatches(entities: readonly Entity[], include: (entity: En
   };
   const patches: ContactPatch[] = [];
   for (const entity of entities) {
-    if (!entity.solid || entity.mechanism?.type === 'decal' || entity.shape === 'ramp' || !include(entity)) continue;
+    if (!entity.solid || entity.mechanism?.type === 'decal' || entity.shape === 'ramp' || entity.shape === 'stairs' || !include(entity)) continue;
     const [w, h, d] = entity.size;
     if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
     const [x, y, z] = entity.position;
@@ -63,6 +63,39 @@ export function contactPatches(entities: readonly Entity[], include: (entity: En
   }
   return patches;
 }
+
+/** Moving solids whose soft shadow follows them: pushed blocks, lifts, doors and slides. */
+const MOVERS = new Set(['push-block', 'elevator', 'door', 'slider']);
+
+/** A moving object's patch at rest: footprint, darkness and the bottom it rests at. */
+export interface ContactMover {
+  readonly id: string;
+  readonly width: number;
+  readonly depth: number;
+  readonly opacity: number;
+  /** Bottom of the object at rest and the top of what it stands on. */
+  readonly rest: number;
+  readonly support: number;
+  /** Always resting on something (a pushed block, even after a fall): the patch sits under it. */
+  readonly rests: boolean;
+}
+
+/** Moving objects that stand on something (floating ones have no contact shadow). */
+export function contactMovers(entities: readonly Entity[]): ContactMover[] {
+  const patches = contactPatches(entities, entity => MOVERS.has(entity.mechanism?.type ?? ''));
+  const movers = entities.filter(entity => entity.solid && MOVERS.has(entity.mechanism?.type ?? ''));
+  return movers.flatMap(entity => {
+    const patch = patches.find(item => Math.abs(item.x - entity.position[0]) < 1e-9 && Math.abs(item.z - entity.position[2]) < 1e-9);
+    if (!patch) return [];
+    return [{ id: entity.id, width: patch.width, depth: patch.depth, opacity: patch.opacity, rest: entity.position[1] - entity.size[1] / 2, support: patch.y - LIFT, rests: entity.mechanism?.type === 'push-block' }];
+  });
+}
+
+/**
+ * Darkness of a mover's patch when its bottom is `lift` metres above where it rests: a door that
+ * rises or a lift that climbs leaves a fading shadow, gone 1.5 m up.
+ */
+export const moverOpacity = (opacity: number, lift: number) => opacity * Math.max(0, 1 - Math.max(0, lift) / 1.5);
 
 /** Height of R-01 casting its soft shadow (head down, as a mean). */
 const ROBOT_HEIGHT = 0.36;
@@ -118,6 +151,8 @@ export class ContactShadows {
   private readonly robot: T.Mesh;
   /** Soft shadow cast by the robot away from the key light (no shadow map, follows every frame). */
   private readonly cast: T.Mesh;
+  /** Patches of moving objects (blocks, lifts, doors), one small mesh each, moved every frame. */
+  private movers: { mover: ContactMover; mesh: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial> }[] = [];
 
   constructor() {
     users++;
@@ -188,11 +223,55 @@ export class ContactShadows {
     this.cast.scale.set(0.42, 1, shadow.length);
   }
 
+  /** Moving objects of the room (room load, or an edit in the Studio). */
+  setMovers(movers: readonly ContactMover[]) {
+    for (const { mesh } of this.movers) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.removeFromParent();
+    }
+    this.movers = movers.map(mover => {
+      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({
+        map: patchTexture(), color: 0x000000, transparent: true, opacity: mover.opacity, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      }));
+      mesh.scale.set(mover.width, 1, mover.depth);
+      mesh.renderOrder = 1;
+      mesh.name = `contact:${mover.id}`;
+      this.group.add(mesh);
+      return { mover, mesh };
+    });
+  }
+
+  /**
+   * Places the moving patches under their objects (`bottom`: centre x, bottom y, centre z);
+   * returns whether one changed.
+   */
+  moveMovers(bottom: (id: string) => readonly number[] | undefined) {
+    let changed = false;
+    for (const { mover, mesh } of this.movers) {
+      const at = bottom(mover.id);
+      if (!at) continue;
+      const opacity = mover.rests ? mover.opacity : moverOpacity(mover.opacity, at[1]! - mover.rest);
+      const y = (mover.rests ? at[1]! : mover.support) + LIFT;
+      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.material.opacity !== opacity) changed = true;
+      mesh.position.set(at[0]!, y, at[2]!);
+      mesh.material.opacity = opacity;
+      mesh.visible = opacity > 0.01;
+    }
+    return changed;
+  }
+
+  get movingCount() {
+    return this.movers.length;
+  }
+
   get count() {
     return (this.statics?.geometry.index?.count ?? 0) / 6;
   }
 
   dispose() {
+    this.setMovers([]);
     this.statics?.geometry.dispose();
     this.robot.geometry.dispose();
     (this.robot.material as T.Material).dispose();

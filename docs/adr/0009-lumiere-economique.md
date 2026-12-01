@@ -16,4 +16,4 @@ Les anciens PC (GPU intégré, 20 FPS) ne peuvent pas multiplier les cartes d’
 
 ## Conséquences
 
-Deux appels de rendu en plus, aucune recompilation pendant le jeu. Les ombres de contact ne suivent pas les objets mobiles (portes, blocs poussés) : à traiter par un patch par objet mobile si un besoin de lisibilité apparaît. Le coût réel sur matériel cible reste à mesurer (protocole docs/03).
+Deux appels de rendu en plus, aucune recompilation pendant le jeu. Les ombres de contact des objets mobiles (portes, blocs poussés, ascenseurs, coulisses) ont été ajoutées le 2026-12-01 : un patch par objet, déplacé à chaque image et qui s’efface quand l’objet monte. Les reflets doux sont activés par défaut en profil Fluidité seulement (mesure : trop coûteux en rendu logiciel au profil normal), avec un fini par asset du kit (métal, brillant, peinture, mat) et un tone mapping neutre. Le coût réel sur matériel cible reste à mesurer (protocole docs/03).

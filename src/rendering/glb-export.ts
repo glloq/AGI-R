@@ -6,6 +6,7 @@ import { kitAssetFor } from '../content/asset-kit';
 import type { Room } from '../content/room';
 import { KitLibrary } from './kit/scene';
 import { buildKitPackScene, type KitPack } from './kit/pack';
+import { SurfaceLibrary, type TextureSource } from './surfaces/library';
 
 async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] = []) {
   const result = await new GLTFExporter().parseAsync(nodes, { binary: true, onlyVisible: false, animations });
@@ -16,11 +17,13 @@ async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] =
 /**
  * Room GLB for Blender: one root per entity (agirId) holding its low-poly visual, never the
  * merged runtime batches. Indicator meshes keep `agirIndicator` so clues survive a round trip.
+ * Painted faces keep their UVs and pictures; imported textures (`pictures`) are awaited first.
  */
-export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack) {
+export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack, pictures?: TextureSource) {
   if (model) return writeGlb(model.scene.children, model.animations);
   const source = new Group();
-  const kit = new KitLibrary();
+  const surfaces = new SurfaceLibrary(pictures);
+  const kit = new KitLibrary(surfaces);
   let wallFinish: Texture | undefined;
   // Kit geometry belongs to `kit`, pack geometry to the pack: only wall boxes are created here.
   const created: { dispose(): void }[] = [];
@@ -43,6 +46,7 @@ export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitP
       node.position.set(...entity.position);
       source.add(node);
     }
+    await surfaces.ready();
     return await writeGlb(source.children);
   } finally {
     for (const resource of created) resource.dispose();

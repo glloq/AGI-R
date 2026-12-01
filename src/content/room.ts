@@ -244,6 +244,10 @@ export function signalOrder(
 }
 
 export const ROOM_SCHEMA_VERSION = 5;
+/** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
+export const DEFAULT_REFLECTIONS = 0.3;
+/** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
+export const STAIRS_MAX_SLOPE = 0.6;
 
 /** v4 → v5: photo readers lose their code-generated trames (`cipher`, `moire`); images replace them. */
 function dropCodedTrames(document: Record<string, unknown>) {
@@ -321,8 +325,11 @@ export const roomDocumentSchema = z.strictObject({
     size: z.tuple([dimension, dimension, dimension]),
     color,
     solid: z.boolean(),
-    /** `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement. */
-    shape: z.optional(z.enum(['box', 'ramp'])),
+    /**
+     * `ramp`: walkable slope rising towards `slope` across the entity box; never blocks movement.
+     * `stairs`: the same rise as steps of 6 cm at most, climbed like ledges (twice as steep).
+     */
+    shape: z.optional(z.enum(['box', 'ramp', 'stairs'])),
     slope: z.optional(z.enum(['+x', '-x', '+z', '-z'])),
     /**
      * Quarter turns around Y (visual only). `size` always stays the world-axis box used for
@@ -404,7 +411,7 @@ export const roomDocumentSchema = z.strictObject({
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders }, index) => {
-    if (colliders && (!solid || mechanism || grippable || shape === 'ramp')) {
+    if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
     }
     colliders?.forEach(({ min, max }, box) => {
@@ -412,8 +419,8 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'colliders', box], message: 'Boîte de collision vide : chaque minimum doit être inférieur au maximum.' });
       }
     });
-    if ((shape === 'ramp') !== (slope !== undefined)) {
-      context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe exige une pente et seule une rampe en a une.' });
+    if ((shape === 'ramp' || shape === 'stairs') !== (slope !== undefined)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'slope'], message: 'Une rampe ou un escalier exige une pente (sens de montée), et eux seuls en ont une.' });
     }
     if (mechanism?.type === 'zone' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une zone de déclenchement ne peut pas être solide.' });
@@ -432,7 +439,7 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
       }
     }
-    if (room.entities[index]!.tilt && (mechanism || shape === 'ramp')) {
+    if (room.entities[index]!.tilt && (mechanism || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'tilt'], message: 'Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.' });
     }
     if (mechanism?.type === 'ai-console') {
@@ -467,8 +474,15 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Rampe trop raide : 30 cm de montée par mètre au maximum.' });
       }
     }
-    if (shape === 'ramp' && (solid || mechanism)) {
-      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe est une surface de marche : ni solide ni mécanisme.' });
+    if (shape === 'stairs' && slope) {
+      const run = size[slope[1] === 'x' ? 0 : 2];
+      // Each tick the robot moves less than a tread (10 cm here): it climbs one riser at a time.
+      if (size[1] / run > STAIRS_MAX_SLOPE + 1e-9) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'size'], message: 'Escalier trop raide : 60 cm de montée par mètre au maximum.' });
+      }
+    }
+    if ((shape === 'ramp' || shape === 'stairs') && (solid || mechanism)) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une rampe ou un escalier est une surface de marche : ni solide ni mécanisme.' });
     }
     if (mechanism?.type === 'light' && mechanism.shadows && mechanism.kind !== 'spot') {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Seul un spot projette des ombres (une lumière ponctuelle en demanderait six).' });

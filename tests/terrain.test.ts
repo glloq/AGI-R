@@ -87,3 +87,51 @@ test('le schéma refuse une rampe trop raide pour la trace du robot', () => {
   const steep = { ...room.entities.find(entity => entity.id === 'ramp')!, id: 'steep', size: [0.8, 0.6, 1] };
   expect(() => new World({ ...room, entities: [...room.entities, steep] })).toThrow(/trop raide/);
 });
+
+/** Stairs rising towards -Z onto a 0.6 m deck: ten risers of 6 cm over 1.2 m (twice a ramp's slope). */
+const stairsRoom = {
+  ...shell,
+  spawn: [0, 0, 2.2] as [number, number, number],
+  entities: [...shell.entities,
+    { id: 'stairs', label: 'Escalier', position: [0, 0.3, 0.7], size: [0.8, 0.6, 1.2], color: '#8a9aa3', solid: false, shape: 'stairs', slope: '-z' },
+    { id: 'deck', label: 'Palier', position: [0, 0.3, -0.9], size: [1.6, 0.6, 2], color: '#6f8794', solid: true },
+  ],
+};
+
+test('l’escalier donne une hauteur par marches de 6 cm au plus', () => {
+  const stairs = stairsRoom.entities.find(entity => entity.id === 'stairs')! as Parameters<typeof surfaceUnder>[0];
+  const centre: [number, number, number] = [0, 0.3, 0.7];
+  // Low edge (z = 1.3): a 6 cm riser at the foot, then one riser per 12 cm of run; the last
+  // tread is flush with the landing.
+  expect(surfaceUnder(stairs, centre, 0, 1.29, 0)).toBeCloseTo(0.06, 6);
+  expect(surfaceUnder(stairs, centre, 0, 1.17, 0)).toBeCloseTo(0.12, 6);
+  expect(surfaceUnder(stairs, centre, 0, 0.71, 0)).toBeCloseTo(0.3, 6);
+  expect(surfaceUnder(stairs, centre, 0, 0.11, 0)).toBeCloseTo(0.6, 6);
+  expect(surfaceUnder(stairs, centre, 0, 1.6, 0)).toBeUndefined();
+  const heights = Array.from({ length: 119 }, (_, i) => surfaceUnder(stairs, centre, 0, 1.29 - i * 0.01, 0)!);
+  for (let i = 1; i < heights.length; i++) expect(heights[i]! - heights[i - 1]!).toBeLessThanOrEqual(0.06 + 1e-9);
+});
+
+test('le robot monte l’escalier marche par marche jusqu’au palier, puis le redescend', () => {
+  const up = replay(stairsRoom, drive(70), 70);
+  expect(up.player[2]).toBeLessThan(0);
+  expect(up.player[1]).toBeCloseTo(0.6, 6);
+  const half = replay(stairsRoom, drive(42), 42);
+  expect(half.player[1]).toBeGreaterThan(0.1);
+  expect(half.player[1]).toBeLessThan(0.6);
+  // Tread heights only (multiples of 6 cm): no slope between steps.
+  expect(Math.abs(half.player[1] / 0.06 - Math.round(half.player[1] / 0.06))).toBeLessThan(1e-6);
+  // Backing down the same stairs ends on the floor.
+  const down = replay(stairsRoom, [...drive(70), ...drive(130, -1, 0, 70)], 200);
+  expect(down.player[1]).toBe(0);
+  expect(down.player[2]).toBeGreaterThan(1.4);
+});
+
+test('le schéma refuse un escalier trop raide, solide ou sans sens de montée', async () => {
+  const { roomSchema } = await import('../src/content/room');
+  const withStairs = (stairs: object) => ({ ...stairsRoom, entities: [...shell.entities, { id: 'stairs', label: 'Escalier', position: [0, 0.4, 0.7], size: [0.8, 0.8, 1.2], color: '#8a9aa3', solid: false, ...stairs }] });
+  expect(() => roomSchema.parse(withStairs({ shape: 'stairs', slope: '-z' }))).toThrow(/trop raide/);
+  expect(() => roomSchema.parse(withStairs({ shape: 'stairs' }))).toThrow(/pente/);
+  expect(() => roomSchema.parse({ ...stairsRoom, entities: [...stairsRoom.entities.map(entity => entity.id === 'stairs' ? { ...entity, solid: true } : entity)] })).toThrow(/surface de marche/);
+  expect(roomSchema.safeParse(stairsRoom).success).toBe(true);
+});

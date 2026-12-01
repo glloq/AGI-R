@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-11-30. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v5, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v5, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -65,6 +65,49 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 **Clavier.** Les lettres et chiffres sont lus par position physique (`event.code`) et traduits vers la disposition AZERTY documentée : rien ne change en AZERTY, WASD/Q/1–4 fonctionnent en QWERTY et sur les claviers non latins.
 
 **Campagne Player « Complexe R-01 ».** Six salles : atelier, annexe, salle des relais (deux relais sur une porte ET), baie optique (manivelle, miroir et filtre rouge), chambre forte (code observé dans la salle des relais, module à ramener sur un socle qui déverrouille la sortie), cœur du complexe (bloc de lest sur plaque, console finale). Chaque salle se quitte vers l’arrière. Les liaisons, l’objectif final et la migration des sauvegardes v1 sont des données du manifeste. La sauvegarde v2 contient l’instantané complet de chaque salle. Test : la campagne est résolue salle par salle en plaçant le robot aux points d’action, sans débogage, et la sauvegarde fait l’aller-retour à l’identique. Deux e2e jouent au clavier, sur l’horloge figée de Playwright : de l’atelier à la baie optique, puis la campagne entière jusqu’au message final. Ils couvrent la navigation par points de passage, la manivelle, le code saisi au terminal, le transport du module, le bloc poussé et la console finale. Un playtest humain (lisibilité, difficulté, durée) reste à faire.
+
+## Salle avec ses images en un seul fichier (E7, 2026-12-01)
+
+Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
+
+- **Export** : « Exporter la salle avec ses images » (panneau Fichiers du Studio) écrit `<salle>-avec-images.json` au format versionné `agi-r-room-bundle` v1 : la salle et, en base64, les textures importées (`tex-…`) qu’elle utilise (matériaux de faces, marquages, écrans de calage). Les images livrées (`img-…`) ne sont pas copiées. Le message signale les textures absentes de ce navigateur.
+- **Import** : « Ouvrir une salle JSON » accepte une salle seule (1 Mio au plus) ou un fichier groupé (48 Mio au plus). Tout est validé avant d’enregistrer quoi que ce soit : schéma du fichier, salle, chaque image (PNG, JPEG ou WebP, 8 Mio, utilisée par la salle), place dans la limite de 64 textures, puis les dimensions au décodage. Les textures reprennent leurs identifiants : la salle s’ouvre texturée dans un autre navigateur. Une texture manquante garde le motif « texture absente ».
+- **Correctif** : la liste « Textures importées » se met à jour quand le secret visuel ajoute ses deux images.
+- **Tests** : `tests/room-bundle.test.ts` (textures utilisées, base64 au-delà de 32 Kio, emballage, refus d’un fichier altéré) et e2e « exporte la salle avec ses images… » (secret visuel, export, retrait des textures, réimport, `data-imported-textures=2`, fichier altéré refusé).
+- **GLB de salle** : les faces peintes gardent leurs UV et leurs images ; l’export attend désormais le chargement des textures importées au lieu d’exporter le motif « texture absente » (e2e : `TEXCOORD_0` présent, image importée de 64 px dans le GLB).
+- **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles : MESURES_TEXTURES.
+- **Reste d’E7** : endurance de 50 transitions avec textures, qualification matérielle.
+
+## Blocs qui tombent et couches de débogage (2026-12-01)
+
+- **Chute des blocs poussés** (P2/SB-07) : un bloc poussé au-delà d’un rebord tombe sur le solide le plus haut sous lui (ou au sol) et reste sur cette hauteur. Les plaques de poids le comptent en bas, et son ombre de contact le suit. Tombé sur un autre bloc, il s’y empile : une plaque compte le poids de toute la pile. Un bloc franchit un rebord de 7 cm (la plateforme d’un ascenseur au ras du sol) et monte ou descend avec l’ascenseur, pile comprise ; l’ascenseur s’arrête si sa charge heurterait un solide ou le robot. Dans « Hauteurs », la caisse poussée sur l’ascenseur cyclique monte au sommet et se pousse sur la plaque du sommet (`tests/push-blocks.test.ts`, `tests/heights.test.ts`). Dans la salle « Hauteurs », le bloc de lest de la mezzanine, poussé par le coin sans garde-corps, tombe sur la plaque de réception et allume le voyant de la chute.
+- **Couches de débogage** (SB-08), dans le panneau Tests du Studio : boîtes de collision (portes, blocs et ascenseurs suivent leur position), lumières (cône de chaque spot, portée des lampes) et zones de déclenchement. Elles sont dessinées en lignes, avec un appel de rendu par couche, et restent actives d’une scène et d’une édition à l’autre. Le canvas expose `data-debug-layers` (nombre d’éléments par couche).
+- **Tests** : `tests/heights.test.ts` (bloc poussé jusqu’à la chute et plaque active), `tests/debug-layers.test.ts` (arêtes, cône d’un spot orienté comme dans le jeu, compte des collisions, mise à jour quand un bloc bouge) et e2e « couches de débogage ».
+
+## Interface : Player épuré, aide commune, mesures en option (2026-12-01)
+
+- **Pages jouables** (Player, essai de salle, Benchmark) : une seule barre (titre, progression, boutons), puis la vue du jeu sur toute la hauteur restante. Les commandes passent dans la fenêtre « Aide », le profil graphique dans « Réglages ». Les quatre paragraphes de touches sous la vue ont disparu.
+- **Player** : la barre affiche la salle et la progression, la sauvegarde (« Progression sauvegardée »), « Transporte : … », et les boutons « Carnet (N) », « Recommencer la salle », « Aide » et « Réglages ». Le message de fin s’affiche en bandeau sous la vue.
+- **Aide commune** (`controlsHelp`) : mêmes rubriques dans le Player et le Studio (conduire et regarder, agir, vue du robot et photo, claviers QWERTY), auxquelles le Studio ajoute l’édition.
+- **Compteur de performances en option** : « Afficher les mesures » dans Réglages (Player et Studio), masqué par défaut et mémorisé par le navigateur (`localStorage`, sans conséquence si le stockage est refusé). Les attributs de diagnostic restent disponibles pour les tests.
+
+## Lumière, reflets et ombres : seconde passe (2026-12-01)
+
+- **Tone mapping neutre** (Khronos PBR Neutral, `NeutralToneMapping`) : les hautes lumières s’adoucissent au lieu d’être écrêtées en blanc, sans changer les tons moyens ni les couleurs. Les secrets visuels restent lisibles (e2e « secret visuel »).
+- **Un fini par asset du kit** (`kitFinish`) : `metal`, `gloss`, `paint` (par défaut) ou `matte`, chacun avec sa rugosité et sa métallicité (`FINISHES`). Portes blindées, casiers, cuves et tuyaux sont en métal ; terminaux, consoles et miroirs en brillant ; caisses, palettes, tissus et bois en mat. Un matériau partagé par fini, et les lots statiques sont regroupés par fini, soit trois appels de rendu de plus au maximum. La peinture du R-01 est plus satinée.
+- **Reflets doux par défaut** (`DEFAULT_REFLECTIONS = 0,3`) pour les salles qui ne fixent pas `lighting.reflections`, en profil **Fluidité** seulement. Mesure : appliqués aussi au profil normal, ils faisaient passer la suite e2e complète de 12,4 à 18,7 min en rendu logiciel (SwiftShader), un signe de coût par image trop élevé pour les anciens PC. Une salle peut toujours les demander. Sans reflets, la métallicité du métal baisse en place pour qu’il ne paraisse pas noir ; les reflets spéculaires des lumières restent.
+- **Ombres de contact des objets mobiles** : levée de la limite notée dans l’[ADR 0009](adr/0009-lumiere-economique.md). Blocs poussés, ascenseurs, portes et coulisses gardent une tache douce qui les suit et s’efface en montant (disparue à 1,5 m), avec un petit maillage par objet.
+- **Mesure (rendu logiciel)** : vitrine 67 → 74 appels de rendu (lots par fini et ombres mobiles). Suite e2e complète : 12,4 min sans reflets par défaut, 18,7 min avec, d’où leur limitation au profil Fluidité. Le coût GPU réel des reflets sur anciens PC reste à mesurer (protocole docs/03).
+- **Tests** : `tests/finishes.test.ts` (fini de chaque asset, lots regroupés par fini, métal sans reflets) et `tests/contact-shadows.test.ts` (objets mobiles retenus, ombre qui s’efface en montant).
+
+## Navigation en hauteur : escaliers et salle « Hauteurs et passerelles » (2026-11-30)
+
+Décision : [ADR 0013](adr/0013-escaliers.md).
+
+- **Escaliers**, nouvelle primitive (`shape: "stairs"`) : la boîte d’une rampe, mais montée par marches de 6 cm au plus, franchies comme des seuils (`runtime/terrain.ts`). Pente jusqu’à 60 cm par mètre, contre 30 pour une rampe. Ils sont pris en compte par le schéma (pente, ni solides ni mécanismes, pas de bascule), les collisions latérales, l’inclinaison du robot, l’éditeur (quart de tour, arborescence, catalogue « Construction » : pièce « Escalier ») et le kit : l’asset `stairs`, une marche par contremarche avec un nez de marche, tient dans le budget de triangles.
+- **Salle « Hauteurs et passerelles »** (`?scene=hauteurs`, `src/content/heights-room.ts`) : 12 × 10 m sous 4 m, trois niveaux. Un escalier mène à la mezzanine à 1,2 m, posée sur piliers ; le robot passe dessous et peut tomber du coin sans garde-corps. Un second escalier monte à la passerelle à 2,4 m, qui traverse la salle jusqu’au sommet. Un ascenseur automatique dessert la mezzanine, un ascenseur cyclique le sommet. Enchaînement : interrupteur de la mezzanine → lampe sous la mezzanine → module trouvé dans l’ombre → socle du sommet → projecteur du sommet.
+- **Tests** : `tests/terrain.test.ts` vérifie la hauteur par marches, la montée et la descente au palier, et le schéma (trop raide, sans pente, solide). `tests/heights.test.ts` vérifie les deux escaliers et la passerelle, le passage sous la mezzanine, les garde-corps et la chute, l’ascenseur cyclique et l’enchaînement interrupteur → module → socle. L’e2e « salle des hauteurs » monte l’escalier au clavier et actionne l’interrupteur. La règle « salle fermée, aucun mur à mi-hauteur » couvre la nouvelle salle.
+- **Limites** : pas d’escalier tournant, et un escalier se tourne par quarts de tour seulement. La caméra entre les étages n’a pas été réglée spécialement.
 
 ## Page sans en-tête (2026-11-30)
 

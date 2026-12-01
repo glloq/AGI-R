@@ -4,6 +4,10 @@ type Position = Entity['position'];
 type Locate = (entity: Entity) => Position;
 const STEP = 0.25;
 const EPSILON = 1e-8;
+/** A pushed block slides over a lip this high (a lift platform at floor level, a threshold). */
+export const BLOCK_STEP = 0.07;
+/** Gap under which a block rests on what is below it. */
+const REST = 0.02;
 
 function overlaps(a: Position, sizeA: Position, b: Position, sizeB: Position) {
   return ([0, 1, 2] as const).every(axis =>
@@ -38,19 +42,34 @@ export class PushBlocks {
     return this.positions.get(entity.id);
   }
 
+  /**
+   * Plates active when the blocks on them weigh enough. A block counts when it rests on the plate,
+   * or on a block that counts (a stack built by pushing a block off a ledge onto another).
+   */
   signals() {
+    const placed = this.blocks.map(block => ({ block, at: this.positions.get(block.id) ?? block.position }));
+    const footprint = (a: Position, sizeA: Position, b: Position, sizeB: Position) =>
+      Math.abs(a[0] - b[0]) < (sizeA[0] + sizeB[0]) / 2 - EPSILON && Math.abs(a[2] - b[2]) < (sizeA[2] + sizeB[2]) / 2 - EPSILON;
     return this.plates.map(plate => {
       const [x, y, z] = plate.position;
       const [width, height, depth] = plate.size;
       const top = y + height / 2;
-      let weight = 0;
-      for (const block of this.blocks) {
-        const [bx, by, bz] = this.positions.get(block.id) ?? block.position;
-        if (Math.abs(bx - x) <= width / 2 && Math.abs(bz - z) <= depth / 2 &&
-            Math.abs(by - block.size[1] / 2 - top) <= 0.05 && block.mechanism?.type === 'push-block') {
-          weight += block.mechanism.weight;
+      const counted = new Set(placed.filter(({ block, at: [bx, by, bz] }) =>
+        Math.abs(bx - x) <= width / 2 && Math.abs(bz - z) <= depth / 2 && Math.abs(by - block.size[1] / 2 - top) <= 0.05));
+      for (let grown = true; grown;) {
+        grown = false;
+        for (const item of placed) {
+          if (counted.has(item)) continue;
+          const bottom = item.at[1] - item.block.size[1] / 2;
+          if ([...counted].some(below => Math.abs(below.at[1] + below.block.size[1] / 2 - bottom) <= 0.05 &&
+              footprint(item.at, item.block.size, below.at, below.block.size))) {
+            counted.add(item);
+            grown = true;
+          }
         }
       }
+      let weight = 0;
+      for (const { block } of counted) if (block.mechanism?.type === 'push-block') weight += block.mechanism.weight;
       return [plate.id, plate.mechanism?.type === 'weight-plate' && weight >= plate.mechanism.threshold] as const;
     });
   }
@@ -65,6 +84,50 @@ export class PushBlocks {
     });
   }
 
+  /** Top of the highest solid under the block footprint, at most `reach` above its bottom (the floor: 0). */
+  private supportUnder(block: Entity, at: Position, locate: Locate, reach = 0) {
+    const bottom = at[1] - block.size[1] / 2;
+    let support = 0;
+    for (const entity of this.solids) {
+      if (entity.id === block.id) continue;
+      const position = locate(entity);
+      if (Math.abs(position[0] - at[0]) >= (entity.size[0] + block.size[0]) / 2 - EPSILON ||
+          Math.abs(position[2] - at[2]) >= (entity.size[2] + block.size[2]) / 2 - EPSILON) continue;
+      const top = position[1] + entity.size[1] / 2;
+      if (top <= bottom + reach + 1e-6 && top > support) support = top;
+    }
+    return reach > 0 ? support : Math.min(bottom, support);
+  }
+
+  /** Blocks resting on `base` (a lift platform), and the blocks stacked on them. */
+  cargo(base: Entity, locate: Locate): Entity[] {
+    const found: Entity[] = [];
+    const queue = [base];
+    while (queue.length) {
+      const below = queue.shift()!;
+      const at = locate(below);
+      const top = at[1] + below.size[1] / 2;
+      for (const block of this.blocks) {
+        if (block === base || found.includes(block)) continue;
+        const position = locate(block);
+        if (Math.abs(position[1] - block.size[1] / 2 - top) > REST) continue;
+        if (Math.abs(position[0] - at[0]) >= (below.size[0] + block.size[0]) / 2 - EPSILON ||
+            Math.abs(position[2] - at[2]) >= (below.size[2] + block.size[2]) / 2 - EPSILON) continue;
+        found.push(block);
+        queue.push(block);
+      }
+    }
+    return found;
+  }
+
+  /** Moves blocks vertically (carried by a lift). */
+  raise(blocks: readonly Entity[], delta: number, locate: Locate) {
+    for (const block of blocks) {
+      const [x, y, z] = locate(block);
+      this.positions.set(block.id, [x, y + delta, z]);
+    }
+  }
+
   push(block: Entity, player: Position, locate: Locate, publish: () => boolean) {
     const from = locate(block);
     const dx = from[0] - player[0];
@@ -73,13 +136,18 @@ export class PushBlocks {
     const axis = Math.abs(dx) > Math.abs(dz) ? 0 : 2;
     const to: Position = [...from];
     to[axis] += Math.sign(axis === 0 ? dx : dz) * STEP;
+    // The swept box leaves out the lowest BLOCK_STEP: the block slides over a low lip.
     const center: Position = [...from];
     center[axis] = (from[axis] + to[axis]) / 2;
+    center[1] += BLOCK_STEP / 2;
     const swept: Position = [...block.size];
     swept[axis] += STEP;
-    if (this.solids.some(entity => entity.id !== block.id && overlaps(center, swept, locate(entity), entity.size))) {
-      return false;
-    }
+    swept[1] -= BLOCK_STEP;
+    const others = this.solids.filter(entity => entity.id !== block.id);
+    if (others.some(entity => overlaps(center, swept, locate(entity), entity.size))) return false;
+    // Onto a lip, or off a ledge: the block rests on the highest solid under it (or the floor).
+    to[1] = this.supportUnder(block, to, locate, BLOCK_STEP) + block.size[1] / 2;
+    if (others.some(entity => overlaps(to, block.size, locate(entity), entity.size))) return false;
     this.positions.set(block.id, to);
     if (publish()) return true;
     this.positions.set(block.id, from);
