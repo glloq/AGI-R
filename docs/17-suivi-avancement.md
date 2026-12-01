@@ -101,6 +101,6 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 6. Plan 2D dans le Studio et retrait de l’outil séparé (S3).
 7. Règles d’actions générales « quand… alors… » (P4).
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).
-9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres, **audio**.
+9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres. Les sons sont livrés : sons synthétisés par type de mécanisme, avec un réglage « Sons » ([ADR 0015](adr/0015-sons-synthetises.md)) ; restent le volume et les ambiances par salle.
 
 **Ensuite**, selon les mesures et les retours : proxys de collision, ancres, pivots et animations depuis Blender (P3) ; empilement des objets portés et ancres de prise (SB‑05, SB‑07) ; résolution des surfaces par profil et décalage du motif (SB‑03) ; reflets hors profil fluide (après #2) ; rayons bloqués par les rampes ; calage d’écrans au sol ou au plafond à vérifier en scène (SB‑04) ; dettes de la section 4.

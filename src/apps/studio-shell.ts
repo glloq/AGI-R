@@ -2,7 +2,7 @@ import { roomTemplates } from '../content/room-templates';
 import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 import { visualSecretMarkup } from './visual-secret-dialog';
-import { controlsHelp, showMetrics } from './layout';
+import { controlsHelp, showMetrics, soundEnabled } from './layout';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the catalogue on the left, the inspector on
@@ -65,6 +65,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
         </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
+        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -163,6 +164,9 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
   const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
   metrics.checked = showMetrics();
   metrics.onchange = () => showMetrics(metrics.checked);
+  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
+  sound.checked = soundEnabled();
+  sound.onchange = () => soundEnabled(sound.checked);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

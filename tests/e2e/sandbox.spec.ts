@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, openTests, selectStation, stationFrame } from './helpers';
+import { east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -872,4 +872,25 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     // The economy profile never takes a clue away (AGENTS): at least 80 % of the normal contrast.
     expect(measured.eco![clue]!, clue).toBeGreaterThan(measured.normal![clue]! * 0.8);
   }
+});
+
+test('sons : l’interrupteur et la porte se font entendre, plus rien une fois les sons coupés', async ({ page }) => {
+  await page.goto('./?page=studio&scene=switch');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
+  // Cues follow the signals: the switch clicks, the door slides open (count:last cue).
+  await expect(canvas).toHaveAttribute('data-sound-cues', /^[2-9]\d*:/);
+  const before = await canvas.getAttribute('data-sound-cues');
+  await settings(page, dialog => dialog.getByLabel(/Sons \(commandes/).uncheck());
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('gate · inactif');
+  await page.waitForTimeout(300);
+  await expect(canvas).toHaveAttribute('data-sound-cues', before!);
+  // The choice is remembered by the browser.
+  expect(await page.evaluate(() => localStorage.getItem('agi-r-sound'))).toBe('off');
 });

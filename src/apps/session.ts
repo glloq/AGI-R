@@ -22,6 +22,9 @@ import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
+import { cueForAction, cueForSignal } from '../audio/cues';
+import { SoundPlayer } from '../audio/sound-player';
+import { soundEnabled } from './layout';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
@@ -117,7 +120,11 @@ export function startSession(
   let tickIndex = 0;
   let logTruncated = false;
 
+  // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
+  const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled());
+  const entityById = new Map(world.room.entities.map(item => [item.id, item]));
   const unsubscribe = world.events.subscribe(({ entity, value }) => {
+    if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
     trace.length = Math.min(trace.length, 12);
   });
@@ -239,6 +246,7 @@ export function startSession(
     }
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
+      if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
@@ -320,6 +328,7 @@ export function startSession(
           const marker = photoTarget()?.mechanism;
           const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
           captureFailed = !shot;
+          if (shot && sounds.play('shutter')) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
             for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
@@ -439,7 +448,9 @@ export function startSession(
         world.stopDrive();
         terminal = openTerminal(host, canvas, world, entity, action => {
           applied.push(action);
-          return world.apply(action);
+          const result = world.apply(action);
+          if (sounds.play(cueForAction(action, result, entity))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+          return result;
         }, seen => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); });
       } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
@@ -590,6 +601,7 @@ export function startSession(
       robotLoad?.abort();
       suspend();
       gpuTimer?.dispose();
+      sounds.dispose();
       view.dispose();
     },
   };

@@ -22,6 +22,19 @@ export function showMetrics(on?: boolean) {
   return on;
 }
 
+const soundKey = 'agi-r-sound';
+
+/** Sound cues of the game (on unless the player turned them off); remembered by the browser. */
+export function soundEnabled(on?: boolean): boolean {
+  try {
+    if (on === undefined) return localStorage.getItem(soundKey) !== 'off';
+    localStorage.setItem(soundKey, on ? 'on' : 'off');
+  } catch {
+    // Storage refused: sounds stay on, a choice lasts for this page only.
+  }
+  return on ?? true;
+}
+
 /**
  * Page of a playable view (Player, room test, benchmark): one bar with the title and the
  * buttons, the game view below over the whole height. Controls are in « Aide », the graphics
@@ -51,6 +64,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
           <option value="fluid">Fluidité · 30 FPS</option>
         </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
+        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="stage">
@@ -68,6 +82,9 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
   metrics.checked = showMetrics();
   metrics.onchange = () => showMetrics(metrics.checked);
+  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
+  sound.checked = soundEnabled();
+  sound.onchange = () => soundEnabled(sound.checked);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

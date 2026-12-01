@@ -8,7 +8,7 @@ La pré-bêta rassemble tout ce qui est prévu pour la bêta, **implémenté et 
 - **Depuis le dépôt** : `npm ci` puis `npm run dev`, ou `npm run build` puis `npm run preview`.
 - **Archive CI** : une exécution réussie fournit `agi-r-beta` dans GitHub Actions. Extraire son contenu dans un dossier `AGI-R`, lancer `python -m http.server 8000` depuis le dossier parent et ouvrir `http://localhost:8000/AGI-R/`. L’archive utilise la même base statique que GitHub Pages.
 
-Les commandes sont dans **Aide** (barre du haut), le profil graphique et le compteur de performances (« Afficher les mesures ») dans **Réglages**. Réinitialiser la scène avant de comparer deux profils.
+Les commandes sont dans **Aide** (barre du haut). Le profil graphique, le compteur de performances (« Afficher les mesures ») et les sons (« Sons ») sont dans **Réglages**. Réinitialiser la scène avant de comparer deux profils.
 
 ## Parcours 1 — La campagne (Player)
 

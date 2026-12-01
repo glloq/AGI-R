@@ -85,6 +85,14 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Sons (2026-12-01)
+
+Décision : [ADR 0015](adr/0015-sons-synthetises.md).
+
+- Douze sons synthétisés par Web Audio, sans fichier : clic, porte qui s’ouvre ou se ferme, déverrouillage, réussite, erreur, choc, insertion, ascenseur, détection, obturateur, lampe. Ils sont choisis par type de mécanisme quand un signal change, et par le résultat de l’action : mauvaise réponse, bloc poussé, module, pince. La photo du robot fait l’obturateur.
+- Réglage « Sons » dans Réglages (Player et Studio), actif par défaut et mémorisé par le navigateur. L’éditeur et les benchmarks restent silencieux.
+- Tests : `tests/sounds.test.ts` (choix des sons, logique muette, chaque type du moteur traité, fusion des sons proches, réglage respecté, silence sans Web Audio) et e2e « sons » (l’interrupteur et la porte jouent leurs sons, plus aucun son une fois coupés, choix mémorisé).
+
 ## Lisibilité des indices mesurée sur capture (P5, E5, 2026-12-01)
 
 - La photo du robot (`capturePhoto`) indique, pour chaque indice qu’elle montre, son cadre dans la photo : les coins de sa boîte, projetés. Le canvas l’expose dans `data-photo-clues`. La photo elle-même est une capture de l’image rendue.

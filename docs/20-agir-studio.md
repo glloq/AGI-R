@@ -172,7 +172,7 @@ Matériaux par face (schéma v4, champs facultatifs) : `rotation` 0/90/180/270°
 | Timer | `signal-timer`, `tick-delay`, `timed-button` | ✅ |
 | Animation | `door`, `slider`, `elevator` | ✅ mouvements prédéfinis ; trajectoires libres à faire |
 | Collectible | `item` (dont disquettes) | ✅ |
-| Audio | — | ⬜ à faire |
+| Audio | sons synthétisés par type de mécanisme (commandes, portes, sorties, plaques, socles, terminaux, détecteurs, ascenseurs, photo) | ✅ automatiques ; sons et ambiances propres à une salle à faire |
 | Terminal | `terminal` (questions), `ai-console` (console AGI-R) | ✅ |
 
 Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des réglages par défaut valides : leviers, manivelles, engrenages, coulisses, boutons temporisés, compteurs, blocs poussables, plaques, sortie, portes logiques, mémoires, minuteries, séquences, miroirs, projecteurs, détecteurs, filtres, capteurs d’orientation, terminaux, modules, console AGI-R, disquettes.
