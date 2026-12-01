@@ -132,6 +132,75 @@ Le modal affiche une transmission fictive distincte du statut technique réel, s
 - Arrêt du minuteur si le moteur est prêt, si une erreur est affichée ou si l'onglet est masqué ; reprise lors d'un chargement visible. L'erreur technique reste prioritaire.
 - Aucune attente supplémentaire pour lire les textes, aucune modification de l'animation V5, aucune influence sur la progression réelle. Les transmissions ne constituent ni un diagnostic ni une preuve d'état du moteur.
 
+### Extension proposée — transmissions comme support d'énigmes (TR-01, non implémenté)
+
+**Objectif :** permettre au concepteur d'utiliser des messages du chargement comme fragments d'une énigme méta, sans rendre le hasard ni la durée du démarrage nécessaires à sa résolution. Les 25 messages d'ambiance et l'animation V5 approuvée ne changent pas par défaut. Les transmissions scénarisées sont distinctes des diagnostics réels et désactivées en l'absence de configuration de contenu.
+
+#### Cas d'usage
+
+| Mécanique | Exemple |
+|---|---|
+| Transmission corrompue | Lettres majuscules anormales dans plusieurs phrases ; extraction d'un mot. |
+| Archives fragmentées | Identifiants d'archive, fragments affichés dans le désordre, reconstitution dans un terminal. |
+| Valeurs cachées | Chiffres ou mots inhabituels à associer à des objets de la salle. |
+| Protocole oublié | Phrases à interpréter comme une séquence d'actions sur des mécanismes existants. |
+| Indice méta | « La réponse était devant toi avant même que tu puisses agir. » Le terminal invite à examiner les transmissions de démarrage. |
+
+Ces exemples illustrent des possibilités, pas des énigmes imposées à la campagne. Les anomalies doivent rester visibles et compréhensibles en texte, y compris sans couleur ni animation.
+
+#### Modèle de contenu proposé
+
+Catalogue versionné, déclaré dans les données de campagne ou d'un niveau autonome, référencé par identifiants stables. Schémas Zod stricts et migrations explicites ; ne pas supposer que ces champs existent actuellement. Exemple indicatif :
+
+```json
+{
+  "schemaVersion": 1,
+  "transmissions": [
+    {
+      "id": "forgotten_protocol_03",
+      "category": "secret",
+      "text": "Certains souVenirs ne nous appartiennent pas.",
+      "puzzleId": "forgotten_protocol",
+      "fragmentIndex": 3,
+      "unlockCondition": {
+        "type": "terminal-read",
+        "roomId": "archive",
+        "entityId": "terminal_07"
+      },
+      "required": true,
+      "channels": ["boot", "archive"]
+    }
+  ]
+}
+```
+
+- Catégories ambiance (humour, lore) et secret ; texte et éventuelle référence visible d'archive configurables. Pas de HTML arbitraire, de JavaScript ou d'expressions évaluées.
+- Groupes par `puzzleId`, ordre logique optionnel par `fragmentIndex` indépendant de l'ordre d'affichage ; détecter les doublons, références inconnues et indices indispensables sans accès garanti.
+- Conditions déclaratives bornées : progression de campagne, lecture explicite d'un terminal, objet acquis ou état logique sauvegardé. Réutiliser les mécanismes et identifiants existants ; les conditions ne dépendent jamais du temps CPU, du réseau, du FPS ou de la fréquence des rechargements.
+- Séparer l'éligibilité, l'apparition visuelle et la consultation volontaire. Un message affiché dans le modal ne prouve pas qu'il a été lu.
+- Les messages d'ambiance actuels restent disponibles immédiatement dans le shell initial. Les fragments conditionnels sont chargés depuis les données déjà disponibles ou un petit instantané local validé de la campagne ; aucun import du renderer, aucune nouvelle requête bloquante ni lecture obligatoire d'IndexedDB avant l'affichage du shell. Si l'instantané est absent, périmé ou corrompu, afficher l'ambiance et reconstruire les droits à partir de la sauvegarde autoritative dans le jeu.
+
+#### Distribution, archives et persistance
+
+- Le chargement peut présenter un fragment éligible en priorité, puis reprendre la rotation sans remise de l'ambiance. Aucun temps minimal ajouté ; ne jamais retenir le joueur pour lui faire lire un indice. Le choix du message est cosmétique et ne modifie pas le monde.
+- Prévoir un terminal d'archives dans le complexe, utilisant les panneaux d'interaction existants. Il présente **tous les fragments débloqués**, même ceux qui n'ont pas eu le temps d'apparaître au démarrage ; accès reproductible, historique et rejeu des messages en dehors du chargement. Les archives ne révèlent pas les fragments encore verrouillés ni leur solution. Un indice nécessaire doit pouvoir être consulté sans rechargement, sans attendre un tirage aléatoire et sans accès à un outil de développement.
+- Conserver par campagne/sauvegarde les identifiants débloqués et consultés, avec version et nettoyage au reset. Réutiliser la persistance existante ; ne jamais écrire la sauvegarde de progression depuis le minuteur de chargement. Récupération des fragments éligibles si la projection locale du shell est indisponible.
+- Si une énigme utilise la consultation comme déclencheur, produire une action typée explicite depuis le terminal (ou son équivalent accessible), puis appliquer au runtime au tick prévu ; prévoir un état booléen `read` ou un compteur de fragments distincts selon les ports existants. Action idempotente et compatible snapshot/rejeu. Pas de signal de progression émis par un timer DOM, un fondu, un chargement ou un message simplement aperçu.
+- Arrêter la rotation sur fin de chargement, erreur ou onglet masqué ; annuler les callbacks obsolètes lors des transitions. Garder les erreurs techniques prioritaires et les préférences de mouvement réduit. Les secrets distribués dans un jeu statique restent inspectables dans ses données : il s'agit d'une énigme de découverte, pas d'un dispositif anti-triche.
+
+#### Studio et qualification
+
+Ajouter au Studio un panneau « Transmissions » (catalogue, groupes, conditions, association aux terminaux d'archives). Voir [contrat Studio](20-agir-studio.md). Prévisualiser le rendu V5 et les messages séparément du moteur, simuler les états de progression avec un jeu de données de test isolé, afficher les erreurs et détecter les fragments requis devenus inaccessibles. Export/import versionné avec le contenu concerné ; pas d'édition de la sauvegarde réelle en mode test.
+
+| Lot proposé | Livrable et critères d'acceptation |
+|---|---|
+| TR-01a | Catalogue et validation : migration des 25 textes sans changement visuel ; groupes, identifiants stables, références et conditions validés. |
+| TR-01b | Déblocage déterministe, terminal d'archives, sauvegarde et rejeu ; une scène test de fragments ordonnés ouvrant une porte par mécanisme existant. |
+| TR-01c | Pont léger vers le shell : même énigme résoluble si le chargement est instantané, long, interrompu, en mode économique ou avec mouvement réduit ; erreurs prioritaires et aucun faux pourcentage. |
+| TR-01d | Studio : édition, aperçu, simulation, import/export, annulation et validation des dépendances ; documentation créateur et scène reproductible. |
+
+Tests à prévoir : catalogue invalide et références orphelines ; ordre d'apparition aléatoire sans effet sur la solution ; droits persistés et isolés par sauvegarde ; sauvegarde absente/corrompue ; lecture répétée sans double comptage ; rejeu déterministe ; absence de spoiler avant déblocage ; parcours complet sans aucun message secret visible au boot ; vérification navigateur de l'arrêt des timers, du mouvement réduit et du coût du shell sur anciens PC. Lint, typecheck, tests unitaires, build et e2e requis avant de déclarer le lot livré.
+
 ### Progression et diagnostic
 
 Les étapes peuvent avancer en parallèle et ne doivent pas afficher un ordre fictif. Les labels sont un mapping des états réels :
@@ -148,7 +217,7 @@ Les étapes peuvent avancer en parallèle et ne doivent pas afficher un ordre fi
 
 Progression : jobs critiques avec poids de coût estimés (octets, décodage, instanciation, compilation et validation), calcul de fraction achevée sur le graphe connu, mises à jour DOM au plus 4 Hz. Prévoir poids pour les étapes découvertes tardivement, monotonicité dans une même tentative et compteur plafonné à 99% avant readiness ; nouvelle tentative explicitement signalée. Transfert de taille inconnue = indicateur indéterminé sur cette étape, pas d'octets inventés. Afficher une barre déterminée seulement quand l'estimation est crédible ; distinguer téléchargement et préparation. Ne pas afficher de faux 100%, faux ETA ou faux diagnostic. P2/P3 après activation ne bloquent pas 100%. ETA facultatif uniquement si stable.
 
-Messages de lore contextuels (exemples, sans indices ni faux diagnostics) : « Initialisation des protocoles de déplacement… », « Acquisition de la carte locale… », « Calibration optique en cours… », « Les systèmes sont opérationnels. Autorisation de déploiement. » En mode limité : « Initialisation séquentielle des systèmes — priorité à la stabilité. » Aucun clignotement rapide ; respecter prefers-reduced-motion, contraste, navigation clavier, aria progressbar et aria-live polite limité aux changements d'étape. Texte et erreurs accessibles sans couleur. Aucun délai pour profiter d'une animation.
+Messages d'ambiance contextuels (exemples, hors transmissions d'énigmes TR-01, sans indices ni faux diagnostics) : « Initialisation des protocoles de déplacement… », « Acquisition de la carte locale… », « Calibration optique en cours… », « Les systèmes sont opérationnels. Autorisation de déploiement. » En mode limité : « Initialisation séquentielle des systèmes — priorité à la stabilité. » Aucun clignotement rapide ; respecter prefers-reduced-motion, contraste, navigation clavier, aria progressbar et aria-live polite limité aux changements d'étape. Texte et erreurs accessibles sans couleur. Aucun délai pour profiter d'une animation.
 
 Écran transition : « Acquisition du secteur suivant », même jauge, mode compact, possibilité de retour/annulation avant activation. Si long silence, afficher état réel (attente réseau, préparation locale, régulation), puis diagnostic/retry après timeout adapté au type de tâche ; ne pas conclure à un crash sur une seule mesure. Erreur critique : Réessayer / Revenir / Détails / Démarrer en économique lorsque cela a du sens. Échec facultatif : dégrader proprement avec message debug, pas de blocage. Incompatibilité WebGL2 : explication spécifique, lien vers retour Studio ou menu, aucune simulation de chargement.
 
