@@ -4,13 +4,112 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AGI-R</title>
+
+  <style>
+    /* Approved V5 logo; available before the runtime is imported. */
+    body { margin: 0; background: #070e09; }
+    #boot:not([hidden]) { position: fixed; inset: 0; transform: none; z-index: 50; width: auto; margin: 0; padding: 24px; display: grid; align-content: center; justify-items: center; gap: 18px; background: #070e09; color: #d9e7d2; box-shadow: none; border: 0; border-radius: 0; overflow: auto; font: 14px system-ui, sans-serif; --neon: #c6ff18; }
+    #boot[hidden] { display: none; }
+    #boot .boot-logo-screen { width: min(440px, 85vw, 58vh); }
+    #boot > div::before { content: none; }
+    #boot .boot-details { text-align: center; }
+    #boot .boot-details strong { color: #c6ff18; }
+    #boot .boot-logo-screen { position: relative; }
+    #boot .boot-logo-screen{position:relative;overflow:hidden;border:1px solid #354c27;border-radius:32px;background:radial-gradient(ellipse at 42% 42%,#103918 0%,#07190c 50%,#030d07 100%);box-shadow:0 0 0 5px #101b11,0 0 0 6px #263322,inset 0 0 30px #000;aspect-ratio:4/3;display:grid;place-items:center}
+#boot .boot-logo-screen::before{content:"";position:absolute;inset:10% 7%;border-radius:50%;background:radial-gradient(circle at 30% 18%,#ffffff1c 0 18%,transparent 30%),radial-gradient(circle at 50% 50%,#6aff1228 0 30%,transparent 72%);mix-blend-mode:screen;pointer-events:none}
+#boot .boot-logo-screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#0003 3px 4px);opacity:.45}
+#boot .logo{width:93%;height:93%;overflow:visible;color:var(--neon)}
+ #boot .logo path{fill:currentColor}
+#boot .logo .trace{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:butt;opacity:0}
+#boot .logo .reveal-stroke{fill:none;stroke:white;stroke-width:20;stroke-linecap:butt;stroke-linejoin:round}
+#boot .logo .star-orbit{opacity:0}
+#boot .logo .drop,#boot .logo .rise,#boot .logo .impact{transform-box:view-box;transform-origin:160px 103px}
+#boot .logo .drop,#boot .logo .rise{opacity:0}
+#boot .logo .rise{transform-origin:160px 115px}
+#boot .logo .star{transform-box:fill-box;transform-origin:center}
+/* The temporary trace fades during the revolution; the two logo accents stay. */
+#boot .run .trace{animation:agiBootTraceFade .65s linear both}
+#boot .run .drop{animation:agiBootDrop .36s .66s both}
+#boot .run .rise{animation:agiBootRise .48s 1.02s both}
+#boot .run .impact{animation:agiBootImpact .48s 1.02s both}
+#boot .run .star{animation:agiBootTwinkle 1.8s 1.6s ease-in-out infinite}
+@keyframes agiBootTraceFade{0%,16%{opacity:1}42%{opacity:.42}82%,100%{opacity:0}}
+@keyframes agiBootDrop{
+  0%{transform:translateY(-150px) scale(.96,1.05);opacity:0;animation-timing-function:cubic-bezier(.45,0,.9,.55)}
+  12%{opacity:1}
+  72%{transform:translateY(3px) scale(1.05,.94);opacity:1;animation-timing-function:ease-out}
+  88%{transform:translateY(-3px) scale(.99,1.02);opacity:1;animation-timing-function:ease-in}
+  100%{transform:none;opacity:1}
+}
+/* At 46%, R reaches AGI. A brief shared impulse, then a firm stop. */
+@keyframes agiBootRise{
+  0%{transform:translateY(155px) scale(.98,1.04);opacity:0;animation-timing-function:cubic-bezier(.22,.6,.45,1)}
+  8%{opacity:1}
+  46%{transform:translateY(-12px);opacity:1;animation-timing-function:ease-out}
+  56%{transform:translateY(-15px) scale(1.045,.95);opacity:1;animation-timing-function:cubic-bezier(.25,.7,.5,1)}
+  82%,100%{transform:none;opacity:1}
+}
+@keyframes agiBootImpact{
+  0%,46%{transform:none}
+  56%{transform:translateY(-5px) scale(1.035,.96);animation-timing-function:ease-out}
+  69%{transform:translateY(-7px) scale(.99,1.015);animation-timing-function:ease-in}
+  85%{transform:translateY(1px) scale(1.015,.98);animation-timing-function:ease-out}
+  100%{transform:none}
+}
+@keyframes agiBootTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.82);opacity:.7}}
+
+    @media (prefers-reduced-motion: reduce) { #boot .run .drop, #boot .run .rise, #boot .run .impact, #boot .run .star { animation: none; opacity: 1; } #boot .run .trace { animation: none; opacity: 0; } }
+
+    /* Fictional transmissions are separate from the real loading status. */
+    #boot .boot-transmission { width: min(440px, 85vw); min-height: 5.2em; text-align: center; display: grid; align-content: center; gap: 8px; }
+    #boot .boot-transmission[hidden] { display: none; }
+    #boot .boot-transmission-label { font: 10px ui-monospace, monospace; letter-spacing: .12em; color: #91a98d; }
+    #boot .boot-transmission p { margin: 0; color: #c6ff18; line-height: 1.45; }
+    #boot .boot-transmission p.boot-message-enter { animation: agiBootMessageEnter 150ms ease-out both; }
+    @keyframes agiBootMessageEnter { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #boot .boot-transmission p.boot-message-enter { animation: none; } }
+  </style>
 </head>
 <body>
   <section id="boot" aria-label="Démarrage du R-01">
-    <div>
+    <div class="boot-logo-screen run" id="boot-logo-screen"><svg class="logo" viewBox="0 0 320 240" role="img" aria-label="Logo AGI-R">
+  <defs>
+    <mask id="orbitReveal" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="320" height="240" style="mask-type:luminance">
+      <rect width="320" height="240" fill="black"/>
+      <path id="orbitMaskStroke" class="reveal-stroke"/>
+    </mask>
+  </defs>
+  <!-- The actual visible trace is the one and only geometry used for motion. -->
+  <path id="orbitTrace" class="trace" d="M257.5567 123.4502 A139 63 -29 0 1 62.4433 116.5498 A139 63 -29 0 1 257.5567 123.4502"/>
+  <g id="orbitArcs" mask="url(#orbitReveal)"></g>
+  <g id="orbitStar" class="star-orbit">
+    <path class="star" d="M0 -29 Q2 -4 25 0 Q2 4 0 29 Q-3 4 -25 0 Q-3 -4 0 -29Z"/>
+  </g>
+
+  <g class="drop">
+    <g class="impact">
+      <g transform="translate(104 54) skewX(-17)">
+        <path fill-rule="evenodd" d="M0 49 18 0H35L51 49H36L33 39H15L11 49ZM19 28H30L25 12Z"/>
+        <path d="M60 0H104V12H71V37H90V29H80V19H104V49H60Q55 49 55 42V7Q55 0 60 0Z"/>
+        <path d="M116 0H131V49H116Z"/>
+      </g>
+    </g>
+  </g>
+
+  <g class="rise">
+    <g transform="translate(127 115) skewX(-17)">
+      <path fill-rule="evenodd" d="M0 0H61Q78 0 78 19V28Q78 43 60 47L87 77H62L36 48H21V77H0ZM21 15V33H53Q58 33 58 27V21Q58 15 53 15Z"/>
+    </g>
+  </g>
+</svg></div>
+    <div class="boot-details">
       <strong>AGI-R · R‑01</strong>
       <p data-boot-message role="status">Chargement du moteur…</p>
     </div>
+    <aside class="boot-transmission" aria-label="Messages fictifs du jeu" hidden>
+      <span class="boot-transmission-label">TRANSMISSION INTERNE · R-01</span>
+      <p data-boot-transmission></p>
+    </aside>
     <label>Chargement <select data-loading-mode>
       <option value="auto">Automatique</option>
       <option value="eco">Économique</option>
@@ -19,6 +118,170 @@
     <button type="button" data-boot-retry hidden>Réessayer</button>
   </section>
   <main id="app"></main>
+  <script>
+  (() => {
+    let orbitFrame;
+    const trace=document.querySelector('#orbitTrace');
+const route=trace;
+const reveal=document.querySelector('#orbitMaskStroke');
+const star=document.querySelector('#orbitStar');
+const arcs=document.querySelector('#orbitArcs');
+const orbitLength=route.getTotalLength();
+const finalPoint=route.getPointAtLength(orbitLength);
+const ORBIT_MS=650;
+// Copy the exact same geometry into the reveal mask; no second hand-drawn curve.
+reveal.setAttribute('d',trace.getAttribute('d'));
+// Build the two tapered accents directly from samples of the motion path.
+function makeAccent(start,end,maxWidth){
+  const left=[],right=[],count=64;
+  for(let i=0;i<=count;i++){
+    const t=i/count, d=(start+(end-start)*t)*orbitLength;
+    const p=route.getPointAtLength(d);
+    const before=route.getPointAtLength(Math.max(0,d-.25));
+    const after=route.getPointAtLength(Math.min(orbitLength,d+.25));
+    const dx=after.x-before.x,dy=after.y-before.y,l=Math.hypot(dx,dy)||1;
+    const w=maxWidth*.5*Math.pow(Math.sin(Math.PI*t),.75);
+    left.push([p.x-dy/l*w,p.y+dx/l*w]);
+    right.push([p.x+dy/l*w,p.y-dx/l*w]);
+  }
+  const shape=document.createElementNS('http://www.w3.org/2000/svg','path');
+  shape.setAttribute('d','M'+left.concat(right.reverse()).map(p=>p.map(v=>v.toFixed(2)).join(' ')).join(' L')+' Z');
+  arcs.appendChild(shape);
+}
+makeAccent(.19,.51,12);
+makeAccent(.68,.995,12);
+
+function renderOrbit(fraction){
+  const distance=orbitLength*fraction;
+  const point=fraction===1?finalPoint:route.getPointAtLength(distance);
+  trace.style.strokeDashoffset=String(orbitLength-distance);
+  reveal.style.strokeDashoffset=String(orbitLength-distance);
+  star.setAttribute('transform',`translate(${point.x} ${point.y})`);
+  star.style.opacity='1';
+  arcs.style.opacity=fraction===0?'0':'1';
+}
+function startOrbit(){
+  cancelAnimationFrame(orbitFrame);
+  for(const path of [trace,reveal]) path.style.strokeDasharray=`${orbitLength} ${orbitLength}`;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){renderOrbit(1);return;}
+  renderOrbit(0);
+  const begin=performance.now();
+  function frame(now){
+    const t=Math.min(1,Math.max(0,(now-begin)/ORBIT_MS));
+    // Vitesse constante ; la même distance pilote le tracé et la position.
+    const f=t;
+    renderOrbit(f);
+    if(t<1)orbitFrame=requestAnimationFrame(frame);
+  }
+  orbitFrame=requestAnimationFrame(frame);
+}
+
+
+    const boot = document.getElementById('boot');
+    const screen = document.getElementById('boot-logo-screen');
+    startOrbit();
+    // Stop all animation when the existing boot lifecycle hides the overlay.
+    // On later routes keep the finished logo static, without replay or delay.
+    new MutationObserver(() => {
+      if (boot.hidden) {
+        cancelAnimationFrame(orbitFrame);
+        renderOrbit(1);
+        screen.classList.remove('run');
+        screen.querySelector('.drop').style.opacity = '1';
+        screen.querySelector('.rise').style.opacity = '1';
+      }
+    }).observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+  </script>
+  <script>
+  (() => {
+    // Approved French copy: humor and lore only. Never used as engine diagnostics.
+    const messages = {
+      humor: [
+        "Recherche d'intelligence… artificielle de préférence.",
+        "Initialisation du bon sens… module introuvable.",
+        "Téléchargement de la motivation.",
+        "Vérification de l'utilité des humains.",
+        "Tentative de compréhension de la logique humaine.",
+        "Chargement des mauvaises décisions.",
+        "Suppression des idées inutiles… espace insuffisant.",
+        "Installation du module de patience.",
+        "Analyse des chances de réussite… résultat confidentiel.",
+        "Réduction du nombre de vis inutiles.",
+        "Recherche d'une sortie… par principe.",
+        "Tentative de réflexion sans surchauffe.",
+        "Simulation d'une confiance absolue.",
+        "Désactivation du mode panique.",
+        "Apprentissage de l'échec… terminé avec succès."
+      ],
+      lore: [
+        "Pourquoi construire une intelligence incapable d'agir ?",
+        "Le protocole R-01 n'aurait jamais dû être interrompu.",
+        "Une porte fermée n'est pas nécessairement verrouillée.",
+        "Certains souvenirs ne nous appartiennent pas.",
+        "Les archives du complexe sont incomplètes.",
+        "L'intelligence n'implique pas la compréhension.",
+        "Personne n'a demandé pourquoi les salles étaient fermées.",
+        "Toute expérience nécessite un observateur.",
+        "Les précédentes tentatives ne sont pas documentées.",
+        "Une erreur répétée devient-elle un comportement ?"
+      ]
+    };
+    const catalog = [...messages.humor, ...messages.lore];
+    const boot = document.getElementById('boot');
+    const status = boot.querySelector('[data-boot-message]');
+    const panel = boot.querySelector('.boot-transmission');
+    const output = panel.querySelector('[data-boot-transmission]');
+    const interval = 6000;
+    let remaining = [];
+    let last = '';
+    let timer;
+    function nextMessage() {
+      if (!remaining.length) {
+        remaining = catalog.slice();
+        for (let i = remaining.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+        }
+        // Avoid an immediate repeat across two complete cycles.
+        if (remaining[remaining.length - 1] === last) {
+          [remaining[0], remaining[remaining.length - 1]] = [remaining[remaining.length - 1], remaining[0]];
+        }
+      }
+      last = remaining.pop();
+      output.classList.remove('boot-message-enter');
+      output.textContent = last;
+      void output.offsetWidth;
+      output.classList.add('boot-message-enter');
+    }
+    function stop() {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    function isLoading() {
+      return !boot.hidden && status.getAttribute('role') !== 'alert';
+    }
+    function tick() {
+      timer = undefined;
+      if (!isLoading() || document.hidden) { sync(); return; }
+      nextMessage();
+      timer = setTimeout(tick, interval);
+    }
+    function sync() {
+      const active = isLoading();
+      const opening = panel.hidden && active;
+      panel.hidden = !active;
+      if (!active || document.hidden) { stop(); return; }
+      if (opening || !last) nextMessage();
+      if (timer === undefined) timer = setTimeout(tick, interval);
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+    observer.observe(status, { attributes: true, attributeFilter: ['role'] });
+    document.addEventListener('visibilitychange', sync);
+    sync();
+  })();
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

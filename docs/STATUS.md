@@ -871,3 +871,13 @@ Les 23 scènes ont des objectifs qui observent des valeurs du graphe moteur dans
 Le lot SB‑01 est entamé. Le Sandbox possède une recherche et des catégories dans la matrice, une pause sans rattrapage et un pas manuel d’un tick à 30 Hz. Le transfert vers Studio utilise le brouillon partagé et part de la définition initiale de la scène. La file d’actions typées, le rejeu et le chargement des scènes à la demande sont livrés (voir plus haut). Les lots SB‑02 à SB‑10 conservent leurs critères dans la [spécification](15-sandbox-objectives.md).
 
 Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le panneau d’objectifs monté. Il a relevé un seul canvas de jeu à chaque contrôle, un seul téléchargement du GLB du R-01 et aucune erreur JavaScript.
+
+## Animation de démarrage V5 — branche feat/loading-animation-v5
+
+- Référence esthétique approuvée : `public/demos/agi-r-loading-v5.html` ; séquence de 1,50 s, orbite de 650 ms, traînée dissipée, collision courte.
+- Intégration dans le HTML initial du modal `#boot` ; événements du moteur et contrôle de chargement préservés, pas de délai artificiel ni de pourcentage fictif en jeu, pas de nouvelle dépendance.
+- Validation : V5 autonome approuvée visuellement par le concepteur ; intégration à qualifier avec lint, typecheck, build, tests navigateur et scénario B07 sur matériel cible. Aucun résultat de performance matérielle revendiqué.
+
+- Transmissions de chargement : 25 textes approuvés (15 humour, 10 lore), tirage sans remise, rotation 6 s, arrêt sur fin/erreur/onglet masqué. Catalogue vérifié statiquement (25 entrées distinctes) ; test navigateur et CI à confirmer.
+
+- **TR-01, proposé (non implémenté)** : transmissions secrètes conditionnelles, archives consultables, persistance, actions déterministes et édition Studio. Spécification et critères de qualification : [chargement adaptatif](14-adaptive-loading.md), [Studio](20-agir-studio.md). Aucun changement du code ni des 25 messages d'ambiance à ce stade.
