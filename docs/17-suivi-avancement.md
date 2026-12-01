@@ -18,9 +18,9 @@ Mis à jour le 2026-12-01 : AGI-R Lab refondu (en-tête, panneaux sur les bords,
 | P7 AGI-R Lab (Studio) | 🟡 | Interface unique : en-tête Charger/Exporter/Nouvelle scène/Plan/Éditer/Éclairage, catalogue par familles et arborescence par pièces à gauche, inspecteur adapté à la sélection à droite, outils et cube de vue. 12 salles de présentation chargées à la demande, rejeu vérifiable, édition dans la vue 3D, matériaux par face (rugosité, émission), textures et marquages, salle exportée avec ses images en un fichier. Plan d’étage : pièces, murs, ouvertures typées, thèmes, Stylo et Main, structure verrouillée en 3D | Cotes et sélection multiple du plan (PL-2c, PL-2d), niveaux (PL-5), qualification matérielle (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, scénarios B01–B06 avec export, endurance de 50 changements de salle (e2e, textures et canvas stables) | Mesures B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
-| BOOT-V5 Démarrage | ⬜ | Branche `feat/loading-animation-v5` : logo V5, 25 transmissions ; typecheck, lint, 462 tests unitaires, build et `loading.spec` (10/10) passés le 2026-12-01 | Carte compacte aux rechargements, fond limité au `#boot`, code inline vers TypeScript testé, e2e du démarrage, mesure ([proposition](27-proposition-studio-chargement-ghost.md)) |
-| LS Réglages de niveau | ⬜ | Spécification [28](28-parametres-niveau.md) ; capacités `start` / `disk` / `off` décidées | LS-1 à LS-4 |
-| GP Ghost Protocol | ⬜ | Spécification [29](29-ghost-protocol.md) | GP-1 à GP-4, après LS-1/LS-2 |
+| BOOT-V5 Démarrage | ✅ 🔬 | Logo V5 au premier démarrage, carte compacte ensuite, fond limité au démarrage, code TypeScript testé, catalogue versionné de 25 transmissions | Temps de boot mesuré, B07 sur matériel cible |
+| LS Réglages de niveau | 🟡 | LS-1 à LS-3 : schéma v11, panneau « Niveau », 8 capacités `start` / `disk` / `off`, installation par disquette, scène « Modules du robot » | LS-4 diagnostics auteur, LS-6 ressources, LS-7 presets |
+| GP Ghost Protocol | ✅ | GP-1 à GP-3 : schéma v12, résultat `ghost`, Studio, scène « Archives fictives », archive statique jamais chargée | Export d'archives depuis le Studio (facultatif) |
 
 ## 2. Sandbox (lots SB)
 

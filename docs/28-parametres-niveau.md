@@ -1,6 +1,6 @@
 # Paramètres globaux du niveau — contrat Studio / Lab / Player
 
-Statut : SPÉCIFICATION, non implémentée, non mesurée. Origine : branche design/ghost-protocol (docs/level-settings.md), renumérotée le 2026-12-01 ; décision concepteur du même jour sur la source des capacités intégrée (§ 3 bis).
+Statut : IMPLÉMENTÉ en partie le 2026-12-01 (LS-1, LS-2, LS-3 ; voir STATUS et [ADR 0026](adr/0026-capacites-par-niveau-et-disquette.md)) ; LS-4 (diagnostics auteur), LS-6 et LS-7 restent à faire. Non qualifié matériel.
 Audit de main : a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
 Dépendance : ce socle doit précéder l'intégration de Ghost Protocol ([29-ghost-protocol.md](29-ghost-protocol.md)).
 Objectif : un seul document Room, un seul moteur, un panneau de configuration de niveau commun aux éditeurs existants. Ne pas créer de nouvel éditeur ni de deuxième format de salle.
@@ -97,7 +97,7 @@ Résolution : `valeur = room ?? campagne ?? 'start'` ; `off` → indisponible ; 
 
 **État et sauvegarde.** L'ensemble `acquired` est un état de partie (contrairement aux réglages, qui sont du contenu) :
 - dans le World : champ d'instantané pour l'installation faite dans la salle (rejeu et restauration déterministes) ;
-- dans Journey : ensemble persistant transmis d'une salle à l'autre, sauvegarde IndexedDB v2 → v3 avec migration (absent = vide) ;
+- dans Journey : un seul ensemble partagé par toutes les salles de la visite ; chaque instantané de salle le contient (champ facultatif), si bien que la sauvegarde de campagne reste en v2 (absent = vide). Décision d'implémentation, voir [ADR 0026](adr/0026-capacites-par-niveau-et-disquette.md) ;
 - recommencer une salle ne retire pas une capacité déjà installée (jamais de blocage) ; nouvelle partie = ensemble vide.
 
 Résolution une fois à l'entrée de salle et à chaque installation, jamais par frame. Le HUD et les raccourcis suivent l'état effectif ; une capacité non encore débloquée affiche un motif court (« Module saut non installé »).
@@ -156,7 +156,7 @@ Exemples :
 LS-0 : ré-audit HEAD/branches (le projet évolue rapidement), cartographier chemins d'action et UI, baseline tests et benchmarks. Décider migration versionnée selon politique existante ; ne pas écraser les branches concurrentes.
 LS-1 : contrat settings facultatif + résolveur + tests migration/export, pas de nouveaux toggles sans effet. Préserver comportement/fingerprint des anciennes salles.
 LS-2 : panneau Niveau réutilisant lighting, battery, spawn et contrôles existants ; commit/undo/redo, plan 2D et roundtrip room bundle. Séparer préférences utilisateur. Corriger la propriété de l'ambiance floorPlan.
-LS-3a : `lamp` et `jump` avec les trois sources (start/disk/off), `disk.grants`, installation par console, ensemble `acquired` (World + Journey, sauvegarde v3), HUD et scène Lab « module à installer ». Gardes dans World.perform.
+LS-3a : `lamp` et `jump` avec les trois sources (start/disk/off), `disk.grants`, installation par console, ensemble `acquired` (World + Journey, dans les instantanés), HUD et scène Lab « module à installer ». Gardes dans World.perform.
 LS-3b : `camera`, `projector`, `zoom` (contrôles de session, HUD, capture différée).
 LS-3c : `gripper`, `photoMemory` (exception disquette portée), `notebook` ; transitions, objet tenu, mémoire photo conservée.
 Pas de faux switch : une capacité dont les gardes ne sont pas implémentées n'apparaît pas dans le panneau.

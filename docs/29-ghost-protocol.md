@@ -1,6 +1,6 @@
 # Ghost Protocol — archives fictives et fausses pistes diégétiques
 
-Statut : PROPOSITION / NON IMPLÉMENTÉ / NON MESURÉ
+Statut : IMPLÉMENTÉ le 2026-12-01 pour GP-1 à GP-3 (voir STATUS et [ADR 0027](adr/0027-ghost-protocol.md)) ; export d'archives depuis le Studio non fait. Non qualifié matériel.
 Audit : main au commit a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
 Périmètre : spécification pour Codex ; aucune modification du moteur. Origine : branche design/ghost-protocol (docs/ghost-protocol.md), renumérotée le 2026-12-01.
 

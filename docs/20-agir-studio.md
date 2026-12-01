@@ -336,3 +336,12 @@ Statut : spécification uniquement, non implémentée. Contrat principal : [char
 - Aperçu du modal V5 avec sélection manuelle de message, simulation des conditions (avant/après déblocage), visualisation de l'ordre de reconstitution et test de l'accès à tous les fragments requis même avec un chargement instantané. Le mode test ne touche pas à la sauvegarde de campagne réelle.
 - Catalogue de campagne partagé ; pour les salles autonomes, données locales exportables avec leurs dépendances. Export/import versionné, validation des références au chargement, édition annulable ; avertissement bloquant la publication si un fragment indispensable n'a pas de chemin d'accès garanti hors du chargement.
 - Ne présenter ces capacités comme disponibles dans l'interface qu'après implémentation et qualification du moteur (TR-01a à TR-01d).
+
+## Niveau : capacités du robot et Ghost Protocol (2026-12-01)
+
+Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la section « Niveau » de l'inspecteur : taille, départ du robot, structure, style, ambiance, batterie, puis deux blocs.
+
+- **Capacités du robot** : pour la lampe, le saut, l'appareil photo, le projecteur, le zoom, la pince, la mémoire photo et le carnet, « Défaut », « Dès le début », « Par disquette » ou « Désactivée ». « Par disquette » attend une disquette de type « Capacité » dont la « Capacité accordée » est réglée, insérée dans une console AGI-R qui l'accepte. Contrat : [docs/28 § 3 bis](28-parametres-niveau.md).
+- **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/29](29-ghost-protocol.md).
+
+Scènes Lab de référence : « Modules du robot : lampe et saut » et « Archives fictives : anciens codes ».

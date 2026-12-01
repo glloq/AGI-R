@@ -886,18 +886,24 @@ Branche `feat/loading-animation-v5` fusionnée sur `claude/nifty-gauss-vc0k6m`, 
 
 - **TR-01, proposé (non implémenté)** : transmissions secrètes conditionnelles, archives consultables, persistance, actions déterministes et édition Studio. Spécification : [chargement adaptatif](14-adaptive-loading.md), [Studio](20-agir-studio.md).
 
-## Réglages de niveau — LS-1 (2026-12-01)
+## Mise à jour Studio, niveau, démarrage et Ghost Protocol (2026-12-01)
 
-Contrat de données seul, sans effet en jeu (les gardes arrivent avec LS-3a). Spécification : [28-parametres-niveau.md](28-parametres-niveau.md) § 3 bis.
+Plan et décisions : [proposition](27-proposition-studio-chargement-ghost.md), [réglages de niveau](28-parametres-niveau.md), [Ghost Protocol](29-ghost-protocol.md), ADR [0026](adr/0026-capacites-par-niveau-et-disquette.md) et [0027](adr/0027-ghost-protocol.md).
 
-- Schéma de salle **v11** (migration identité depuis v10) : `settings.capabilities` facultatif, une source par capacité (`lamp`, `jump`, `camera`, `projector`, `zoom`, `gripper`, `photoMemory`, `notebook`) parmi `start` / `disk` / `off` ; `disk.grants` permis seulement sur une disquette `capability` (sans lui, elle reste décorative comme avant).
-- Manifeste de campagne : bloc `capabilities` facultatif (`campaignManifestSchema`, exporté par `runtime/journey.ts`).
-- `src/content/level-settings.ts` : résolveur pur (niveau > campagne > défaut moteur ; `photoMemory` par défaut en `disk`, satisfait par la disquette photo portée comme aujourd'hui), résultat gelé. Ni DOM ni rendu ; zod absent du chunk initial.
-- Toutes les salles de la campagne se valident sans réglages. Le changement de version modifie l'empreinte `roomFingerprint` de toutes les salles, comme chaque montée de version précédente ; aucune donnée sauvegardée ne la compare.
-- Tests : `tests/level-settings.test.ts` (11 tests : migration, sources, clés inconnues, `grants`, manifeste, résolution) ; e2e Studio mis à jour pour la v11.
+| Lot | État | Livré | Reste |
+|---|---|---|---|
+| U0 démarrage V5 | ✅ 🔬 | Voir section précédente | Temps de boot mesuré, B07 matériel |
+| LS-1 contrat | ✅ | Schéma v11 : `settings.capabilities` (`start` / `disk` / `off`), `disk.grants`, `capabilities` du manifeste de campagne ; résolveur pur `content/level-settings.ts` | — |
+| LS-2 Studio | ✅ | Bouton « Niveau » (section de l'inspecteur renommée « Niveau ») : un sélecteur par capacité, bloc Ghost Protocol ; « Capacité accordée » des disquettes ; reconstruction de la vue d'édition quand les réglages changent | Onglets séparés, presets (LS-7) |
+| LS-3 capacités | ✅ | `World.can()` : lampe (allumage), saut, pince, lecture photo du projecteur refusés sans capacité ; installation par console ; ensemble acquis partagé par la visite, dans les instantanés ; session : photo, zoom, jumelles, projection, emplacement mémoire, carnet refusés avec motif ; commandes de la vue robot désactivées ; scène Lab « Modules du robot » | Diagnostics auteur (LS-4), ressources des capacités interdites (LS-6) |
+| GP-1 à GP-3 | ✅ | Schéma v12 : `terminal.ghost`, `settings.ghostProtocol` ; résultat `ghost` sans mutation, message terminal > niveau > générique ; Studio (Niveau, inspecteur du terminal) ; scène Lab « Archives fictives » ; fiche statique `public/archives/r01/maintenance/relais-b2.txt` | Export d'archives depuis le Studio (facultatif) |
 
-Prochaines tâches : LS-2 (bouton « Niveau » reprenant la section salle de l'inspecteur), LS-3a (lampe et saut : gardes `World.perform`, installation par console, ensemble acquis et sauvegarde v3).
+Comportement sans réglage : identique à avant (toutes les salles de la campagne se valident sans `settings` ; `photoMemory` reste liée à la disquette photo portée). Le passage en v12 change l'empreinte `roomFingerprint` de toutes les salles, comme chaque montée de version ; aucune donnée sauvegardée ne la compare. Les sauvegardes de campagne restent en v2 (les capacités acquises sont dans les instantanés de salle).
+
+Tests ajoutés : `tests/level-settings.test.ts` (11), `tests/capabilities.test.ts` (8), `tests/ghost-protocol.test.ts` (9), `tests/boot-transmissions.test.ts` (4) ; e2e `capabilities.spec.ts` (2), `ghost-protocol.spec.ts` (2, dont aucune requête vers `/archives/`), `loading.spec.ts` (2 nouveaux).
+
+Non fait : diagnostics auteur (LS-4 : capacité `disk` sans disquette accessible, Ghost activé sans terminal), optimisation des ressources des capacités interdites (LS-6), presets (LS-7), énigmes de transmissions TR-01, mesures de performance et qualification matérielle.
 
 ### Vérifications du 2026-12-01
 
-`npm ci` ; `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 79 fichiers, 477 tests passés ; `npm run build` OK ; e2e « démarrage V5 » et « mouvement réduit » passés (Chromium local, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`). Branche d'origine `feat/loading-animation-v5` : suite e2e complète 106/106. Suite e2e complète de cette branche : en cours au moment de ce commit, résultat à reporter.
+RESULTS_PLACEHOLDER
