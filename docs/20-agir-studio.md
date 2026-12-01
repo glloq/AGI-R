@@ -52,6 +52,20 @@ Ce qui a changé :
 
 - **Défaut corrigé** : la case « Plateau et pieds : le robot passe dessous » s’affichait pour tous les objets. Une règle CSS plus spécifique annulait l’attribut `hidden`.
 
+## Plan d’étage
+
+« Plan d’étage… » (en-tête) ouvre une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
+
+- **Pièce** : glisser pour tracer un rectangle (1 à 100 m de côté). L’aperçu est vert s’il ne chevauche rien. La nouvelle pièce reprend les finitions de la pièce choisie.
+- **Porte** : cliquer un mur entre deux pièces. La porte se cale sur la grille, avec 0,9 m de large et 2,1 m de haut par défaut.
+- **Choisir** : cliquer une pièce ou une porte, glisser une pièce pour la déplacer, <kbd>Suppr</kbd> pour la retirer. Le panneau de droite règle le nom, la position, les dimensions et les finitions du sol, du plafond et des murs côté pièce (matériau et teinte). Pour une porte, il règle la largeur et la hauteur.
+- **Réglages du plan** : nom de la salle, hauteur sous plafond (2 à 8 m), épaisseur des murs.
+- **Modèles** : « Pièce simple 6 × 5 m » et « Étage de bureau » (couloir de 16 m, quatre bureaux, salle de réunion, salle de pause, réserve, sept portes).
+- **Contrôle** : les problèmes s’affichent en clair (chevauchement, porte vers l’extérieur ou dans un angle…), avec le nombre d’éléments de structure sur 110.
+- **Créer la salle** construit une nouvelle salle et l’ouvre en édition. **Appliquer à la salle en cours** reconstruit murs, sols et plafonds en gardant le contenu (Ctrl+Z pour revenir).
+
+Dans l’éditeur 3D, murs, sols, plafonds et linteaux du plan sont verrouillés : pas de poignées, pas de glisser, et les champs de position, Supprimer et Dupliquer sont grisés. Leur apparence reste réglable. Dans l’arborescence, l’œil de chaque ligne masque un objet dans l’éditeur seulement, et « Masquer les plafonds » les masque tous.
+
 ## Modèles de salle
 
 Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bureau, Salle de pause, Salon, Réserve (`content/room-templates.ts`). Les modèles fermés ont une lumière principale zénithale douce (ombres portées mises en cache) et des ombres de contact ; le laboratoire optique reste sombre. Le modèle se choisit par sa vignette 3D (rendue avec le kit du jeu à l’ouverture du formulaire, sans plafond ni murs proches) ; la liste déroulante reste disponible au clavier. Ce sont des pièces fermées, sans fenêtres, indépendantes les unes des autres. Les dimensions vont de 2 à 6 m de côté et de 2 à 3 m de haut. Le mobilier est placé par rapport aux murs : un test vérifie que chaque modèle est valide et sans chevauchement de 3 à 6 m. Une fois créée, la salle reste entièrement modifiable : matériaux, cloisons, obstacles, portes, départ du robot, éclairages.

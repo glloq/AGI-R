@@ -1,0 +1,336 @@
+import { floorPlanSchema, roomSchema, type Entity, type FloorPlan, type Room } from './room';
+
+/**
+ * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
+ * floors, ceilings and lintels, with stable ids. Rooms are rectangles; a wall stands on every
+ * edge between a room and another room or the outside; a door cuts an opening (and a lintel
+ * above it) in a wall between two rooms.
+ */
+
+type PlanRoom = FloorPlan['rooms'][number];
+type PlanDoor = FloorPlan['doors'][number];
+type Finish = PlanRoom['walls'];
+type Vec3 = [number, number, number];
+
+/** Slab thickness of floors and ceilings (m). */
+export const SLAB = 0.15;
+/** Outside faces of the walls (never seen from inside a room). */
+export const EXTERIOR: Finish = { material: 'concrete', tint: '#8a9399' };
+/** Structure entities a plan may generate: room for content within the 150 entities of a room. */
+export const MAX_STRUCTURE = 110;
+
+const EPS = 1e-6;
+/** Tolerance to find the wall a door stands on (m). */
+const ON_WALL = 0.05;
+const round = (value: number) => Math.round(value * 1000) / 1000;
+
+/**
+ * A straight run of wall (or a door opening) on one line of the plan. `axis` is the direction of
+ * the run: 'x' runs along X on the line z = `line`; 'z' runs along Z on x = `line`. `before` is
+ * the room on the smaller side (north of an 'x' run, west of a 'z' run), `after` the other one.
+ */
+export interface Segment {
+  readonly axis: 'x' | 'z';
+  readonly line: number;
+  readonly from: number;
+  readonly to: number;
+  readonly kind: 'wall' | 'door';
+  readonly before?: PlanRoom;
+  readonly after?: PlanRoom;
+  readonly door?: PlanDoor;
+}
+
+/** The room strictly containing a point of the ground, if any. */
+export function roomAt(plan: Pick<FloorPlan, 'rooms'>, x: number, z: number) {
+  return plan.rooms.find(room => x > room.x + EPS && x < room.x + room.width - EPS && z > room.z + EPS && z < room.z + room.depth - EPS);
+}
+
+/** Every room edge as a line with its range: 'x' edges (north, south), 'z' edges (west, east). */
+function edges(plan: FloorPlan) {
+  return plan.rooms.flatMap(room => [
+    { axis: 'x' as const, line: room.z, from: room.x, to: room.x + room.width },
+    { axis: 'x' as const, line: room.z + room.depth, from: room.x, to: room.x + room.width },
+    { axis: 'z' as const, line: room.x, from: room.z, to: room.z + room.depth },
+    { axis: 'z' as const, line: room.x + room.width, from: room.z, to: room.z + room.depth },
+  ]);
+}
+
+/** The wall line a door stands on, its centre along it and its span, or undefined. */
+export function doorPlacement(plan: FloorPlan, door: PlanDoor) {
+  for (const edge of edges(plan)) {
+    const across = edge.axis === 'x' ? door.z : door.x;
+    const along = edge.axis === 'x' ? door.x : door.z;
+    if (Math.abs(across - edge.line) <= ON_WALL && along >= edge.from - EPS && along <= edge.to + EPS) {
+      return { axis: edge.axis, line: edge.line, from: along - door.width / 2, to: along + door.width / 2 };
+    }
+  }
+  return undefined;
+}
+
+/** Splits every edge line into runs of wall and door openings, each with the rooms on its sides. */
+export function planSegments(plan: FloorPlan): Segment[] {
+  const lines = new Map<string, { axis: 'x' | 'z'; line: number; points: number[] }>();
+  const add = (axis: 'x' | 'z', line: number, ...points: number[]) => {
+    const key = `${axis}:${round(line)}`;
+    const entry = lines.get(key) ?? { axis, line: round(line), points: [] };
+    entry.points.push(...points.map(round));
+    lines.set(key, entry);
+  };
+  for (const edge of edges(plan)) add(edge.axis, edge.line, edge.from, edge.to);
+  const placed = plan.doors.map(door => ({ door, at: doorPlacement(plan, door) }));
+  for (const { at } of placed) if (at) add(at.axis, at.line, at.from, at.to);
+  const segments: Segment[] = [];
+  for (const { axis, line, points } of [...lines.values()].sort((a, b) => a.axis.localeCompare(b.axis) || a.line - b.line)) {
+    const sorted = [...new Set(points)].sort((a, b) => a - b);
+    const runs: Segment[] = [];
+    for (let i = 0; i + 1 < sorted.length; i++) {
+      const from = sorted[i]!;
+      const to = sorted[i + 1]!;
+      if (to - from < EPS) continue;
+      const middle = (from + to) / 2;
+      const before = axis === 'x' ? roomAt(plan, middle, line - 0.01) : roomAt(plan, line - 0.01, middle);
+      const after = axis === 'x' ? roomAt(plan, middle, line + 0.01) : roomAt(plan, line + 0.01, middle);
+      if (!before && !after) continue;
+      const door = placed.find(({ at }) => at && at.axis === axis && Math.abs(at.line - line) < EPS && at.from <= from + EPS && at.to >= to - EPS)?.door;
+      const previous = runs.at(-1);
+      // Consecutive pieces with the same rooms and kind make one run.
+      if (previous && Math.abs(previous.to - from) < EPS && previous.kind === (door ? 'door' : 'wall') &&
+        previous.before === before && previous.after === after && previous.door === door) {
+        runs[runs.length - 1] = { ...previous, to };
+      } else runs.push({ axis, line, from, to, kind: door ? 'door' : 'wall', before, after, door });
+    }
+    segments.push(...runs);
+  }
+  return segments;
+}
+
+/** Problems that keep the plan from being built, in words (empty: the plan is valid). */
+export function checkFloorPlan(input: FloorPlan): string[] {
+  const plan = floorPlanSchema.parse(input);
+  const problems: string[] = [];
+  const ids = new Set<string>();
+  for (const room of plan.rooms) {
+    if (ids.has(room.id)) problems.push(`Deux pièces portent l’identifiant « ${room.id} ».`);
+    ids.add(room.id);
+  }
+  plan.rooms.forEach((a, i) => plan.rooms.slice(i + 1).forEach(b => {
+    const x = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+    const z = Math.min(a.z + a.depth, b.z + b.depth) - Math.max(a.z, b.z);
+    if (x > EPS && z > EPS) problems.push(`Les pièces « ${a.label} » et « ${b.label} » se chevauchent.`);
+  }));
+  if (problems.length) return problems;
+  const segments = planSegments(plan);
+  const spans: { axis: string; line: number; from: number; to: number }[] = [];
+  plan.doors.forEach((door, index) => {
+    const name = `La porte ${index + 1}`;
+    if (plan.doors.findIndex(item => item.id === door.id) !== index) problems.push(`${name} reprend l’identifiant « ${door.id} ».`);
+    const at = doorPlacement(plan, door);
+    if (!at) {
+      problems.push(`${name} n’est pas sur un mur.`);
+      return;
+    }
+    if (door.height > plan.height - 0.05) problems.push(`${name} est plus haute que les murs (${plan.height} m).`);
+    const pieces = segments.filter(item => item.door === door);
+    const covered = pieces.reduce((sum, item) => sum + item.to - item.from, 0);
+    if (pieces.some(item => !item.before || !item.after) || covered < door.width - 0.01) {
+      problems.push(`${name} donne sur l’extérieur : une porte relie deux pièces.`);
+    }
+    // A door keeps a wall thickness of clear wall to the nearest crossing wall (no door in a corner).
+    const crossing = segments.filter(item => item.axis !== at.axis && item.kind === 'wall' &&
+      item.from <= at.line + EPS && item.to >= at.line - EPS &&
+      item.line > at.from - plan.wall - EPS && item.line < at.to + plan.wall + EPS);
+    if (crossing.length) problems.push(`${name} est trop près d’un angle de mur : éloignez-la d’au moins ${plan.wall} m.`);
+    if (spans.some(other => other.axis === at.axis && Math.abs(other.line - at.line) < EPS && other.from < at.to - EPS && other.to > at.from + EPS)) {
+      problems.push(`${name} chevauche une autre porte.`);
+    }
+    spans.push({ axis: at.axis, line: at.line, from: at.from, to: at.to });
+  });
+  if (!problems.length) {
+    const count = structureCount(plan, segments);
+    if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 150 entités d’une salle).`);
+  }
+  return problems;
+}
+
+function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
+  const lintels = segments.filter(item => item.kind === 'door' && item.door!.height < plan.height - 0.01).length;
+  return plan.rooms.length * 2 + segments.filter(item => item.kind === 'wall').length + lintels;
+}
+
+/**
+ * Ends of the wall runs, so that boxes never overlap (no flickering faces):
+ * - L corner: the 'x' run covers the corner square, the 'z' run stops at its face;
+ * - T junction: the run that ends stops at the face of the run that goes on (the one that goes on
+ *   may be made of several runs, one per pair of rooms);
+ * - crossing (+): the 'z' runs go on, the 'x' runs stop at their faces;
+ * - a run that goes on in line (another wall, a door opening) keeps its end.
+ */
+function trimmed(segment: Segment, all: readonly Segment[], half: number): [number, number] {
+  const end = (at: number, outward: number) => {
+    const inLine = all.some(other => other !== segment && other.axis === segment.axis && Math.abs(other.line - segment.line) < EPS &&
+      (Math.abs(other.from - at) < EPS || Math.abs(other.to - at) < EPS));
+    const crossing = all.filter(other => other.axis !== segment.axis && other.kind === 'wall' && Math.abs(other.line - at) < EPS &&
+      other.from <= segment.line + EPS && other.to >= segment.line - EPS);
+    if (!crossing.length) return at;
+    const below = crossing.some(other => other.from < segment.line - EPS);
+    const above = crossing.some(other => other.to > segment.line + EPS);
+    const stop = at - outward * half;
+    if (segment.axis === 'x') {
+      if (below && above) return stop;
+      return inLine ? at : at + outward * half;
+    }
+    return inLine ? at : stop;
+  };
+  return [end(segment.from, -1), end(segment.to, 1)];
+}
+
+const finishOf = (finish: Finish) => ({ material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) });
+const colourOf = (finish: Finish, fallback: string) => finish.tint ?? fallback;
+
+/** The face materials of a wall box: each side gets the walls of the room it faces. */
+function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<Entity['surface']> {
+  const faces: Record<string, ReturnType<typeof finishOf>> = {};
+  const [x, , z] = position;
+  const [w, , d] = size;
+  const sides = { north: [x, z - d / 2 - 0.02], south: [x, z + d / 2 + 0.02], west: [x - w / 2 - 0.02, z], east: [x + w / 2 + 0.02, z] } as const;
+  for (const [face, [px, pz]] of Object.entries(sides)) {
+    const room = roomAt(plan, px, pz);
+    if (room) faces[face] = finishOf(room.walls);
+  }
+  return { ...finishOf(EXTERIOR), faces };
+}
+
+/** The structure entities of a plan: floors, ceilings, walls and lintels, with stable ids. */
+export function floorPlanEntities(input: FloorPlan): Entity[] {
+  const plan = floorPlanSchema.parse(input);
+  const { height, wall } = plan;
+  const segments = planSegments(plan);
+  const entities: Entity[] = [];
+  for (const room of plan.rooms) {
+    const centre = [round(room.x + room.width / 2), 0, round(room.z + room.depth / 2)] as const;
+    entities.push({
+      id: `plan-floor-${room.id}`, label: `Sol · ${room.label}`, structure: 'floor', solid: true,
+      position: [centre[0], -SLAB / 2, centre[2]], size: [room.width, SLAB, room.depth],
+      color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor),
+    } as Entity, {
+      id: `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}`, structure: 'ceiling', solid: true, castShadow: false,
+      position: [centre[0], round(height + SLAB / 2), centre[2]], size: [room.width, SLAB, room.depth],
+      color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),
+    } as Entity);
+  }
+  let count = 0;
+  for (const segment of segments) {
+    if (segment.kind === 'wall') {
+      const [from, to] = trimmed(segment, segments, wall / 2);
+      // Exact centre and length (a rounded centre would make neighbouring runs overlap).
+      const middle = (from + to) / 2;
+      const position: Vec3 = segment.axis === 'x' ? [middle, height / 2, segment.line] : [segment.line, height / 2, middle];
+      const size: Vec3 = segment.axis === 'x' ? [to - from, height, wall] : [wall, height, to - from];
+      const names = [segment.before, segment.after].filter(Boolean).map(room => room!.label);
+      entities.push({
+        id: `plan-wall-${++count}`, label: `Mur · ${names.join(' / ')}`, structure: 'wall', solid: true,
+        position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
+        surface: wallSurface(plan, position, size),
+      } as Entity);
+    } else if (segment.door!.height < height - 0.01) {
+      const door = segment.door!;
+      const middle = (segment.from + segment.to) / 2;
+      const y = (door.height + height) / 2;
+      const position: Vec3 = segment.axis === 'x' ? [middle, y, segment.line] : [segment.line, y, middle];
+      const length = segment.to - segment.from;
+      const size: Vec3 = segment.axis === 'x' ? [length, height - door.height, wall] : [wall, height - door.height, length];
+      const surface = wallSurface(plan, position, size);
+      entities.push({
+        id: `plan-lintel-${door.id}`, label: `Linteau · ${segment.before!.label} / ${segment.after!.label}`, structure: 'lintel', solid: true,
+        position, size, color: colourOf(segment.before!.walls, '#b9b4aa'),
+        surface: { ...surface, faces: { ...surface.faces, bottom: finishOf(segment.before!.walls) } },
+      } as Entity);
+    }
+  }
+  return entities;
+}
+
+/** Where R-01 starts: the middle of the first room. */
+function startOf(plan: FloorPlan): Vec3 {
+  const room = plan.rooms[0]!;
+  return [round(room.x + room.width / 2), 0, round(room.z + room.depth / 2)];
+}
+
+/** A new room document built from a plan (no lights: the author adds them; faint fill suns). */
+export function floorPlanRoom(input: FloorPlan, id: string, title: string): Room {
+  const plan = floorPlanSchema.parse(input);
+  const problems = checkFloorPlan(plan);
+  if (problems.length) throw new Error(problems.join(' '));
+  return roomSchema.parse({
+    schemaVersion: 5, id, title, spawn: startOf(plan),
+    lighting: { ambient: 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
+    entities: floorPlanEntities(plan), links: [], floorPlan: plan,
+  });
+}
+
+/**
+ * Rebuilds the structure of a room from a plan: entities marked `structure` are replaced, every
+ * other entity, link and setting stays. R-01 moves to the first room if its start is now outside.
+ */
+export function applyFloorPlan(room: Room, input: FloorPlan): Room {
+  const plan = floorPlanSchema.parse(input);
+  const problems = checkFloorPlan(plan);
+  if (problems.length) throw new Error(problems.join(' '));
+  const kept = room.entities.filter(entity => !entity.structure);
+  const inside = roomAt(plan, room.spawn[0], room.spawn[2]);
+  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities: [...floorPlanEntities(plan), ...kept], floorPlan: plan });
+}
+
+/**
+ * What a structure entity may not do in the 3D editor: move, resize, turn or disappear. Returns
+ * the reason when `after` changes the structure of `before` (the plan is where walls change).
+ */
+export function structureChange(before: Room, after: Room): string | undefined {
+  const next = new Map(after.entities.map(entity => [entity.id, entity]));
+  for (const entity of before.entities) {
+    if (!entity.structure) continue;
+    const now = next.get(entity.id);
+    const moved = !now || now.structure !== entity.structure || now.position.some((value, axis) => Math.abs(value - entity.position[axis]!) > EPS) ||
+      now.size.some((value, axis) => Math.abs(value - entity.size[axis]!) > EPS) || (now.yaw ?? 0) !== (entity.yaw ?? 0) ||
+      JSON.stringify(now.tilt ?? null) !== JSON.stringify(entity.tilt ?? null);
+    if (moved) return `« ${entity.label} » suit le plan d’étage : murs, sols et plafonds se modifient dans « Plan d’étage… ».`;
+  }
+  return undefined;
+}
+
+const finish = (material: string, tint?: string): Finish => ({ material, ...(tint ? { tint } : {}) }) as Finish;
+
+/** One room of `width` × `depth` metres (any size the schema allows), centred on the origin. */
+export function singleRoomPlan(width = 6, depth = 5, height = 2.6): FloorPlan {
+  return floorPlanSchema.parse({
+    version: 1, height, wall: 0.15, doors: [],
+    rooms: [{ id: 'piece-1', label: 'Pièce', x: round(-width / 2), z: round(-depth / 2), width, depth,
+      floor: finish('concrete', '#7d8589'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#d9d4ca') }],
+  });
+}
+
+/**
+ * « Étage de bureau » : a 2 m corridor between four offices to the north and a meeting room, a
+ * break room and a storeroom to the south, 16 × 10 m, every room opening on the corridor.
+ */
+export function officeFloorPlan(): FloorPlan {
+  const office = (n: number, x: number) => ({
+    id: `bureau-${n}`, label: `Bureau ${n}`, x, z: -5, width: 4, depth: 4,
+    floor: finish('carpet', '#a9b6c6'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#e1ddd3'),
+  });
+  return floorPlanSchema.parse({
+    version: 1, height: 2.6, wall: 0.15,
+    rooms: [
+      { id: 'couloir', label: 'Couloir', x: -8, z: -1, width: 16, depth: 2, floor: finish('tiles', '#c9c4b8'), ceiling: finish('ceiling-tiles'), walls: finish('wallpaper', '#cfd6d2') },
+      office(1, -8), office(2, -4), office(3, 0), office(4, 4),
+      { id: 'reunion', label: 'Salle de réunion', x: -8, z: 1, width: 8, depth: 4, floor: finish('wood'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#d7dde3') },
+      { id: 'pause', label: 'Salle de pause', x: 0, z: 1, width: 4, depth: 4, floor: finish('checker'), ceiling: finish('ceiling-tiles'), walls: finish('painted', '#d8e4d0') },
+      { id: 'reserve', label: 'Réserve', x: 4, z: 1, width: 4, depth: 4, floor: finish('concrete'), ceiling: finish('panels'), walls: finish('brick') },
+    ],
+    doors: [
+      { id: 'porte-bureau-1', x: -6, z: -1 }, { id: 'porte-bureau-2', x: -2, z: -1 },
+      { id: 'porte-bureau-3', x: 2, z: -1 }, { id: 'porte-bureau-4', x: 6, z: -1 },
+      { id: 'porte-reunion', x: -4, z: 1 }, { id: 'porte-pause', x: 2, z: 1 }, { id: 'porte-reserve', x: 6, z: 1 },
+    ],
+  });
+}

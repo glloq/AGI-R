@@ -830,17 +830,19 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
       await page.clock.runFor(600);
     }
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
-    await page.keyboard.press('e');
+    let state = `avant : ${await page.locator('[data-status]').textContent()}`;
+    // The photo is taken in real time (the clock runs, R-01 stands still), then the clock pauses
+    // again: on the CI browser, advancing the paused clock across the capture frame never returned.
     // Slow runners draw a frame every few hundred milliseconds: the photo may take a while.
-    // The status line says why when it does not come (not in the robot view, capture refused).
-    let state = '';
+    await page.clock.resume();
+    await page.keyboard.press('e');
     await expect.poll(async () => {
-      await page.clock.runFor(100);
       state = `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')}`;
       return Number(await canvas.getAttribute('data-photos'));
-    }, { timeout: 20_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
+    }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
       throw new Error(`${(error as Error).message}\n${shooting} · état : ${state}`);
     });
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
     const clues = await clueContrast(page);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);

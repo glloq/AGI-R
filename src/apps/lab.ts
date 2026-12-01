@@ -7,6 +7,8 @@ import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
+import { mountFloorPlan } from './floor-plan-dialog';
+import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
 import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
@@ -275,6 +277,8 @@ export function mount(host: HTMLElement) {
     }
   }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
+  /** The room created in the Studio being edited and played (not one of the scenes). */
+  let authored: { id: string; guide: string } | undefined;
   function rebuild(room: Room, editable: boolean) {
     const orbit = active ? session.orbit : undefined;
     if (active) session.dispose();
@@ -295,8 +299,12 @@ export function mount(host: HTMLElement) {
       step.disabled = !paused;
       trace.textContent = '';
       replayResult.textContent = '';
-      const selected = findLabScene(scene.value);
-      if (selected) describe(selected);
+      // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
+      if (authored?.id === room.id) showToast(authored.guide);
+      else {
+        const selected = findLabScene(scene.value);
+        if (selected) describe(selected);
+      }
     }
   }
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
@@ -476,6 +484,7 @@ export function mount(host: HTMLElement) {
       host.querySelector<HTMLDetailsElement>('[data-new-room]')!.open = false;
       title.textContent = room.title;
       guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      authored = { id: room.id, guide: `${room.title} : salle créée dans le Studio.` };
       await editor.edit(room);
       syncMode();
     } catch (error) {
@@ -483,8 +492,36 @@ export function mount(host: HTMLElement) {
     }
   };
 
+  // « Plan d’étage… » : rooms, walls and doors on a 2D plan; a new room, or the structure of the
+  // room being edited rebuilt (its content stays).
+  const floorPlan = mountFloorPlan(host, {
+    current: () => (editor.editing ? editor.document : undefined),
+    build: floorPlanRoom,
+    create: async room => {
+      title.textContent = room.title;
+      guide.textContent = 'Plan d’étage : glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Jouer ».';
+      authored = { id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` };
+      await editor.edit(room);
+      syncMode();
+    },
+    apply: plan => {
+      const room = editor.document;
+      if (!room) return false;
+      try {
+        const done = editor.commitPlan(applyFloorPlan(room, plan));
+        if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
+        return done;
+      } catch (error) {
+        editor.report(describeError(error));
+        return false;
+      }
+    },
+  });
+  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => floorPlan.open();
+
   scene.onchange = async () => {
     currentStation = undefined;
+    authored = undefined;
     fillStations(findLabScene(scene.value));
     if (await reset()) history.replaceState(history.state, '', link.href);
   };

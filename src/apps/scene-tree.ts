@@ -12,6 +12,7 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-infer title="Relie chaque objet libre à ce qui le porte : sol, table, mur, plafond">Lier par contact</button>
       <button type="button" data-tree-expand>Tout déplier</button>
       <button type="button" data-tree-collapse>Tout replier</button>
+      <button type="button" data-tree-ceilings title="Masque ou réaffiche tous les plafonds dans l’éditeur (le jeu les garde)">Masquer les plafonds</button>
     </div>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
     <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
@@ -75,7 +76,20 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
     tag.textContent = node.children.length ? `${kind(node.entity)} · ${node.children.length}` : kind(node.entity);
-    row.append(toggle, label, tag);
+    // Eye: hides the object in the editor view only (a wall or a ceiling in the way, for example).
+    const eye = document.createElement('button');
+    eye.type = 'button';
+    eye.className = 'scene-tree-eye';
+    const hidden = editor.isHidden(node.entity.id);
+    eye.dataset.hidden = String(hidden);
+    eye.textContent = hidden ? '○' : '◉';
+    eye.setAttribute('aria-label', `${hidden ? 'Afficher' : 'Masquer'} « ${node.entity.label} » dans l’éditeur`);
+    eye.title = hidden ? 'Afficher dans l’éditeur' : 'Masquer dans l’éditeur (le jeu le garde)';
+    eye.onclick = event => {
+      event.stopPropagation();
+      editor.setHidden([node.entity.id], !editor.isHidden(node.entity.id));
+    };
+    row.append(toggle, label, tag, eye);
     row.onclick = event => {
       if (event.shiftKey) editor.toggle(node.entity.id);
       else editor.select(node.entity.id);
@@ -164,7 +178,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '']))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
+    const key = `${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id)]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
     if (!force && key === shown) return;
     shown = key;
     tree.replaceChildren(globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
@@ -180,6 +194,13 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     render(true);
   };
   root.querySelector<HTMLButtonElement>('[data-tree-infer]')!.onclick = onInfer;
+  // Ceilings: those of a floor plan, and any wide thin slab up high (closed rooms).
+  root.querySelector<HTMLButtonElement>('[data-tree-ceilings]')!.onclick = () => {
+    const ceilings = (editor.document?.entities ?? []).filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' ||
+      (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
+    const ids = ceilings.map(entity => entity.id);
+    editor.setHidden(ids, ids.some(id => !editor.isHidden(id)));
+  };
   const stop = editor.onChange(() => render());
   return { render: () => render(true), dispose: stop };
 }

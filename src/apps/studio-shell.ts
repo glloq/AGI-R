@@ -3,6 +3,7 @@ import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 import { visualSecretMarkup } from './visual-secret-dialog';
 import { lightingPanelMarkup } from './lighting-panel';
+import { floorPlanMarkup } from './floor-plan-dialog';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
 
 /**
@@ -33,6 +34,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="submit">Créer et éditer</button>
             </form>
           </details>
+          <button type="button" data-open-floor-plan title="Pièces, murs et portes sur un plan 2D, textures par pièce ; crée une salle ou reconstruit celle en cours">Plan d’étage…</button>
           <span class="studio-toggles" role="group" aria-label="Panneaux">
             <button type="button" data-toggle-panel="left" data-edit-only aria-pressed="true">Catalogue</button>
             <button type="button" data-toggle-panel="right" data-edit-only aria-pressed="true">Inspecteur</button>
@@ -44,6 +46,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         </div>
       </div>
 ${lightingPanelMarkup}
+${floorPlanMarkup}
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>

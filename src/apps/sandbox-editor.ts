@@ -1,5 +1,6 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
+import { structureChange } from '../content/floor-plan';
 import { rotateEntity, tiltEntity } from '../content/room-edit';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
@@ -38,6 +39,7 @@ export const sandboxEditorMarkup = `
         ${entityFieldsMarkup}
         </details>
         <details class="edit-group" open data-transform><summary>Position et forme</summary>
+        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ». Son apparence se règle ici.</p>
         <label>Nom <input data-edit-label maxlength="80"></label>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
@@ -179,15 +181,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
   /** Shows the arrows or rings of the current tool at the centre of the selection. */
+  /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
+  const structural = () => group().some(item => item.structure);
   function updateGizmo(hot?: Axis) {
     if (!editing()) return;
     const box = groupBox(group());
-    host.session().edit.gizmo(tool === 'move' || tool === 'rotate' ? tool : undefined, box?.position, hot);
+    host.session().edit.gizmo((tool === 'move' || tool === 'rotate') && !structural() ? tool : undefined, box?.position, hot);
   }
   /** Gizmo handle under the pointer for the current tool. */
   function handleAt(x: number, y: number) {
     const box = groupBox(group());
-    if (!box || (tool !== 'move' && tool !== 'rotate')) return undefined;
+    if (!box || (tool !== 'move' && tool !== 'rotate') || structural()) return undefined;
     const { origin, direction } = host.session().edit.ray(x, y);
     const center = box.position as Vec3;
     const scale = Math.hypot(...center.map((value, k) => value - origin[k]!)) * GIZMO_SCALE;
@@ -257,11 +261,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
-    showSections(current);
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       if (!control.closest('[data-object-settings]')) control.disabled = !current;
     }
+    showSections(current);
     undoButton.disabled = !past.length;
     redoButton.disabled = !future.length;
     showLinks();
@@ -286,6 +290,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking && q<HTMLElement>('[data-colliders-label]').hidden);
     q<HTMLElement>('[data-transform]').hidden = !current;
     q<HTMLElement>('[data-selection-actions]').hidden = !current;
+    // Structure: position, size and the actions that move or remove it belong to the plan.
+    const fixed = Boolean(current?.structure);
+    q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
+    for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button, [data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')) {
+      control.disabled = !current || fixed;
+    }
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
   }
 
@@ -350,7 +360,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /** Validates a candidate document; on success it becomes the draft (undoable). */
-  function commit(candidate: unknown, keepSelection = selected) {
+  /**
+   * `plan`: a change made by the floor plan (« Plan d’étage… »), the only one allowed to move,
+   * resize or remove walls, floors, ceilings and lintels (entities with `structure`).
+   */
+  function commit(candidate: unknown, keepSelection = selected, plan = false) {
     if (!draft) return false;
     // Linked objects follow their parent (moves and quarter turns); deleted parents free them.
     try {
@@ -362,6 +376,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
+      return false;
+    }
+    const fixed = plan ? undefined : structureChange(draft, parsed.data);
+    if (fixed) {
+      message.textContent = fixed;
+      showSelection();
       return false;
     }
     past.push(draft);
@@ -490,8 +510,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     chooseFace(clicked);
-    // Only « Déplacer » drags an object along the floor; the other tools just choose.
-    if (tool !== 'move') return;
+    // Only « Déplacer » drags an object along the floor; the other tools just choose. The
+    // structure of a floor plan stays where the plan puts it.
+    if (tool !== 'move' || hit.structure) return;
     if (hit.id !== selected) {
       // Pressing another member of the group makes it the main one and drags the whole group.
       extra.delete(hit.id);
@@ -843,6 +864,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     edit(room?: Room) { return enter(room); },
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
+    /** Entities hidden in the editor view (H, « Masquer », the eye of the scene tree). */
+    isHidden(id: string) { return hidden.has(id); },
+    /** Hides or shows entities in the editor view only (the game always shows them). */
+    setHidden(ids: readonly string[], hide: boolean) {
+      if (!editing()) return;
+      for (const id of ids) if (hide) hidden.add(id); else hidden.delete(id);
+      if (selected && hidden.has(selected)) select(undefined);
+      else showSelection();
+      applyVisibility();
+    },
+    /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
+    commitPlan(candidate: unknown) { return commit(candidate, selected, true); },
     select(id: string | undefined) { select(id); },
     /** Reloads the imported textures offered as materials (after an import or a deletion). */
     async refreshTextures() {

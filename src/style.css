@@ -322,3 +322,19 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
    settings on the right). */
 .studio-pick { display: grid; gap: 4px; margin-bottom: 8px; }
 .studio-pick select { width: 100%; }
+.scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
+.scene-tree-eye[data-hidden='true'] { color: #7a8790; }
+
+/* « Plan d’étage » : the 2D plan on the left, the plan and selection settings on the right. */
+.floor-plan { width: min(1080px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); }
+.floor-plan-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.floor-plan canvas { width: 100%; height: auto; border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+.floor-plan canvas[data-plan-tool='select'] { cursor: pointer; }
+.floor-plan-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin-bottom: 8px; }
+.floor-plan-tools [aria-pressed='true'] { background: #d7a464; color: #10181d; }
+.floor-plan-side { display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
+.floor-plan-side fieldset { display: grid; gap: 6px; }
+.floor-plan-finish { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+.floor-plan-problems { color: #f08a7e; margin: 0; padding-left: 18px; font-size: .85rem; }
+.floor-plan [hidden] { display: none !important; }
+@media (max-width: 800px) { .floor-plan-layout { grid-template-columns: 1fr; } }

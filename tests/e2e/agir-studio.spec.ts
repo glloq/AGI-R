@@ -836,3 +836,65 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(canvas).toHaveAttribute('data-edit-selection', /^spot/);
   await expect(right.locator('[data-appearance]')).toBeHidden();
 });
+
+test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafonds masqués, pièce et porte ajoutées au plan', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 60_000);
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Plan d’étage…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  await dialog.getByLabel('Modèle').selectOption('office');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '8');
+  await expect(plan).toHaveAttribute('data-plan-doors', '7');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await expect(dialog.locator('[data-plan-summary]')).toContainText('éléments de structure');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-dialog.png` });
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étage de bureau');
+  await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.rooms).toHaveLength(8);
+  const walls = room.entities.filter((entity: { structure?: string }) => entity.structure === 'wall');
+  expect(walls.length).toBeGreaterThan(10);
+  // A wall cannot be moved in 3D: no handles, transform fields off, the plan is where it changes.
+  const wall = walls[0];
+  await page.locator('[data-edit-entity]').selectOption(wall.id);
+  await expect(page.locator('[data-structure-hint]')).toBeVisible();
+  await expect(page.locator('[data-transform]').getByLabel('X (m)')).toBeDisabled();
+  await expect(page.locator('[data-edit-delete]')).toBeDisabled();
+  // Its appearance is still set here (material of its faces).
+  await expect(page.locator('[data-surface-fields]')).toBeVisible();
+  // Ceilings hidden in the editor from the scene tree; one wall hidden with its eye.
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.getByRole('button', { name: 'Masquer les plafonds' }).click();
+  await expect(page.locator('[data-tree-item="plan-ceiling-couloir"] .scene-tree-eye')).toHaveAttribute('data-hidden', 'true');
+  await page.locator(`[data-tree-item="${wall.id}"] .scene-tree-eye`).click();
+  await expect(page.locator(`[data-tree-item="${wall.id}"] .scene-tree-eye`)).toHaveAttribute('data-hidden', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) {
+    await page.waitForTimeout(1000);
+    await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-3d.png` });
+  }
+  // Back in the plan: a new room drawn east of the corridor, a door to it, applied to this room.
+  await page.getByRole('button', { name: 'Plan d’étage…' }).click();
+  await expect(plan).toHaveAttribute('data-plan-rooms', '8');
+  const box = (await plan.boundingBox())!;
+  // The plan spans x −10..10 and z −7..7 around its centre: the corridor ends at x = 8.
+  const scale = Math.min(box.width / 20, box.height / 14);
+  const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
+  await page.mouse.move(at(8, -1).x, at(8, -1).y);
+  await page.mouse.down();
+  await page.mouse.move(at(10, 1).x, at(10, 1).y, { steps: 6 });
+  await page.mouse.up();
+  await expect(plan).toHaveAttribute('data-plan-rooms', '9');
+  await dialog.getByRole('button', { name: 'Porte', exact: true }).click();
+  await page.mouse.click(at(8, 0).x, at(8, 0).y);
+  await expect(plan).toHaveAttribute('data-plan-doors', '8');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
+  await expect(dialog).toBeHidden();
+  const rebuilt = await downloadRoom(page);
+  expect(rebuilt.floorPlan.rooms).toHaveLength(9);
+  expect(rebuilt.entities.some((entity: { id: string }) => entity.id === 'plan-floor-piece-9')).toBe(true);
+});

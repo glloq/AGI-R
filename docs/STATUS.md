@@ -85,6 +85,36 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Plan d’étage : pièces, murs et portes en 2D, structure verrouillée en 3D (2026-12-01)
+
+Décision : [ADR 0019](adr/0019-plan-d-etage.md).
+
+- **Modèle** : `floorPlan` dans le document de salle (facultatif, version 1), avec les pièces (rectangles de 1 à 100 m), les portes, la hauteur et l’épaisseur des murs. Les finitions du sol, du plafond et des murs sont réglées par pièce.
+- **Génération** (`src/content/floor-plan.ts`, pure) :
+  - murs partagés entre pièces voisines ;
+  - ouvertures de porte avec linteau ;
+  - chaque face de mur prend la texture de la pièce qu’elle regarde ;
+  - jonctions en L, T et + sans recouvrement ;
+  - validation en mots, et 110 éléments de structure au plus.
+- **Studio** :
+  - fenêtre « Plan d’étage… » : tracer, porte, choisir et déplacer, finitions, modèles « Pièce simple » et « Étage de bureau » ;
+  - « Créer la salle » ou « Appliquer à la salle en cours » (le contenu reste) ;
+  - structure verrouillée dans l’éditeur 3D, apparence réglable ;
+  - œil par objet et « Masquer les plafonds » dans l’arborescence.
+- **Correction** : une salle créée dans le Studio (modèle ou plan) garde son propre message en jeu. Elle n’affiche plus l’objectif de la scène précédente.
+- **Mesures** (rendu logiciel, mode jeu) :
+  - pièce simple : 18,7 images/s, 14 appels de rendu ;
+  - étage de bureau (8 pièces, 57 éléments de structure) : 13,4 images/s, 19 appels de rendu, 1 226 triangles ;
+  - pas encore qualifié sur matériel ancien.
+- **Tests** :
+  - `tests/floor-plan.test.ts` (pièces de 3 × 2 à 80 × 60 m fermées, aucun recouvrement, croix, portes franchissables sous linteau, textures par côté, refus, reconstruction qui garde le contenu, verrou) ;
+  - e2e « plan d’étage » (modèle, création, verrou, plafonds masqués, pièce et porte tracées, application).
+- **Limites** :
+  - murs droits à angle droit seulement ;
+  - un seul niveau ;
+  - les portes du plan sont des ouvertures (une porte mécanique s’ajoute du catalogue) ;
+  - pas de lumières générées.
+
 ## Studio : catalogue pour ajouter, inspecteur pour régler (2026-12-01)
 
 Audit et règles : [docs/20, « Responsabilités des panneaux »](20-agir-studio.md#responsabilités-des-panneaux).
