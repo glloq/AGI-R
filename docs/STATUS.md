@@ -906,4 +906,4 @@ Non fait : diagnostics auteur (LS-4 : capacité `disk` sans disquette accessible
 
 ### Vérifications du 2026-12-01
 
-RESULTS_PLACEHOLDER
+`npm run typecheck`, `npm run lint` OK ; `npm test` 81 fichiers, 494 tests passés. Suite e2e complète : en cours, résultat à reporter ici avant la fusion sur main.
