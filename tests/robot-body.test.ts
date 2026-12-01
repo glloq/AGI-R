@@ -54,7 +54,7 @@ test('la batterie se vide en roulant et avec la lampe, puis bloque déplacements
   expect(world.player).toEqual(where);
   expect(world.apply({ type: 'lamp' })).toBe(false);
   const snapshot = world.snapshot();
-  expect(snapshot.body).toEqual({ head: 0, lamp: false, charge: 0 });
+  expect(snapshot.body).toEqual({ head: 0, lamp: false, charge: 0, aim: [0, 0, 0] });
   expect(World.restore(room, snapshot)?.body.empty).toBe(true);
   expect(World.restore(room, { ...snapshot, body: { head: 0, lamp: false, charge: null } })).toBeUndefined();
   expect(new World(shell).body.charge).toBeNull();

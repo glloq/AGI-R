@@ -1,10 +1,16 @@
+import { headSight } from './head-sight';
 import type { Entity, Mechanism } from '../content/room';
 
 type Vec3 = [number, number, number];
 type Light = Extract<Mechanism, { type: 'light' }>;
 
 /** Head lamp of R-01, in the robot frame (forward is -Z): position, aim point, reach and cone. */
-export const ROBOT_LAMP = { offset: [0, 0.31, -0.18] as Vec3, target: [0, 0.06, -2] as Vec3, range: 4, angle: Math.PI / 7 };
+/**
+ * R-01 head lamp: in the visor, on the axis of the camera and the projector (`ahead` metres in
+ * front of the eye along the aim), with its reach and half-angle (30°: looking straight ahead,
+ * it lights the floor from about 60 cm in front of the robot).
+ */
+export const ROBOT_LAMP = { ahead: 0.08, range: 4, angle: Math.PI / 6 };
 
 /** Beam direction of a spot from its yaw and pitch (same convention as projectors). */
 export function lightDirection(light: Pick<Light, 'yaw' | 'pitch'>): Vec3 {
@@ -25,14 +31,10 @@ export interface Emitter {
  * Robot head lamp as an emitter, from the robot pose. The lamp sits on the head: it rises and
  * lowers with the neck (`head`, metres from the rest pose) and keeps its aim.
  */
-export function robotLampEmitter(player: Vec3, heading: number, head = 0): Emitter {
-  const rotate = ([x, y, z]: Vec3): Vec3 => [x * Math.cos(heading) + z * Math.sin(heading), y, -x * Math.sin(heading) + z * Math.cos(heading)];
-  const offset = rotate(ROBOT_LAMP.offset);
-  const target = rotate(ROBOT_LAMP.target);
-  const origin: Vec3 = [player[0] + offset[0], player[1] + offset[1] + head, player[2] + offset[2]];
-  const aim: Vec3 = [target[0] - offset[0], target[1] - offset[1], target[2] - offset[2]];
-  const length = Math.hypot(...aim);
-  return { origin, range: ROBOT_LAMP.range, cone: { direction: aim.map(value => value / length) as Vec3, angle: ROBOT_LAMP.angle } };
+export function robotLampEmitter(player: Vec3, heading: number, head = 0, aim: readonly number[] = [0, 0, 0]): Emitter {
+  const { eye, direction } = headSight(player, heading, head, aim);
+  const origin = eye.map((value, axis) => value + direction[axis]! * ROBOT_LAMP.ahead) as Vec3;
+  return { origin, range: ROBOT_LAMP.range, cone: { direction, angle: ROBOT_LAMP.angle } };
 }
 
 export function lightEmitter(entity: Entity, position: Vec3): Emitter {

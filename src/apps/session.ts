@@ -2,6 +2,8 @@ import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
+import { jumpPower } from '../runtime/terrain';
+import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
 import { RobotPhoto } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
@@ -67,12 +69,16 @@ export function startSession(
   let binoculars = false;
   let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
-  let headYaw = 0;
-  let viewYaw = 0;
-  let pitch = 0;
-  let smoothYaw = 0;
-  let smoothPitch = 0;
+  /**
+   * Head aim asked for (yaw, pitch, roll): the robot view drags it, the third-person camera sets
+   * its yaw. The head turns towards it tick by tick (an `aim` action, replayable); camera, lamp
+   * and projector follow the head.
+   */
+  const aimGoal: [number, number, number] = [...world.body.aim];
+  let aimSmooth: [number, number, number] = [...world.body.aim];
   let projecting = false;
+  /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
+  let charging: { ticks: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
   const thumbnail = document.createElement('img');
@@ -81,6 +87,11 @@ export function startSession(
   thumbnail.hidden = !photo.revision;
   if (photo.revision) thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
   host.append(thumbnail);
+  // Jump charge gauge: shown while Space is held.
+  const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
+  chargeGauge.setAttribute('aria-hidden', 'true');
+  chargeGauge.append(document.createElement('i'));
+  host.append(chargeGauge);
   let viewZoom = 52;
   /** Projector throw ratio chosen by the player (Page↑ widens the angle, Page↓ narrows it). */
   let projectionThrow: number = PROJECTOR_THROW.default;
@@ -91,6 +102,8 @@ export function startSession(
   host.append(frameOutline);
   let frameKey = '';
   const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
+  /** One lean of the head (radians, about 9°). */
+  const LEAN_STEP = 0.16;
   let unavailable = false;
   let paused = false;
   let awaitingRestore = false;
@@ -264,6 +277,8 @@ export function startSession(
     orbit = editorCamera()
       ? adjustOrbit(orbit, change, () => Infinity, EDITOR_LIMITS)
       : adjustOrbit(orbit, change, next => interiorReach(eye, orbitDirection(seen(next)), view.interior));
+    // Play: the camera stays within 90° of either side of the robot (the head can follow it).
+    if (!editorCamera()) orbit = { ...orbit, yaw: clamp(orbit.yaw, -AIM.yaw, AIM.yaw) };
     expose('orbitPitch', orbit.pitch.toFixed(2));
     expose('orbitTilt', (orbit.tilt ?? 0).toFixed(2));
   }
@@ -287,7 +302,35 @@ export function startSession(
     if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
   }
   function look() {
-    return { firstPerson, height: world.body.head, yaw: clamp(headYaw + smoothYaw, -1.4, 1.4), pitch: smoothPitch, projecting, throwRatio: projectionThrow };
+    const [yaw, pitch, roll] = world.body.aim;
+    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting, throwRatio: projectionThrow, charge: chargeSeconds() };
+  }
+
+  const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
+  /** Robot view: turns the head (within its limits) by `yaw` and `pitch` radians. */
+  function turnHead(yaw: number, pitch: number) {
+    aimGoal[0] = clamp(aimGoal[0] + yaw, -AIM.yaw, AIM.yaw);
+    aimGoal[1] = clamp(aimGoal[1] + pitch, -AIM.pitch, AIM.pitch);
+  }
+  /** Leans the head by one step to the left (−1) or the right (1), or straightens it (0). */
+  function leanHead(direction: -1 | 0 | 1) {
+    aimGoal[2] = direction ? clamp(Math.round((aimGoal[2] + direction * LEAN_STEP) * 1000) / 1000, -AIM.roll, AIM.roll) : 0;
+  }
+  /**
+   * Robot view on or off. The head keeps its aim: going in, the robot looks where the camera
+   * looked; coming out, the camera turns to where the head looks (within ±90°).
+   */
+  function setFirstPerson(value: boolean) {
+    if (value === firstPerson) return;
+    firstPerson = value;
+    if (!value) orbit = { ...orbit, yaw: clamp(world.body.aim[0], -AIM.yaw, AIM.yaw) };
+  }
+  /** Space released: the jump, as strong as the charge (a short press hops). */
+  function releaseJump() {
+    if (!charging) return;
+    const power = jumpPower(chargeSeconds());
+    charging = undefined;
+    queue.push(power > 0 ? { type: 'jump', power } : { type: 'jump' });
   }
 
   function photoTarget() {
@@ -308,10 +351,17 @@ export function startSession(
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
     const z = held('s', 'arrowdown') - held('w', 'z', 'arrowup');
-    const damping = 1 - Math.exp(-18 * seconds);
-    smoothYaw += (viewYaw - smoothYaw) * damping;
-    smoothPitch += (pitch - smoothPitch) * damping;
+    if (charging) charging.ticks++;
     const actions = queue.splice(0);
+    // Third person: the head looks where the camera looks (yaw; up when the camera looks up).
+    if (!firstPerson && !editorCamera()) {
+      aimGoal[0] = clamp(orbit.yaw, -AIM.yaw, AIM.yaw);
+      aimGoal[1] = clamp(REST_AIM[1] + (orbit.tilt ?? 0), -AIM.pitch, AIM.pitch);
+    }
+    const damping = 1 - Math.exp(-18 * seconds);
+    aimSmooth = aimSmooth.map((value, axis) => value + (aimGoal[axis]! - value) * damping) as [number, number, number];
+    const aim = clampAim(aimSmooth);
+    if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
     if (projecting && photo.code) {
       const target = photoTarget();
@@ -355,7 +405,7 @@ export function startSession(
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
-        headYaw.toFixed(3), smoothYaw.toFixed(3), smoothPitch.toFixed(3), projectionThrow,
+        world.body.aim.join(','), projectionThrow, charging?.ticks ?? -1,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -397,7 +447,7 @@ export function startSession(
         reportBoot(host, { state: 'ready' });
         if (canvas.dataset.robotModel === 'loading') prepareRobot();
       }
-      if (capturePending) {
+      if (capturePending && !view.transitioning) {
         capturePending = false;
         if (firstPerson) {
           const marker = photoTarget()?.mechanism;
@@ -422,7 +472,12 @@ export function startSession(
       expose('viewZoom', String(viewZoom));
       expose('headHeight', world.body.head.toFixed(2));
       expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
-      expose('headYaw', headYaw.toFixed(2));
+      expose('headYaw', world.body.aim[0].toFixed(2));
+      expose('headAim', world.body.aim.map(value => value.toFixed(2)).join(','));
+      const power = charging ? jumpPower(chargeSeconds()) : -1;
+      expose('jumpCharge', power < 0 ? 'off' : power.toFixed(2));
+      chargeGauge.hidden = power < 0;
+      if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       if (draw) {
@@ -475,8 +530,12 @@ export function startSession(
   }
 
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
-  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); }, { signal });
-  window.addEventListener('keyup', event => pressed.delete(controlKey(event)), { signal });
+  window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; }, { signal });
+  window.addEventListener('keyup', event => {
+    const key = controlKey(event);
+    pressed.delete(key);
+    if (key === ' ') releaseJump();
+  }, { signal });
   window.addEventListener('keydown', event => {
     if (event.target !== document.body && event.target !== canvas) return;
     const key = controlKey(event);
@@ -514,13 +573,9 @@ export function startSession(
         return;
       }
       binoculars = false;
-      firstPerson = false;
+      setFirstPerson(false);
     }
-    if (key === 'a' && !event.repeat) {
-      firstPerson = !firstPerson;
-      viewYaw = smoothYaw = 0;
-      pitch = smoothPitch = 0;
-    }
+    if (key === 'a' && !event.repeat) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
       if (firstPerson) viewZoom = clamp(viewZoom + delta, 12, 65);
@@ -529,8 +584,11 @@ export function startSession(
     }
     if (key === '&') queue.push({ type: 'head', direction: 1 });
     if (key === 'é') queue.push({ type: 'head', direction: -1 });
-    if (key === '"') headYaw = clamp(headYaw - 0.12, -1.2, 1.2);
-    if (key === "'") headYaw = clamp(headYaw + 0.12, -1.2, 1.2);
+    if (key === '"') turnHead(-0.12, 0);
+    if (key === "'") turnHead(0.12, 0);
+    // Lean the head left or right (the photo and the projected picture lean with it).
+    if (key === 'c') leanHead(-1);
+    if (key === 'v') leanHead(1);
     if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
     if ((key === 'pageup' || key === 'pagedown') && photo.revision && !event.defaultPrevented) {
@@ -553,9 +611,9 @@ export function startSession(
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     if (key === ' ') {
-      // Space hops (and never scrolls the page while playing).
+      // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
-      if (!event.repeat && !firstPerson) queue.push({ type: 'jump' });
+      if (!event.repeat && !firstPerson && !charging) charging = { ticks: 0 };
     }
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
     if (key === 'n' && !event.repeat && !options.editable) {
@@ -581,10 +639,8 @@ export function startSession(
       // Grab the floor: the room follows the pointer.
       const scale = orbit.distance * 0.0022;
       panFocus(-dx * scale, dy * scale);
-    } else if (firstPerson) {
-      viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
-      pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
-    } else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
+    } else if (firstPerson) turnHead(-dx * 0.007, -dy * 0.007);
+    else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
     drag = { ...drag, x: event.clientX, y: event.clientY };
   }, { signal });
   canvas.addEventListener('pointerup', event => {
@@ -694,6 +750,7 @@ export function startSession(
       if (value) focusPanel.close();
       clock.resetSimulation();
       pressed.clear();
+      charging = undefined;
     },
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
@@ -718,6 +775,7 @@ export function startSession(
     toggleNotebook: () => notes.toggle(),
     dispose() {
       thumbnail.remove();
+      chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();
       notes.dispose();

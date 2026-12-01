@@ -39,7 +39,7 @@ export const worldSnapshotSchema = z.strictObject({
   elevators: z._default(z.record(id, z.strictObject({
     offset: positive, direction: z.union([z.literal(-1), z.literal(0), z.literal(1)]), wait: positive,
   })), {}),
-  body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive) }), { head: 0, lamp: false, charge: null }),
+  body: z._default(z.strictObject({ head: finite, lamp: z.boolean(), charge: z.nullable(positive), aim: z.optional(z.tuple([finite, finite, finite])) }), { head: 0, lamp: false, charge: null }),
   /** AGI-R consoles (power, floppy slot); times are world seconds, -1 for never. */
   consoles: z._default(z.record(id, z.strictObject({
     power: z.boolean(), disk: z.nullable(id), poweredAt: finite, diskAt: finite,
@@ -64,5 +64,10 @@ export type WorldAction =
   /** Neck up or down by one step (refused if the head would hit something). */
   | { readonly type: 'head'; readonly direction: -1 | 1 }
   | { readonly type: 'lamp' }
-  /** A small hop (Space), only from the ground and with room above the head. */
-  | { readonly type: 'jump' };
+  /** Head aim (radians: yaw, pitch, roll), clamped to its limits: camera, lamp and projector follow it. */
+  | { readonly type: 'aim'; readonly yaw: number; readonly pitch: number; readonly roll: number }
+  /**
+   * A jump (Space), only from the ground: a short press hops, holding Space charges it (`power`
+   * 0..1, up to 45 cm). It rises as high as the room above the head allows.
+   */
+  | { readonly type: 'jump'; readonly power?: number };

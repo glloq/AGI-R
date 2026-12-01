@@ -1,5 +1,5 @@
 import { intersectBox } from '../core/segment';
-import { robotDimensions } from './robot';
+import { headSight } from './head-sight';
 import type { World } from './world';
 
 type Position = [number, number, number];
@@ -48,21 +48,23 @@ export interface PhotoAim {
   height: number;
   yaw: number;
   pitch: number;
+  /** Head lean (radians, positive to the right). */
+  roll?: number;
 }
 
+/**
+ * Where the robot looks from and towards (headSight), the neck raise limited by what is above the
+ * head. Camera, lamp and projector share it.
+ */
 export function robotSight(world: World, aim: PhotoAim) {
-  const [x, y, z] = world.player;
-  const eye: Position = [x, y + robotDimensions.eyeHeight, z];
+  const sight = headSight(world.player, world.heading, 0, [aim.yaw, aim.pitch, aim.roll ?? 0]);
+  const eye = sight.eye;
   if (aim.height !== 0) {
-    const elevated: Position = [x, eye[1] + aim.height, z];
+    const elevated: Position = [eye[0], eye[1] + aim.height, eye[2]];
     const clearance = world.obstruction(eye, elevated, 0.015);
     eye[1] += aim.height * (clearance === 1 ? 1 : Math.max(0, clearance - 0.05));
   }
-  const heading = world.heading + aim.yaw;
-  const direction: Position = [
-    -Math.sin(heading) * Math.cos(aim.pitch), Math.sin(aim.pitch), -Math.cos(heading) * Math.cos(aim.pitch),
-  ];
-  return { eye, direction };
+  return { eye, direction: sight.direction, up: sight.up };
 }
 
 export function firstPhotoSurface(world: World, eye: Position, direction: Position) {

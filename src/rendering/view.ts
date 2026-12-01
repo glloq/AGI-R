@@ -3,7 +3,8 @@ import { DEFAULT_REFLECTIONS } from '../content/room';
 import { loadingSlot } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
-import { ROBOT_LAMP } from '../runtime/lighting';
+import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
+import { REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
@@ -37,7 +38,12 @@ export interface RobotLook extends PhotoAim {
   projecting: boolean;
   /** Projector throw ratio (smaller: wider angle, larger picture). */
   throwRatio?: number;
+  /** Seconds Space has been held to charge a jump (0: not charging). */
+  charge?: number;
 }
+
+/** Duration of the camera glide between the third-person view and the robot's eye (ms). */
+const VIEW_TRANSITION = 450;
 
 /** Surfaced boxes and markings keep their authored look: a kit pack never replaces them. */
 const packable = (entity: Entity) => !entity.surface && entity.mechanism?.type !== 'decal';
@@ -139,6 +145,14 @@ export class View {
   private hiddenIds: ReadonlySet<string> = new Set();
   private readonly zoneResources: { dispose(): void }[] = [];
   private cameraReady = false;
+  /** Camera move between the third-person view and the robot's eye (or back), and its start pose. */
+  private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean };
+  private robotView = false;
+
+  /** True while the camera glides between views (a photo waits for the robot's own eye). */
+  get transitioning() {
+    return this.transition !== undefined;
+  }
   private lastCameraTime: number | undefined;
   /** True while the orbit camera is still easing towards its placement (frames continue). */
   settling = false;
@@ -244,8 +258,7 @@ export class View {
       this.batteryGauge.add(shell, this.batteryFill);
       this.robot.add(this.batteryGauge);
     }
-    this.lamp.position.set(...ROBOT_LAMP.offset);
-    this.lamp.target.position.set(...ROBOT_LAMP.target);
+    this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
     this.lamp.shadow.mapSize.set(512, 512);
@@ -306,6 +319,14 @@ export class View {
     mesh.position.set(x, y, z);
     mesh.scale.set(w, h, d);
     return mesh;
+  }
+
+  /** The head lamp in the robot's own frame (heading applied by its group): eye, aim, neck. */
+  private placeLamp(aim: readonly number[], head: number) {
+    const lamp = robotLampEmitter([0, 0, 0], 0, head, aim);
+    this.lamp.position.set(...lamp.origin);
+    this.lamp.target.position.set(...lamp.origin.map((value, axis) => value + lamp.cone!.direction[axis]! * 2) as [number, number, number]);
+    this.lamp.angle = ROBOT_LAMP.angle;
   }
 
   /** Edit view lighting (work light, every lamp lit, or the room as it starts). */
@@ -390,9 +411,8 @@ export class View {
     if (this.suspension.moving) this.changes++;
     this.renderer.domElement.dataset.suspension = [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(',');
     this.lamp.intensity = lamp ? 6 : 0;
-    // The lamp is on the head: it follows the neck height (same offset as the game logic).
-    this.lamp.position.y = ROBOT_LAMP.offset[1] + world.body.head;
-    this.lamp.target.position.y = ROBOT_LAMP.target[1] + world.body.head;
+    // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
+    this.placeLamp(world.body.aim, world.body.head);
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
@@ -401,7 +421,7 @@ export class View {
     }
     if (this.lamp.castShadow) {
       // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned.
-      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}` : 'off';
+      const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}|${world.body.aim.join(',')}` : 'off';
       if (key !== this.lampShadowKey) {
         this.lampShadowKey = key;
         this.shadowsDirty = true;
@@ -445,15 +465,27 @@ export class View {
     this.visual?.holdObject(Boolean(world.heldObject));
     this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
     if (!this.visual) {
+      this.lowPoly.crouch(look.charge ?? 0);
       this.lowPoly.holdObject(Boolean(world.heldObject));
-      this.lowPoly.pointHead(world.body.head, look.yaw, look.pitch);
+      this.lowPoly.pointHead(world.body.head, look.yaw, look.pitch, look.roll ?? 0);
     }
     this.lamp.visible = lamp;
+    // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
+    const now = performance.now();
+    if (look.firstPerson !== this.robotView) {
+      this.robotView = look.firstPerson;
+      this.transition = this.cameraReady && !this.editable
+        ? { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson }
+        : undefined;
+    }
+    const progress = this.transition ? Math.min(1, (now - this.transition.start) / VIEW_TRANSITION) : 1;
+    // The robot body hides once the camera is almost in its head (and shows at once on the way out).
+    const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
-    this.placeholder.visible = !look.firstPerson && !this.visual;
-    if (this.visual) this.visual.group.visible = !look.firstPerson;
+    this.placeholder.visible = !hideRobot && !this.visual;
+    if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio);
+    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio, look.roll ?? 0);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
@@ -461,9 +493,13 @@ export class View {
     this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
     this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
     if (look.firstPerson) {
+      // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
+      this.camera.up.set(...sight.up);
       this.camera.lookAt(eye.clone().add(direction));
+      this.settling = false;
     } else {
+      this.camera.up.set(0, 1, 0);
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
@@ -497,6 +533,15 @@ export class View {
       // The gizmo keeps the same size on screen whatever the distance.
       if (this.gizmo.visible) this.gizmo.scale.setScalar(this.camera.position.distanceTo(this.gizmo.position) * GIZMO_SCALE);
       this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
+    }
+    if (this.transition) {
+      // Eased glide from the pose before the switch to the pose of the new view.
+      const eased = progress * progress * (3 - 2 * progress);
+      this.camera.position.lerpVectors(this.transition.position, this.camera.position.clone(), eased);
+      this.camera.quaternion.slerpQuaternions(this.transition.quaternion, this.camera.quaternion.clone(), eased);
+      this.renderer.domElement.dataset.viewTransition = progress < 1 ? (this.transition.toRobot ? 'to-robot' : 'to-orbit') : 'done';
+      if (progress >= 1) this.transition = undefined;
+      else this.settling = true;
     }
     if (this.camera.fov !== zoom) {
       this.camera.fov = zoom;

@@ -10,6 +10,20 @@ export const GRAVITY = 9.81;
 export const JUMP_HEIGHT = 0.08;
 /** Take-off speed (m/s) for that height under GRAVITY. */
 export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
+/**
+ * Charged jump (Space held): the power grows from 0 (the short hop) to 1 over `full` seconds of
+ * charge after a `tap` that still counts as a short press; at full power R-01 rises `max` metres.
+ */
+export const JUMP_CHARGE = { tap: 0.25, full: 3, max: 0.45 } as const;
+
+/** Power of a jump (0..1, two decimals) after Space was held `seconds`. */
+export function jumpPower(seconds: number) {
+  const power = (seconds - JUMP_CHARGE.tap) / (JUMP_CHARGE.full - JUMP_CHARGE.tap);
+  return Math.round(Math.min(1, Math.max(0, power)) * 100) / 100;
+}
+
+/** Height of a jump of that power (m): the hop, up to `JUMP_CHARGE.max`. */
+export const jumpHeight = (power = 0) => JUMP_HEIGHT + (JUMP_CHARGE.max - JUMP_HEIGHT) * Math.min(1, Math.max(0, power));
 /** Reference floor of every room: authored floors have their top at y = 0. */
 export const BASE_FLOOR = 0;
 

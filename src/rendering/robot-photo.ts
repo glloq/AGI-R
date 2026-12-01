@@ -91,6 +91,9 @@ export class RobotPhoto {
  * their superimposition (visual secrets, moiré). On a screen that asks for it (`match.snap`), a
  * projection close enough is held exactly over the screen (auto-alignment).
  */
+/** Turn of the slide for a head lean to the right (+1 or −1: the spot light map's own handedness). */
+const SLIDE_ROLL = 1;
+
 export class PhotoProjection {
   readonly projector = new SpotLight(0xffffff, 0, 7, 0.4, 0.02, 2);
   private readonly slide = document.createElement('canvas');
@@ -123,7 +126,7 @@ export class PhotoProjection {
    * The slide: the picture centred in a square, black around it (black emits no light). The cone
    * circumscribes the picture, so its proportions and the throw ratio are exact.
    */
-  private paintSlide(image: CanvasImageSource, aspect: number, throwRatio: number) {
+  private paintSlide(image: CanvasImageSource, aspect: number, throwRatio: number, roll = 0) {
     const g = this.slide.getContext('2d');
     if (!g) return;
     const angle = projectorConeAngle(aspect, throwRatio);
@@ -131,9 +134,14 @@ export class PhotoProjection {
     // The picture fills the same share of the slide whatever the angle: only the cone changes.
     const width = (0.5 / throwRatio) / Math.tan(angle) * half * 2;
     const height = width / aspect;
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#000';
     g.fillRect(0, 0, this.slide.width, this.slide.height);
-    g.drawImage(image, half - width / 2, half - height / 2, width, height);
+    // The head leans: the picture leans with it (the light cone itself stays upright).
+    g.translate(half, half);
+    g.rotate(SLIDE_ROLL * roll);
+    g.drawImage(image, -width / 2, -height / 2, width, height);
+    g.setTransform(1, 0, 0, 1, 0, 0);
     this.slideTexture.needsUpdate = true;
   }
 
@@ -164,7 +172,7 @@ export class PhotoProjection {
    * Places the projection for this frame. Returns whether the photo is projected and whether the
    * projector moved (its shadow map then needs a refresh).
    */
-  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default) {
+  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default, roll = 0) {
     this.throwRatio = throwRatio;
     const wasOn = this.projector.visible;
     this.projector.visible = false;
@@ -197,9 +205,9 @@ export class PhotoProjection {
     } else {
       // A real projector: the picture grows with distance, spills past the object aimed at and
       // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
-      const key = `plain|${this.photo.revision}|${throwRatio}`;
+      const key = `plain|${this.photo.revision}|${throwRatio}|${roll.toFixed(3)}`;
       if (key !== this.slideKey) {
-        this.paintSlide(this.photo.image, aspect, throwRatio);
+        this.paintSlide(this.photo.image, aspect, throwRatio, roll);
         this.slideKey = key;
       }
       this.projector.angle = projectorConeAngle(aspect, throwRatio);
@@ -213,7 +221,7 @@ export class PhotoProjection {
     this.projector.target.updateMatrixWorld();
     this.projector.intensity = 28;
     this.projector.visible = true;
-    const full = `${pose}|${this.photo.revision}|${throwRatio}`;
+    const full = `${pose}|${this.photo.revision}|${throwRatio}|${roll.toFixed(3)}`;
     const moved = full !== this.lastPose || !wasOn;
     this.lastPose = full;
     return { lit: true, moved };

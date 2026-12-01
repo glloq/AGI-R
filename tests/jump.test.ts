@@ -69,3 +69,38 @@ it('l’instantané pris en l’air reprend le saut à l’identique', () => {
     expect(copy.player).toEqual(world.player);
   }
 });
+
+it('saut chargé : appui court = petit saut ; trois secondes = environ 45 cm ; une poutre l’arrête', async () => {
+  const { jumpPower, JUMP_CHARGE } = await import('../src/runtime/terrain');
+  expect(jumpPower(0.1)).toBe(0);
+  expect(jumpPower(JUMP_CHARGE.tap)).toBe(0);
+  expect(jumpPower(1.625)).toBeCloseTo(0.5, 2);
+  expect(jumpPower(3)).toBe(1);
+  expect(jumpPower(10)).toBe(1);
+  const peak = (world: World, power: number) => {
+    expect(world.apply({ type: 'jump', power })).toBe(true);
+    let highest = 0;
+    for (let i = 0; i < 60; i++) {
+      tick(world);
+      highest = Math.max(highest, world.player[1]);
+    }
+    expect(world.player[1]).toBe(0);
+    return highest;
+  };
+  expect(peak(room(), 1)).toBeGreaterThan(JUMP_CHARGE.max * 0.9);
+  expect(peak(room(), 1)).toBeLessThan(JUMP_CHARGE.max * 1.05);
+  expect(peak(room(), 0.5)).toBeGreaterThan(0.2);
+  // A beam whose bottom is 0.6 m high: the full jump stops below it (0.38 m robot).
+  const capped = peak(room(block('beam', [0, 0.7, 2], [2, 0.2, 0.6])), 1);
+  expect(capped).toBeGreaterThan(JUMP_HEIGHT);
+  expect(capped).toBeLessThan(0.6 - 0.38 + 0.01);
+  // Out of range: refused.
+  expect(room().apply({ type: 'jump', power: 2 })).toBe(false);
+});
+
+it('saut chargé : monte sur une caisse de 40 cm', () => {
+  const world = room(block('crate', [0, 0.2, 1.2], [1, 0.4, 0.6]));
+  expect(world.apply({ type: 'jump', power: 1 })).toBe(true);
+  for (let i = 0; i < 20; i++) tick(world, [1, 0]);
+  expect(world.player[1]).toBeCloseTo(0.4, 6);
+});

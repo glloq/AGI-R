@@ -1,5 +1,6 @@
 import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Vector3Tuple } from 'three';
 import { robotDimensions } from '../runtime/robot';
+import { jumpPower } from '../runtime/terrain';
 import type { SuspensionPose } from '../runtime/suspension';
 import { Mesher, rgb } from './kit/mesher';
 
@@ -19,6 +20,8 @@ const steel = rgb('#4e585e');
 /** Track axle height (centre of the end wheels) at rest, and the chassis pivot height. */
 const AXLE = 0.068;
 const CHASSIS_PIVOT = 0.1;
+/** How far the hull sinks onto the tracks while a jump charges (m). */
+const CROUCH = 0.035;
 const TRACK_X = 0.165;
 /** Height of a grouser above the belt (m). */
 const GROUSER_HEIGHT = 0.008;
@@ -259,14 +262,31 @@ export class LowPolyRobot {
     this.chassis.rotation.set(pose.chassis.pitch, 0, pose.chassis.roll);
   }
 
-  /** Neck height offset (metres, from the rest pose), head yaw and pitch (radians). */
-  pointHead(lift: number, yaw: number, pitch: number) {
+  /**
+   * Charging a jump (`seconds` Space has been held, after `setPose`): the hull sinks down onto the
+   * tracks in a third of a second, then sways from side to side, wider as the charge grows.
+   */
+  crouch(seconds: number) {
+    if (!(seconds > 0)) {
+      this.chassis.position.x = 0;
+      return;
+    }
+    const down = Math.min(1, seconds / 0.3);
+    const sway = Math.sin(Math.max(0, seconds - 0.3) * Math.PI * 2 * 1.6) * down * (0.035 + 0.05 * jumpPower(seconds));
+    this.chassis.position.y -= CROUCH * down;
+    this.chassis.position.x = sway * 0.12;
+    this.chassis.rotation.z += sway;
+  }
+
+  /** Neck height offset (metres, from the rest pose), head yaw, pitch and lean to the right (radians). */
+  pointHead(lift: number, yaw: number, pitch: number, roll = 0) {
     // Heights in the chassis frame (its pivot is CHASSIS_PIVOT above the feet).
     const height = this.restHead + lift - CHASSIS_PIVOT;
     this.head.position.set(0, height, 0.01);
     this.neck.scale.y = Math.max(0.01, height - 0.04 - this.neck.position.y);
     this.head.rotation.y = yaw;
-    this.tilt.rotation.x = -pitch;
+    // Pitch about the head's own side axis, then the lean about its line of sight.
+    this.tilt.rotation.set(pitch, 0, -roll, 'XYZ');
   }
 
   holdObject(held: boolean) {

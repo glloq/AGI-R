@@ -102,6 +102,23 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
   pointer-events: none;
 }
 
+/* Jump charge: a thin gauge above the bottom of the view while Space is held. */
+.jump-charge {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  width: min(30%, 220px);
+  height: 8px;
+  transform: translateX(-50%);
+  border: 1px solid #f2b632;
+  border-radius: 4px;
+  background: #0a1015cc;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jump-charge[hidden] { display: none; }
+.jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
+
 
 #boot {
   display: flex;

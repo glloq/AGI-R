@@ -12,8 +12,8 @@ import { CommandBus, EventBus } from '../core/bus';
 import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { HEAD, RobotBody } from './robot-body';
-import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, JUMP_SPEED, rampTop, STEP_HEIGHT } from './terrain';
+import { clampAim, HEAD, RobotBody } from './robot-body';
+import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP_HEIGHT } from './terrain';
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
@@ -304,7 +304,7 @@ export class World {
     if (this.body.empty) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
-      if (action.type !== 'head' && action.type !== 'lamp' && action.type !== 'read-photo') this.body.spend(this.room.battery?.perAction ?? 0);
+      if (action.type !== 'head' && action.type !== 'lamp' && action.type !== 'read-photo' && action.type !== 'aim') this.body.spend(this.room.battery?.perAction ?? 0);
     }
     return result;
   }
@@ -316,7 +316,14 @@ export class World {
       this.changes++;
       return true;
     }
-    if (action.type === 'jump') return this.jump();
+    if (action.type === 'jump') return this.jump(action.power);
+    if (action.type === 'aim') {
+      const aim = clampAim([action.yaw, action.pitch, action.roll]);
+      if (aim.every((value, axis) => value === this.body.aim[axis])) return true;
+      this.body.aim = aim;
+      this.changes++;
+      return true;
+    }
     if (action.type === 'interact') return this.interact(action.entity);
     if (action.type === 'set-step') return this.setStep(action.entity, action.index);
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
@@ -489,15 +496,23 @@ export class World {
   }
 
   /**
-   * A small hop: only standing on the ground, and only with room above the head for the whole
-   * rise (a low beam refuses it). Gravity does the rest (settle); the speed is in the snapshot.
+   * A jump: only standing on the ground. A hop (`power` 0) needs room above the head for its
+   * whole rise (a low beam refuses it); a charged jump rises as high as the room above allows,
+   * at least a hop's height. Gravity does the rest (settle); the speed is in the snapshot.
    */
-  private jump() {
-    if (this.fall !== 0) return false;
+  private jump(power = 0) {
+    if (this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
     const ground = groundAt(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius, floor);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
-    this.fall = JUMP_SPEED;
+    // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
+    let height = JUMP_HEIGHT;
+    for (const goal = jumpHeight(power); height < goal - 1e-9;) {
+      const next = Math.min(goal, height + 0.04);
+      if (this.collides(x, z, floor + next)) break;
+      height = next;
+    }
+    this.fall = Math.sqrt(2 * GRAVITY * height);
     this.moving = true;
     this.changes++;
     return true;
@@ -517,6 +532,11 @@ export class World {
       next = Math.max(ground, floor + this.fall * seconds - GRAVITY * seconds * seconds / 2);
       this.fall -= GRAVITY * seconds;
       if (next === ground) this.fall = 0;
+      // Rising into something (driving under a shelf mid-jump): the head stops it, it falls back.
+      else if (next > floor && this.collides(this.player[0], this.player[2], next)) {
+        next = floor;
+        this.fall = Math.min(0, this.fall);
+      }
     }
     if (next !== floor) {
       this.player[1] = next;
@@ -535,7 +555,7 @@ export class World {
     const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
     point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (decal.size[axis] / 2 + 0.01);
     const blocked = (start: Position, end: Position, ignore?: string) => this.obstruction(start, end, 0, ignore);
-    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head), point, blocked);
+    if (marking.reveal === 'robot-lamp') return this.body.lamp && illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked);
     const light = this.lights.find(entity => entity.id === marking.light);
     return light !== undefined && this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked);
   }
@@ -546,7 +566,7 @@ export class World {
     const blocked = (start: Position, end: Position, ignore?: string) =>
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
-        illuminates(robotLampEmitter(this.player, this.heading, this.body.head), point, blocked)) return true;
+        illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
 
