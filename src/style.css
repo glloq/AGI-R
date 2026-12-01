@@ -375,13 +375,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .visual-secret output { position: static; display: block; margin: 6px 0; padding: 0; background: none; color: #b9c9d1; font-size: .9rem; }
 .visual-secret .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .visual-secret-previews canvas { width: 100%; height: auto; max-height: 12rem; object-fit: contain; image-rendering: pixelated; background: #000; border: 1px solid #2f4450; }
-/* Loading: a modal card over the page, not a block that pushes the game down. */
-#boot { position: fixed; z-index: 50; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); margin: 0;
-  box-shadow: 0 0 0 100vmax rgba(5, 10, 14, .6), 0 12px 40px #000a; border-radius: 8px; }
-#boot > div::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
-  border: 2px solid #e6b77f; border-right-color: transparent; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
-@keyframes boot-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #boot > div::before { animation: none; } }
 /* Editor tool modes, over the view (top right, from top to bottom), with the grid and rotation
    steps as vertical sliders on their left. */
 .editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
