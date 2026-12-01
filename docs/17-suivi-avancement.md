@@ -108,7 +108,11 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
    - PL-7 : murs ;
    - PL-8 : bâtiments en plusieurs salles et retrait de l’ancien outil 2D.
 
-   Étude des outils d’édition 2D : [docs/24](24-outils-plan-2d.md). PL-2 y est découpé en PL-2a (modules, zoom, annuler), PL-2b (fantôme d’ouverture, aimantation, poignées), PL-2c (cotes, guides, problèmes sur le plan) et PL-2d (sélection multiple, copier/coller, pinceau de finitions).
+   Étude des outils d’édition 2D : [docs/24](24-outils-plan-2d.md). L’édition tient en deux modes, **Stylo** (crée : pièce, pièce collée à un mur, cloison, ouverture, selon le geste) et **Main** (modifie : déplacer, poignées, supprimer), avec une barre contextuelle. PL-2 est découpé en quatre lots :
+   - PL-2a : modules, modes, zoom, annuler ;
+   - PL-2b : gestes du stylo, poignées, barre contextuelle ;
+   - PL-2c : cotes, guides, problèmes sur le plan ;
+   - PL-2d : sélection multiple, copier/coller, appliquer un thème.
 
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).

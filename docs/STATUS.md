@@ -114,7 +114,7 @@ La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur
 - l’état de la fenêtre et les problèmes d’usage relevés ;
 - les principes : opérations pures, aperçu avant validation, plan toujours valide, aimantation, tout au clavier, rendu sur événement ;
 - la disposition, la navigation (zoom, déplacement, Tout voir) et la sélection (tronçon ou mur entier, multiple, rectangle) ;
-- chaque outil : Choisir, poignées, Pièce, Diviser et Fusionner, Ouverture avec fantôme, Mur, Liaison verticale, Mesurer, pipette et pinceau ;
+- **révisée** pour la simplicité : deux modes seulement, Stylo (le geste décide : pièce, pièce collée à un mur, cloison, ouverture) et Main (déplacer, poignées, supprimer), plus une barre contextuelle à côté de la sélection ; les pièces restent des boîtes, avec des cloisons pour diviser, plutôt que des murs libres ;
 - les cotes et guides, l’historique et le brouillon, les niveaux ;
 - l’architecture en modules (vue, rendu, outils, historique, opérations pures) ;
 - les lots PL-2a à PL-2d.

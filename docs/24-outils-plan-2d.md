@@ -1,6 +1,6 @@
 # Outils d’édition du plan 2D — étude des besoins
 
-Date : 2026-12-01. Statut : étude, à valider avant les lots PL-2 à PL-6. Complète la [conception du plan d’étage et des niveaux](23-plan-etage-et-niveaux.md) (§ 5 et § 8) et l’[ADR 0021](adr/0021-niveaux-et-ouvertures.md).
+Date : 2026-12-01, révisée le jour même : **deux modes (stylo et main)** au lieu d’une dizaine d’outils (§ 3). Statut : étude, à valider avant les lots PL-2 à PL-6. Complète la [conception du plan d’étage et des niveaux](23-plan-etage-et-niveaux.md) (§ 5 et § 8) et l’[ADR 0021](adr/0021-niveaux-et-ouvertures.md).
 
 But : rendre la création et la modification des cartes (pièces, murs, ouvertures, niveaux) **rapide, précise et prévisible**, à la souris comme au clavier, sans jamais produire un plan que le moteur refuserait.
 
@@ -26,105 +26,111 @@ Problèmes d’usage observés :
 1. **Les opérations sont pures, la fenêtre ne fait que les appeler.** Chaque geste devient une fonction `plan → plan` testée (`content/floor-plan*.ts`). La fenêtre gère l’état du geste, l’aperçu et l’historique, jamais la géométrie.
 2. **Toujours un aperçu avant de valider** : ce qui va changer est dessiné en couleur (vert si valide, rouge sinon) avec la raison au survol. Relâcher applique, Échap annule le geste.
 3. **Toujours valide après validation** : un geste qui rendrait le plan invalide est soit corrigé, soit refusé avec la raison. Exemples de correction : la pièce s’arrête au bord de sa voisine, la largeur est ramenée au minimum de 1 m. La liste des problèmes ne sert qu’aux plans importés ou anciens.
-4. **Aimanter plutôt que demander la précision** : à la grille, aux bords et aux coins des autres pièces, aux axes des ouvertures. Maj désactive l’aimantation, et la saisie numérique reste disponible.
-5. **Tout au clavier aussi** : chaque outil a une touche, chaque sélection se règle dans l’inspecteur, et une liste des éléments double le dessin (accessibilité, tests).
-6. **Économe** : le plan se redessine sur un événement et pas à chaque image ; aucune dépendance ajoutée (canvas 2D).
+4. **Peu de boutons** : deux modes, et le geste décide de l’action (§ 3).
+5. **Aimanter plutôt que demander la précision** : à la grille, aux bords et aux coins des autres pièces, aux axes des ouvertures. Maj désactive l’aimantation, et la saisie numérique reste disponible.
+6. **Tout au clavier aussi** : P et V pour les modes, Tab pour parcourir les éléments, la barre contextuelle pour régler, une cote saisie pendant un geste.
+7. **Économe** : le plan se redessine sur un événement et pas à chaque image ; aucune dépendance ajoutée (canvas 2D).
 
-## 3. Disposition de la fenêtre
+## 3. Choix : deux modes, un stylo et une main
+
+Retour du 2026-12-01 : la première version de l’étude listait trop d’outils (Pièce, Diviser, Ouverture, Mur, Liaison, Mesurer, Pipette, Pinceau…). L’édition doit tenir en **deux modes** ; tout le reste se décide par **où commence et où finit le geste**, et se règle dans une **petite barre contextuelle** posée à côté de la sélection.
+
+| Mode | Touche | Ce qu’il fait |
+|---|---|---|
+| **Stylo** | P | Tout ce qui crée : pièces, cloisons, ouvertures |
+| **Main** | V | Tout ce qui modifie : choisir, déplacer, redimensionner, supprimer, régler |
+
+La navigation n’est pas un mode : molette pour zoomer, clic droit ou espace + glisser pour déplacer la vue, F pour tout voir.
+
+### Le stylo : le geste décide
+
+| Geste du stylo | Résultat |
+|---|---|
+| Glisser dans le vide | Une **pièce** (boîte rectangulaire), aperçu vert ou rouge, cotes en direct |
+| Glisser en partant d’un mur vers l’extérieur | Une pièce **collée à ce mur** : le mur devient partagé, sans espace entre les deux |
+| Tracer un trait d’un mur à l’autre à travers une pièce | Une **cloison** : la pièce est divisée en deux |
+| Cliquer sur un mur entre deux pièces | Une **ouverture** du type courant, à la largeur courante ; le fantôme suit le pointeur avant le clic |
+| Glisser le long d’un mur | Une ouverture dont la **largeur** suit le geste |
+
+Le type d’ouverture courant (passage, porte, coulissante, arche, passage bas) se change dans la barre du stylo (une rangée d’icônes) ou avec les touches 1 à 5. Rien d’autre à choisir avant de dessiner.
+
+### La main : on prend et on tire
+
+| Geste de la main | Résultat |
+|---|---|
+| Clic | Choisit une pièce, un mur (tronçon ; double-clic : le mur droit entier) ou une ouverture |
+| Glisser une pièce | La déplace avec ses ouvertures ; elle s’aimante aux bords voisins et s’arrête au contact |
+| Glisser un mur | Le déplace : les pièces des deux côtés suivent, les ouvertures restent dessus |
+| Glisser un coin ou un bord de la pièce choisie | La redimensionne (poignées) |
+| Glisser une ouverture | La fait coulisser le long de son mur |
+| Suppr | Supprime la sélection (un mur supprimé fusionne les deux pièces) |
+| Ctrl+D, Ctrl+C / Ctrl+V | Duplique, copie, colle |
+
+### La barre contextuelle (à côté de la sélection)
+
+- **Pièce** : nom, thème (vignettes), « Appliquer ce thème à… » (puis clic sur d’autres pièces), supprimer.
+- **Ouverture** : type (icônes), largeur, hauteur, supprimer.
+- **Mur** : position au centimètre, épaisseur (plus tard : type bas ou garde-corps), supprimer (fusion).
+
+L’inspecteur latéral disparaît : ce qui se règle apparaît là où l’on regarde. Les finitions détaillées (matériau et teinte du sol, du plafond, des murs) restent dans un volet « Plus… » de la barre de la pièce.
+
+### Disposition
 
 ```text
-┌──────────────────────────────────────────────────────────────────────────────┐
-│ Plan d’étage — Nom de la salle        [Niveau −1][Niveau 0][+1] [+]   [⛶] [×]│
-├────┬───────────────────────────────────────────────────────┬─────────────────┤
-│ V  │                                                       │ Inspecteur      │
-│ R  │        plan (grille, pièces, murs, ouvertures,        │ (sélection)     │
-│ O  │        cotes, filigrane du niveau du dessous)         │                 │
-│ W  │                                                       │ Éléments        │
-│ L  │                                                       │ (liste)         │
-│ M  │                                         [−][100 %][+] │                 │
-├────┴───────────────────────────────────────────────────────┴─────────────────┤
-│ ↶ ↷ · Grille 50 cm · Aimants ✓ · 8 pièces · 56/110 · ⚠ 0     [Créer][Appliquer]│
-└──────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────┐
+│ Plan — Nom   [✎ Stylo][✋ Main]  ↶ ↷   [Niveau 0][+]        [⛶ Tout voir] [×]│
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│     plan (grille, pièces, murs, ouvertures, cotes)                        │
+│                    ┌─────────────────────────────┐                       │
+│                    │ Bureau 1 · Thème ▾ · Plus… 🗑│  ← barre contextuelle  │
+│                    └─────────────────────────────┘                       │
+├──────────────────────────────────────────────────────────────────────────┤
+│ Grille 50 cm · 8 pièces · 56/110 · ⚠ 0                [Créer] [Appliquer] │
+└──────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Barre d’outils verticale à gauche (icônes, raccourcis en info-bulle). Les options de l’outil actif s’affichent dans une petite barre au-dessus du plan : type et largeur d’ouverture, modèle de pièce.
-- Le pied montre l’état (annuler, grille, aimants, budget, nombre de problèmes) et les actions finales.
-- Plein écran (⛶) recommandé pour les grands plans. La fenêtre reste utilisable à 1280 × 720.
+Quand le stylo est actif, une barre étroite apparaît sous l’en-tête : les cinq icônes d’ouverture et la largeur. C’est le seul réglage avant de dessiner.
+
+### Pourquoi des pièces-boîtes et pas des murs dessinés librement
+
+| Approche | Pour | Contre |
+|---|---|---|
+| **Pièces-boîtes** (retenue), avec cloisons au stylo pour diviser | Toujours fermées ; correspond au modèle (pièces → murs générés) ; validation simple ; aucun mur orphelin | Une pièce en L se fait en deux boîtes ou avec l’ajout d’une partie (PL-3) |
+| Murs dessinés, pièces déduites des contours fermés | Proche du papier | Murs qui ne ferment rien, contours ambigus, détection de régions à écrire et à tester, beaucoup de cas d’erreur pour l’auteur |
+
+Le stylo garde le geste « mur » là où il est sûr (la cloison va d’un mur à un autre, donc elle ferme toujours deux pièces). Le dessin de murs libres reste une piste pour plus tard, si le besoin apparaît à l’usage.
 
 ## 4. Navigation dans le plan
 
-| Besoin | Geste | Détail |
-|---|---|---|
-| Zoom | Molette, ou boutons − / + | Centré sur le pointeur, de 5 à 400 px/m |
-| Déplacer la vue | Espace + glisser, clic du milieu ou clic droit glissé | Le curseur devient une main |
-| Tout voir | Touche F, bouton « Tout voir » | Cadre le niveau actif avec une marge de 1 m |
-| Voir la sélection | Maj+F | |
-| Échelle | Règle en bas à gauche (1 m, 5 m, 10 m selon le zoom) | |
-| Coordonnées | Pied de la fenêtre : x, z du pointeur | Utile pour saisir |
+| Besoin | Geste |
+|---|---|
+| Zoom | Molette (centré sur le pointeur), de 5 à 400 px/m |
+| Déplacer la vue | Clic droit glissé, ou espace + glisser |
+| Tout voir | Touche F, ou le bouton « Tout voir » |
 
-Seuils de lisibilité : sous 20 px/m, les noms des pièces se réduisent à leur initiale et les cotes se masquent. Les murs gardent au moins 3 px d’épaisseur à l’écran pour rester attrapables.
+Sous 20 px/m, les noms des pièces se réduisent et les cotes se masquent. Les murs gardent au moins 3 px d’épaisseur à l’écran, pour rester faciles à attraper.
 
 ## 5. Sélection
 
-- **Cibles, par priorité sous le pointeur** : poignée, ouverture, tronçon de mur, pièce. La cible survolée est mise en surbrillance avant le clic.
-- **Tronçon ou mur entier** : un clic choisit le **tronçon** (entre deux jonctions). Un double-clic, ou Alt+clic, étend au **mur droit entier** (comportement actuel).
-- **Sélection multiple** : Maj+clic ajoute ou retire, et un rectangle tracé dans le vide choisit les pièces entièrement dedans. Une sélection multiple se déplace, se supprime, se copie et reçoit un thème.
-- **Échap** désélectionne. **Tab** passe à l’élément suivant de la liste, ce qui permet de parcourir le plan au clavier.
+- **Priorité sous le pointeur** : poignée, ouverture, mur, pièce. La cible survolée s’éclaire avant le clic.
+- **Mur** : un clic prend le tronçon, un double-clic le mur droit entier.
+- **Plusieurs éléments** : Maj+clic, ou un rectangle tracé dans le vide avec la main.
+- **Échap** : désélectionne, et annule le geste en cours.
 
-## 6. Outils
+## 6. Retours visuels
 
-Chaque outil est une petite machine à états (repos → survol → geste → aperçu → valider ou annuler), dans un module à part. Raccourcis entre crochets.
+- **Cotes en direct** pendant un geste. On peut taper une valeur au clavier pendant le geste (« 3.5 ⏎ »), comme en CAO.
+- **Guides** : un trait fin apparaît quand un bord s’aligne sur celui d’une autre pièce.
+- **Problèmes sur le plan** : l’élément fautif est hachuré en rouge. Un clic sur le compteur ⚠ le sélectionne et le cadre.
+- **Budget** : la jauge passe à l’orange à 90 éléments de structure et au rouge à 110.
 
-### Choisir et déplacer [V]
-- Glisser une pièce la déplace avec ses ouvertures. Elle s’aimante aux bords et aux coins des autres pièces et s’arrête au contact au lieu de chevaucher.
-- Glisser un tronçon ou un mur le déplace perpendiculairement. Les pièces des deux côtés suivent, sans passer sous 1 m, et les ouvertures restent dessus.
-- Glisser une ouverture la fait coulisser le long de son mur, avec ses cotes aux deux angles. Elle reste à une épaisseur de mur des angles.
-- Les flèches décalent d’un pas de grille, Maj+flèches de 10 pas.
-- Ctrl+D duplique la sélection à côté. Ctrl+C / Ctrl+V copient et collent, entre niveaux aussi.
+## 7. Ce qui est volontairement retiré
 
-### Poignées (outil Choisir, sur une pièce sélectionnée)
-- Des carrés sur les quatre bords et les quatre coins redimensionnent la pièce.
-- **Bord libre** : seule la pièce change. **Bord partagé** : demander, ou Ctrl inverse le choix entre « déplacer le mur partagé » (la voisine suit) et « détacher » (la pièce rentre seule, un vide apparaît).
-- Les cotes de la pièce s’affichent pendant le geste.
-
-### Pièce [R]
-- Glisser un rectangle. L’aperçu est rouge s’il chevauche une pièce, et la pièce peut être ajustée automatiquement à l’espace libre (option « Remplir l’espace libre »).
-- **Clic seul dans un espace fermé par d’autres pièces** : une pièce le remplit (combler un couloir).
-- **Maj+glisser sur une pièce existante** : ajoute un rectangle à cette pièce (forme en L, T ou U, lot PL-3).
-- Le modèle de la nouvelle pièce se choisit dans la barre d’options : thème, ou « comme la pièce choisie ».
-
-### Diviser [S]
-- Tracer un trait d’un mur à l’autre à travers une pièce : elle devient deux pièces. La seconde est nommée « … (2) » avec le même thème. Le trait s’aimante à la grille et aux ouvertures d’en face.
-- **Fusionner** (bouton de l’inspecteur, sélection de deux pièces voisines) : le mur entre elles disparaît, ainsi que ses ouvertures.
-
-### Ouverture [O]
-- Le type et la largeur se règlent dans la barre d’options, avec des préréglages : 0,9 / 1,2 / 1,6 / 2 m.
-- Au survol d’un mur, le **fantôme** de l’ouverture suit le pointeur, à la bonne largeur et calé, en vert s’il est posable. En rouge, il donne la raison : angle trop proche, extérieur, chevauchement.
-- Le clic pose l’ouverture. Glisser le long du mur au moment du clic règle sa largeur directement (les deux bords suivent le pointeur).
-- Les touches 1 à 5 changent le type pendant l’outil.
-
-### Mur [W] (lot PL-7)
-- Clic sur un tronçon : son épaisseur, son type (plein, bas, garde-corps) et la finition de chacun de ses côtés.
-- Glisser d’un coin à l’autre trace une **cloison** dans une pièce, ce qui revient à la diviser (l’outil Diviser sous un autre geste).
-
-### Liaison verticale [L] (lot PL-6)
-- Tracer l’emprise (escalier, rampe, ascenseur, trappe). La direction se règle avec les flèches.
-- Elle s’affiche sur les deux niveaux concernés, en plein sur le niveau de départ et en contour sur l’autre. La trémie est réservée automatiquement.
-- Le contrôle de pente, de tête et de palier est fait en direct.
-
-### Mesurer [M]
-- Clic, clic : distance et cotes horizontale et verticale. Rien n’est modifié.
-
-### Pipette et pinceau de finitions [I] / [B]
-- La pipette prend le thème ou les finitions d’une pièce. Le pinceau les applique d’un clic aux pièces cliquées, ce qui permet d’habiller un étage vite.
-
-## 7. Cotes et retours visuels
-
-- **Cotes permanentes** (à masquer avec une case) : largeur et profondeur de chaque pièce. Pour la sélection : distances d’une ouverture aux angles, longueur d’un mur.
-- **Pendant un geste** : la cote change en direct. Une saisie au clavier pendant le geste (« 3.5 ⏎ ») fixe la valeur exacte, comme dans un logiciel de CAO.
-- **Guides d’alignement** : traits fins quand un bord s’aligne avec celui d’une autre pièce, ou quand une ouverture s’aligne avec une ouverture d’en face.
-- **Problèmes sur le plan** : la pièce ou l’ouverture fautive est hachurée en rouge. Un clic sur un problème de la liste la sélectionne et la cadre.
-- **Budget** : la jauge passe à l’orange à 90 éléments et au rouge à 110, avec le détail par niveau.
+- **Outils séparés** Pièce, Ouverture, Choisir, Diviser, Mur, Mesurer, Pipette, Pinceau : leurs gestes passent dans le stylo, la main ou la barre contextuelle.
+- **Inspecteur latéral** de la fenêtre et champs numériques permanents : seule la barre contextuelle reste, avec la saisie de cote pendant un geste.
+- **Mesurer** : les cotes en direct suffisent.
+- **Liste des éléments** : l’arborescence de l’éditeur (par pièces) joue ce rôle hors de la fenêtre. Au clavier, Tab parcourt les éléments du plan.
 
 ## 8. Historique et sûreté
 
@@ -137,33 +143,33 @@ Chaque outil est une petite machine à états (repos → survol → geste → ap
 - Onglets de niveaux en haut. Le niveau du dessous apparaît en filigrane pour superposer les cages et les murs porteurs.
 - Ajouter un niveau au-dessus ou en dessous, en copiant ou non les murs extérieurs du niveau actif. On le renomme, on change son altitude et sa hauteur.
 - Les liaisons verticales sont visibles sur les deux niveaux. Supprimer un niveau qui en porte demande confirmation.
+- Une liaison verticale se pose au stylo : glisser en gardant L enfoncée trace son emprise. C’est un geste, pas un bouton de plus.
 
 ## 10. Architecture proposée
 
 | Module | Rôle | Testé par |
 |---|---|---|
 | `content/floor-plan.ts` | Modèle, génération, validation | Vitest (existant) |
-| `content/floor-plan-ops.ts` | Opérations pures : redimensionner un bord, diviser, fusionner, dupliquer, coller, aimanter (`snapPoint`, `snapRect`), ajuster à l’espace libre | Vitest |
-| `apps/plan/view.ts` | Transformation plan ↔ écran, zoom, déplacement, cadrage | Vitest (pur) |
-| `apps/plan/render.ts` | Dessin canvas : grille, pièces, murs, ouvertures, cotes, guides, aperçus | e2e (captures) |
-| `apps/plan/tools/*.ts` | Un module par outil (machine à états : survol, geste, aperçu, valider) | Vitest (états purs) + e2e |
+| `content/floor-plan-ops.ts` | Opérations pures : pièce collée à un mur, cloison (diviser), suppression de mur (fusionner), redimensionnement par poignée, aimantation, dupliquer, coller | Vitest |
+| `apps/plan/view.ts` | Plan ↔ écran, zoom, déplacement de la vue, cadrage | Vitest (pur) |
+| `apps/plan/pen.ts` | Mode stylo : interprète le geste (où il commence et où il finit) et choisit l’opération | Vitest (décision pure : geste → opération) + e2e |
+| `apps/plan/hand.ts` | Mode main : choix, glisser, poignées | Vitest + e2e |
+| `apps/plan/context-bar.ts` | Barre contextuelle de la sélection | e2e |
+| `apps/plan/render.ts` | Dessin : grille, pièces, murs, ouvertures, cotes, fantômes, problèmes | e2e (captures) |
 | `apps/plan/history.ts` | Annuler, rétablir, brouillon | Vitest |
-| `apps/floor-plan-dialog.ts` | Assemblage : barre, inspecteur, liste, pied | e2e |
+| `apps/floor-plan-dialog.ts` | Assemblage de la fenêtre | e2e |
 
-Le découpage évite que la fenêtre actuelle (544 lignes) devienne un monolithe (règle AGENTS). Les tests purs couvrent la géométrie ; les e2e couvrent les gestes à la souris et au clavier.
+Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée) → { opération, aperçu, raison? }`. Elle est testée sur tous les cas du tableau du § 3 : dans le vide, depuis un mur, à travers une pièce, clic sur un mur, glisser le long d’un mur.
 
 ## 11. Lots affinés
 
 | Lot | Contenu | Critères |
 |---|---|---|
-| PL-2a | Découpage des modules (vue, rendu, outils, historique) sans changement visible ; zoom, déplacement, Tout voir ; Annuler/Rétablir ; raccourcis V/R/O/Échap/Suppr | Tests purs de la vue et de l’historique ; e2e inchangés plus zoom et annulation |
-| PL-2b | Survol et fantôme d’ouverture ; aimantation aux pièces ; poignées de pièce ; tronçon ou mur entier ; flèches | Tests de `snap*`, de `resizeEdge`, de `moveSegment` ; e2e de poignée et de fantôme |
-| PL-2c | Cotes permanentes et en direct, saisie au clavier pendant un geste, guides, problèmes sur le plan, problème → sélection | e2e (problème cliqué → sélection, cote saisie) |
-| PL-2d | Sélection multiple, rectangle, dupliquer, copier/coller ; pipette et pinceau ; liste des éléments | Tests des opérations ; e2e au clavier seul |
-| PL-3 | Pièces composées, Diviser, Fusionner, Remplir l’espace | Tests de génération sans mur interne |
-| PL-5 / PL-6 | Niveaux, filigrane ; liaisons verticales | Voir docs/23 |
-
-Ordre recommandé : PL-2a (base saine), PL-2b (le plus grand gain de confort), PL-2c, PL-2d, puis PL-3, PL-5, PL-6.
+| PL-2a | Découpage en modules ; deux modes Stylo/Main à la place de Pièce/Ouverture/Choisir ; zoom, déplacement de la vue, Tout voir ; Annuler/Rétablir ; P, V, Échap, Suppr | Tests purs de la vue, de l’historique et de `interpretStroke` (pièce dans le vide, ouverture au clic) ; e2e existants adaptés |
+| PL-2b | Stylo : pièce collée à un mur, cloison qui divise, ouverture dont la largeur suit le geste, fantôme d’ouverture, touches 1 à 5. Main : poignées, aimantation, suppression d’un mur qui fusionne. Barre contextuelle | Tests de toutes les branches de `interpretStroke` et des opérations ; e2e « dessiner un petit étage au stylo » |
+| PL-2c | Cotes en direct et saisie au clavier pendant un geste, guides, problèmes sur le plan, budget | e2e (cote saisie, problème cliqué) |
+| PL-2d | Plusieurs éléments à la fois, dupliquer, copier/coller, « Appliquer ce thème à… » | Tests des opérations ; e2e |
+| PL-3, PL-5, PL-6 | Ajout d’une partie à une pièce (L, T, U), niveaux, liaisons verticales : de nouveaux gestes du stylo, pas de nouveaux boutons | Voir docs/23 |
 
 ## 12. Hors périmètre, et pourquoi
 
