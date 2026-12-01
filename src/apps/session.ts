@@ -124,7 +124,8 @@ export function startSession(
     nextDisk: () => {
       const carried = projector.carriedDisks;
       const next = carried[(carried.indexOf(projector.activeDisk ?? '') + 1) % Math.max(1, carried.length)];
-      if (next) queue.push({ type: 'projector', disk: next, slot: 'memory' });
+      // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
+      if (next) queue.push({ type: 'projector', disk: next });
     },
     toggleExposure: () => { photo.exposure = photo.exposure === 'auto' ? 'fixed' : 'auto'; },
   });

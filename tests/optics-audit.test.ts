@@ -131,3 +131,12 @@ it('une optique derrière un séparateur reçoit encore la projection (le sépar
   expect(via).toContain('m');
   expect(via).toContain('split');
 });
+
+it('« Disquette ▸ » choisit une disquette vierge sans rien projeter (choix seul, accepté)', () => {
+  const projector = new RobotProjector({ carried: () => ['archive', 'blank'], writeProtected: id => id === 'archive' });
+  projector.disks.set('archive', { revision: 0, content });
+  expect(projector.activeDisk).toBe('archive');
+  expect(projector.change({ disk: 'blank' })).toBe(true);
+  expect(projector.activeDisk).toBe('blank');
+  expect(projector.canMemorize).toBe(true);
+});
