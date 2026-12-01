@@ -22,6 +22,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON |
 | Exporter | Fenêtre : salle JSON, ou salle avec ses images en un seul fichier |
 | Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| Plan | Fenêtre du plan d’étage : modifie celui de la salle en cours (édition), ou en crée un nouveau. Suite prévue : [docs/22](22-plan-etage-et-niveaux.md) |
 | Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
 | Éclairage | Panneau flottant de toutes les lumières |
 | ? | Aide (commandes, objectif) |
@@ -76,7 +77,7 @@ Ce qui a changé :
 
 ## Plan d’étage
 
-« Plan d’étage… » (dans « Nouvelle scène », ou dans le panneau de la salle en édition) ouvre une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
+« Plan » (en-tête), « Plan d’étage… » (dans « Nouvelle scène ») ou le panneau de la salle en édition ouvrent une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
 
 - **Pièce** : glisser pour tracer un rectangle (1 à 100 m de côté). L’aperçu est vert s’il ne chevauche rien. La nouvelle pièce reprend les finitions de la pièce choisie.
 - **Porte** : cliquer un mur entre deux pièces. La porte se cale sur la grille, avec 0,9 m de large et 2,1 m de haut par défaut.

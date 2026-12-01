@@ -85,6 +85,19 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Plan d’étage : audit, conception des niveaux et bouton « Plan » (2026-12-01)
+
+- **Audit et conception** : [docs/22](22-plan-etage-et-niveaux.md), [ADR 0020](adr/0020-niveaux-et-ouvertures.md) (proposé). Le document couvre :
+  - l’état du modèle, de la génération, de la fenêtre 2D, de l’arborescence et du moteur ;
+  - les besoins : pièces composées, ouvertures typées, niveaux et liaisons verticales, murs ;
+  - le modèle v2 avec migration, les outils de la fenêtre « Plan » et l’arborescence Plan → Niveau → Pièce ;
+  - les contraintes : collisions alignées, 150 entités, performance ;
+  - les lots PL-1 à PL-8.
+- **Livré** :
+  - bouton « Plan » dans l’en-tête : modifie le plan de la salle en cours, ou en crée un ;
+  - correction : supprimer une pièce dont le sol portait des objets faisait échouer « Appliquer » (parent disparu refusé par le schéma) ; ces objets sont maintenant libérés (test unitaire) ;
+  - e2e « plan d’étage » ouvert depuis l’en-tête.
+
 ## Studio : en-tête simplifié, panneaux par les bords, icônes et cube de navigation (2026-12-01)
 
 Guide : [docs/20, « Organisation de l’interface »](20-agir-studio.md#organisation-de-linterface).

@@ -519,6 +519,8 @@ export function mount(host: HTMLElement) {
     floorPlan.open();
   };
   host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
+  // Header « Plan » : edits the plan of the room being edited, or starts a new one.
+  host.querySelector<HTMLButtonElement>('[data-open-plan]')!.onclick = () => floorPlan.open();
   // Header « Charger » and « Exporter »: the same file actions as the Files panel.
   host.querySelector<HTMLButtonElement>('[data-load-file]')!.onclick = () => host.querySelector<HTMLInputElement>('[data-room-file]')!.click();
   host.querySelector<HTMLButtonElement>('[data-export-json]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-export]')!.click();

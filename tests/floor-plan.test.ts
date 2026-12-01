@@ -117,6 +117,20 @@ describe('plan d’étage → structure', () => {
     expect(Math.min(...west)).toBeCloseTo(-5, 6);
   });
 
+  it('supprimer une pièce libère les objets posés sur son sol (pas de parent disparu)', () => {
+    const plan = officeFloorPlan();
+    const room = floorPlanRoom(plan, 'etage', 'Étage');
+    const crate = { ...createPiece(room, 'kit:cargo-crate', -6, -3), parent: 'plan-floor-bureau-1' };
+    const furnished = roomSchema.parse({ ...room, entities: [...room.entities, crate] });
+    const without = { ...plan, rooms: plan.rooms.filter(item => item.id !== 'bureau-1'), doors: plan.doors.filter(item => item.id !== 'porte-bureau-1') };
+    const rebuilt = applyFloorPlan(furnished, without);
+    const kept = rebuilt.entities.find(entity => entity.id === crate.id)!;
+    expect(kept.parent).toBeUndefined();
+    // A crate on a room that stays keeps its floor as parent.
+    const stays = applyFloorPlan(furnished, plan).entities.find(entity => entity.id === crate.id)!;
+    expect(stays.parent).toBe('plan-floor-bureau-1');
+  });
+
   it('l’éditeur 3D ne déplace, ne redimensionne ni ne supprime la structure', () => {
     const room = floorPlanRoom(singleRoomPlan(), 'piece', 'Pièce');
     const wall = room.entities.find(entity => entity.structure === 'wall')!;

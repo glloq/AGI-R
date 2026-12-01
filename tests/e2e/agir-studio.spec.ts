@@ -863,9 +863,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  // « Nouvelle scène » → « Plan d’étage… ».
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
-  await page.getByRole('button', { name: 'Plan d’étage…' }).click();
+  // The header « Plan » button opens the plan (also reachable from « Nouvelle scène »).
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
   await dialog.getByLabel('Modèle').selectOption('office');

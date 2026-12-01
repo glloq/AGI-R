@@ -276,9 +276,17 @@ export function applyFloorPlan(room: Room, input: FloorPlan): Room {
   const plan = floorPlanSchema.parse(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
-  const kept = room.entities.filter(entity => !entity.structure);
+  const structure = floorPlanEntities(plan);
+  const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
+  // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
+  const kept = room.entities.filter(entity => !entity.structure).map(entity => {
+    if (!entity.parent || ids.has(entity.parent)) return entity;
+    const free = { ...entity };
+    delete free.parent;
+    return free;
+  });
   const inside = roomAt(plan, room.spawn[0], room.spawn[2]);
-  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities: [...floorPlanEntities(plan), ...kept], floorPlan: plan });
+  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities: [...structure, ...kept], floorPlan: plan });
 }
 
 /**

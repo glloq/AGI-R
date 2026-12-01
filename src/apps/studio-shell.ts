@@ -26,6 +26,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle">${icon('folder')}<span>Charger</span></button>
           <button type="button" data-open-export title="Télécharger la salle en cours">${icon('download')}<span>Exporter</span></button>
           <button type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <button type="button" data-open-plan title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <button type="button" data-open-lighting title="Ambiance et toutes les lumières de la salle, avec leurs ombres">${icon('bulb')}<span>Éclairage</span></button>
           <button type="button" class="icon-button" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
