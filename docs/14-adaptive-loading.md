@@ -108,22 +108,22 @@ Transition : sauvegarder état de salle actuelle, préparer dépendances de dest
 
 ## 8. Écran de chargement — démarrage embarqué R-01
 
-Intention : le robot se réveille, effectue un diagnostic et attend l'autorisation de déploiement. Style industriel cohérent avec le robot jaune/blanc, fond graphite, accents ambre, texte clair monospace pour diagnostics, détails sobres (trame, contour R-01, jauge segmentée, témoins). Aucun rendu 3D ni GLB nécessaire pour cet écran ; SVG statique simplifié du R-01 (chenilles, tête, optique), pas de boucle GPU ni shader. L'IA peut afficher des messages courts en texte, sans voix, musique ou animations lourdes imposées.
+### Identité visuelle validée — V5
 
-Maquette fonctionnelle :
+La référence visuelle approuvée est [la démonstration autonome V5](../public/demos/agi-r-loading-v5.html). Elle remplace la première maquette graphite/ambre. Le modal affiche un écran cathodique vert, le logo vectoriel AGI-R et les messages réels du démarrage R-01.
 
-    AGI-R / R-01                           BOOT SEQUENCE
-    [Silhouette SVG du robot]          SECTEUR : INITIALISATION
-    [OK]  Noyau AGI
-    [OK]  Diagnostic matériel
-    [OK]  Système de locomotion
-    [..]  Cartographie du secteur
-    [--]  Système optique
-    [--]  Calibration des manipulateurs
-    [--]  Autorisation de déploiement
-    ━━━━━━━━━━━─────────  64 %
-    Régulation des ressources active     Mode : Automatique
-    [Mode économique]             [Détails techniques]
+| Temps depuis l'ouverture | Animation |
+|---|---|
+| 0–650 ms | Étoile sur l'orbite elliptique inclinée ; tracé synchronisé sur la même géométrie SVG, dissipé dès 104 ms et invisible à 533 ms ; deux arcs effilés conservés. |
+| 660–1020 ms | Chute d'AGI, léger écrasement et rebond court. |
+| 1020–1500 ms | Remontée du R et collision sèche, déformation limitée à environ 5 %. |
+| Après 1500 ms | Logo stabilisé ; scintillement discret si le chargement continue. |
+
+Implémentation : SVG et CSS intégrés dans `index.html`, script JavaScript natif limité à la trajectoire de l'étoile et au masque de révélation. Aucun rendu WebGL, aucune police ou image externe, aucune dépendance supplémentaire. Le modal utilise le `#boot` existant et ses événements `agi-boot`, conserve le choix du mode de chargement, les messages d'erreur et Réessayer. L'introduction est jouée une fois au démarrage du document ; les navigations ultérieures réutilisent le logo fixe. À la disponibilité réelle du moteur, le modal disparaît sans attendre la fin de l'animation et les animations sont arrêtées. Le mode `prefers-reduced-motion` affiche directement le logo final.
+
+La démonstration autonome conserve sa progression simulée et ses boutons de rejeu pour la validation esthétique uniquement. Le jeu ne simule aucun pourcentage : il conserve ses états réels et pourra afficher une jauge déterminée lorsque les mesures de progression sont disponibles.
+
+### Progression et diagnostic
 
 Les étapes peuvent avancer en parallèle et ne doivent pas afficher un ordre fictif. Les labels sont un mapping des états réels :
 
