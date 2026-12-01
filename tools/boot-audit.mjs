@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test';
 
 /**
- * Boot audit of a page (docs/29): time until the boot screen hides, time of the next frame,
+ * Boot audit of a page (docs/32): time until the boot screen hides, time of the next frame,
  * long tasks, WebGL programs linked and WebGL contexts created, median of N runs.
  * Usage: npm run build && npm run preview, then
  *   node tools/boot-audit.mjs [url] [runs]
