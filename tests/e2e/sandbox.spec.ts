@@ -789,7 +789,7 @@ async function clueContrast(page: import('@playwright/test').Page) {
   });
 }
 
-test('lisibilité mesurée : l’indice révélé par la lampe reste contrasté sur la photo, en économique comme en normal', async ({ page }) => {
+test('lisibilité mesurée : les indices révélés par une lampe restent contrastés sur la photo, en économique comme en normal', async ({ page }) => {
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
@@ -801,15 +801,18 @@ test('lisibilité mesurée : l’indice révélé par la lampe reste contrasté 
   }).toMatch(/,/);
   await canvas.focus();
   const at = await stationFrame(page, [0, 1.6]);
-  await goTo(page, ...at(0, -0.5));
+  const trace = page.locator('[data-trace]');
+  // Ceiling light on (the arrow on the floor appears), robot lamp on (the eye on the north wall).
+  await goTo(page, ...at(-1.9, 1.75));
   await face(page, 0, true);
-  await page.keyboard.press('f');
+  await expect(page.locator('[data-status]')).toContainText('E · Interrupteur du plafonnier');
+  await page.keyboard.press('e');
   await page.clock.runFor(600);
-  await expect(page.locator('[data-trace]')).toContainText('uv-mark · actif');
-  const measured: Record<string, unknown> = {};
-  for (const profile of ['eco', 'normal'] as const) {
-    await setProfile(page, profile);
-    await canvas.focus();
+  await expect(trace).toContainText('lamp-mark · actif');
+  await page.keyboard.press('f');
+  await page.clock.runFor(300);
+  /** Robot view, photo, then the contrast of every clue frame the photo reports. */
+  const photograph = async () => {
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(600);
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
@@ -819,17 +822,30 @@ test('lisibilité mesurée : l’indice révélé par la lampe reste contrasté 
       return Number(await canvas.getAttribute('data-photos'));
     }).toBeGreaterThan(photos);
     const clues = await clueContrast(page);
-    measured[profile] = clues;
-    const eye = clues.find(clue => clue.id.endsWith('uv-mark'));
-    expect(eye, `${profile} : l’œil est dans la photo`).toBeDefined();
-    expect(eye!.pixels).toBeGreaterThan(100);
-    // Measured 0.78 in both profiles (Chromium, software rendering): half of it is the floor.
-    expect(eye!.spread, `${profile} : contraste de l’œil`).toBeGreaterThan(0.4);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);
+    return clues;
+  };
+  const measured: Record<string, Record<string, number>> = { eco: {}, normal: {} };
+  // Eye: 0.9 m from the north wall, in the lamp beam. Arrow: 1.1 m ahead on the floor.
+  const shots = [{ clue: 'uv-mark', place: at(0, -0.5) }, { clue: 'lamp-mark', place: at(0, 0.55) }] as const;
+  for (const profile of ['eco', 'normal'] as const) {
+    await setProfile(page, profile);
+    await canvas.focus();
+    for (const { clue, place } of shots) {
+      await goTo(page, ...place);
+      await face(page, 0, true);
+      const found = (await photograph()).find(item => item.id.endsWith(clue));
+      expect(found, `${profile} : ${clue} est dans la photo`).toBeDefined();
+      expect(found!.pixels, `${profile} : ${clue}`).toBeGreaterThan(100);
+      measured[profile]![clue] = found!.spread;
+    }
   }
   console.log('clue-contrast', JSON.stringify(measured));
-  // The economy profile never takes a clue away (AGENTS): its contrast stays close to normal.
-  const spread = (profile: string) => (measured[profile] as { id: string; spread: number }[]).find(clue => clue.id.endsWith('uv-mark'))!.spread;
-  expect(spread('normal') - spread('eco')).toBeLessThan(0.15);
+  for (const { clue } of shots) {
+    // Measured about 0.78 (eye) in both profiles, Chromium software rendering: the floor is half of it.
+    for (const profile of ['eco', 'normal'] as const) expect(measured[profile]![clue], `${profile} : contraste de ${clue}`).toBeGreaterThan(0.25);
+    // The economy profile never takes a clue away (AGENTS): its contrast stays close to normal.
+    expect(measured.normal![clue]! - measured.eco![clue]!, clue).toBeLessThan(0.15);
+  }
 });

@@ -56,7 +56,8 @@ export function materialsRoom(): Room {
       { id: 'uv-mark', label: 'Œil invisible', position: [0, 0.4, -2.495], size: [0.5, 0.5, 0.01], color: '#7ef0ff', solid: false,
         mechanism: { type: 'decal', facing: '+z', content: 'symbol', symbol: 'eye', clue: true, reveal: 'robot-lamp' } },
       { id: 'lamp-mark', label: 'Flèche au sol', position: [0, 0.005, -0.6], size: [0.4, 0.01, 0.6], color: '#ff8c42', solid: false,
-        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow', reveal: 'light', light: 'ceiling-lamp' } },
+        // A clue: never merged nor replaced, slightly emissive, written in the notebook when photographed.
+        mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'arrow', clue: true, reveal: 'light', light: 'ceiling-lamp' } },
     ],
     links: [{ from: 'lamp-switch', to: 'ceiling-lamp', input: 'in' }, { from: 'terminal', to: 'terminal-lamp', input: 'in' }],
   });

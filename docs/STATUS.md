@@ -88,8 +88,13 @@ La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur
 ## Lisibilité des indices mesurée sur capture (P5, E5, 2026-12-01)
 
 - La photo du robot (`capturePhoto`) indique, pour chaque indice qu’elle montre, son cadre dans la photo : les coins de sa boîte, projetés. Le canvas l’expose dans `data-photo-clues`. La photo elle-même est une capture de l’image rendue.
-- E2e « lisibilité mesurée » : dans la station « Matériaux et marquages », le robot allume sa lampe face au mur nord et l’œil se révèle. Il passe en vue robot et photographie, en économique puis en normal. Dans le cadre de l’œil, réduit d’un dixième de chaque côté, le test mesure l’écart de luminance relative entre les centiles 5 et 95. Résultat en Chromium SwiftShader : 0,779 en économique (8 281 pixels) et 0,778 en normal (19 460 pixels). Seuils : plus de 0,4 dans chaque profil, et moins de 0,15 d’écart entre les deux, puisque le profil économique ne doit jamais retirer un indice.
-- Limites : une seule famille d’indice est mesurée, et seulement en rendu logiciel. Restent la flèche au sol sous le plafonnier, le code au plafond et l’ombre-indice.
+- E2e « lisibilité mesurée », dans la station « Matériaux et marquages ». Le plafonnier allumé révèle la flèche au sol et la lampe du robot révèle l’œil du mur nord. En économique puis en normal, le robot passe en vue robot et photographie chaque indice. Dans le cadre de l’indice, réduit d’un dixième de chaque côté, le test mesure l’écart de luminance relative entre les centiles 5 et 95. Mesures en Chromium SwiftShader :
+  - œil : 0,83 en économique et 0,80 en normal ;
+  - flèche : 0,62 en économique et 0,48 en normal.
+
+  Seuils : plus de 0,25 dans chaque profil, et une perte de moins de 0,15 du normal à l’économique, puisque le profil économique ne doit jamais retirer un indice.
+- La flèche au sol devient un indice (`clue: true`) : jamais fusionnée ni remplacée, légèrement émissive, et notée dans le carnet quand elle est photographiée. C’en était un pour le joueur, sans en avoir la garantie.
+- Limites : rendu logiciel seulement. Restent à mesurer le code au plafond (tête levée) et l’ombre-indice.
 
 ## Campagne : le « Puits des niveaux » (P9, 2026-12-01)
 
