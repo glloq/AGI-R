@@ -132,7 +132,9 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
-  await expect(page.locator('[data-result]')).toContainText('Salle validée');
+  // « Jouer ici » validates, then opens the test page at once: arriving there is the proof that the
+  // room was valid (the « Salle validée » message of the page being left may already be gone).
+  await expect(page).toHaveURL(/page=studio-test/);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await approachPrompt(page, west, 'armement');

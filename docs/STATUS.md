@@ -944,4 +944,9 @@ Non fait : diagnostics auteur (LS-4 : capacité `disk` sans disquette accessible
 
 ### Vérifications du 2026-12-01
 
-`npm run typecheck`, `npm run lint` OK ; `npm test` 81 fichiers, 494 tests passés. Suite e2e complète : en cours, résultat à reporter ici avant la fusion sur main.
+Sur l'état fusionné avec main (lots optiques O0–O7), Chromium local avec SwiftShader (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`) :
+
+- `npm run typecheck` OK ; `npm run lint` OK ; `npm test` : 89 fichiers, 565 tests passés.
+- `npx playwright test` (suite complète) : 122 passés, 1 échec, `studio.spec.ts` « ouvre le modèle temporisé… ». Le test lisait « Salle validée » sur la page que « Jouer ici » quitte aussitôt (course : 1 échec sur 4 répétitions sur la branche, 4/4 sur main). Il vérifie désormais l'arrivée sur la page de test, qui n'a lieu qu'après validation : 6/6 répétitions passées.
+- Revue indépendante du diff : 1 défaut (bouton « Carnet » du Player qui contournait la capacité) et 4 risques corrigés avant fusion (restauration atomique de l'ensemble des modules, Page↑/↓, mémoire photo partagée, logo sans script) ; voir le commit « Audit ».
+- Non mesuré : temps de démarrage, scénario B07 et performance sur matériel cible.
