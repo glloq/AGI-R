@@ -12,7 +12,7 @@ import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './project
 installProjectionClip();
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
-import { DebugOverlay, NO_DEBUG, type DebugLayers } from './debug-layers';
+import { DebugOverlay, NO_DEBUG, opticReason, type DebugLayers } from './debug-layers';
 import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
@@ -353,10 +353,16 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
-    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debug.group.children.some(child => child.visible)) {
+    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debug.group.children.some(child => child.visible)) {
       if (this.debug.update(world, this.debugLayers)) this.changes++;
       const counts = this.debug.counts;
-      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0}`;
+      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0}`;
+      // Why each beam ended (Lab): written when it changes, read by the debug panel.
+      if (this.debugLayers.optics) {
+        const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;
+        const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${opticReason(end, label)}`).join('\n');
+        if (this.renderer.domElement.dataset.opticReasons !== reasons) this.renderer.domElement.dataset.opticReasons = reasons;
+      }
     }
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));

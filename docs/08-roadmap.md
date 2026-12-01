@@ -17,7 +17,7 @@ Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. 
 | P8 | 🟡 🔬 | Benchmarks complets, packaging GitHub Pages, durcissement | B01–B06, 50 transitions, tests e2e, aucune qualification matérielle sans mesures, build Pages validé |
 | P9 | 🟡 | Contenu prototype six salles | énigmes individuelles et composée, playtests, pas de blocage |
 
-**Extension optique et photographique (lots O0–O7).** Le lot P5 se poursuit par les lots O0 à O7 : socle commun, support photo, miroirs plans, lentilles, filtres et capteurs, branches, banc optique, qualification. Faisabilité, écarts avec le cahier des charges et critères de sortie : [moteur optique](27-moteur-optique-faisabilite.md).
+**Extension optique et photographique (lots O0–O7) : ✅ implémentés et testés, 🔬 qualification matérielle B04 à faire.** Le lot P5 se poursuit par les lots O0 à O7 : socle commun, support photo, miroirs plans, lentilles, filtres et capteurs, branches, banc optique, qualification. Faisabilité, écarts et critères : [moteur optique](27-moteur-optique-faisabilite.md). Guide auteur : [énigmes optiques](28-guide-enigmes-optiques.md).
 
 ## Dépendances et parallélisme
 P0 puis P1/P2 (contrats communs stabilisés), P3 et P4 peuvent avancer en parallèle après API entité/assets stable ; P5 dépend rendu et mécanismes ; P6 dépend état et interactions ; P7 consomme APIs existantes, ne les duplique pas. Benchmark et tests commencent P0, pas seulement P8. Ne pas lancer plusieurs branches modifiant mêmes contrats sans coordination ; intégrer en petites PR, rebase selon besoin. Prioriser tranche verticale plutôt qu'une multitude de stubs.

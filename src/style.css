@@ -30,6 +30,8 @@ output:empty { display: none; }
 .game-bar { align-items: center; margin-bottom: 8px; }
 .debug-layers { display: grid; gap: 4px; margin: 10px 0; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .debug-layers label { display: flex; align-items: center; gap: 6px; }
+.optic-reasons { white-space: pre-line; font-size: .78rem; opacity: .9; }
+.optic-reasons:empty { display: none; }
 .game-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .game-info { display: grid; gap: 2px; color: var(--muted); font-size: .85rem; text-align: right; margin-right: 6px; }
 .game-info:empty, .game-info > :empty { display: none; }

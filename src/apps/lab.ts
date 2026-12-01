@@ -47,6 +47,8 @@ export function mount(host: HTMLElement) {
         <label><input type="checkbox" data-debug="colliders"> Boîtes de collision (les objets mobiles suivent)</label>
         <label><input type="checkbox" data-debug="lights"> Lumières : cônes des spots, portée des lampes</label>
         <label><input type="checkbox" data-debug="zones"> Zones de déclenchement</label>
+        <label><input type="checkbox" data-debug="optics"> Optique : projections, axes et foyers, raison de fin de chaque rayon</label>
+        <output class="optic-reasons" data-optic-reason-list aria-live="polite"></output>
       </fieldset>
       <p data-edit-status role="status"></p>
       <h2>Trace des changements</h2>
@@ -197,7 +199,19 @@ export function mount(host: HTMLElement) {
     colliders: debugInputs.some(input => input.dataset.debug === 'colliders' && input.checked),
     lights: debugInputs.some(input => input.dataset.debug === 'lights' && input.checked),
     zones: debugInputs.some(input => input.dataset.debug === 'zones' && input.checked),
+    optics: debugInputs.some(input => input.dataset.debug === 'optics' && input.checked),
   });
+  // The reasons written by the view on the canvas (optics layer), shown under the layer list.
+  const reasons = host.querySelector<HTMLOutputElement>('[data-optic-reason-list]');
+  const showReasons = () => {
+    const canvas = host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]');
+    const optics = debugInputs.some(input => input.dataset.debug === 'optics' && input.checked);
+    const text = optics ? canvas?.dataset.opticReasons ?? '' : '';
+    if (reasons && reasons.textContent !== text) reasons.textContent = text;
+  };
+  const reasonWatch = new MutationObserver(showReasons);
+  for (const input of debugInputs) input.addEventListener('change', showReasons);
+  reasonWatch.observe(host, { subtree: true, attributes: true, attributeFilter: ['data-optic-reasons'] });
   for (const input of debugInputs) input.onchange = () => { if (active) session.setDebug(debugLayers()); };
 
   function describe(selected: LabScene, stationKey = currentStation) {
@@ -574,6 +588,7 @@ export function mount(host: HTMLElement) {
     updateSignals();
   });
   return () => {
+    reasonWatch.disconnect();
     mounted = false;
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();

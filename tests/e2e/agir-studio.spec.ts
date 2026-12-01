@@ -539,15 +539,15 @@ test('couches de débogage : boîtes de collision, lumières et zones par-dessus
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await openTests(page);
   await page.getByLabel(/Boîtes de collision/).check();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,0,0$/);
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,0,0,0$/);
   await page.getByLabel(/Lumières : cônes/).check();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0$/);
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0,0$/);
   // The layers stay on when the scene restarts.
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0$/);
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0,0$/);
   await page.getByLabel(/Boîtes de collision/).uncheck();
   await page.getByLabel(/Lumières : cônes/).uncheck();
-  await expect(canvas).toHaveAttribute('data-debug-layers', '0,0,0');
+  await expect(canvas).toHaveAttribute('data-debug-layers', '0,0,0,0');
 });
 
 test('exporte la salle avec ses images en un fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
@@ -1175,4 +1175,17 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await lock.click();
   await expect(lock).toHaveAttribute('data-locked', 'false');
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeEnabled();
+});
+
+test('couche optique : axes et foyers dessinés, raison de fin de chaque rayon', async ({ page }) => {
+  await page.goto('./?page=studio&scene=optics');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await openTests(page);
+  await page.getByLabel(/Optique : projections/).check();
+  // The mirror's axis is drawn; the beam says where it ended, in words.
+  await expect(canvas).toHaveAttribute('data-debug-layers', /^0,0,0,[1-9]\d*$/);
+  await expect(page.locator('[data-optic-reason-list]')).toHaveText(/ : (occulté par|portée atteinte|reçu par|trop de réflexions)/);
+  await page.getByLabel(/Optique : projections/).uncheck();
+  await expect(page.locator('[data-optic-reason-list]')).toHaveText('');
 });

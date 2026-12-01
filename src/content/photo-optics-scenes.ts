@@ -97,3 +97,20 @@ export const photoDoubleMirrorRoom = () => {
     part('door', 'Porte du capteur', [-1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
   ], links: [{ from: 'mount-a', to: 'mirror-a' }, { from: 'lever', to: 'mirror-b' }, { from: 'sensor', to: 'indicator' }, { from: 'sensor', to: 'door' }] };
 };
+
+/**
+ * O7 — Combination: the photo goes north to a mirror (turned with its lever), east through a red
+ * filter, and reaches a sensor that only accepts red projector light. Mirror and filter together
+ * open the door (lots O1, O2 and O4 in one setup).
+ */
+export const opticalCombinationRoom = () => {
+  const room = { ...createClosedRoom('optical-combination-lab', 'Combinaison optique', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] as Entity['position'], lighting: dim };
+  return { ...room, entities: [...room.entities,
+    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.5, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    part('lever', 'Levier du miroir', [0.5, 0.3, 0.2], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [0, 0.7854] }),
+    part('filter', 'Filtre rouge', [0.7, EYE, -1.0], [0.02, 0.45, 0.45], '#e05050', false, { type: 'optical-filter', spectrum: 'red', controlled: false }),
+    part('filter-stand', 'Pied du filtre', [0.7, 0.04, -1.0], [0.06, 0.08, 0.06], '#2c343a', true),
+    part('sensor', 'Capteur rouge du projecteur', [1.6, EYE, -1.0], [0.06, 0.2, 0.3], '#f2b632', false, { type: 'light-sensor', robotLamp: false, projector: true, spectrum: 'red' }),
+    part('door', 'Porte', [-1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+  ], links: [{ from: 'lever', to: 'mirror' }, { from: 'sensor', to: 'door' }] };
+};

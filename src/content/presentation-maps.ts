@@ -21,7 +21,7 @@ import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoo
 import { lightingRoom } from './lighting-lab';
 import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from './mask-scenes';
 import { beamSplitterRoom, lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom, opticalBenchRoom, opticalPrismRoom } from './lens-scenes';
-import { photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
+import { opticalCombinationRoom, photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
 import { buildPresentation, type PresentationSpec } from './presentation';
@@ -97,6 +97,7 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: photoMirrorRoom, guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
       { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: photoDoubleMirrorRoom, guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
+      { key: 'optical-combination', label: 'Combinaison optique', door: 'door', source: opticalCombinationRoom, guide: 'Photo [E], levier du miroir, projection [P] au nord : par le miroir puis le filtre, du rouge au capteur.' },
     ],
   },
   photoMasks: {

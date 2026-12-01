@@ -4,6 +4,17 @@ Date : 2026-12-01. Base auditée : `a2bc44f`. Le cahier des charges citait `ee42
 
 Ce document répond à la demande « Extension du moteur optique et des mécanismes photographiques ». Il ne la recopie pas : il vérifie ce qui est faisable dans l'architecture actuelle et signale ce qui contredit les règles du projet (AGENTS.md, docs/03, ADR 0007 et 0010). Il propose ensuite un découpage en lots **O0 à O7**. Ces noms évitent la confusion avec les lots P0–P9 de la [roadmap](08-roadmap.md).
 
+## État au 2026-12-01
+
+Les lots O0 à O7 sont implémentés et testés (détails, preuves et limites : [STATUS](STATUS.md) ; guide auteur : [docs/28](28-guide-enigmes-optiques.md)).
+
+Écarts assumés par rapport à ce plan :
+- **Pas de flou de mise au point** : un sténopé suivi d'une lentille reste net partout (ADR 0029).
+- **Diaphragme rendu par son maillage percé**, sans spot de plus (ADR 0030).
+- **Non réalisés** : écran translucide, socket « support », reflet planaire pour photographier dans un miroir, photo d'une disquette affichée sur la console.
+
+Rien n'est qualifié sur anciens PC : la mesure B04 sur matériel reste à faire.
+
 ## 1. Verdict
 
 **Réalisable en grande partie, à quatre conditions** :

@@ -131,3 +131,20 @@ it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis pa
   expect(wide.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror-a', 'mirror-a>mirror-b']);
   expect(wide.active('sensor')).toBe(true);
 });
+
+it('combinaison : photo, miroir puis filtre rouge jusqu’au capteur rouge', async () => {
+  const { opticalCombinationRoom } = await import('../src/content/photo-optics-scenes');
+  const { World } = await import('../src/runtime/world');
+  const world = new World(opticalCombinationRoom());
+  world.apply({ type: 'photo', content: { images: [], throwRatio: 0.96, aspect: 4 / 3 } });
+  world.apply({ type: 'projector', on: true });
+  world.heading = 0;
+  world.step(0, 0, 1 / 30);
+  expect(world.active('sensor')).toBe(false);
+  world.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  world.step(0, 0, 1 / 30);
+  expect(world.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror', 'mirror>filter']);
+  expect(world.projections[2]!.tint).toEqual([1, 0, 0]);
+  expect(world.active('sensor')).toBe(true);
+  expect(world.active('door')).toBe(true);
+});
