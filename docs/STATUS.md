@@ -104,6 +104,18 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## R‑01 : chenilles redessinées, crampons qui font le tour (2026-12-01)
+
+Les chenilles du R‑01 low poly (`src/rendering/robot-lowpoly.ts`) passent de deux roues et deux bandes plates, avec cinq lattes glissant sur le dessus, à une vraie chenille :
+
+- **Bande** : une boucle en caoutchouc qui enveloppe les roues d’extrémité, avec trois facettes par demi-tour. Le flanc extérieur est une seule face plate (avec son dos), si bien qu’on ne voit jamais à travers.
+- **Roues** : la roue motrice et la roue folle portent un moyeu jaune, et trois galets de roulement sont posés sur le flanc.
+- **Crampons** : 16 par chenille, en arêtes de 4 triangles, dans un maillage instancié (un appel de rendu par côté, comme les anciennes lattes). Ils suivent exactement le contour à facettes : ils avancent sur le dessus, tournent aux extrémités et reviennent dessous. Chaque côté suit sa propre vitesse, en sens contraires quand le robot tourne sur place. Ce sont eux qui touchent le sol.
+
+**Budget** : 552 triangles au lieu de 592 (limite 600), 10 maillages comme avant. Seules 32 matrices d’instance sont mises à jour, et seulement quand le robot bouge. Le modèle détaillé (GLB) n’est pas modifié.
+
+**Tests** : contour de la bande et normales des crampons sur tout le tour, avancée et rotation sur place, budget et nombre de maillages (`tests/robot-lowpoly.test.ts`). Rendu vérifié en gros plan, de profil et de trois-quarts.
+
 ## Lampes limitées à leur pièce (2026-12-01)
 
 Dans une salle de plusieurs pièces construite avec le plan, la lumière des lampes traversait les murs. Seule une lampe à ombre était arrêtée, et les créneaux d’ombre sont rares sur les anciens PC. Désormais, dans une salle à plan d’étage, chaque lampe ponctuelle ou spot n’éclaire que sa pièce ([ADR 0022](adr/0022-lampes-limitees-a-leur-piece.md), `src/rendering/room-mask.ts`).

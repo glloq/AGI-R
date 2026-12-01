@@ -129,6 +129,30 @@ export class Mesher {
     }
   }
 
+  /** One flat quad (corners in order around it), facing along `outward`. */
+  quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: RGB, outward: Vec3) {
+    const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];
+    const inside: Vec3 = [centre[0] - outward[0] * 0.01, centre[1] - outward[1] * 0.01, centre[2] - outward[2] * 0.01];
+    this.triangle(a, b, c, color, inside);
+    this.triangle(a, c, d, color, inside);
+  }
+
+  /** A flat regular n-gon across `axis` (a disc seen from one side), facing `facing` (±1) along it. */
+  disc(center: Vec3, axis: Axis, radius: number, segments: number, color: RGB, facing: 1 | -1, phase = Math.PI / segments) {
+    const u = ((axis + 1) % 3) as Axis;
+    const v = ((axis + 2) % 3) as Axis;
+    const ring = Array.from({ length: segments }, (_, i) => {
+      const angle = phase + i * 2 * Math.PI / segments;
+      const point: Vec3 = [...center];
+      point[u] += Math.cos(angle) * radius;
+      point[v] += Math.sin(angle) * radius;
+      return point;
+    });
+    const inside: Vec3 = [...center];
+    inside[axis] -= facing * 0.01;
+    for (let i = 1; i < segments - 1; i++) this.triangle(ring[0]!, ring[i]!, ring[i + 1]!, color, inside);
+  }
+
   geometry(withColor = true) {
     if (!this.positions.length) return undefined;
     const geometry = new BufferGeometry();

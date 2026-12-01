@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { Box3 } from 'three';
-import { LOWPOLY_ROBOT_BUDGET, LowPolyRobot } from '../src/rendering/robot-lowpoly';
+import { Box3, type Mesh } from 'three';
+import { GROUSERS, loopCorners, LOWPOLY_ROBOT_BUDGET, LowPolyRobot, TRACK_LOOP, TRACK_PERIMETER, trackLoopPoint } from '../src/rendering/robot-lowpoly';
 import { robotDimensions } from '../src/runtime/robot';
 
 test('le R-01 low poly garde le gabarit du robot avec moins de 600 triangles', () => {
@@ -17,5 +17,49 @@ test('le R-01 low poly garde le gabarit du robot avec moins de 600 triangles', (
   robot.pointHead(0.1, 0, 0);
   robot.group.updateMatrixWorld(true);
   expect(new Box3().setFromObject(robot.group).max.y).toBeGreaterThan(bounds.max.y + 0.09);
+  robot.dispose();
+});
+
+test('chenilles : bande à facettes autour des roues, crampons posés à plat tout autour et tournés vers l’extérieur', () => {
+  expect(TRACK_PERIMETER).toBeGreaterThan(4 * TRACK_LOOP.HALF);
+  const corners = loopCorners();
+  // Every point of the run lies on a side of the outline, its normal pointing out of the loop.
+  for (let i = 0; i < 200; i++) {
+    const place = trackLoopPoint(i * TRACK_PERIMETER / 200);
+    const onSide = corners.some((a, k) => {
+      const b = corners[(k + 1) % corners.length]!;
+      const cross = (b[0] - a[0]) * (place.y - a[1]) - (b[1] - a[1]) * (place.z - a[0]);
+      const within = (place.z - a[0]) * (b[0] - a[0]) + (place.y - a[1]) * (b[1] - a[1]) >= -1e-9 &&
+        Math.hypot(place.z - a[0], place.y - a[1]) <= Math.hypot(b[0] - a[0], b[1] - a[1]) + 1e-9;
+      return Math.abs(cross) < 1e-9 && within;
+    });
+    expect(onSide).toBe(true);
+    const centre = place.z < 0 ? -TRACK_LOOP.HALF : TRACK_LOOP.HALF;
+    const outwardZ = Math.abs(place.z) <= TRACK_LOOP.HALF ? 0 : place.z - centre;
+    expect(Math.cos(place.angle) * place.y + Math.sin(place.angle) * outwardZ).toBeGreaterThan(0);
+  }
+  // The top run comes first and runs forwards (−Z); the loop repeats.
+  expect(trackLoopPoint(0)).toMatchObject({ y: TRACK_LOOP.RADIUS, angle: 0 });
+  expect(trackLoopPoint(0.01).z).toBeLessThan(trackLoopPoint(0).z);
+  expect(trackLoopPoint(TRACK_PERIMETER + 0.02).z).toBeCloseTo(trackLoopPoint(0.02).z, 9);
+});
+
+test('chenilles : les crampons avancent avec le robot, en sens contraires quand il tourne sur place, sans dépasser le budget', () => {
+  const robot = new LowPolyRobot();
+  let meshes = 0;
+  robot.group.traverse(object => { if ((object as Mesh).isMesh) meshes++; });
+  // Same draw calls as before: hull, LEDs, 2 tracks, 2 grouser sets, neck, head, eyes, jaws.
+  expect(meshes).toBe(10);
+  expect(GROUSERS * 2).toBeGreaterThanOrEqual(32);
+  robot.update([0, 0, 0], 0);
+  robot.update([0, 0, -0.03], 0);
+  expect(robot.beltPhases[0]).toBeCloseTo(0.03, 6);
+  expect(robot.beltPhases[1]).toBeCloseTo(0.03, 6);
+  // Turning on the spot (0.2 rad): the left belt runs back, the right one forward, by the same
+  // length (phases are kept modulo the loop length).
+  robot.update([0, 0, -0.03], 0.2);
+  const moved = (side: number) => ((robot.beltPhases[side]! - 0.03) % TRACK_PERIMETER + TRACK_PERIMETER) % TRACK_PERIMETER;
+  expect(moved(0)).toBeCloseTo(TRACK_PERIMETER - 0.034, 6);
+  expect(moved(1)).toBeCloseTo(0.034, 6);
   robot.dispose();
 });

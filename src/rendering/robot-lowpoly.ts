@@ -1,4 +1,4 @@
-import { Group, Mesh, MeshStandardMaterial, type BufferGeometry, type Vector3Tuple } from 'three';
+import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type BufferGeometry, type Vector3Tuple } from 'three';
 import { robotDimensions } from '../runtime/robot';
 import type { SuspensionPose } from '../runtime/suspension';
 import { Mesher, rgb } from './kit/mesher';
@@ -13,11 +13,81 @@ const grey = rgb('#5b666d');
 const white = rgb('#e9eef0');
 const lens = rgb('#7fe8ff');
 
-const TREAD_SPACING = 0.05;
+const rubber = rgb('#1b2125');
+const steel = rgb('#4e585e');
+
 /** Track axle height (centre of the end wheels) at rest, and the chassis pivot height. */
 const AXLE = 0.068;
 const CHASSIS_PIVOT = 0.1;
 const TRACK_X = 0.165;
+/** Height of a grouser above the belt (m). */
+const GROUSER_HEIGHT = 0.008;
+/**
+ * The belt loop of a track, seen from the side: two straight runs between end wheels set
+ * ±`HALF` along Z, wrapped around them with an outer radius `RADIUS`. The grousers of the lower
+ * run touch the ground at rest. `WIDTH` across X, `THICKNESS` of rubber.
+ */
+export const TRACK_LOOP = { HALF: 0.13, RADIUS: AXLE - GROUSER_HEIGHT, WIDTH: 0.07, THICKNESS: 0.012 } as const;
+/** Grousers (tread bars) around each loop: they run around it while driving. */
+export const GROUSERS = 16;
+/** Facets of the belt around each end wheel (half a turn). */
+const FACETS = 3;
+
+/**
+ * Corners of the belt loop (outer side), as (z, y) from the axle, in the order the belt runs
+ * when driving forward: from the top of the rear wheel forwards (−Z) along the top run, down
+ * around the front wheel, back along the bottom run and up around the rear wheel. `radius`
+ * gives the inner side of the rubber with the same corners.
+ */
+export function loopCorners(radius: number = TRACK_LOOP.RADIUS): [number, number][] {
+  const { HALF } = TRACK_LOOP;
+  const corners: [number, number][] = [];
+  for (let k = 0; k <= FACETS; k++) {
+    const phi = Math.PI / 2 + k * Math.PI / FACETS;
+    corners.push([-HALF + radius * Math.cos(phi), radius * Math.sin(phi)]);
+  }
+  for (let k = 0; k <= FACETS; k++) {
+    const phi = -Math.PI / 2 + k * Math.PI / FACETS;
+    corners.push([HALF + radius * Math.cos(phi), radius * Math.sin(phi)]);
+  }
+  return corners;
+}
+
+const LOOP = loopCorners();
+/** Length of each side of the loop, from corner k to corner k + 1 (the last closes it). */
+const SIDES = LOOP.map((corner, k) => {
+  const next = LOOP[(k + 1) % LOOP.length]!;
+  return Math.hypot(next[0] - corner[0], next[1] - corner[1]);
+});
+/** Length of the belt loop (m). */
+export const TRACK_PERIMETER = SIDES.reduce((sum, length) => sum + length, 0);
+const GROUSER_SPACING = TRACK_PERIMETER / GROUSERS;
+
+/**
+ * A point of the belt at the distance `s` along it (m, any value: the loop repeats), from the
+ * last corner of the loop (top of the rear wheel), on its faceted outline: the grousers lie flat
+ * on the facet they are on, like the links of a track. Returns its height and position along Z
+ * from the axle, and the angle about X that turns +Y onto the outward normal of the belt there.
+ */
+export function trackLoopPoint(s: number) {
+  let d = ((s % TRACK_PERIMETER) + TRACK_PERIMETER) % TRACK_PERIMETER;
+  // The run starts on the side from the last corner (top of the rear wheel) to the first one.
+  for (let step = 0; step < LOOP.length; step++) {
+    const k = (LOOP.length - 1 + step) % LOOP.length;
+    const length = SIDES[k]!;
+    if (d <= length || step === LOOP.length - 1) {
+      const [z0, y0] = LOOP[k]!;
+      const [z1, y1] = LOOP[(k + 1) % LOOP.length]!;
+      const t = Math.min(1, d / length);
+      const dz = (z1 - z0) / length;
+      const dy = (y1 - y0) / length;
+      // Outward normal of a side travelled in direction (dz, dy): (nz, ny) = (dy, −dz).
+      return { y: y0 + (y1 - y0) * t, z: z0 + (z1 - z0) * t, angle: Math.atan2(dy, -dz) };
+    }
+    d -= length;
+  }
+  return { y: TRACK_LOOP.RADIUS, z: 0, angle: 0 };
+}
 
 /**
  * Procedural low-poly R-01, the default robot: same silhouette and proportions as the detailed
@@ -32,13 +102,19 @@ export class LowPolyRobot {
   readonly triangles: number;
   /** Hull, LEDs, neck, head and gripper: rolls and pitches a little, above the tracks. */
   private readonly chassis = new Group();
-  /** Left and right running gear (wheels, belts, side plates, slats, suspension arm). */
+  /** Left and right running gear (belt, wheels, backing plate, grousers, suspension arm). */
   private readonly tracks = [new Group(), new Group()] as const;
   private readonly head = new Group();
   private readonly tilt = new Group();
   private readonly neck: Mesh;
   private readonly jaws: Mesh;
-  private readonly treads: Group[] = [];
+  /** Grousers of each track (one instanced mesh per side, one draw call each). */
+  private readonly grousers: InstancedMesh[] = [];
+  private readonly matrix = new Matrix4();
+  private readonly turn = new Quaternion();
+  private readonly at = new Vector3();
+  private readonly unit = new Vector3(1, 1, 1);
+  private readonly xAxis = new Vector3(1, 0, 0);
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: MeshStandardMaterial[];
   private readonly restHead = robotDimensions.eyeHeight - 0.005;
@@ -78,28 +154,71 @@ export class LowPolyRobot {
     add(this.chassis, m => {
       for (let i = 0; i < 4; i++) m.box([-0.045 + i * 0.03, 0.135 + c, -0.197], [0.02, 0.018, 0.006], lens);
     }, glow);
-    // Running gear (coordinates from the track axle): two end wheels joined by an upper and a
-    // lower belt, a side plate with its hub, a suspension arm up into the hull, and the slats.
+    // Running gear (coordinates from the track axle): a rubber belt wrapped around two end
+    // wheels, three road wheels on its closed outer flank, a
+    // suspension arm up into the hull, and grousers that run around the belt while driving.
+    const { HALF, RADIUS, WIDTH, THICKNESS } = TRACK_LOOP;
+    const inner = RADIUS - THICKNESS;
+    // The faceted loop, outer and inner side of the rubber (same corners).
+    const outer = loopCorners(RADIUS);
+    const within = loopCorners(inner);
+    const corner = (list: [number, number][], index: number, x: number): [number, number, number] => {
+      const [z, y] = list[index % list.length]!;
+      return [x, y, z];
+    };
     for (const [index, side] of [[0, -1], [1, 1]] as const) {
       const track = this.tracks[index];
       track.position.set(side * TRACK_X, AXLE, 0);
       this.group.add(track);
       add(track, m => {
-        for (const z of [-0.145, 0.145]) m.prism([0, 0, z], 0, -0.034, 0.034, 0.068, 6, dark);
-        m.box([0, 0.06, 0], [0.068, 0.016, 0.29], dark);
-        m.box([0, -0.06, 0], [0.068, 0.016, 0.29], dark);
-        m.box([side * 0.027, 0, 0], [0.01, 0.075, 0.24], grey);
-        m.prism([0, 0, 0], 0, side * 0.033, side * 0.038, 0.026, 6, yellowDark);
+        const half = WIDTH / 2;
+        for (let k = 0; k < outer.length; k++) {
+          const [a, b] = [k, k + 1];
+          // Outer face of the belt (its normal points away from the loop: from the inner side).
+          const [za, ya] = outer[a % outer.length]!;
+          const [zb, yb] = outer[b % outer.length]!;
+          const [zi, yi] = within[a % within.length]!;
+          const [zj, yj] = within[b % within.length]!;
+          const outward: [number, number, number] = [0, (ya + yb - yi - yj) / 2, (za + zb - zi - zj) / 2];
+          m.quad(corner(outer, a, -half), corner(outer, b, -half), corner(outer, b, half), corner(outer, a, half), rubber, outward);
+          // Its rim on the hull side, between the outer and the inner side.
+          const x = -side * half;
+          m.quad(corner(outer, a, x), corner(outer, b, x), corner(within, b, x), corner(within, a, x), rubber, [x, 0, 0]);
+        }
+        // The outer flank is one flat face, the shape of the loop: the rim of the belt and, behind
+        // the wheels, a closed side (nothing is seen through the loop, and the belt needs no
+        // inner face).
+        const flank = outer.map(([z, y]) => [side * half, y, z] as [number, number, number]);
+        for (let k = 1; k + 2 < flank.length; k += 2) m.quad(flank[0]!, flank[k]!, flank[k + 1]!, flank[k + 2]!, rubber, [side, 0, 0]);
+        // Its back, seen from between the tracks through the open hull side of the loop.
+        const back = flank.map(([x, y, z]) => [x - side * 0.002, y, z] as [number, number, number]);
+        for (let k = 1; k + 2 < back.length; k += 2) m.quad(back[0]!, back[k]!, back[k + 1]!, back[k + 2]!, dark, [-side, 0, 0]);
+        // End wheels (drive sprocket at the back, idler at the front) on the flank: a disc and
+        // its hub, each a little proud of the one behind (no z-fighting).
+        for (const z of [-HALF, HALF]) {
+          m.disc([side * (half + 0.002), 0, z], 0, inner - 0.004, 6, grey, side);
+          m.disc([side * (half + 0.004), 0, z], 0, 0.02, 6, yellowDark, side);
+        }
+        // Road wheels on the outer flank, hub coloured.
+        for (const z of [-0.065, 0, 0.065]) m.disc([side * (half + 0.002), -0.027, z], 0, 0.02, 6, yellowDark, side);
         // Suspension arm: from the axle up into the hull, it shows when the track drops.
         m.box([-side * 0.045, 0.05, 0], [0.018, 0.1, 0.03], grey);
       });
-      // Tread slats: scrolled along the top run while driving.
-      const treads = new Group();
-      add(treads, m => {
-        for (let i = 0; i < 5; i++) m.box([0, 0.071, -0.1 + i * TREAD_SPACING], [0.07, 0.008, 0.026], grey);
-      });
-      this.treads.push(treads);
-      track.add(treads);
+      // Grousers: a low ridge across the belt, one instanced mesh per side.
+      const ridge = new Mesher();
+      const half = WIDTH / 2 + 0.002;
+      ridge.quad([-half, 0, -0.009], [half, 0, -0.009], [half, GROUSER_HEIGHT, 0], [-half, GROUSER_HEIGHT, 0], steel, [0, 0.7, -0.7]);
+      ridge.quad([-half, GROUSER_HEIGHT, 0], [half, GROUSER_HEIGHT, 0], [half, 0, 0.009], [-half, 0, 0.009], steel, [0, 0.7, 0.7]);
+      const geometry = ridge.geometry(true)!;
+      this.geometries.push(geometry);
+      triangles += ridge.triangles * GROUSERS;
+      const grousers = new InstancedMesh(geometry, body, GROUSERS);
+      grousers.castShadow = true;
+      grousers.receiveShadow = true;
+      track.add(grousers);
+      this.grousers.push(grousers);
+      this.placeGrousers(index);
+      grousers.computeBoundingSphere();
     }
     // Telescopic neck: one prism scaled to the head height.
     this.neck = add(this.chassis, m => m.prism([0, 0, 0], 1, 0, 1, 0.022, 6, grey));
@@ -154,7 +273,23 @@ export class LowPolyRobot {
     this.jaws.visible = held;
   }
 
-  /** Scrolls the tread slats with the distance driven (each side follows its own track speed). */
+  /** Grousers of one side at their place along the belt (its phase: the distance it ran). */
+  private placeGrousers(side: number) {
+    const mesh = this.grousers[side]!;
+    for (let i = 0; i < GROUSERS; i++) {
+      const place = trackLoopPoint(i * GROUSER_SPACING + this.phases[side]!);
+      this.turn.setFromAxisAngle(this.xAxis, place.angle);
+      this.matrix.compose(this.at.set(0, place.y, place.z), this.turn, this.unit);
+      mesh.setMatrixAt(i, this.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * Runs the grousers around each belt with the distance driven: each side follows its own track
+   * speed (they run in opposite directions when turning on the spot). The top run moves forward
+   * while the robot drives forward, the bottom run stays still on the ground.
+   */
   update(position: Vector3Tuple, heading: number) {
     const last = this.previous;
     this.previous = { position: [...position], heading };
@@ -162,9 +297,16 @@ export class LowPolyRobot {
     const forward = -Math.sin(heading) * (position[0] - last.position[0]) - Math.cos(heading) * (position[2] - last.position[2]);
     const turn = Math.atan2(Math.sin(heading - last.heading), Math.cos(heading - last.heading));
     if (!forward && !turn) return;
-    this.phases[0] = ((this.phases[0]! + forward - turn * 0.17) % TREAD_SPACING + TREAD_SPACING) % TREAD_SPACING;
-    this.phases[1] = ((this.phases[1]! + forward + turn * 0.17) % TREAD_SPACING + TREAD_SPACING) % TREAD_SPACING;
-    this.treads.forEach((treads, side) => { treads.position.z = -this.phases[side]!; });
+    // Relative to the hull, each belt runs at its own ground speed (top run forward, bottom back).
+    this.phases[0] = ((this.phases[0]! + forward - turn * 0.17) % TRACK_PERIMETER + TRACK_PERIMETER) % TRACK_PERIMETER;
+    this.phases[1] = ((this.phases[1]! + forward + turn * 0.17) % TRACK_PERIMETER + TRACK_PERIMETER) % TRACK_PERIMETER;
+    this.placeGrousers(0);
+    this.placeGrousers(1);
+  }
+
+  /** How far each belt has run (m, modulo its length): for tests and diagnostics. */
+  get beltPhases(): readonly number[] {
+    return this.phases;
   }
 
   dispose() {
