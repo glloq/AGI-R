@@ -572,9 +572,11 @@ export class View {
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     this.fitShadow(world);
     this.contact.group.visible = lighting?.contact ?? true;
-    // Rooms that do not set reflections get soft ones in the « Fluidité » profile only: measured in
-    // software rendering, they slowed every frame noticeably (old PCs first, docs/03).
-    const reflections = lighting?.reflections ?? (this.profile === 'fluid' ? DEFAULT_REFLECTIONS : 0);
+    // Environment reflections only in the « Fluidité » profile, at the room's strength (default
+    // DEFAULT_REFLECTIONS): measured in software rendering, they cost every pixel of every frame
+    // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
+    // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
+    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? DEFAULT_REFLECTIONS : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
       const generator = new T.PMREMGenerator(this.renderer);

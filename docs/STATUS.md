@@ -85,6 +85,20 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Reflets réservés au profil Fluidité, cause des échecs de CI (2026-12-01)
+
+Les styles de salle (laboratoire propre, atelier, archives, chaufferie) et la salle « Hauteurs » fixaient `lighting.reflections`. La carte d’environnement s’appliquait donc aussi en profil normal. Mesure en rendu logiciel (Chromium SwiftShader, 1280 × 720), robot qui tourne 3 s :
+
+| Salle | Avec reflets (normal) | Sans reflets (normal) |
+|---|---:|---:|
+| Portes et commandes | 5,7 i/s | au repos pendant la mesure |
+| Mémoire, séquences et capteurs | 5,9 i/s | 12,9 i/s |
+| Plateformes, ascenseurs et mezzanine | 5,5 i/s | 10,8 i/s |
+| Hauteurs et passerelles | 5,8 i/s | 9,9 i/s |
+| Lumières et marquages (sans reflets dans les deux cas) | 13,7 i/s | 13,8 i/s |
+
+Avec reflets, le rapport simulation sur temps réel tombait à 0,76–0,86 : des ticks étaient perdus. Le robot tournait et roulait alors moins vite que l’horloge des tests, d’où les échecs intermittents de la CI (station voisine activée, cap non atteint). Les reflets ne s’activent plus qu’en profil Fluidité, à l’intensité demandée par la salle ([ADR 0009](adr/0009-lumiere-economique.md)). Ces chiffres viennent du rendu logiciel : ils ne qualifient aucun matériel.
+
 ## Studio : GLB et pack de kit dans le panneau Fichiers (S3, 2026-12-01)
 
 - Le panneau Fichiers du Studio 3D exporte la salle affichée en GLB pour Blender (faces peintes avec UV et images, pack actif compris) et le pack de kit. Il importe aussi un pack de kit : celui-ci est validé, activé pour tout le jeu et appliqué aussitôt à la salle, qui est reconstruite en édition et redémarrée en jeu. « Revenir au kit procédural » le désactive. Un pack refusé laisse le pack actif en place.
@@ -110,7 +124,7 @@ La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur
 
 - **Tone mapping neutre** (Khronos PBR Neutral, `NeutralToneMapping`) : les hautes lumières s’adoucissent au lieu d’être écrêtées en blanc, sans changer les tons moyens ni les couleurs. Les secrets visuels restent lisibles (e2e « secret visuel »).
 - **Un fini par asset du kit** (`kitFinish`) : `metal`, `gloss`, `paint` (par défaut) ou `matte`, chacun avec sa rugosité et sa métallicité (`FINISHES`). Portes blindées, casiers, cuves et tuyaux sont en métal ; terminaux, consoles et miroirs en brillant ; caisses, palettes, tissus et bois en mat. Un matériau partagé par fini, et les lots statiques sont regroupés par fini, soit trois appels de rendu de plus au maximum. La peinture du R-01 est plus satinée.
-- **Reflets doux par défaut** (`DEFAULT_REFLECTIONS = 0,3`) pour les salles qui ne fixent pas `lighting.reflections`, en profil **Fluidité** seulement. Mesure : appliqués aussi au profil normal, ils faisaient passer la suite e2e complète de 12,4 à 18,7 min en rendu logiciel (SwiftShader), un signe de coût par image trop élevé pour les anciens PC. Une salle peut toujours les demander. Sans reflets, la métallicité du métal baisse en place pour qu’il ne paraisse pas noir ; les reflets spéculaires des lumières restent.
+- **Reflets doux par défaut** (`DEFAULT_REFLECTIONS = 0,3`) pour les salles qui ne fixent pas `lighting.reflections`, en profil **Fluidité** seulement. Mesure : appliqués aussi au profil normal, ils faisaient passer la suite e2e complète de 12,4 à 18,7 min en rendu logiciel (SwiftShader), un signe de coût par image trop élevé pour les anciens PC. Depuis la mesure du 2026-12-01 (ADR 0009), une salle ne peut plus les activer en normal : sa valeur ne fixe que l’intensité en Fluidité. Sans reflets, la métallicité du métal baisse en place pour qu’il ne paraisse pas noir ; les reflets spéculaires des lumières restent.
 - **Ombres de contact des objets mobiles** : levée de la limite notée dans l’[ADR 0009](adr/0009-lumiere-economique.md). Blocs poussés, ascenseurs, portes et coulisses gardent une tache douce qui les suit et s’efface en montant (disparue à 1,5 m), avec un petit maillage par objet.
 - **Mesure (rendu logiciel)** : vitrine 67 → 74 appels de rendu (lots par fini et ombres mobiles). Suite e2e complète : 12,4 min sans reflets par défaut, 18,7 min avec, d’où leur limitation au profil Fluidité. Le coût GPU réel des reflets sur anciens PC reste à mesurer (protocole docs/03).
 - **Tests** : `tests/finishes.test.ts` (fini de chaque asset, lots regroupés par fini, métal sans reflets) et `tests/contact-shadows.test.ts` (objets mobiles retenus, ombre qui s’efface en montant).

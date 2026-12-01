@@ -57,7 +57,7 @@ Noter : le lien exact (avec `scene` et `station`), le navigateur et la machine (
 ## Limites connues de la pré-bêta
 
 - **Anciens PC : NON QUALIFIÉ.** Les tests automatisés utilisent le rendu logiciel ; la série B01–B06 sur matériel reste à faire.
-- Les reflets par défaut sont réservés au profil « fluide » (coût mesuré en rendu logiciel) ; les profils normal et économique gardent des matériaux mats.
+- Les reflets d’environnement sont réservés au profil « Fluidité » (coût mesuré en rendu logiciel : jusqu’à deux fois moins d’images par seconde) ; les profils normal et économique gardent les finis des matériaux, éclairés par les lampes de la salle.
 - Les blocs poussés franchissent un rebord de 7 cm, tombent, s’empilent et montent sur un ascenseur ; les objets portés à la main ne s’empilent pas et les collisions restent alignées sur les axes (pas d’OBB).
 - Le GLB de salle n’emporte pas encore les UV ni les textures des surfaces (le pack de textures et le fichier « salle avec ses images » le font).
 - Aucun playtest humain de la campagne n’a encore été mené : difficulté et durée sont à évaluer.
