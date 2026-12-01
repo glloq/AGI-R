@@ -104,6 +104,70 @@ test('affiche le démarrage avant le moteur et joue en économique pendant le tr
   }
 });
 
+test('démarrage V5 : plein écran animé au premier chargement, carte compacte ensuite', async ({ page }) => {
+  // Every time #boot becomes visible: compact or not, its width against the window, transmission shown.
+  await page.addInitScript(() => {
+    const shows: { compact: boolean; wide: boolean; transmission: boolean }[] = [];
+    (window as unknown as { bootShows: typeof shows }).bootShows = shows;
+    document.addEventListener('DOMContentLoaded', () => {
+      const boot = document.getElementById('boot')!;
+      const record = () => {
+        if (boot.hidden) return;
+        shows.push({
+          compact: boot.classList.contains('boot--compact'),
+          wide: boot.getBoundingClientRect().width >= window.innerWidth - 1,
+          transmission: !boot.querySelector<HTMLElement>('.boot-transmission')!.hidden,
+        });
+      };
+      record();
+      new MutationObserver(record).observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  });
+  let resumeImport!: () => void;
+  const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
+  await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
+    await runtime;
+    await route.continue();
+  });
+  try {
+    await page.goto('./?page=sandbox&scene=switch', { waitUntil: 'commit' });
+    const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+    const screen = page.locator('#boot-logo-screen');
+    await expect(boot).toContainText('Chargement du moteur');
+    await expect(screen).toHaveClass(/\brun\b/);
+    await expect(page.locator('#boot')).not.toHaveClass(/boot--compact/);
+    // A fictional transmission is shown at once, apart from the real status.
+    const transmission = page.locator('[data-boot-transmission]');
+    await expect(transmission).not.toBeEmpty();
+    await expect(page.locator('[data-boot-message]')).toHaveText('Chargement du moteur…');
+    resumeImport();
+    await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+    await expect(boot).toBeHidden();
+    await expect(screen).toHaveClass(/\bdone\b/);
+    await expect(screen).not.toHaveClass(/\brun\b/);
+    await expect(page.locator('#boot')).toHaveClass(/boot--compact/);
+    // Later load (another scene): compact card over the view, no transmission before 1.5 s.
+    await chooseScene(page, 'optique');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
+    await expect(boot).toBeHidden();
+    const shows = await page.evaluate(() => (window as unknown as { bootShows: { compact: boolean; wide: boolean; transmission: boolean }[] }).bootShows);
+    expect(shows[0]).toMatchObject({ compact: false, wide: true });
+    const later = shows.slice(1);
+    expect(later.length).toBeGreaterThan(0);
+    for (const show of later) expect(show).toEqual({ compact: true, wide: false, transmission: false });
+  } finally {
+    resumeImport();
+  }
+});
+
+test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('./?page=sandbox&scene=switch');
+  const screen = page.locator('#boot-logo-screen');
+  await expect(screen).toHaveClass(/\bdone\b/);
+  await expect(screen).not.toHaveClass(/\brun\b/);
+});
+
 test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
   // The detailed GLB is opt-in since the low-poly R-01 became the default.
   await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));

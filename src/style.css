@@ -191,23 +191,6 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .jump-charge[hidden] { display: none; }
 .jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
 
-
-#boot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  max-width: 1200px;
-  margin: 1rem auto;
-  padding: 1rem 1.25rem;
-  border: 1px solid #6b5840;
-  border-left: 4px solid #e6b77f;
-  background: #17252e;
-}
-#boot[hidden] { display: none; }
-#boot strong { color: #f2c68f; font-family: monospace; }
-#boot p { margin: 0.35rem 0 0; }
 .sandbox-editor form, .sandbox-editor fieldset { display: grid; gap: 6px; min-width: 0; }
 .sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
 .sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }

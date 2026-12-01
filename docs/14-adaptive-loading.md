@@ -119,7 +119,9 @@ La référence visuelle approuvée est [la démonstration autonome V5](../public
 | 1020–1500 ms | Remontée du R et collision sèche, déformation limitée à environ 5 %. |
 | Après 1500 ms | Logo stabilisé ; scintillement discret si le chargement continue. |
 
-Implémentation : SVG et CSS intégrés dans `index.html`, script JavaScript natif limité à la trajectoire de l'étoile et au masque de révélation. Aucun rendu WebGL, aucune police ou image externe, aucune dépendance supplémentaire. Le modal utilise le `#boot` existant et ses événements `agi-boot`, conserve le choix du mode de chargement, les messages d'erreur et Réessayer. L'introduction est jouée une fois au démarrage du document ; les navigations ultérieures réutilisent le logo fixe. À la disponibilité réelle du moteur, le modal disparaît sans attendre la fin de l'animation et les animations sont arrêtées. Le mode `prefers-reduced-motion` affiche directement le logo final.
+Implémentation : SVG et CSS intégrés dans `index.html` (peints avant tout import), animation pilotée par `src/loading/boot-screen.ts`, chargé par `main.ts` : la trajectoire de l'étoile, le masque de révélation et le démarrage des animations CSS des lettres partent dans la même frame. Aucun rendu WebGL, aucune police ou image externe, aucune dépendance supplémentaire. Le `#boot` existant et ses événements `agi-boot` sont conservés, avec le choix du mode de chargement, les messages d'erreur et Réessayer. À la disponibilité réelle du moteur, l'écran disparaît sans attendre la fin de l'animation et les animations sont arrêtées. Le mode `prefers-reduced-motion` affiche directement le logo final.
+
+**Deux présentations** (décision du 2026-12-01) : plein écran animé uniquement au **premier démarrage du document** ; après la première disponibilité du moteur, chaque chargement suivant (scène du Lab, essai du Studio, salle du Player, perte de contexte) utilise une **carte compacte** (`#boot.boot--compact`) au-dessus de la vue assombrie, avec le logo fixe réduit. Le fond `#070e09` est limité à l'écran de démarrage : le fond des pages n'est pas modifié.
 
 La démonstration autonome conserve sa progression simulée et ses boutons de rejeu pour la validation esthétique uniquement. Le jeu ne simule aucun pourcentage : il conserve ses états réels et pourra afficher une jauge déterminée lorsque les mesures de progression sont disponibles.
 
@@ -127,8 +129,8 @@ La démonstration autonome conserve sa progression simulée et ses boutons de re
 
 Le modal affiche une transmission fictive distincte du statut technique réel, sous le logo et les messages du moteur. Le catalogue français comprend les 15 textes humoristiques et les 10 textes de lore approuvés par le concepteur ; ni conseils de jeu ni dialogues ajoutés à ce lot.
 
-- Premier message immédiat, puis changement toutes les 6 secondes, fondu d'entrée de 150 ms (désactivé avec `prefers-reduced-motion`).
-- Mélange sans remise des 25 textes, nouveau mélange après épuisement, sans répétition immédiate entre deux cycles. Catalogue local intégré au shell initial, sans requête réseau.
+- Plein écran : premier message immédiat ; carte compacte : premier message seulement si le chargement dure plus de 1,5 s (jamais d'attente ajoutée). Puis changement toutes les 6 secondes, fondu d'entrée de 150 ms (désactivé avec `prefers-reduced-motion`).
+- Mélange sans remise des 25 textes, nouveau mélange après épuisement, sans répétition immédiate entre deux cycles. Catalogue versionné `src/content/boot-transmissions.json` (identifiants stables, `schemaVersion: 1`), inclus dans le chunk initial sans requête réseau ; schéma `src/loading/transmission-schema.ts` vérifié par les tests unitaires, hors du chunk initial.
 - Arrêt du minuteur si le moteur est prêt, si une erreur est affichée ou si l'onglet est masqué ; reprise lors d'un chargement visible. L'erreur technique reste prioritaire.
 - Aucune attente supplémentaire pour lire les textes, aucune modification de l'animation V5, aucune influence sur la progression réelle. Les transmissions ne constituent ni un diagnostic ni une preuve d'état du moteur.
 
