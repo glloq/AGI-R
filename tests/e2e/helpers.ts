@@ -5,15 +5,19 @@ import { resolveLabScene } from '../../src/content/lab-catalog';
 export const east = -Math.PI / 2;
 export const west = Math.PI / 2;
 
-/** Waits until the heading stops changing (the chassis keeps turning briefly after a key). */
+/**
+ * Waits until the heading stops changing (the chassis keeps turning briefly after a key): the
+ * same heading after at least three simulation ticks. Two reads a few milliseconds apart are not
+ * enough on a slow runner, where one frame (and its attributes) lasts 200 ms.
+ */
 async function settleHeading(page: Page) {
   const canvas = page.locator('canvas[data-robot-model]');
-  let previous = '';
-  for (let tries = 0; tries < 30; tries++) {
-    const now = await canvas.getAttribute('data-robot-heading') ?? '';
-    if (now === previous) return;
-    previous = now;
-    await page.waitForTimeout(80);
+  const ticks = async () => Number(await canvas.getAttribute('data-simulation-ticks'));
+  for (let tries = 0; tries < 20; tries++) {
+    const heading = await canvas.getAttribute('data-robot-heading');
+    const start = await ticks();
+    for (let wait = 0; wait < 150 && await ticks() - start < 3; wait++) await page.waitForTimeout(20);
+    if (await canvas.getAttribute('data-robot-heading') === heading) return;
   }
 }
 

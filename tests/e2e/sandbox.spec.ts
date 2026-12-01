@@ -830,10 +830,11 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     }
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
     await page.keyboard.press('e');
+    // Slow runners draw a frame every few hundred milliseconds: the photo may take a while.
     await expect.poll(async () => {
       await page.clock.runFor(100);
       return Number(await canvas.getAttribute('data-photos'));
-    }).toBeGreaterThan(photos);
+    }, { timeout: 20_000 }).toBeGreaterThan(photos);
     const clues = await clueContrast(page);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);
