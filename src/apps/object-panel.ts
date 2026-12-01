@@ -270,6 +270,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const lines = (area: HTMLTextAreaElement) => area.value.split('\n').map(line => line.trim()).filter(Boolean);
     apply.onclick = () => update(entity.id, item => {
       const ghostAnswers = lines(decoys);
+      if (!ghostAnswers.length && decoyMessage.value.trim()) editor.report('Message Ghost Protocol ignoré : aucun ancien code saisi.');
       return { ...item, mechanism: {
         ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
         answers: lines(answers), hint: hint.value.trim() || undefined,

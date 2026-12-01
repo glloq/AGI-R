@@ -93,6 +93,17 @@ describe('capacités du robot dans le monde', () => {
     const lit = { ...older, body: { ...older.body, lamp: true } };
     expect(World.restore(modulesRoom(), lit)!.body.lamp).toBe(false);
   });
+  it('une restauration refusée ne touche pas l’ensemble partagé des modules', () => {
+    const world = new World(modulesRoom());
+    install(world, 'disk-lamp');
+    const snapshot = JSON.parse(JSON.stringify(world.snapshot()));
+    const shared = new Set<'lamp' | 'jump'>();
+    // Robot inside the east wall: the snapshot is refused at the very last check.
+    expect(World.restore(modulesRoom(), { ...snapshot, player: [2.5, 0, 0] }, { acquired: shared })).toBeUndefined();
+    expect(shared.size).toBe(0);
+    expect(World.restore(modulesRoom(), snapshot, { acquired: shared })).toBeDefined();
+    expect([...shared]).toEqual(['lamp']);
+  });
 });
 
 describe('capacités dans une campagne', () => {

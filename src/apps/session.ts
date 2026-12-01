@@ -52,8 +52,6 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
-  // The photo (shared by the rooms of a visit) shows its memory slot only where it is allowed.
-  photo.memoryAllowed = world.capability('photoMemory') !== 'off';
   // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
   const clock = new EngineClock();
   const controller = new AbortController();
@@ -61,6 +59,10 @@ export function startSession(
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
     options.editable);
+  // The photo (shared by the rooms of a visit) shows its memory slot only where it is allowed. Set
+  // once the view exists: a session that fails to start leaves the previous room's setting alone.
+  photo.memoryAllowed = world.capability('photoMemory') !== 'off';
+  if (!photo.memoryAllowed && photo.selected === 'memory') photo.selected = 'last';
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
@@ -434,7 +436,8 @@ export function startSession(
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
       else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
       if (action.type === 'grip') {
-        gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
+        gripNotice = result === 'blocked' && !world.can('gripper') ? ''
+          : result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
@@ -670,7 +673,7 @@ export function startSession(
     if (key === 'v') leanHead(1);
     if (key === 'p' && !event.repeat) toggleProjection();
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
-    if ((key === 'pageup' || key === 'pagedown') && photo.projected && projecting && !event.defaultPrevented) {
+    if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
       event.preventDefault();
       projectionThrow = clampThrow(key === 'pageup' ? projectionThrow / PROJECTOR_THROW.step : projectionThrow * PROJECTOR_THROW.step);
     }
@@ -851,7 +854,7 @@ export function startSession(
     },
     /** The robot's notebook (N) and its dialog. */
     notebook,
-    toggleNotebook: () => notes.toggle(),
+    toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
       robotHud.dispose();
       chargeGauge.remove();

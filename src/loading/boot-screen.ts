@@ -21,6 +21,8 @@ export function mountBootScreen(boot: HTMLElement): BootScreen {
   let firstStart = true;
   return {
     update(state) {
+      // An error settles the logo at once (no endless twinkle next to the message).
+      if (state === 'error') finishLogo();
       if (state === 'ready' && firstStart) {
         firstStart = false;
         finishLogo();

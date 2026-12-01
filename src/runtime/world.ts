@@ -291,10 +291,6 @@ export class World {
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.body.restore(state.body)) return false;
-    // Installed capabilities are never lost (the set is shared with the other rooms of the visit).
-    for (const id of state.capabilities ?? []) this.acquired.add(id);
-    // A lamp saved on in a room where it is not available (any more) is off.
-    if (this.body.lamp && !this.can('lamp')) this.body.lamp = false;
     const isDisk = (id: string) => {
       const mechanism = entities.get(id)?.mechanism;
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
@@ -321,7 +317,16 @@ export class World {
     for (const id of away) this.away.add(id);
     this.refreshSignals();
     this.changes++;
-    return !this.collides(this.player[0], this.player[2]);
+    if (this.collides(this.player[0], this.player[2])) return false;
+    // Only once every check passed (never partially applied): installed capabilities are never lost
+    // (the set is shared with the other rooms of the visit), and a lamp saved on where it is not
+    // available is off.
+    for (const id of state.capabilities ?? []) this.acquired.add(id);
+    if (this.body.lamp && !this.can('lamp')) {
+      this.body.lamp = false;
+      this.refreshSignals();
+    }
+    return true;
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */

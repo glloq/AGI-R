@@ -34,12 +34,11 @@
     #boot .logo path { fill: currentColor; }
     #boot .logo .trace { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: butt; opacity: 0; }
     #boot .logo .reveal-stroke { fill: none; stroke: white; stroke-width: 20; stroke-linecap: butt; stroke-linejoin: round; }
-    #boot .logo .star-orbit, #boot .logo .drop, #boot .logo .rise { opacity: 0; }
+    /* Without the intro (script not run yet, or never) the letters show; the intro hides them until they fall in. */
+    #boot .logo .star-orbit { opacity: 0; }
     #boot .logo .drop, #boot .logo .impact { transform-box: view-box; transform-origin: 160px 103px; }
     #boot .logo .rise { transform-box: view-box; transform-origin: 160px 115px; }
     #boot .logo .star { transform-box: fill-box; transform-origin: center; }
-    /* Settled logo: after the intro, with reduced motion, and on every later load. */
-    #boot .done .drop, #boot .done .rise { opacity: 1; }
     /* The temporary trace fades during the revolution; the two logo accents stay. */
     #boot .run .trace { animation: agiBootTraceFade .65s linear both; }
     #boot .run .drop { animation: agiBootDrop .36s .66s both; }
