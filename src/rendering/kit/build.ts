@@ -8,7 +8,7 @@ export const KIT_TRIANGLE_BUDGET = 600;
 export function buildKitAsset(asset: KitAssetId, spec: KitSpec, optimize = true) {
   const body = new Mesher();
   const light = new Mesher();
-  kitBuilders[asset]({ body, light }, spec);
+  kitBuilders[asset]({ body, light }, { ...spec, simplifyDetails: optimize });
   if (optimize) {
     body.removeHiddenFaces();
     light.removeHiddenFaces();

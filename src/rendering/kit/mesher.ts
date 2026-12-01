@@ -67,6 +67,25 @@ export class Mesher {
     this.primitives.push([start, this.positions.length]);
   }
 
+  /** Flat coloured detail, facing one axis. Open surfaces never act as occluding solids. */
+  panel(center: Vec3, size: Vec3, axis: Axis, positive: boolean, color: RGB) {
+    const start = this.positions.length;
+    const u = ((axis + 1) % 3) as Axis;
+    const v = ((axis + 2) % 3) as Axis;
+    const corners: Vec3[] = [];
+    for (const [du, dv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const p: Vec3 = [...center];
+      p[u] += du * size[u] / 2;
+      p[v] += dv * size[v] / 2;
+      corners.push(p);
+    }
+    const inside: Vec3 = [...center];
+    inside[axis] += positive ? -0.001 : 0.001;
+    this.triangle(corners[0]!, corners[1]!, corners[2]!, color, inside);
+    this.triangle(corners[0]!, corners[2]!, corners[3]!, color, inside);
+    this.primitives.push([start, this.positions.length]);
+  }
+
   /** Axis-aligned box. */
   box(center: Vec3, size: Vec3, color: RGB) {
     this.frustum(center, size, [size[0], size[2]], color);
@@ -141,6 +160,7 @@ export class Mesher {
    * Run once, after construction. Partial coverage is not clipped.
    */
   removeHiddenFaces() {
+    if (this.primitives.length < 2) return 0;
     const eps = 1e-8;
     const solids = this.primitives.map(([start, end]) => {
       const planes: { n: Vec3; d: number }[] = [];

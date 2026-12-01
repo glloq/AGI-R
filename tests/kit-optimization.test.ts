@@ -10,6 +10,8 @@ test('contact interne éliminé, surface extérieure conservée', () => {
   expect(mesh.triangles).toBe(24);
   expect(mesh.removeHiddenFaces()).toBe(4);
   expect(mesh.triangles).toBe(20);
+  expect(mesh.removeHiddenFaces()).toBe(0);
+  expect(mesh.triangles).toBe(20);
 });
 
 test('faces coplanaires de même orientation et couleur distincte conservées', () => {

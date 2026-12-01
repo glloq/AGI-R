@@ -15,6 +15,8 @@ export interface KitSpec {
   readonly color: string;
   readonly mechanism?: Mechanism;
   /** Rising direction of a ramp (entity `slope`). */
+  /** Reviewable simplification of non-functional markings and decorative detail. */
+  readonly simplifyDetails?: boolean;
   readonly slope?: '+x' | '-x' | '+z' | '-z';
 }
 
@@ -325,7 +327,7 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
  * camera on the left, the empty floppy slot in the centre and the power button on the right
  * (seen from the front, +Z). The screen picture itself is drawn at runtime (console-layout).
  */
-const aiConsole: Builder = ({ body, light }, { size: [w, h, d] }) => {
+const aiConsole: Builder = ({ body, light }, { size: [w, h, d], simplifyDetails = false }) => {
   const olive = rgb('#7f8c2c');
   const oliveDark = rgb('#4f5a1c');
   const cream = rgb('#e9dcb0');
@@ -354,7 +356,9 @@ const aiConsole: Builder = ({ body, light }, { size: [w, h, d] }) => {
     const x = side * 0.43 * w;
     body.box([x, cy, 0.05 * d], [0.11 * w, 0.3 * h, 0.5 * d], olive);
     for (let row = 0; row < 3; row++) for (let col = 0; col < 2; col++) {
-      body.box([x + (col - 0.5) * 0.04 * w, cy + (row - 1) * 0.07 * h, 0.3 * d + 0.006 * d], [0.022 * w, 0.03 * h, 0.012 * d], black);
+      const px = x + (col - 0.5) * 0.04 * w, py = cy + (row - 1) * 0.07 * h;
+      if (simplifyDetails) body.panel([px, py, 0.3001 * d], [0.022 * w, 0.03 * h, 0], 2, true, black);
+      else body.box([px, py, 0.306 * d], [0.022 * w, 0.03 * h, 0.012 * d], black);
     }
   }
   // Base: camera (left, -X), floppy slot (centre), power button (right, +X).
@@ -476,14 +480,16 @@ const locker: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, -h / 2 + 0.03 * h, 0.47 * d], [w, 0.06 * h, 0.06 * d], darkSteel);
 };
 
-const serverRack: Builder = ({ body }, { size: [w, h, d], color }) => {
+const serverRack: Builder = ({ body }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   body.box([0, 0, -0.03 * d], [w, h, 0.94 * d], darkSteel);
   const units = 8;
   for (let i = 0; i < units; i++) {
     const y = -h / 2 + (i + 0.5) * h / units;
-    body.box([0, y, 0.47 * d], [0.88 * w, 0.8 * h / units, 0.06 * d], i % 3 === 0 ? c.dark : black);
-    body.box([0.32 * w, y, 0.49 * d], [0.08 * w, 0.2 * h / units, 0.02 * d], i % 2 ? rgb('#5df08f') : c.light);
+    body.box([0, y, (simplifyDetails ? 0.46995 : 0.47) * d], [0.88 * w, 0.8 * h / units, (simplifyDetails ? 0.0599 : 0.06) * d], i % 3 === 0 ? c.dark : black);
+    const led = i % 2 ? rgb('#5df08f') : c.light;
+    if (simplifyDetails) body.panel([0.32 * w, y, 0.5 * d], [0.08 * w, 0.2 * h / units, 0], 2, true, led);
+    else body.box([0.32 * w, y, 0.49 * d], [0.08 * w, 0.2 * h / units, 0.02 * d], led);
   }
 };
 
@@ -607,16 +613,21 @@ const deskLamp: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.prism([0, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.72 * h, 0.22 * r, 6, rgb('#fff2b0'));
 };
 
-const monitor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+const monitor: Builder = ({ body, light }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   const y0 = -h / 2;
   body.box([0, y0 + 0.03 * h, 0], [0.5 * w, 0.06 * h, 0.8 * d], darkSteel);
   body.box([0, y0 + 0.2 * h, -0.1 * d], [0.1 * w, 0.3 * h, 0.2 * d], darkSteel);
   body.box([0, y0 + 0.66 * h, -0.05 * d], [w, 0.68 * h, 0.4 * d], c.dark);
   // A lit screen (emissive, no texture): a window and a few lines of text.
-  light.box([0, y0 + 0.66 * h, 0.17 * d], [0.9 * w, 0.58 * h, 0.04 * d], rgb('#17324a'));
-  light.box([-0.2 * w, y0 + 0.8 * h, 0.2 * d], [0.4 * w, 0.06 * h, 0.02 * d], rgb('#4fa3d1'));
-  for (let i = 0; i < 3; i++) light.box([-0.1 * w + (i % 2) * 0.05 * w, y0 + (0.68 - i * 0.09) * h, 0.2 * d], [0.6 * w - i * 0.1 * w, 0.03 * h, 0.02 * d], rgb('#8fd3f0'));
+  light.box([0, y0 + 0.66 * h, (simplifyDetails ? 0.17995 : 0.17) * d], [0.9 * w, 0.58 * h, (simplifyDetails ? 0.0599 : 0.04) * d], rgb('#17324a'));
+  if (simplifyDetails) light.panel([-0.2 * w, y0 + 0.8 * h, 0.21 * d], [0.4 * w, 0.06 * h, 0], 2, true, rgb('#4fa3d1'));
+  else light.box([-0.2 * w, y0 + 0.8 * h, 0.2 * d], [0.4 * w, 0.06 * h, 0.02 * d], rgb('#4fa3d1'));
+  for (let i = 0; i < 3; i++) {
+    const x = -0.1 * w + (i % 2) * 0.05 * w, y = y0 + (0.68 - i * 0.09) * h, width = 0.6 * w - i * 0.1 * w;
+    if (simplifyDetails) light.panel([x, y, 0.21 * d], [width, 0.03 * h, 0], 2, true, rgb('#8fd3f0'));
+    else light.box([x, y, 0.2 * d], [width, 0.03 * h, 0.02 * d], rgb('#8fd3f0'));
+  }
 };
 
 const keypad: Builder = ({ body }, { size, color }) => {
@@ -1060,7 +1071,7 @@ const microwave: Builder = ({ body, light }, { size: [w, h, d] }) => {
   light.box([0.33 * w, 0.25 * h, 0.49 * d], [0.18 * w, 0.12 * h, 0.02 * d], rgb('#5bd16b'));
 };
 
-const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   const y0 = -h / 2;
   // Cabinet with a recessed, dark display: the products show (no opaque glass in front).
@@ -1072,7 +1083,9 @@ const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color }) =>
   for (let row = 0; row < 4; row++) {
     body.box([-0.12 * w, y0 + (0.3 + row * 0.16) * h, 0.43 * d], [0.64 * w, 0.012 * h, 0.08 * d], steel);
     for (let col = 0; col < 3; col++) {
-      body.box([(-0.32 + col * 0.2) * w, y0 + (0.35 + row * 0.16) * h, 0.43 * d], [0.13 * w, 0.08 * h, 0.06 * d], rgb(colors[(row + col) % 4]!));
+      const x = (-0.32 + col * 0.2) * w, y = y0 + (0.35 + row * 0.16) * h, product = rgb(colors[(row + col) % 4]!);
+      if (simplifyDetails) body.panel([x, y, 0.4001 * d], [0.13 * w, 0.08 * h, 0], 2, true, product);
+      else body.box([x, y, 0.43 * d], [0.13 * w, 0.08 * h, 0.06 * d], product);
     }
   }
   // Coin panel, delivery slot, lit selection screen.
@@ -1150,13 +1163,14 @@ const whiteboard: Builder = ({ body }, { size: [w, h, d] }) => {
   }
 };
 
-const filingCabinet: Builder = ({ body }, { size: [w, h, d], color }) => {
+const filingCabinet: Builder = ({ body }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   body.box([0, 0, -0.02 * d], [w, h, 0.96 * d], c.base);
   for (let i = 0; i < 4; i++) {
     const y = -h / 2 + (i + 0.5) * h / 4;
-    body.box([0, y, 0.47 * d], [0.9 * w, 0.22 * h, 0.06 * d], c.light);
-    body.box([0, y + 0.04 * h, 0.495 * d], [0.3 * w, 0.025 * h, 0.01 * d], darkSteel);
+    body.box([0, y, (simplifyDetails ? 0.46995 : 0.47) * d], [0.9 * w, 0.22 * h, (simplifyDetails ? 0.0599 : 0.06) * d], c.light);
+    if (simplifyDetails) body.panel([0, y + 0.04 * h, 0.5 * d], [0.3 * w, 0.025 * h, 0], 2, true, darkSteel);
+    else body.box([0, y + 0.04 * h, 0.495 * d], [0.3 * w, 0.025 * h, 0.01 * d], darkSteel);
   }
 };
 
@@ -1190,7 +1204,7 @@ const sofa: Builder = ({ body }, { size: [w, h, d], color }) => {
   for (const x of [-0.45, 0.45]) for (const z of [-0.4, 0.4]) body.box([x * w, y0 + 0.05 * h, z * d], [0.06 * w, 0.1 * h, 0.06 * d], darkSteel);
 };
 
-const bookcase: Builder = ({ body }, { size: [w, h, d], color }) => {
+const bookcase: Builder = ({ body }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   body.box([0, 0, -0.45 * d], [w, h, 0.1 * d], c.dark);
   for (const side of [-1, 1]) body.box([side * 0.47 * w, 0, 0], [0.06 * w, h, d], c.base);
@@ -1200,9 +1214,13 @@ const bookcase: Builder = ({ body }, { size: [w, h, d], color }) => {
     const y = -h / 2 + i * h / (shelves - 1) * 0.96 + 0.02 * h;
     body.box([0, y, 0], [0.9 * w, 0.03 * h, d], c.base);
     if (i === shelves - 1) continue;
+    if (simplifyDetails) body.box([0.0025 * w, y + 0.08995 * h, 0.04995 * d], [0.835 * w, 0.1399 * h, 0.6999 * d], c.dark);
     for (let b = 0; b < 6; b++) {
-      const bw = 0.11 * w;
-      body.box([-0.36 * w + b * 0.145 * w, y + 0.09 * h, 0.05 * d], [bw, 0.14 * h, 0.7 * d], rgb(colors[(b + i) % colors.length]!));
+      const bw = 0.11 * w, x = (-0.36 + b * 0.145) * w, book = rgb(colors[(b + i) % colors.length]!);
+      if (simplifyDetails) {
+        body.panel([x, y + 0.09 * h, 0.4 * d], [bw, 0.14 * h, 0], 2, true, book);
+        body.panel([x, y + 0.16 * h, 0.05 * d], [bw, 0, 0.7 * d], 1, true, book);
+      } else body.box([x, y + 0.09 * h, 0.05 * d], [bw, 0.14 * h, 0.7 * d], book);
     }
   }
 };
@@ -1260,11 +1278,15 @@ const beakerRack: Builder = ({ body }, { size: [w, h, d] }) => {
   }
 };
 
-const computerTower: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+const computerTower: Builder = ({ body, light }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   body.box([0, 0, 0], [w, h, 0.96 * d], c.base);
   body.box([0, 0.2 * h, 0.47 * d], [0.7 * w, 0.4 * h, 0.06 * d], c.dark);
-  for (let i = 0; i < 6; i++) body.box([0, -0.05 * h - i * 0.06 * h, 0.485 * d], [0.7 * w, 0.02 * h, 0.03 * d], black);
+  for (let i = 0; i < 6; i++) {
+    const y = -0.05 * h - i * 0.06 * h;
+    if (simplifyDetails) body.panel([0, y, 0.4801 * d], [0.7 * w, 0.02 * h, 0], 2, true, black);
+    else body.box([0, y, 0.485 * d], [0.7 * w, 0.02 * h, 0.03 * d], black);
+  }
   light.box([0.25 * w, 0.42 * h, 0.49 * d], [0.12 * w, 0.03 * h, 0.02 * d], rgb('#7cff3a'));
 };
 
@@ -1279,12 +1301,13 @@ const drillPress: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0.3 * w, y0 + 0.82 * h, 0.1 * d], [0.35 * w, 0.03 * h, 0.03 * d], black);
 };
 
-const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
+const conveyor: Builder = ({ body }, { size: [w, h, d], color, simplifyDetails = false }) => {
   const c = shades(color);
   const y0 = -h / 2;
   const belt = Math.max(w, d) === w ? 0 : 2;
-  const length: Vec3 = belt === 0 ? [w, 0.08 * h, 0.8 * d] : [0.8 * w, 0.08 * h, d];
-  body.box([0, y0 + 0.9 * h, 0], length, black);
+  const beltHeight = (simplifyDetails ? 0.1099 : 0.08) * h;
+  const length: Vec3 = belt === 0 ? [w, beltHeight, 0.8 * d] : [0.8 * w, beltHeight, d];
+  body.box([0, y0 + 0.86 * h + beltHeight / 2, 0], length, black);
   body.box([0, y0 + 0.82 * h, 0], belt === 0 ? [w, 0.1 * h, d] : [w, 0.1 * h, d], c.base);
   for (const t of [-0.42, 0, 0.42]) for (const s of [-0.4, 0.4]) {
     const center: Vec3 = belt === 0 ? [t * w, y0 + 0.4 * h, s * d] : [s * w, y0 + 0.4 * h, t * d];
@@ -1292,14 +1315,19 @@ const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
   for (let i = 0; i < 8; i++) {
     const t = -0.44 + i * 0.125;
-    body.box(belt === 0 ? [t * w, y0 + 0.955 * h, 0] : [0, y0 + 0.955 * h, t * d], belt === 0 ? [0.02 * w, 0.03 * h, 0.78 * d] : [0.78 * w, 0.03 * h, 0.02 * d], hazard);
+    if (simplifyDetails) body.panel(belt === 0 ? [t * w, y0 + 0.97 * h, 0] : [0, y0 + 0.97 * h, t * d], belt === 0 ? [0.02 * w, 0, 0.78 * d] : [0.78 * w, 0, 0.02 * d], 1, true, hazard);
+    else body.box(belt === 0 ? [t * w, y0 + 0.955 * h, 0] : [0, y0 + 0.955 * h, t * d], belt === 0 ? [0.02 * w, 0.03 * h, 0.78 * d] : [0.78 * w, 0.03 * h, 0.02 * d], hazard);
   }
 };
 
-const opticalTable: Builder = ({ body }, { size: [w, h, d] }) => {
+const opticalTable: Builder = ({ body }, { size: [w, h, d], simplifyDetails = false }) => {
   const y0 = -h / 2;
-  body.box([0, h / 2 - 0.06 * h, 0], [w, 0.12 * h, d], darkSteel);
-  for (let i = 1; i < 6; i++) body.box([-w / 2 + i * w / 6, h / 2 - 0.001, 0], [0.01 * w, 0.002, 0.96 * d], black);
+  body.box([0, h / 2 - (simplifyDetails ? 0.06005 : 0.06) * h, 0], [w, (simplifyDetails ? 0.1199 : 0.12) * h, d], darkSteel);
+  for (let i = 1; i < 6; i++) {
+    const x = -w / 2 + i * w / 6;
+    if (simplifyDetails) body.panel([x, h / 2, 0], [0.01 * w, 0, 0.96 * d], 1, true, black);
+    else body.box([x, h / 2 - 0.001, 0], [0.01 * w, 0.002, 0.96 * d], black);
+  }
   const leg = 0.12 * Math.min(w, d);
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     body.box([x * (w / 2 - leg), y0 + 0.44 * h, z * (d / 2 - leg)], [leg, 0.88 * h, leg], steel);
