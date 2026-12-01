@@ -5,6 +5,18 @@ import { resolveLabScene } from '../../src/content/lab-catalog';
 export const east = -Math.PI / 2;
 export const west = Math.PI / 2;
 
+/** Waits until the heading stops changing (the chassis keeps turning briefly after a key). */
+async function settleHeading(page: Page) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  let previous = '';
+  for (let tries = 0; tries < 30; tries++) {
+    const now = await canvas.getAttribute('data-robot-heading') ?? '';
+    if (now === previous) return;
+    previous = now;
+    await page.waitForTimeout(80);
+  }
+}
+
 export async function face(page: Page, heading: number, paused = false) {
   const canvas = page.locator('canvas[data-robot-model]');
   const error = async () => {
@@ -50,14 +62,21 @@ export async function face(page: Page, heading: number, paused = false) {
   await page.waitForTimeout(233);
   // The heading is read once per drawn frame: R-01 may have turned past the target before the key
   // was released. Short taps bring it back within the tolerance.
-  for (let taps = 0; taps < 20; taps++) {
+  // A tap lasts one simulation tick, whatever the frame rate: a wall-clock tap is missed between
+  // two slow frames or caught for several ticks (CI).
+  const ticks = async () => Number(await canvas.getAttribute('data-simulation-ticks'));
+  for (let taps = 0; taps < 30; taps++) {
     const remaining = await error();
     if (Math.abs(remaining) < 0.16) return;
     const tap = remaining > 0 ? 'd' : 'KeyA';
+    const start = await ticks();
     await page.keyboard.down(tap);
-    await page.waitForTimeout(25);
-    await page.keyboard.up(tap);
-    await page.waitForTimeout(150);
+    try {
+      for (let wait = 0; wait < 200 && await ticks() === start; wait++) await page.waitForTimeout(5);
+    } finally {
+      await page.keyboard.up(tap);
+    }
+    await settleHeading(page);
   }
   // A tap turns about as much as the tolerance: accept a little more rather than oscillate.
   expect(Math.abs(await error()), `heading ${heading.toFixed(2)}`).toBeLessThan(0.25);

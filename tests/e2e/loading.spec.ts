@@ -174,7 +174,7 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {
   // AGI_R_ENDURANCE sets a longer series (e.g. 150) to tell a slow leak from heap noise.
   const count = Number(process.env.AGI_R_ENDURANCE ?? 50);
-  test.setTimeout(300_000 * Math.max(1, count / 50));
+  test.setTimeout((process.env.CI ? 600_000 : 300_000) * Math.max(1, count / 50));
   const rooms: [string, string][] = [
     ['lumieres', 'Lumières et marquages'], ['photo', 'Photo et secrets visuels'], ['hauteurs', 'Hauteurs et passerelles'],
     ['plateformes', 'Plateformes, ascenseurs et mezzanine'], ['portes', 'Portes et commandes'],

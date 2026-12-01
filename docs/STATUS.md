@@ -103,6 +103,10 @@ Avec une simulation à pleine vitesse, trois aides des e2e se sont révélées t
 - `approachPrompt` attendait l’invite avec `toContainText`, dont les intervalles s’allongent jusqu’à 1 s : le robot dépassait une petite commande entre deux lectures. L’invite est maintenant lue toutes les 20 ms. Le robot s’arrête et recule par petites touches s’il a glissé au-delà. Une invite peut être une expression exacte (`/E · Interrupteur$/`), car dans une salle de présentation « Interrupteur » est aussi le début de « Interrupteur d’armement », la commande de la station voisine.
 - `face` acceptait n’importe quel dépassement du cap. Il le corrige désormais par petites touches et vérifie qu’il reste sous 0,25 rad.
 - Vérification : les quatre tests concernés passent 20 fois sur 20 (`--repeat-each=5`).
+- CI de `77e824a` : 85 réussis, 2 instables et 2 échecs, suite complète en 30,2 min contre 13,5 en local. Le runner est environ 2,2 fois plus lent. Deux corrections ont suivi :
+  - la correction du cap appuie sur la touche pendant exactement un tick de simulation (`data-simulation-ticks`), au lieu de 25 ms d’horloge murale qui tombaient entre deux images lentes ou en couvraient plusieurs ;
+  - les tests longs ont un délai plus grand en CI : campagne 600 s, scénarios longs 300 s.
+  Vérifié localement avec le processeur ralenti 4 fois (CDP, environ 5 i/s) : bloc poussé puis demi-tour, et séquence A, C, B, 3 fois sur 3.
 
 ## Studio : GLB et pack de kit dans le panneau Fichiers (S3, 2026-12-01)
 

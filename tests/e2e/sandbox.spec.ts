@@ -473,7 +473,7 @@ test('oriente la caméra sur trois axes sans jamais sortir de la pièce', async 
 
 test('monte la rampe au clavier puis passe tête baissée sous le linteau', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=terrain');
@@ -507,7 +507,7 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
 
 test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mezzanine', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=elevators');
@@ -536,7 +536,7 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
 
 test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe du robot', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=lighting');
@@ -568,7 +568,7 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
 
 test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot, même en profil économique', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=materials');
@@ -667,7 +667,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
 
 test('démo à taille humaine : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=demo');
@@ -698,7 +698,7 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
 
 test('console AGI-R : allumer, insérer la disquette d’accès, voir la réaction et ouvrir la niche', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=console');
@@ -734,7 +734,7 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
 
 test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine à 1,2 m', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=hauteurs');

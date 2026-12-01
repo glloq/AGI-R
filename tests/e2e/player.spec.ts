@@ -29,7 +29,8 @@ test('affiche la progression de la campagne du Player', async ({ page }) => {
 });
 
 test('termine la campagne au clavier jusqu’au message final', async ({ page }) => {
-  test.setTimeout(240_000);
+  // Several times longer on CI runners (software rendering on two cores).
+  test.setTimeout(process.env.CI ? 600_000 : 240_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
@@ -159,7 +160,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
 
 test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la porte des relais', async ({ page }) => {
   // Keyboard driving on the frozen clock: slow CI runners need more wall time, not more ticks.
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
