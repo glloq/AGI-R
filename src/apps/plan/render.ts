@@ -1,4 +1,4 @@
-import { doorPlacement, floorPlanEntities, type OpeningKind, type WallRun } from '../../content/floor-plan';
+import { doorPlacement, floorPlanEntities, planSegments, roomArea, roomRects, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import type { Stroke } from '../../content/floor-plan-ops';
 import type { FloorPlan } from '../../content/room';
 import { toScreen, type CanvasSize, type PlanView } from './view';
@@ -12,6 +12,10 @@ export interface PlanOverlay {
   /** Ground points of the stroke, to draw the line of a partition. */
   readonly from?: readonly [number, number];
   readonly to?: readonly [number, number];
+  /** Corners clicked so far for a room of any shape, and the corner under the pointer. */
+  readonly path?: readonly (readonly [number, number])[];
+  /** What closing the path now would give (green) or why not (red). */
+  readonly pathResult?: Stroke;
 }
 
 const ROOM_COLOURS = ['#3f6274', '#5b6f4f', '#6e5a7a', '#7a6248', '#4f6f74', '#6d6d4b', '#55607d', '#7a4f5c'];
@@ -46,17 +50,20 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
   ctx.textAlign = 'center';
   ctx.font = '12px system-ui, sans-serif';
   plan.rooms.forEach((room, index) => {
-    const [x, z] = at(room.x, room.z);
     ctx.fillStyle = ROOM_COLOURS[index % ROOM_COLOURS.length]!;
     ctx.globalAlpha = 0.55;
-    ctx.fillRect(x, z, room.width * view.scale, room.depth * view.scale);
+    for (const item of roomRects(room)) {
+      const [x, z] = at(item.x, item.z);
+      ctx.fillRect(x, z, item.width * view.scale, item.depth * view.scale);
+    }
     ctx.globalAlpha = 1;
     if (view.scale >= 20) {
+      // Name in the main (largest) rectangle; its size, or its area for a composite room.
       const [cx, cz] = at(room.x + room.width / 2, room.z + room.depth / 2);
       ctx.fillStyle = '#e8eef2';
       ctx.fillText(room.label, cx, cz - 2);
       ctx.fillStyle = '#b5c3cb';
-      ctx.fillText(`${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
+      ctx.fillText(room.parts?.length ? `${fixed(roomArea(room))} m²` : `${fixed(room.width)} × ${fixed(room.depth)} m`, cx, cz + 13);
     }
   });
   // Walls as built (top view): at least 3 px wide so they stay easy to catch.
@@ -96,12 +103,14 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     ctx.setLineDash([]);
   }
   if (selection?.kind === 'room') {
+    // The outline of the room, whatever its shape: every wall and opening around it.
     const room = plan.rooms.find(item => item.id === selection.id);
     if (room) {
-      const [x, z] = at(room.x, room.z);
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x, z, room.width * view.scale, room.depth * view.scale);
+      for (const segment of planSegments(plan)) {
+        if (segment.before === room || segment.after === room) line(segment.axis, segment.line, segment.from, segment.to);
+      }
     }
   }
   // The pen: what the stroke would build, green when valid, red with its reason otherwise.
@@ -112,11 +121,23 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     ctx.fillStyle = ok ? VALID : INVALID;
     ctx.lineWidth = 2;
     ctx.setLineDash([6, 4]);
-    const rect = stroke.kind === 'room' || stroke.kind === 'invalid' ? stroke.rect : undefined;
-    if (rect) {
+    const rects = stroke.kind === 'room' || stroke.kind === 'grow' || stroke.kind === 'notch' || stroke.kind === 'invalid' ? stroke.rects ?? [] : [];
+    for (const rect of rects) {
       const [x, z] = at(rect.x, rect.z);
+      if (stroke.kind === 'notch') {
+        // What the notch removes, hatched.
+        ctx.globalAlpha = 0.35;
+        ctx.fillRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+        ctx.globalAlpha = 1;
+      }
       ctx.strokeRect(x, z, rect.width * view.scale, rect.depth * view.scale);
-      ctx.fillText(`${fixed(rect.width)} × ${fixed(rect.depth)} m`, x + rect.width * view.scale / 2, z - 6);
+    }
+    if (rects.length) {
+      const first = rects[0]!;
+      const [x, z] = at(first.x, first.z);
+      const what = stroke.kind === 'grow' ? 'Agrandir · ' : stroke.kind === 'notch' ? 'Entailler · ' : '';
+      const text = rects.length === 1 ? `${fixed(first.width)} × ${fixed(first.depth)} m` : `${fixed(rects.reduce((sum, item) => sum + item.width * item.depth, 0))} m²`;
+      ctx.fillText(`${what}${text}`, x + first.width * view.scale / 2, z - 6);
     }
     const segment = stroke.kind === 'opening' || stroke.kind === 'invalid' ? stroke.segment : undefined;
     if (segment) {
@@ -140,6 +161,44 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffd4cf';
       ctx.fillText(stroke.reason, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
+      ctx.textAlign = 'center';
+    }
+  }
+  // A room of any shape being drawn corner by corner: its sides, the next one, and the shape it
+  // would close into.
+  if (overlay.path?.length) {
+    const result = overlay.pathResult;
+    const ok = !result || result.kind !== 'invalid';
+    if (result && (result.kind === 'room' || result.kind === 'invalid')) {
+      ctx.fillStyle = ok ? VALID : INVALID;
+      ctx.globalAlpha = 0.2;
+      for (const rect of result.rects ?? []) {
+        const [x, z] = at(rect.x, rect.z);
+        ctx.fillRect(x, z, rect.width * view.scale, rect.depth * view.scale);
+      }
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = ok ? VALID : INVALID;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    overlay.path.forEach((point, index) => (index ? ctx.lineTo(...at(point[0], point[1])) : ctx.moveTo(...at(point[0], point[1]))));
+    ctx.stroke();
+    ctx.fillStyle = ok ? VALID : INVALID;
+    for (const point of overlay.path) {
+      const [px, pz] = at(point[0], point[1]);
+      ctx.fillRect(px - 3, pz - 3, 6, 6);
+    }
+    // The first corner, where a click closes the room.
+    const [fx, fz] = at(overlay.path[0]![0], overlay.path[0]![1]);
+    ctx.beginPath();
+    ctx.arc(fx, fz, 7, 0, Math.PI * 2);
+    ctx.stroke();
+    if (result?.kind === 'invalid') {
+      const last = overlay.path.at(-1)!;
+      const [px, pz] = at(last[0], last[1]);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#ffd4cf';
+      ctx.fillText(result.reason, Math.min(px + 12, size.width - 260), Math.max(16, pz - 12));
       ctx.textAlign = 'center';
     }
   }

@@ -90,6 +90,11 @@ Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle appara�
   | Tracer d’un mur à l’autre à travers une pièce | Une cloison : la pièce est divisée en deux |
   | Clic sur un mur entre deux pièces | Une ouverture du type et de la largeur choisis dans la barre du stylo |
   | Glisser le long d’un mur | Une ouverture aussi large que le geste |
+  | Clic dans le vide, puis un clic à chaque angle | Une pièce de toute forme à murs droits (L, T, U…). Les côtés suivent X ou Z ; le premier point, un double-clic ou <kbd>Entrée</kbd> ferment la pièce ; <kbd>Échap</kbd> retire le dernier angle |
+  | Glisser de l’intérieur d’une pièce vers l’extérieur | La pièce s’agrandit de ce rectangle |
+  | Glisser de l’extérieur (ou d’un mur) vers l’intérieur d’une pièce | Le rectangle est retiré de la pièce : une entaille. Refusée si la pièce était coupée en deux |
+
+  Une pièce de forme est faite de plusieurs rectangles (`parts`) : aucun mur entre eux, un sol et un plafond par rectangle. Les murs restent droits et suivent X ou Z, car le moteur n’a que des collisions alignées sur les axes : les murs en biais attendent les boîtes orientées (S6).
 
   Avant le clic, l’ouverture suit le pointeur sur les murs. Pendant un geste, l’aperçu est vert s’il est possible, rouge sinon, avec la raison écrite à côté. Les touches <kbd>1</kbd> à <kbd>5</kbd> changent le type d’ouverture :
 
@@ -104,9 +109,9 @@ Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle appara�
 - **Main** (<kbd>V</kbd>) :
   - clic sur une pièce, un mur ou une ouverture ;
   - glisser une pièce : ses ouvertures la suivent ;
-  - glisser un mur : les pièces des deux côtés suivent (1 m au moins), et ses ouvertures restent dessus. Un mur droit se déplace d’un bout à l’autre ;
+  - glisser un mur : la surface qu’il balaie passe d’une pièce à l’autre (1 m au moins), et ses ouvertures restent dessus. Sur une pièce de forme, seul ce mur bouge ;
   - glisser une ouverture : elle glisse le long de son mur ;
-  - <kbd>Suppr</kbd> supprime la sélection. Supprimer un mur réunit ses deux pièces quand elles forment un rectangle.
+  - <kbd>Suppr</kbd> supprime la sélection. Supprimer un mur réunit ses deux pièces, quelle que soit leur forme ; les ouvertures entre elles disparaissent.
 - **Barre contextuelle** :
   - pièce : nom, thème, « Plus… » (matériau et teinte du sol, du plafond et des murs), supprimer ;
   - ouverture : type, largeur, hauteur, supprimer ;

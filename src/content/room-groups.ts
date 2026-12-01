@@ -34,8 +34,9 @@ export function planRoomGroups(room: Pick<Room, 'entities' | 'floorPlan'>) {
   const shared: string[] = [];
   for (const entity of room.entities) {
     if (entity.structure === 'floor' || entity.structure === 'ceiling') {
-      const id = entity.id.replace(/^plan-(floor|ceiling)-/, '');
-      if (plan.rooms.some(item => item.id === id)) owner.set(entity.id, id);
+      // A floor or ceiling lies over one rectangle of its room (a composite room has several).
+      const id = roomAt(plan, entity.position[0], entity.position[2])?.id;
+      if (id) owner.set(entity.id, id);
     } else if (entity.structure) {
       const faced = facedRooms(plan, entity);
       if (faced.size === 1) owner.set(entity.id, [...faced][0]!);

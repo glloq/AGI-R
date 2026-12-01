@@ -298,7 +298,8 @@ const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color)
 
 /**
  * Floor plan (ADR 0019): the rooms of a level as rectangles on the ground (x, z of the north-west
- * corner, width along X, depth along Z, in metres) and the doors between them. The walls, floors,
+ * corner, width along X, depth along Z, in metres), each with optional further parts for other
+ * shapes, and the doors between them. The walls, floors,
  * ceilings and lintels of the room document are generated from it (`floor-plan.ts`) and keep
  * `structure`: the 3D editor does not move them, the plan does. Optional, no migration.
  */
@@ -312,6 +313,11 @@ export const floorPlanSchema = z.strictObject({
     floor: planFinish, ceiling: planFinish, walls: planFinish,
     /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
     theme: z.optional(z.enum(['office', 'corridor', 'meeting', 'break', 'technical', 'lab', 'storage', 'lounge'])),
+    /**
+     * Further rectangles of the same room, for L, T, U or any orthogonal shape (PL-3): no wall
+     * stands between two parts of one room. The main rectangle above is the largest one.
+     */
+    parts: z.optional(z.array(z.strictObject({ x: coordinate, z: coordinate, width: num(0.05, 100), depth: num(0.05, 100) })).check(z.maxLength(16))),
   })).check(z.minLength(1), z.maxLength(32)),
   /**
    * Openings between rooms: `passage` (opening and lintel), `door` (a door leaf that rises when

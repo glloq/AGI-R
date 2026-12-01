@@ -40,7 +40,8 @@ Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
 - **Droite : régler.** L’**inspecteur** s’adapte à la sélection : apparence de la face cliquée (matériau, rugosité, émission, texture), lumière, interaction, capteur, affichage, console, signaux. Sans sélection, il règle la salle (dimensions, style, départ du robot).
 - **Plan d’étage**, en deux modes :
   - **Stylo** crée par le geste. Glisser dans le vide trace une pièce, glisser depuis un mur trace une pièce accolée, traverser une pièce pose une cloison. Cliquer sur un mur ouvre une porte, glisser le long d’un mur ouvre un passage de cette largeur.
-  - **Main** déplace les pièces, les murs et les ouvertures. Supprimer un mur entre deux pièces les fusionne.
+  - **Formes** : un clic dans le vide puis un clic à chaque angle trace une pièce de toute forme à murs droits (L, T, U…). Glisser de l’intérieur d’une pièce vers l’extérieur l’agrandit, de l’extérieur vers l’intérieur l’entaille.
+  - **Main** déplace les pièces, les murs et les ouvertures. Supprimer un mur entre deux pièces les fusionne, quelle que soit leur forme.
 
   Une barre près de la sélection règle le nom, le thème de la pièce, les finitions et le type de porte (passage, porte, coulissante, arche, passage bas). Zoom, « Tout voir », Ctrl+Z/Y. Les murs, sols et plafonds générés sont verrouillés dans la vue 3D, et chaque pièce garde ses textures. Un étage de bureaux avec couloirs est fourni comme exemple.
 - **Éclairage** : une ambiance douce de trois soleils sans ombre, éclairés à 120° et coûtant moins que trois lumières. Un seul soleil orientable porte les ombres. Les lampes ont six styles, s’allument par commande et ont des ombres par créneaux selon le profil. Tout se règle dans un panneau, avec aperçu immédiat.

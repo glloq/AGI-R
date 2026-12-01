@@ -104,6 +104,20 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Plan d’étage : pièces de toutes formes (PL-3, 2026-12-01)
+
+Le plan ne bloquait la création qu’en rectangles. Une pièce peut maintenant avoir toute forme à murs droits (L, T, U…) : un rectangle principal plus des parties (`parts`, optionnel, sans migration). Complément de l’[ADR 0019](adr/0019-plan-d-etage.md).
+
+- **Stylo** :
+  - un clic dans le vide, puis un clic par angle, trace une pièce de toute forme ;
+  - glisser de l’intérieur d’une pièce vers l’extérieur l’agrandit ;
+  - glisser de l’extérieur vers l’intérieur l’entaille.
+- **Main** : un mur déplacé ne déplace que ce mur, même sur un L. Supprimer un mur fusionne deux pièces voisines de toutes formes.
+- **Génération** : aucun mur entre les parties d’une pièce ; un sol et un plafond par rectangle. L’arborescence range ces sols et plafonds dans leur pièce.
+- **Code** : géométrie pure dans `src/content/plan-rects.ts` (soustraction, regroupement, découpe, polygone orthogonal en rectangles), gestes dans `floor-plan-ops.ts`, génération dans `floor-plan.ts`.
+- **Tests** : 6 nouveaux tests de formes (434 tests unitaires au total) ; l’e2e du plan agrandit une pièce en L et trace une pièce angle par angle, puis vérifie les sols générés.
+- **Limite** : pas de mur en biais tant que les collisions orientées (S6) n’existent pas. Restent dans PL-3 : dupliquer une pièce, hauteur par pièce, pièce sans plafond, finitions par mur.
+
 ## CI : e2e répartis sur six runners (2026-12-01)
 
 Les e2e prenaient 21 min d’affilée sur un runner (37 min avec les relances), pour moins d’une minute de lint, typecheck, tests unitaires et installation. La CI a maintenant deux jobs parallèles :

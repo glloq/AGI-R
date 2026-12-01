@@ -1,17 +1,21 @@
-import { checkFloorPlan, OPENING_DEFAULTS, planSegments, roomAt, type OpeningKind, type Segment } from './floor-plan';
+import { checkFloorPlan, doorPlacement, OPENING_DEFAULTS, planSegments, roomAt, roomRects, withRects, type OpeningKind, type Segment } from './floor-plan';
+import { closePath, connected, cut, intersection, narrowest, polygonProblem, polygonRects, subtractAll, touching, type Point, type Rect } from './plan-rects';
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
 
 /**
  * Gestures of the plan editor (docs/24, § 3), pure. The pen does not ask what to build: where a
  * stroke starts and ends decides it — a room in the void, a room against a wall, a partition
- * across a room, an opening on a wall. The hand moves (floor-plan.ts) and deletes (here).
+ * across a room, an opening on a wall, a room grown from inside it or notched from outside — and
+ * clicking corners one by one draws a room of any orthogonal shape. The hand moves
+ * (floor-plan.ts) and deletes (here).
  */
 
 type PlanRoom = FloorPlan['rooms'][number];
-type Point = readonly [number, number];
-type Rect = { readonly x: number; readonly z: number; readonly width: number; readonly depth: number };
+type Line = { axis: 'x' | 'z'; line: number; from: number; to: number };
 
 const EPS = 1e-6;
+/** The narrowest piece of room a gesture may leave or add (m). */
+const NARROWEST = 0.5;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const snap = (value: number, step: number) => (step > 0 ? round(Math.round(value / step) * step) : round(value));
 
@@ -31,10 +35,12 @@ export interface StrokeOptions {
 
 /** What a stroke of the pen does, with the plan it gives (valid) or why it cannot (invalid). */
 export type Stroke =
-  | { readonly kind: 'room'; readonly rect: Rect; readonly plan: FloorPlan; readonly id: string }
+  | { readonly kind: 'room'; readonly rects: readonly Rect[]; readonly plan: FloorPlan; readonly id: string }
+  | { readonly kind: 'grow'; readonly room: string; readonly rects: readonly Rect[]; readonly plan: FloorPlan }
+  | { readonly kind: 'notch'; readonly room: string; readonly rects: readonly Rect[]; readonly plan: FloorPlan }
   | { readonly kind: 'partition'; readonly room: string; readonly axis: 'x' | 'z'; readonly at: number; readonly plan: FloorPlan; readonly id: string }
-  | { readonly kind: 'opening'; readonly segment: { axis: 'x' | 'z'; line: number; from: number; to: number }; readonly plan: FloorPlan; readonly id: string }
-  | { readonly kind: 'invalid'; readonly reason: string; readonly rect?: Rect; readonly segment?: { axis: 'x' | 'z'; line: number; from: number; to: number } }
+  | { readonly kind: 'opening'; readonly segment: Line; readonly plan: FloorPlan; readonly id: string }
+  | { readonly kind: 'invalid'; readonly reason: string; readonly rects?: readonly Rect[]; readonly segment?: Line }
   | { readonly kind: 'none' };
 
 /** The first id `prefix-n` not used yet. */
@@ -61,6 +67,22 @@ function problemOf(plan: FloorPlan) {
   return checkFloorPlan(plan)[0];
 }
 
+/** Openings that no longer stand on a wall after a change of shape go. */
+function keepPlacedDoors(plan: FloorPlan): FloorPlan {
+  return { ...plan, doors: plan.doors.filter(door => doorPlacement(plan, door)) };
+}
+
+/** A candidate plan with the new rooms, or the reason it cannot be (a refusal of withRects…). */
+function attempt(make: () => FloorPlan): { plan: FloorPlan } | { reason: string } {
+  try {
+    const plan = floorPlanSchema.parse(keepPlacedDoors(make()));
+    const problem = problemOf(plan);
+    return problem ? { reason: problem } : { plan };
+  } catch (error) {
+    return { reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, kind: OpeningKind): Stroke {
   const shown = { axis: segment.axis, line: segment.line, from: centre - width / 2, to: centre + width / 2 };
   if (!segment.before || !segment.after) return { kind: 'invalid', reason: 'Une ouverture relie deux pièces : ce mur donne sur l’extérieur.', segment: shown };
@@ -72,47 +94,58 @@ function opening(plan: FloorPlan, segment: Segment, centre: number, width: numbe
   return problem ? { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown } : { kind: 'opening', segment: shown, plan: next, id };
 }
 
-/** Splits a room in two along the line `axis` = `at` (x: a cut at x = at). */
+/**
+ * Splits a room in two along the line `axis` = `at` (x: a cut at x = at), whatever its shape: what
+ * lies on the low side keeps the room, the high side becomes a new room with the same finishes.
+ */
 export function splitRoom(input: FloorPlanInput, roomId: string, axis: 'x' | 'z', at: number): FloorPlan {
   const plan = floorPlanSchema.parse(input);
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room) throw new Error('Pièce introuvable.');
-  const [start, size] = axis === 'x' ? [room.x, room.width] : [room.z, room.depth];
-  if (at - start < 1 - EPS || start + size - at < 1 - EPS) throw new Error('Chaque partie doit faire au moins 1 m.');
+  const [low, high] = cut(roomRects(room), axis, at);
+  if (!low.length || !high.length || narrowest([...low, ...high]) < 1 - EPS) throw new Error('Chaque partie doit faire au moins 1 m.');
   const id = nextId(roomId.replace(/-\d+$/, '') || 'piece', plan.rooms);
-  const first = axis === 'x' ? { ...room, width: round(at - room.x) } : { ...room, depth: round(at - room.z) };
-  const second = axis === 'x'
-    ? { ...room, id, label: `${room.label} (2)`.slice(0, 40), x: round(at), width: round(room.x + room.width - at) }
-    : { ...room, id, label: `${room.label} (2)`.slice(0, 40), z: round(at), depth: round(room.z + room.depth - at) };
+  const first = withRects(room, low);
+  const second = withRects({ ...room, id, label: `${room.label} (2)`.slice(0, 40) }, high);
   return floorPlanSchema.parse({ ...plan, rooms: plan.rooms.flatMap(item => item.id === roomId ? [first, second] : [item]) });
 }
 
 /**
- * Removes the wall between two rooms when together they make a rectangle: they become one room
- * (the first keeps its name and finishes) and the openings of that wall go. Refused otherwise.
+ * Removes the walls between two rooms that touch: they become one room of their joint shape
+ * (the first keeps its name and finishes) and the openings between them go.
  */
 export function mergeRooms(input: FloorPlanInput, a: string, b: string): FloorPlan {
   const plan = floorPlanSchema.parse(input);
   const first = plan.rooms.find(item => item.id === a);
   const second = plan.rooms.find(item => item.id === b);
   if (!first || !second) throw new Error('Pièce introuvable.');
-  const same = (u: number, v: number) => Math.abs(u - v) < EPS;
-  const sideBySide = same(first.z, second.z) && same(first.depth, second.depth) && (same(first.x + first.width, second.x) || same(second.x + second.width, first.x));
-  const stacked = same(first.x, second.x) && same(first.width, second.width) && (same(first.z + first.depth, second.z) || same(second.z + second.depth, first.z));
-  if (!sideBySide && !stacked) throw new Error(`« ${first.label} » et « ${second.label} » ne forment pas un rectangle : le mur reste.`);
-  const x = Math.min(first.x, second.x);
-  const z = Math.min(first.z, second.z);
-  const merged = { ...first, x, z, width: sideBySide ? round(first.width + second.width) : first.width, depth: stacked ? round(first.depth + second.depth) : first.depth };
-  // The shared line: openings on it (between the two rooms) disappear with the wall.
-  const line = sideBySide ? Math.max(first.x, second.x) : Math.max(first.z, second.z);
-  const onShared = (door: FloorPlan['doors'][number]) => sideBySide
-    ? Math.abs(door.x - line) < 0.05 && door.z > z && door.z < z + merged.depth
-    : Math.abs(door.z - line) < 0.05 && door.x > x && door.x < x + merged.width;
+  if (!roomRects(first).some(item => roomRects(second).some(other => touching(item, other)))) throw new Error(`« ${first.label} » et « ${second.label} » ne se touchent pas : le mur reste.`);
+  const between = new Set(planSegments(plan).filter(item => item.door && ((item.before === first && item.after === second) || (item.before === second && item.after === first))).map(item => item.door!.id));
+  const merged = withRects(first, [...roomRects(first), ...roomRects(second)]);
   return floorPlanSchema.parse({
     ...plan,
     rooms: plan.rooms.filter(item => item.id !== b).map(item => item.id === a ? merged : item),
-    doors: plan.doors.filter(door => !onShared(door)),
+    doors: plan.doors.filter(door => !between.has(door.id)),
   });
+}
+
+/** A new room of these rectangles, with the finishes of the model room. */
+function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | undefined): Stroke {
+  const overlapped = plan.rooms.find(item => roomRects(item).some(part => rects.some(piece => intersection(part, piece))));
+  if (overlapped) return { kind: 'invalid', reason: `La pièce chevaucherait « ${overlapped.label} ».`, rects };
+  if (narrowest(rects) < 1 - EPS && rects.length === 1) return { kind: 'invalid', reason: 'Pièce trop petite : 1 m de côté au moins.', rects };
+  if (narrowest(rects) < NARROWEST - EPS) return { kind: 'invalid', reason: 'Partie trop étroite : 50 cm au moins.', rects };
+  const id = nextId('piece', plan.rooms);
+  const base = { ...(model ?? plan.rooms.at(-1)!), id, label: `Pièce ${plan.rooms.length + 1}` };
+  delete (base as { parts?: unknown }).parts;
+  const result = attempt(() => ({ ...plan, rooms: [...plan.rooms, withRects(base, rects)] }));
+  return 'plan' in result ? { kind: 'room', rects, plan: result.plan, id } : { kind: 'invalid', reason: result.reason, rects };
+}
+
+/** The rectangle between two snapped points, or undefined when it is flat. */
+function between(a: Point, b: Point): Rect | undefined {
+  const rect = { x: Math.min(a[0], b[0]), z: Math.min(a[1], b[1]), width: round(Math.abs(b[0] - a[0])), depth: round(Math.abs(b[1] - a[1])) };
+  return rect.width > EPS && rect.depth > EPS ? rect : undefined;
 }
 
 /**
@@ -120,6 +153,8 @@ export function mergeRooms(input: FloorPlanInput, a: string, b: string): FloorPl
  * - a click on a wall between two rooms: an opening of the current kind and width;
  * - a drag along a wall: an opening as wide as the drag;
  * - a drag from one wall of a room to the opposite one: a partition that splits it;
+ * - a drag from inside a room to outside it: the room grows by that rectangle;
+ * - a drag from outside a room (or its wall) into it: the rectangle is cut out of the room;
  * - any other drag: a room (starting on a wall, it is set against it).
  */
 export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, options: StrokeOptions): Stroke {
@@ -142,43 +177,72 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
       return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening);
     }
   }
-  // From one wall of a room to the opposite one: a partition.
+  // From one wall of a room to an opposite wall of the same room: a partition across it.
+  const end = segmentAt(plan, b, reach);
   const middle: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   const across = roomAt(plan, middle[0], middle[1]);
-  if (across) {
-    const near = (value: number, edge: number) => Math.abs(value - edge) <= reach;
-    const northSouth = (near(a[1], across.z) && near(b[1], across.z + across.depth)) || (near(b[1], across.z) && near(a[1], across.z + across.depth));
-    const westEast = (near(a[0], across.x) && near(b[0], across.x + across.width)) || (near(b[0], across.x) && near(a[0], across.x + across.width));
-    if (northSouth || westEast) {
-      const axis = northSouth ? 'x' : 'z';
-      const at = snap(axis === 'x' ? middle[0] : middle[1], step);
-      try {
-        const next = splitRoom(plan, across.id, axis, at);
-        const problem = problemOf(next);
-        if (problem) return { kind: 'invalid', reason: problem };
-        return { kind: 'partition', room: across.id, axis, at, plan: next, id: next.rooms.at(-1)!.id };
-      } catch (error) {
-        return { kind: 'invalid', reason: error instanceof Error ? error.message : String(error) };
-      }
+  const borders = (segment: Segment | undefined) => segment && across && (segment.before === across || segment.after === across);
+  if (across && start && end && start.axis === end.axis && Math.abs(start.line - end.line) > EPS && borders(start) && borders(end)) {
+    const axis = start.axis === 'x' ? 'x' : 'z';
+    const at = snap(axis === 'x' ? middle[0] : middle[1], step);
+    try {
+      const next = splitRoom(plan, across.id, axis, at);
+      const problem = problemOf(next);
+      if (problem) return { kind: 'invalid', reason: problem };
+      return { kind: 'partition', room: across.id, axis, at, plan: next, id: next.rooms.find(item => !plan.rooms.some(old => old.id === item.id))!.id };
+    } catch (error) {
+      return { kind: 'invalid', reason: error instanceof Error ? error.message : String(error) };
     }
   }
-  // Otherwise a room; started on a wall, its side lies exactly on that wall (shared, no gap).
   let x0 = snap(a[0], step);
   let z0 = snap(a[1], step);
+  const x1 = snap(b[0], step);
+  const z1 = snap(b[1], step);
+  const from = start ? undefined : roomAt(plan, a[0], a[1]);
+  const to = roomAt(plan, b[0], b[1]);
+  // From inside a room to outside it: the room grows by the rectangle of the stroke.
+  if (from && to !== from) {
+    const rect = between([x0, z0], [x1, z1]);
+    if (!rect) return { kind: 'invalid', reason: 'Tracez un rectangle pour agrandir la pièce.' };
+    const added = subtractAll([rect], roomRects(from));
+    if (!added.length) return { kind: 'none' };
+    if (narrowest(added) < NARROWEST - EPS) return { kind: 'invalid', reason: 'Agrandissement trop étroit : 50 cm au moins.', rects: added };
+    const other = plan.rooms.find(item => item !== from && roomRects(item).some(part => added.some(piece => intersection(part, piece))));
+    if (other) return { kind: 'invalid', reason: `« ${from.label} » chevaucherait « ${other.label} ».`, rects: added };
+    const result = attempt(() => ({ ...plan, rooms: plan.rooms.map(item => item === from ? withRects(item, [...roomRects(item), ...added]) : item) }));
+    return 'plan' in result ? { kind: 'grow', room: from.id, rects: added, plan: result.plan } : { kind: 'invalid', reason: result.reason, rects: added };
+  }
+  // Started on a wall: the side of the new room (or of the notch) lies exactly on that wall.
   if (start) {
     if (start.axis === 'x') z0 = start.line;
     else x0 = start.line;
   }
-  const x1 = snap(b[0], step);
-  const z1 = snap(b[1], step);
+  // From outside a room, or from its wall, into it: the rectangle is cut out of the room.
+  if (to && from !== to) {
+    const rect = between([x0, z0], [x1, z1]);
+    if (!rect) return { kind: 'none' };
+    const removed = roomRects(to).map(part => intersection(part, rect)).filter((piece): piece is Rect => Boolean(piece));
+    const left = subtractAll(roomRects(to), [rect]);
+    if (!left.length) return { kind: 'invalid', reason: `« ${to.label} » disparaîtrait : supprimez-la avec la Main.`, rects: removed };
+    if (narrowest(left) < NARROWEST - EPS) return { kind: 'invalid', reason: 'L’entaille laisserait une partie de moins de 50 cm.', rects: removed };
+    if (!connected(left)) return { kind: 'invalid', reason: `L’entaille couperait « ${to.label} » en deux : tracez une cloison.`, rects: removed };
+    const result = attempt(() => ({ ...plan, rooms: plan.rooms.map(item => item === to ? withRects(item, left) : item) }));
+    return 'plan' in result ? { kind: 'notch', room: to.id, rects: removed, plan: result.plan } : { kind: 'invalid', reason: result.reason, rects: removed };
+  }
+  // Otherwise a room.
   const rect = { x: Math.min(x0, x1), z: Math.min(z0, z1), width: round(Math.abs(x1 - x0)), depth: round(Math.abs(z1 - z0)) };
-  if (rect.width < 1 - EPS || rect.depth < 1 - EPS) return { kind: 'invalid', reason: 'Pièce trop petite : 1 m de côté au moins.', rect };
-  const overlapped = plan.rooms.find(item => Math.min(rect.x + rect.width, item.x + item.width) - Math.max(rect.x, item.x) > EPS &&
-    Math.min(rect.z + rect.depth, item.z + item.depth) - Math.max(rect.z, item.z) > EPS);
-  if (overlapped) return { kind: 'invalid', reason: `La pièce chevaucherait « ${overlapped.label} ».`, rect };
-  const model = options.model ?? plan.rooms.at(-1)!;
-  const id = nextId('piece', plan.rooms);
-  const next = floorPlanSchema.parse({ ...plan, rooms: [...plan.rooms, { ...model, id, label: `Pièce ${plan.rooms.length + 1}`, ...rect }] });
-  const problem = problemOf(next);
-  return problem ? { kind: 'invalid', reason: problem, rect } : { kind: 'room', rect, plan: next, id };
+  if (rect.width < 1 - EPS || rect.depth < 1 - EPS) return { kind: 'invalid', reason: 'Pièce trop petite : 1 m de côté au moins.', rects: [rect] };
+  return newRoom(plan, [rect], options.model);
+}
+
+/**
+ * A room of any orthogonal shape from the corners clicked with the pen (closed on the first one,
+ * with the corner it needs): the shape is cut into rectangles, checked like any new room.
+ */
+export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[], options: Pick<StrokeOptions, 'model'>): Stroke {
+  const plan = floorPlanSchema.parse(input);
+  const path = closePath(corners);
+  const problem = polygonProblem(path);
+  if (problem) return { kind: 'invalid', reason: problem };
+  return newRoom(plan, polygonRects(path), options.model);
 }

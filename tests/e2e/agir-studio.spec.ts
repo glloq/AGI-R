@@ -959,6 +959,23 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.mouse.click(at(9.5, 0.5).x, at(9.5, 0.5).y);
   await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
   await dialog.locator('[data-plan-theme]').selectOption('technical');
+  // Shapes with the pen. From inside the new room to the south, beyond its wall: it grows into an L.
+  await dialog.getByRole('button', { name: 'Stylo' }).click();
+  await stroke([8.6, 0], [10, 3]);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '9');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // A click in the void starts a room of any shape; a click on each corner, then on the first.
+  const corners: [number, number][] = [[8.5, -6.5], [10, -6.5], [10, -1.5], [9, -1.5], [9, -5], [8.5, -5]];
+  for (const corner of corners) await page.mouse.click(at(...corner).x, at(...corner).y);
+  await expect(plan).toHaveAttribute('data-plan-path', '6');
+  await page.mouse.click(at(8.5, -6.5).x, at(8.5, -6.5).y);
+  await expect(plan).toHaveAttribute('data-plan-path', '0');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '10');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-10');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-shapes.png` });
+  await dialog.getByRole('button', { name: 'Main' }).click();
   // The wall between the offices 1 and 2 (x = −4) dragged 0.5 m east: both offices follow.
   await stroke([-4, -3], [-3.5, -3]);
   await expect(plan).toHaveAttribute('data-plan-selection', 'wall:z:-3.5');
@@ -974,10 +991,14 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const rebuilt = await downloadRoom(page);
-  expect(rebuilt.floorPlan.rooms).toHaveLength(9);
+  expect(rebuilt.floorPlan.rooms).toHaveLength(10);
   expect(rebuilt.entities.some((entity: { id: string }) => entity.id === 'plan-floor-piece-9')).toBe(true);
   const added = rebuilt.floorPlan.rooms.find((item: { id: string }) => item.id === 'piece-9');
   expect(added.theme).toBe('technical');
+  // Both shaped rooms have parts: one floor per rectangle, no wall between them.
+  expect(added.parts).toHaveLength(1);
+  expect(rebuilt.floorPlan.rooms.find((item: { id: string }) => item.id === 'piece-10').parts).toHaveLength(1);
+  expect(rebuilt.entities.some((entity: { id: string }) => entity.id === 'plan-floor-piece-10-p2')).toBe(true);
   expect(rebuilt.floorPlan.rooms.find((item: { id: string }) => item.id === 'bureau-1').width).toBeCloseTo(4.5, 3);
   // The sliding door is a leaf in the opening, opened by a signal.
   const leaf = rebuilt.entities.find((entity: { id: string }) => entity.id === 'plan-door-porte-8');

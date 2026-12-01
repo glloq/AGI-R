@@ -1,9 +1,11 @@
+import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
- * floors, ceilings, lintels and door leaves, with stable ids. Rooms are rectangles; a wall stands
- * on every edge between a room and another room or the outside; an opening cuts a wall between
+ * floors, ceilings, lintels and door leaves, with stable ids. A room is one rectangle or several
+ * that touch (L, T, U…); a wall stands on every edge between a room and another room or the
+ * outside, never between two parts of one room; an opening cuts a wall between
  * two rooms: a passage (with a lintel), a door (a leaf that rises), a sliding door (a leaf that
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
@@ -43,14 +45,42 @@ export interface Segment {
   readonly door?: PlanDoor;
 }
 
+/** The rectangles of a room: its main rectangle, then its parts. */
+export function roomRects(room: Pick<PlanRoom, 'x' | 'z' | 'width' | 'depth' | 'parts'>): Rect[] {
+  return [{ x: room.x, z: room.z, width: room.width, depth: room.depth }, ...(room.parts ?? [])];
+}
+
+/**
+ * A room given new rectangles: merged where they can be, the largest as the main rectangle and
+ * the others as parts. Refused (Error) when nothing is left or the room would be under 1 m.
+ */
+export function withRects<T extends PlanRoom>(room: T, rects: readonly Rect[]): T {
+  const [main, ...parts] = normalize(rects);
+  if (!main) throw new Error(`« ${room.label} » disparaîtrait : supprimez-la avec la Main.`);
+  if (main.width < 1 - EPS || main.depth < 1 - EPS) throw new Error(`« ${room.label} » ferait moins de 1 m : refusé.`);
+  if (parts.some(item => Math.min(item.width, item.depth) < 0.25 - EPS)) throw new Error(`« ${room.label} » aurait une partie de moins de 25 cm : refusé.`);
+  const next = { ...room, x: main.x, z: main.z, width: main.width, depth: main.depth } as T;
+  if (parts.length) next.parts = parts;
+  else delete next.parts;
+  return next;
+}
+
+/** The box around every room of a plan. */
+export function planBounds(plan: Pick<FloorPlan, 'rooms'>) {
+  return bounds(plan.rooms.flatMap(roomRects));
+}
+
+/** The floor area of a room (m²). */
+export const roomArea = (room: PlanRoom) => roomRects(room).reduce((sum, item) => sum + area(item), 0);
+
 /** The room strictly containing a point of the ground, if any. */
 export function roomAt(plan: Pick<FloorPlan, 'rooms'>, x: number, z: number) {
-  return plan.rooms.find(room => x > room.x + EPS && x < room.x + room.width - EPS && z > room.z + EPS && z < room.z + room.depth - EPS);
+  return plan.rooms.find(room => roomRects(room).some(item => contains(item, x, z)));
 }
 
 /** Every room edge as a line with its range: 'x' edges (north, south), 'z' edges (west, east). */
 function edges(plan: FloorPlan) {
-  return plan.rooms.flatMap(room => [
+  return plan.rooms.flatMap(roomRects).flatMap(room => [
     { axis: 'x' as const, line: room.z, from: room.x, to: room.x + room.width },
     { axis: 'x' as const, line: room.z + room.depth, from: room.x, to: room.x + room.width },
     { axis: 'z' as const, line: room.x, from: room.z, to: room.z + room.depth },
@@ -117,11 +147,20 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     if (ids.has(room.id)) problems.push(`Deux pièces portent l’identifiant « ${room.id} ».`);
     ids.add(room.id);
   }
-  plan.rooms.forEach((a, i) => plan.rooms.slice(i + 1).forEach(b => {
-    const x = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
-    const z = Math.min(a.z + a.depth, b.z + b.depth) - Math.max(a.z, b.z);
-    if (x > EPS && z > EPS) problems.push(`Les pièces « ${a.label} » et « ${b.label} » se chevauchent.`);
+  const pieces = plan.rooms.flatMap(room => roomRects(room).map(item => ({ room, item })));
+  const reported = new Set<string>();
+  pieces.forEach((a, i) => pieces.slice(i + 1).forEach(b => {
+    if (!intersection(a.item, b.item)) return;
+    const key = `${a.room.id}|${b.room.id}`;
+    if (reported.has(key)) return;
+    reported.add(key);
+    problems.push(a.room === b.room ? `« ${a.room.label} » a deux parties qui se chevauchent.` : `Les pièces « ${a.room.label} » et « ${b.room.label} » se chevauchent.`);
   }));
+  for (const room of plan.rooms) {
+    if (!connected(roomRects(room))) problems.push(`« ${room.label} » est en morceaux : ses parties doivent se toucher par un côté.`);
+  }
+  const floors = plan.rooms.flatMap(room => roomRects(room).map((_, index) => floorId(room.id, index)));
+  if (new Set(floors).size !== floors.length) problems.push('Deux pièces donnent le même identifiant de sol : renommez l’une d’elles.');
   if (problems.length) return problems;
   const segments = planSegments(plan);
   const spans: { axis: string; line: number; from: number; to: number }[] = [];
@@ -156,6 +195,9 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
   return problems;
 }
 
+/** Id of the floor of a room's rectangle (`index` 0: the main rectangle). */
+const floorId = (roomId: string, index: number) => (index ? `plan-floor-${roomId}-p${index + 1}` : `plan-floor-${roomId}`);
+
 /** Whether an opening has a lintel above it (an arch goes up to the ceiling). */
 const hasLintel = (plan: FloorPlan, door: PlanDoor) => door.kind !== 'arch' && door.height < plan.height - 0.01;
 /** Whether an opening has a leaf that opens on a signal. */
@@ -165,7 +207,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!)).map(item => item.door!.id)).size;
-  return plan.rooms.length * 2 + segments.filter(item => item.kind === 'wall').length + lintels + leaves;
+  return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves;
 }
 
 /**
@@ -218,16 +260,20 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   const segments = planSegments(plan);
   const entities: Entity[] = [];
   for (const room of plan.rooms) {
-    const centre = [round(room.x + room.width / 2), 0, round(room.z + room.depth / 2)] as const;
-    entities.push({
-      id: `plan-floor-${room.id}`, label: `Sol · ${room.label}`, structure: 'floor', solid: true,
-      position: [centre[0], -SLAB / 2, centre[2]], size: [room.width, SLAB, room.depth],
-      color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor),
-    } as Entity, {
-      id: `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}`, structure: 'ceiling', solid: true, castShadow: false,
-      position: [centre[0], round(height + SLAB / 2), centre[2]], size: [room.width, SLAB, room.depth],
-      color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),
-    } as Entity);
+    // One floor and one ceiling per rectangle of the room (its parts are numbered from 2).
+    roomRects(room).forEach((item, index) => {
+      const centre = [round(item.x + item.width / 2), 0, round(item.z + item.depth / 2)] as const;
+      const part = index ? ` (${index + 1})` : '';
+      entities.push({
+        id: floorId(room.id, index), label: `Sol · ${room.label}${part}`, structure: 'floor', solid: true,
+        position: [centre[0], -SLAB / 2, centre[2]], size: [item.width, SLAB, item.depth],
+        color: colourOf(room.floor, '#6f7a80'), surface: finishOf(room.floor),
+      } as Entity, {
+        id: index ? `plan-ceiling-${room.id}-p${index + 1}` : `plan-ceiling-${room.id}`, label: `Plafond · ${room.label}${part}`, structure: 'ceiling', solid: true, castShadow: false,
+        position: [centre[0], round(height + SLAB / 2), centre[2]], size: [item.width, SLAB, item.depth],
+        color: colourOf(room.ceiling, '#c9ccc8'), surface: finishOf(room.ceiling),
+      } as Entity);
+    });
   }
   let count = 0;
   for (const segment of segments) {
@@ -447,24 +493,34 @@ export function wallAt(input: FloorPlanInput, x: number, z: number, reach = 0.25
 }
 
 /**
- * Moves a straight wall to another line: every room edge on it follows (the rooms on both sides
- * grow or shrink together) and its openings move with it. Refused (Error) when a room would get
- * narrower than 1 m.
+ * Moves a straight wall to another line: the ground it sweeps passes from the room it moves
+ * towards to the room it leaves (or is added and removed at the outside), so both sides grow or
+ * shrink together, whatever their shape. Its openings move with it. Refused (Error) when a room
+ * would get narrower than 1 m or vanish.
  */
 export function moveWall(input: FloorPlanInput, run: WallRun, line: number): FloorPlan {
   const plan = floorPlanSchema.parse(input);
-  const on = (value: number) => Math.abs(value - run.line) < EPS;
-  const overlaps = (from: number, to: number) => from < run.to - EPS && to > run.from + EPS;
+  if (Math.abs(line - run.line) < EPS) return plan;
+  const forward = line > run.line;
+  const gains = new Map<string, Rect[]>();
+  const losses = new Map<string, Rect[]>();
+  const add = (map: Map<string, Rect[]>, id: string, item: Rect) => map.set(id, [...(map.get(id) ?? []), item]);
+  for (const segment of planSegments(plan)) {
+    if (segment.axis !== run.axis || Math.abs(segment.line - run.line) > EPS || segment.from < run.from - EPS || segment.to > run.to + EPS) continue;
+    const [low, high] = forward ? [run.line, line] : [line, run.line];
+    const swept: Rect = run.axis === 'x'
+      ? { x: segment.from, z: low, width: segment.to - segment.from, depth: high - low }
+      : { x: low, z: segment.from, width: high - low, depth: segment.to - segment.from };
+    // Moving forward (+X or +Z), the wall leaves the room before it and enters the one after.
+    const [grows, shrinks] = forward ? [segment.before, segment.after] : [segment.after, segment.before];
+    if (grows) add(gains, grows.id, swept);
+    if (shrinks) add(losses, shrinks.id, swept);
+  }
   const rooms = plan.rooms.map(room => {
-    let { x, z, width, depth } = room;
-    if (run.axis === 'x' && overlaps(room.x, room.x + room.width)) {
-      if (on(room.z)) { depth = room.z + room.depth - line; z = line; } else if (on(room.z + room.depth)) depth = line - room.z;
-    }
-    if (run.axis === 'z' && overlaps(room.z, room.z + room.depth)) {
-      if (on(room.x)) { width = room.x + room.width - line; x = line; } else if (on(room.x + room.width)) width = line - room.x;
-    }
-    if (width < 1 - EPS || depth < 1 - EPS) throw new Error(`« ${room.label} » ferait moins de 1 m : déplacement refusé.`);
-    return { ...room, x: round(x), z: round(z), width: round(width), depth: round(depth) };
+    const gained = gains.get(room.id) ?? [];
+    const lost = losses.get(room.id) ?? [];
+    if (!gained.length && !lost.length) return room;
+    return withRects(room, [...subtractAll(roomRects(room), lost), ...gained]);
   });
   const doors = plan.doors.map(door => {
     const across = run.axis === 'x' ? door.z : door.x;
@@ -475,22 +531,23 @@ export function moveWall(input: FloorPlanInput, run: WallRun, line: number): Flo
   return floorPlanSchema.parse({ ...plan, rooms, doors });
 }
 
-/** Moves a room: the openings on its walls move with it (they stay on their walls). */
+/** Moves a room and all its parts: the openings on its walls move with it (they stay on their walls). */
 export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: number): FloorPlan {
   const plan = floorPlanSchema.parse(input);
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room) return plan;
   const dx = x - room.x;
   const dz = z - room.z;
-  const onEdge = (door: PlanDoor) => {
+  const onEdge = (door: PlanDoor) => roomRects(room).some(item => {
     const near = (a: number, b: number) => Math.abs(a - b) <= ON_WALL;
-    const alongX = door.x >= room.x - EPS && door.x <= room.x + room.width + EPS;
-    const alongZ = door.z >= room.z - EPS && door.z <= room.z + room.depth + EPS;
-    return ((near(door.z, room.z) || near(door.z, room.z + room.depth)) && alongX) || ((near(door.x, room.x) || near(door.x, room.x + room.width)) && alongZ);
-  };
+    const alongX = door.x >= item.x - EPS && door.x <= item.x + item.width + EPS;
+    const alongZ = door.z >= item.z - EPS && door.z <= item.z + item.depth + EPS;
+    return ((near(door.z, item.z) || near(door.z, item.z + item.depth)) && alongX) || ((near(door.x, item.x) || near(door.x, item.x + item.width)) && alongZ);
+  });
+  const shift = (item: Rect) => ({ ...item, x: round(item.x + dx), z: round(item.z + dz) });
   return floorPlanSchema.parse({
     ...plan,
-    rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z) } : item),
+    rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z), ...(item.parts ? { parts: item.parts.map(shift) } : {}) } : item),
     doors: plan.doors.map(door => onEdge(door) ? { ...door, x: round(door.x + dx), z: round(door.z + dz) } : door),
   });
 }

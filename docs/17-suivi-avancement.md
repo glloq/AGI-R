@@ -114,6 +114,8 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
    - ⬜ PL-2c : cotes, guides, problèmes sur le plan ;
    - ⬜ PL-2d : sélection multiple, copier/coller, appliquer un thème.
 
+   PL-3 (formes de pièce) est livré en grande partie : une pièce peut avoir toute forme à murs droits (L, T, U…). Au stylo, on la trace angle par angle, on l’agrandit depuis l’intérieur ou on l’entaille depuis l’extérieur ; la main déplace un seul côté d’un L et fusionne deux pièces voisines de toute forme.
+
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).

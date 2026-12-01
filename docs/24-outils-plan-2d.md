@@ -96,8 +96,15 @@ Quand le stylo est actif, une barre étroite apparaît sous l’en-tête : les c
 
 | Approche | Pour | Contre |
 |---|---|---|
-| **Pièces-boîtes** (retenue), avec cloisons au stylo pour diviser | Toujours fermées ; correspond au modèle (pièces → murs générés) ; validation simple ; aucun mur orphelin | Une pièce en L se fait en deux boîtes ou avec l’ajout d’une partie (PL-3) |
+| **Pièces-boîtes** (retenue), avec cloisons au stylo pour diviser | Toujours fermées ; correspond au modèle (pièces → murs générés) ; validation simple ; aucun mur orphelin | Les formes (L, T, U) demandent des pièces composées : livrées (PL-3), voir ci-dessous |
 | Murs dessinés, pièces déduites des contours fermés | Proche du papier | Murs qui ne ferment rien, contours ambigus, détection de régions à écrire et à tester, beaucoup de cas d’erreur pour l’auteur |
+
+**Formes de pièce (PL-3, livré).** Une pièce est un rectangle principal plus des parties (`parts`) qui le touchent. Trois gestes du stylo les font, sans nouveau bouton :
+- **polygone** : un clic dans le vide pose le premier angle, puis un clic par angle. Chaque côté suit X ou Z (le point est ramené sur l’axe le plus proche). Le premier point, un double-clic ou Entrée ferment la forme, en ajoutant l’angle manquant. Le tracé qui se croise est refusé. La forme est découpée en rectangles (grille des angles, cellules intérieures, regroupement) ;
+- **agrandir** : glisser de l’intérieur d’une pièce vers l’extérieur ajoute le rectangle du geste ;
+- **entailler** : glisser de l’extérieur ou d’un mur vers l’intérieur retire ce rectangle, sauf si la pièce disparaissait ou se coupait en deux (la cloison sert à ça).
+
+Avec la main, déplacer un mur transfère la surface balayée d’une pièce à l’autre : un seul côté d’un L bouge. Supprimer un mur fusionne deux pièces voisines quelle que soit leur forme. Les rectangles d’une pièce sont regroupés dès qu’ils peuvent l’être (`plan-rects.ts`, `normalize`), le plus grand devient le rectangle principal. Les murs restent droits : le biais attend les collisions orientées (S6).
 
 Le stylo garde le geste « mur » là où il est sûr (la cloison va d’un mur à un autre, donc elle ferme toujours deux pièces). Le dessin de murs libres reste une piste pour plus tard, si le besoin apparaît à l’usage.
 
@@ -169,7 +176,8 @@ Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée
 | PL-2b | 🟡 Livré : pièce collée à un mur, cloison qui divise, ouverture au clic ou de la largeur du geste, ouverture qui suit le pointeur, suppression d’un mur qui réunit, barre contextuelle. Reste à faire : poignées, aimantation aux autres pièces | Tests de toutes les branches de `interpretStroke` et des opérations ; e2e « dessiner un petit étage au stylo » |
 | PL-2c | Cotes en direct et saisie au clavier pendant un geste, guides, problèmes sur le plan, budget | e2e (cote saisie, problème cliqué) |
 | PL-2d | Plusieurs éléments à la fois, dupliquer, copier/coller, « Appliquer ce thème à… » | Tests des opérations ; e2e |
-| PL-3, PL-5, PL-6 | Ajout d’une partie à une pièce (L, T, U), niveaux, liaisons verticales : de nouveaux gestes du stylo, pas de nouveaux boutons | Voir docs/23 |
+| PL-3 | ✅ Livré : pièces composées (L, T, U et toute forme à murs droits), polygone au stylo, agrandir et entailler, mur déplacé sur une pièce de forme, fusion de pièces voisines quelconques, un sol et un plafond par rectangle. Reste à faire : hauteur par pièce, pièce sans plafond, finitions par mur | Tests de formes (génération sans mur intérieur, chevauchement, pièce en morceaux, polygone, U, agrandir, entailler, mur d’un L, division d’un L) ; e2e « agrandir en L et tracer une pièce angle par angle » |
+| PL-5, PL-6 | Niveaux, liaisons verticales : de nouveaux gestes du stylo, pas de nouveaux boutons | Voir docs/23 |
 
 ## 12. Hors périmètre, et pourquoi
 

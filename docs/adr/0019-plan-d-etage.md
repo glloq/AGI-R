@@ -50,3 +50,12 @@ La structure est fusionnée par matériau : 57 éléments ne coûtent que 5 appe
 - Pas de lumières générées : l’auteur les ajoute, et le budget de lumières par profil (ADR 0016) s’applique à toute la salle.
 - Les portes du plan sont des ouvertures. Une porte mécanique (porte, sortie) s’ajoute depuis le catalogue dans l’ouverture.
 - Les murs ne sont que droits et à angle droit, et l’étage reste un seul niveau.
+
+## Complément : pièces de toutes formes (2026-12-01)
+
+Une pièce n’est plus forcément un rectangle. Elle garde son rectangle principal (`x`, `z`, `width`, `depth`, le plus grand) et peut avoir des **parties** (`parts`, 16 au plus) qui le touchent par un côté. Le champ est optionnel : les plans existants restent valides sans migration.
+
+- **Génération** : aucun mur entre deux parties d’une même pièce (la règle `before !== after` le donnait déjà). Un sol et un plafond par rectangle (`plan-floor-<pièce>` puis `plan-floor-<pièce>-p2`…).
+- **Contrôles** : pas de chevauchement, y compris entre parties d’une même pièce ; une pièce d’un seul tenant ; pas d’identifiant de sol en double.
+- **Édition** : au stylo, polygone angle par angle, agrandir depuis l’intérieur, entailler depuis l’extérieur. À la main, un mur déplacé transfère la surface balayée d’une pièce à l’autre, et supprimer un mur fusionne deux pièces voisines de toutes formes. Les rectangles sont regroupés dès que possible (`content/plan-rects.ts`).
+- **Limite gardée** : les murs restent droits et à angle droit, car les collisions sont des boîtes alignées sur les axes. Les murs en biais attendent les boîtes orientées (S6).

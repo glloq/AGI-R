@@ -1,5 +1,6 @@
-import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, moveRoom, moveWall, officeFloorPlan, OPENING_DEFAULTS, planSegments, ROOM_THEMES, roomAt, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
-import { interpretStroke, mergeRooms, type Stroke } from '../content/floor-plan-ops';
+import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, moveRoom, moveWall, officeFloorPlan, OPENING_DEFAULTS, planBounds, planSegments, ROOM_THEMES, roomAt, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { interpretPolygon, interpretStroke, mergeRooms, type Stroke } from '../content/floor-plan-ops';
+import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
 import { surfaceMaterials } from '../content/surface-materials';
 import { icon } from './icons';
@@ -21,7 +22,7 @@ export const floorPlanMarkup = `
     <header class="floor-plan-head">
       <h2>Plan d’étage</h2>
       <div class="floor-plan-modes" role="toolbar" aria-label="Mode du plan">
-        <button type="button" data-plan-mode="pen" aria-pressed="true" title="Stylo (P) : glisser dans le vide = pièce ; depuis un mur = pièce collée ; d’un mur à l’autre = cloison ; clic sur un mur = ouverture">${icon('edit')}<span>Stylo</span></button>
+        <button type="button" data-plan-mode="pen" aria-pressed="true" title="Stylo (P) : glisser dans le vide = pièce ; clic dans le vide puis clic à chaque angle = pièce de toute forme ; depuis un mur = pièce collée ; depuis l’intérieur d’une pièce vers l’extérieur = l’agrandir ; de l’extérieur vers l’intérieur = l’entailler ; d’un mur à l’autre = cloison ; clic sur un mur = ouverture">${icon('edit')}<span>Stylo</span></button>
         <button type="button" data-plan-mode="hand" aria-pressed="false" title="Main (V) : choisir, glisser une pièce, un mur ou une ouverture ; Suppr pour supprimer">${icon('hand')}<span>Main</span></button>
       </div>
       <button type="button" class="icon-button" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('reset')}</button>
@@ -34,6 +35,7 @@ export const floorPlanMarkup = `
       <span>Ouverture du stylo :</span>
       ${KINDS.map((id, index) => `<button type="button" data-opening-kind="${id}" aria-pressed="${id === 'passage'}" title="${OPENING_DEFAULTS[id].label} (${index + 1})">${OPENING_DEFAULTS[id].label}</button>`).join('')}
       <label class="floor-plan-inline">Largeur d’ouverture (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+      <span class="floor-plan-hint" data-plan-hint></span>
     </div>
     <div class="floor-plan-stage" data-plan-stage>
       <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
@@ -91,6 +93,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const openingWidth = q<HTMLInputElement>('[data-plan-opening-width]');
   const undoButton = q<HTMLButtonElement>('[data-plan-undo]');
   const redoButton = q<HTMLButtonElement>('[data-plan-redo]');
+  const hint = q<HTMLElement>('[data-plan-hint]');
   const history = new History<FloorPlan>();
   let plan: FloorPlan = singleRoomPlan();
   let mode: 'pen' | 'hand' = 'pen';
@@ -104,6 +107,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     | { pointer: number; base: FloorPlan; kind: 'wall'; run: WallRun }
     | { pointer: number; base: FloorPlan; kind: 'door'; id: string } | undefined;
   let panning: { pointer: number; x: number; y: number } | undefined;
+  /** A room of any shape drawn corner by corner (a click in the void starts it), and the corner under the pointer. */
+  let path: [number, number][] | undefined;
+  let pathHover: [number, number] | undefined;
   /** Why the last gesture was refused, shown until the next change. */
   let refusal = '';
   let spaceDown = false;
@@ -134,14 +140,23 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   };
 
   function fit() {
-    const xs = plan.rooms.flatMap(item => [item.x, item.x + item.width]);
-    const zs = plan.rooms.flatMap(item => [item.z, item.z + item.depth]);
-    view = fitView(size(), { minX: Math.min(...xs), maxX: Math.max(...xs), minZ: Math.min(...zs), maxZ: Math.max(...zs) }, 2);
+    view = fitView(size(), planBounds(plan), 2);
     draw();
   }
 
+  /** The path with the corner under the pointer, and what closing it there would give. */
+  function pathOverlay() {
+    if (!path) return {};
+    const shown = pathHover ? [...path, pathHover] : path;
+    return { path: shown, pathResult: shown.length >= 3 ? interpretPolygon(plan, shown, { model: room() ?? plan.rooms.at(-1) }) : undefined };
+  }
+
   function draw() {
-    drawPlan(ctx, size(), view, plan, { step: step(), selection, stroke: stroke?.result, from: stroke?.from, to: stroke?.to });
+    drawPlan(ctx, size(), view, plan, { step: step(), selection, stroke: stroke?.result, from: stroke?.from, to: stroke?.to, ...pathOverlay() });
+    hint.textContent = path
+      ? `Pièce libre : ${path.length} angle(s). Cliquez l’angle suivant ; le premier point, un double-clic ou Entrée ferme la pièce ; Échap retire le dernier angle.`
+      : mode === 'pen' ? 'Clic dans le vide : pièce de toute forme, angle par angle.' : '';
+    canvas.dataset.planPath = String(path?.length ?? 0);
     canvas.dataset.planScale = view.scale.toFixed(1);
     placeContext();
   }
@@ -197,6 +212,8 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   function setMode(next: typeof mode) {
     mode = next;
     stroke = undefined;
+    path = undefined;
+    pathHover = undefined;
     for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-mode]')) button.setAttribute('aria-pressed', String(button.dataset.planMode === next));
     // The pen bar keeps its place (invisible with the hand): the plan never moves under the pointer.
     q<HTMLElement>('[data-plan-penbar]').style.visibility = next === 'pen' ? 'visible' : 'hidden';
@@ -217,6 +234,40 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     model: room() ?? plan.rooms.at(-1),
   });
 
+  /** A ground point on the grid. */
+  const snapped = (point: [number, number]): [number, number] => [fixed(snapTo(point[0], step())), fixed(snapTo(point[1], step()))];
+  /** The next corner of the path: on the grid, straight along X or Z from the last one. */
+  const cornerAt = (point: [number, number]): [number, number] => {
+    const last = path?.at(-1);
+    return last ? nextCorner(last, snapped(point)) as [number, number] : snapped(point);
+  };
+  /** Closes the path into a room (with the corner it needs), or says why it cannot. */
+  function closePath() {
+    if (!path) return;
+    const corners = path;
+    path = undefined;
+    pathHover = undefined;
+    const result = corners.length >= 2 ? interpretPolygon(plan, corners, { model: room() ?? plan.rooms.at(-1) }) : undefined;
+    if (result?.kind === 'room') {
+      change(result.plan);
+      selection = { kind: 'room', id: result.id };
+    } else if (result?.kind === 'invalid') refusal = result.reason;
+    refresh();
+  }
+  /** A click while drawing a path: a new corner, or the first one again to close it. */
+  function addCorner(point: [number, number]) {
+    if (!path) return;
+    const first = path[0]!;
+    if (path.length >= 3 && Math.hypot(point[0] - first[0], point[1] - first[1]) <= Math.max(metres(10), step() / 2)) {
+      closePath();
+      return;
+    }
+    const corner = cornerAt(point);
+    const last = path.at(-1)!;
+    if (Math.abs(corner[0] - last[0]) > 1e-6 || Math.abs(corner[1] - last[1]) > 1e-6) path.push(corner);
+    draw();
+  }
+
   /** Hand: the opening under the pointer, then the wall, then the room. */
   function pick(x: number, z: number): Selection {
     const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= Math.max(metres(10), item.width / 2));
@@ -228,6 +279,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
 
   canvas.addEventListener('contextmenu', event => event.preventDefault());
+  canvas.addEventListener('dblclick', () => { if (path) closePath(); });
   canvas.addEventListener('wheel', event => {
     event.preventDefault();
     const [px, pz] = pixelOf(event);
@@ -245,6 +297,10 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     }
     if (event.button !== 0) return;
     const point = groundOf(event);
+    if (mode === 'pen' && path) {
+      addCorner(point);
+      return;
+    }
     if (mode === 'pen') {
       stroke = { from: point, to: point, result: interpretStroke(plan, point, point, strokeOptions()), pointer: event.pointerId };
       canvas.setPointerCapture(event.pointerId);
@@ -270,6 +326,11 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       return;
     }
     const point = groundOf(event);
+    if (mode === 'pen' && path) {
+      pathHover = cornerAt(point);
+      draw();
+      return;
+    }
     if (mode === 'pen') {
       if (stroke?.pointer === event.pointerId) {
         stroke = { ...stroke, to: point, result: interpretStroke(plan, stroke.from, point, strokeOptions()) };
@@ -305,11 +366,16 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       return;
     }
     if (mode === 'pen' && stroke?.pointer === event.pointerId) {
-      const result = stroke.result;
+      const { result, from, to } = stroke;
       stroke = undefined;
-      if (result.kind === 'room' || result.kind === 'partition') {
+      if (result.kind === 'room' || result.kind === 'partition' || result.kind === 'grow' || result.kind === 'notch') {
         change(result.plan);
         selection = { kind: 'room', id: result.kind === 'room' ? result.id : result.room };
+      } else if (result.kind === 'none' && Math.hypot(to[0] - from[0], to[1] - from[1]) < strokeOptions().click && !roomAt(plan, from[0], from[1])) {
+        // A click in the void: the first corner of a room of any shape.
+        path = [snapped(from)];
+        pathHover = undefined;
+        selection = undefined;
       } else if (result.kind === 'opening') {
         change(result.plan);
         selection = { kind: 'door', id: result.id };
@@ -342,7 +408,13 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     else if (key === 'v') setMode('hand');
     else if (key === 'f') fit();
     else if (key >= '1' && key <= '5' && mode === 'pen') setKind(KINDS[Number(key) - 1]!);
-    else if (key === 'delete' || key === 'backspace') remove();
+    else if (path && key === 'enter') closePath();
+    else if (path && (key === 'escape' || key === 'backspace')) {
+      // Back one corner; without any left, the path is dropped.
+      path.pop();
+      if (!path.length) path = undefined;
+      draw();
+    } else if (key === 'delete' || key === 'backspace') remove();
     else if (key === 'escape' && (stroke || selection)) {
       // Échap cancels the stroke, then the selection; a second one closes the dialog.
       stroke = undefined;
@@ -368,7 +440,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         item.from >= run.from - 1e-6 && item.to <= run.to + 1e-6 && item.before && item.after);
       const pairs = [...new Set(between.map(item => `${item.before!.id}|${item.after!.id}`))];
       try {
-        if (pairs.length !== 1) throw new Error('Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste.');
+        if (pairs.length !== 1) throw new Error('Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste. Pour changer la forme d’une pièce, utilisez le Stylo (agrandir, entailler).');
         const [a, b] = pairs[0]!.split('|') as [string, string];
         const next = mergeRooms(plan, a, b);
         selection = { kind: 'room', id: a };
@@ -465,8 +537,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     const chosenRoom = room();
     const opening = door();
     if (chosenRoom) {
-      const [x0, z0] = toScreen(view, sz, chosenRoom.x, chosenRoom.z);
-      const [x1, z1] = toScreen(view, sz, chosenRoom.x + chosenRoom.width, chosenRoom.z + chosenRoom.depth);
+      const around = bounds(roomRects(chosenRoom));
+      const [x0, z0] = toScreen(view, sz, around.minX, around.minZ);
+      const [x1, z1] = toScreen(view, sz, around.maxX, around.maxZ);
       box = [x0, z0, x1, z1];
     } else if (opening) {
       const [x, z] = toScreen(view, sz, opening.x, opening.z);
