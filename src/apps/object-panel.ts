@@ -327,20 +327,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
-  function jsonSection(entity: Entity) {
-    const text = el('textarea', { rows: 8, value: JSON.stringify(entity.mechanism ?? {}, null, 2), spellcheck: false });
-    const apply = el('button', { type: 'button' }, 'Valider le mécanisme');
-    apply.onclick = () => {
-      try {
-        const mechanism = JSON.parse(text.value) as Mechanism;
-        update(entity.id, item => ({ ...item, mechanism: Object.keys(mechanism).length ? mechanism : undefined }) as Entity);
-      } catch (error) {
-        editor.report(describeError(error));
-      }
-    };
-    return el('details', {}, el('summary', {}, 'Mécanisme en JSON (tous les types)'), text, apply);
-  }
-
   function roomSection(room: Room) {
     const section = el('section', {}, el('h3', {}, 'Salle'));
     const size = roomSize(room);
@@ -468,7 +454,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (!entity) {
       body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
     } else {
-      body.append(el('h2', {}, entity.label));
+      // The name is the first field of the inspector (sandbox-editor.ts): no title here.
       const mechanism = entity.mechanism;
       if (mechanism?.type === 'decal') body.append(await displaySection(entity, mechanism));
       else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
@@ -482,9 +468,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         aim.onclick = () => actions.arm!('aim');
         body.append(aim);
       }
-      else body.append(el('p', { className: 'hint' }, 'Objet de décor : forme, matériaux et collisions se règlent ci-dessus.'));
       if (mechanism?.type === 'crank' || mechanism?.type === 'lever') body.append(await stepSection(entity, mechanism));
-      body.append(readingFields(entity), jsonSection(entity));
+      body.append(readingFields(entity));
     }
     // The selection may have changed while pictures were loading.
     if (shown === key) container.replaceChildren(body);

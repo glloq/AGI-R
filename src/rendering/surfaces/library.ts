@@ -1,13 +1,11 @@
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
-import { surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
+import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
 import { parseMaterialKey } from './geometry';
 
 /** Supplies imported textures (E4). Returning undefined keeps the visible fallback. */
 export type TextureSource = (id: string) => Promise<CanvasImageSource | undefined>;
 
-const roughness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1 };
-const metalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4 };
 
 /**
  * One material per surface id, shared by every face and batch that uses it (tints are vertex
@@ -28,12 +26,12 @@ export class SurfaceLibrary {
     let material = this.materials.get(key);
     if (material) return material;
     const { material: id, roughness: rough, emission, metalness: metal } = parseMaterialKey(key);
-    const procedural = Object.hasOwn(surfaceMaterials, id) ? id as ProceduralMaterialId : undefined;
+    const defaults = finishDefaults(id);
     const texture = this.texture(id);
     material = new MeshStandardMaterial({
       map: texture, vertexColors: true,
-      roughness: rough ?? (procedural ? roughness[procedural] ?? 0.85 : 0.8),
-      metalness: metal ?? (procedural ? metalness[procedural] ?? 0.05 : 0.05),
+      roughness: rough ?? defaults.roughness,
+      metalness: metal ?? defaults.metalness,
       ...(emission ? { emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: emission } : {}),
     });
     material.name = `surface:${key}`;

@@ -1,5 +1,5 @@
 import type { Entity, Mechanism } from '../content/room';
-import { artworkIds, artworkNames, faces, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
+import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
 import { faceSurface } from '../rendering/surfaces/geometry';
 import { kitColliders } from '../content/asset-kit';
 import { paintArtwork } from '../rendering/surfaces/artworks';
@@ -34,13 +34,17 @@ export const entityFieldsMarkup = `
       <label>Teinte <input data-surface-tint type="color" value="#ffffff"></label>
       <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
     </div>
-    <div class="studio-dimensions">
-      <label>Rotation du motif <select data-surface-rotation>
-        <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
-      </select></label>
-      <label>Rugosité <input data-surface-roughness type="number" min="0" max="1" step="0.05" placeholder="auto"></label>
-      <label>Émission <input data-surface-emission type="number" min="0" max="2" step="0.1" placeholder="0"></label>
-      <label>Métal <input data-surface-metalness type="number" min="0" max="1" step="0.05" placeholder="auto" title="0 : peinture, bois ; 1 : métal (reflète l’environnement)"></label>
+    <label>Rotation du motif <select data-surface-rotation>
+      <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+    </select></label>
+    <div class="finish-sliders">
+      <label>Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
+      <p class="hint">0 : brillant, reflets nets · 1 : mat, lumière diffuse.</p>
+      <label>Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
+      <p class="hint">La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.</p>
+      <label>Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
+      <p class="hint">Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Fluidité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.</p>
+      <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
     </div>
   </fieldset>
   <fieldset class="entity-decal" data-decal-fields hidden>
@@ -129,7 +133,12 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   function fillMaterials(selected: string, allowNone: string) {
     material.replaceChildren(new Option(allowNone, ''));
     for (const [id, info] of Object.entries(surfaceMaterials)) material.add(new Option(info.label, id));
-    for (const choice of textures()) material.add(new Option(`${choice.id.startsWith('img-') ? 'Image' : 'Texture'} · ${choice.label}`, choice.id));
+    // Materials only: bundled pictures (img-…, visual puzzles) belong to display panels; a face
+    // that already uses one keeps it in the list.
+    for (const choice of textures()) {
+      if (choice.id.startsWith('img-') && choice.id !== selected) continue;
+      material.add(new Option(`${choice.id.startsWith('img-') ? 'Image' : 'Texture'} · ${choice.label}`, choice.id));
+    }
     if (selected && ![...material.options].some(option => option.value === selected)) material.add(new Option(`Texture absente · ${selected}`, selected));
     material.value = selected;
   }
@@ -142,9 +151,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       tint.value = surface?.tint ?? '#ffffff';
       scale.value = surface?.scale !== undefined ? String(surface.scale) : '';
       rotation.value = String(surface?.rotation ?? 0);
-      roughness.value = surface?.roughness !== undefined ? String(surface.roughness) : '';
-      emission.value = surface?.emission ? String(surface.emission) : '';
-      metalness.value = surface?.metalness !== undefined ? String(surface.metalness) : '';
+      showFinish(surface?.material, surface);
     } else {
       const override = surface?.faces?.[target];
       fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Couleur unie (kit)');
@@ -152,14 +159,40 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       tint.value = override?.tint ?? effective?.tint ?? '#ffffff';
       scale.value = override?.scale !== undefined ? String(override.scale) : '';
       rotation.value = String(override?.rotation ?? 0);
-      roughness.value = override?.roughness !== undefined ? String(override.roughness) : '';
-      emission.value = override?.emission ? String(override.emission) : '';
-      metalness.value = override?.metalness !== undefined ? String(override.metalness) : '';
+      showFinish(override?.material ?? effective?.material, override);
     }
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
     refreshPickers();
   }
+
+  /**
+   * The finish sliders show the value the surface really gets: the author's, else the material's.
+   * A slider moved by the author is explicit (saved); « Valeurs du matériau » drops them.
+   */
+  function showFinish(id: string | undefined, set: { roughness?: number; emission?: number; metalness?: number } | undefined) {
+    const defaults = finishDefaults(id ?? '');
+    const value = { roughness: set?.roughness ?? defaults.roughness, emission: set?.emission ?? 0, metalness: set?.metalness ?? defaults.metalness };
+    for (const [input, key] of [[roughness, 'roughness'], [emission, 'emission'], [metalness, 'metalness']] as const) {
+      input.value = String(value[key]);
+      input.dataset.explicit = String(set?.[key] !== undefined && (key !== 'emission' || Boolean(set.emission)));
+      showFinishValue(input, key);
+    }
+  }
+  function showFinishValue(input: HTMLInputElement, key: 'roughness' | 'emission' | 'metalness') {
+    const out = root.querySelector<HTMLOutputElement>(`[data-finish-out="${key}"]`)!;
+    out.textContent = `${Number(input.value).toFixed(2)}${input.dataset.explicit === 'true' ? '' : ' (matériau)'}`;
+  }
+  for (const [input, key] of [[roughness, 'roughness'], [emission, 'emission'], [metalness, 'metalness']] as const) {
+    input.addEventListener('input', () => {
+      input.dataset.explicit = 'true';
+      showFinishValue(input, key);
+    });
+  }
+  q<HTMLButtonElement>('[data-finish-reset]').onclick = () => {
+    for (const input of [roughness, emission, metalness]) input.dataset.explicit = 'false';
+    if (entity) form?.requestSubmit();
+  };
 
   function syncDecal() {
     const kind = content.value;
@@ -245,9 +278,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const turn = Number(rotation.value) as 0 | 90 | 180 | 270;
       const finish = {
         rotation: turn ? turn : undefined,
-        roughness: roughness.value === '' ? undefined : Math.min(1, Math.max(0, roughness.valueAsNumber)),
-        emission: emission.value === '' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
-        metalness: metalness.value === '' ? undefined : Math.min(1, Math.max(0, metalness.valueAsNumber)),
+        roughness: roughness.dataset.explicit !== 'true' ? undefined : Math.min(1, Math.max(0, roughness.valueAsNumber)),
+        emission: emission.dataset.explicit !== 'true' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
+        metalness: metalness.dataset.explicit !== 'true' ? undefined : Math.min(1, Math.max(0, metalness.valueAsNumber)),
       };
       if (!surfaceFields.hidden) {
         if (!faceName) {

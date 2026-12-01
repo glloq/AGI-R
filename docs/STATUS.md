@@ -104,6 +104,30 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Inspecteur réorganisé, finitions utilisables (IA-1, IA-2, 2026-12-01)
+
+Audit et plan complet : [docs/25](25-inspecteur-apparence.md).
+
+- **Ordre pour un objet** :
+  1. Nom ;
+  2. Apparence ;
+  3. Interactions (réglages du type, panneau du joueur, lecture, signaux) ;
+  4. Emplacement et taille (X, Y, Z et dimensions, appliqués en quittant le champ ou avec Entrée).
+
+  « Garder les proportions » relie deux ou trois axes de la taille.
+- **Retiré de l’inspecteur** :
+  - Annuler et Rétablir passent en icônes dans la colonne d’outils de la vue ;
+  - les actions sur la sélection (dupliquer, supprimer, tourner, coucher, lier, centrer, masquer, verrouiller, isoler, aligner) passent dans un menu « ⋯ » de la même colonne ;
+  - le téléchargement JSON passe par « Exporter », l’aide par « ? » ;
+  - l’éditeur JSON brut du mécanisme et le bouton « Appliquer à l’entité » sont supprimés.
+- **Rugosité, émission, métal** : des curseurs qui montrent la vraie valeur (celle du matériau, ou la vôtre), avec une explication chacun (le métal paraît sombre sans reflets) et « Valeurs du matériau ». Les valeurs par défaut sont des données (`finishDefaults`), partagées par le rendu et l’inspecteur.
+- **Liste des matériaux** : les images de secrets visuels (`img-…`) en sortent et iront aux panneaux d’affichage. Une face qui en porte une la garde.
+- **À suivre** (docs/25) :
+  - placement UV et sa fenêtre (IA-5) ;
+  - panneau d’affichage « Image » (IA-3) ;
+  - huit nouveaux matériaux (IA-4) ;
+  - sections spécialisées par famille d’objets (IA-6).
+
 ## Rotation libre dans l’éditeur (schéma v7, 2026-12-01)
 
 Le curseur « Rotation » revenait toujours à 90° : le moteur ne savait tourner que par quarts de tour. Désormais, l’anneau vertical et R tournent du pas choisi (1°, 5°, 15°, 45° ou 90°). Décor, mobilier et blocs prennent n’importe quel angle ; les mécanismes gardent les quarts de tour et refusent en expliquant pourquoi ([ADR 0023](adr/0023-rotation-libre-par-tranches.md)).

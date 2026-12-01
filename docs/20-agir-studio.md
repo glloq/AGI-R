@@ -54,7 +54,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 | Panneau | Rôle | Contenu |
 |---|---|---|
 | Gauche | **Choisir et ajouter** | Onglet Catalogue : ajouter un élément, en le glissant dans la vue ou d’un clic (posé au centre ou à la place libre la plus proche). Onglet Arborescence : choisir un objet, le lier, régler la Lumière globale, rechercher dans la salle, masquer. On choisit aussi un objet d’un clic dans la vue |
-| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Annuler/rétablir, puis seulement les sections qui s’appliquent à l’objet (viser une cible avec un spot ou un projecteur, relier dans la vue avec les signaux, départ du robot avec la salle). Grille et rotation sont des curseurs dans la vue |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir et les actions sur la sélection (menu « ⋯ ») sont dans la colonne d’outils de la vue, comme les curseurs Grille et Rotation ([docs/25](25-inspecteur-apparence.md)) |
 
 Ce qui a changé :
 
@@ -169,11 +169,11 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 
 **Panneau du joueur et lecture** : l’inspecteur d’une manivelle ou d’un levier montre son panneau tel que le joueur l’ouvrira avec E (cadran ou arc de crans). Les crans du levier s’y éditent en degrés (« −40 ; 0 ; 40 »). La section « Lecture (Inspecter) » de toute entité règle le titre, le texte et l’image que le joueur lit en gros plan (champ `inspect`, schéma v6). Voir [Interactions focalisées](22-interactions-focalisees.md).
 
-Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. Position, dimensions et nom restent dans « Position et forme » avec « Appliquer à l’entité ».
+Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. Rugosité, émission et métal sont des curseurs qui montrent la valeur réelle (celle du matériau, notée « (matériau) », ou la vôtre), avec une ligne d’explication ; « Valeurs du matériau » les rétablit. Le nom (en tête de l’inspecteur), l’emplacement et la taille s’appliquent en quittant le champ ou avec Entrée ; « Garder les proportions » relie deux ou trois axes.
 
 ## Panneau droit contextuel
 
-Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
+Le panneau droit regroupe, de haut en bas : le nom, l’apparence, puis dans « Interactions » les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`), et enfin l’emplacement et la taille :
 
 | Type sélectionné | Section |
 |---|---|

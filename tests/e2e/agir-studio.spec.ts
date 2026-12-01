@@ -1,10 +1,14 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, entityCount, openTests, selectEntity, setProfile } from './helpers';
+import { approachPrompt, editorAction, editorAlign, entityCount, openTests, selectEntity, setProfile } from './helpers';
 
+/** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Télécharger la salle JSON' }).click();
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
@@ -126,10 +130,7 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await selectEntity(page, '');
   await settings.getByLabel('Largeur (m)').fill('8');
   await settings.getByRole('button', { name: 'Redimensionner' }).click();
-  const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Télécharger la salle JSON' }).click();
-  const { readFileSync } = await import('node:fs');
-  const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+  const room = await downloadRoom(page);
   const painting = room.entities.find((entity: { id: string }) => entity.id === 'painting-1');
   expect(painting.mechanism.artwork).toBe('map');
   const east = room.entities.find((entity: { id: string }) => entity.id === 'east');
@@ -170,7 +171,7 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await page.mouse.click(x2, y2);
   await page.keyboard.up('Shift');
   await expect(canvas).toHaveAttribute('data-edit-group', '2');
-  await page.getByRole('button', { name: 'Dupliquer', exact: true }).click();
+  await editorAction(page, 'Dupliquer');
   await expect(canvas).toHaveAttribute('data-edit-group', '2');
   expect(await entityCount(page, 'cargo-crate-2-copy-1')).toBe(1);
   await canvas.focus();
@@ -179,7 +180,7 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   expect(await entityCount(page, 'cargo-crate-2-copy-1')).toBe(0);
   // Lock crate 2: a click on it no longer selects it.
   await selectEntity(page, 'cargo-crate-2');
-  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await editorAction(page, 'Verrouiller');
   await selectEntity(page, '');
   await page.mouse.click(x2, y2);
   await expect(canvas).not.toHaveAttribute('data-edit-selection', 'cargo-crate-2');
@@ -238,14 +239,14 @@ test('aligne la sélection : poser sur la surface dessous et coller à la paroi'
   // Lift the bin into the air, then drop it back onto the floor.
   await selectEntity(page, 'bin');
   await inspector.getByLabel('Y (m)').fill('1.4');
-  await inspector.getByRole('button', { name: 'Appliquer à l’entité' }).click();
-  await inspector.getByLabel('Aligner la sélection').selectOption('drop');
+  await inspector.getByLabel('Y (m)').press('Enter');
+  await editorAlign(page, 'drop');
   await expect(inspector.getByLabel('Y (m)')).toHaveValue('0.226');
   // The water cooler slides against the east wall (x = 2.5, half width 0.16).
   await selectEntity(page, 'water-cooler');
   await inspector.getByLabel('X (m)').fill('1.2');
-  await inspector.getByRole('button', { name: 'Appliquer à l’entité' }).click();
-  await inspector.getByLabel('Aligner la sélection').selectOption('wall');
+  await inspector.getByLabel('X (m)').press('Enter');
+  await editorAlign(page, 'wall');
   await expect(inspector.getByLabel('X (m)')).toHaveValue('2.339');
 });
 
@@ -262,7 +263,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await panel.getByRole('button', { name: 'Déconnecter' }).click();
   expect((await downloadRoom(page)).links).toEqual([]);
   await selectEntity(page, 'indicator');
-  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  await editorAction(page, 'Centrer la vue');
   let previous = '';
   await expect.poll(async () => {
     const now = await canvas.getAttribute('data-edit-anchor') ?? '';
@@ -414,7 +415,7 @@ test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode
   await expect(tools.getByRole('button', { name: 'Déplacer' })).toHaveAttribute('aria-pressed', 'true');
   const panel = page.locator('[data-sandbox-editor]');
   await selectEntity(page, 'crate');
-  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  await editorAction(page, 'Centrer la vue');
   let previous = '';
   await expect.poll(async () => {
     const now = await canvas.getAttribute('data-edit-anchor') ?? '';
@@ -432,11 +433,11 @@ test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode
   await page.mouse.up();
   await expect.poll(async () => Number(await panel.getByLabel('Y (m)').inputValue())).toBeGreaterThan(before + 0.2);
   // Lay the crate on its side (props only) and see the refusal on a mechanism.
-  await panel.getByRole('button', { name: 'Coucher ¼ X' }).click();
+  await editorAction(page, 'Coucher ¼ X');
   let room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').tilt).toEqual([1, 0]);
   await selectEntity(page, 'wall-switch');
-  await panel.getByRole('button', { name: 'Coucher ¼ Z' }).click();
+  await editorAction(page, 'Coucher ¼ Z');
   await expect(panel.locator('[data-edit-message]')).toContainText('sans mécanisme');
   // « Vue »: a click on an object does not choose it.
   await selectEntity(page, '');
@@ -474,7 +475,7 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   // Moving the desk carries the note and the crate.
   await selectEntity(page, 'desk');
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').fill(String(desk.position[0] + 0.5));
-  await page.locator('[data-sandbox-editor]').getByRole('button', { name: 'Appliquer à l’entité' }).click();
+  await page.locator('[data-sandbox-editor]').getByLabel('X (m)').press('Enter');
   room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'desk-note').position[0]).toBeCloseTo(note.position[0] + 0.5, 3);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[0]).toBeCloseTo(crate.position[0] + 0.5, 3);

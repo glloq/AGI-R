@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps } from './helpers';
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps, editorAction } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -608,7 +608,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   // « materials » is a station of a presentation room: its ids are scoped.
   await selectEntity(page, 'materials-1-crate');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
-  await page.getByRole('button', { name: 'Centrer la vue' }).click();
+  await editorAction(page, 'Centrer la vue');
   await editCanvas.scrollIntoViewIfNeeded();
   // The anchor is refreshed every half second: wait until it reflects the centred camera.
   let previous = '';

@@ -167,6 +167,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [chargement adaptatif](docs/14-adaptive-loading.md).
 - Création :
   - [AGI-R Studio](docs/20-agir-studio.md) ;
+  - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [interactions focalisées](docs/22-interactions-focalisees.md) ;

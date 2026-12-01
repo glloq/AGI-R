@@ -118,6 +118,13 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).
+7 bis. 🟡 **Inspecteur et apparence** ([docs/25](25-inspecteur-apparence.md)) :
+   - ✅ IA-1 : ordre Nom, Apparence, Interactions, Emplacement et taille ;
+   - ✅ IA-2 : finitions utilisables ;
+   - ⬜ IA-5 : placement UV et sa fenêtre ;
+   - ⬜ IA-3 : panneau d’affichage « Image » ;
+   - ⬜ IA-4 : nouveaux matériaux ;
+   - ⬜ IA-6 : réglages des objets spécialisés (portes, actionneurs, objets à déplacer ou à collecter, panneaux d’affichage).
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB pour tourner librement les mécanismes (S6 ; le décor tourne déjà librement).
 9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres. Les sons sont livrés : sons synthétisés par type de mécanisme, avec un réglage « Sons » ([ADR 0015](adr/0015-sons-synthetises.md)) ; restent le volume et les ambiances par salle.
 

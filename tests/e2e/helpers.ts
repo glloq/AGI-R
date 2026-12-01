@@ -306,3 +306,22 @@ export async function turnSteps(page: Page, steps: number, clock = false) {
   await expect(panel).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
 }
+
+/** Opens the « ⋯ » menu of the editor's view tools (actions on the selection). */
+async function openEditorActions(page: Page) {
+  const menu = page.locator('[data-selection-actions]');
+  if (await menu.getAttribute('open') === null) await menu.locator('summary').click();
+  return menu;
+}
+
+/** Runs an action on the selection from the « ⋯ » menu (Dupliquer, Verrouiller, Centrer la vue…). */
+export async function editorAction(page: Page, name: string) {
+  const menu = await openEditorActions(page);
+  await menu.getByRole('button', { name, exact: true }).click();
+}
+
+/** Aligns the selection from the « ⋯ » menu. */
+export async function editorAlign(page: Page, value: string) {
+  const menu = await openEditorActions(page);
+  await menu.getByLabel('Aligner la sélection').selectOption(value);
+}

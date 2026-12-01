@@ -12,7 +12,6 @@ import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { entityFieldsMarkup, mountEntityFields, type Choice } from './entity-fields';
-import { download } from './layout';
 import type { startSession } from './session';
 
 type Session = ReturnType<typeof startSession>;
@@ -24,21 +23,31 @@ const TURNS = [1, 5, 15, 45, 90] as const;
 
 export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
-      <div class="actions edit-quick">
-        <button type="button" data-edit-undo>Annuler</button>
-        <button type="button" data-edit-redo>Rétablir</button>
-      </div>
       <form data-edit-form>
-        <div class="object-settings" data-object-settings></div>
+        <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
+        <div data-room-settings></div>
         <details class="edit-group" open data-appearance><summary>Apparence</summary>
         <p class="hint" data-face-hint>Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
         <p class="hint" data-material-refusal hidden></p>
         ${entityFieldsMarkup}
         </details>
-        <details class="edit-group" open data-transform><summary>Position et forme</summary>
+        <details class="edit-group" open data-interactions><summary>Interactions</summary>
+        <div data-interactions-body>
+        <div class="object-settings" data-object-settings></div>
+        <fieldset class="sandbox-links" data-signal-fields>
+          <legend>Signaux</legend>
+          <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
+          <label>Source <select data-edit-from></select></label>
+          <label>Destination <select data-edit-to></select></label>
+          <button type="button" data-edit-link>Relier les signaux</button>
+          <label>Connexion existante <select data-edit-links></select></label>
+          <button type="button" data-edit-unlink>Déconnecter</button>
+        </fieldset>
+        </div>
+        </details>
+        <details class="edit-group" open data-transform><summary>Emplacement et taille</summary>
         <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ». Son apparence se règle ici.</p>
-        <label>Nom <input data-edit-label maxlength="80"></label>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
           <label>Y (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
@@ -47,49 +56,46 @@ export const sandboxEditorMarkup = `
           <label>Hauteur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
           <label>Profondeur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
         </div>
-        <button type="submit">Appliquer à l’entité</button>
+        <div class="keep-proportions" role="group" aria-label="Garder les proportions" data-keep-proportions>
+          <span>Garder les proportions</span>
+          <button type="button" data-keep-axis="0" aria-pressed="false" title="Largeur suit les autres axes cochés">Largeur</button>
+          <button type="button" data-keep-axis="1" aria-pressed="false" title="Hauteur suit les autres axes cochés">Hauteur</button>
+          <button type="button" data-keep-axis="2" aria-pressed="false" title="Profondeur suit les autres axes cochés">Profondeur</button>
+        </div>
         </details>
-        <div data-selection-actions>
-        <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
-          <option value="">Choisir…</option>
-          <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
-          <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
-          <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
-          <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
-        </select></label>
-        <div class="actions">
-          <button type="button" data-edit-rotate title="Quart de tour autour de la verticale (Y)">Tourner ¼</button>
-          <button type="button" data-edit-tilt="x" title="Coucher : quart de tour autour de X (décor et blocs)">Coucher ¼ X</button>
-          <button type="button" data-edit-tilt="z" title="Coucher : quart de tour autour de Z (décor et blocs)">Coucher ¼ Z</button>
-          <button type="button" data-edit-link-parent title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">Lier (K)</button>
-          <button type="button" data-edit-unlink-parent title="Détache la sélection de son parent (Maj+K)">Délier</button>
-          <button type="button" data-edit-duplicate>Dupliquer</button>
-          <button type="button" data-edit-delete>Supprimer</button>
-          <button type="button" data-edit-center>Centrer la vue</button>
-          <button type="button" data-edit-hide title="Masquer dans l’éditeur (H)">Masquer</button>
-          <button type="button" data-edit-lock title="Verrouiller : ne se sélectionne plus dans la vue (L)">Verrouiller</button>
-          <button type="button" data-edit-isolate title="N’afficher que la sélection (I)">Isoler</button>
-          <button type="button" data-edit-show-all>Tout afficher</button>
-        </div>
-        </div>
       </form>
-      <fieldset class="sandbox-links" data-signal-fields>
-        <legend>Signaux</legend>
-        <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-        <label>Source <select data-edit-from></select></label>
-        <label>Destination <select data-edit-to></select></label>
-        <button type="button" data-edit-link>Relier les signaux</button>
-        <label>Connexion existante <select data-edit-links></select></label>
-        <button type="button" data-edit-unlink>Déconnecter</button>
-      </fieldset>
-      <details class="edit-help"><summary>Aide de l’édition</summary>
-        <p class="hint">Cliquez un objet pour le choisir (<kbd>Maj</kbd>+clic : plusieurs), puis glissez-le pour le déplacer sur la grille.
-        <kbd>R</kbd> quart de tour · <kbd>Suppr</kbd> supprimer · <kbd>Échap</kbd> désélectionner · flèches : déplacer d’un pas · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> hauteur · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>.
-        Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer ; la barre en bas de la vue propose Dessus, ¾, Face et Robot.</p>
-      </details>
-      <button type="button" data-edit-download>Télécharger la salle JSON</button>
       <p data-edit-message role="status"></p>
     </section>`;
+
+/**
+ * Actions on the selection, out of the inspector: in a « ⋯ » menu of the view tools (keyboard:
+ * Suppr, K, Maj+K, H, L, I, R). The inspector only shows settings.
+ */
+const selectionActionsMarkup = `
+  <details class="editor-actions" data-selection-actions>
+    <summary aria-label="Actions de la sélection" title="Actions de la sélection">⋯</summary>
+    <div class="editor-actions-menu">
+      <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
+        <option value="">Choisir…</option>
+        <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
+        <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
+        <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
+        <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
+      </select></label>
+      <button type="button" data-edit-duplicate>Dupliquer</button>
+      <button type="button" data-edit-delete>Supprimer</button>
+      <button type="button" data-edit-rotate title="Tourne du pas du curseur Rotation (R)">Tourner du pas (R)</button>
+      <button type="button" data-edit-tilt="x" title="Coucher : quart de tour autour de X (décor et blocs)">Coucher ¼ X</button>
+      <button type="button" data-edit-tilt="z" title="Coucher : quart de tour autour de Z (décor et blocs)">Coucher ¼ Z</button>
+      <button type="button" data-edit-link-parent title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">Lier (K)</button>
+      <button type="button" data-edit-unlink-parent title="Détache la sélection de son parent (Maj+K)">Délier</button>
+      <button type="button" data-edit-center>Centrer la vue</button>
+      <button type="button" data-edit-hide title="Masquer dans l’éditeur (H)">Masquer</button>
+      <button type="button" data-edit-lock title="Verrouiller : ne se sélectionne plus dans la vue (L)">Verrouiller</button>
+      <button type="button" data-edit-isolate title="N’afficher que la sélection (I)">Isoler</button>
+      <button type="button" data-edit-show-all>Tout afficher</button>
+    </div>
+  </details>`;
 
 export interface EditorHost {
   /** The running session (replaced by `rebuild`). */
@@ -115,8 +121,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Grid step: a vertical slider beside the tool modes, over the view (toolBar, below).
   const gridStep = { get value() { return String(SNAPS[Number(toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!.value)] ?? 0.25); } };
   const message = q<HTMLElement>('[data-edit-message]');
-  const undoButton = q<HTMLButtonElement>('[data-edit-undo]');
-  const redoButton = q<HTMLButtonElement>('[data-edit-redo]');
   const sources = q<HTMLSelectElement>('[data-edit-from]');
   const destinations = q<HTMLSelectElement>('[data-edit-to]');
   const existing = q<HTMLSelectElement>('[data-edit-links]');
@@ -172,7 +176,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         <input type="range" data-edit-snap aria-label="Grille" min="0" max="${SNAPS.length - 1}" step="1" value="${SNAPS.indexOf(0.25)}">
         <span class="editor-step-name" aria-hidden="true">Grille</span>
       </label>
-      <label class="editor-step" title="Pas de rotation : le moteur ne reproduit que les quarts de tour (collisions alignées) ; les pas plus fins attendent les collisions orientées">
+      <label class="editor-step" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">
         <span data-turn-label>90°</span>
         <input type="range" data-edit-turn aria-label="Rotation" min="0" max="${TURNS.length - 1}" step="1" value="${TURNS.length - 1}">
         <span class="editor-step-name" aria-hidden="true">Rotation</span>
@@ -181,10 +185,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <div class="editor-modes">
     <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
     <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
-    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau, quart de tour autour de cet axe (Maj : sens inverse)">${icon('rotate')}</button>
+    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas du curseur Rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, sans rien choisir">${icon('hand')}</button>
+    <button type="button" data-edit-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('reset')}</button>
+    <button type="button" data-edit-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('orbitRight')}</button>
+    ${selectionActionsMarkup}
     </div>`;
   stage.append(toolBar);
+  /** Controls of the view tools column (undo, redo, the « ⋯ » actions of the selection). */
+  const tools = <T extends Element>(selector: string) => toolBar.querySelector<T>(selector)!;
+  const undoButton = tools<HTMLButtonElement>('[data-edit-undo]');
+  const redoButton = tools<HTMLButtonElement>('[data-edit-redo]');
+  const actionsMenu = tools<HTMLDetailsElement>('[data-selection-actions]');
+  // An action closes the menu (the view stays clear).
+  actionsMenu.addEventListener('click', event => { if ((event.target as Element).closest('button')) actionsMenu.open = false; });
   const snapSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!;
   const turnSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-turn]')!;
   const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
@@ -327,11 +341,18 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     refusal.textContent = reason ? `Pas de matériau texturé : ${reason}` : '';
     appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking && q<HTMLElement>('[data-colliders-label]').hidden);
     q<HTMLElement>('[data-transform]').hidden = !current;
-    q<HTMLElement>('[data-selection-actions]').hidden = !current;
+    q<HTMLElement>('[data-name-field]').hidden = !current;
+    actionsMenu.hidden = !current;
+    if (!current) actionsMenu.open = false;
+    // Nothing selected: the room panel and the room's wiring on top; an object: its interactions.
+    const body = q<HTMLElement>('[data-interactions-body]');
+    const home = current ? q<HTMLElement>('[data-interactions]') : q<HTMLElement>('[data-room-settings]');
+    if (body.parentElement !== home) home.append(body);
+    q<HTMLElement>('[data-interactions]').hidden = !current;
     // Structure: position, size and the actions that move or remove it belong to the plan.
     const fixed = Boolean(current?.structure);
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
-    for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button, [data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')) {
+    for (const control of [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button'), ...toolBar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')]) {
       control.disabled = !current || fixed;
     }
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
@@ -795,6 +816,28 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     applyVisibility();
   }
 
+  // Name, place and size apply as soon as a field changes (Entrée or leaving the field): no
+  // « Appliquer » button. Sizes keep their proportions on the axes chosen below them.
+  const keep = [...panel.querySelectorAll<HTMLButtonElement>('[data-keep-axis]')];
+  for (const button of keep) button.onclick = () => button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  const kept = () => keep.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => Number(button.dataset.keepAxis));
+  sizes.forEach((input, axis) => input.addEventListener('change', () => {
+    const current = entity();
+    const linked = kept();
+    if (current && linked.length >= 2 && linked.includes(axis) && Number.isFinite(input.valueAsNumber) && input.valueAsNumber > 0) {
+      const factor = input.valueAsNumber / current.size[axis]!;
+      for (const other of linked) if (other !== axis) sizes[other]!.value = String(Number((current.size[other]! * factor).toFixed(4)));
+    }
+    form.requestSubmit();
+  }));
+  for (const input of [label, ...positions]) input.addEventListener('change', () => form.requestSubmit());
+  form.addEventListener('keydown', event => {
+    const target = event.target as HTMLElement;
+    if (event.key !== 'Enter' || !target.matches('[data-edit-label], [data-edit-position], [data-edit-size]')) return;
+    event.preventDefault();
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
   form.onsubmit = event => {
     event.preventDefault();
     const current = entity();
@@ -807,11 +850,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
-  q<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) turnSelection('y', 1); };
-  for (const button of panel.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
+  tools<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) turnSelection('y', 1); };
+  for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
     button.onclick = () => { if (selected) turnSelection(button.dataset.editTilt as 'x' | 'z', 1); };
   }
-  const align = q<HTMLSelectElement>('[data-edit-align]');
+  const align = tools<HTMLSelectElement>('[data-edit-align]');
   align.onchange = () => {
     const mode = align.value as ArrangeMode | '';
     align.value = '';
@@ -825,10 +868,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const moved = new Map(result.moved.map(item => [item.id, item]));
     if (commitGroup({ ...draft, entities: draft.entities.map(item => moved.get(item.id) ?? item) })) message.textContent = `${result.moved.length} objet(s) déplacé(s).`;
   };
-  q<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
-  q<HTMLButtonElement>('[data-edit-link-parent]').onclick = linkSelection;
-  q<HTMLButtonElement>('[data-edit-unlink-parent]').onclick = unlinkSelection;
-  q<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
+  tools<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
+  tools<HTMLButtonElement>('[data-edit-link-parent]').onclick = linkSelection;
+  tools<HTMLButtonElement>('[data-edit-unlink-parent]').onclick = unlinkSelection;
+  tools<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
     // The selection and what is linked to it are copied together; links inside the copy follow.
     const members = assembly().filter(item => item.mechanism?.type !== 'socket');
     if (!draft || !members.length) return;
@@ -855,16 +898,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       showSelection();
     }
   };
-  q<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
-  q<HTMLButtonElement>('[data-edit-lock]').onclick = lockGroup;
-  q<HTMLButtonElement>('[data-edit-isolate]').onclick = isolateGroup;
-  q<HTMLButtonElement>('[data-edit-show-all]').onclick = () => {
+  tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
+  tools<HTMLButtonElement>('[data-edit-lock]').onclick = lockGroup;
+  tools<HTMLButtonElement>('[data-edit-isolate]').onclick = isolateGroup;
+  tools<HTMLButtonElement>('[data-edit-show-all]').onclick = () => {
     hidden.clear();
     applyVisibility();
     message.textContent = 'Tout est affiché.';
     showSelection();
   };
-  q<HTMLButtonElement>('[data-edit-center]').onclick = () => {
+  tools<HTMLButtonElement>('[data-edit-center]').onclick = () => {
     const current = entity();
     if (!draft) return;
     const session = host.session();
@@ -889,9 +932,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   undoButton.onclick = () => travel(past, future);
   redoButton.onclick = () => travel(future, past);
-  q<HTMLButtonElement>('[data-edit-download]').onclick = () => {
-    if (draft) download(`${draft.id}.json`, JSON.stringify(draft, null, 2), 'application/json');
-  };
 
   return {
     /** The edited document while editing (Studio export uses it rather than the paused world). */

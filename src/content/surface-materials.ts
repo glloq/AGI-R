@@ -23,6 +23,19 @@ export const surfaceMaterials = {
 } as const;
 
 export type ProceduralMaterialId = keyof typeof surfaceMaterials;
+
+/** Finish of each procedural material when the author sets none (rendering and inspector). */
+const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1 };
+const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4 };
+
+/** Roughness and metalness a surface gets by default (imported textures: 0.8 and 0.05). */
+export function finishDefaults(material: string) {
+  const procedural = Object.hasOwn(surfaceMaterials, material) ? material as ProceduralMaterialId : undefined;
+  return {
+    roughness: procedural ? defaultRoughness[procedural] ?? 0.85 : 0.8,
+    metalness: procedural ? defaultMetalness[procedural] ?? 0.05 : 0.05,
+  };
+}
 export const proceduralMaterialIds = Object.keys(surfaceMaterials) as [ProceduralMaterialId, ...ProceduralMaterialId[]];
 
 /** Imported texture ids: `tex-` followed by the first 16 hex digits of the SHA-256 of the file. */
