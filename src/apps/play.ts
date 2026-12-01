@@ -15,7 +15,11 @@ export function mount(host: HTMLElement) {
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
-  const notebookOptions = { notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id) };
+  const notebookOptions = {
+    notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id),
+    // The photo kept in the red photo memory goes into the save, like a note.
+    onPhotoMemory: (kept: unknown) => { if (journey.keepPhoto(kept)) save(); },
+  };
   host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
   // A new note is saved like any other progress.
   journey.notebook.onChange(() => save());
@@ -74,6 +78,8 @@ export function mount(host: HTMLElement) {
       else if (journey.restore(saved)) notice.textContent = 'Progression restaurée.';
       else notice.textContent = 'Sauvegarde incompatible. Nouvelle visite.';
       queued = JSON.stringify(journey.checkpoint());
+      // A photo kept in a saved visit comes back into the memory slot.
+      if (journey.photoMemory) await photo.restoreMemory(journey.photoMemory).catch(() => undefined);
     } catch {
       notice.textContent = 'Sauvegarde locale indisponible.';
     }

@@ -88,19 +88,85 @@ dialog details { margin-top: 0.8rem; }
 }
 canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 
-.robot-thumbnail {
+.robot-thumbnail { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+
+/* Photo slots (top right): the last photo in front, the kept one behind it (right and lower). */
+.photo-slots {
   position: absolute;
   top: 52px;
-  right: 14px;
+  right: 44px;
   width: min(18%, 144px);
-  aspect-ratio: 16 / 10;
-  object-fit: contain;
+  aspect-ratio: 4 / 3;
+}
+.photo-slot {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
   background: #101820;
   border: 1px solid #7894a1;
-  box-shadow: 0 3px 18px #0008;
   border-radius: 4px;
-  pointer-events: none;
+  box-shadow: 0 3px 18px #0008;
+  cursor: pointer;
 }
+.photo-slot[hidden] { display: none; }
+.photo-slot img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.photo-slot-memory { transform: translate(28px, 16px); border-color: #d83a3a; }
+.photo-slot[aria-pressed="true"] { z-index: 2; outline: 2px solid #f2b632; outline-offset: 1px; }
+.photo-keep {
+  position: absolute;
+  top: calc(100% + 18px);
+  right: -14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: .78rem;
+  background: #4a1616;
+  border-color: #d83a3a;
+}
+.photo-keep[hidden] { display: none; }
+.photo-keep svg { width: 15px; height: 15px; }
+
+/* Robot view controls: shutter and zoom ring, projector (right of the frame); lean (left). */
+.robot-view-controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(-50%);
+  z-index: 3;
+}
+.robot-view-controls[hidden] { display: none; }
+.robot-dial { position: relative; width: 92px; height: 92px; }
+.zoom-ring { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.zoom-ring:focus-visible { outline: 2px solid #7fe8ff; border-radius: 50%; }
+.zoom-track, .zoom-fill { fill: none; stroke-width: 6; stroke-linecap: round; }
+.zoom-track { stroke: #ffffff40; }
+.zoom-fill { stroke: #f2b632; }
+.zoom-knob { fill: #f2b632; stroke: #10181d; stroke-width: 2; }
+.robot-shutter {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #e9eef0;
+  background: #c33;
+  color: #fff;
+  display: grid;
+  place-items: center;
+}
+.robot-shutter svg { width: 26px; height: 26px; }
+.robot-projector { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: .78rem; }
+.robot-projector svg { width: 18px; height: 18px; }
+.robot-projector[aria-pressed="true"] { background: #f2b632; color: #10181d; border-color: #f2b632; }
+.robot-view-left .icon-button { width: 38px; height: 38px; background: #0a1015cc; }
+.robot-roll { position: static; padding: 0; background: none; color: #e9eef0; font-size: .75rem; text-shadow: 0 1px 2px #000; }
 
 /* Jump charge: a thin gauge above the bottom of the view while Space is held. */
 .jump-charge {

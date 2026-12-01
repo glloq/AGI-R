@@ -4,7 +4,7 @@ import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
-import { RobotPhoto } from '../rendering/robot-photo';
+import { RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
@@ -24,6 +24,7 @@ import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
+import { LENS, mountRobotViewHud } from './robot-view-hud';
 import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
@@ -38,6 +39,8 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
     notebook?: Notebook; roomTitle?: (id: string) => string;
+    /** A photo kept in the red photo memory (the campaign saves it with the visit). */
+    onPhotoMemory?: (kept: KeptPhoto) => void;
     /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
     autopilot?: (tick: number) => readonly [number, number];
     /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
@@ -81,12 +84,26 @@ export function startSession(
   let charging: { ticks: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
-  const thumbnail = document.createElement('img');
-  thumbnail.alt = 'Dernière photo du robot';
-  thumbnail.className = 'robot-thumbnail';
-  thumbnail.hidden = !photo.revision;
-  if (photo.revision) thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
-  host.append(thumbnail);
+  // Robot view controls and the two photo slots (last photo, photo memory).
+  const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
+  const robotHud = mountRobotViewHud(host, {
+    shoot: () => { if (firstPerson && readyToSimulate() && !paused) capturePending = true; },
+    zoom: fov => { viewZoom = clamp(fov, LENS.min, LENS.max); },
+    toggleProjector: () => { if (photo.projected) projecting = !projecting; },
+    lean: direction => leanHead(direction),
+    select: slot => {
+      if (!photo.select(slot)) return;
+      // Each photo is projected at its real size from where it was taken (1:1 throw).
+      projectionThrow = clampThrow(photo.projected!.throwRatio);
+    },
+    memorize: () => {
+      if (!world.photoMemory) return;
+      const kept = photo.memorize();
+      if (!kept) return;
+      projectionThrow = clampThrow(kept.throwRatio);
+      options.onPhotoMemory?.(kept);
+    },
+  });
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
   chargeGauge.setAttribute('aria-hidden', 'true');
@@ -363,9 +380,10 @@ export function startSession(
     const aim = clampAim(aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
-    if (projecting && photo.code) {
+    const slide = photo.projected;
+    if (projecting && slide?.code) {
       const target = photoTarget();
-      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: photo.code });
+      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: slide.code });
     }
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
@@ -404,7 +422,7 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision,
+        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision, photo.projected?.key,
         world.body.aim.join(','), projectionThrow, charging?.ticks ?? -1,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -460,8 +478,7 @@ export function startSession(
             projectionThrow = clampThrow(shot.shotThrow);
             expose('photoImages', shot.images.map(image => image.image).join(','));
             expose('photoClues', JSON.stringify(shot.boxes.map(({ id, box }) => ({ id, box: box.map(value => Number(value.toFixed(3))) }))));
-            thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
-            thumbnail.hidden = false;
+
           }
         }
       }
@@ -469,6 +486,17 @@ export function startSession(
       expose('robotHeading', world.heading.toFixed(3));
       expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
       expose('photos', String(photo.revision));
+      expose('projectedPhoto', photo.projected ? photo.selected : 'none');
+      expose('photoMemory', photo.memory ? 'kept' : world.photoMemory ? 'ready' : 'none');
+      // Slot pictures, encoded once per new photo.
+      if (photo.revision !== pictures.lastRevision) {
+        pictures.lastRevision = photo.revision;
+        pictures.last = photo.revision ? photo.image.toDataURL('image/jpeg', 0.85) : '';
+      }
+      if (photo.memory !== pictures.memoryCanvas) {
+        pictures.memoryCanvas = photo.memory;
+        pictures.memory = photo.memory?.toDataURL('image/jpeg', 0.85) ?? '';
+      }
       expose('viewZoom', String(viewZoom));
       expose('headHeight', world.body.head.toFixed(2));
       expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
@@ -494,6 +522,11 @@ export function startSession(
       expose('projectionThrow', projectionThrow.toFixed(2));
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
+      robotHud.update({
+        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting,
+        last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
+        canMemorize: world.photoMemory, roll: world.body.aim[2],
+      });
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
@@ -578,7 +611,7 @@ export function startSession(
     if (key === 'a' && !event.repeat) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
-      if (firstPerson) viewZoom = clamp(viewZoom + delta, 12, 65);
+      if (firstPerson) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max);
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
       else turnOrbit({ distance: delta / 12 });
     }
@@ -589,9 +622,9 @@ export function startSession(
     // Lean the head left or right (the photo and the projected picture lean with it).
     if (key === 'c') leanHead(-1);
     if (key === 'v') leanHead(1);
-    if (key === 'p' && !event.repeat && photo.revision) projecting = !projecting;
+    if (key === 'p' && !event.repeat && photo.projected) projecting = !projecting;
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
-    if ((key === 'pageup' || key === 'pagedown') && photo.revision && !event.defaultPrevented) {
+    if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
       event.preventDefault();
       projectionThrow = clampThrow(key === 'pageup' ? projectionThrow / PROJECTOR_THROW.step : projectionThrow * PROJECTOR_THROW.step);
     }
@@ -774,7 +807,7 @@ export function startSession(
     notebook,
     toggleNotebook: () => notes.toggle(),
     dispose() {
-      thumbnail.remove();
+      robotHud.dispose();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();

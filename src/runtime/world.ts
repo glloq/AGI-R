@@ -353,6 +353,15 @@ export class World {
     return this.inventory.size;
   }
 
+  /** The robot carries the red photo memory (a `photo` floppy): it may keep a second photo. */
+  get photoMemory() {
+    for (const id of this.inventory) {
+      const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+      if (mechanism?.type === 'item' && mechanism.disk?.kind === 'photo') return true;
+    }
+    return false;
+  }
+
   visible(entity: Entity) {
     // A hidden marking is only painted while revealed (robot lamp or its light).
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);

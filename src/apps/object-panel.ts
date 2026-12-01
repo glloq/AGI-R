@@ -227,7 +227,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
     const label = el('input', { maxLength: 24, value: disk.label });
     const kind = el('select');
-    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue' })) kind.add(new Option(name, value));
+    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Mémoire photo (garde une 2e photo)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
     let image: Artwork | undefined = disk.image;

@@ -1,4 +1,4 @@
-import { checkpointSchema, checkpointV1Schema, type Checkpoint } from './checkpoint';
+import { checkpointSchema, checkpointV1Schema, keptPhotoSchema, type Checkpoint, type KeptPhotoData } from './checkpoint';
 import * as z from 'zod/mini';
 import { World } from './world';
 import { Notebook } from './notebook';
@@ -32,6 +32,8 @@ export class Journey {
   private readonly bag = new Set<string>();
   /** The robot's notebook for the whole visit (saved with the campaign). */
   readonly notebook = new Notebook();
+  /** The photo kept in the red photo memory, saved with the visit. */
+  photoMemory?: KeptPhotoData;
 
   constructor(rooms: unknown[], manifest: unknown) {
     const parsed = manifestSchema.parse(manifest);
@@ -90,6 +92,7 @@ export class Journey {
       arrivals: Object.fromEntries(this.arrivals),
       bag: [...this.bag],
       notes: [...this.notebook.entries],
+      ...(this.photoMemory ? { photoMemory: this.photoMemory } : {}),
     };
   }
 
@@ -110,6 +113,7 @@ export class Journey {
     this.bag.clear();
     if (current.success) for (const key of current.data.bag) this.bag.add(key);
     this.notebook.load(current.success ? current.data.notes : []);
+    this.photoMemory = current.success ? current.data.photoMemory : undefined;
     return true;
   }
 
@@ -131,6 +135,14 @@ export class Journey {
     const here = this.active.room.entities.flatMap(({ mechanism }) =>
       mechanism?.type === 'item' && mechanism.carry && this.active.carries(mechanism.carry.key)?.carried ? [mechanism.carry.key] : []);
     return [...here, ...this.bag];
+  }
+
+  /** Keeps a photo in the red photo memory (a malformed one is ignored). Returns whether it is kept. */
+  keepPhoto(photo: unknown) {
+    const parsed = keptPhotoSchema.safeParse(photo);
+    if (!parsed.success) return false;
+    this.photoMemory = parsed.data;
+    return true;
   }
 
   /** Title of a room of the campaign (notebook headings). */

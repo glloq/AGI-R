@@ -35,6 +35,8 @@ const pieces = {
     mechanism: { type: 'ai-console', power: false, faces: ['neutral', 'friendly', 'blink', 'loading', 'complete', 'error', 'confused'], idle: 'neutral', accepts: [] } },
   floppy: { label: 'Disquette', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
     mechanism: { type: 'item', disk: { kind: 'memory', label: 'MÉMOIRE' } } },
+  'photo-floppy': { label: 'Disquette mémoire photo', solid: false, size: [0.12, 0.02, 0.12], y: 0.01,
+    mechanism: { type: 'item', disk: { kind: 'photo', label: 'PHOTO' } } },
   partition: { label: 'Cloison', solid: true, size: [1.2, 2.2, 0.12], y: 1.1, surface: { material: 'painted', tint: '#e7e2d6' } },
   poster: { label: 'Affiche', solid: false, size: [0.6, 0.85, 0.01], y: 1.3,
     mechanism: { type: 'decal', facing: '+z', content: 'artwork', artwork: 'robot-poster', frame: 'none', clue: false, reveal: 'always' } },
@@ -120,7 +122,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   void _y;
   return structuredClone({
     ...definition, id: freeId(room, kind), position: [x, y, z],
-    size, color: kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
+    size, color: kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'photo-floppy' ? '#d83a3a' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
   }) as unknown as Entity;
 }
 

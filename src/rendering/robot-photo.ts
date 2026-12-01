@@ -33,6 +33,24 @@ export function autoLevels(pixels: Uint8ClampedArray, low = 0.01, high = 0.99) {
   return true;
 }
 
+/** A photo as the projector uses it: the picture, its code, the images it caught, its 1:1 throw. */
+export interface PhotoSlot {
+  readonly image: HTMLCanvasElement;
+  readonly code?: string;
+  readonly images: readonly PhotographedImage[];
+  readonly throwRatio: number;
+  /** Changes whenever the slot holds another picture (slides are repainted). */
+  readonly key: string;
+}
+
+/** What a kept photo saves (checkpoint): a JPEG data URL and what the projector needs. */
+export interface KeptPhoto {
+  readonly image: string;
+  readonly code?: string;
+  readonly images: readonly PhotographedImage[];
+  readonly throwRatio: number;
+}
+
 export class RobotPhoto {
   private readonly canvas = document.createElement('canvas');
   revision = 0;
@@ -40,9 +58,58 @@ export class RobotPhoto {
   /** Image markings in the photo (visual secrets), and the throw ratio of the camera frame. */
   images: readonly PhotographedImage[] = [];
   throwRatio: number = PROJECTOR_THROW.default;
+  /** The photo kept in the red photo memory, if any, and which photo the projector shows. */
+  private kept?: { canvas: HTMLCanvasElement; code?: string; images: readonly PhotographedImage[]; throwRatio: number; revision: number };
+  selected: 'last' | 'memory' = 'last';
 
   get image(): HTMLCanvasElement {
     return this.canvas;
+  }
+
+  /** The kept photo, if any (its picture). */
+  get memory(): HTMLCanvasElement | undefined {
+    return this.kept?.canvas;
+  }
+
+  /** The photo the projector shows: the selected slot, or the other one when it is empty. */
+  get projected(): PhotoSlot | undefined {
+    const kept = this.kept;
+    if (kept && (this.selected === 'memory' || !this.revision)) {
+      return { image: kept.canvas, code: kept.code, images: kept.images, throwRatio: kept.throwRatio, key: `memory:${kept.revision}` };
+    }
+    if (!this.revision) return undefined;
+    return { image: this.canvas, code: this.code, images: this.images, throwRatio: this.throwRatio, key: `last:${this.revision}` };
+  }
+
+  /** Chooses the photo to project; false when that slot is empty. */
+  select(slot: 'last' | 'memory') {
+    if (slot === 'memory' ? !this.kept : !this.revision) return false;
+    this.selected = slot;
+    return true;
+  }
+
+  /** Copies the last photo into the memory slot (which the projector then shows). */
+  memorize(): KeptPhoto | undefined {
+    if (!this.revision) return undefined;
+    const canvas = document.createElement('canvas');
+    canvas.width = this.canvas.width;
+    canvas.height = this.canvas.height;
+    canvas.getContext('2d')?.drawImage(this.canvas, 0, 0);
+    this.kept = { canvas, code: this.code, images: this.images, throwRatio: this.throwRatio, revision: (this.kept?.revision ?? 0) + 1 };
+    this.selected = 'memory';
+    return { image: canvas.toDataURL('image/jpeg', 0.85), ...(this.code ? { code: this.code } : {}), images: this.images, throwRatio: this.throwRatio };
+  }
+
+  /** Puts a saved photo back into the memory slot (a saved visit). */
+  async restoreMemory(saved: KeptPhoto) {
+    const picture = new Image();
+    picture.src = saved.image;
+    await picture.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = picture.naturalWidth;
+    canvas.height = picture.naturalHeight;
+    canvas.getContext('2d')?.drawImage(picture, 0, 0);
+    this.kept = { canvas, code: saved.code, images: saved.images, throwRatio: saved.throwRatio, revision: (this.kept?.revision ?? 0) + 1 };
   }
 
   capture(gl: WebGLRenderingContext | WebGL2RenderingContext, code?: string, images: readonly PhotographedImage[] = [], throwRatio?: number) {
@@ -80,6 +147,8 @@ export class RobotPhoto {
     this.images = images;
     if (throwRatio !== undefined) this.throwRatio = throwRatio;
     this.revision++;
+    // A new photo is the one projected.
+    this.selected = 'last';
     return true;
   }
 }
@@ -146,8 +215,7 @@ export class PhotoProjection {
   }
 
   /** The part of the photo showing the image, exposed on its own (strong blacks and whites). */
-  private cropOf(rect: Snap['rect']) {
-    const source = this.photo.image;
+  private cropOf(source: HTMLCanvasElement, rect: Snap['rect']) {
     const x = Math.floor(rect[0] * source.width);
     const y = Math.floor(rect[1] * source.height);
     this.crop.width = Math.max(1, Math.ceil(rect[2] * source.width) - x);
@@ -176,24 +244,25 @@ export class PhotoProjection {
     this.throwRatio = throwRatio;
     const wasOn = this.projector.visible;
     this.projector.visible = false;
-    if (!enabled || !this.photo.revision) {
+    const slide = this.photo.projected;
+    if (!enabled || !slide) {
       this.snapped = undefined;
       return { lit: false, moved: wasOn };
     }
-    const aspect = this.photo.image.width / this.photo.image.height;
+    const aspect = slide.image.width / slide.image.height;
     const from = origin.toArray() as Vec3;
     const toward = direction.toArray() as Vec3;
-    const snap = snapProjection(world, { aspect, throwRatio, images: this.photo.images }, from, toward, this.snapped);
+    const snap = snapProjection(world, { aspect, throwRatio, images: slide.images }, from, toward, this.snapped);
     this.snapped = snap?.entity;
     let pose: string;
     if (snap) {
       // Auto-alignment: the projector stands on the screen axis at the same distance and only the
       // image part of the photo is projected, exactly over the screen.
-      const key = `snap|${this.photo.revision}|${snap.entity}`;
+      const key = `snap|${slide.key}|${snap.entity}`;
       const screenAspect = snap.width / snap.height;
       const snapThrow = snap.distance / snap.width;
       if (key !== this.slideKey) {
-        this.paintSlide(this.cropOf(snap.rect), screenAspect, snapThrow);
+        this.paintSlide(this.cropOf(slide.image, snap.rect), screenAspect, snapThrow);
         this.slideKey = key;
       }
       this.projector.angle = projectorConeAngle(screenAspect, snapThrow);
@@ -205,9 +274,9 @@ export class PhotoProjection {
     } else {
       // A real projector: the picture grows with distance, spills past the object aimed at and
       // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
-      const key = `plain|${this.photo.revision}|${throwRatio}|${roll.toFixed(3)}`;
+      const key = `plain|${slide.key}|${throwRatio}|${roll.toFixed(3)}`;
       if (key !== this.slideKey) {
-        this.paintSlide(this.photo.image, aspect, throwRatio, roll);
+        this.paintSlide(slide.image, aspect, throwRatio, roll);
         this.slideKey = key;
       }
       this.projector.angle = projectorConeAngle(aspect, throwRatio);
@@ -221,7 +290,7 @@ export class PhotoProjection {
     this.projector.target.updateMatrixWorld();
     this.projector.intensity = 28;
     this.projector.visible = true;
-    const full = `${pose}|${this.photo.revision}|${throwRatio}|${roll.toFixed(3)}`;
+    const full = `${pose}|${slide.key}|${throwRatio}|${roll.toFixed(3)}`;
     const moved = full !== this.lastPose || !wasOn;
     this.lastPose = full;
     return { lit: true, moved };

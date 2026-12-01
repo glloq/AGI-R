@@ -54,7 +54,8 @@ const mechanisms = z.discriminatedUnion('type', [
      */
     carry: z.optional(z.strictObject({ key: id, home: z._default(z.boolean(), true) })),
     disk: z.optional(z.strictObject({
-    kind: z.enum(['memory', 'capability', 'system', 'access', 'blank', 'corrupt']),
+    /** `photo`: the red photo memory: carried, it keeps one photo of the robot besides the last one. */
+    kind: z.enum(['memory', 'capability', 'system', 'access', 'blank', 'corrupt', 'photo']),
     label: text(1, 24),
     text: z.optional(text(1, 240)),
     face: z.optional(z.enum(faceIds)),
@@ -243,7 +244,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 9;
+export const ROOM_SCHEMA_VERSION = 10;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -286,6 +287,11 @@ function toV9(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 9 };
 }
 
+/** v9 → v10 only adds the `photo` kind of floppy (the red photo memory of the robot). */
+function toV10(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 10 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -296,15 +302,17 @@ function toV9(document: Record<string, unknown>) {
  * v6 → v7 adds the optional free `angle` of props.
  * v7 → v8 adds the optional texture placement `uv` of surfaces.
  * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
+ * v9 → v10 adds the `photo` floppy (photo memory).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 8) return toV9(document);
-  if (document.schemaVersion === 7) return toV9(toV8(document));
-  if (document.schemaVersion === 6) return toV9(toV8(toV7(document)));
-  if (document.schemaVersion === 5) return toV9(toV8(toV7(toV6(document))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV9(toV8(toV7(toV6(dropCodedTrames(document)))));
+  if (document.schemaVersion === 9) return toV10(document);
+  if (document.schemaVersion === 8) return toV10(toV9(document));
+  if (document.schemaVersion === 7) return toV10(toV9(toV8(document)));
+  if (document.schemaVersion === 6) return toV10(toV9(toV8(toV7(document))));
+  if (document.schemaVersion === 5) return toV10(toV9(toV8(toV7(toV6(document)))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -315,7 +323,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))));
+  return toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */

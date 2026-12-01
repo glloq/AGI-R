@@ -31,6 +31,13 @@ const paths = {
   moveOff: '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><path d="M4 4l16 16"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  /** Robot view: camera shutter, projector, lean the head left or right, keep a photo in memory. */
+  camera: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/>',
+  projector: '<rect x="3" y="8" width="12" height="9" rx="1.5"/><circle cx="9" cy="12.5" r="2.3"/><path d="M15 10.5l6-3v10l-6-3"/>',
+  leanLeft: '<path d="M7 7.5A7 7 0 1 1 5 12"/><path d="M3.5 6.5L7 7.5l-1 3.6"/><path d="M9 15.5l6-3.5"/>',
+  leanRight: '<path d="M17 7.5A7 7 0 1 0 19 12"/><path d="M20.5 6.5L17 7.5l1 3.6"/><path d="M15 15.5l-6-3.5"/>',
+  level: '<path d="M4 12h16"/><circle cx="12" cy="12" r="2"/>',
+  floppy: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/>',
   /** Plan tools: a rectangle room, walls corner by corner, a pillar, a door, the styles. */
   roomRect: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 6l2-2M20 18l-2 2" opacity=".5"/>',
   walls: '<path d="M4 20V8h7V4h9v16z"/><circle cx="4" cy="20" r="1.2"/><circle cx="4" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="11" cy="4" r="1.2"/>',

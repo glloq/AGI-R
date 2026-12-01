@@ -20,10 +20,17 @@ export const moireRoom = () => insertPrefab(
   'moire', [0, 0, 0],
 );
 
-export const cipherRoom = () => insertPrefab(
-  { ...createClosedRoom('cipher-lab', 'Secret visuel en deux images', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8], lighting: dim },
-  'cipher', [0, 0, 0],
-);
+export const cipherRoom = () => {
+  const room = insertPrefab(
+    { ...createClosedRoom('cipher-lab', 'Secret visuel en deux images', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8], lighting: dim },
+    'cipher', [0, 0, 0],
+  );
+  // The red photo memory, behind the robot: carried, it keeps a second photo (image A, say).
+  return { ...room, entities: [...room.entities, {
+    id: 'photo-memory', label: 'Disquette mémoire photo', position: [0.7, 0.01, 1.5], size: [0.12, 0.02, 0.12], color: '#d83a3a', solid: false,
+    mechanism: { type: 'item', disk: { kind: 'photo', label: 'PHOTO' } },
+  } as (typeof room.entities)[number]] };
+};
 
 export const transmissionRoom = () => insertPrefab(
   { ...createClosedRoom('transmission-lab', 'Levier et transmission', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.75] },
