@@ -114,6 +114,7 @@ const reveal=document.querySelector('#orbitMaskStroke');
 const star=document.querySelector('#orbitStar');
 const arcs=document.querySelector('#orbitArcs');
 const orbitLength=route.getTotalLength();
+const finalPoint=route.getPointAtLength(orbitLength);
 const ORBIT_MS=650;
 // Copy the exact same geometry into the reveal mask; no second hand-drawn curve.
 reveal.setAttribute('d',trace.getAttribute('d'));
@@ -139,7 +140,7 @@ makeAccent(.68,.995,12);
 
 function renderOrbit(fraction){
   const distance=orbitLength*fraction;
-  const point=route.getPointAtLength(distance);
+  const point=fraction===1?finalPoint:route.getPointAtLength(distance);
   trace.style.strokeDashoffset=String(orbitLength-distance);
   reveal.style.strokeDashoffset=String(orbitLength-distance);
   star.setAttribute('transform',`translate(${point.x} ${point.y})`);
