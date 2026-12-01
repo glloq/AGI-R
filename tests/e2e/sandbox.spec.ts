@@ -344,7 +344,7 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   // No site header above the Studio: the page starts with the Studio itself.
   await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-  await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
+  await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
   // The 2D plan opens the room being played and brings it back into the 3D editor.
   await openTests(page);
   await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
