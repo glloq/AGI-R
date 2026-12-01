@@ -909,13 +909,35 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.mouse.move(at(10, 1).x, at(10, 1).y, { steps: 6 });
   await page.mouse.up();
   await expect(plan).toHaveAttribute('data-plan-rooms', '9');
-  await dialog.getByRole('button', { name: 'Porte', exact: true }).click();
+  // A sliding door 1.2 m wide: type and width chosen before clicking the wall.
+  await dialog.getByRole('button', { name: 'Ouverture', exact: true }).click();
+  await dialog.locator('[data-plan-opening-kind]').selectOption('sliding');
+  await expect(dialog.locator('[data-plan-opening-width]')).toHaveValue('1.2');
   await page.mouse.click(at(8, 0).x, at(8, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // The new room gets the « Local technique » theme.
+  await dialog.getByRole('button', { name: 'Choisir', exact: true }).click();
+  await page.mouse.click(at(9.5, 0.5).x, at(9.5, 0.5).y);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
+  await dialog.locator('[data-plan-theme]').selectOption('technical');
+  // The wall between the offices 1 and 2 (x = −4) dragged 0.5 m east: both offices follow.
+  await page.mouse.move(at(-4, -3).x, at(-4, -3).y);
+  await page.mouse.down();
+  await page.mouse.move(at(-3.5, -3).x, at(-3.5, -3).y, { steps: 5 });
+  await page.mouse.up();
+  await expect(plan).toHaveAttribute('data-plan-selection', 'wall:z:-3.5');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const rebuilt = await downloadRoom(page);
   expect(rebuilt.floorPlan.rooms).toHaveLength(9);
   expect(rebuilt.entities.some((entity: { id: string }) => entity.id === 'plan-floor-piece-9')).toBe(true);
+  const added = rebuilt.floorPlan.rooms.find((item: { id: string }) => item.id === 'piece-9');
+  expect(added.theme).toBe('technical');
+  expect(rebuilt.floorPlan.rooms.find((item: { id: string }) => item.id === 'bureau-1').width).toBeCloseTo(4.5, 3);
+  // The sliding door is a leaf in the opening, opened by a signal.
+  const leaf = rebuilt.entities.find((entity: { id: string }) => entity.id === 'plan-door-porte-8');
+  expect(leaf.mechanism.type).toBe('door');
+  expect(leaf.size[2]).toBeCloseTo(1.2, 3);
 });

@@ -70,6 +70,10 @@ describe('plan d’étage → structure', () => {
       // Beside the door frame, the wall is there.
       expect(blocked(entities, door.x + 0.7, 0.3, door.z), door.id).toBe(true);
     }
+    // The corridor is free from end to end: walls of the rooms on both sides that fall on the
+    // same line never cross it.
+    for (let x = -7.8; x <= 7.8; x += 0.2) expect(blocked(entities, x, 0.3, 0), `couloir x = ${x.toFixed(1)}`).toBe(false);
+    expect(entities.some(entity => entity.label.includes('Couloir / Couloir'))).toBe(false);
     // Shared walls are built once: the wall between two offices is a single run.
     const between = entities.filter(entity => entity.label === 'Mur · Bureau 1 / Bureau 2');
     expect(between).toHaveLength(1);

@@ -163,9 +163,9 @@ Objets hors plan        ← contenu sans support dans le plan
 | Lot | Contenu | Critères de fin |
 |---|---|---|
 | PL-1 | Bouton **Plan** dans l’en-tête (livré). Modèle v2 et migration v1 → v2. Champs `plan*` sur les entités. Arborescence Plan → Niveau → Pièce | Migration testée sur des plans v1 ; l’arborescence montre pièces et murs partagés ; e2e d’ouverture depuis l’en-tête |
-| PL-2 | Fenêtre plein écran : zoom, déplacement de la vue, « Tout voir », poignées, glisser d’un mur partagé, aimantation et guides, cotes, Annuler/Rétablir, raccourcis, problème → sélection | Tests purs des opérations (redimensionner, déplacer un mur partagé, aimanter) ; e2e au clavier et à la souris |
+| PL-2 | 🟡 Livré : glisser d’un mur (pièces voisines et ouvertures suivent), position du mur au centimètre, pièce déplacée avec ses ouvertures, ouverture glissée le long de son mur, thèmes de pièce. Reste à faire : fenêtre plein écran, zoom, déplacement de la vue, poignées, aimantation et guides, cotes, Annuler/Rétablir, raccourcis, problème → sélection | Tests purs des opérations (redimensionner, déplacer un mur partagé, aimanter) ; e2e au clavier et à la souris |
 | PL-3 | Pièces composées (L, T, U), diviser, fusionner, dupliquer, finitions par côté et par mur, hauteur par pièce, sans plafond | Génération sans mur interne ni recouvrement ; tests de formes |
-| PL-4 | Ouvertures typées : porte (`door`/`slider`) et réglages conservés, sortie avec route, arche, passage bas, baie | Liaisons de signaux conservées après reconstruction ; robot qui passe ; e2e porte reliée à un interrupteur |
+| PL-4 | 🟡 Livré : passage, porte, porte coulissante, arche, passage bas, avec réglages et liaisons conservés. Reste à faire : sortie avec route, baie | Liaisons de signaux conservées après reconstruction ; robot qui passe ; e2e porte reliée à un interrupteur |
 | PL-5 | Niveaux : barre des niveaux, altitude, filigrane, niveau actif dans l’éditeur 3D, budget par niveau, caméra de jeu par niveau | Deux niveaux générés sans recouvrement ; mesure de performance |
 | PL-6 | Liaisons verticales : escalier, rampe, ascenseur, trappe ; trémies ; contrôles de pente et de tête | Le robot monte et descend au clavier (e2e) ; validation des trémies |
 | PL-7 | Murs : épaisseur par mur, murs bas, garde-corps ; vitré quand le verre existe | Tests de génération ; lisibilité inchangée |

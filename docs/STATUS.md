@@ -85,6 +85,20 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Plan : types d’ouverture, thèmes de pièce, murs déplaçables avec leurs ouvertures (2026-12-01)
+
+Conception : [docs/22](22-plan-etage-et-niveaux.md). Champs facultatifs du plan v1, sans migration.
+
+- **Ouvertures typées** (`kind` d’une ouverture) : passage, porte (le battant monte sur son signal), porte coulissante, arche (sans linteau) et passage bas. Type et largeur se choisissent avant de cliquer le mur, et se changent ensuite.
+- **Battants de porte** : générés en entités `plan-door-…`, verrouillés en 3D. Leurs réglages et leurs liaisons de signaux sont conservés quand le plan est réappliqué ; les liaisons vers une porte disparue sont retirées.
+- **Thème par pièce** (`theme`) : huit préréglages de finitions (sol, plafond, murs), modifiables ensuite. Une finition modifiée à la main repasse la pièce en « Personnalisé ».
+- **Murs déplaçables** (`wallRuns`, `wallAt`, `moveWall`, purs et testés) : un mur droit se choisit et se glisse, ou se place au centimètre. Les pièces des deux côtés suivent (1 m au moins) et ses ouvertures restent dessus. Une pièce déplacée emporte les ouvertures de ses murs (`moveRoom`), et une ouverture glisse le long de son mur sans le quitter (`slideOpening`).
+- **Correction** : des murs se créaient en travers d’une pièce quand les cloisons des pièces voisines tombaient sur la même ligne. Dans l’étage de bureau, deux murs coupaient le couloir. Il n’y a plus de mur entre deux morceaux d’une même pièce, et un test parcourt tout le couloir.
+- **Tests** :
+  - `tests/floor-plan-edit.test.ts` (types d’ouverture, liaisons conservées ou retirées, murs, pièces, glissement, thèmes) ;
+  - test du couloir libre ;
+  - e2e « plan d’étage » : porte coulissante de 1,2 m, thème, mur glissé de 0,5 m, battant en 3D.
+
 ## Studio : arborescence par pièces, catalogue par familles, panneau gauche allégé (2026-12-01)
 
 - **Arborescence par pièces** (`src/content/room-groups.ts`, pur) :

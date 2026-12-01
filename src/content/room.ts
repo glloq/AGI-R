@@ -303,13 +303,23 @@ export const floorPlanSchema = z.strictObject({
     id, label: text(1, 40),
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
+    /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
+    theme: z.optional(z.enum(['office', 'corridor', 'meeting', 'break', 'technical', 'lab', 'storage', 'lounge'])),
   })).check(z.minLength(1), z.maxLength(32)),
+  /**
+   * Openings between rooms: `passage` (opening and lintel), `door` (a door leaf that rises when
+   * its signal is on), `sliding` (a leaf that slides into the wall), `arch` (up to the ceiling, no
+   * lintel), `crawl` (low passage for the robot).
+   */
   doors: z.array(z.strictObject({
     id, x: coordinate, z: coordinate,
-    width: z._default(num(0.5, 4), 0.9), height: z._default(num(1, 7.5), 2.1),
+    kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
+    width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.4, 7.5), 2.1),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
+/** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
+export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
 /** Current document schema (v5), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
@@ -406,7 +416,7 @@ export const roomDocumentSchema = z.strictObject({
     model: z.optional(z.enum(kitAssetIds)),
     castShadow: z.optional(z.boolean()),
     /** Generated from the floor plan: wall, floor, ceiling or lintel (moved by the plan only). */
-    structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel'])),
+    structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel', 'door'])),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(150)),
   floorPlan: z.optional(floorPlanSchema),

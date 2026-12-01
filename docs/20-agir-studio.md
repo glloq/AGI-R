@@ -80,8 +80,27 @@ Ce qui a changé :
 « Plan » (en-tête), « Plan d’étage… » (dans « Nouvelle scène ») ou le panneau de la salle en édition ouvrent une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
 
 - **Pièce** : glisser pour tracer un rectangle (1 à 100 m de côté). L’aperçu est vert s’il ne chevauche rien. La nouvelle pièce reprend les finitions de la pièce choisie.
-- **Porte** : cliquer un mur entre deux pièces. La porte se cale sur la grille, avec 0,9 m de large et 2,1 m de haut par défaut.
-- **Choisir** : cliquer une pièce ou une porte, glisser une pièce pour la déplacer, <kbd>Suppr</kbd> pour la retirer. Le panneau de droite règle le nom, la position, les dimensions et les finitions du sol, du plafond et des murs côté pièce (matériau et teinte). Pour une porte, il règle la largeur et la hauteur.
+- **Ouverture** : choisir le **type** et la **largeur** dans la barre, puis cliquer un mur entre deux pièces. L’ouverture se cale sur la grille.
+
+  | Type | Largeur × hauteur par défaut | En 3D |
+  |---|---|---|
+  | Passage | 0,9 × 2,1 m | ouverture et linteau |
+  | Porte (monte) | 0,9 × 2,1 m | battant fermé qui monte quand son signal est actif |
+  | Porte coulissante | 1,2 × 2,1 m | battant qui glisse le long du mur |
+  | Arche | 2 m, jusqu’au plafond | sans linteau |
+  | Passage bas | 0,6 × 0,55 m | le robot (38 cm) passe dessous |
+
+- **Choisir** :
+  - cliquer une pièce, un **mur** ou une ouverture ;
+  - glisser une pièce : ses ouvertures la suivent ;
+  - glisser un mur : les pièces des deux côtés s’agrandissent ou rétrécissent ensemble (1 m au moins), et ses ouvertures restent dessus. Un mur droit se déplace d’un bout à l’autre : déplacer le mur nord du couloir déplace aussi le fond des quatre bureaux ;
+  - glisser une ouverture : elle glisse le long de son mur sans le quitter ;
+  - <kbd>Suppr</kbd> retire la sélection.
+- **Panneau de droite** :
+  - pour une pièce : nom, **thème** (Bureau, Couloir, Salle de réunion, Pause et cuisine, Local technique, Laboratoire, Réserve, Salon : finitions du sol, du plafond et des murs prêtes à l’emploi, modifiables ensuite), position, dimensions et finitions ;
+  - pour une ouverture : type, largeur et hauteur ;
+  - pour un mur : sa position, à saisir au centimètre.
+- **Battants de porte** : un battant (`plan-door-<ouverture>`) se relie dans l’éditeur à un interrupteur ou un terminal (Signaux). Ses réglages et ses liaisons sont conservés quand le plan est réappliqué. Si l’ouverture redevient un passage, les liaisons qui le visaient sont retirées.
 - **Réglages du plan** : nom de la salle, hauteur sous plafond (2 à 8 m), épaisseur des murs.
 - **Modèles** : « Pièce simple 6 × 5 m » et « Étage de bureau » (couloir de 16 m, quatre bureaux, salle de réunion, salle de pause, réserve, sept portes).
 - **Contrôle** : les problèmes s’affichent en clair (chevauchement, porte vers l’extérieur ou dans un angle…), avec le nombre d’éléments de structure sur 110.

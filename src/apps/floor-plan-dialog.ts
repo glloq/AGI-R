@@ -1,4 +1,4 @@
-import { checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, officeFloorPlan, roomAt, singleRoomPlan } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, moveRoom, moveWall, officeFloorPlan, OPENING_DEFAULTS, ROOM_THEMES, roomAt, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
 import { surfaceMaterials } from '../content/surface-materials';
 
@@ -6,6 +6,8 @@ type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
 
+const kindOptions = Object.entries(OPENING_DEFAULTS).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
+const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 const materialOptions = Object.entries(surfaceMaterials).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
 const sideFields = (side: Side, label: string) => `
       <div class="floor-plan-finish" data-plan-side="${side}">
@@ -20,13 +22,15 @@ export const floorPlanMarkup = `
       <div>
         <div class="floor-plan-tools" role="toolbar" aria-label="Outil du plan">
           <button type="button" data-plan-tool="room" aria-pressed="true" title="Glisser sur le plan pour tracer une pièce">Pièce</button>
-          <button type="button" data-plan-tool="door" aria-pressed="false" title="Cliquer sur un mur entre deux pièces">Porte</button>
-          <button type="button" data-plan-tool="select" aria-pressed="false" title="Cliquer une pièce ou une porte ; glisser une pièce pour la déplacer">Choisir</button>
+          <button type="button" data-plan-tool="door" aria-pressed="false" title="Cliquer sur un mur entre deux pièces : l’ouverture du type et de la largeur choisis">Ouverture</button>
+          <label>Type <select data-plan-opening-kind>${kindOptions}</select></label>
+          <label>Largeur (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+          <button type="button" data-plan-tool="select" aria-pressed="false" title="Cliquer une pièce, un mur ou une ouverture ; glisser pour déplacer (un mur emporte ses ouvertures, une ouverture glisse le long de son mur)">Choisir</button>
           <label>Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
           <label>Modèle <select data-plan-preset><option value="">Choisir…</option><option value="single">Pièce simple 6 × 5 m</option><option value="office">Étage de bureau (couloir et 7 pièces)</option></select></label>
         </div>
         <canvas data-plan-canvas width="720" height="460" tabindex="0" aria-label="Plan d’étage : glisser pour tracer une pièce, cliquer un mur pour placer une porte"></canvas>
-        <p class="hint">Les pièces sont des rectangles ; un mur se dresse sur chaque bord, partagé entre deux pièces voisines. Une porte relie deux pièces. <kbd>Suppr</kbd> retire la sélection.</p>
+        <p class="hint">Pièce : glisser pour tracer. Ouverture : cliquer un mur entre deux pièces. Choisir : glisser une pièce, un mur (les pièces voisines suivent) ou une ouverture (le long de son mur). <kbd>Suppr</kbd> retire la sélection.</p>
       </div>
       <div class="floor-plan-side">
         <label>Nom de la salle <input data-plan-title maxlength="60" value="Plan d’étage"></label>
@@ -37,6 +41,7 @@ export const floorPlanMarkup = `
         <fieldset data-plan-room hidden>
           <legend>Pièce</legend>
           <label>Nom <input data-plan-room-label maxlength="40"></label>
+          <label>Thème <select data-plan-theme><option value="">Personnalisé</option>${themeOptions}</select></label>
           <div class="studio-dimensions">
             <label>X (m) <input data-plan-room-field="x" type="number" step="0.1"></label>
             <label>Z (m) <input data-plan-room-field="z" type="number" step="0.1"></label>
@@ -47,12 +52,19 @@ export const floorPlanMarkup = `
           <button type="button" data-plan-remove>Supprimer la pièce</button>
         </fieldset>
         <fieldset data-plan-door hidden>
-          <legend>Porte</legend>
+          <legend>Ouverture</legend>
+          <label>Type <select data-plan-door-kind>${kindOptions}</select></label>
           <div class="studio-dimensions">
-            <label>Largeur <input data-plan-door-field="width" type="number" min="0.5" max="4" step="0.05"></label>
-            <label>Hauteur <input data-plan-door-field="height" type="number" min="1" max="7.5" step="0.05"></label>
+            <label>Largeur <input data-plan-door-field="width" type="number" min="0.4" max="8" step="0.05"></label>
+            <label>Hauteur <input data-plan-door-field="height" type="number" min="0.4" max="7.5" step="0.05"></label>
           </div>
-          <button type="button" data-plan-remove-door>Supprimer la porte</button>
+          <p class="hint" data-plan-door-hint></p>
+          <button type="button" data-plan-remove-door>Supprimer l’ouverture</button>
+        </fieldset>
+        <fieldset data-plan-wall-fields hidden>
+          <legend>Mur</legend>
+          <label>Position (m) <input data-plan-wall-line type="number" step="0.05"></label>
+          <p class="hint" data-plan-wall-info></p>
         </fieldset>
         <output data-plan-summary></output>
         <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
@@ -98,14 +110,21 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   const title = q<HTMLInputElement>('[data-plan-title]');
   let plan: FloorPlan = singleRoomPlan();
   let tool: 'room' | 'door' | 'select' = 'room';
-  let selection: { kind: 'room' | 'door'; id: string } | undefined;
+  let selection: { kind: 'room' | 'door'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
   let draft: { x0: number; z0: number; x1: number; z1: number } | undefined;
   let moving: { id: string; dx: number; dz: number; x: number; z: number } | undefined;
+  /** A wall being dragged across (the rooms on both sides follow) or an opening along its wall. */
+  let dragging: { kind: 'wall'; run: WallRun; base: typeof plan; line: number } | { kind: 'door'; id: string; base: typeof plan } | undefined;
+  const wallFields = q<HTMLFieldSetElement>('[data-plan-wall-fields]');
+  const openingKind = q<HTMLSelectElement>('[data-plan-opening-kind]');
+  const openingWidth = q<HTMLInputElement>('[data-plan-opening-width]');
+  // The kind chosen for the next opening sets its usual width.
+  openingKind.onchange = () => { openingWidth.value = String(OPENING_DEFAULTS[openingKind.value as OpeningKind].width); };
   let view = { scale: 30, x: 0, z: 0 };
 
   const step = () => Number(grid.value);
-  const room = () => (selection?.kind === 'room' ? plan.rooms.find(item => item.id === selection!.id) : undefined);
-  const door = () => (selection?.kind === 'door' ? plan.doors.find(item => item.id === selection!.id) : undefined);
+  const room = () => (selection?.kind === 'room' ? plan.rooms.find(item => item.id === (selection as { id: string }).id) : undefined);
+  const door = () => (selection?.kind === 'door' ? plan.doors.find(item => item.id === (selection as { id: string }).id) : undefined);
 
   /** Fits the plan (and 2 m around it) in the canvas. */
   function fit() {
@@ -165,16 +184,30 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const [x, z] = toScreen(entity.position[0] - entity.size[0] / 2, entity.position[2] - entity.size[2] / 2);
       ctx.fillRect(x, z, Math.max(2, entity.size[0] * view.scale), Math.max(2, entity.size[2] * view.scale));
     }
+    // The chosen wall, outlined from end to end.
+    if (selection?.kind === 'wall') {
+      const { run } = selection;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      if (run.axis === 'x') { ctx.moveTo(...toScreen(run.from, run.line)); ctx.lineTo(...toScreen(run.to, run.line)); }
+      else { ctx.moveTo(...toScreen(run.line, run.from)); ctx.lineTo(...toScreen(run.line, run.to)); }
+      ctx.stroke();
+    }
+    // Openings by kind: passage orange, door and sliding door brown, arch dashed, low passage thin.
+    const colours: Record<OpeningKind, string> = { passage: '#f2a541', door: '#b0673a', sliding: '#c98b4a', arch: '#7fd0e6', crawl: '#e6d27f' };
     for (const item of plan.doors) {
       const at = doorPlacement(plan, item);
       const [cx, cz] = toScreen(item.x, item.z);
-      ctx.strokeStyle = selection?.kind === 'door' && selection.id === item.id ? '#ffffff' : '#f2a541';
-      ctx.lineWidth = 4;
+      ctx.strokeStyle = selection?.kind === 'door' && selection.id === item.id ? '#ffffff' : colours[item.kind];
+      ctx.lineWidth = item.kind === 'crawl' ? 2 : item.kind === 'door' || item.kind === 'sliding' ? 6 : 4;
+      ctx.setLineDash(item.kind === 'arch' ? [5, 3] : []);
       ctx.beginPath();
       if (at?.axis === 'x') { ctx.moveTo(...toScreen(at.from, at.line)); ctx.lineTo(...toScreen(at.to, at.line)); }
       else if (at) { ctx.moveTo(...toScreen(at.line, at.from)); ctx.lineTo(...toScreen(at.line, at.to)); }
       else { ctx.arc(cx, cz, 5, 0, Math.PI * 2); }
       ctx.stroke();
+      ctx.setLineDash([]);
     }
     const chosen = room();
     if (chosen) {
@@ -220,6 +253,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     roomFields.hidden = !chosen;
     if (chosen) {
       q<HTMLInputElement>('[data-plan-room-label]').value = chosen.label;
+      q<HTMLSelectElement>('[data-plan-theme]').value = chosen.theme ?? '';
       for (const input of roomFields.querySelectorAll<HTMLInputElement>('[data-plan-room-field]')) input.value = String(chosen[input.dataset.planRoomField as 'x']);
       for (const side of ['floor', 'ceiling', 'walls'] as const) {
         q<HTMLSelectElement>(`[data-plan-material="${side}"]`).value = chosen[side].material;
@@ -228,7 +262,20 @@ export function mountFloorPlan(host: HTMLElement, actions: {
     }
     const opening = door();
     doorFields.hidden = !opening;
-    if (opening) for (const input of doorFields.querySelectorAll<HTMLInputElement>('[data-plan-door-field]')) input.value = String(opening[input.dataset.planDoorField as 'width']);
+    if (opening) {
+      for (const input of doorFields.querySelectorAll<HTMLInputElement>('[data-plan-door-field]')) input.value = String(opening[input.dataset.planDoorField as 'width']);
+      q<HTMLSelectElement>('[data-plan-door-kind]').value = opening.kind;
+      q<HTMLElement>('[data-plan-door-hint]').textContent = opening.kind === 'door' || opening.kind === 'sliding'
+        ? 'Battant fermé au départ : reliez-le à un interrupteur ou un terminal dans l’éditeur (Signaux).'
+        : opening.kind === 'arch' ? 'Jusqu’au plafond, sans linteau.' : opening.kind === 'crawl' ? 'Le robot (38 cm) passe dessous.' : 'Ouverture avec linteau.';
+    }
+    wallFields.hidden = selection?.kind !== 'wall';
+    if (selection?.kind === 'wall') {
+      const { run } = selection;
+      q<HTMLInputElement>('[data-plan-wall-line]').value = String(fixed(run.line));
+      q<HTMLElement>('[data-plan-wall-info]').textContent = `Mur ${run.axis === 'x' ? 'est-ouest' : 'nord-sud'} de ${fixed(run.to - run.from)} m : les pièces de chaque côté et ses ouvertures suivent.`;
+    }
+    canvas.dataset.planSelection = selection ? selection.kind === 'wall' ? `wall:${selection.run.axis}:${fixed(selection.run.line)}` : `${selection.kind}:${selection.id}` : '';
     draw();
   }
 
@@ -256,10 +303,12 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   }
   for (const button of dialog.querySelectorAll<HTMLButtonElement>('[data-plan-tool]')) button.onclick = () => setTool(button.dataset.planTool as typeof tool);
 
-  /** The door nearest to a point (within 40 cm), then the room under it. */
+  /** The opening nearest to a point (within 40 cm), then the wall under it, then the room. */
   function pick(x: number, z: number) {
-    const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= 0.4);
+    const near = plan.doors.find(item => Math.hypot(item.x - x, item.z - z) <= Math.max(0.4, item.width / 2));
     if (near) return { kind: 'door' as const, id: near.id };
+    const run = wallAt(plan, x, z, Math.max(0.15, 8 / view.scale));
+    if (run) return { kind: 'wall' as const, run };
     const under = roomAt(plan, x, z);
     return under ? { kind: 'room' as const, id: under.id } : undefined;
   }
@@ -296,12 +345,21 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const at = horizontal ? { x: fixed(snapTo(edge.x, step())), z: fixed(edge.z) } : { x: fixed(edge.x), z: fixed(snapTo(edge.z, step())) };
       const id = nextId('porte', plan.doors);
       selection = { kind: 'door', id };
-      change({ ...plan, doors: [...plan.doors, { id, ...at, width: 0.9, height: Math.min(2.1, fixed(plan.height - 0.2)) }] });
+      const kind = openingKind.value as OpeningKind;
+      const usual = OPENING_DEFAULTS[kind];
+      const width = Number.isFinite(openingWidth.valueAsNumber) ? openingWidth.valueAsNumber : usual.width;
+      change({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height: kind === 'arch' ? fixed(plan.height) : Math.min(usual.height, fixed(plan.height - 0.2)) }] });
     } else {
       selection = pick(x, z);
       const chosen = room();
       if (chosen) {
         moving = { id: chosen.id, dx: chosen.x - x, dz: chosen.z - z, x: chosen.x, z: chosen.z };
+        canvas.setPointerCapture(event.pointerId);
+      } else if (selection?.kind === 'wall') {
+        dragging = { kind: 'wall', run: selection.run, base: plan, line: selection.run.line };
+        canvas.setPointerCapture(event.pointerId);
+      } else if (selection?.kind === 'door') {
+        dragging = { kind: 'door', id: selection.id, base: plan };
         canvas.setPointerCapture(event.pointerId);
       }
       refresh();
@@ -317,8 +375,32 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       moving.x = fixed(snapTo(x + moving.dx, step()));
       moving.z = fixed(snapTo(z + moving.dz, step()));
       const { id, x: nx, z: nz } = moving;
-      plan = { ...plan, rooms: plan.rooms.map(item => item.id === id ? { ...item, x: nx, z: nz } : item) };
+      // The room takes the openings of its walls along.
+      try {
+        plan = moveRoom(plan, id, nx, nz);
+      } catch {
+        // Out of range: the room stays where it was.
+      }
       draw();
+    } else if (dragging?.kind === 'wall') {
+      // A wall slides across its line: the rooms on both sides follow (never under 1 m).
+      const line = fixed(snapTo(dragging.run.axis === 'x' ? z : x, step()));
+      try {
+        plan = moveWall(dragging.base, dragging.run, line);
+        dragging.line = line;
+        selection = { kind: 'wall', run: { ...dragging.run, line } };
+      } catch {
+        // Too narrow: the wall stays at its last valid place.
+      }
+      draw();
+    } else if (dragging?.kind === 'door') {
+      // An opening slides along its wall, never off it.
+      const door = dragging.base.doors.find(item => item.id === (dragging as { id: string }).id);
+      const at = door && doorPlacement(dragging.base, door);
+      if (at) {
+        plan = slideOpening(dragging.base, dragging.id, snapTo(at.axis === 'x' ? x : z, step() / 2));
+        draw();
+      }
     }
   });
   canvas.addEventListener('pointerup', () => {
@@ -334,8 +416,9 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       const id = nextId('piece', plan.rooms);
       selection = { kind: 'room', id };
       change({ ...plan, rooms: [...plan.rooms, { ...model, id, label: `Pièce ${plan.rooms.length + 1}`, x: fixed(x0), z: fixed(z0), width: fixed(x1 - x0), depth: fixed(z1 - z0) }] });
-    } else if (moving) {
+    } else if (moving || dragging) {
       moving = undefined;
+      dragging = undefined;
       change(plan);
     }
   });
@@ -373,7 +456,12 @@ export function mountFloorPlan(host: HTMLElement, actions: {
   for (const side of ['floor', 'ceiling', 'walls'] as const) {
     const material = q<HTMLSelectElement>(`[data-plan-material="${side}"]`);
     const tint = q<HTMLInputElement>(`[data-plan-tint="${side}"]`);
-    const set = () => updateRoom(item => ({ ...item, [side]: { material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } }));
+    // A finish changed by hand: the room is no longer exactly its theme.
+    const set = () => updateRoom(item => {
+      const custom = { ...item, [side]: { material: material.value, ...(tint.value.toLowerCase() === '#ffffff' ? {} : { tint: tint.value }) } };
+      delete custom.theme;
+      return custom;
+    });
     material.onchange = set;
     tint.onchange = set;
   }
@@ -383,6 +471,34 @@ export function mountFloorPlan(host: HTMLElement, actions: {
       if (opening && Number.isFinite(input.valueAsNumber)) change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, [input.dataset.planDoorField!]: input.valueAsNumber } as PlanDoor : item) });
     };
   }
+  q<HTMLSelectElement>('[data-plan-theme]').onchange = event => {
+    const value = (event.target as HTMLSelectElement).value as RoomTheme | '';
+    const chosen = room();
+    if (!chosen) return;
+    if (value) change(applyRoomTheme(plan, chosen.id, value));
+    else updateRoom(item => { const custom = { ...item }; delete custom.theme; return custom; });
+  };
+  q<HTMLSelectElement>('[data-plan-door-kind]').onchange = event => {
+    const kind = (event.target as HTMLSelectElement).value as OpeningKind;
+    const opening = door();
+    if (!opening) return;
+    // A new kind takes its usual height (an arch goes up to the ceiling).
+    const usual = OPENING_DEFAULTS[kind];
+    const heightOf = kind === 'arch' ? plan.height : Math.min(usual.height, fixed(plan.height - 0.2));
+    change({ ...plan, doors: plan.doors.map(item => item === opening ? { ...item, kind, height: heightOf } : item) });
+  };
+  q<HTMLInputElement>('[data-plan-wall-line]').onchange = event => {
+    const input = event.target as HTMLInputElement;
+    if (selection?.kind !== 'wall' || !Number.isFinite(input.valueAsNumber)) return;
+    try {
+      const run = selection.run;
+      plan = moveWall(plan, run, input.valueAsNumber);
+      selection = { kind: 'wall', run: { ...run, line: input.valueAsNumber } };
+      change(plan);
+    } catch (error) {
+      problems.replaceChildren(Object.assign(document.createElement('li'), { textContent: error instanceof Error ? error.message : String(error) }));
+    }
+  };
   height.onchange = () => { if (Number.isFinite(height.valueAsNumber)) change({ ...plan, height: height.valueAsNumber }); };
   wall.onchange = () => { if (Number.isFinite(wall.valueAsNumber)) change({ ...plan, wall: wall.valueAsNumber }); };
   grid.onchange = () => draw();
