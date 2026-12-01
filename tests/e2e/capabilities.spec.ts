@@ -1,4 +1,4 @@
-// Capacités du robot réglées par niveau (docs/28-parametres-niveau.md § 3 bis).
+// Capacités du robot réglées par niveau (docs/30-parametres-niveau.md § 3 bis).
 import { expect, test, type Page } from '@playwright/test';
 
 async function downloadRoom(page: Page) {

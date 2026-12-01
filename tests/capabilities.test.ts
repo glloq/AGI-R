@@ -29,8 +29,7 @@ describe('capacités du robot dans le monde', () => {
     expect(world.body.lamp).toBe(true);
     expect(world.apply({ type: 'jump' })).toBe(true);
     expect(world.can('gripper')).toBe(true);
-    expect(world.photoMemory).toBe(false);
-    expect(world.capability('photoMemory')).toBe('locked');
+    expect(world.capability('photoMemory')).toBe('ready');
   });
 
   it('disk : lampe et saut refusés avant la disquette, acceptés après, pour de bon', () => {
@@ -73,9 +72,27 @@ describe('capacités du robot dans le monde', () => {
     expect(world.can('lamp')).toBe(false);
   });
 
-  it('photoMemory : start sans disquette, off même avec la disquette rouge', () => {
-    expect(new World(withSettings(consoleRoom(), { photoMemory: 'start' })).photoMemory).toBe(true);
-    expect(new World(withSettings(consoleRoom(), { photoMemory: 'off' })).capability('photoMemory')).toBe('off');
+  it('photoMemory : sans la capacité, les disquettes photo portées sont inertes pour le projecteur', () => {
+    const room = consoleRoom();
+    const withPhotoDisk = (capabilities?: Record<string, string>) => roomSchema.parse({ ...room, ...(capabilities ? { settings: { capabilities } } : {}), entities: [...room.entities,
+      { id: 'photo-disk', label: 'Disquette photo', position: [0, 0.01, 0.85], size: [0.12, 0.02, 0.12], color: '#c03030', solid: false,
+        mechanism: { type: 'item', disk: { kind: 'photo', label: 'Photo' } } }] });
+    const carried = (world: World) => {
+      near(world, 0, 1.2);
+      expect(world.apply({ type: 'interact', entity: 'photo-disk' })).toBe(true);
+      return world.projector.carriedDisks;
+    };
+    expect(carried(new World(withPhotoDisk()))).toEqual(['photo-disk']);
+    expect(carried(new World(withPhotoDisk({ photoMemory: 'off' })))).toEqual([]);
+    expect(carried(new World(withPhotoDisk({ photoMemory: 'disk' })))).toEqual([]);
+    expect(carried(new World(withPhotoDisk({ photoMemory: 'disk' }), { acquired: new Set(['photoMemory']) }))).toEqual(['photo-disk']);
+  });
+
+  it('appareil photo et projecteur refusés dans World quand la salle les interdit', () => {
+    const world = new World(withSettings(consoleRoom(), { camera: 'off', projector: 'off' }));
+    const content = { throwRatio: 1.2, aspect: 4 / 3 };
+    expect(world.apply({ type: 'photo', content } as never)).toBe(false);
+    expect(world.apply({ type: 'projector', on: true })).toBe(false);
   });
 
   it('instantané : les modules installés sont gardés et rejoués à l’identique', () => {

@@ -1,8 +1,8 @@
 # Paramètres globaux du niveau — contrat Studio / Lab / Player
 
-Statut : IMPLÉMENTÉ en partie le 2026-12-01 (LS-1, LS-2, LS-3 ; voir STATUS et [ADR 0026](adr/0026-capacites-par-niveau-et-disquette.md)) ; LS-4 (diagnostics auteur), LS-6 et LS-7 restent à faire. Non qualifié matériel.
+Statut : IMPLÉMENTÉ en partie le 2026-12-01 (LS-1, LS-2, LS-3 ; voir STATUS et [ADR 0033](adr/0033-capacites-par-niveau-et-disquette.md)) ; LS-4 (diagnostics auteur), LS-6 et LS-7 restent à faire. Non qualifié matériel.
 Audit de main : a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
-Dépendance : ce socle doit précéder l'intégration de Ghost Protocol ([29-ghost-protocol.md](29-ghost-protocol.md)).
+Dépendance : ce socle doit précéder l'intégration de Ghost Protocol ([31-ghost-protocol.md](31-ghost-protocol.md)).
 Objectif : un seul document Room, un seul moteur, un panneau de configuration de niveau commun aux éditeurs existants. Ne pas créer de nouvel éditeur ni de deuxième format de salle.
 
 ## 1. Audit et décisions
@@ -91,13 +91,13 @@ Deux niveaux de déclaration, résolus par une fonction pure `resolveCapability(
 
 Résolution : `valeur = room ?? campagne ?? 'start'` ; `off` → indisponible ; `start` → disponible ; `disk` → disponible si la capacité est dans l'ensemble `acquired`.
 
-**Disquette de capacité.** Le schéma possède déjà `disk.kind: 'capability'` (`content/room.ts`), sans effet à ce jour. Ajouter `disk.grants: <capacité>` (permis seulement pour `kind: 'capability'` ; facultatif, car le Studio permet déjà de créer des disquettes de capacité : sans `grants`, elles restent décoratives comme avant v11, et le diagnostic auteur l'avertit). Acquisition **permanente** quand la disquette est insérée dans une console AGI-R alimentée qui l'accepte (action typée existante `console` / `insert`, donc déterministe et rejouable) ; éjecter ensuite la disquette ne retire pas la capacité. Raisons : ne pas occuper l'inventaire limité, et ne pas bloquer le joueur qui poserait la disquette ailleurs.
+**Disquette de capacité.** Le schéma possède déjà `disk.kind: 'capability'` (`content/room.ts`), sans effet à ce jour. Ajouter `disk.grants: <capacité>` (permis seulement pour `kind: 'capability'` ; facultatif, car le Studio permet déjà de créer des disquettes de capacité : sans `grants`, elles restent décoratives comme avant v12, et le diagnostic auteur l'avertit). Acquisition **permanente** quand la disquette est insérée dans une console AGI-R alimentée qui l'accepte (action typée existante `console` / `insert`, donc déterministe et rejouable) ; éjecter ensuite la disquette ne retire pas la capacité. Raisons : ne pas occuper l'inventaire limité, et ne pas bloquer le joueur qui poserait la disquette ailleurs.
 
-**Exception rétrocompatible : `photoMemory`.** Aujourd'hui, la mémoire photo fonctionne seulement quand le robot **porte** la disquette rouge `kind: 'photo'` (`World.photoMemory`). Ce comportement est conservé tel quel : pour `photoMemory`, `disk` (sa valeur effective actuelle) se satisfait en portant la disquette photo ; `start` la rend disponible sans disquette ; `off` l'interdit. Le défaut de `photoMemory` reste donc l'actuel (disquette portée), pas `start`.
+**`photoMemory` après la fusion avec les lots optiques O0–O7.** Sur main, la photo gardée est enregistrée sur une disquette photo portée, que le projecteur lit (`RobotProjector`, ADR 0027). `photoMemory` désigne donc l'usage de ces disquettes : sans la capacité (`off`, ou `disk` non installée), le projecteur ne voit aucune disquette photo portée (rien enregistré, aucun emplacement mémoire, rien projeté depuis elles). Avec la capacité, la disquette photo reste le support nécessaire. Défaut : `start`, comme les autres capacités (comportement de main inchangé).
 
 **État et sauvegarde.** L'ensemble `acquired` est un état de partie (contrairement aux réglages, qui sont du contenu) :
 - dans le World : champ d'instantané pour l'installation faite dans la salle (rejeu et restauration déterministes) ;
-- dans Journey : un seul ensemble partagé par toutes les salles de la visite ; chaque instantané de salle le contient (champ facultatif), si bien que la sauvegarde de campagne reste en v2 (absent = vide). Décision d'implémentation, voir [ADR 0026](adr/0026-capacites-par-niveau-et-disquette.md) ;
+- dans Journey : un seul ensemble partagé par toutes les salles de la visite ; chaque instantané de salle le contient (champ facultatif), si bien que la sauvegarde de campagne n'a pas de champ supplémentaire (absent = vide). Décision d'implémentation, voir [ADR 0033](adr/0033-capacites-par-niveau-et-disquette.md) ;
 - recommencer une salle ne retire pas une capacité déjà installée (jamais de blocage) ; nouvelle partie = ensemble vide.
 
 Résolution une fois à l'entrée de salle et à chaque installation, jamais par frame. Le HUD et les raccourcis suivent l'état effectif ; une capacité non encore débloquée affiche un motif court (« Module saut non installé »).
@@ -158,10 +158,10 @@ LS-1 : contrat settings facultatif + résolveur + tests migration/export, pas de
 LS-2 : panneau Niveau réutilisant lighting, battery, spawn et contrôles existants ; commit/undo/redo, plan 2D et roundtrip room bundle. Séparer préférences utilisateur. Corriger la propriété de l'ambiance floorPlan.
 LS-3a : `lamp` et `jump` avec les trois sources (start/disk/off), `disk.grants`, installation par console, ensemble `acquired` (World + Journey, dans les instantanés), HUD et scène Lab « module à installer ». Gardes dans World.perform.
 LS-3b : `camera`, `projector`, `zoom` (contrôles de session, HUD, capture différée).
-LS-3c : `gripper`, `photoMemory` (exception disquette portée), `notebook` ; transitions, objet tenu, mémoire photo conservée.
+LS-3c : `gripper`, `photoMemory` (disquettes photo inertes pour le projecteur sans la capacité), `notebook` ; transitions, objet tenu, mémoire photo conservée.
 Pas de faux switch : une capacité dont les gardes ne sont pas implémentées n'apparaît pas dans le panneau.
 LS-4 : diagnostics auteur, scènes de qualification, validation de sauvegarde, rejeu, transitions, profils Eco/Normal/Fluidité. Règles supplémentaires uniquement si mécanisme et tests réels.
-LS-5 : Ghost Protocol GP-1 à GP-4, activé par niveau, terminal spécifique, archives séparées. Voir [29-ghost-protocol.md](29-ghost-protocol.md).
+LS-5 : Ghost Protocol GP-1 à GP-4, activé par niveau, terminal spécifique, archives séparées. Voir [31-ghost-protocol.md](31-ghost-protocol.md).
 LS-6 : optimisation conditionnelle des ressources (PhotoProjection en premier), mesures avant/après, préserver toute ressource d'indice. Peut être un lot parallèle après LS-3 stabilisé.
 LS-7 : presets, finition UX, ADR et STATUS ; uniquement après validation.
 

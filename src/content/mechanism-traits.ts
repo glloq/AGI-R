@@ -55,6 +55,12 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   lever: { rotates: true, initial: mechanism => mechanism.type === 'lever' ? mechanism.detents[0]! : 0 },
   gear: { rotates: true },
   mirror: { rotates: true },
+  lens: { rotates: true },
+  /** The opening follows its angle input; the plate itself does not turn. */
+  aperture: {},
+  splitter: { rotates: true },
+  prism: { rotates: true },
+  'photo-matrix': { showsState: true, initial: off },
   /** Output: platform at the top of its travel. */
   elevator: { initial: off },
   /** Lit fixture glows; an unlinked light keeps its configured `on` state (handled by World). */

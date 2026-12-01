@@ -1,5 +1,6 @@
 import * as z from 'zod/mini';
 import { capabilityIds } from '../content/level-settings';
+import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
@@ -47,6 +48,8 @@ export const worldSnapshotSchema = z.strictObject({
   })), {}),
   /** Capabilities installed by floppy (shared by the visit); absent when none, or in older snapshots. */
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
+  /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
+  projector: z.optional(projectorSchema),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
@@ -60,8 +63,19 @@ export type WorldAction =
   | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
   | { readonly type: 'grip' }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
-  /** A projected photo reaching a reader this tick (the view decides where the photo lands). */
+  /**
+   * Older replays only: a projected photo reaching a reader. World now finds the reader itself
+   * from the projector state (lot O0); the action is still accepted.
+   */
   | { readonly type: 'read-photo'; readonly entity: string; readonly code: string }
+  /** A photo just taken: what the geometry found in its frame (never pixels). */
+  | { readonly type: 'photo'; readonly content: PhotoContent }
+  /** Records the last photo on the active photo floppy (carried, not write-protected). */
+  | { readonly type: 'memorize' }
+  /** Brings back the photo before the last one taken (`last`) or recorded on the floppy (`memory`). */
+  | { readonly type: 'photo-undo'; readonly slot: 'last' | 'memory' }
+  /** Projector switch, throw ratio, corrections or projected slot. */
+  | ({ readonly type: 'projector' } & ProjectorChange)
   /** Terminal answers resolve immediately for the dialog and are logged before the next tick. */
   | { readonly type: 'answer'; readonly entity: string; readonly text: string }
   /** Neck up or down by one step (refused if the head would hit something). */

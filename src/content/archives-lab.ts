@@ -2,10 +2,10 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Ghost Protocol (docs/29-ghost-protocol.md): the relay terminal knows the real code (found in
+ * Ghost Protocol (docs/31-ghost-protocol.md): the relay terminal knows the real code (found in
  * this room: the colour of the lamp on the north wall) and, the level enabling it, the codes of a
  * former installation. Such a code gets a dry answer from the terminal and lights nothing. The
- * fictional maintenance sheet published beside the game (docs/29 § 4) is never loaded by it.
+ * fictional maintenance sheet published beside the game (docs/31 § 4) is never loaded by it.
  */
 export function archivesRoom(): Room {
   const shell = createClosedRoom('archives-lab', 'Archives fictives : anciens codes', { width: 5, depth: 5, height: 2.5 });

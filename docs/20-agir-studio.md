@@ -341,7 +341,7 @@ Statut : spécification uniquement, non implémentée. Contrat principal : [char
 
 Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la section « Niveau » de l'inspecteur : taille, départ du robot, structure, style, ambiance, batterie, puis deux blocs.
 
-- **Capacités du robot** : pour la lampe, le saut, l'appareil photo, le projecteur, le zoom, la pince, la mémoire photo et le carnet, « Défaut », « Dès le début », « Par disquette » ou « Désactivée ». « Par disquette » attend une disquette de type « Capacité » dont la « Capacité accordée » est réglée, insérée dans une console AGI-R qui l'accepte. Contrat : [docs/28 § 3 bis](28-parametres-niveau.md).
-- **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/29](29-ghost-protocol.md).
+- **Capacités du robot** : pour la lampe, le saut, l'appareil photo, le projecteur, le zoom, la pince, la mémoire photo et le carnet, « Défaut », « Dès le début », « Par disquette » ou « Désactivée ». « Par disquette » attend une disquette de type « Capacité » dont la « Capacité accordée » est réglée, insérée dans une console AGI-R qui l'accepte. Contrat : [docs/30 § 3 bis](30-parametres-niveau.md).
+- **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/31](31-ghost-protocol.md).
 
 Scènes Lab de référence : « Modules du robot : lampe et saut » et « Archives fictives : anciens codes ».

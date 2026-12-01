@@ -1,5 +1,9 @@
-import { intersectBox } from '../core/segment';
-import type { Entity } from '../content/room';
+/**
+ * Reference tracer of lot P5, kept only for the parity test of the shared optical layer
+ * (src/runtime/optics/). Not used by the runtime.
+ */
+import { intersectBox } from '../../src/core/segment';
+import type { Entity } from '../../src/content/room';
 
 type Point = Entity['position'];
 type Segment = [Point, Point];

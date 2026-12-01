@@ -1,10 +1,10 @@
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
-import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
+import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
-import { KEYSTONE, RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
+import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
@@ -40,8 +40,8 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
     notebook?: Notebook; roomTitle?: (id: string) => string;
-    /** A photo kept in the red photo memory (the campaign saves it with the visit). */
-    onPhotoMemory?: (kept: KeptPhoto) => void;
+    /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
+    onPhotoDisk?: (record: DiskRecord) => void;
     /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
     autopilot?: (tick: number) => readonly [number, number];
     /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
@@ -52,6 +52,30 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  const projector = world.projector;
+  // The robot brings its photos (logical contents) into the room before the initial snapshot:
+  // its last photo and the photo of each floppy of this room it already knows.
+  projector.adopt({
+    last: photo.lastContent,
+    disks: new Map(world.photoDisks.flatMap(({ id }) => {
+      const stored = photo.disk(world.photoDiskKey(id));
+      return stored ? [[id, stored.content] as const] : [];
+    })),
+    slot: photo.selected,
+  }, new Map(world.photoDisks.flatMap(({ id }) => {
+    const authored = world.authoredPhoto(id);
+    return authored ? [[id, authored] as const] : [];
+  })));
+  // Floppies recorded by the room author: their picture loads like any image of the room.
+  for (const { id } of world.photoDisks) {
+    const authored = world.authoredPhoto(id);
+    const key = world.photoDiskKey(id);
+    const image = authored?.images[0]?.image;
+    if (!authored || !image || photo.disk(key)) continue;
+    void import('../loading/pictures').then(pictures => pictures.pictureImage(image)).then(picture => {
+      if (picture && !photo.disk(key)) photo.setDisk(key, picture, authored, 0);
+    }).catch(() => undefined);
+  }
   // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
   const clock = new EngineClock();
   const controller = new AbortController();
@@ -59,10 +83,6 @@ export function startSession(
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)),
     options.editable);
-  // The photo (shared by the rooms of a visit) shows its memory slot only where it is allowed. Set
-  // once the view exists: a session that fails to start leaves the previous room's setting alone.
-  photo.memoryAllowed = world.capability('photoMemory') !== 'off';
-  if (!photo.memoryAllowed && photo.selected === 'memory') photo.selected = 'last';
   /** Orbit target in edit mode (selection or room centre); the robot otherwise. */
   let focus: [number, number, number] | undefined;
   const metrics = new Metrics();
@@ -84,15 +104,12 @@ export function startSession(
    */
   const aimGoal: [number, number, number] = [...world.body.aim];
   let aimSmooth: [number, number, number] = [...world.body.aim];
-  let projecting = false;
-  /** Corrections of the projected picture chosen by the player (keystone, mirrors). */
-  let slideAdjust: { keystone: [number, number]; flip: [boolean, boolean] } = { keystone: [0, 0], flip: [false, false] };
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
   /**
-   * Level capabilities (docs/28): an unavailable one refuses its control with a short reason in
+   * Level capabilities (docs/30): an unavailable one refuses its control with a short reason in
    * the status line. Within a session they can only be gained (a floppy), never lost.
    */
   let capabilityNotice = '';
@@ -106,35 +123,22 @@ export function startSession(
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
     zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
-    toggleProjector: () => toggleProjection(),
+    toggleProjector: () => queue.push({ type: 'projector', toggle: true }),
     lean: direction => leanHead(direction),
-    select: slot => {
-      if (slot === 'memory' && !photo.memoryAllowed) {
-        allowed('photoMemory');
-        return;
-      }
-      if (!photo.select(slot)) return;
-      // Each photo is projected at its real size from where it was taken (1:1 throw).
-      projectionThrow = clampThrow(photo.projected!.throwRatio);
+    // Each photo is projected at its real size from where it was taken (1:1 throw, set by World).
+    select: slot => queue.push({ type: 'projector', slot }),
+    keystone: (axis, direction) => queue.push({ type: 'projector', keystoneStep: [axis, direction] }),
+    flip: axis => queue.push({ type: 'projector', flipAxis: axis }),
+    resetProjection: () => queue.push({ type: 'projector', reset: true }),
+    memorize: () => { if (projector.canMemorize) queue.push({ type: 'memorize' }); },
+    undo: slot => queue.push({ type: 'photo-undo', slot }),
+    nextDisk: () => {
+      const carried = projector.carriedDisks;
+      const next = carried[(carried.indexOf(projector.activeDisk ?? '') + 1) % Math.max(1, carried.length)];
+      // Only the choice of floppy: a blank one has no photo to project yet (the change is all or nothing).
+      if (next) queue.push({ type: 'projector', disk: next });
     },
-    keystone: (axis, direction) => {
-      const next: [number, number] = [...slideAdjust.keystone];
-      next[axis] = clamp(Math.round((next[axis] + direction * KEYSTONE.step) * 100) / 100, -KEYSTONE.max, KEYSTONE.max);
-      slideAdjust = { ...slideAdjust, keystone: next };
-    },
-    flip: axis => {
-      const next: [boolean, boolean] = [...slideAdjust.flip];
-      next[axis] = !next[axis];
-      slideAdjust = { ...slideAdjust, flip: next };
-    },
-    resetProjection: () => { slideAdjust = { keystone: [0, 0], flip: [false, false] }; },
-    memorize: () => {
-      if (!allowed('photoMemory')) return;
-      const kept = photo.memorize();
-      if (!kept) return;
-      projectionThrow = clampThrow(kept.throwRatio);
-      options.onPhotoMemory?.(kept);
-    },
+    toggleExposure: () => { photo.exposure = photo.exposure === 'auto' ? 'fixed' : 'auto'; },
   });
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
@@ -142,8 +146,6 @@ export function startSession(
   chargeGauge.append(document.createElement('i'));
   host.append(chargeGauge);
   let viewZoom = 52;
-  /** Projector throw ratio chosen by the player (Page↑ widens the angle, Page↓ narrows it). */
-  let projectionThrow: number = PROJECTOR_THROW.default;
   // First-person photo frame: the part of the view the photo keeps.
   const frameOutline = host.querySelector<HTMLElement>('.photo-frame') ?? Object.assign(document.createElement('span'), { className: 'photo-frame' });
   frameOutline.setAttribute('aria-hidden', 'true');
@@ -233,11 +235,6 @@ export function startSession(
   const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
   canvas.tabIndex = 0;
   let gripNotice = '';
-  /** Switching off always works; switching on needs a photo and the projector capability. */
-  function toggleProjection() {
-    if (projecting) projecting = false;
-    else if (photo.projected && allowed('projector')) projecting = true;
-  }
   function toggleBinoculars() {
     if (binoculars) binoculars = false;
     else if (allowed('zoom')) binoculars = true;
@@ -317,6 +314,8 @@ export function startSession(
   function suspend() {
     pressed.clear();
     queue.length = 0;
+    // A photo whose action was dropped never becomes the last photo.
+    photo.dropPending();
     world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
@@ -361,7 +360,7 @@ export function startSession(
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
-    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting, throwRatio: projectionThrow, charge: chargeSeconds(), adjust: slideAdjust };
+    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip } };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -421,18 +420,28 @@ export function startSession(
     const aim = clampAim(aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
-    const slide = photo.projected;
-    if (projecting && slide?.code) {
-      const target = photoTarget();
-      if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: slide.code });
-    }
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
+      // The photo taken becomes the last one only if World accepted it (battery, order of actions).
+      if (action.type === 'photo') photo.settle(action.content, result === true);
+      // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
+      const disk = projector.activeDisk;
+      if (action.type === 'memorize' && result === true && disk) {
+        const record = photo.memorize(world.photoDiskKey(disk), projector.disks.get(disk)!.content);
+        if (record) options.onPhotoDisk?.(record);
+      }
+      if (action.type === 'photo-undo' && result === true) {
+        const record = photo.undo(action.slot, disk ? world.photoDiskKey(disk) : undefined);
+        if (record) options.onPhotoDisk?.(record);
+      }
       if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
-        : action.type === 'grip' || action.type === 'rotate-grip' ? 'gripper' : undefined;
+        : action.type === 'grip' || action.type === 'rotate-grip' ? 'gripper' : action.type === 'photo' ? 'camera'
+          : action.type === 'memorize' || (action.type === 'photo-undo' && action.slot === 'memory') ? 'photoMemory'
+            : action.type === 'projector' ? (!world.can('projector') ? 'projector' : action.slot === 'memory' || action.disk ? 'photoMemory' : undefined)
+              : undefined;
       if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
       else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
       if (action.type === 'grip') {
@@ -469,8 +478,8 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision, photo.projected?.key, slideAdjust.keystone.join(','), slideAdjust.flip.join(','),
-        world.body.aim.join(','), projectionThrow, charging?.ticks ?? -1,
+        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -521,9 +530,10 @@ export function startSession(
           if (shot && sounds.play('shutter')) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
           if (shot) {
             for (const clue of shot.clues) note(photoNote(world.room.id, clue));
-            // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
-            projectionThrow = clampThrow(shot.shotThrow);
-            expose('photoImages', shot.images.map(image => image.image).join(','));
+            // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
+            queue.push({ type: 'photo', content: shot.content });
+            expose('photoImages', shot.content.images.map(image => image.image).join(','));
+            expose('photoCode', shot.content.code ?? '');
             expose('photoClues', JSON.stringify(shot.boxes.map(({ id, box }) => ({ id, box: box.map(value => Number(value.toFixed(3))) }))));
 
           }
@@ -533,12 +543,17 @@ export function startSession(
       expose('robotHeading', world.heading.toFixed(3));
       expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
       expose('photos', String(photo.revision));
-      expose('projectedPhoto', photo.projected ? photo.selected : 'none');
-      expose('photoMemory', photo.memory ? 'kept' : world.photoMemory ? 'ready' : 'none');
+      // The pixels shown follow what World projects: the slot and the floppy it reads.
+      const activeDisk = projector.activeDisk;
+      const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
+      photo.select(projector.projectedSlot ?? projector.slot, diskKey);
+      expose('projectedPhoto', projector.projected && photo.projected ? photo.selected : 'none');
+      expose('photoMemory', photo.memory ? 'kept' : activeDisk ? 'ready' : 'none');
+      expose('photoDisk', diskKey ?? '');
       // Slot pictures, encoded once per new photo.
       if (photo.revision !== pictures.lastRevision) {
         pictures.lastRevision = photo.revision;
-        pictures.last = photo.revision ? photo.image.toDataURL('image/jpeg', 0.85) : '';
+        pictures.last = photo.image ? photo.image.toDataURL('image/jpeg', 0.85) : '';
       }
       if (photo.memory !== pictures.memoryCanvas) {
         pictures.memoryCanvas = photo.memory;
@@ -566,16 +581,22 @@ export function startSession(
         drawnFrames++;
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
-      expose('projectionThrow', projectionThrow.toFixed(2));
+      expose('projectionThrow', projector.throwRatio.toFixed(2));
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
       robotHud.update({
-        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting,
+        firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: world.photoMemory, roll: world.body.aim[2], keystone: slideAdjust.keystone, flip: slideAdjust.flip,
-        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'), memorySlot: photo.memoryAllowed,
+        canMemorize: projector.canMemorize, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        disk: activeDisk ? {
+          label: world.room.entities.find(entity => entity.id === activeDisk)?.label ?? activeDisk,
+          index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
+        } : undefined,
+        undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
+        exposure: photo.exposure,
+        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
       });
-      expose('projectionAdjust', `${slideAdjust.keystone.join(',')}|${slideAdjust.flip.map(Number).join('')}`);
+      expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
@@ -586,7 +607,7 @@ export function startSession(
         }
       }
       const { list, target } = targets();
-      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting, projectionThrow, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
@@ -671,11 +692,11 @@ export function startSession(
     // Lean the head left or right (the photo and the projected picture lean with it).
     if (key === 'c') leanHead(-1);
     if (key === 'v') leanHead(1);
-    if (key === 'p' && !event.repeat) toggleProjection();
+    if (key === 'p' && !event.repeat && photo.projected) queue.push({ type: 'projector', toggle: true });
     // Projection angle: wider (larger picture) or narrower, by steps, while a photo is available.
     if ((key === 'pageup' || key === 'pagedown') && photo.projected && !event.defaultPrevented) {
       event.preventDefault();
-      projectionThrow = clampThrow(key === 'pageup' ? projectionThrow / PROJECTOR_THROW.step : projectionThrow * PROJECTOR_THROW.step);
+      queue.push({ type: 'projector', throwStep: key === 'pageup' ? -1 : 1 });
     }
     if (key === 'g' && !event.repeat) queue.push({ type: 'grip' });
     if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
@@ -856,6 +877,7 @@ export function startSession(
     notebook,
     toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
+      photo.dropPending();
       robotHud.dispose();
       chargeGauge.remove();
       interactButton.remove();

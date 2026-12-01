@@ -13,10 +13,10 @@ const floppy = (disk: Record<string, unknown>) => ({
   mechanism: { type: 'item', disk: { label: 'Module', ...disk } },
 });
 
-describe('réglages de niveau (schéma v11+)', () => {
-  it('migre une salle v10 ou v11 sans rien changer d’autre que la version', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(12);
-    for (const version of [10, 11]) {
+describe('réglages de niveau (schéma v12+)', () => {
+  it('migre une salle v10, v11 ou v12 sans rien changer d’autre que la version', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(13);
+    for (const version of [10, 11, 12]) {
       const old = { ...fixture, schemaVersion: version };
       expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
       const parsed = roomSchema.parse(old);
@@ -65,11 +65,9 @@ describe('manifeste de campagne', () => {
 });
 
 describe('résolution des capacités', () => {
-  it('sans réglage : comportement du moteur avant v11', () => {
+  it('sans réglage : tout est disponible, comme avant les réglages de niveau', () => {
     const all = resolveCapabilities({});
-    for (const id of capabilityIds) expect(all[id]).toBe(id !== 'photoMemory');
-    // The photo memory still needs its red floppy, carried.
-    expect(capabilityAvailable('photoMemory', { carriesPhotoDisk: true })).toBe(true);
+    for (const id of capabilityIds) expect(all[id]).toBe(true);
   });
 
   it('le niveau l’emporte sur la campagne, la campagne sur le défaut', () => {
@@ -86,12 +84,10 @@ describe('résolution des capacités', () => {
     expect(capabilityAvailable('lamp', { room: { lamp: 'disk' }, acquired })).toBe(false);
   });
 
-  it('photoMemory : la disquette rouge portée ou installée suffit en disk ; start s’en passe ; off l’interdit', () => {
+  it('photoMemory suit la même règle que les autres capacités', () => {
     expect(capabilityAvailable('photoMemory', { room: { photoMemory: 'disk' } })).toBe(false);
     expect(capabilityAvailable('photoMemory', { room: { photoMemory: 'disk' }, acquired: new Set(['photoMemory']) })).toBe(true);
-    expect(capabilityAvailable('photoMemory', { room: { photoMemory: 'start' } })).toBe(true);
-    expect(capabilityAvailable('photoMemory', { room: { photoMemory: 'off' }, carriesPhotoDisk: true })).toBe(false);
-    expect(capabilityAvailable('jump', { room: { jump: 'disk' }, carriesPhotoDisk: true })).toBe(false);
+    expect(capabilityAvailable('photoMemory', { room: { photoMemory: 'off' }, acquired: new Set(['photoMemory']) })).toBe(false);
   });
 
   it('résultat immuable', () => {

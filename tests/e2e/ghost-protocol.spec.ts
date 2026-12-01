@@ -1,4 +1,4 @@
-// Ghost Protocol (docs/29-ghost-protocol.md) : anciens codes, archives statiques jamais chargées.
+// Ghost Protocol (docs/31-ghost-protocol.md) : anciens codes, archives statiques jamais chargées.
 import { expect, test, type Page } from '@playwright/test';
 
 async function downloadRoom(page: Page) {

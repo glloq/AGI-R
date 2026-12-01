@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Robot modules (docs/28-parametres-niveau.md § 3 bis): in this room the lamp and the jump wait
+ * Robot modules (docs/30-parametres-niveau.md § 3 bis): in this room the lamp and the jump wait
  * for their floppy (`disk`), the camera is forbidden (`off`). Insert « Module lampe » into the
  * powered console, then light the sensor in the dark corner with F; insert « Module saut », then
  * hop onto the 12 cm step with Space. Installed modules stay after the floppy is ejected.

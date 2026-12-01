@@ -1,12 +1,12 @@
 # Ghost Protocol — archives fictives et fausses pistes diégétiques
 
-Statut : IMPLÉMENTÉ le 2026-12-01 pour GP-1 à GP-3 (voir STATUS et [ADR 0027](adr/0027-ghost-protocol.md)) ; export d'archives depuis le Studio non fait. Non qualifié matériel.
+Statut : IMPLÉMENTÉ le 2026-12-01 pour GP-1 à GP-3 (voir STATUS et [ADR 0034](adr/0034-ghost-protocol.md)) ; export d'archives depuis le Studio non fait. Non qualifié matériel.
 Audit : main au commit a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
 Périmètre : spécification pour Codex ; aucune modification du moteur. Origine : branche design/ghost-protocol (docs/ghost-protocol.md), renumérotée le 2026-12-01.
 
 ## Dépendance préalable : paramètres du niveau
 
-Voir [Paramètres globaux du niveau](28-parametres-niveau.md), qui prime sur les détails de cette spécification en cas de divergence. Implémenter d'abord LS-1 à LS-4 selon ce document. L'activation est au niveau de Room.settings.ghostProtocol.enabled (absent = false), le message du niveau est un défaut et le terminal conserve uniquement ses anciennes réponses et son éventuelle surcharge de message. Le choix de publication est un paramètre auteur, pas un état runtime. Les archives restent séparées du chargement. Les réglages de niveau sont conservés dans le même document Room.
+Voir [Paramètres globaux du niveau](30-parametres-niveau.md), qui prime sur les détails de cette spécification en cas de divergence. Implémenter d'abord LS-1 à LS-4 selon ce document. L'activation est au niveau de Room.settings.ghostProtocol.enabled (absent = false), le message du niveau est un défaut et le terminal conserve uniquement ses anciennes réponses et son éventuelle surcharge de message. Le choix de publication est un paramètre auteur, pas un état runtime. Les archives restent séparées du chargement. Les réglages de niveau sont conservés dans le même document Room.
 
 ## 1. Objectifs et limites
 
@@ -60,7 +60,7 @@ Introduire un type AnswerResult central si utile ; adapter les consommateurs exh
 
 Proposition :
 ```text
-docs/29-ghost-protocol.md            # vraie documentation développeur
+docs/31-ghost-protocol.md            # vraie documentation développeur
 tools/generate-ghost-archives.mjs    # optionnel, génération Node au build
 public/archives/r01/                # contenu fictif
   index.html                        # optionnel : page d'archives statique

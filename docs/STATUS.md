@@ -32,6 +32,44 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
+## Moteur optique et photo (lots O0–O7, 2026-12-01)
+
+Plan, faisabilité et critères : [docs/27](27-moteur-optique-faisabilite.md). Guide auteur : [docs/28](28-guide-enigmes-optiques.md). Décisions : ADR [0026](adr/0026-couche-optique-et-projecteur-dans-le-monde.md) à [0032](adr/0032-banc-optique-montage-et-cardan.md). Schéma de salle v11, point de reprise v3, 18 scènes du Lab dans 6 salles de présentation.
+
+| Lot | État | Preuves et limites |
+|---|---|---|
+| O0 Socle | Implémenté et testé | **Couche commune** `runtime/optics/` (éléments, traçage, spectre RGB en flottants), `World.opticalResult` lu par la vue. **Parité** avec l'ancien traceur sur toutes les scènes du Lab et plus de 100 états (`tests/optics-parity.test.ts`). **Projecteur dans le monde** (`runtime/robot-projector.ts`) : actions `photo`, `memorize` et `projector`, instantané, rejeu. Le lecteur photo est lu par le monde au tick (`tests/robot-projector.test.ts`). Libellé « Émetteur de rayon (laser) ». Limite : les réglages du projecteur attendent le tick suivant (un tick de retard, et rien pendant la pause du Lab). |
+| O1 Support photo | Implémenté et testé | **Une photo par disquette photo**, lisible et inscriptible seulement quand le robot la porte. Photo d'auteur et protection en écriture (schéma v11), choix de la disquette active, une annulation par emplacement, exposition fixe. **Photo d'une projection** : la nouvelle photo garde les images et le code projetés. **Sauvegarde v3** : PNG dans le store IndexedDB `photos`, écrits dans une seule transaction avec le point de reprise, nettoyage des photos remplacées, migration v2 → v3 ([ADR 0034](adr/0027-disquette-photo-support-et-sauvegarde-binaire.md)). Disquette photo voyageuse dans l'atelier de la campagne. Studio : photo d'auteur, code, protection. Lab « Photo : supports et projections » (`photo-floppy`, `photo-recursive`). Tests : `tests/photo-floppy.test.ts` ; e2e `tests/e2e/photo-optics.spec.ts` (4 scénarios, dont le rechargement du navigateur). Limites : la console n'affiche pas la photo d'une disquette ; l'annulation n'est pas sauvegardée. |
+| O2 Photo et miroirs plans | Implémenté et testé, non qualifié matériel | **Images du projecteur** dans les miroirs plans (`runtime/optics/photo-path.ts`) : image retournée, découpée au contour du miroir, lumière seulement devant lui, atténuation 0,9, **2 réflexions au plus dans tous les profils** (exploration au meilleur d'abord). **Rendu** : pool fixe de 3 spots à carte et ombre, plan proche au miroir, correctif unique de la boucle des spots (`rendering/projection-clip.ts`), préchauffage 0–3 spots. **Logique** : lecteur photo au bout du rayon après les miroirs, `light-sensor.projector` (v11) échantillonné sur sa surface, calage qui suit le haut du projecteur (roulis, sol, plafond) et `match.through` facultatif ([ADR 0028](adr/0028-projections-par-miroirs-plans.md)). Lab « Photo : miroirs » (`photo-mirror`, `photo-double-mirror`). Tests : `tests/photo-path.test.ts` ; e2e « photo et miroir » (répété 2 fois), aucune erreur WebGL. Limites : occultation partielle projecteur → miroir non propagée ; pas de photo d'une image vue dans un miroir ; coût GPU de 3 cartes d'ombre mesuré seulement en rendu logiciel. |
+| O3 Lentilles et miroirs courbes | Implémenté et testé, non qualifié matériel | Mécanisme `lens` (sphérique ou cylindrique, focale signée, transmission) et `mirror.curvature` (schéma v11). **Lasers** : déviation paraxiale du rayon central, enveloppe du faisceau et **concentration** bornée (× 16), `receiver.threshold`. **Photo** : image du projecteur par une lentille ou un miroir courbe (point image, repère ajusté sur les rayons, flux conservé), lentille cylindrique étirant un seul axe. Lentilles sur un calque vu seulement par l'ombre du projecteur direct ([ADR 0029](adr/0029-lentilles-et-miroirs-courbes.md)). Assets `lens`, `mirror-concave`, `mirror-convex` (600 triangles au plus). Studio : catalogue (lentilles convergente, divergente, cylindrique ; miroirs concave, convexe), champs focale, forme, courbure, seuil. Lab « Optique : lentilles » et « Optique : miroirs courbes et combinaisons » (6 scènes). Tests : `tests/lens-optics.test.ts`, `tests/lens-scenes.test.ts` ; e2e « lentilles ». Limites : pas de flou de mise au point (projecteur sténopé) ; une seconde lentille ne coupe pas la lumière non déviée d'une image. |
+| O4 Filtres, diaphragme, matrice | Implémenté et testé (sauf écran translucide) | `optical-filter.rgb` (neutre, couleur libre) appliqué à la photo traversante (teinte, contour, calque optique). Mécanisme `aperture` (diaphragme à ouverture pilotée, masque). `light-sensor.spectrum`. Mécanisme `photo-matrix` (2 × 2 à 5 × 5, motif 1/0/?), lu sur la géométrie et le **contenu d'auteur** régénéré, jamais les pixels ([ADR 0030](adr/0030-filtres-diaphragmes-matrice.md)). Assets `optical-diaphragm`, `photodiode-array`. Lab « Photo : filtres, diaphragme et matrice » (3 scènes). Tests : `tests/mask-scenes.test.ts` ; e2e « filtre partiel, diaphragme et matrice ». Limites : pas d'écran translucide, une seule ouverture par masque. |
+| O5 Séparateur et prisme | Implémenté et testé | Mécanismes `splitter` (part réfléchie) et `prism` (déviation, dispersion), schéma v11. Traceur laser en file de branches déterministe, **8 branches au plus par source** ; dispersion RGB pour les lasers seulement ; pour la photo, image de séparateur et rotation par le prisme ([ADR 0031](adr/0031-branches-separateur-et-prisme.md)). Assets `beam-splitter`, `prism`. Lab « Optique : séparateur et prisme ». Tests : `tests/lens-scenes.test.ts` (dont le plafond de branches), `tests/lens-optics.test.ts` ; e2e « séparateur et prisme ». Limites : pas de dispersion d'une photo ; déviation constante du prisme. |
+| O6 Banc optique | Implémenté et testé | Champ `mount` (optique portée par un chariot-coulisse, crans de manivelle ou de levier), miroir à cardan (`gimbal`, entrée `tilt`), pince étendue aux lentilles, séparateurs, prismes, diaphragmes et filtres ([ADR 0032](adr/0032-banc-optique-montage-et-cardan.md)). Assets `optical-rail`, `optical-carriage`. Scène `optical-bench` (laser, lentille sur chariot, cardan, détecteur exigeant en hauteur). Tests : `tests/lens-scenes.test.ts` (banc, pince et lentille) ; e2e « banc optique ». Limites : pas de socket « support » ; `mount` en JSON dans le Studio. |
+| O7 Intégration et qualification | Implémenté et testé, **NON QUALIFIÉ matériel** | Couche de débogage « Optique » du Lab : cônes des projections, axes et foyers, raison de fin de chaque rayon en clair (`data-optic-reasons`). Scène combinée `optical-combination` (photo, miroir, filtre rouge, capteur rouge). [Guide auteur](28-guide-enigmes-optiques.md). Mesure logicielle (Chromium 156, SwiftShader, 1280 × 720, robot tournant en continu, donc ombres des projecteurs recalculées à chaque image) sur `optical-combination` : sans projection 39 appels, 11–12 FPS ; avec 3 projections 63 appels, 9–10 FPS. Ce rendu logiciel ne qualifie aucun matériel : B04 reste à mesurer sur HD 520 et HD 4400 (docs/03). Non fait : reflet planaire (« photographier une image vue dans un miroir »), écran translucide, socket support, affichage de la photo d'une disquette sur la console. |
+
+**Audit indépendant avant fusion (2026-12-01).** Onze points relevés sur la branche, tous traités :
+- Corrigés, chacun avec un test de non-régression (`tests/optics-audit.test.ts`, `tests/photo-path.test.ts`) :
+  - cache des projections périmé quand un corps bouge ;
+  - lumière directe qui traversait les miroirs, lentilles et prismes, dans la logique et dans le rendu ;
+  - diaphragme tourné par la pince ;
+  - photo logique sans pixels après un rechargement (le monde adopte les images du robot, ou le contenu d'auteur) ;
+  - changement du projecteur appliqué à moitié ;
+  - photo acceptée par la logique avant ses pixels (photos en attente jusqu'à l'action) ;
+  - prisme : couleur seule et faisceau inversé ;
+  - séparateur au plafond de branches ;
+  - disquette photo de la campagne déclarée dans toutes les salles ;
+  - proportions d'une ancienne photo bornées ;
+  - un élément caché derrière un autre plus proche ne reçoit plus la lumière.
+- Documenté, non corrigé : aucune lumière entre une lentille et son image réelle (ADR 0029).
+
+Contre-vérification des corrections. Deux régressions trouvées, corrigées et testées :
+- les anciennes sauvegardes étaient refusées : une salle qui déclare un objet venu d'ailleurs le compte absent si l'instantané ne le montre pas ;
+- une optique derrière un séparateur ne recevait plus la projection : un séparateur ne cache rien.
+
+Deux points mineurs aussi :
+- une photo en attente est appariée par identité et oubliée quand la file d'actions est vidée ;
+- dans le rendu, l'image d'un élément traverse encore les éléments placés après lui, alors que la logique l'arrête. Les miroirs, lentilles, prismes et filtres ne portent plus d'ombre pour les lampes de la salle. C'est documenté.
+
 ## Interactions focalisées : panneau par objet (I1–I5, 2026-12-01)
 
 Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md).
@@ -874,7 +912,7 @@ Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le 
 
 ## Animation de démarrage V5 — intégrée (2026-12-01)
 
-Branche `feat/loading-animation-v5` fusionnée sur `claude/nifty-gauss-vc0k6m`, puis corrigée selon la [proposition](27-proposition-studio-chargement-ghost.md) et les décisions du concepteur.
+Branche `feat/loading-animation-v5` fusionnée sur `claude/nifty-gauss-vc0k6m`, puis corrigée selon la [proposition](29-proposition-studio-chargement-ghost.md) et les décisions du concepteur.
 
 - Référence esthétique approuvée : `public/demos/agi-r-loading-v5.html` ; séquence de 1,50 s, orbite de 650 ms, traînée dissipée, collision courte.
 - **Plein écran animé au premier démarrage du document seulement** ; ensuite, chaque chargement (scène du Lab, essai du Studio, salle du Player, perte de contexte) affiche une **carte compacte** (`#boot.boot--compact`, logo fixe réduit) au-dessus de la vue assombrie. Transmissions : immédiates en plein écran, après 1,5 s de chargement en carte compacte ; jamais d'attente ajoutée.
@@ -888,17 +926,17 @@ Branche `feat/loading-animation-v5` fusionnée sur `claude/nifty-gauss-vc0k6m`, 
 
 ## Mise à jour Studio, niveau, démarrage et Ghost Protocol (2026-12-01)
 
-Plan et décisions : [proposition](27-proposition-studio-chargement-ghost.md), [réglages de niveau](28-parametres-niveau.md), [Ghost Protocol](29-ghost-protocol.md), ADR [0026](adr/0026-capacites-par-niveau-et-disquette.md) et [0027](adr/0027-ghost-protocol.md).
+Plan et décisions : [proposition](29-proposition-studio-chargement-ghost.md), [réglages de niveau](30-parametres-niveau.md), [Ghost Protocol](31-ghost-protocol.md), ADR [0033](adr/0033-capacites-par-niveau-et-disquette.md) et [0034](adr/0034-ghost-protocol.md).
 
 | Lot | État | Livré | Reste |
 |---|---|---|---|
 | U0 démarrage V5 | ✅ 🔬 | Voir section précédente | Temps de boot mesuré, B07 matériel |
-| LS-1 contrat | ✅ | Schéma v11 : `settings.capabilities` (`start` / `disk` / `off`), `disk.grants`, `capabilities` du manifeste de campagne ; résolveur pur `content/level-settings.ts` | — |
+| LS-1 contrat | ✅ | Schéma v12 : `settings.capabilities` (`start` / `disk` / `off`), `disk.grants`, `capabilities` du manifeste de campagne ; résolveur pur `content/level-settings.ts` | — |
 | LS-2 Studio | ✅ | Bouton « Niveau » (section de l'inspecteur renommée « Niveau ») : un sélecteur par capacité, bloc Ghost Protocol ; « Capacité accordée » des disquettes ; reconstruction de la vue d'édition quand les réglages changent | Onglets séparés, presets (LS-7) |
 | LS-3 capacités | ✅ | `World.can()` : lampe (allumage), saut, pince, lecture photo du projecteur refusés sans capacité ; installation par console ; ensemble acquis partagé par la visite, dans les instantanés ; session : photo, zoom, jumelles, projection, emplacement mémoire, carnet refusés avec motif ; commandes de la vue robot désactivées ; scène Lab « Modules du robot » | Diagnostics auteur (LS-4), ressources des capacités interdites (LS-6) |
-| GP-1 à GP-3 | ✅ | Schéma v12 : `terminal.ghost`, `settings.ghostProtocol` ; résultat `ghost` sans mutation, message terminal > niveau > générique ; Studio (Niveau, inspecteur du terminal) ; scène Lab « Archives fictives » ; fiche statique `public/archives/r01/maintenance/relais-b2.txt` | Export d'archives depuis le Studio (facultatif) |
+| GP-1 à GP-3 | ✅ | Schéma v13 : `terminal.ghost`, `settings.ghostProtocol` ; résultat `ghost` sans mutation, message terminal > niveau > générique ; Studio (Niveau, inspecteur du terminal) ; scène Lab « Archives fictives » ; fiche statique `public/archives/r01/maintenance/relais-b2.txt` | Export d'archives depuis le Studio (facultatif) |
 
-Comportement sans réglage : identique à avant (toutes les salles de la campagne se valident sans `settings` ; `photoMemory` reste liée à la disquette photo portée). Le passage en v12 change l'empreinte `roomFingerprint` de toutes les salles, comme chaque montée de version ; aucune donnée sauvegardée ne la compare. Les sauvegardes de campagne restent en v2 (les capacités acquises sont dans les instantanés de salle).
+Comportement sans réglage : identique à avant (toutes les salles de la campagne se valident sans `settings`). Après la fusion avec les lots optiques de main, `photoMemory` désigne l'usage des disquettes photo portées par le projecteur : sans la capacité, elles sont inertes (rien enregistré, rien projeté depuis elles) ; la disquette photo reste le support nécessaire quelle que soit la source. Les passages en v12 et v13 (après la v11 optique de main) changent l'empreinte `roomFingerprint` de toutes les salles, comme chaque montée de version ; aucune donnée sauvegardée ne la compare. Les capacités acquises sont dans les instantanés de salle : la sauvegarde de campagne (v3 depuis les lots optiques) n'a pas de champ supplémentaire.
 
 Tests ajoutés : `tests/level-settings.test.ts` (11), `tests/capabilities.test.ts` (8), `tests/ghost-protocol.test.ts` (9), `tests/boot-transmissions.test.ts` (4) ; e2e `capabilities.spec.ts` (2), `ghost-protocol.spec.ts` (2, dont aucune requête vers `/archives/`), `loading.spec.ts` (2 nouveaux).
 

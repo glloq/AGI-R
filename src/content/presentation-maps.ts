@@ -19,6 +19,9 @@ import { consoleRoom } from './console-lab';
 import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
+import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from './mask-scenes';
+import { beamSplitterRoom, lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom, opticalBenchRoom, opticalPrismRoom } from './lens-scenes';
+import { opticalCombinationRoom, photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
 import { buildPresentation, type PresentationSpec } from './presentation';
@@ -78,6 +81,59 @@ export const presentationSpecs = {
       { key: 'photo-lock', label: 'Indice photographique', door: 'photo-lock-1-door', source: photoRoom, guide: 'Vue robot [A], photo de la plaque cyan [E], puis projection [P] sur le lecteur orange.' },
       { key: 'moire', label: 'Moiré en deux trames', door: 'moire-1-door', source: moireRoom, guide: 'Photographiez la trame A [E] en vue robot, projetez-la [P] sur l’écran B à droite : un chiffre apparaît.' },
       { key: 'cipher', label: 'Secret visuel en deux images', door: 'cipher-1-door', source: cipherRoom, guide: 'Photographiez l’image A [E], projetez-la [P] sur l’écran B : le chiffre se lit, tapez-le au terminal.' },
+    ],
+  },
+  photoOptics: {
+    id: 'presentation-photo-optics', title: 'Photo : supports et projections', style: 'clean-lab',
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: photoFloppyRoom, guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
+      { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: photoRecursiveRoom, guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
+    ],
+  },
+  photoMirrors: {
+    id: 'presentation-photo-mirrors', title: 'Photo : miroirs', style: 'clean-lab',
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: photoMirrorRoom, guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
+      { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: photoDoubleMirrorRoom, guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
+      { key: 'optical-combination', label: 'Combinaison optique', door: 'door', source: opticalCombinationRoom, guide: 'Photo [E], levier du miroir, projection [P] au nord : par le miroir puis le filtre, du rouge au capteur.' },
+    ],
+  },
+  photoMasks: {
+    id: 'presentation-photo-masks', title: 'Photo : filtres, diaphragme et matrice', style: 'clean-lab',
+    lighting: { ambient: 0.45, ambientColor: '#d8e8ff', sun: true, key: { intensity: 0.6, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-filter', label: 'Filtre sur une partie de la photo', door: 'door', source: photoFilterRoom, guide: 'Photo [E], projection [P] au nord : rouge à gauche à travers le filtre, blanc à droite.' },
+      { key: 'photo-mask', label: 'Diaphragme', door: 'door', source: photoMaskRoom, guide: 'Photo [E], projection [P], levier [E] : le diaphragme fermé ne laisse que le centre.' },
+      { key: 'photo-matrix', label: 'Matrice photosensible', door: 'door', source: photoMatrixRoom, guide: 'Photo, projection, diaphragme fermé : seule la cellule centrale de la matrice s’allume.' },
+    ],
+  },
+  lenses: {
+    id: 'presentation-lenses', title: 'Optique : lentilles', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'lens-convergent', label: 'Lentille convergente', door: 'door', source: lensConvergentRoom, guide: 'Laser [E], levier : la lentille face au faisceau concentre la lumière sur le détecteur.' },
+      { key: 'lens-divergent', label: 'Lentille divergente', door: 'door', source: lensDivergentRoom, guide: 'Laser [E], levier : le rayon décentré s’écarte de l’axe vers le détecteur latéral.' },
+      { key: 'lens-cylinder', label: 'Lentille cylindrique', fullBay: true, source: lensCylinderRoom, guide: 'Photo [E], levier, projection [P] : l’image s’étire en largeur seulement.' },
+    ],
+  },
+  curved: {
+    id: 'presentation-curved', title: 'Optique : miroirs courbes et combinaisons', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'mirror-concave', label: 'Miroir concave', door: 'door', source: mirrorConcaveRoom, guide: 'Laser [E], levier : le foyer du miroir concave tombe sur le détecteur.' },
+      { key: 'mirror-convex', label: 'Miroir convexe', door: 'door', source: mirrorConvexRoom, guide: 'Laser [E], levier : le miroir bombé renvoie le rayon loin sur le côté.' },
+      { key: 'lens-combination', label: 'Deux lentilles', door: 'door', source: lensCombinationRoom, guide: 'Laser [E], levier : la seconde lentille rend le faisceau parallèle.' },
+    ],
+  },
+  branches: {
+    id: 'presentation-branches', title: 'Optique : séparateur, prisme et banc', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'beam-splitter', label: 'Séparateur de faisceau', door: 'door', source: beamSplitterRoom, guide: 'Laser [E], levier à 45° : la moitié tout droit, l’autre moitié à l’est.' },
+      { key: 'optical-prism', label: 'Prisme', door: 'door', source: opticalPrismRoom, guide: 'Laser [E], levier : le prisme debout étale les couleurs, rouge et bleu.' },
+      { key: 'optical-bench', label: 'Banc optique', door: 'door', source: opticalBenchRoom, guide: 'Laser [E], cardan (deux leviers), manivelle du chariot : le foyer monte au détecteur.' },
     ],
   },
   lights: {

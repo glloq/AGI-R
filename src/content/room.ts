@@ -38,7 +38,7 @@ const mechanisms = z.discriminatedUnion('type', [
     answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 12),
     hint: z.optional(text(1, 240)),
     /**
-     * Ghost Protocol (v12, docs/29-ghost-protocol.md): codes of a former, fictional installation.
+     * Ghost Protocol (v13, docs/31-ghost-protocol.md): codes of a former, fictional installation.
      * When the level enables it, such a code gets `message` (or the level's) instead of « incorrect »,
      * and changes nothing in the room.
      */
@@ -74,9 +74,17 @@ const mechanisms = z.discriminatedUnion('type', [
     image: z.optional(z.enum(artworkIds)),
     colour: z.optional(z.boolean()),
     /**
+     * Photo floppy only: a photo recorded by the room author (an image of the library or an
+     * imported texture, and the clue code it stands for, if any). The robot projects it while it
+     * carries the floppy, like one of its own photos.
+     */
+    photo: z.optional(z.strictObject({ image: pictureId, code: z.optional(id) })),
+    /** Photo floppy only: write-protected, the robot cannot record over its photo. */
+    writeProtected: z.optional(z.boolean()),
+    /**
      * `capability` floppy only: the robot capability it installs once inserted into a powered AGI-R
-     * console that accepts it (docs/28-parametres-niveau.md § 3 bis). Without it the floppy stays
-     * decorative, as before v11.
+     * console that accepts it (docs/30-parametres-niveau.md § 3 bis). Without it the floppy stays
+     * decorative, as before v12.
      */
     grants: z.optional(z.enum(capabilityIds)),
   }).check(z.refine(disk => disk.grants === undefined || disk.kind === 'capability', {
@@ -117,10 +125,50 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
   z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
-  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum) }),
+  /**
+   * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
+   * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
+   */
+  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum), threshold: z.optional(num(0, 16)) }),
+  /**
+   * Colour filter. v11 (lot O4): `rgb`, the transmission of each channel (0–1), overrides
+   * `spectrum` (neutral density: equal values below 1; any custom colour). It also filters the
+   * part of a projected photo that goes through it.
+   */
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
     controlled: flag(false),
+    rgb: z.optional(z.tuple([num(0, 1), num(0, 1), num(0, 1)])),
+  }),
+  /**
+   * Beam splitter (v11, lot O5): a semi-reflecting plane like a mirror turned around `axis` by its
+   * angle input; `reflect` of the light goes back like a mirror, the rest goes through.
+   */
+  z.strictObject({ type: z.literal('splitter'), axis: z.enum(['x', 'y', 'z']), reflect: z._default(num(0.05, 0.95), 0.5) }),
+  /**
+   * Prism (v11, lot O5) in the plane of its box, turned around `axis` by its angle input: it turns
+   * the light by `deviation` (radians) around its up axis; `dispersion` spreads a laser's colours
+   * (red turned less, blue more). A projected photo is only turned (no dispersion of a photo).
+   */
+  z.strictObject({ type: z.literal('prism'), axis: z.enum(['x', 'y', 'z']), deviation: num(-1.5, 1.5), dispersion: z._default(num(0, 0.5), 0) }),
+  /**
+   * Diaphragm or mask (v11, lot O4): an opaque plate in the plane of its box (turned around
+   * `axis` like a mirror at rest) with one opening at its centre, `diameter` across (circle or
+   * square). With a linked angle input, the opening follows it: fully open at π/2, a tenth at 0.
+   */
+  z.strictObject({
+    type: z.literal('aperture'), axis: z.enum(['x', 'y', 'z']), diameter: pos(2),
+    shape: z._default(z.enum(['circle', 'square']), 'circle'),
+  }),
+  /**
+   * Photosensitive matrix (v11, lot O4): `columns` × `rows` cells on the face `facing` of its
+   * box; `pattern` gives each cell, row by row from the top left: 1 lit, 0 dark, ? either. Output:
+   * the robot projector draws the pattern (geometry and authored picture content, never pixels).
+   */
+  z.strictObject({
+    type: z.literal('photo-matrix'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
+    columns: int(2, 5), rows: int(2, 5),
+    pattern: z.string().check(z.regex(/^[01?]{4,25}$/)),
   }),
   z.strictObject({ type: z.literal('threshold'), radians: num(-100, 100) }),
   z.strictObject({
@@ -137,7 +185,27 @@ const mechanisms = z.discriminatedUnion('type', [
     ratio: num(-16, 16).check(z.refine(value => value !== 0)),
     phase: z._default(num(-Math.PI, Math.PI), 0),
   }),
-  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
+  /**
+   * Mirror turning around `axis` with its angle signal. v11 (lot O3): `curvature`, radius of a
+   * spherical mirror in metres, positive concave (focus at curvature / 2), negative convex, 0 or
+   * absent plane; `reflectance`, share of the light sent back. Optics are analytic: the mesh never
+   * changes the result.
+   */
+  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']), curvature: z.optional(num(-20, 20)), reflectance: z.optional(num(0.05, 1)),
+    /** Gimbal (lot O6): the angle of input `tilt` pitches the mirror around its horizontal axis. */
+    gimbal: z.optional(z.boolean()) }),
+  /**
+   * Thin lens (v11, lot O3) in the plane of its box (width × height), turning around `axis` with
+   * its angle signal like a mirror. `focal` in metres, positive converging, negative diverging;
+   * `form` spherical, or cylindrical with power only across (`horizontal`) or up (`vertical`).
+   */
+  z.strictObject({
+    type: z.literal('lens'), axis: z.enum(['x', 'y', 'z']),
+    focal: num(-20, 20).check(z.refine(value => Math.abs(value) >= 0.05, 'Focale de 5 cm au moins (en valeur absolue).')),
+    form: z._default(z.enum(['spherical', 'cylindrical']), 'spherical'),
+    power: z._default(z.enum(['horizontal', 'vertical']), 'horizontal'),
+    transmission: z._default(num(0.05, 1), 0.95),
+  }),
   /**
    * Vertical platform. `signal`: rises while its input is active; `cycle`: travels up and down
    * forever; `auto`: rises when the robot stands on it, comes back down after it leaves.
@@ -155,7 +223,11 @@ const mechanisms = z.discriminatedUnion('type', [
     on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
   }),
   /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
-  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true) }),
+  /**
+   * Active while lit by a room light or the robot lamp (geometry, never pixels). With `projector`
+   * (v11), the robot projector's light counts too, directly or through mirrors (lot O2).
+   */
+  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true), projector: z.optional(z.boolean()), spectrum: z.optional(spectrum) }),
   /**
    * Painted marking on a face: text, symbol or imported texture. Output: visible. `clue` markings
    * are never reduced, merged or dropped; `reveal` shows them only under the robot lamp or a light.
@@ -172,7 +244,14 @@ const mechanisms = z.discriminatedUnion('type', [
      * marking is the second transparency. With `snap`, a projection close enough (distance,
      * aim, picture size) is held exactly over the marking, like a projector's auto-alignment.
      */
-    match: z.optional(z.strictObject({ image: pictureId, snap: z._default(z.boolean(), true) })),
+    match: z.optional(z.strictObject({
+      image: pictureId, snap: z._default(z.boolean(), true),
+      /**
+       * v11: the alignment also holds a projection that went through mirrors (lot O2). Off by
+       * default, so the auto-alignment never solves a puzzle built on mirrors (docs/27 § 3).
+       */
+      through: z.optional(z.boolean()),
+    })),
     /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
     artwork: z.optional(z.enum(artworkIds)),
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
@@ -203,10 +282,16 @@ export const ports: Record<MechanismType, Ports> = {
   lever: { output: 'angle', interactive: true },
   gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
-  mirror: { inputs: { in: 'angle' } },
+  /** `tilt` (v11): second axis of a gimbal mirror (pitch around its horizontal axis). */
+  mirror: { inputs: { in: 'angle', tilt: 'angle' } },
+  lens: { inputs: { in: 'angle' } },
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
+  aperture: { inputs: { in: 'angle' } },
+  splitter: { inputs: { in: 'angle' } },
+  prism: { inputs: { in: 'angle' } },
+  'photo-matrix': { output: 'boolean' },
   decal: { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
@@ -263,7 +348,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 12;
+export const ROOM_SCHEMA_VERSION = 13;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -311,14 +396,22 @@ function toV10(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 10 };
 }
 
-/** v10 → v11 only adds the optional level `settings` (robot capabilities) and `disk.grants`. */
+/**
+ * v10 → v11 only adds optional optical fields (lots O1–O7 of docs/27): photo floppies recorded
+ * by the author or write-protected, lenses, curved mirrors, masks, sensors and mounts.
+ */
 function toV11(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 11 };
 }
 
-/** v11 → v12 only adds the optional Ghost Protocol (`settings.ghostProtocol`, `terminal.ghost`). */
+/** v11 → v12 only adds the optional level `settings` (robot capabilities) and `disk.grants`. */
 function toV12(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 12 };
+}
+
+/** v12 → v13 only adds the optional Ghost Protocol (`settings.ghostProtocol`, `terminal.ghost`). */
+function toV13(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 13 };
 }
 
 /**
@@ -332,20 +425,22 @@ function toV12(document: Record<string, unknown>) {
  * v7 → v8 adds the optional texture placement `uv` of surfaces.
  * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
  * v9 → v10 adds the `photo` floppy (photo memory).
- * v10 → v11 adds the level `settings` (capabilities from the start, by floppy or forbidden).
- * v11 → v12 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
+ * v10 → v11 adds the optional optical fields (docs/27).
+ * v11 → v12 adds the level `settings` (capabilities from the start, by floppy or forbidden).
+ * v12 → v13 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 11) return toV12(document);
-  if (document.schemaVersion === 10) return toV12(toV11(document));
-  if (document.schemaVersion === 9) return toV12(toV11(toV10(document)));
-  if (document.schemaVersion === 8) return toV12(toV11(toV10(toV9(document))));
-  if (document.schemaVersion === 7) return toV12(toV11(toV10(toV9(toV8(document)))));
-  if (document.schemaVersion === 6) return toV12(toV11(toV10(toV9(toV8(toV7(document))))));
-  if (document.schemaVersion === 5) return toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))));
+  if (document.schemaVersion === 12) return toV13(document);
+  if (document.schemaVersion === 11) return toV13(toV12(document));
+  if (document.schemaVersion === 10) return toV13(toV12(toV11(document)));
+  if (document.schemaVersion === 9) return toV13(toV12(toV11(toV10(document))));
+  if (document.schemaVersion === 8) return toV13(toV12(toV11(toV10(toV9(document)))));
+  if (document.schemaVersion === 7) return toV13(toV12(toV11(toV10(toV9(toV8(document))))));
+  if (document.schemaVersion === 6) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))));
+  if (document.schemaVersion === 5) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -356,7 +451,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))));
+  return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -417,7 +512,7 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
-/** Current document schema (v11), without migration: used for exports and JSON Schema. */
+/** Current document schema (v13), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -452,14 +547,14 @@ export const roomDocumentSchema = z.strictObject({
     reflections: z.optional(num(0, 1)),
   })),
   /**
-   * Level settings (v11). `capabilities`: for each robot capability, `start` (available at once),
+   * Level settings (v12). `capabilities`: for each robot capability, `start` (available at once),
    * `disk` (after its floppy is installed) or `off` (forbidden here). Absent: engine behaviour
-   * before v11 (docs/28-parametres-niveau.md).
+   * before v12 (docs/30-parametres-niveau.md).
    */
   settings: z.optional(z.strictObject({
     capabilities: z.optional(capabilitySourcesSchema),
     /**
-     * Ghost Protocol (v12): the only switch of the decoy codes of this level's terminals; `message`
+     * Ghost Protocol (v13): the only switch of the decoy codes of this level's terminals; `message`
      * is their default reaction (a terminal's own message comes first). Absent: off.
      */
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
@@ -507,6 +602,11 @@ export const roomDocumentSchema = z.strictObject({
      * Studio carries its children. Positions stay in world space: the runtime ignores the link.
      */
     parent: z.optional(id),
+    /**
+     * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
+     * and moves with its travel. Not solid, never a slider itself, one level only.
+     */
+    mount: z.optional(id),
     /**
      * Materials of the box faces, sized in metres (`scale` = metres per texture repeat). `uv`
      * places the texture (content/uv.ts): repeated in metres, or one picture filling the face,
@@ -582,10 +682,12 @@ export const roomDocumentSchema = z.strictObject({
     }
     inputs.add(key);
   });
-  const opticalControls = room.entities.filter(({ mechanism, solid }) =>
-    mechanism?.type === 'mirror' ||
+  const opticalControls = room.entities.filter(({ id: controlId, mechanism, solid }) =>
+    mechanism?.type === 'mirror' || mechanism?.type === 'lens' || mechanism?.type === 'aperture' || mechanism?.type === 'splitter' || mechanism?.type === 'prism' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
-    (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
+    (mechanism?.type === 'slider' && solid && mechanism.blocksLight) ||
+    // A carriage moves the optics mounted on it.
+    room.entities.some(other => other.mount === controlId),
   );
   const opticalDependencies = room.entities.flatMap(({ id, mechanism }) =>
     mechanism?.type === 'receiver' ? opticalControls.map(control => ({ from: control.id, to: id })) : [],
@@ -600,7 +702,7 @@ export const roomDocumentSchema = z.strictObject({
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
     if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
     }
@@ -683,16 +785,30 @@ export const roomDocumentSchema = z.strictObject({
     if (model && !kitAssetFits(model, mechanism?.type)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });
     }
-    if (grippable && (solid || Math.max(...size) > 0.24 ||
-        (mechanism && (mechanism.type !== 'mirror' || mechanism.axis !== 'y')))) {
+    // Optical parts the gripper may hold (lot O6): turning around Y, or with no axis (a filter).
+    const holdable = !mechanism || mechanism.type === 'optical-filter' ||
+      (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
+    if (grippable && (solid || Math.max(...size) > 0.24 || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'La pince accepte les accessoires non solides et les miroirs Y de 24 cm maximum.' });
+        message: 'La pince accepte les accessoires non solides de 24 cm maximum : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
+    }
+    if (mount !== undefined) {
+      const carrier = entities.get(mount);
+      if (carrier?.mechanism?.type !== 'slider' || !mechanism || solid || mechanism.type === 'slider' || carrier.mount !== undefined || grippable) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mount'], message: 'Un mécanisme monté sur un chariot suit une coulisse ; il n’est ni solide, ni saisissable, ni lui-même une coulisse.' });
+      }
     }
     if ((mechanism?.type === 'plate' || mechanism?.type === 'weight-plate') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });
     }
     if ((mechanism?.type === 'photo-clue' || mechanism?.type === 'photo-reader') && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une surface photo doit être solide.' });
+    }
+    if (mechanism?.type === 'photo-matrix' && (mechanism.pattern.length !== mechanism.columns * mechanism.rows || !mechanism.pattern.includes('1'))) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'pattern'], message: 'Le motif doit donner une case par cellule (colonnes × lignes), dont au moins une allumée.' });
+    }
+    if (mechanism?.type === 'lens' && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une lentille laisse passer la lumière : elle ne peut pas être solide.' });
     }
     if ((mechanism?.type === 'lever' || mechanism?.type === 'gear') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Utiliser un support fixe séparé pour la collision de ces pièces rotatives.' });
@@ -702,6 +818,10 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'item' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un objet transportable ne peut pas être solide.' });
+    }
+    if (mechanism?.type === 'item' && mechanism.disk && mechanism.disk.kind !== 'photo' &&
+        (mechanism.disk.photo || mechanism.disk.writeProtected !== undefined)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'disk'], message: 'Seule une disquette photo porte une photo ou une protection en écriture.' });
     }
     if (mechanism?.type === 'item' && mechanism.carry) {
       if (carryKeys.has(mechanism.carry.key)) {

@@ -147,7 +147,8 @@ test('le fusible de maintenance suit le robot de la salle des relais au cœur, s
   expect(journey.carrying).toEqual(['maintenance-fuse']);
   expect(journey.checkpoint().bag).toEqual(['maintenance-fuse']);
   const relay = journey.checkpoint().worlds.find(record => record.room === 'relay-hall')!.snapshot;
-  expect(relay.away).toEqual(['maintenance-fuse']);
+  // The photo floppy (still in the workshop) is away here too.
+  expect(relay.away).toEqual(['photo-floppy', 'maintenance-fuse']);
   // Saved and restored mid-way: the fuse is still with the robot.
   const midway = new Journey(campaignRooms, campaignManifest);
   expect(midway.restore(JSON.parse(JSON.stringify(journey.checkpoint())))).toBe(true);
