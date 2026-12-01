@@ -10,7 +10,6 @@ import { mountObjectPanel } from './object-panel';
 import { mountFloorPlan } from './floor-plan-dialog';
 import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
-import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
@@ -320,7 +319,6 @@ export function mount(host: HTMLElement) {
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
-  mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!, () => void textures.refresh());
   // « Éclairage » : the ambience and every light of the room, editable at once (floating panel).
   const lightingPanel = mountLightingPanel(host, editor, host.querySelector<HTMLButtonElement>('[data-open-lighting]')!, {
     get: () => editLight,

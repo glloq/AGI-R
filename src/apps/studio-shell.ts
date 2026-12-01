@@ -1,7 +1,6 @@
 import { roomTemplates } from '../content/room-templates';
 import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
-import { visualSecretMarkup } from './visual-secret-dialog';
 import { lightingPanelMarkup } from './lighting-panel';
 import { floorPlanMarkup } from './floor-plan-dialog';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
@@ -92,10 +91,8 @@ ${floorPlanMarkup}
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
-      ${visualSecretMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
-          <label class="studio-pick" title="Choisir l’objet à régler dans l’inspecteur (aussi : clic dans la vue ou dans l’arborescence)">Entité <select data-edit-entity></select></label>
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>

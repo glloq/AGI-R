@@ -254,3 +254,38 @@ export async function stationFrame(page: Page, start: readonly [number, number])
   const dz = here.z - start[1];
   return (x: number, z: number): [number, number] => [x + dx, z + dz];
 }
+
+/** Types in the scene tree search (hidden or not: the tree may be on its other tab). */
+async function treeSearch(page: Page, text: string) {
+  await page.locator('[data-tree-filter]').evaluate((input: HTMLInputElement, value) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }, text);
+}
+
+/**
+ * Chooses an entity of the edited room as an author does without the view: found by the scene
+ * tree search, then its row clicked. '' deselects (Échap in the view).
+ */
+export async function selectEntity(page: Page, id: string) {
+  if (!id) {
+    await page.locator('canvas[data-robot-model]').focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', '');
+    return;
+  }
+  await treeSearch(page, id);
+  const row = page.locator(`[data-tree-item="${id}"] > .scene-tree-row`);
+  await expect(row).toHaveCount(1);
+  await row.evaluate((element: HTMLElement) => element.click());
+  await treeSearch(page, '');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', id);
+}
+
+/** Whether the edited room has an entity with this id (scene tree search). */
+export async function entityCount(page: Page, id: string) {
+  await treeSearch(page, id);
+  const count = await page.locator(`[data-tree-item="${id}"]`).count();
+  await treeSearch(page, '');
+  return count;
+}

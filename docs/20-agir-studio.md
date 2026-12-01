@@ -53,14 +53,14 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 
 | Panneau | Rôle | Contenu |
 |---|---|---|
-| Gauche | **Choisir et ajouter** | Liste « Entité » (choisir l’objet à régler, comme un clic dans la vue) ; onglets Catalogue (ajouter : glisser dans la vue, ou cliquer pour poser au centre ou à la place libre la plus proche) et Arborescence (choisir, lier, Lumière globale) ; « Générer » (secret visuel) |
+| Gauche | **Choisir et ajouter** | Onglet Catalogue : ajouter un élément, en le glissant dans la vue ou d’un clic (posé au centre ou à la place libre la plus proche). Onglet Arborescence : choisir un objet, le lier, régler la Lumière globale, rechercher dans la salle, masquer. On choisit aussi un objet d’un clic dans la vue |
 | Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Annuler/rétablir, puis seulement les sections qui s’appliquent à l’objet (viser une cible avec un spot ou un projecteur, relier dans la vue avec les signaux, départ du robot avec la salle). Grille et rotation sont des curseurs dans la vue |
 
 Ce qui a changé :
 
 - **Matériaux et textures importées** : ils ne sont plus dans le catalogue, qui ne contient que des éléments à ajouter. Le matériau se règle sur la sélection, dans l’inspecteur, à la face cliquée ou sur toutes les faces, avec texture en vignettes, teinte, motif, rotation, rugosité, émission et métal. Une texture importée rejoint aussitôt les choix de l’inspecteur.
 - **Ajout** : la liste « Élément / Ajouter au centre de la vue » a quitté l’inspecteur. Un clic dans le catalogue fait la même chose, avec la recherche et les vignettes. Si le centre est occupé, l’élément est posé à la place libre la plus proche.
-- **Choix de l’objet** : la liste « Entité » est passée à gauche, avec le catalogue et l’arborescence.
+- **Choix de l’objet** : d’un clic dans la vue, ou dans l’arborescence (avec « Rechercher dans la salle »). La liste déroulante « Entité » est retirée.
 - **Inspecteur adapté à l’objet** (`content/inspector-profile.ts`, pur et testé) :
 
 | Objet | Apparence | Signaux |
@@ -95,7 +95,19 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bure
 
 ## Catalogue et placement
 
-Catégories actuelles : Construction, Mobilier, Cuisine et pause, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor et Prefabs. Chaque élément est présenté par une vignette rendue avec le kit du jeu. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
+Le catalogue est rangé en **sept familles**, choisies par des pastilles au-dessus des vignettes. Chaque famille montre ses catégories en petits titres :
+
+| Famille | Catégories |
+|---|---|
+| Construction | blocs, rampes, escaliers, cloisons, plateformes, poutres, tuyaux |
+| Mobilier et objets | mobilier, cuisine et pause, objets, décor |
+| Équipement | laboratoire, atelier, informatique |
+| Mécanismes et signaux | mécanismes, électricité et signaux, gameplay |
+| Lumière et optique | éclairage, optique |
+| Affichage et indices | affiches, tableaux, photos, plans, documents, marquages |
+| Assemblages | prefabs câblés |
+
+La recherche porte sur toutes les familles à la fois. Chaque élément a une vignette rendue avec le kit du jeu. Il n’y a ni titre ni texte d’aide : l’info-bulle d’un élément rappelle qu’on le glisse ou qu’on le clique. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 
@@ -134,6 +146,14 @@ Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite l�
 
 ## Arborescence et liaisons (assemblage)
 
+**Par pièces** (salle construite avec le plan d’étage, `content/room-groups.ts`) :
+- chaque pièce est un nœud qui regroupe son sol, son plafond, les murs qui ne donnent que sur elle et tout ce qui s’y trouve (rattaché à son support, sinon selon sa position) ;
+- les murs et linteaux entre deux pièces sont dans « Murs partagés » ;
+- l’**œil** d’une pièce la masque entière dans l’éditeur (le jeu la garde), et l’œil d’un objet masque aussi ce qu’il porte ;
+- un clic sur le nom d’une pièce choisit son sol ;
+- « Rechercher dans la salle » filtre par nom ou identifiant.
+
+
 L’onglet « Arborescence » du panneau de gauche présente la salle comme l’arbre d’un logiciel de CAO : chaque objet sous ce qui le porte (Sol → Bureau → Note, Mur nord → Affiche, Plafond → Plafonnier), branches **repliées par défaut** ; la branche de l’objet actif s’ouvre d’elle-même. Clic : choisir ; Maj+clic : ajouter à la sélection (le dernier choisi devient l’objet actif).
 
 - **Lier** : choisir l’objet à attacher, Maj+clic sur son support, puis **K** (ou « Lier (K) » dans l’inspecteur) : la sélection est attachée à l’objet actif. **Maj+K** (ou « Délier ») la détache.
@@ -155,14 +175,9 @@ Dans le panneau de la salle (aucun objet sélectionné), « Style de salle » pr
 
 ## Secret visuel en deux images
 
-« Secret visuel… » (outils de la salle, en édition) fabrique une énigme de cryptographie visuelle **à partir d’images**, sans code. Le créateur saisit un secret de 1 à 4 caractères (chiffres, lettres A–Z, - + ?) et choisit le type :
+La fenêtre « Secret visuel… » est retirée du Studio : un secret visuel se monte maintenant avec les textures des objets. On importe les images A et B (panneau Tests, « Textures importées »), puis on les pose comme matériau d’une face dans l’inspecteur. Le générateur (`content/visual-secret.ts`, partage aléatoire et moiré) et les scènes d’optique qui l’utilisent restent en place.
 
-- **Partage aléatoire** : chaque image seule est du bruit, et seule la superposition montre le secret ;
-- **Moiré** : deux trames de lignes. Le secret apparaît une fois alignées et des franges se forment hors d’échelle. La forme se devine sur B vue de près.
-
-La fenêtre montre A, B et A × B (ce que verra le robot). « Nouveau tirage » change le bruit et « Télécharger A et B (PNG) » enregistre les images. « Ajouter à la salle » range les images comme textures importées et pose la station autour du départ du robot. L’image A se trouve 2 m devant, l’écran B 1,8 m à droite (`match` vers A, calage actif), et le terminal avec la porte à gauche. On peut ensuite tout déplacer.
-
-En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Il reste à le taper au terminal. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence ».
+En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence ».
 
 ## Outils de la vue et transformations sur trois axes
 

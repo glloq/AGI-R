@@ -24,6 +24,20 @@ const categories: readonly { id: string; label: string; match: (value: string) =
   { id: 'decor', label: 'Décor', match: value => value.startsWith('kit:') },
 ];
 
+/**
+ * Families shown as chips above the catalogue, each made of a few categories (shown as small
+ * headings): seven choices instead of fifteen folded lists. The search looks in every family.
+ */
+export const catalogFamilies: readonly { id: string; label: string; categories: readonly string[] }[] = [
+  { id: 'construction', label: 'Construction', categories: ['Construction'] },
+  { id: 'furniture', label: 'Mobilier et objets', categories: ['Mobilier', 'Cuisine et pause', 'Objets', 'Décor'] },
+  { id: 'equipment', label: 'Équipement', categories: ['Équipement'] },
+  { id: 'mechanisms', label: 'Mécanismes et signaux', categories: ['Mécanismes', 'Électricité et signaux', 'Gameplay'] },
+  { id: 'light', label: 'Lumière et optique', categories: ['Éclairage', 'Optique'] },
+  { id: 'displays', label: 'Affichage et indices', categories: ['Affichage', 'Énigmes'] },
+  { id: 'prefabs', label: 'Assemblages', categories: ['Prefabs'] },
+];
+
 export interface CatalogEntry { readonly value: string; readonly label: string; readonly category: string }
 
 /** Every catalogue entry: palette pieces, kit decor and prefabs. */
@@ -38,12 +52,9 @@ export function catalogEntries(): CatalogEntry[] {
 }
 
 export const catalogMarkup = `
-  <h2>Catalogue</h2>
-  <label>Rechercher <input type="search" data-catalog-search placeholder="table, porte, lampe…"></label>
-  <p class="hint" data-catalog-hint>Glissez un élément dans la vue 3D (mode Édition), ou cliquez-le pour l’ajouter au centre de la vue. Vert : placement valide ; rouge : collision ou surface interdite. Les matériaux se choisissent dans l’inspecteur, sur l’objet sélectionné.</p>
-  <div class="catalog-groups" data-catalog-groups></div>
-  <h3>Générer</h3>
-  <button type="button" data-open-visual-secret title="Deux images : la photo de A projetée sur B révèle un code">Secret visuel…</button>`;
+  <label class="catalog-search">Rechercher <input type="search" data-catalog-search placeholder="table, porte, lampe…"></label>
+  <div class="catalog-families" role="group" aria-label="Familles du catalogue" data-catalog-families></div>
+  <div class="catalog-groups" data-catalog-groups></div>`;
 
 /**
  * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click adds
@@ -78,52 +89,75 @@ export function mountCatalog(root: HTMLElement, actions: {
     for (const image of groups.querySelectorAll<HTMLImageElement>(`[data-catalog-item="${CSS.escape(value)}"] img`)) image.src = url;
   }
 
+  /** The family shown when the search is empty (Construction first: walls and blocks). */
+  let family = catalogFamilies[0]!.id;
+  const chips = root.querySelector<HTMLElement>('[data-catalog-families]')!;
+  for (const item of catalogFamilies) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.dataset.catalogFamily = item.id;
+    chip.textContent = item.label;
+    chip.onclick = () => {
+      family = item.id;
+      search.value = '';
+      render();
+    };
+    chips.append(chip);
+  }
+
   function render() {
     const entries = catalogEntries();
     const query = normalise(search.value.trim());
-    const order = [...categories.map(item => item.label).filter(label => label !== 'Décor'), 'Décor', 'Prefabs'];
-    groups.replaceChildren(...order.flatMap(category => {
-      const items = entries.filter(entry => entry.category === category && (!query || normalise(`${entry.label} ${category}`).includes(query)));
-      if (!items.length) return [];
-      const details = document.createElement('details');
-      details.open = Boolean(query) || category === 'Construction' || category === 'Mobilier';
-      const summary = document.createElement('summary');
-      summary.textContent = `${category} (${items.length})`;
+    for (const chip of chips.querySelectorAll<HTMLButtonElement>('[data-catalog-family]')) {
+      chip.setAttribute('aria-pressed', String(!query && chip.dataset.catalogFamily === family));
+    }
+    // Every element is in the page (pictures load once); only the chosen family, or the search
+    // results across all families, are shown.
+    groups.replaceChildren(...catalogFamilies.flatMap(item => item.categories.flatMap(category => {
+      const all = entries.filter(entry => entry.category === category);
+      if (!all.length) return [];
+      const shown = all.filter(entry => query ? normalise(`${entry.label} ${category} ${item.label}`).includes(query) : item.id === family);
+      const section = document.createElement('section');
+      section.dataset.catalogCategory = category;
+      section.hidden = !shown.length;
+      const heading = document.createElement('h3');
+      heading.textContent = `${category} (${shown.length})`;
       const list = document.createElement('ul');
-      for (const item of items) {
+      for (const entry of all) {
         const row = document.createElement('li');
+        row.hidden = !shown.includes(entry);
         const button = document.createElement('button');
         button.type = 'button';
         button.draggable = true;
-        button.dataset.catalogItem = item.value;
-        button.title = `${item.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
+        button.dataset.catalogItem = entry.value;
+        button.title = `${entry.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
         // The picture is the main cue; the caption keeps the element findable and accessible.
         const image = document.createElement('img');
         image.alt = '';
         image.width = image.height = 64;
         image.draggable = false;
-        const known = pictures.get(item.value);
+        const known = pictures.get(entry.value);
         if (known) image.src = known;
         const caption = document.createElement('span');
-        caption.textContent = item.label;
+        caption.textContent = entry.label;
         button.append(image, caption);
         button.ondragstart = event => {
-          event.dataTransfer?.setData('application/x-agir', item.value);
-          event.dataTransfer?.setData('text/plain', item.label);
+          event.dataTransfer?.setData('application/x-agir', entry.value);
+          event.dataTransfer?.setData('text/plain', entry.label);
           if (event.dataTransfer) {
             event.dataTransfer.effectAllowed = 'copy';
             if (image.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, 32, 32);
           }
-          actions.dragStart(item.value);
+          actions.dragStart(entry.value);
         };
         button.ondragend = () => actions.dragEnd();
-        button.onclick = () => actions.add(item.value);
+        button.onclick = () => actions.add(entry.value);
         row.append(button);
         list.append(row);
       }
-      details.append(summary, list);
-      return [details];
-    }));
+      section.append(heading, list);
+      return [section];
+    })));
     void loadPictures(entries.map(entry => entry.value));
   }
   search.oninput = () => render();

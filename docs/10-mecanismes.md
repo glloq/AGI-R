@@ -115,7 +115,7 @@ Photographier en vue robot avec E en visant le centre de la plaque. La première
 
 Un secret visuel ne contient pas de code : il se compose de deux **images**. L’image A se photographie, et l’image B est un marquage `texture` qui reçoit la projection. Le projecteur du robot est une vraie lampe dont la diapositive est la photo. La lumière multiplie la couleur de B, de sorte que la photo de A projetée sur B montre A × B, comme deux transparents empilés. Avec le **partage aléatoire**, chaque image seule est du bruit et le secret apparaît en noir sur la superposition. Avec le **moiré**, deux trames de lignes se superposent. Alignées, elles montrent le secret. Un écart d’échelle ou d’angle fait apparaître des franges.
 
-- Les images viennent de la bibliothèque livrée (`img-…`, `src/content/images/library.json`) ou du Studio (« Secret visuel… », stockées comme textures importées `tex-…`).
+- Les images viennent de la bibliothèque livrée (`img-…`, `src/content/images/library.json`) ou importées dans le Studio comme textures (`tex-…`), posées en matériau d’une face.
 - La photo note par la géométrie les images marquées présentes dans son cadre. Le projecteur passe à 1:1 : projetée depuis la distance de prise de vue, l’image retrouve sa taille.
 - Un marquage avec `match: { "image": "<id de A>", "snap": true }` est un **écran de superposition**. Il ne brille pas et son albédo est gris. Une projection proche (décalage, taille, incidence) y est calée exactement. Avec `snap: false`, l’alignement reste manuel.
 - Le joueur lit le secret et le saisit à un terminal relié à la porte. Le moteur ne lit jamais les pixels.

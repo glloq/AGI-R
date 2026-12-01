@@ -1,4 +1,6 @@
-import { sceneTree, type TreeNode } from '../content/hierarchy';
+import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
+import { planRoomGroups } from '../content/room-groups';
+import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
 import { LIGHT_PARTS, type LightPart } from './lighting-panel';
 import type { mountSandboxEditor } from './sandbox-editor';
@@ -14,6 +16,7 @@ export const sceneTreeMarkup = `
       <button type="button" data-tree-collapse>Tout replier</button>
       <button type="button" data-tree-ceilings title="Masque ou réaffiche tous les plafonds dans l’éditeur (le jeu les garde)">Masquer les plafonds</button>
     </div>
+    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
     <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
     <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
   </div>`;
@@ -44,8 +47,74 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   const hint = root.querySelector<HTMLElement>('[data-tree-hint]')!;
   const actions = root.querySelector<HTMLElement>('[data-tree-actions]')!;
   const help = root.querySelector<HTMLElement>('[data-tree-help]')!;
+  const filter = root.querySelector<HTMLInputElement>('[data-tree-filter]')!;
+  const filterLabel = root.querySelector<HTMLElement>('[data-tree-filter-label]')!;
+  filter.oninput = () => render(true);
   const expanded = new Set<string>();
   let shown = '';
+
+  /** Eye button: hidden when every id is hidden; a click hides them all, or shows them all. */
+  function eyeButton(name: string, ids: () => readonly string[]) {
+    const eye = document.createElement('button');
+    eye.type = 'button';
+    eye.className = 'scene-tree-eye';
+    const hidden = ids().every(id => editor.isHidden(id));
+    eye.dataset.hidden = String(hidden);
+    eye.innerHTML = icon(hidden ? 'eyeOff' : 'eye');
+    eye.setAttribute('aria-label', `${hidden ? 'Afficher' : 'Masquer'} « ${name} » dans l’éditeur`);
+    eye.title = hidden ? 'Afficher dans l’éditeur' : 'Masquer dans l’éditeur (le jeu le garde)';
+    eye.onclick = event => {
+      event.stopPropagation();
+      const all = ids();
+      editor.setHidden(all, !all.every(id => editor.isHidden(id)));
+    };
+    return eye;
+  }
+
+  /**
+   * A room of the floor plan: its floor, ceiling, own walls and everything inside, under one
+   * node. Its eye hides the whole room; a click on its name chooses its floor.
+   */
+  function group(id: string, name: string, tag: string, members: readonly string[], room: Room, selected: ReadonlySet<string>, active: string | undefined, pick?: string) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'treeitem');
+    li.dataset.treeItem = `room:${id}`;
+    const inside = new Set(members);
+    const open = expanded.has(`room:${id}`);
+    li.setAttribute('aria-expanded', String(open));
+    const row = document.createElement('div');
+    row.className = 'scene-tree-row scene-tree-group';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'scene-tree-toggle';
+    toggle.textContent = open ? '▾' : '▸';
+    toggle.title = open ? 'Replier' : `Déplier (${members.length})`;
+    toggle.onclick = event => {
+      event.stopPropagation();
+      if (open) expanded.delete(`room:${id}`);
+      else expanded.add(`room:${id}`);
+      render(true);
+    };
+    const label = document.createElement('span');
+    label.className = 'scene-tree-label';
+    label.textContent = name;
+    const kindTag = document.createElement('span');
+    kindTag.className = 'scene-tree-kind';
+    kindTag.textContent = `${tag} · ${members.length}`;
+    const everything = () => [...members, ...descendants(room.entities, members)];
+    row.append(toggle, label, kindTag, eyeButton(name, everything));
+    row.onclick = () => { if (pick) editor.select(pick); };
+    li.append(row);
+    if (open) {
+      const list = document.createElement('ul');
+      list.setAttribute('role', 'group');
+      const subset = room.entities.filter(entity => inside.has(entity.id));
+      // Roots of the group: members whose support is not in the same room.
+      for (const node of sceneTree(subset)) list.append(item(node, selected, active));
+      li.append(list);
+    }
+    return li;
+  }
 
   function item(node: TreeNode, selected: ReadonlySet<string>, active: string | undefined): HTMLLIElement {
     const li = document.createElement('li');
@@ -76,20 +145,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     const tag = document.createElement('span');
     tag.className = 'scene-tree-kind';
     tag.textContent = node.children.length ? `${kind(node.entity)} · ${node.children.length}` : kind(node.entity);
-    // Eye: hides the object in the editor view only (a wall or a ceiling in the way, for example).
-    const eye = document.createElement('button');
-    eye.type = 'button';
-    eye.className = 'scene-tree-eye';
-    const hidden = editor.isHidden(node.entity.id);
-    eye.dataset.hidden = String(hidden);
-    eye.textContent = hidden ? '○' : '◉';
-    eye.setAttribute('aria-label', `${hidden ? 'Afficher' : 'Masquer'} « ${node.entity.label} » dans l’éditeur`);
-    eye.title = hidden ? 'Afficher dans l’éditeur' : 'Masquer dans l’éditeur (le jeu le garde)';
-    eye.onclick = event => {
-      event.stopPropagation();
-      editor.setHidden([node.entity.id], !editor.isHidden(node.entity.id));
-    };
-    row.append(toggle, label, tag, eye);
+    // Eye: hides the object (and what it carries) in the editor view only, the game keeps it.
+    const subtree = () => [node.entity.id, ...descendants(editor.document?.entities ?? [], [node.entity.id])];
+    row.append(toggle, label, tag, eyeButton(node.entity.label, subtree));
     row.onclick = event => {
       if (event.shiftKey) editor.toggle(node.entity.id);
       else editor.select(node.entity.id);
@@ -167,7 +225,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     hint.hidden = Boolean(room);
-    actions.hidden = help.hidden = !room;
+    actions.hidden = help.hidden = filterLabel.hidden = !room;
     if (!room) {
       tree.replaceChildren();
       shown = '';
@@ -178,15 +236,40 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id)]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
     if (!force && key === shown) return;
     shown = key;
-    tree.replaceChildren(globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
+    const query = filter.value.trim().toLowerCase();
+    if (query) {
+      // Search: a flat list of the matching objects (name or id).
+      const found = room.entities.filter(entity => `${entity.label} ${entity.id}`.toLowerCase().includes(query));
+      tree.replaceChildren(...found.map(entity => item({ entity, children: [] }, selected, active)));
+    } else {
+      const rooms = planRoomGroups(room);
+      if (rooms) {
+        // Floor plan: one node per room (its walls, floor, ceiling and content), shared walls,
+        // then what stands outside every room.
+        const grouped = new Set([...rooms.groups.flatMap(item => item.members), ...rooms.shared]);
+        const groupOf = (id: string) => rooms.groups.find(item => item.members.includes(id));
+        // The room of the active object opens so it can be seen.
+        const open = active ? groupOf(active) : undefined;
+        if (open) expanded.add(`room:${open.id}`);
+        if (active && rooms.shared.includes(active)) expanded.add('room:shared');
+        tree.replaceChildren(globalLight(room),
+          ...rooms.groups.map(item => group(item.id, item.label, 'Pièce', item.members, room, selected, active, `plan-floor-${item.id}`)),
+          ...(rooms.shared.length ? [group('shared', 'Murs partagés', 'Murs', rooms.shared, room, selected, active)] : []),
+          ...sceneTree(room.entities.filter(entity => !grouped.has(entity.id))).map(node => item(node, selected, active)));
+      } else tree.replaceChildren(globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
+    }
     tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
   root.querySelector<HTMLButtonElement>('[data-tree-expand]')!.onclick = () => {
     for (const entity of editor.document?.entities ?? []) if (editor.document!.entities.some(child => child.parent === entity.id)) expanded.add(entity.id);
+    // Rooms of the floor plan too.
+    const rooms = editor.document ? planRoomGroups(editor.document) : undefined;
+    for (const item of rooms?.groups ?? []) expanded.add(`room:${item.id}`);
+    if (rooms?.shared.length) expanded.add('room:shared');
     render(true);
   };
   root.querySelector<HTMLButtonElement>('[data-tree-collapse]')!.onclick = () => {

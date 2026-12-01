@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame } from './helpers';
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -606,7 +606,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
   // « materials » is a station of a presentation room: its ids are scoped.
-  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
+  await selectEntity(page, 'materials-1-crate');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
@@ -640,7 +640,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
   await editCanvas.focus();
   await page.keyboard.press('Control+z');
-  await expect(page.locator('[data-edit-entity]').locator('option[value="block-1"]')).toHaveCount(0);
+  expect(await entityCount(page, 'block-1')).toBe(0);
   // Three pieces and a wire, undone and redone, all from the 3D editor.
   for (const [kind, name] of [['switch', 'Interrupteur'], ['door', 'Porte verticale'], ['lamp', 'Voyant']] as const) {
     await search.fill(name);
@@ -660,7 +660,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
+  await selectEntity(page, 'materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');

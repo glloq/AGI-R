@@ -167,8 +167,11 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-splitter:hover, .studio-splitter:focus-visible { background: #3d535e; outline: none; }
 .studio-center { min-width: 0; padding: 0 6px; }
 .studio-center .stage { height: clamp(360px, calc(100vh - 166px), 980px); }
-.catalog-groups details { margin: 4px 0; }
-.catalog-groups summary { cursor: pointer; color: var(--accent); }
+.catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+.catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
+.catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.catalog-groups h3 { margin: 8px 0 4px; font-size: .78rem; color: var(--accent); font-weight: 600; }
+.catalog-groups [hidden] { display: none !important; }
 .catalog-groups ul { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; }
 .catalog-groups button { width: 100%; text-align: left; font-size: .82rem; padding: 5px 7px; cursor: grab; }
 .studio-tests { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
@@ -345,11 +348,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
    scene tree is outlined. */
 .light-part { border-left: 2px solid transparent; padding-left: 6px; margin-left: -8px; }
 .light-part[data-focused='true'] { border-left-color: var(--accent, #4cd9ff); }
-
-/* Left panel: the selection list above the catalogue and the tree (choosing on the left,
-   settings on the right). */
-.studio-pick { display: grid; gap: 4px; margin-bottom: 8px; }
-.studio-pick select { width: 100%; }
 .scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
 .scene-tree-eye[data-hidden='true'] { color: #7a8790; }
 
@@ -378,3 +376,7 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .editor-step-name { font-size: .6rem; color: #8fa2ad; }
+.scene-tree-eye .icon { width: 15px; height: 15px; }
+.scene-tree-group .scene-tree-label { font-weight: 600; }
+.scene-tree-filter { display: grid; gap: 3px; margin: 6px 0; font-size: .8rem; }
+.scene-tree-filter[hidden] { display: none; }

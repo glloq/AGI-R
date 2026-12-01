@@ -85,6 +85,23 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Studio : arborescence par pièces, catalogue par familles, panneau gauche allégé (2026-12-01)
+
+- **Arborescence par pièces** (`src/content/room-groups.ts`, pur) :
+  - chaque pièce du plan regroupe son sol, son plafond, ses murs propres et son contenu (par son support, sinon par sa position) ; les murs entre deux pièces sont dans « Murs partagés » ;
+  - l’œil (icône œil / œil barré) d’une pièce la masque entière dans l’éditeur, et celui d’un objet masque aussi ce qu’il porte ;
+  - « Rechercher dans la salle » filtre par nom ou identifiant.
+- **Retraits** :
+  - la liste « Entité » : on choisit dans la vue ou dans l’arborescence ;
+  - le titre « Catalogue » et le texte d’aide ;
+  - la fenêtre « Secret visuel… » : les images A et B s’importent comme textures et se posent sur des faces. Le générateur reste pour les scènes d’optique.
+- **Catalogue en sept familles** à pastilles : Construction, Mobilier et objets, Équipement, Mécanismes et signaux, Lumière et optique, Affichage et indices, Assemblages. Chaque famille montre ses catégories en petits titres, et la recherche porte sur tout.
+- **Tests** :
+  - `tests/room-groups.test.ts` ;
+  - e2e : pièces et œil dans l’arborescence, familles du catalogue ;
+  - aides `selectEntity` et `entityCount` (recherche de l’arborescence) à la place de la liste ;
+  - l’export avec images importe deux textures au lieu du secret visuel.
+
 ## Plan d’étage : audit, conception des niveaux et bouton « Plan » (2026-12-01)
 
 - **Audit et conception** : [docs/22](22-plan-etage-et-niveaux.md), [ADR 0020](adr/0020-niveaux-et-ouvertures.md) (proposé). Le document couvre :
@@ -151,7 +168,7 @@ Audit et règles : [docs/20, « Responsabilités des panneaux »](20-agir-studio
   - la liste « Entité » ;
   - le catalogue, sans matériaux ni textures ;
   - l’arborescence ;
-  - « Générer » (secret visuel).
+  - « Générer » (secret visuel), retiré depuis.
 - **Ajout depuis le catalogue** : un clic pose l’élément au centre de la vue, ou à la place libre la plus proche. Le bouton « Ajouter au centre de la vue » de l’inspecteur est retiré.
 - **Droite, régler** : l’inspecteur ne montre que les sections qui s’appliquent à la sélection (`src/content/inspector-profile.ts`) :
   - matériau texturé avec rugosité, émission et métal pour les murs, sols, plafonds et blocs ;

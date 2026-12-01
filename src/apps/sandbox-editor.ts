@@ -107,8 +107,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft);
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
-  // Choosing what to edit is on the left (with the catalogue and the tree), settings on the right.
-  const selection = root.querySelector<HTMLSelectElement>('[data-edit-entity]')!;
   const label = q<HTMLInputElement>('[data-edit-label]');
   const positions = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-position]')];
   const sizes = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-size]')];
@@ -290,9 +288,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     for (const id of [...extra]) if (!entity(id) || id === selected) extra.delete(id);
     host.session().edit.select(groupBox(group()));
     updateGizmo();
-    selection.replaceChildren(new Option('— Aucune —', ''), ...(draft?.entities ?? []).map(item =>
-      new Option(`${item.label}${locked.has(item.id) ? ' · verrouillé' : ''}${hidden.has(item.id) ? ' · masqué' : ''}`, item.id)));
-    selection.value = current?.id ?? '';
     label.value = current?.label ?? '';
     positions.forEach((field, i) => { field.value = current ? String(current.position[i]) : ''; });
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
@@ -784,7 +779,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const members = group();
     const lock = members.some(item => !locked.has(item.id));
     for (const item of members) if (lock) locked.add(item.id); else locked.delete(item.id);
-    message.textContent = lock ? 'Verrouillé : ne se sélectionne plus dans la vue (liste « Entité » pour le déverrouiller).' : 'Déverrouillé.';
+    message.textContent = lock ? 'Verrouillé : ne se sélectionne plus dans la vue (choisissez-le dans l’arborescence pour le déverrouiller).' : 'Déverrouillé.';
     showSelection();
   }
   function isolateGroup() {
@@ -794,7 +789,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     applyVisibility();
   }
 
-  selection.onchange = () => select(selection.value || undefined);
   form.onsubmit = event => {
     event.preventDefault();
     const current = entity();
