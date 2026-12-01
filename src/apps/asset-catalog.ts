@@ -83,7 +83,7 @@ export function catalogInventory(): Entry[] {
     { id: 'robot:lowpoly', label: 'R-01 procédural', family: 'Robot', kind: 'Robot', preview: 'robot:lowpoly', info: ['Modèle de démarrage', 'Budget : 600 triangles', 'Sans fichier externe'] },
     { id: 'robot:glb', label: 'R-01 v4.1 détaillé', family: 'Robot', kind: 'Robot', preview: 'robot:glb', info: ['GLB', fmt(manifest.detailed.bytes / 1024) + ' Kio (fichier)', manifest.detailed.path] },
     ...variants,
-    ...Object.entries(prefabLibrary).map(([id, prefab]) => ({ id: 'prefab:' + id, label: prefab.label, family: 'Assemblages / prefabs', kind: 'Prefab', preview: 'prefab:' + id, info: [prefab.entities.length + ' entités directes', prefab.links.length + ' liaisons directes'] })),
+    ...Object.entries(prefabLibrary).map(([id, prefab]) => ({ id: 'prefab:' + id, label: prefab.label, family: 'Assemblages / prefabs', kind: 'Prefab', preview: 'prefab:' + id, info: [prefab.entities.length + ' entités directes', (prefab.links?.length ?? 0) + ' liaisons directes'] })),
     ...Object.entries(roomTemplates).map(([id, template]) => ({ id: 'template:' + id, label: template.label, family: 'Modèles de salle', kind: 'Salle', preview: 'template:' + id, info: [template.description, 'Aperçu ouvert : 4 × 4 × 2,5 m, parois proches et plafond masqués'] })),
     ...Object.entries(surfaceMaterials).map(([id, material]) => ({ id: 'material:' + id, label: material.label, family: 'Matériaux', kind: 'Texture procédurale', preview: 'material:' + id, info: ['Répétition : ' + fmt(material.tile) + ' m', 'Sans fichier externe'] })),
     ...artworkIds.map(id => ({ id: 'art:' + id, label: artworkNames[id], family: 'Œuvres et documents', kind: 'Image procédurale', image: () => paintArtwork(id, [1, 1], 'none', 96), info: ['Dessin canvas'] })),
@@ -107,7 +107,8 @@ export function mount(host: HTMLElement) {
   host.innerHTML = '<main class="asset-catalog"><header><p class="mode">AGI-R / Studio</p><h1>Bibliothèque des assets</h1><p>Inventaire de référence du kit natif. Mesures des maillages isolés, hors ombres, effets et fusion des objets de la salle.</p><a href="./?page=studio">Retour au Studio</a></header><div class="asset-toolbar"><input type="search" placeholder="Nom, identifiant, mécanisme…" aria-label="Rechercher un asset"><select aria-label="Famille"></select><select aria-label="Tri"><option value="name">Nom</option><option value="triangles">Triangles décroissants</option></select><button type="button" data-export>Exporter JSON</button></div><p data-summary role="status"></p><div data-entries></div></main>';
   const main = host.querySelector<HTMLElement>('.asset-catalog')!;
   const search = main.querySelector<HTMLInputElement>('input')!;
-  const [family, sort] = main.querySelectorAll<HTMLSelectElement>('select');
+  const family = main.querySelectorAll<HTMLSelectElement>('select')[0]!;
+  const sort = main.querySelectorAll<HTMLSelectElement>('select')[1]!;
   const results = main.querySelector<HTMLElement>('[data-entries]')!;
   const summary = main.querySelector<HTMLElement>('[data-summary]')!;
   const images = new Map<string, string>();
@@ -134,7 +135,7 @@ export function mount(host: HTMLElement) {
     const card = cards.get(entry.id);
     if (!card) return;
     const image = images.get(entry.id);
-    if (image) { card.image.src = image; card.image.hidden = false; }
+    if (image) { card.image.src = image; card.image.hidden = false; card.image.previousElementSibling?.setAttribute('hidden', ''); }
     card.meta.replaceChildren(...details(entry).map(line => node('div', line)));
   }
   function render() {
@@ -163,7 +164,9 @@ export function mount(host: HTMLElement) {
         img.alt = 'Aperçu de ' + entry.label;
         img.width = img.height = 96;
         img.hidden = true;
-        visual.append(img);
+        const fallback = node('span', entry.kind === 'Son synthétisé' ? 'AUDIO' : 'APERÇU');
+        fallback.className = 'asset-fallback';
+        visual.append(fallback, img);
         const body = node('div');
         const title = node('h3', entry.label);
         const id = node('code', entry.id);
