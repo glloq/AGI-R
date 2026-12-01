@@ -376,9 +376,10 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator('[data-view="front"]').click();
-  const box = (await canvas.boundingBox())!;
-  // Front view: the north wall faces the camera; its inner face is the south one.
+  // Front view: the north wall faces the camera; its inner face is the south one. The canvas is
+  // measured at each try: the edit panels may still be resizing it right after « Créer et éditer ».
   await expect.poll(async () => {
+    const box = (await canvas.boundingBox())!;
     await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.45 } });
     return canvas.getAttribute('data-edit-selection');
   }, { timeout: 15_000 }).toBe('north');

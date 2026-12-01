@@ -107,6 +107,7 @@ Avec une simulation à pleine vitesse, trois aides des e2e se sont révélées t
   - la correction du cap appuie sur la touche pendant exactement un tick de simulation (`data-simulation-ticks`), au lieu de 25 ms d’horloge murale qui tombaient entre deux images lentes ou en couvraient plusieurs ;
   - les tests longs ont un délai plus grand en CI : campagne 600 s, scénarios longs 300 s.
   Vérifié localement avec le processeur ralenti 4 fois (CDP, environ 5 i/s) : bloc poussé puis demi-tour, et séquence A, C, B, 3 fois sur 3.
+- Suite locale complète : 88/89. Le seul échec, intermittent, venait du test du clic sur une face : il mesurait le canvas une seule fois, pendant que les panneaux d’édition le redimensionnaient encore. Il le mesure désormais à chaque essai (4 fois sur 4).
 
 ## Studio : GLB et pack de kit dans le panneau Fichiers (S3, 2026-12-01)
 
