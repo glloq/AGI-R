@@ -168,6 +168,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [format des salles](docs/06-content.md) ;
   - [chargement adaptatif](docs/14-adaptive-loading.md).
 - Création :
+  - [évolution laser et banc optique interactif (conception)](docs/laser-optical-workbench.md).
   - [AGI-R Studio](docs/20-agir-studio.md) ;
   - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
