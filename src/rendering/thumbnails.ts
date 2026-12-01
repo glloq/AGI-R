@@ -1,4 +1,4 @@
-import { AmbientLight, Box3, DirectionalLight, Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
+import { AmbientLight, Box3, DirectionalLight, Group, Mesh, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D } from 'three';
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
@@ -10,6 +10,47 @@ import { paintSurface } from './surfaces/procedural';
 const SIZE = 96;
 /** Rendered pictures, kept for the visit (each is a few kilobytes). */
 const cache = new Map<string, string>();
+
+export interface ThumbnailStats {
+  triangles: number;
+  vertices: number;
+  meshes: number;
+  materials: number;
+  geometryBytes: number;
+  size: [number, number, number];
+}
+
+const stats = new Map<string, ThumbnailStats>();
+
+/** Geometry submitted by this isolated preview, not frame-wide draw calls or GPU memory. */
+export function measurePreview(object: Object3D): ThumbnailStats {
+  let triangles = 0, vertices = 0, meshes = 0, geometryBytes = 0;
+  const materials = new Set<object>();
+  const buffers = new Set<ArrayBufferLike>();
+  object.traverse(node => {
+    if (!(node instanceof Mesh)) return;
+    meshes++;
+    const geometry = node.geometry;
+    const position = geometry.getAttribute('position');
+    if (!position) return;
+    vertices += position.count;
+    triangles += Math.floor((geometry.index?.count ?? position.count) / 3);
+    for (const material of Array.isArray(node.material) ? node.material : [node.material]) materials.add(material);
+    const attributes = [...Object.values(geometry.attributes), ...(geometry.index ? [geometry.index] : [])];
+    for (const attribute of attributes) {
+      const buffer = attribute.array.buffer;
+      if (!buffers.has(buffer)) {
+        buffers.add(buffer);
+        geometryBytes += buffer.byteLength;
+      }
+    }
+  });
+  const box = new Box3().setFromObject(object);
+  const size = box.getSize(new Vector3()).toArray();
+  return { triangles, vertices, meshes, materials: materials.size, geometryBytes, size };
+}
+
+export function thumbnailStats(value: string) { return stats.get(value); }
 
 const empty: Room = roomSchema.parse({ schemaVersion: 5, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
 
@@ -78,12 +119,30 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       if (signal.aborted) return;
       const value = models[index]!;
       let object: Object3D | undefined;
+      let release = () => {};
       try {
-        object = build(value, kit);
+        if (value === 'robot:lowpoly') {
+          const { LowPolyRobot } = await import('./robot-lowpoly');
+          const robot = new LowPolyRobot();
+          object = robot.group;
+          release = () => robot.dispose();
+        } else if (value === 'robot:glb') {
+          const [{ GLTFLoader }, { default: manifest }, { disposeModel }] = await Promise.all([
+            import('three/addons/loaders/GLTFLoader.js'), import('../content/robot-assets.json'), import('./glb-core'),
+          ]);
+          const { scene: model } = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + manifest.detailed.path);
+          object = model;
+          release = () => disposeModel(model);
+        } else {
+          object = build(value, kit);
+        }
       } catch {
         object = undefined;
       }
       if (!object) continue;
+      if (signal.aborted) { release(); return; }
+      try {
+      stats.set(value, measurePreview(object));
       scene.add(object);
       bounds.setFromObject(object);
       bounds.getCenter(centre);
@@ -97,9 +156,12 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       camera.lookAt(centre);
       renderer.render(scene, camera);
       const url = canvas.toDataURL('image/png');
-      scene.remove(object);
       cache.set(value, url);
       ready(value, url);
+      } finally {
+        scene.remove(object);
+        release();
+      }
       // Small batches: the page and the main view stay responsive.
       if (index % 6 === 5) await new Promise(resolve => setTimeout(resolve, 0));
     }

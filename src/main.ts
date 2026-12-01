@@ -8,6 +8,7 @@ const routes = {
   '/studio-test': () => import('./apps/studio-test'),
   '/lab': () => import('./apps/lab'),
   '/benchmark': () => import('./apps/benchmark'),
+  '/assets': () => import('./apps/asset-catalog'),
 };
 
 const app = document.querySelector<HTMLElement>('#app')!;
@@ -43,14 +44,14 @@ async function navigate() {
     location.replace('./?page=studio');
     return;
   }
-  const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' ? `/${page}`
+  const path: keyof typeof routes = page === 'atelier' || page === 'studio-test' || page === 'assets' ? `/${page}`
     : page === 'studio' || page === 'sandbox' || !Object.hasOwn(routes, hash) || hash === '/studio-test' || hash === '/atelier' ? '/lab' : hash as keyof typeof routes;
   showBoot({ state: 'loading', text: path === '/atelier' ? 'Ouverture du plan 2D…' : 'Chargement du moteur…' });
   try {
     const { mount } = await routes[path]();
     if (current !== revision) return;
     cleanup = mount(app);
-    if (path === '/atelier') showBoot({ state: 'ready' });
+    if (path === '/atelier' || path === '/assets') showBoot({ state: 'ready' });
   } catch (error) {
     if (current !== revision) return;
     showBoot({ state: 'error', text: error instanceof Error ? error.message : String(error) });
