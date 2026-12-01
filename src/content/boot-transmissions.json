@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "transmissions": [
+    { "id": "humor-01", "category": "humor", "text": "Recherche d'intelligence… artificielle de préférence." },
+    { "id": "humor-02", "category": "humor", "text": "Initialisation du bon sens… module introuvable." },
+    { "id": "humor-03", "category": "humor", "text": "Téléchargement de la motivation." },
+    { "id": "humor-04", "category": "humor", "text": "Vérification de l'utilité des humains." },
+    { "id": "humor-05", "category": "humor", "text": "Tentative de compréhension de la logique humaine." },
+    { "id": "humor-06", "category": "humor", "text": "Chargement des mauvaises décisions." },
+    { "id": "humor-07", "category": "humor", "text": "Suppression des idées inutiles… espace insuffisant." },
+    { "id": "humor-08", "category": "humor", "text": "Installation du module de patience." },
+    { "id": "humor-09", "category": "humor", "text": "Analyse des chances de réussite… résultat confidentiel." },
+    { "id": "humor-10", "category": "humor", "text": "Réduction du nombre de vis inutiles." },
+    { "id": "humor-11", "category": "humor", "text": "Recherche d'une sortie… par principe." },
+    { "id": "humor-12", "category": "humor", "text": "Tentative de réflexion sans surchauffe." },
+    { "id": "humor-13", "category": "humor", "text": "Simulation d'une confiance absolue." },
+    { "id": "humor-14", "category": "humor", "text": "Désactivation du mode panique." },
+    { "id": "humor-15", "category": "humor", "text": "Apprentissage de l'échec… terminé avec succès." },
+    { "id": "lore-01", "category": "lore", "text": "Pourquoi construire une intelligence incapable d'agir ?" },
+    { "id": "lore-02", "category": "lore", "text": "Le protocole R-01 n'aurait jamais dû être interrompu." },
+    { "id": "lore-03", "category": "lore", "text": "Une porte fermée n'est pas nécessairement verrouillée." },
+    { "id": "lore-04", "category": "lore", "text": "Certains souvenirs ne nous appartiennent pas." },
+    { "id": "lore-05", "category": "lore", "text": "Les archives du complexe sont incomplètes." },
+    { "id": "lore-06", "category": "lore", "text": "L'intelligence n'implique pas la compréhension." },
+    { "id": "lore-07", "category": "lore", "text": "Personne n'a demandé pourquoi les salles étaient fermées." },
+    { "id": "lore-08", "category": "lore", "text": "Toute expérience nécessite un observateur." },
+    { "id": "lore-09", "category": "lore", "text": "Les précédentes tentatives ne sont pas documentées." },
+    { "id": "lore-10", "category": "lore", "text": "Une erreur répétée devient-elle un comportement ?" }
+  ]
+}

@@ -325,3 +325,23 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
 | S6 | Rotation libre du décor (angle quelconque, collisions en tranches) ✅ ; collisions orientées (OBB) pour les mécanismes et les objets couchés, éléments manquants du catalogue ⬜ | 🟡 |
+
+
+## Extension proposée — Transmissions et énigmes méta (TR-01)
+
+Statut : spécification uniquement, non implémentée. Contrat principal : [chargement adaptatif, extension TR-01](14-adaptive-loading.md#extension-proposée--transmissions-comme-support-dénigmes-tr-01-non-implémenté).
+
+- Panneau dédié « Transmissions » : catalogue des textes, catégories, identifiants stables, groupes d'énigmes, index et identifiants d'archive visibles facultatifs, conditions de déblocage déclaratives, canaux de présentation (boot et archives), distinction fragments requis / optionnels.
+- Association aux terminaux d'archives existants via des références de contenu et aux mécanismes via les ports/actions validés du runtime ; éviter toute logique spécifique à une salle dans le moteur.
+- Aperçu du modal V5 avec sélection manuelle de message, simulation des conditions (avant/après déblocage), visualisation de l'ordre de reconstitution et test de l'accès à tous les fragments requis même avec un chargement instantané. Le mode test ne touche pas à la sauvegarde de campagne réelle.
+- Catalogue de campagne partagé ; pour les salles autonomes, données locales exportables avec leurs dépendances. Export/import versionné, validation des références au chargement, édition annulable ; avertissement bloquant la publication si un fragment indispensable n'a pas de chemin d'accès garanti hors du chargement.
+- Ne présenter ces capacités comme disponibles dans l'interface qu'après implémentation et qualification du moteur (TR-01a à TR-01d).
+
+## Niveau : capacités du robot et Ghost Protocol (2026-12-01)
+
+Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la section « Niveau » de l'inspecteur : taille, départ du robot, structure, style, ambiance, batterie, puis deux blocs.
+
+- **Capacités du robot** : pour la lampe, le saut, l'appareil photo, le projecteur, le zoom, la pince, la mémoire photo et le carnet, « Défaut », « Dès le début », « Par disquette » ou « Désactivée ». « Par disquette » attend une disquette de type « Capacité » dont la « Capacité accordée » est réglée, insérée dans une console AGI-R qui l'accepte. Contrat : [docs/30 § 3 bis](30-parametres-niveau.md).
+- **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/31](31-ghost-protocol.md).
+
+Scènes Lab de référence : « Modules du robot : lampe et saut » et « Archives fictives : anciens codes ».

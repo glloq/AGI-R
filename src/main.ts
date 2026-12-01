@@ -1,4 +1,5 @@
 import './style.css';
+import { mountBootScreen } from './loading/boot-screen';
 import { loadingMode, saveLoadingMode, type BootUpdate, type LoadingMode } from './loading/browser';
 
 const routes = {
@@ -15,6 +16,7 @@ const boot = document.querySelector<HTMLElement>('#boot')!;
 const bootMessage = boot.querySelector<HTMLElement>('[data-boot-message]')!;
 const loadingSelect = boot.querySelector<HTMLSelectElement>('[data-loading-mode]')!;
 const retry = boot.querySelector<HTMLButtonElement>('[data-boot-retry]')!;
+const bootScreen = mountBootScreen(boot);
 if (loadingSelect.value === 'auto') loadingSelect.value = loadingMode();
 else saveLoadingMode(loadingSelect.value as LoadingMode);
 loadingSelect.onchange = () => saveLoadingMode(loadingSelect.value as LoadingMode);
@@ -28,6 +30,7 @@ function showBoot(update: BootUpdate) {
     bootMessage.textContent = update.text;
     loadingSelect.value = loadingMode();
   }
+  bootScreen.update(update.state);
 }
 app.addEventListener('agi-boot', event => showBoot((event as CustomEvent<BootUpdate>).detail));
 

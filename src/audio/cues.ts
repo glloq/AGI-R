@@ -49,7 +49,7 @@ export function cueForAction(action: { type: string; entity?: string; op?: strin
   // Focus panels: a refused step or console operation says so; a floppy slides in or out.
   if (action.type === 'set-step') return result ? undefined : 'error';
   if (action.type === 'console') return !result ? 'error' : action.op === 'insert' || action.op === 'eject' ? 'insert' : 'click';
-  if (action.type === 'answer') return result === 'accepted' ? undefined : result === 'incorrect' ? 'error' : undefined;
+  if (action.type === 'answer') return result === 'incorrect' || result === 'ghost' ? 'error' : undefined;
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'push-block') return 'thud';
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'item') return 'insert';
   if (action.type === 'jump') return result ? 'hop' : undefined;

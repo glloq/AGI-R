@@ -1,0 +1,11 @@
+COMPLEXE R-01 — SERVICE DE MAINTENANCE
+Fiche d'intervention n° 0412 — relais du secteur B2 (installation d'origine)
+
+Matériel ........ relais de porte, modèle de première génération
+État ............ remplacé lors de la réorganisation du secteur
+Codes d'accès ... R01-B2-ALPHA (exploitation), RELAIS-7741 (secours)
+
+Observations : le nouveau relais n'utilise plus ces codes. Les terminaux
+du secteur ont été reprogrammés ; demander le code en vigueur sur place.
+
+Signé : équipe de maintenance, poste 3.

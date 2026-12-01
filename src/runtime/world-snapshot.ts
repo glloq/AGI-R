@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { capabilityIds } from '../content/level-settings';
 import { projectorSchema, type PhotoContent, type ProjectorChange } from './robot-projector';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
@@ -45,6 +46,8 @@ export const worldSnapshotSchema = z.strictObject({
   consoles: z._default(z.record(id, z.strictObject({
     power: z.boolean(), disk: z.nullable(id), poweredAt: finite, diskAt: finite,
   })), {}),
+  /** Capabilities installed by floppy (shared by the visit); absent when none, or in older snapshots. */
+  capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
   projector: z.optional(projectorSchema),
 });

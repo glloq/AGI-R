@@ -132,7 +132,9 @@ test('ouvre le modèle temporisé dans Studio et inspecte les ports utilisés', 
   await page.getByText('Catalogue des mécanismes et ports', { exact: true }).click();
   await expect(page.locator('[data-catalog]')).toContainText('and · entrées a (boolean), b (boolean)');
   await page.getByRole('button', { name: 'Jouer ici' }).click();
-  await expect(page.locator('[data-result]')).toContainText('Salle validée');
+  // « Jouer ici » validates, then opens the test page at once: arriving there is the proof that the
+  // room was valid (the « Salle validée » message of the page being left may already be gone).
+  await expect(page).toHaveURL(/page=studio-test/);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await approachPrompt(page, west, 'armement');
@@ -167,7 +169,7 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   for await (const chunk of stream) chunks.push(chunk);
   const schema = JSON.parse(Buffer.concat(chunks).toString());
   expect(schema.properties.links).toBeDefined();
-  expect(schema.properties.schemaVersion.const).toBe(11);
+  expect(schema.properties.schemaVersion.const).toBe(13);
 });
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
@@ -296,7 +298,7 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
   await expect(editor).toHaveValue(/"shape": "ramp"/);
   await expect(editor).toHaveValue(/"type": "elevator"/);
   await expect(editor).toHaveValue(/"style": "ceiling"/);
-  await expect(editor).toHaveValue(/"schemaVersion": 11/);
+  await expect(editor).toHaveValue(/"schemaVersion": 13/);
 });
 
 test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {

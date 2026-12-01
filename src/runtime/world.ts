@@ -20,6 +20,17 @@ import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
+import { normalizeAnswer } from '../content/answers';
+import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
+
+/**
+ * Campaign context of a room: capabilities of the manifest and the set of capabilities installed
+ * by floppy, shared by every room of the visit (docs/30-parametres-niveau.md § 3 bis).
+ */
+export type WorldOptions = {
+  readonly campaign?: CapabilitySources;
+  readonly acquired?: Set<CapabilityId>;
+};
 import { RobotProjector, type PhotoContent } from './robot-projector';
 import { contentLuminance } from './optics/photo-content';
 import { matches } from './optics/spectrum';
@@ -30,6 +41,10 @@ import { PROJECTOR_THROW, robotSight } from './photo-sight';
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/** Result of a terminal answer (`ghost`: a decoy code, Ghost Protocol). */
+export type AnswerResult = 'accepted' | 'incorrect' | 'unavailable' | 'ghost';
+/** Default reaction to a decoy code when neither the terminal nor the level gives one. */
+export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : il n’ouvre plus rien ici. Les indices de cette salle mènent au bon code.';
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
@@ -54,7 +69,9 @@ export class World {
   readonly body: RobotBody;
   /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
   readonly projector = new RobotProjector({
-    carried: () => [...this.inventory].filter(id => this.photoDisk(id) !== undefined),
+    // Without the photo memory capability (docs/30 § 3 bis), carried photo floppies are inert for
+    // the projector: nothing recorded on them, nothing projected from them.
+    carried: () => this.can('photoMemory') ? [...this.inventory].filter(id => this.photoDisk(id) !== undefined) : [],
     writeProtected: id => this.photoDisk(id)?.writeProtected === true,
   });
   private readonly plates: Entity[];
@@ -99,6 +116,10 @@ export class World {
   moving = false;
   /** Vertical speed in m/s (negative while falling). */
   private fall = 0;
+  /** Capabilities of the campaign manifest (undefined outside a campaign). */
+  private readonly campaignCapabilities?: CapabilitySources;
+  /** Capabilities installed by floppy (shared by the rooms of one visit). */
+  private readonly acquired: Set<CapabilityId>;
   private changes = 0;
 
   /** Increments whenever something visible may have changed (renderer idles otherwise). */
@@ -106,8 +127,10 @@ export class World {
     return this.changes;
   }
 
-  constructor(input: unknown) {
+  constructor(input: unknown, options: WorldOptions = {}) {
     this.room = roomSchema.parse(input);
+    this.campaignCapabilities = options.campaign;
+    this.acquired = options.acquired ?? new Set();
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
@@ -292,6 +315,7 @@ export class World {
       body: this.body.state,
       fall: this.fall,
       consoles: this.consoles.state,
+      ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
       projector: this.projector.state,
     };
   }
@@ -300,8 +324,8 @@ export class World {
    * Builds a world for `room` in the state of `input`, or undefined when the snapshot does not
    * belong to this room or describes an impossible state. Never partially applied.
    */
-  static restore(room: unknown, input: unknown): World | undefined {
-    const world = new World(room);
+  static restore(room: unknown, input: unknown, options: WorldOptions = {}): World | undefined {
+    const world = new World(room, options);
     const parsed = worldSnapshotSchema.safeParse(input);
     return parsed.success && world.load(parsed.data) ? world : undefined;
   }
@@ -371,7 +395,17 @@ export class World {
     }
     this.refreshSignals();
     this.changes++;
-    return !this.collides(this.player[0], this.player[2]);
+    if (this.collides(this.player[0], this.player[2])) return false;
+    // Only once every check passed (never partially applied): installed capabilities are never lost
+    // (the set is shared with the other rooms of the visit), and a lamp saved on where it is not
+    // available is off.
+    for (const id of state.capabilities ?? []) this.acquired.add(id);
+    if (this.body.lamp && !this.can('lamp')) {
+      this.body.lamp = false;
+      this.refreshSignals();
+    }
+    if (this.projector.on && !this.can('projector')) this.projector.change({ on: false });
+    return true;
   }
 
   /** Applies one validated player action; the result tells the UI what happened. */
@@ -388,6 +422,8 @@ export class World {
   private perform(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
     if (action.type === 'head') return this.moveHead(action.direction);
     if (action.type === 'lamp') {
+      // Switching off always works; switching on needs the capability.
+      if (!this.body.lamp && !this.can('lamp')) return false;
       this.body.lamp = !this.body.lamp;
       this.changes++;
       return true;
@@ -405,12 +441,17 @@ export class World {
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
-    if (action.type === 'photo') return this.changed(this.projector.takePhoto(action.content));
+    // Camera and projector capabilities (docs/30 § 3 bis); the photo memory is the projector's
+    // view of the carried photo floppies (see `projector` above).
+    if (action.type === 'photo') return this.can('camera') && this.changed(this.projector.takePhoto(action.content));
     if (action.type === 'memorize') return this.changed(this.projector.memorize());
     if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
       const { type: _type, ...change } = action;
       void _type;
+      // Switching on needs the projector; switching off and settings always work.
+      const switchingOn = change.on === true || (change.toggle === true && !this.projector.on);
+      if (switchingOn && !this.can('projector')) return false;
       return this.changed(this.projector.change(change));
     }
     if (action.type === 'read-photo') {
@@ -549,13 +590,27 @@ export class World {
     return this.inventory.size;
   }
 
-  /** The robot carries the red photo memory (a `photo` floppy): it may keep a second photo. */
-  get photoMemory() {
-    for (const id of this.inventory) {
-      const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
-      if (mechanism?.type === 'item' && mechanism.disk?.kind === 'photo') return true;
-    }
-    return false;
+  /**
+   * Whether a robot capability can be used now: level settings, then campaign, then the engine
+   * default; `disk` ones once installed (docs/30-parametres-niveau.md § 3 bis). Every action that
+   * needs one is refused here, whatever its entry point.
+   */
+  can(id: CapabilityId): boolean {
+    return capabilityAvailable(id, this.capabilityContext());
+  }
+
+  /** `ready`, `locked` (its floppy is not installed yet) or `off` (forbidden in this room). */
+  capability(id: CapabilityId): CapabilityStatus {
+    return capabilityStatus(id, this.capabilityContext());
+  }
+
+  private capabilityContext() {
+    return { room: this.room.settings?.capabilities, campaign: this.campaignCapabilities, acquired: this.acquired };
+  }
+
+  /** Capabilities installed by floppy so far (this visit). */
+  get installed(): readonly CapabilityId[] {
+    return [...this.acquired];
   }
 
   visible(entity: Entity) {
@@ -732,7 +787,7 @@ export class World {
    * at least a hop's height. Gravity does the rest (settle); the speed is in the snapshot.
    */
   private jump(power = 0) {
-    if (this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
+    if (!this.can('jump') || this.fall !== 0 || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
     const ground = groundAt(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius, floor);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
@@ -959,6 +1014,7 @@ export class World {
   }
 
   rotateGrip(direction: -1 | 1) {
+    if (!this.can('gripper')) return false;
     const rotated = this.gripper.rotate(direction);
     if (rotated) this.changes++;
     return rotated;
@@ -966,6 +1022,8 @@ export class World {
 
   toggleGrip(): 'picked' | 'placed' | 'blocked' | 'empty' {
     const held = this.gripper.held;
+    // Without the gripper nothing is picked up; an object already held can always be put down.
+    if (!held && !this.can('gripper')) return 'blocked';
     const palm = this.gripper.front(this.player, this.heading, gripHeight);
     const origin: Position = [this.player[0], palm[1], this.player[2]];
     if (held) {
@@ -1094,18 +1152,31 @@ export class World {
   /** A photo of the matching clue projected on a photo reader (codes compared, never pixels). */
   readPhoto(target: Entity, code: string) {
     const reader = target.mechanism;
-    if (reader?.type !== 'photo-reader' || reader.code !== code) return false;
+    if (reader?.type !== 'photo-reader' || reader.code !== code || !this.can('projector')) return false;
     return this.commitOutput(target.id, true);
   }
 
-  submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
+  /**
+   * `ghost`: a decoy code of a former installation (Ghost Protocol, enabled by the level): the
+   * terminal answers with its message and nothing changes (docs/31-ghost-protocol.md).
+   */
+  submitAnswer(id: string, answer: string): AnswerResult {
     const entity = this.reachable(id);
     if (entity?.mechanism?.type !== 'terminal') return 'unavailable';
-    const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
-    if (answer.length > 80 || !entity.mechanism.answers.some(value => normalize(value) === normalize(answer))) {
-      return 'incorrect';
+    if (answer.length > 80) return 'incorrect';
+    const given = normalizeAnswer(answer);
+    if (entity.mechanism.answers.some(value => normalizeAnswer(value) === given)) {
+      return this.commitOutput(id, true) ? 'accepted' : 'unavailable';
     }
-    return this.commitOutput(id, true) ? 'accepted' : 'unavailable';
+    const ghost = this.room.settings?.ghostProtocol?.enabled ? entity.mechanism.ghost : undefined;
+    return ghost?.answers.some(value => normalizeAnswer(value) === given) ? 'ghost' : 'incorrect';
+  }
+
+  /** Reaction of a terminal to a decoy code: its own message, the level's, or a generic one. */
+  ghostMessage(id: string): string {
+    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const own = mechanism?.type === 'terminal' ? mechanism.ghost?.message : undefined;
+    return own ?? this.room.settings?.ghostProtocol?.message ?? GHOST_MESSAGE;
   }
 
   interact(entity: string): boolean {
@@ -1223,6 +1294,7 @@ export class World {
     const commit = (undo: () => void, move?: () => void, rollback?: () => void) => {
       move?.();
       if (this.commitOutput(id, this.consoles.output(id))) {
+        this.install(id);
         this.changes++;
         return true;
       }
@@ -1240,6 +1312,21 @@ export class World {
     }
     if (state.disk || !item || !this.inventory.has(item) || !this.isDisk(item)) return false;
     return commit(this.consoles.change(id, { disk: item, diskAt: this.time }), () => this.inventory.delete(item), () => this.inventory.add(item));
+  }
+
+  /**
+   * A powered console that accepts the capability floppy inside installs it, for good: ejecting
+   * the floppy or restarting the room does not remove it.
+   */
+  private install(consoleId: string) {
+    const disk = this.consoles.get(consoleId)?.disk;
+    if (!disk || !this.consoles.output(consoleId)) return;
+    const mechanism = this.room.entities.find(entity => entity.id === disk)?.mechanism;
+    const grants = mechanism?.type === 'item' && mechanism.disk?.kind === 'capability' ? mechanism.disk.grants : undefined;
+    if (grants && !this.acquired.has(grants)) {
+      this.acquired.add(grants);
+      this.changes++;
+    }
   }
 
   /** World time in seconds (console animations read it; the view never writes it). */
