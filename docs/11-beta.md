@@ -12,7 +12,7 @@ Les commandes sont dans **Aide** (barre du haut), le profil graphique et le comp
 
 ## Parcours 1 — La campagne (Player)
 
-`#/play` : six salles enchaînées (atelier, annexe, salle des relais, baie optique, chambre forte, cœur du complexe) avec sauvegarde locale, objets transportés d’une salle à l’autre et carnet du robot (**N**).
+`#/play` : sept salles enchaînées (atelier, annexe, salle des relais, baie optique, chambre forte, puits des niveaux, cœur du complexe) avec sauvegarde locale, objets transportés d’une salle à l’autre et carnet du robot (**N**).
 
 À vérifier : la salle se comprend sans aide extérieure ; la progression et « Progression sauvegardée » s’affichent ; « Recommencer la salle » remet la salle dans son état d’arrivée sans perdre ni dupliquer l’objet transporté ; recharger la page reprend au dernier point ; le carnet garde les indices vus. Noter la durée et les blocages.
 

@@ -85,6 +85,15 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Campagne : le « Puits des niveaux » (P9, 2026-12-01)
+
+- **Nouvelle salle** entre la chambre forte et le cœur (`src/content/campaign/levels-room.ts`, données seulement). La salle mesure 6 × 6 m sous 3 m. Un escalier à marches de 6 cm monte à une mezzanine sur piliers, le long du mur est. Le garde-corps s’ouvre au-dessus d’une plaque de poids. Le lest poussé deux fois vers l’ouest tombe sur la plaque, qui ouvre la sortie verrouillée vers le cœur et allume le voyant. Un panneau mural explique l’énigme, touches dessinées. La campagne passe à sept salles (« Salle n/7 »). Les sorties de la chambre forte et du cœur portent les nouveaux libellés ; leurs identifiants ne changent pas.
+- **Sauvegardes** : une sauvegarde faite avant l’ajout d’une salle reprend, et la nouvelle salle démarre telle qu’elle a été conçue. Une sauvegarde qui nomme une salle inconnue est toujours refusée, et la règle « un objet transporté à un seul endroit » s’applique toujours.
+- **Tests** :
+  - `tests/campaign.test.ts` résout la campagne avec la nouvelle salle, y compris le chemin du fusible et les retours en arrière ;
+  - `tests/levels-room.test.ts` conduit le robot (escalier, mezzanine, poussées, descente, sortie) et vérifie la reprise d’une ancienne sauvegarde ;
+  - l’e2e « termine la campagne au clavier » traverse la salle au clavier.
+
 ## Scénarios de mesure B01–B06 (P8, SB-10, 2026-12-01)
 
 - **Scénarios** (`src/core/benchmark-scenarios.ts`) :

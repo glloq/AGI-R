@@ -13,7 +13,9 @@
     {"from":"optics-bay","exit":"back-relay","to":"relay-hall","spawn":[0,0,-1.6]},
     {"from":"optics-bay","exit":"to-vault","to":"vault","spawn":[0,0,1.9]},
     {"from":"vault","exit":"back-optics","to":"optics-bay","spawn":[0,0,-1.6]},
-    {"from":"vault","exit":"to-core","to":"core","spawn":[0,0,1.9]},
-    {"from":"core","exit":"back-vault","to":"vault","spawn":[0,0,-1.6]}
+    {"from":"vault","exit":"to-core","to":"levels","spawn":[0,0,1.9]},
+    {"from":"levels","exit":"back-vault","to":"vault","spawn":[0,0,-1.6]},
+    {"from":"levels","exit":"to-core","to":"core","spawn":[0,0,1.9]},
+    {"from":"core","exit":"back-vault","to":"levels","spawn":[0,0,-1.6]}
   ]
 }

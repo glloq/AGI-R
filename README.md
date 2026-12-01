@@ -29,7 +29,7 @@ Chaque salle est **fermée** (plafond, murs jusqu’au plafond, portes encadrée
 - **Plateformes, ascenseurs et mezzanine** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) : rampes, plateforme, passage bas, trois ascenseurs et mezzanine.
 - **Robot et échelle** — [Exploration à batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [Galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
 
-Outils secondaires pour le développement : le plan 2D (JSON, GLB, packs Blender) s’ouvre depuis le panneau Tests sur la salle en cours et la rapporte dans le Studio ; [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (six salles enchaînées, sauvegarde locale).
+Outils secondaires pour le développement : le plan 2D (JSON, GLB, packs Blender) s’ouvre depuis le panneau Tests sur la salle en cours et la rapporte dans le Studio ; [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (sept salles enchaînées, sauvegarde locale).
 
 [État du moteur](docs/STATUS.md) · [Assets à prévoir](docs/21-assets-a-prevoir.md) · [Suivi d’avancement](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Console AGI-R](docs/19-terminal-interactif.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide de la pré-bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
 

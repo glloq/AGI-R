@@ -14,7 +14,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | P3 Blender | 🟡 | Export et import GLB de salle avec `agirId`, `agirAsset` et `agirIndicator` ; packs de kit et de textures éditables dans Blender ; allers-retours réels testés avec Blender 5.3 | Proxys de collision, ancres et pivots, animations, mapping manuel |
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
-| P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
+| P6 Salles et sauvegarde | ✅ | Campagne de 7 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
 | P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Qualification matérielle (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, scénarios B01–B06 avec export, endurance de 50 changements de salle (e2e, textures et canvas stables) | Mesures B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
@@ -88,7 +88,7 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 **Bloquant**
 1. ✅ **Scénarios B01–B06** (P1, P2, P5, P8, SB‑10) : six scénarios déterministes dans Benchmark (graine, trajectoire en ticks, 10 s + 120 s, 3 passes, temps GPU si disponible, critères du profil normal, export JSON et CSV). Mode d’emploi dans le [guide de la pré-bêta](11-beta.md).
 2. **Qualification sur anciens PC** 🧑 (P8, SB‑10) : passer B01–B06 sur les machines cibles, puis ajuster les profils par ADR. Rien n’est mesuré sur matériel.
-3. **Contenu** (P9) : une ou deux salles de campagne qui utilisent escaliers, ascenseurs, blocs qui tombent ou montent, lumières et marquages, batterie et secrets visuels. Une énigme composée sur plusieurs salles.
+3. 🟡 **Contenu** (P9) : le « Puits des niveaux » est ajouté entre la chambre forte et le cœur. Il comporte un escalier, une mezzanine et un lest poussé dans le vide sur une plaque qui ouvre la sortie. Reste à faire : une salle qui combine ascenseurs, lumières et marquages, batterie et secrets visuels, et une énigme composée sur plusieurs salles autre que le code de la chambre forte.
 4. **Lisibilité des indices mesurée** (P5, E5) : test de contraste sur capture, en économique et en normal.
 5. **Playtests humains** 🧑 (P6, P9), sur la campagne complétée, puis corrections.
 

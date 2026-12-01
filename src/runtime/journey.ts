@@ -152,11 +152,13 @@ export class Journey {
   private fromSnapshots(saved: Checkpoint) {
     if (saved.campaign !== this.manifest.id) return undefined;
     const records = new Map(saved.worlds.map(record => [record.room, record.snapshot]));
-    if (records.size !== saved.worlds.length || records.size !== this.rooms.size) return undefined;
+    // Every saved room must still exist; a room added to the campaign since the save starts as
+    // authored (the save does not know it), instead of refusing the whole visit.
+    if (records.size !== saved.worlds.length || ![...records.keys()].every(id => this.rooms.has(id))) return undefined;
     const worlds = new Map<string, World>();
     for (const [id, current] of this.rooms) {
       const snapshot = records.get(id);
-      const world = snapshot && World.restore(current.room, snapshot);
+      const world = snapshot ? World.restore(current.room, snapshot) : new World(current.room);
       if (!world) return undefined;
       worlds.set(id, world);
     }

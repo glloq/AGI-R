@@ -24,7 +24,7 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
 test('affiche la progression de la campagne du Player', async ({ page }) => {
   await page.goto('./#/play');
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-  await expect(page.locator('[data-progress]')).toContainText('Salle 1/6');
+  await expect(page.locator('[data-progress]')).toContainText('Salle 1/7');
   await expect(page.locator('[data-completion]')).toBeHidden();
 });
 
@@ -119,6 +119,25 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await goTo(page, 0, -1.75);
   await faceTowards(page, 0, -2.2);
   await page.keyboard.press('e');
+  await arrive('Puits des niveaux');
+  // Puits des niveaux : monter l’escalier, pousser le lest deux fois dans le vide, redescendre.
+  await goTo(page, 1.9, 2.75);
+  await goTo(page, 1.9, 0.2);
+  await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,1\.200,/);
+  await goTo(page, 1.95, -1.0);
+  await faceTowards(page, 1.5, -1.0, 'Lest de la mezzanine');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 1.7, -1.0);
+  await faceTowards(page, 1.25, -1.0, 'Lest de la mezzanine');
+  await page.keyboard.press('e');
+  await page.clock.runFor(100);
+  await goTo(page, 1.9, 0.2);
+  await goTo(page, 1.9, 2.75);
+  await goTo(page, 0, 2.2);
+  await goTo(page, 0, -1.75);
+  await faceTowards(page, 0, -2.2, 'Vers le cœur du complexe');
+  await page.keyboard.press('e');
   await arrive('Cœur du complexe');
   // Cœur : pousser le bloc de lest deux fois sur la plaque, puis répondre à la console finale.
   await goTo(page, 0, 1.45);
@@ -183,7 +202,7 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await driveUntil(page, 'Vers la salle des relais');
   await page.keyboard.press('e');
   await expect(title).toHaveText('Salle des relais');
-  await expect(page.locator('[data-progress]')).toContainText('Salle 3/6');
+  await expect(page.locator('[data-progress]')).toContainText('Salle 3/7');
   await face(page, Math.atan2(2.2, 0.9), true);
   await driveUntil(page, 'Relais gauche');
   await page.keyboard.press('e');

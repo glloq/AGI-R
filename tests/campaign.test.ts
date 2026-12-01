@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { Journey } from '../src/runtime/journey';
 import type { World } from '../src/runtime/world';
+import { LEVELS_MEZZANINE } from '../src/content/campaign/levels-room';
 
 /** Places the robot like a player would stand: never inside a solid. */
 function at(world: World, x: number, z: number) {
@@ -15,6 +16,23 @@ function press(world: World, entity: string) {
 
 function leave(journey: Journey, exit: string, room: string) {
   expect(journey.enter(exit)?.room.id, `${journey.active.room.id} → ${exit}`).toBe(room);
+}
+
+/** Puits des niveaux: the way on stays locked until the ballast falls onto the plate. */
+function crossLevels(journey: Journey) {
+  const world = journey.active;
+  expect(world.room.id).toBe('levels');
+  at(world, 0, -1.75);
+  expect(journey.enter('to-core')).toBeUndefined();
+  for (const x of [1.95, 1.7]) {
+    world.player.splice(0, 3, x, LEVELS_MEZZANINE, -1.0);
+    expect(world.canSpawn([x, LEVELS_MEZZANINE, -1.0])).toBe(true);
+    press(world, 'ballast');
+  }
+  expect(world.position(world.room.entities.find(entity => entity.id === 'ballast')!)[1]).toBeCloseTo(0.14, 6);
+  expect(world.active('to-core')).toBe(true);
+  at(world, 0, -1.75);
+  leave(journey, 'to-core', 'core');
 }
 
 test('la campagne se termine sans débogage, salle par salle, et chaque retour est possible', () => {
@@ -69,7 +87,9 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   press(world, 'core-socket');
   expect(world.active('to-core')).toBe(true);
   at(world, 0, -1.75);
-  leave(journey, 'to-core', 'core');
+  leave(journey, 'to-core', 'levels');
+
+  crossLevels(journey);
 
   world = journey.active;
   at(world, 0, 1.45);
@@ -83,7 +103,7 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
   expect(journey.completion).toMatch(/Complexe R-01 terminé/);
 
   // Every room can be left backwards, so the cross-room clue stays reachable.
-  for (const [exit, room] of [['back-vault', 'vault'], ['back-optics', 'optics-bay'], ['back-relay', 'relay-hall'], ['back-annex', 'annex']] as const) {
+  for (const [exit, room] of [['back-vault', 'levels'], ['back-vault', 'vault'], ['back-optics', 'optics-bay'], ['back-relay', 'relay-hall'], ['back-annex', 'annex']] as const) {
     at(journey.active, 0, 2.45);
     leave(journey, exit, room);
   }
@@ -150,7 +170,8 @@ test('le fusible de maintenance suit le robot de la salle des relais au cœur, s
   at(world, -1.5, 1.35);
   press(world, 'core-socket');
   at(world, 0, -1.75);
-  leave(journey, 'to-core', 'core');
+  leave(journey, 'to-core', 'levels');
+  crossLevels(journey);
 
   // The core declares the fuse: the robot hands it over to the maintenance box.
   world = journey.active;
@@ -167,6 +188,8 @@ test('le fusible de maintenance suit le robot de la salle des relais au cœur, s
   expect(again.carriedItem).toBe('maintenance-fuse');
   // Back in the relay hall, the fuse does not reappear at its starting place.
   at(again, 0, 2.45);
+  leave(journey, 'back-vault', 'levels');
+  at(journey.active, 0, 2.45);
   leave(journey, 'back-vault', 'vault');
   at(journey.active, 0, 2.45);
   leave(journey, 'back-optics', 'optics-bay');
