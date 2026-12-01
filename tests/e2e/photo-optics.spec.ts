@@ -1,0 +1,139 @@
+// Optique photographique (docs/27) : disquettes photo, photo d'une projection.
+import { expect, test, type Page } from '@playwright/test';
+import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, west } from './helpers';
+
+/** Heading from the robot towards a floor point. */
+async function headingTo(page: Page, x: number, z: number) {
+  const here = await robotPosition(page);
+  return Math.atan2(-(x - here.x), -(z - here.z));
+}
+
+test('disquettes photo : la photo d’auteur ouvre le lecteur, une photo par disquette, protection et annulation', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 60_000);
+  await page.goto('./#/lab?scene=photo-floppy');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  const at = await stationFrame(page, [0, 0.8]);
+  await expect(canvas).toHaveAttribute('data-photo-memory', 'none');
+  // The archive floppy holds the author's photo of the cyan plate: carried, it is projected.
+  await approachPrompt(page, await headingTo(page, ...at(0.45, 1.35)), 'Disquette ARCHIVE');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photo-memory', 'kept');
+  await expect(canvas).toHaveAttribute('data-projected-photo', 'memory');
+  await face(page, await headingTo(page, ...at(1.25, 0.8)));
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  await expect(page.locator('[data-trace]')).toContainText('photo-lock-1-door · actif');
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection', 'off');
+  // The blank floppy: the robot then carries two, and chooses which one it works with.
+  await approachPrompt(page, await headingTo(page, ...at(-0.45, 1.35)), 'Disquette photo vierge');
+  await page.keyboard.press('e');
+  const keep = page.locator('[data-photo-memorize]');
+  const next = page.locator('[data-photo-tool="next-disk"]');
+  await canvas.focus();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.locator('[data-photo-tool="exposure"]').click();
+  await expect(page.locator('[data-photo-tool="exposure"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-robot-shutter]').click();
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  // The archive is write-protected: recording refused, said on the button.
+  await expect(keep).toBeDisabled();
+  await expect(keep).toContainText('Protégée');
+  await next.click();
+  await expect(keep).toBeEnabled();
+  await keep.click();
+  await expect(canvas).toHaveAttribute('data-photo-disk', /photo-floppy.*blank|blank/);
+  await expect(canvas).toHaveAttribute('data-projected-photo', 'memory');
+  // A second photo replaces the first on the floppy; one undo brings it back.
+  await page.locator('[data-robot-shutter]').click();
+  await expect(canvas).toHaveAttribute('data-photos', '2');
+  await keep.click();
+  const undo = page.locator('[data-photo-tool="undo-memory"]');
+  await expect(undo).toBeVisible();
+  await undo.click();
+  await expect(undo).toBeHidden();
+  await expect(page.locator('[data-photo-tool="undo-last"]')).toBeVisible();
+});
+
+test('photo d’une projection : la photo de A projetée sur B garde l’image A et se cale sur l’écran C', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 60_000);
+  await page.goto('./#/lab?scene=photo-recursive');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-imported-textures', /^[1-9]/);
+  await canvas.focus();
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await page.locator('[data-photo-tool="exposure"]').click();
+  await canvas.focus();
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await expect(canvas).toHaveAttribute('data-photo-images', 'img-share-4-a');
+  await page.keyboard.press('KeyQ');
+  await aim(page, east);
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection-snap', /cipher-1-image-b$/);
+  // Photo of the projection: screen B and, projected on it, image A.
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '2');
+  await expect(canvas).toHaveAttribute('data-photo-images', /img-share-4-b/);
+  await expect(canvas).toHaveAttribute('data-photo-images', /img-share-4-a/);
+  // Projected on screen C, the new photo is held there: it still holds image A.
+  await page.keyboard.press('KeyQ');
+  await aim(page, west);
+  await expect(canvas).toHaveAttribute('data-projection-snap', /image-c$/);
+});
+
+test('disquette photo de la campagne : sa photo survit au rechargement du navigateur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 60_000);
+  await page.goto('./#/play');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(page.locator('[data-checkpoint]')).toHaveText(/Nouvelle visite|Progression restaurée/);
+  await canvas.focus();
+  await approachPrompt(page, await headingTo(page, -1.6, 2.2), 'Disquette photo');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photo-memory', 'ready');
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'robot');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', '1');
+  await page.locator('[data-photo-memorize]').click();
+  await expect(canvas).toHaveAttribute('data-photo-memory', 'kept');
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
+  await page.reload();
+  await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
+  // The floppy is still carried and still holds the photo (PNG read back from IndexedDB).
+  await expect(canvas).toHaveAttribute('data-photo-memory', 'kept');
+  await expect(canvas).toHaveAttribute('data-photo-disk', 'photo-floppy');
+  await expect(page.locator('button[data-photo-slot="memory"]')).toBeVisible();
+  await canvas.focus();
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projection', 'visible');
+});
+
+test('Studio : une disquette photo reçoit une photo d’auteur et une protection en écriture', async ({ page }) => {
+  await page.goto('./?page=studio&scene=photo-floppy');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'photo-floppy-1-blank');
+  const panel = page.locator('[data-panel="right"]');
+  await panel.getByLabel('Photo enregistrée').selectOption('img-moire-7-a');
+  await panel.getByLabel('Code lu par un lecteur photo').fill('trame-a');
+  await panel.getByLabel('Protégée en écriture').check();
+  await panel.getByRole('button', { name: 'Appliquer à la disquette' }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+  expect(room.schemaVersion).toBe(11);
+  const disk = room.entities.find((entity: { id: string }) => entity.id === 'photo-floppy-1-blank').mechanism.disk;
+  expect(disk).toMatchObject({ kind: 'photo', photo: { image: 'img-moire-7-a', code: 'trame-a' }, writeProtected: true });
+});

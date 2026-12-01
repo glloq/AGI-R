@@ -62,6 +62,14 @@ const mechanisms = z.discriminatedUnion('type', [
     /** Picture shown on the screen once read (plan, photo…), in phosphor green unless `colour`. */
     image: z.optional(z.enum(artworkIds)),
     colour: z.optional(z.boolean()),
+    /**
+     * Photo floppy only: a photo recorded by the room author (an image of the library or an
+     * imported texture, and the clue code it stands for, if any). The robot projects it while it
+     * carries the floppy, like one of its own photos.
+     */
+    photo: z.optional(z.strictObject({ image: pictureId, code: z.optional(id) })),
+    /** Photo floppy only: write-protected, the robot cannot record over its photo. */
+    writeProtected: z.optional(z.boolean()),
   })) }),
   /**
    * AGI-R console (the AI's face). E powers it on, inserts a carried floppy, ejects it, or powers
@@ -136,7 +144,11 @@ const mechanisms = z.discriminatedUnion('type', [
     on: z._default(z.boolean(), true), shadows: z._default(z.boolean(), false),
   }),
   /** Active while lit by a room light or the robot lamp (geometry, never pixels). */
-  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true) }),
+  /**
+   * Active while lit by a room light or the robot lamp (geometry, never pixels). With `projector`
+   * (v11), the robot projector's light counts too, directly or through mirrors (lot O2).
+   */
+  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true), projector: z.optional(z.boolean()) }),
   /**
    * Painted marking on a face: text, symbol or imported texture. Output: visible. `clue` markings
    * are never reduced, merged or dropped; `reveal` shows them only under the robot lamp or a light.
@@ -153,7 +165,14 @@ const mechanisms = z.discriminatedUnion('type', [
      * marking is the second transparency. With `snap`, a projection close enough (distance,
      * aim, picture size) is held exactly over the marking, like a projector's auto-alignment.
      */
-    match: z.optional(z.strictObject({ image: pictureId, snap: z._default(z.boolean(), true) })),
+    match: z.optional(z.strictObject({
+      image: pictureId, snap: z._default(z.boolean(), true),
+      /**
+       * v11: the alignment also holds a projection that went through mirrors (lot O2). Off by
+       * default, so the auto-alignment never solves a puzzle built on mirrors (docs/27 § 3).
+       */
+      through: z.optional(z.boolean()),
+    })),
     /** Displays: posters, paintings, photos, plans (procedural) and paper documents. */
     artwork: z.optional(z.enum(artworkIds)),
     /** `panel`: dark signage where [Z], [Page↑]… are drawn as keyboard keys (control boards). */
@@ -244,7 +263,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 10;
+export const ROOM_SCHEMA_VERSION = 11;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -293,6 +312,14 @@ function toV10(document: Record<string, unknown>) {
 }
 
 /**
+ * v10 → v11 only adds optional optical fields (lots O1–O7 of docs/27): photo floppies recorded
+ * by the author or write-protected, lenses, curved mirrors, masks, sensors and mounts.
+ */
+function toV11(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 11 };
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -303,16 +330,18 @@ function toV10(document: Record<string, unknown>) {
  * v7 → v8 adds the optional texture placement `uv` of surfaces.
  * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
  * v9 → v10 adds the `photo` floppy (photo memory).
+ * v10 → v11 adds the optional optical fields (docs/27).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 9) return toV10(document);
-  if (document.schemaVersion === 8) return toV10(toV9(document));
-  if (document.schemaVersion === 7) return toV10(toV9(toV8(document)));
-  if (document.schemaVersion === 6) return toV10(toV9(toV8(toV7(document))));
-  if (document.schemaVersion === 5) return toV10(toV9(toV8(toV7(toV6(document)))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))));
+  if (document.schemaVersion === 10) return toV11(document);
+  if (document.schemaVersion === 9) return toV11(toV10(document));
+  if (document.schemaVersion === 8) return toV11(toV10(toV9(document)));
+  if (document.schemaVersion === 7) return toV11(toV10(toV9(toV8(document))));
+  if (document.schemaVersion === 6) return toV11(toV10(toV9(toV8(toV7(document)))));
+  if (document.schemaVersion === 5) return toV11(toV10(toV9(toV8(toV7(toV6(document))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -323,7 +352,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))));
+  return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -646,6 +675,10 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'item' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un objet transportable ne peut pas être solide.' });
+    }
+    if (mechanism?.type === 'item' && mechanism.disk && mechanism.disk.kind !== 'photo' &&
+        (mechanism.disk.photo || mechanism.disk.writeProtected !== undefined)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'disk'], message: 'Seule une disquette photo porte une photo ou une protection en écriture.' });
     }
     if (mechanism?.type === 'item' && mechanism.carry) {
       if (carryKeys.has(mechanism.carry.key)) {

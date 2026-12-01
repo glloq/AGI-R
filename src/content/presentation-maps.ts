@@ -19,6 +19,7 @@ import { consoleRoom } from './console-lab';
 import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
+import { photoFloppyRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
 import { buildPresentation, type PresentationSpec } from './presentation';
@@ -78,6 +79,14 @@ export const presentationSpecs = {
       { key: 'photo-lock', label: 'Indice photographique', door: 'photo-lock-1-door', source: photoRoom, guide: 'Vue robot [A], photo de la plaque cyan [E], puis projection [P] sur le lecteur orange.' },
       { key: 'moire', label: 'Moiré en deux trames', door: 'moire-1-door', source: moireRoom, guide: 'Photographiez la trame A [E] en vue robot, projetez-la [P] sur l’écran B à droite : un chiffre apparaît.' },
       { key: 'cipher', label: 'Secret visuel en deux images', door: 'cipher-1-door', source: cipherRoom, guide: 'Photographiez l’image A [E], projetez-la [P] sur l’écran B : le chiffre se lit, tapez-le au terminal.' },
+    ],
+  },
+  photoOptics: {
+    id: 'presentation-photo-optics', title: 'Photo : supports et projections', style: 'clean-lab',
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: photoFloppyRoom, guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
+      { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: photoRecursiveRoom, guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
     ],
   },
   lights: {

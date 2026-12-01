@@ -296,7 +296,7 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
   await expect(editor).toHaveValue(/"shape": "ramp"/);
   await expect(editor).toHaveValue(/"type": "elevator"/);
   await expect(editor).toHaveValue(/"style": "ceiling"/);
-  await expect(editor).toHaveValue(/"schemaVersion": 10/);
+  await expect(editor).toHaveValue(/"schemaVersion": 11/);
 });
 
 test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {

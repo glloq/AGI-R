@@ -67,8 +67,10 @@ export type WorldAction =
   | { readonly type: 'read-photo'; readonly entity: string; readonly code: string }
   /** A photo just taken: what the geometry found in its frame (never pixels). */
   | { readonly type: 'photo'; readonly content: PhotoContent }
-  /** Copies the last photo into the photo memory (needs the red photo floppy). */
+  /** Records the last photo on the active photo floppy (carried, not write-protected). */
   | { readonly type: 'memorize' }
+  /** Brings back the photo before the last one taken (`last`) or recorded on the floppy (`memory`). */
+  | { readonly type: 'photo-undo'; readonly slot: 'last' | 'memory' }
   /** Projector switch, throw ratio, corrections or projected slot. */
   | ({ readonly type: 'projector' } & ProjectorChange)
   /** Terminal answers resolve immediately for the dialog and are logged before the next tick. */

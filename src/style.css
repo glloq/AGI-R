@@ -126,6 +126,20 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
   border-color: #d83a3a;
 }
 .photo-keep[hidden] { display: none; }
+.photo-keep:disabled { opacity: .65; cursor: not-allowed; }
+.photo-tools {
+  position: absolute;
+  top: calc(100% + 48px);
+  right: -14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  width: calc(100% + 28px);
+}
+.photo-tools button { padding: 2px 6px; font-size: .72rem; }
+.photo-tools button[hidden] { display: none; }
+.photo-tools button[aria-pressed="true"] { border-color: #f2b632; }
 .photo-keep svg { width: 15px; height: 15px; }
 
 /* Robot view controls: shutter and zoom ring, projector (right of the frame); lean (left). */

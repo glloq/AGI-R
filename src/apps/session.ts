@@ -1,10 +1,10 @@
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
-import { clampThrow, firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
+import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
-import { RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
+import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
@@ -39,8 +39,8 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
     notebook?: Notebook; roomTitle?: (id: string) => string;
-    /** A photo kept in the red photo memory (the campaign saves it with the visit). */
-    onPhotoMemory?: (kept: KeptPhoto) => void;
+    /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
+    onPhotoDisk?: (record: DiskRecord) => void;
     /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
     autopilot?: (tick: number) => readonly [number, number];
     /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
@@ -51,9 +51,27 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
-  // The robot brings its photos (logical contents) into the room before the initial snapshot.
-  world.projector.adopt(photo.contents);
   const projector = world.projector;
+  // The robot brings its photos (logical contents) into the room before the initial snapshot:
+  // its last photo and the photo of each floppy of this room it already knows.
+  projector.adopt({
+    last: photo.lastContent,
+    disks: new Map(world.photoDisks.flatMap(({ id }) => {
+      const stored = photo.disk(world.photoDiskKey(id));
+      return stored ? [[id, stored.content] as const] : [];
+    })),
+    slot: photo.selected,
+  });
+  // Floppies recorded by the room author: their picture loads like any image of the room.
+  for (const { id } of world.photoDisks) {
+    const authored = world.authoredPhoto(id);
+    const key = world.photoDiskKey(id);
+    const image = authored?.images[0]?.image;
+    if (!authored || !image || photo.disk(key)) continue;
+    void import('../loading/pictures').then(pictures => pictures.pictureImage(image)).then(picture => {
+      if (picture && !photo.disk(key)) photo.setDisk(key, picture, authored, 0);
+    }).catch(() => undefined);
+  }
   // One clock per session: ticks, lost ticks and render deadlines never leak between scenes.
   const clock = new EngineClock();
   const controller = new AbortController();
@@ -98,7 +116,14 @@ export function startSession(
     keystone: (axis, direction) => queue.push({ type: 'projector', keystoneStep: [axis, direction] }),
     flip: axis => queue.push({ type: 'projector', flipAxis: axis }),
     resetProjection: () => queue.push({ type: 'projector', reset: true }),
-    memorize: () => { if (world.photoMemory) queue.push({ type: 'memorize' }); },
+    memorize: () => { if (projector.canMemorize) queue.push({ type: 'memorize' }); },
+    undo: slot => queue.push({ type: 'photo-undo', slot }),
+    nextDisk: () => {
+      const carried = projector.carriedDisks;
+      const next = carried[(carried.indexOf(projector.activeDisk ?? '') + 1) % Math.max(1, carried.length)];
+      if (next) queue.push({ type: 'projector', disk: next, slot: 'memory' });
+    },
+    toggleExposure: () => { photo.exposure = photo.exposure === 'auto' ? 'fixed' : 'auto'; },
   });
   // Jump charge gauge: shown while Space is held.
   const chargeGauge = Object.assign(document.createElement('span'), { className: 'jump-charge', hidden: true });
@@ -377,10 +402,15 @@ export function startSession(
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
-      // World kept the photo (logic): the pixels follow, and the campaign saves them.
-      if (action.type === 'memorize' && result === true) {
-        const kept = photo.memorize();
-        if (kept) options.onPhotoMemory?.(kept);
+      // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
+      const disk = projector.activeDisk;
+      if (action.type === 'memorize' && result === true && disk) {
+        const record = photo.memorize(world.photoDiskKey(disk), projector.disks.get(disk)!.content);
+        if (record) options.onPhotoDisk?.(record);
+      }
+      if (action.type === 'photo-undo' && result === true) {
+        const record = photo.undo(action.slot, disk ? world.photoDiskKey(disk) : undefined);
+        if (record) options.onPhotoDisk?.(record);
       }
       if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       if (action.type === 'grip') {
@@ -469,12 +499,9 @@ export function startSession(
           if (shot) {
             for (const clue of shot.clues) note(photoNote(world.room.id, clue));
             // The logic learns what the photo shows (geometry only); World sets the 1:1 throw.
-            queue.push({ type: 'photo', content: {
-              ...(photo.code ? { code: photo.code } : {}),
-              images: shot.images.map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
-              throwRatio: clampThrow(shot.shotThrow), aspect: photo.image.width / Math.max(1, photo.image.height),
-            } });
-            expose('photoImages', shot.images.map(image => image.image).join(','));
+            queue.push({ type: 'photo', content: shot.content });
+            expose('photoImages', shot.content.images.map(image => image.image).join(','));
+            expose('photoCode', shot.content.code ?? '');
             expose('photoClues', JSON.stringify(shot.boxes.map(({ id, box }) => ({ id, box: box.map(value => Number(value.toFixed(3))) }))));
 
           }
@@ -484,15 +511,17 @@ export function startSession(
       expose('robotHeading', world.heading.toFixed(3));
       expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
       expose('photos', String(photo.revision));
-      // The pixels shown follow the slot World projects.
-      const slot = projector.projectedSlot;
-      if (slot && photo.selected !== slot) photo.select(slot);
-      expose('projectedPhoto', photo.projected ? photo.selected : 'none');
-      expose('photoMemory', photo.memory ? 'kept' : world.photoMemory ? 'ready' : 'none');
+      // The pixels shown follow what World projects: the slot and the floppy it reads.
+      const activeDisk = projector.activeDisk;
+      const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
+      photo.select(projector.projectedSlot ?? projector.slot, diskKey);
+      expose('projectedPhoto', projector.projected && photo.projected ? photo.selected : 'none');
+      expose('photoMemory', photo.memory ? 'kept' : activeDisk ? 'ready' : 'none');
+      expose('photoDisk', diskKey ?? '');
       // Slot pictures, encoded once per new photo.
       if (photo.revision !== pictures.lastRevision) {
         pictures.lastRevision = photo.revision;
-        pictures.last = photo.revision ? photo.image.toDataURL('image/jpeg', 0.85) : '';
+        pictures.last = photo.image ? photo.image.toDataURL('image/jpeg', 0.85) : '';
       }
       if (photo.memory !== pictures.memoryCanvas) {
         pictures.memoryCanvas = photo.memory;
@@ -526,7 +555,13 @@ export function startSession(
       robotHud.update({
         firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting: projector.on,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: world.photoMemory, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        canMemorize: projector.canMemorize, roll: world.body.aim[2], keystone: projector.keystone, flip: projector.flip,
+        disk: activeDisk ? {
+          label: world.room.entities.find(entity => entity.id === activeDisk)?.label ?? activeDisk,
+          index: projector.carriedDisks.indexOf(activeDisk), count: projector.carriedDisks.length, protected: !projector.canMemorize,
+        } : undefined,
+        undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
+        exposure: photo.exposure,
       });
       expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';

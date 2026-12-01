@@ -16,8 +16,14 @@ export interface RobotViewState {
   readonly memory?: string;
   /** The slot whose picture the projector shows. */
   readonly selected: PhotoSlotId;
-  /** The robot carries the red photo memory: the last photo can be kept. */
+  /** The robot carries a photo floppy that is not write-protected: the last photo can be recorded. */
   readonly canMemorize: boolean;
+  /** The active photo floppy, if the robot carries one: its label, rank and protection. */
+  readonly disk?: { readonly label: string; readonly index: number; readonly count: number; readonly protected: boolean };
+  /** Whether the last photo, or the floppy's photo, can go back to the one before. */
+  readonly undo: { readonly last: boolean; readonly memory: boolean };
+  /** Automatic or fixed exposure of the next photos. */
+  readonly exposure: 'auto' | 'fixed';
   readonly roll: number;
   /** Corrections of the projected picture (keystone across and up, mirrors). */
   readonly keystone: readonly [number, number];
@@ -31,6 +37,11 @@ export interface RobotViewActions {
   lean(direction: -1 | 0 | 1): void;
   select(slot: PhotoSlotId): void;
   memorize(): void;
+  /** Brings back the photo before the last one (camera or floppy). */
+  undo(slot: PhotoSlotId): void;
+  /** Next carried photo floppy. */
+  nextDisk(): void;
+  toggleExposure(): void;
   /** Keystone step (axis 0: across, 1: up; ±1), mirror (axis), or back to the plain picture. */
   keystone(axis: 0 | 1, direction: -1 | 1): void;
   flip(axis: 0 | 1): void;
@@ -138,7 +149,21 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   const keep = el('button', { type: 'button', className: 'photo-keep', title: 'Garder la dernière photo dans la mémoire photo (disquette rouge)', hidden: true }, `${icon('floppy')}<span>Garder</span>`);
   keep.dataset.photoMemorize = '';
   keep.onclick = () => actions.memorize();
-  slots.append(memorySlot.button, lastSlot.button, keep);
+  // Small tools under the slots: undo, next floppy, exposure (only those that apply are shown).
+  const tools = el('div', { className: 'photo-tools' });
+  const photoTool = (data: string, text: string, title: string, run: () => void) => {
+    const button = el('button', { type: 'button', title, hidden: true }, text);
+    button.dataset.photoTool = data;
+    button.onclick = run;
+    tools.append(button);
+    return button;
+  };
+  const undoLast = photoTool('undo-last', '↶ Photo', 'Revenir à la photo précédente', () => actions.undo('last'));
+  const undoDisk = photoTool('undo-memory', '↶ Disquette', 'Remettre sur la disquette la photo d’avant', () => actions.undo('memory'));
+  const nextDisk = photoTool('next-disk', 'Disquette ▸', 'Passer à la disquette photo suivante', () => actions.nextDisk());
+  const exposure = photoTool('exposure', 'Expo auto', 'Exposition des prochaines photos : automatique ou fixe (photos de projections successives)', () => actions.toggleExposure());
+  exposure.hidden = false;
+  slots.append(memorySlot.button, lastSlot.button, keep, tools);
   host.append(right, left, slots);
 
   let state: RobotViewState | undefined;
@@ -181,7 +206,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     update(next: RobotViewState) {
       state = next;
       // Nothing to write while nothing changed (called once per drawn frame).
-      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.roll, next.keystone, next.flip]);
+      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.disk, next.undo, next.exposure, next.roll, next.keystone, next.flip]);
       if (signature === drawn) return;
       drawn = signature;
       const { frame } = next;
@@ -217,7 +242,18 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         if (url && entry.image.src !== url) entry.image.src = url;
         entry.button.setAttribute('aria-pressed', String(next.selected === id));
       }
-      keep.hidden = !(next.canMemorize && next.last);
+      // Recording needs a photo and a carried floppy; a protected one shows why it refuses.
+      keep.hidden = !(next.disk && next.last);
+      keep.disabled = !next.canMemorize;
+      const diskName = next.disk ? `« ${next.disk.label} »${next.disk.count > 1 ? ` (${next.disk.index + 1}/${next.disk.count})` : ''}` : '';
+      keep.title = next.disk?.protected ? `Disquette ${diskName} protégée en écriture` : `Enregistrer la dernière photo sur la disquette ${diskName} (une photo par disquette)`;
+      keep.querySelector('span')!.textContent = next.disk?.protected ? 'Protégée' : 'Garder';
+      memorySlot.button.title = `Photo de la disquette ${diskName} : cliquer pour la projeter`;
+      undoLast.hidden = !next.undo.last;
+      undoDisk.hidden = !next.undo.memory;
+      nextDisk.hidden = !next.disk || next.disk.count < 2;
+      exposure.textContent = next.exposure === 'auto' ? 'Expo auto' : 'Expo fixe';
+      exposure.setAttribute('aria-pressed', String(next.exposure === 'fixed'));
     },
     dispose() {
       right.remove();

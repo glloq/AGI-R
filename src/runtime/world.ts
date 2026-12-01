@@ -6,7 +6,8 @@ import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { Sequence } from './sequence';
 import { SignalGraph, type Signal } from './signals';
-import { opticalScene } from './optics/elements';
+import { opticalScene, type OpticalElement } from './optics/elements';
+import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
@@ -19,8 +20,9 @@ import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
-import { RobotProjector } from './robot-projector';
-import { firstPhotoSurface, robotSight } from './photo-sight';
+import { RobotProjector, type PhotoContent } from './robot-projector';
+import { bundledImage } from '../content/image-library';
+import { PROJECTOR_THROW, robotSight } from './photo-sight';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
@@ -28,7 +30,7 @@ const INVENTORY_CAPACITY = 4;
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 /** Actions that cost no battery: the head, the lamp switch, the camera and the projector. */
-const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'projector']);
+const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 'read-photo', 'aim', 'photo', 'memorize', 'photo-undo', 'projector']);
 
 
 
@@ -47,8 +49,11 @@ export class World {
   private readonly traction = new TrackedDrive();
   /** Neck height, head lamp and optional battery of R-01. */
   readonly body: RobotBody;
-  /** The robot projector and its two photo slots (logical contents, see robot-projector.ts). */
-  readonly projector = new RobotProjector();
+  /** The robot projector, its last photo and the photo floppies (logical contents, robot-projector.ts). */
+  readonly projector = new RobotProjector({
+    carried: () => [...this.inventory].filter(id => this.photoDisk(id) !== undefined),
+    writeProtected: id => this.photoDisk(id)?.writeProtected === true,
+  });
   private readonly plates: Entity[];
   private readonly zones: Entity[];
   private readonly facingSensors: Entity[];
@@ -76,6 +81,10 @@ export class World {
   readonly consoles: Consoles;
   private signals = new Map<string, Signal>();
   private optics!: OpticalResult;
+  /** Mirrors of the current optical state (photo projections go through them). */
+  private mirrors: Extract<OpticalElement, { kind: 'mirror' }>[] = [];
+  /** Photo projections of the current state, computed on demand and cached (see `projections`). */
+  private projectionCache?: { key: string; projectors: VirtualProjector[] };
   private readonly inventory = new Set<string>();
   /** Travelling objects (`carry`) that are in another room or with the robot elsewhere. */
   private readonly away = new Set<string>();
@@ -151,7 +160,45 @@ export class World {
       this.sequences.push({ id, sequence, sources });
     }
     for (const id of this.initialAway()) this.away.add(id);
+    // Photo floppies recorded by the room author hold their photo from the start.
+    for (const { id } of this.room.entities) {
+      const content = this.authoredPhoto(id);
+      if (content) this.projector.disks.set(id, { revision: 0, content });
+    }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
+  }
+
+  /** The floppy description of a photo floppy, if `id` is one. */
+  private photoDisk(id: string) {
+    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    return mechanism?.type === 'item' && mechanism.disk?.kind === 'photo' ? mechanism.disk : undefined;
+  }
+
+  /** Photo floppies of the room (entities), in room order. */
+  get photoDisks(): Entity[] {
+    return this.room.entities.filter(({ id }) => this.photoDisk(id) !== undefined);
+  }
+
+  /**
+   * Stable key of a photo floppy for the robot's photo store and the save: its travelling key
+   * (the same floppy from room to room), else the room and the entity.
+   */
+  photoDiskKey(id: string) {
+    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    return mechanism?.type === 'item' && mechanism.carry ? mechanism.carry.key : `${this.room.id}.${id}`;
+  }
+
+  /** The photo a room author recorded on a photo floppy: the whole picture is the image. */
+  authoredPhoto(id: string): PhotoContent | undefined {
+    const photo = this.photoDisk(id)?.photo;
+    if (!photo) return undefined;
+    const picture = bundledImage(photo.image);
+    return {
+      ...(photo.code ? { code: photo.code } : {}),
+      images: [{ image: photo.image, entity: id, rect: [0, 0, 1, 1] }],
+      throwRatio: PROJECTOR_THROW.default,
+      aspect: picture ? Math.min(4, Math.max(0.25, picture.width / picture.height)) : 4 / 3,
+    };
   }
 
   /** Travelling objects that start in another room of the campaign. */
@@ -282,7 +329,6 @@ export class World {
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
     };
     if (!this.consoles.restore(state.consoles, isDisk)) return false;
-    if (state.projector && !this.projector.restore(state.projector)) return false;
     this.fall = state.fall;
     for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
     this.time = state.time;
@@ -302,6 +348,10 @@ export class World {
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();
     for (const id of away) this.away.add(id);
+    // After the inventory: which photo floppies the robot can read depends on it.
+    if (state.projector) {
+      if (Object.keys(state.projector.disks).some(id => !this.photoDisk(id)) || !this.projector.restore(state.projector)) return false;
+    }
     this.refreshSignals();
     this.changes++;
     return !this.collides(this.player[0], this.player[2]);
@@ -339,7 +389,8 @@ export class World {
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
     if (action.type === 'photo') return this.changed(this.projector.takePhoto(action.content));
-    if (action.type === 'memorize') return this.changed(this.photoMemory && this.projector.memorize());
+    if (action.type === 'memorize') return this.changed(this.projector.memorize());
+    if (action.type === 'photo-undo') return this.changed(this.projector.undo(action.slot));
     if (action.type === 'projector') {
       const { type: _type, ...change } = action;
       void _type;
@@ -358,17 +409,53 @@ export class World {
     return done;
   }
 
+  /** What a photo projection meets: the mirrors of the optical state and the solid bodies. */
+  get photoScene(): PhotoScene {
+    return {
+      mirrors: this.mirrors,
+      bodies: this.bodies,
+      position: entity => this.position(entity as Entity),
+      clear: (from, to, ignore) => this.obstruction([...from] as Position, [...to] as Position, 0, ignore) >= 1,
+    };
+  }
+
+  /** The projector frame from the head (camera, lamp and projector share it). */
+  get projectorFrame() {
+    const [yaw, pitch, roll] = this.body.aim;
+    const { eye, direction, up } = robotSight(this, { height: this.body.head, yaw, pitch, roll });
+    return projectorFrame(eye, direction, up, this.projector.throwRatio, this.projector.projected?.aspect ?? 4 / 3);
+  }
+
   /**
-   * The projected photo lands on what the head aims at; a photo reader there reads its code
-   * (geometry and codes, never pixels). Evaluated every tick while the projector is on.
+   * The projections of the projected photo (lot O2): the projector and its images in the plane
+   * mirrors, cut to their outlines. Empty while the projector is off. Recomputed only when the
+   * head, the projector or the optical state changed; the view draws exactly these.
+   */
+  get projections(): readonly VirtualProjector[] {
+    if (!this.projector.on || !this.projector.projected) return [];
+    const frame = this.projectorFrame;
+    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.mirrors.map(mirror => `${mirror.entity.id}:${mirror.centre.join(',')}:${mirror.frame.normal.join(',')}`).join(';')}`;
+    if (this.projectionCache?.key !== key) this.projectionCache = { key, projectors: photoProjections(this.photoScene, frame) };
+    return this.projectionCache.projectors;
+  }
+
+  /**
+   * The centre of the projected photo lands on a surface, through the mirrors; a photo reader
+   * there reads its code (geometry and codes, never pixels). Evaluated every tick while the
+   * projector is on.
    */
   private readProjectedPhoto() {
     const code = this.projector.on ? this.projector.projected?.code : undefined;
     if (!code) return;
-    const [yaw, pitch, roll] = this.body.aim;
-    const { eye, direction } = robotSight(this, { height: this.body.head, yaw, pitch, roll });
-    const target = firstPhotoSurface(this, eye, direction)?.entity;
+    const frame = this.projectorFrame;
+    const end = followRay(this.photoScene, frame.origin, frame.forward).hit;
+    const target = end ? this.room.entities.find(entity => entity.id === end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
     if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
+  }
+
+  /** Whether the robot projector lights `point` (directly or through mirrors), never `ignore`. */
+  private projectorLights(point: Position, ignore: string) {
+    return this.projections.some(projection => photoLights(this.photoScene, projection, point, [ignore]) !== undefined);
   }
 
   active(id: string): boolean {
@@ -439,6 +526,7 @@ export class World {
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held);
     this.optics = traceOptics(scene.elements, scene.sources);
+    this.mirrors = scene.elements.filter(element => element.kind === 'mirror') as typeof this.mirrors;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
@@ -619,6 +707,7 @@ export class World {
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
+    if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(point, sensor.id)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
 
@@ -741,6 +830,8 @@ export class World {
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
     }
+    // A floppy put down or inserted takes its photo with it: nothing left to project, off.
+    if (this.projector.settle()) this.changes++;
     this.readProjectedPhoto();
     this.time += seconds;
     for (const [id, deadline] of this.timers) {

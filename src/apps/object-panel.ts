@@ -227,7 +227,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
     const label = el('input', { maxLength: 24, value: disk.label });
     const kind = el('select');
-    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Mémoire photo (garde une 2e photo)' })) kind.add(new Option(name, value));
+    for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Photo (garde une photo, projetable)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
     let image: Artwork | undefined = disk.image;
@@ -238,12 +238,38 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       image = undefined;
       for (const button of grid.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
     };
+    // Photo floppy (lot O1): a photo recorded by the author, its clue code, write protection.
+    const photoImage = el('select');
+    photoImage.add(new Option('Aucune (vierge)', ''));
+    const { bundledImages } = await import('../content/image-library');
+    for (const picture of bundledImages) photoImage.add(new Option(picture.id, picture.id));
+    if (disk.photo && !bundledImages.some(picture => picture.id === disk.photo!.image)) photoImage.add(new Option(disk.photo.image, disk.photo.image));
+    photoImage.value = disk.photo?.image ?? '';
+    const photoCode = el('input', { maxLength: 64, value: disk.photo?.code ?? '', placeholder: 'code d’un indice photo (facultatif)' });
+    const protect = el('input', { type: 'checkbox', checked: disk.writeProtected ?? false });
+    const photoFields = el('div', {}, el('h4', {}, 'Photo de la disquette'),
+      el('p', { className: 'hint' }, 'Une seule photo par disquette. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
+      field('Photo enregistrée', photoImage), field('Code lu par un lecteur photo', photoCode),
+      el('label', { className: 'inline' }, protect, ' Protégée en écriture'));
+    const showPhoto = () => { photoFields.hidden = kind.value !== 'photo'; };
+    kind.onchange = showPhoto;
+    showPhoto();
     const apply = el('button', { type: 'button' }, 'Appliquer à la disquette');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: { type: 'item', disk: {
-      ...disk, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
-      image, colour: image && colour.checked ? true : undefined,
-    } } }));
-    section.append(field('Étiquette', label), field('Type', kind), field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
+    apply.onclick = () => update(entity.id, item => {
+      const photo = kind.value === 'photo';
+      const code = photoCode.value.trim().toLowerCase();
+      const { photo: _photo, writeProtected: _protected, ...rest } = disk;
+      void _photo;
+      void _protected;
+      // The rest of the item (a travelling key) is kept.
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
+        ...rest, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+        image, colour: image && colour.checked ? true : undefined,
+        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
+        ...(photo && protect.checked ? { writeProtected: true } : {}),
+      } } };
+    });
+    section.append(field('Étiquette', label), field('Type', kind), photoFields, field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
       el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
     return section;
   }

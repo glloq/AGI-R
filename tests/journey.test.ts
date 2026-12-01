@@ -40,7 +40,7 @@ it('recharge un point de reprise et ignore atomiquement un état incompatible', 
   const saved = source.checkpoint();
   const restored = new Journey(campaignRooms, manifest);
   const initial = restored.checkpoint();
-  expect(restored.restore({ ...saved, version: 3 })).toBe(false);
+  expect(restored.restore({ ...saved, version: 4 })).toBe(false);
   expect(restored.restore({ ...saved, campaign: 'autre-campagne' })).toBe(false);
   const blocked = structuredClone(saved);
   blocked.worlds.find(world => world.room === 'annex')!.snapshot.player = [2, 0, 0];
@@ -60,7 +60,7 @@ it('migre une sauvegarde v1 sans perdre les interrupteurs ni la position', () =>
   expect(journey.restore(legacy)).toBe(true);
   expect(journey.active.room.id).toBe('annex');
   expect(journey.active.player).toEqual([0.4, 0, 0.2]);
-  expect(journey.checkpoint().version).toBe(2);
+  expect(journey.checkpoint().version).toBe(3);
   expect(journey.enter('return')?.active('gate')).toBe(true);
   expect(new Journey(campaignRooms, manifest).restore({ ...legacy, campaign: 'inconnue' })).toBe(false);
 });

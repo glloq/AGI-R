@@ -1,8 +1,8 @@
 import { CanvasTexture, SpotLight, SRGBColorSpace, type Vector3, type Scene } from 'three';
 import { firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
-import { snapProjection, type PhotographedImage, type Snap } from '../runtime/photo-match';
+import { snapProjection, type Snap } from '../runtime/photo-match';
 import type { World } from '../runtime/world';
-import type { PhotoContent, PhotoSlotName } from '../runtime/robot-projector';
+import type { PhotoContent } from '../runtime/robot-projector';
 
 type Vec3 = [number, number, number];
 
@@ -34,99 +34,115 @@ export function autoLevels(pixels: Uint8ClampedArray, low = 0.01, high = 0.99) {
   return true;
 }
 
-/** A photo as the projector uses it: the picture, its code, the images it caught, its 1:1 throw. */
+/** A photo as the projector shows it: the picture and a key that changes with it. */
 export interface PhotoSlot {
   readonly image: HTMLCanvasElement;
-  readonly code?: string;
-  readonly images: readonly PhotographedImage[];
-  readonly throwRatio: number;
   /** Changes whenever the slot holds another picture (slides are repainted). */
   readonly key: string;
 }
 
-/** What a kept photo saves (checkpoint): a JPEG data URL and what the projector needs. */
-export interface KeptPhoto {
-  readonly image: string;
-  readonly code?: string;
-  readonly images: readonly PhotographedImage[];
-  readonly throwRatio: number;
+/** A photo with what the logic knows of it (world contents travel with the robot). */
+export interface StoredPhoto {
+  readonly canvas: HTMLCanvasElement;
+  readonly content: PhotoContent;
+  readonly revision: number;
 }
 
-export class RobotPhoto {
-  private readonly canvas = document.createElement('canvas');
-  revision = 0;
-  code?: string;
-  /** Image markings in the photo (visual secrets), and the throw ratio of the camera frame. */
-  images: readonly PhotographedImage[] = [];
-  throwRatio: number = PROJECTOR_THROW.default;
-  /** The photo kept in the red photo memory, if any, and which photo the projector shows. */
-  private kept?: { canvas: HTMLCanvasElement; code?: string; images: readonly PhotographedImage[]; throwRatio: number; revision: number };
-  selected: 'last' | 'memory' = 'last';
+/** A photo recorded on a photo floppy, to be saved (campaign): floppy key, picture, content. */
+export interface DiskRecord extends StoredPhoto {
+  readonly key: string;
+}
 
-  get image(): HTMLCanvasElement {
-    return this.canvas;
+const copyCanvas = (source: CanvasImageSource & { width: number; height: number }) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = source.width;
+  canvas.height = source.height;
+  canvas.getContext('2d')?.drawImage(source, 0, 0);
+  return canvas;
+};
+
+/**
+ * The robot's pictures: the camera's last photo and the photo of each photo floppy it ever
+ * recorded or read, by floppy key (the travelling key, so a floppy keeps its photo from room to
+ * room). The logic (World, robot-projector.ts) decides what is projected; this class only holds
+ * the pixels and follows it. Each slot keeps the picture before the last change for one undo.
+ */
+export class RobotPhoto {
+  private lastPhoto?: StoredPhoto & { previous?: StoredPhoto };
+  private readonly disks = new Map<string, StoredPhoto & { previous?: StoredPhoto }>();
+  /** What the projector shows: the last photo or the active floppy (set from World each frame). */
+  selected: 'last' | 'memory' = 'last';
+  /** Key of the active photo floppy, if the robot carries one. */
+  activeDisk?: string;
+  /** Automatic exposure of the next photos; `fixed` keeps the levels (recursive photos). */
+  exposure: 'auto' | 'fixed' = 'auto';
+
+  /** Number of photos taken (and undone): changes with every new last photo. */
+  get revision() {
+    return this.lastPhoto?.revision ?? 0;
   }
 
-  /** The kept photo, if any (its picture). */
+  get image(): HTMLCanvasElement | undefined {
+    return this.lastPhoto?.canvas;
+  }
+
+  get lastContent(): PhotoContent | undefined {
+    return this.lastPhoto?.content;
+  }
+
+  /** The active floppy's photo, if any (its picture). */
   get memory(): HTMLCanvasElement | undefined {
-    return this.kept?.canvas;
+    return this.activeDisk ? this.disks.get(this.activeDisk)?.canvas : undefined;
+  }
+
+  /** Photo of a floppy (by key), if the robot knows it. */
+  disk(key: string): StoredPhoto | undefined {
+    return this.disks.get(key);
   }
 
   /** The photo the projector shows: the selected slot, or the other one when it is empty. */
   get projected(): PhotoSlot | undefined {
-    const kept = this.kept;
-    if (kept && (this.selected === 'memory' || !this.revision)) {
-      return { image: kept.canvas, code: kept.code, images: kept.images, throwRatio: kept.throwRatio, key: `memory:${kept.revision}` };
-    }
-    if (!this.revision) return undefined;
-    return { image: this.canvas, code: this.code, images: this.images, throwRatio: this.throwRatio, key: `last:${this.revision}` };
+    const disk = this.activeDisk ? this.disks.get(this.activeDisk) : undefined;
+    if (disk && (this.selected === 'memory' || !this.lastPhoto)) return { image: disk.canvas, key: `disk:${this.activeDisk}:${disk.revision}` };
+    return this.lastPhoto ? { image: this.lastPhoto.canvas, key: `last:${this.lastPhoto.revision}` } : undefined;
   }
 
-  /** The two slots as the logic knows them (World adopts them when the robot enters a room). */
-  get contents(): { last?: PhotoContent; memory?: PhotoContent; slot: PhotoSlotName } {
-    const content = (canvas: HTMLCanvasElement, code: string | undefined, images: readonly PhotographedImage[], throwRatio: number): PhotoContent => ({
-      ...(code ? { code } : {}), images: images.map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
-      throwRatio, aspect: canvas.width / Math.max(1, canvas.height),
-    });
-    return {
-      ...(this.revision ? { last: content(this.canvas, this.code, this.images, this.throwRatio) } : {}),
-      ...(this.kept ? { memory: content(this.kept.canvas, this.kept.code, this.kept.images, this.kept.throwRatio) } : {}),
-      slot: this.selected,
-    };
-  }
-
-  /** Chooses the photo to project; false when that slot is empty. */
-  select(slot: 'last' | 'memory') {
-    if (slot === 'memory' ? !this.kept : !this.revision) return false;
+  /** Follows the slot World projects (and the floppy it reads). */
+  select(slot: 'last' | 'memory', disk?: string) {
     this.selected = slot;
-    return true;
+    this.activeDisk = disk;
   }
 
-  /** Copies the last photo into the memory slot (which the projector then shows). */
-  memorize(): KeptPhoto | undefined {
-    if (!this.revision) return undefined;
-    const canvas = document.createElement('canvas');
-    canvas.width = this.canvas.width;
-    canvas.height = this.canvas.height;
-    canvas.getContext('2d')?.drawImage(this.canvas, 0, 0);
-    this.kept = { canvas, code: this.code, images: this.images, throwRatio: this.throwRatio, revision: (this.kept?.revision ?? 0) + 1 };
-    this.selected = 'memory';
-    return { image: canvas.toDataURL('image/jpeg', 0.85), ...(this.code ? { code: this.code } : {}), images: this.images, throwRatio: this.throwRatio };
+  /** Records the last photo on floppy `key` (World accepted it); returns what to save. */
+  memorize(key: string, content: PhotoContent): DiskRecord | undefined {
+    if (!this.lastPhoto) return undefined;
+    const before = this.disks.get(key);
+    const stored = { canvas: copyCanvas(this.lastPhoto.canvas), content, revision: (before?.revision ?? 0) + 1 };
+    this.disks.set(key, { ...stored, ...(before ? { previous: { canvas: before.canvas, content: before.content, revision: before.revision } } : {}) });
+    return { key, ...stored };
   }
 
-  /** Puts a saved photo back into the memory slot (a saved visit). */
-  async restoreMemory(saved: KeptPhoto) {
-    const picture = new Image();
-    picture.src = saved.image;
-    await picture.decode();
-    const canvas = document.createElement('canvas');
-    canvas.width = picture.naturalWidth;
-    canvas.height = picture.naturalHeight;
-    canvas.getContext('2d')?.drawImage(picture, 0, 0);
-    this.kept = { canvas, code: saved.code, images: saved.images, throwRatio: saved.throwRatio, revision: (this.kept?.revision ?? 0) + 1 };
+  /** Brings back the picture before the last change of a slot (World accepted the undo). */
+  undo(slot: 'last' | 'memory', key?: string): DiskRecord | undefined {
+    const entry = slot === 'last' ? this.lastPhoto : key ? this.disks.get(key) : undefined;
+    if (!entry?.previous) return undefined;
+    const restored = { ...entry.previous, revision: entry.revision + 1 };
+    if (slot === 'last') this.lastPhoto = restored;
+    else this.disks.set(key!, restored);
+    return slot === 'memory' ? { key: key!, ...restored } : undefined;
   }
 
-  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, code?: string, images: readonly PhotographedImage[] = [], throwRatio?: number) {
+  /** Puts a floppy photo in place (a saved visit, a photo recorded by the room author). */
+  setDisk(key: string, picture: CanvasImageSource & { width: number; height: number }, content: PhotoContent, revision: number) {
+    this.disks.set(key, { canvas: copyCanvas(picture), content, revision });
+  }
+
+  /**
+   * Takes the photo from the frame just drawn: the centred 4:3 part of the view, at most 768 px,
+   * with automatic exposure unless `exposure` is fixed. The new picture is kept beside the
+   * previous one (undo). `content` is what the geometry found in the frame.
+   */
+  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, content: Omit<PhotoContent, 'aspect' | 'exposure'>) {
     if (gl.isContextLost()) return false;
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
@@ -137,7 +153,8 @@ export class RobotPhoto {
     source.width = width;
     source.height = height;
     const raw = source.getContext('2d');
-    const context = this.canvas.getContext('2d');
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
     if (!raw || !context) return false;
     const frame = raw.createImageData(width, height);
     const stride = width * 4;
@@ -152,15 +169,19 @@ export class RobotPhoto {
     // Only the outlined photo frame is kept (centred 4:3 part of the view).
     const crop = photoFrame(width, height);
     const scale = Math.min(1, 768 / Math.max(crop.width, crop.height));
-    this.canvas.width = Math.max(1, Math.round(crop.width * scale));
-    this.canvas.height = Math.max(1, Math.round(crop.height * scale));
-    context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, this.canvas.width, this.canvas.height);
-    const exposed = context.getImageData(0, 0, this.canvas.width, this.canvas.height);
-    if (autoLevels(exposed.data)) context.putImageData(exposed, 0, 0);
-    this.code = code;
-    this.images = images;
-    if (throwRatio !== undefined) this.throwRatio = throwRatio;
-    this.revision++;
+    canvas.width = Math.max(1, Math.round(crop.width * scale));
+    canvas.height = Math.max(1, Math.round(crop.height * scale));
+    context.drawImage(source, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+    if (this.exposure === 'auto') {
+      const exposed = context.getImageData(0, 0, canvas.width, canvas.height);
+      if (autoLevels(exposed.data)) context.putImageData(exposed, 0, 0);
+    }
+    const previous = this.lastPhoto;
+    this.lastPhoto = {
+      canvas, revision: this.revision + 1,
+      content: { ...content, aspect: canvas.width / canvas.height, exposure: this.exposure },
+      ...(previous ? { previous: { canvas: previous.canvas, content: previous.content, revision: previous.revision } } : {}),
+    };
     // A new photo is the one projected.
     this.selected = 'last';
     return true;
@@ -292,7 +313,9 @@ export class PhotoProjection {
     const aspect = slide.image.width / slide.image.height;
     const from = origin.toArray() as Vec3;
     const toward = direction.toArray() as Vec3;
-    const snap = snapProjection(world, { aspect, throwRatio, images: slide.images }, from, toward, this.snapped);
+    // What the photo shows comes from the logic (World), never from its pixels.
+    const images = world.projector.projected?.images ?? [];
+    const snap = snapProjection(world, { aspect, throwRatio, images }, from, toward, this.snapped);
     this.snapped = snap?.entity;
     let pose: string;
     if (snap) {
