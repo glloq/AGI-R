@@ -59,6 +59,34 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
   return { enabled, casting, culled, sun, robotLamp: slots > 0 };
 }
 
+/**
+ * The budget's lights follow the robot (or the editor's camera): within each group of lights the
+ * renderer counts apart (point or spot, with or without a shadow), the same number stay lit and
+ * cast as in `base`, given to the lights of lowest `priority` (its room first, then the nearest).
+ * Counts per group never change, so swapping lights recompiles no shader; clue spots keep theirs.
+ */
+export function followPlan(lights: readonly (PlannedLight & { readonly group: string })[], base: Pick<LightPlan, 'enabled' | 'casting'>, priority: readonly number[]) {
+  const enabled = [...base.enabled];
+  const casting = [...base.casting];
+  const groups = new Map<string, number[]>();
+  lights.forEach((item, index) => {
+    if (item.clue) return;
+    const members = groups.get(item.group) ?? [];
+    members.push(index);
+    groups.set(item.group, members);
+  });
+  for (const members of groups.values()) {
+    const lit = members.filter(index => base.enabled[index]).length;
+    const cast = members.filter(index => base.casting[index]).length;
+    const order = [...members].sort((a, b) => priority[a]! - priority[b]! || a - b);
+    order.forEach((index, rank) => {
+      enabled[index] = rank < lit;
+      casting[index] = rank < cast;
+    });
+  }
+  return { enabled, casting };
+}
+
 /** The lights of a room as the planner sees them, in document order. */
 export function plannedLights(entities: readonly Entity[]) {
   return entities.flatMap(entity => {

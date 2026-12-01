@@ -188,6 +188,12 @@ export function checkFloorPlan(input: FloorPlanInput): string[] {
     }
     spans.push({ axis: at.axis, line: at.line, from: at.from, to: at.to });
   });
+  plan.pillars.forEach((pillar, index) => {
+    const half = pillar.size / 2;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [pillar.x + a! * (half + plan.wall / 2), pillar.z + b! * (half + plan.wall / 2)]);
+    const room = roomAt(plan, pillar.x, pillar.z);
+    if (!room || corners.some(([x, z]) => roomAt(plan, x!, z!) !== room)) problems.push(`Le pilier ${index + 1} doit tenir dans une pièce, sans toucher un mur.`);
+  });
   if (!problems.length) {
     const count = structureCount(plan, segments);
     if (count > MAX_STRUCTURE) problems.push(`Plan trop grand : ${count} éléments de structure (${MAX_STRUCTURE} au plus, pour garder de la place au contenu dans les 150 entités d’une salle).`);
@@ -207,7 +213,9 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[]) {
   const openings = segments.filter(item => item.kind === 'door');
   const lintels = openings.filter(item => hasLintel(plan, item.door!)).length;
   const leaves = new Set(openings.filter(item => hasLeaf(item.door!)).map(item => item.door!.id)).size;
-  return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves;
+  const zones = plan.doors.filter(door => hasLeaf(door) && door.auto).length;
+  return plan.rooms.reduce((sum, room) => sum + roomRects(room).length * 2, 0) + segments.filter(item => item.kind === 'wall').length + lintels + leaves +
+    plan.pillars.length + roomLights(plan).length + zones;
 }
 
 /**
@@ -246,8 +254,15 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
   const [x, , z] = position;
   const [w, , d] = size;
   const sides = { north: [x, z - d / 2 - 0.02], south: [x, z + d / 2 + 0.02], west: [x - w / 2 - 0.02, z], east: [x + w / 2 + 0.02, z] } as const;
+  // The end faces of a wall (the sides of an opening, the jambs) stand on the line between two
+  // rooms: they are sampled a little to either side, so they take a room's finish, not the
+  // outside concrete.
+  const alongX = w >= d;
+  const aside = (face: string) => (alongX ? face === 'west' || face === 'east' : face === 'north' || face === 'south');
   for (const [face, [px, pz]] of Object.entries(sides)) {
-    const room = roomAt(plan, px, pz);
+    const room = roomAt(plan, px, pz) ?? (aside(face)
+      ? (alongX ? roomAt(plan, px, pz - 0.05) ?? roomAt(plan, px, pz + 0.05) : roomAt(plan, px - 0.05, pz) ?? roomAt(plan, px + 0.05, pz))
+      : undefined);
     if (room) faces[face] = finishOf(room.walls);
   }
   return { ...finishOf(EXTERIOR), faces };
@@ -323,7 +338,86 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
       position, size, color: '#7f8f99', mechanism: { type: 'door', travel },
     } as Entity);
   }
+  // Pillars: floor to ceiling, in the wall finish of their room.
+  for (const pillar of plan.pillars) {
+    const room = roomAt(plan, pillar.x, pillar.z);
+    entities.push({
+      id: `plan-pillar-${pillar.id}`, label: `Pilier · ${room?.label ?? 'hors pièce'}`, structure: 'pillar', solid: true,
+      position: [pillar.x, height / 2, pillar.z], size: [pillar.size, height, pillar.size],
+      color: colourOf(room?.walls ?? EXTERIOR, '#b9b4aa'), surface: finishOf(room?.walls ?? EXTERIOR),
+    } as Entity);
+  }
+  entities.push(...roomLights(plan));
+  // Doors that open as the robot comes: a trigger volume across the opening drives the leaf.
+  for (const door of plan.doors.filter(item => hasLeaf(item) && item.auto)) {
+    const place = doorPlacement(plan, door);
+    if (!place) continue;
+    const middle = (place.from + place.to) / 2;
+    const position: Vec3 = place.axis === 'x' ? [middle, door.height / 2, place.line] : [place.line, door.height / 2, middle];
+    const size: Vec3 = place.axis === 'x' ? [door.width, door.height, APPROACH * 2] : [APPROACH * 2, door.height, door.width];
+    entities.push({
+      id: `plan-zone-${door.id}`, label: `Approche · porte ${door.id}`, structure: 'trigger', solid: false,
+      position, size, color: '#4cd9ff', mechanism: { type: 'zone' },
+    } as Entity);
+  }
   return entities;
+}
+
+/** How far in front of a self-opening door the robot opens it (m, on each side). */
+const APPROACH = 0.9;
+
+/**
+ * Lights of a theme: style, colour, power and reach of the ceiling lights a room gets when its
+ * `lights` are on (an office has cool panels, a lounge warm bulbs, a technical room strips).
+ */
+export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb' | 'strip'; color: string; intensity: number; range: number }> = {
+  office: { style: 'ceiling', color: '#eef4ff', intensity: 4, range: 5 },
+  corridor: { style: 'ceiling', color: '#f4f1e6', intensity: 3, range: 4.5 },
+  meeting: { style: 'ceiling', color: '#f6f3ec', intensity: 4, range: 5 },
+  break: { style: 'bulb', color: '#ffe2b8', intensity: 3, range: 4.5 },
+  technical: { style: 'strip', color: '#e8f2ff', intensity: 4, range: 5 },
+  lab: { style: 'ceiling', color: '#f2f8ff', intensity: 5, range: 5.5 },
+  storage: { style: 'bulb', color: '#fff0d0', intensity: 3, range: 4.5 },
+  lounge: { style: 'bulb', color: '#ffd9a8', intensity: 2.5, range: 4.5 },
+  none: { style: 'ceiling', color: '#f4f1ea', intensity: 3.5, range: 5 },
+};
+/** Floor area each generated light covers (m²). */
+const AREA_PER_LIGHT = 9;
+const FIXTURE_SIZE = { ceiling: [0.6, 0.05, 0.6], bulb: [0.22, 0.22, 0.22], strip: [1.2, 0.05, 0.12] } as const;
+
+/** Ceiling lights of the rooms whose `lights` are on: about one per 9 m², on a grid in each part. */
+export function roomLights(input: FloorPlanInput): Entity[] {
+  const plan = floorPlanSchema.parse(input);
+  const lights: Entity[] = [];
+  for (const room of plan.rooms.filter(item => item.lights)) {
+    const look = THEME_LIGHTS[room.theme ?? 'none'];
+    let count = 0;
+    for (const item of roomRects(room)) {
+      // A full grid (no lone light in a corner), its cells as square as the rectangle allows.
+      const wanted = Math.max(1, Math.min(6, Math.round(item.width * item.depth / AREA_PER_LIGHT)));
+      const columns = Math.max(1, Math.min(wanted, Math.round(Math.sqrt(wanted * item.width / item.depth))));
+      const rows = Math.max(1, Math.min(Math.floor(6 / columns), Math.round(wanted / columns)));
+      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+        const size = FIXTURE_SIZE[look.style];
+        const y = look.style === 'bulb' ? plan.height - 0.35 : plan.height - size[1] / 2;
+        lights.push({
+          id: `plan-light-${room.id}-${++count}`, label: `Lumière · ${room.label}`, structure: 'light', solid: false, castShadow: false,
+          position: [round(item.x + item.width * (column + 0.5) / columns), round(y), round(item.z + item.depth * (row + 0.5) / rows)],
+          size: [...size] as Vec3, color: look.color,
+          // One light per room carries shadows when the level asks for them (budgets per profile).
+          mechanism: { type: 'light', kind: 'point', style: look.style, intensity: look.intensity, range: look.range, on: true, shadows: Boolean(plan.ambience?.shadows) && count === 1 },
+        } as Entity);
+      }
+    }
+  }
+  return lights;
+}
+
+/** Wires of the generated structure: each self-opening door obeys its approach volume. */
+export function floorPlanLinks(input: FloorPlanInput) {
+  const plan = floorPlanSchema.parse(input);
+  return plan.doors.filter(door => hasLeaf(door) && door.auto && doorPlacement(plan, door))
+    .map(door => ({ from: `plan-zone-${door.id}`, to: `plan-door-${door.id}` }));
 }
 
 /** Where R-01 starts: the middle of the first room. */
@@ -339,8 +433,8 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   if (problems.length) throw new Error(problems.join(' '));
   return roomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(plan),
-    lighting: { ambient: 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
-    entities: floorPlanEntities(plan), links: [], floorPlan: plan,
+    lighting: { ambient: plan.ambience?.level ?? 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
+    entities: floorPlanEntities(plan), links: floorPlanLinks(plan), floorPlan: plan,
   });
 }
 
@@ -368,19 +462,26 @@ export function applyFloorPlan(room: Room, input: FloorPlanInput): Room {
     return free;
   });
   const inside = roomAt(plan, room.spawn[0], room.spawn[2]);
-  // Wires to a door that the plan no longer has (now a passage, or removed) go with it.
-  const links = room.links.filter(link => ids.has(link.from) && ids.has(link.to));
-  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities: [...structure, ...kept], links, floorPlan: plan });
+  // Wires to a door that the plan no longer has (now a passage, or removed) go with it; the
+  // approach wires are rebuilt, except for a door the author drives with a signal of their own.
+  const authored = room.links.filter(link => ids.has(link.from) && ids.has(link.to) && !link.from.startsWith('plan-zone-'));
+  const driven = new Set(authored.map(link => link.to));
+  const approach = floorPlanLinks(plan).filter(link => !driven.has(link.to));
+  const used = new Set(approach.map(link => link.from));
+  const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id)), ...kept];
+  const lighting = plan.ambience ? { ...room.lighting, ambient: plan.ambience.level } : room.lighting;
+  return roomSchema.parse({ ...room, spawn: inside ? room.spawn : startOf(plan), entities, links: [...authored, ...approach], lighting, floorPlan: plan });
 }
 
 /**
  * What a structure entity may not do in the 3D editor: move, resize, turn or disappear. Returns
  * the reason when `after` changes the structure of `before` (the plan is where walls change).
  */
-export function structureChange(before: Room, after: Room): string | undefined {
+export function structureChange(before: Room, after: Room, unlocked: ReadonlySet<string> = new Set()): string | undefined {
   const next = new Map(after.entities.map(entity => [entity.id, entity]));
   for (const entity of before.entities) {
-    if (!entity.structure) continue;
+    // Unlocked in the scene tree (its crossed arrows): the author edits it by hand.
+    if (!entity.structure || unlocked.has(entity.id)) continue;
     const now = next.get(entity.id);
     const moved = !now || now.structure !== entity.structure || now.position.some((value, axis) => Math.abs(value - entity.position[axis]!) > EPS) ||
       now.size.some((value, axis) => Math.abs(value - entity.size[axis]!) > EPS) || (now.yaw ?? 0) !== (entity.yaw ?? 0) ||
@@ -549,7 +650,15 @@ export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: nu
     ...plan,
     rooms: plan.rooms.map(item => item.id === roomId ? { ...item, x: round(x), z: round(z), ...(item.parts ? { parts: item.parts.map(shift) } : {}) } : item),
     doors: plan.doors.map(door => onEdge(door) ? { ...door, x: round(door.x + dx), z: round(door.z + dz) } : door),
+    // Its pillars go with it.
+    pillars: plan.pillars.map(pillar => roomAt(plan, pillar.x, pillar.z) === room ? { ...pillar, x: round(pillar.x + dx), z: round(pillar.z + dz) } : pillar),
   });
+}
+
+/** Moves a pillar to (x, z) (the plan check says whether it still stands inside a room). */
+export function movePillar(input: FloorPlanInput, pillarId: string, x: number, z: number): FloorPlan {
+  const plan = floorPlanSchema.parse(input);
+  return floorPlanSchema.parse({ ...plan, pillars: plan.pillars.map(pillar => pillar.id === pillarId ? { ...pillar, x: round(x), z: round(z) } : pillar) });
 }
 
 /** Slides an opening along its wall to `along` (clamped to the wall), keeping it on the wall. */

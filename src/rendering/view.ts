@@ -394,6 +394,11 @@ export class View {
     this.lamp.position.y = ROBOT_LAMP.offset[1] + world.body.head;
     this.lamp.target.position.y = ROBOT_LAMP.target[1] + world.body.head;
     if (this.roomLights.update(world, this.editable && this.editLight === 'lit')) this.shadowsDirty = true;
+    // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
+    if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
+      this.shadowsDirty = true;
+      this.changes++;
+    }
     if (this.lamp.castShadow) {
       // The lamp's shadow follows the robot: redrawn when the lit robot has moved or turned.
       const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}` : 'off';

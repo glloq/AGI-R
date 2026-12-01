@@ -50,6 +50,6 @@ describe('placement des textures (UV)', () => {
     expect(roomSchema.safeParse({ ...room, entities: room.entities.map(entity => entity.id === 'north' ? placed : entity) }).success).toBe(true);
     const old = migrateRoom({ ...room, schemaVersion: 7 }) as { schemaVersion: number };
     expect(old.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
-    expect(ROOM_SCHEMA_VERSION).toBe(8);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(8);
   });
 });

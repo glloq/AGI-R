@@ -27,8 +27,16 @@ const paths = {
   zoomOut: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M8 11h6"/>',
   robot: '<rect x="5" y="8" width="14" height="9" rx="2"/><path d="M12 4v4M9 12h.01M15 12h.01M4 19h16"/>',
   overview: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+  /** Crossed move arrows: an object the editor does not move (floor-plan structure). */
+  moveOff: '<path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/><path d="M4 4l16 16"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  /** Plan tools: a rectangle room, walls corner by corner, a pillar, a door, the styles. */
+  roomRect: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 6l2-2M20 18l-2 2" opacity=".5"/>',
+  walls: '<path d="M4 20V8h7V4h9v16z"/><circle cx="4" cy="20" r="1.2"/><circle cx="4" cy="8" r="1.2"/><circle cx="11" cy="8" r="1.2"/><circle cx="11" cy="4" r="1.2"/>',
+  pillar: '<rect x="9" y="4" width="6" height="16"/><path d="M6 4h12M6 20h12"/>',
+  door: '<path d="M5 21h14"/><path d="M7 21V4h10v17"/><path d="M14 12h.01"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.4-1.7-.3-1 .4-2 1.5-2H17a4 4 0 0 0 4-4c0-5.5-4-10.3-9-10.3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/>',
   plan: '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 11h9v9M13 4v4"/>',
 } as const;
 

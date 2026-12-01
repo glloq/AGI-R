@@ -59,3 +59,11 @@ Une pièce n’est plus forcément un rectangle. Elle garde son rectangle princi
 - **Contrôles** : pas de chevauchement, y compris entre parties d’une même pièce ; une pièce d’un seul tenant ; pas d’identifiant de sol en double.
 - **Édition** : au stylo, polygone angle par angle, agrandir depuis l’intérieur, entailler depuis l’extérieur. À la main, un mur déplacé transfère la surface balayée d’une pièce à l’autre, et supprimer un mur fusionne deux pièces voisines de toutes formes. Les rectangles sont regroupés dès que possible (`content/plan-rects.ts`).
 - **Limite gardée** : les murs restent droits et à angle droit, car les collisions sont des boîtes alignées sur les axes. Les murs en biais attendent les boîtes orientées (S6).
+
+## Complément : piliers, lumières, portes automatiques, déblocage (2026-12-01, schéma v9)
+
+- **Schéma v9** (migration explicite v8 → v9 sans changement de données) : le plan gagne `pillars` (32 au plus, carré de 10 cm à 2 m), `lights` par pièce, `ambience` (lumière ambiante, ombres projetées) et `auto` par ouverture (vrai par défaut).
+- **Génération** : piliers du sol au plafond dans la finition des murs de leur pièce (`structure: 'pillar'`) ; lumières au plafond dans le style du thème, une pour 9 m² environ (`structure: 'light'`) ; devant chaque porte automatique, un volume d’approche (`structure: 'trigger'`, mécanisme `zone`) relié au battant. Le budget de 110 éléments compte tout cela.
+- **Lumières** : la conséquence « Pas de lumières générées » ci-dessus est levée. Les lumières du plan se partagent les créneaux du profil selon la position du robot ([ADR 0024](0024-lumieres-du-plan-qui-suivent-le-robot.md)).
+- **Liaisons** : réappliquer le plan garde les liaisons de l’auteur. Une porte câblée par l’auteur garde son signal et perd son volume d’approche.
+- **Déblocage** : dans l’arborescence, un objet de structure peut être débloqué pour la session d’édition (croix de déplacement barrée → croix pleine). Il se modifie alors à la main dans la vue 3D, par exemple un plafond relevé. Le plan reste la source : le réappliquer reconstruit la structure.

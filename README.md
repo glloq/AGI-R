@@ -38,12 +38,14 @@ Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
 
 - **Gauche : choisir et ajouter.** L’**arborescence** est groupée par pièce : l’œil d’une pièce cache tout ce qu’elle contient. Elle montre les liaisons parent/enfant. Le **catalogue** est rangé par familles et s’utilise par glisser-déposer dans la vue.
 - **Droite : régler.** L’**inspecteur** s’adapte à la sélection : apparence de la face cliquée (matériau, rugosité, émission, texture), lumière, interaction, capteur, affichage, console, signaux. Sans sélection, il règle la salle (dimensions, style, départ du robot).
-- **Plan d’étage**, en deux modes :
-  - **Stylo** crée par le geste. Glisser dans le vide trace une pièce, glisser depuis un mur trace une pièce accolée, traverser une pièce pose une cloison. Cliquer sur un mur ouvre une porte, glisser le long d’un mur ouvre un passage de cette largeur.
-  - **Formes** : un clic dans le vide puis un clic à chaque angle trace une pièce de toute forme à murs droits (L, T, U…). Glisser de l’intérieur d’une pièce vers l’extérieur l’agrandit, de l’extérieur vers l’intérieur l’entaille.
-  - **Main** déplace les pièces, les murs et les ouvertures. Supprimer un mur entre deux pièces les fusionne, quelle que soit leur forme.
+- **Plan d’étage**, un bouton par chose à créer :
+  - **Pièce rectangle** : glisser dans le vide trace une pièce, depuis un mur une pièce accolée. De l’intérieur vers l’extérieur, la pièce s’agrandit ; de l’extérieur vers l’intérieur, elle est entaillée.
+  - **Murs** : un clic par angle trace une pièce de toute forme à murs droits (L, T, U…), et un trait d’un mur à l’autre pose une cloison.
+  - **Pilier** : un clic dans une pièce.
+  - **Portes et ouvertures** : passage, porte, coulissante, arche, passage bas. Les portes s’ouvrent à l’approche du robot, ou attendent un signal.
+  - **Main** : déplace pièces, murs, ouvertures et piliers. Supprimer un mur fusionne les deux pièces.
 
-  Une barre près de la sélection règle le nom, le thème de la pièce, les finitions et le type de porte (passage, porte, coulissante, arche, passage bas). Zoom, « Tout voir », Ctrl+Z/Y. Les murs, sols et plafonds générés sont verrouillés dans la vue 3D, et chaque pièce garde ses textures. Un étage de bureaux avec couloirs est fourni comme exemple.
+  Trois volets : **Styles** (thème d’une pièce ou de toutes, avec des lumières adaptées à sa taille), **Lumière** (ambiance, ombres projetées) et **Paramètres**. Cinq modèles sont proposés dans l’en-tête : pièce simple, étage de bureau, appartement, laboratoire, hall à piliers. La structure générée est verrouillée dans la vue 3D. L’arborescence peut débloquer un élément, par exemple un plafond à relever.
 - **Éclairage** : une ambiance douce de trois soleils sans ombre, éclairés à 120° et coûtant moins que trois lumières. Un seul soleil orientable porte les ombres. Les lampes ont six styles, s’allument par commande et ont des ombres par créneaux selon le profil. Tout se règle dans un panneau, avec aperçu immédiat.
 - **Tester** relance la salle éditée depuis le début. **Éditer** met la simulation en pause et rend la salle modifiable, et chaque modification est annulable.
 

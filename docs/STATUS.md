@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v6, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v9, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -103,6 +103,23 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles. Mesures en Chromium logiciel, profil par défaut : vitrine 21,1 Mio, « Lumières et marquages » 12,6 Mio, « Photo et secrets visuels » 11,3 Mio, « Hauteurs » 11,1 Mio. Ces valeurs sont des estimations, pas une mesure de la mémoire vidéo.
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
+
+## Plan 2D : outils dédiés, styles avec lumières, piliers, portes automatiques (PL-2e, schéma v9, 2026-12-01)
+
+- **Outils** : Main, Pièce rectangle, Murs (angle par angle, cloison), Pilier, Portes et ouvertures remplacent le stylo unique. Chaque outil ne garde que ses gestes et ses refus ([docs/24](24-outils-plan-2d.md) § 3).
+- **Volets** : Styles (thème de la pièce choisie ou de toutes, avec leurs lumières), Lumière (ambiante, ombres projetées, éclairer ou retirer), Paramètres (hauteur, murs, grille).
+- **Modèles** : cinq dans l’en-tête : Pièce simple, Étage de bureau, Appartement, Laboratoire, Hall à piliers. Tous valides, de 9 à 79 éléments sur 110.
+- **Schéma v9** (migration v8 → v9) : piliers, lumières par pièce, ambiance du niveau, portes `auto`.
+  - Une porte à battant ou coulissante s’ouvre à l’approche du robot : un volume `zone` est relié au battant.
+  - Une porte câblée par l’auteur garde son signal.
+- **Lumières générées** : style du thème, une pour 9 m² environ, en grille complète. Les créneaux du profil vont aux lumières du plan de la pièce du robot, sans recompiler de shader ; celles de l’auteur gardent l’ordre du document ([ADR 0024](adr/0024-lumieres-du-plan-qui-suivent-le-robot.md)).
+- **Finitions autour des ouvertures** : les tableaux prenaient le béton extérieur. Ils prennent maintenant la finition d’une des pièces.
+- **Arborescence** :
+  - « Robot R‑01 · Départ » en première ligne ; un clic arme le placement du départ.
+  - Une croix de déplacement barrée et grisée, à côté de l’œil, marque la structure verrouillée. Un clic la débloque pour la session (exemple : relever un plafond à la main).
+  - « Masquer les plafonds » masque aussi ce qui y est accroché.
+- **Tests** : 6 tests unitaires (pilier refusé contre un mur, lumières par surface et par thème, ombres une par pièce, volumes d’approche et liaison de l’auteur prioritaire, tableaux, budget qui suit le robot, et la porte du sas qui s’ouvre dans le monde quand le robot est près, pas de loin). 2 e2e : l’étage de bureau adapté aux outils, et « modèles, piliers, styles, lumière, porte à signal, robot en tête, plafond débloqué ». Le test de lisibilité garde ses contrastes (Économique 13,7 / 8,8 / 5,9 ; Normal 13,1 / 9,6 / 6,0).
+- **Limites** : la redistribution des lumières est testée sur sa fonction pure, pas mesurée sur un ancien PC. La porte automatique est jouée dans le monde (test unitaire), pas encore au clavier en e2e.
 
 ## Placement des textures, matériaux, objets spécialisés (IA-3 à IA-6, schéma v8, 2026-12-01)
 

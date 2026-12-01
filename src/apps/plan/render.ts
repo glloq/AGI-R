@@ -6,7 +6,9 @@ import { toScreen, type CanvasSize, type PlanView } from './view';
 /** What the plan shows besides the plan itself: selection, hover, the stroke being drawn. */
 export interface PlanOverlay {
   readonly step: number;
-  readonly selection?: { kind: 'room' | 'door'; id: string } | { kind: 'wall'; run: WallRun };
+  readonly selection?: { kind: 'room' | 'door' | 'pillar'; id: string } | { kind: 'wall'; run: WallRun };
+  /** The pillar the pillar tool would place under the pointer (green: it may). */
+  readonly pillar?: { readonly x: number; readonly z: number; readonly size: number; readonly ok: boolean };
   /** The pen stroke in progress (or the opening under the pointer before a click). */
   readonly stroke?: Stroke;
   /** Ground points of the stroke, to draw the line of a partition. */
@@ -79,6 +81,45 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const w = Math.max(3, wall.size[0] * view.scale);
     const d = Math.max(3, wall.size[2] * view.scale);
     ctx.fillRect(wall.size[0] * view.scale < 3 ? x - 1.5 : x, wall.size[2] * view.scale < 3 ? z - 1.5 : z, w, d);
+  }
+  // Approach volumes of the doors that open by themselves: a faint band across the opening.
+  ctx.fillStyle = 'rgba(76, 217, 255, 0.14)';
+  for (const zone of built.filter(item => item.structure === 'trigger')) {
+    const [x, z] = at(zone.position[0] - zone.size[0] / 2, zone.position[2] - zone.size[2] / 2);
+    ctx.fillRect(x, z, zone.size[0] * view.scale, zone.size[2] * view.scale);
+  }
+  // Pillars, solid like the walls.
+  for (const item of plan.pillars) {
+    const [x, z] = at(item.x - item.size / 2, item.z - item.size / 2);
+    const side = Math.max(4, item.size * view.scale);
+    ctx.fillStyle = '#d9d2c4';
+    ctx.fillRect(x, z, side, side);
+    if (overlay.selection?.kind === 'pillar' && overlay.selection.id === item.id) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - 3, z - 3, side + 6, side + 6);
+    }
+  }
+  // Ceiling lights: a small sun, in their colour.
+  for (const light of built.filter(item => item.structure === 'light')) {
+    const [x, z] = at(light.position[0], light.position[2]);
+    const radius = Math.max(3, Math.min(7, 0.15 * view.scale));
+    ctx.fillStyle = light.color;
+    ctx.strokeStyle = '#2a2010';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, z, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  if (overlay.pillar) {
+    const { x: px, z: pz, size: side, ok } = overlay.pillar;
+    const [x, z] = at(px - side / 2, pz - side / 2);
+    ctx.strokeStyle = ok ? VALID : INVALID;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(x, z, Math.max(4, side * view.scale), Math.max(4, side * view.scale));
+    ctx.setLineDash([]);
   }
   const line = (axis: 'x' | 'z', where: number, from: number, to: number) => {
     ctx.beginPath();

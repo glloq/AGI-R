@@ -200,7 +200,7 @@ test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fich
   await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'salle.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lumières et marquages');
-  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":9}') });
+  await page.getByLabel('Ouvrir une salle JSON').setInputFiles({ name: 'cassee.json', mimeType: 'application/json', buffer: Buffer.from('{"schemaVersion":99}') });
   await expect(page.locator('[data-edit-status]')).toContainText(/schemaVersion|version/i);
 });
 
@@ -867,7 +867,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(8);
+  expect(room.schemaVersion).toBe(9);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -959,7 +959,9 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
-  await dialog.getByLabel('Modèle').selectOption('office');
+  // Five ready plans in the header.
+  await expect(dialog.locator('[data-plan-preset]')).toHaveCount(5);
+  await dialog.getByRole('button', { name: 'Étage de bureau' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   await expect(plan).toHaveAttribute('data-plan-doors', '7');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
@@ -1019,18 +1021,20 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // An existing plan opens with the hand; the pen draws a room from the corridor's east wall
   // outward: it is set against that wall.
   await expect(dialog.getByRole('button', { name: 'Main' })).toHaveAttribute('aria-pressed', 'true');
-  await dialog.getByRole('button', { name: 'Stylo' }).click();
+  await dialog.getByRole('button', { name: 'Pièce rectangle' }).click();
   await stroke([8, -1], [10, 1]);
   await expect(plan).toHaveAttribute('data-plan-rooms', '9');
-  // A sliding door 1.2 m wide: chosen in the pen bar, then a click on the wall.
+  // A sliding door 1.2 m wide: the doors tool, its kind, then a click on the wall.
+  await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
   await dialog.locator('[data-opening-kind="sliding"]').click();
   await expect(dialog.locator('[data-plan-opening-width]')).toHaveValue('1.2');
   await page.mouse.click(at(8, 0).x, at(8, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
   await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // A stroke across the meeting room (x = −6) splits it; the hand then removes that wall and the
-  // two halves merge again.
+  // With the walls tool, a stroke across the meeting room (x = −6) splits it; the hand then
+  // removes that wall and the two halves merge again.
+  await dialog.getByRole('button', { name: 'Murs', exact: true }).click();
   await stroke([-6, 1.05], [-6, 4.95]);
   await expect(plan).toHaveAttribute('data-plan-rooms', '10');
   await dialog.getByRole('button', { name: 'Main' }).click();
@@ -1042,13 +1046,15 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.mouse.click(at(9.5, 0.5).x, at(9.5, 0.5).y);
   await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
   await dialog.locator('[data-plan-theme]').selectOption('technical');
-  // Shapes with the pen. From inside the new room to the south, beyond its wall: it grows into an L.
-  await dialog.getByRole('button', { name: 'Stylo' }).click();
+  // Shapes. From inside the new room to the south, beyond its wall: it grows into an L.
+  await dialog.getByRole('button', { name: 'Pièce rectangle' }).click();
   await stroke([8.6, 0], [10, 3]);
   await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
   await expect(plan).toHaveAttribute('data-plan-rooms', '9');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // A click in the void starts a room of any shape; a click on each corner, then on the first.
+  // With the walls tool, a click in the void starts a room of any shape; a click on each corner,
+  // then on the first.
+  await dialog.getByRole('button', { name: 'Murs', exact: true }).click();
   const corners: [number, number][] = [[8.5, -6.5], [10, -6.5], [10, -1.5], [9, -1.5], [9, -5], [8.5, -5]];
   for (const corner of corners) await page.mouse.click(at(...corner).x, at(...corner).y);
   await expect(plan).toHaveAttribute('data-plan-path', '6');
@@ -1087,4 +1093,86 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   const leaf = rebuilt.entities.find((entity: { id: string }) => entity.id === 'plan-door-porte-8');
   expect(leaf.mechanism.type).toBe('door');
   expect(leaf.size[2]).toBeCloseTo(1.2, 3);
+});
+
+test('plan d’étage : modèles, piliers, styles avec lumières, lumière du niveau, porte à signal ; arborescence : robot en tête, plafond débloqué', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 60_000);
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
+  const plan = dialog.locator('canvas[data-plan-canvas]');
+  // A new plan starts with the rectangle tool; the hall model brings its six pillars and lights.
+  await expect(dialog.getByRole('button', { name: 'Pièce rectangle' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Hall à piliers' }).click();
+  await expect(plan).toHaveAttribute('data-plan-rooms', '3');
+  await expect(plan).toHaveAttribute('data-plan-pillars', '6');
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  expect(Number(await plan.getAttribute('data-plan-lights'))).toBeGreaterThan(5);
+  const at = async (x: number, z: number) => {
+    const box = (await plan.boundingBox())!;
+    const scale = Number(await plan.getAttribute('data-plan-scale'));
+    const [cx, cz] = (await plan.getAttribute('data-plan-centre'))!.split(',').map(Number);
+    return { x: box.x + box.width / 2 + (x - cx!) * scale, y: box.y + box.height / 2 + (z - cz!) * scale };
+  };
+  const click = async (x: number, z: number) => { const point = await at(x, z); await page.mouse.click(point.x, point.y); };
+  // The pillar tool: a click in the hall adds one; against a wall, it is refused with its reason.
+  await dialog.getByRole('button', { name: 'Pilier', exact: true }).click();
+  await click(-4.5, 0);
+  await expect(plan).toHaveAttribute('data-plan-pillars', '7');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'pillar:pilier-7');
+  await click(-5.9, 0);
+  await expect(plan).toHaveAttribute('data-plan-pillars', '7');
+  await expect(dialog.locator('[data-plan-problems]')).toContainText('pilier');
+  // Styles: the office becomes a laboratory with its lights.
+  await dialog.getByRole('button', { name: 'Main' }).click();
+  await click(8, 2.8);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'room:bureau');
+  await dialog.getByRole('button', { name: 'Styles' }).click();
+  await expect(dialog.locator('[data-plan-style-target]')).toContainText('Bureau');
+  await dialog.locator('[data-plan-style="lab"]').click();
+  await expect(dialog.locator('[data-plan-style="lab"]')).toHaveAttribute('aria-pressed', 'true');
+  // Light of the level: dimmer, with projected shadows.
+  await dialog.getByRole('button', { name: 'Lumière', exact: true }).click();
+  await dialog.locator('[data-plan-ambient]').fill('0.4');
+  await dialog.getByLabel('Ombres projetées').check();
+  // A door that only a signal opens, between the hall and the office.
+  await dialog.getByRole('button', { name: 'Portes et ouvertures' }).click();
+  await dialog.locator('[data-opening-kind="door"]').click();
+  await dialog.locator('[data-plan-auto]').uncheck();
+  await click(6, 0.75);
+  await expect(plan).toHaveAttribute('data-plan-doors', '3');
+  await expect(dialog.locator('[data-plan-door-auto]')).not.toBeChecked();
+  await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // General parameters: a higher ceiling.
+  await dialog.getByRole('button', { name: 'Paramètres' }).click();
+  await dialog.locator('[data-plan-height]').fill('3.4');
+  await dialog.locator('[data-plan-height]').press('Enter');
+  if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-tools.png` });
+  await dialog.getByRole('button', { name: 'Créer la salle' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hall à piliers');
+  const room = await downloadRoom(page);
+  expect(room.floorPlan.height).toBe(3.4);
+  expect(room.lighting.ambient).toBeCloseTo(0.4, 3);
+  expect(room.entities.filter((entity: { structure?: string }) => entity.structure === 'pillar')).toHaveLength(7);
+  const lights = room.entities.filter((entity: { structure?: string }) => entity.structure === 'light');
+  expect(lights.some((entity: { id: string; mechanism: { shadows: boolean } }) => entity.id.startsWith('plan-light-bureau-') && entity.mechanism.shadows)).toBe(true);
+  expect(room.floorPlan.rooms.find((item: { id: string }) => item.id === 'bureau').theme).toBe('lab');
+  // The door to the storeroom opens as the robot comes; the new one waits for a signal.
+  expect(room.links).toContainEqual(expect.objectContaining({ from: 'plan-zone-porte-reserve', to: 'plan-door-porte-reserve' }));
+  expect(room.links.some((link: { to: string }) => link.to === 'plan-door-porte-3')).toBe(false);
+  // The tree: the robot first (its start), then a ceiling unlocked to be edited by hand.
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const tree = page.locator('[data-scene-tree]');
+  await expect(tree.locator('[data-tree-item]').first()).toHaveAttribute('data-tree-item', 'robot');
+  await selectEntity(page, 'plan-ceiling-hall');
+  await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeDisabled();
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const lock = page.locator('[data-tree-item="plan-ceiling-hall"] > .scene-tree-row .scene-tree-lock');
+  await expect(lock).toHaveAttribute('data-locked', 'true');
+  await lock.click();
+  await expect(lock).toHaveAttribute('data-locked', 'false');
+  await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeEnabled();
 });

@@ -42,7 +42,8 @@ function kind(entity: Entity) {
  * `onLight`: a global light row was chosen (ambience, fill suns, shadow sun): the inspector shows
  * the room with that part's section.
  */
-export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void, onLight: (part: LightPart) => void = () => undefined) {
+/** `onRobot`: the robot row was chosen (its start is placed by the next click in the view). */
+export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void, onLight: (part: LightPart) => void = () => undefined, onRobot: () => void = () => undefined) {
   const tree = root.querySelector<HTMLElement>('[data-tree-root]')!;
   const hint = root.querySelector<HTMLElement>('[data-tree-hint]')!;
   const actions = root.querySelector<HTMLElement>('[data-tree-actions]')!;
@@ -52,6 +53,29 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   filter.oninput = () => render(true);
   const expanded = new Set<string>();
   let shown = '';
+
+  /**
+   * Lock of floor-plan structure (walls, floors, ceilings): crossed arrows, greyed, while the 3D
+   * editor keeps it where the plan put it; a click unlocks it for hand editing (a ceiling height).
+   */
+  function lockButton(name: string, ids: () => readonly string[]) {
+    const lock = document.createElement('button');
+    lock.type = 'button';
+    lock.className = 'scene-tree-lock';
+    const locked = ids().some(id => editor.isLocked(id));
+    lock.dataset.locked = String(locked);
+    lock.innerHTML = icon(locked ? 'moveOff' : 'move');
+    lock.setAttribute('aria-label', `${locked ? 'Débloquer' : 'Rebloquer'} « ${name} »`);
+    lock.title = locked
+      ? 'Fixé par le plan d’étage : cliquer pour le déplacer ou le redimensionner à la main'
+      : 'Débloqué : modifiable dans la vue. Cliquer pour le rebloquer (le plan le reconstruit s’il est réappliqué)';
+    lock.onclick = event => {
+      event.stopPropagation();
+      editor.setLocked(ids(), !locked);
+      render(true);
+    };
+    return lock;
+  }
 
   /** Eye button: hidden when every id is hidden; a click hides them all, or shows them all. */
   function eyeButton(name: string, ids: () => readonly string[]) {
@@ -102,7 +126,9 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     kindTag.className = 'scene-tree-kind';
     kindTag.textContent = `${tag} · ${members.length}`;
     const everything = () => [...members, ...descendants(room.entities, members)];
-    row.append(toggle, label, kindTag, eyeButton(name, everything));
+    // The structure of the room (walls, floor, ceiling) unlocks at once from its row.
+    const structure = members.filter(member => room.entities.find(entity => entity.id === member)?.structure);
+    row.append(toggle, label, kindTag, ...(structure.length ? [lockButton(name, () => structure)] : []), eyeButton(name, everything));
     row.onclick = () => { if (pick) editor.select(pick); };
     li.append(row);
     if (open) {
@@ -147,7 +173,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     tag.textContent = node.children.length ? `${kind(node.entity)} · ${node.children.length}` : kind(node.entity);
     // Eye: hides the object (and what it carries) in the editor view only, the game keeps it.
     const subtree = () => [node.entity.id, ...descendants(editor.document?.entities ?? [], [node.entity.id])];
-    row.append(toggle, label, tag, eyeButton(node.entity.label, subtree));
+    row.append(toggle, label, tag, ...(node.entity.structure ? [lockButton(node.entity.label, () => [node.entity.id])] : []), eyeButton(node.entity.label, subtree));
     row.onclick = event => {
       if (event.shiftKey) editor.toggle(node.entity.id);
       else editor.select(node.entity.id);
@@ -159,6 +185,30 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       for (const child of node.children) group.append(item(child, selected, active));
       li.append(group);
     }
+    return li;
+  }
+
+  /** The robot, first of all: its row places its start (the next click in the view). */
+  function robot() {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'treeitem');
+    li.dataset.treeItem = 'robot';
+    const row = document.createElement('div');
+    row.className = 'scene-tree-row';
+    const spacer = document.createElement('button');
+    spacer.type = 'button';
+    spacer.className = 'scene-tree-toggle';
+    spacer.disabled = true;
+    const label = document.createElement('span');
+    label.className = 'scene-tree-label';
+    label.textContent = 'Robot R‑01';
+    const tag = document.createElement('span');
+    tag.className = 'scene-tree-kind';
+    tag.textContent = 'Départ';
+    row.title = 'Placer le départ du robot : cliquez ensuite le sol dans la vue';
+    row.append(spacer, label, tag);
+    row.onclick = () => onRobot();
+    li.append(row);
     return li;
   }
 
@@ -236,7 +286,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
+    const key = `${filter.value}|${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '', editor.isHidden(entity.id), editor.isLocked(entity.id), entity.position[0], entity.position[2]]))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
     if (!force && key === shown) return;
     shown = key;
     const query = filter.value.trim().toLowerCase();
@@ -255,11 +305,11 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         const open = active ? groupOf(active) : undefined;
         if (open) expanded.add(`room:${open.id}`);
         if (active && rooms.shared.includes(active)) expanded.add('room:shared');
-        tree.replaceChildren(globalLight(room),
+        tree.replaceChildren(robot(), globalLight(room),
           ...rooms.groups.map(item => group(item.id, item.label, 'Pièce', item.members, room, selected, active, `plan-floor-${item.id}`)),
           ...(rooms.shared.length ? [group('shared', 'Murs partagés', 'Murs', rooms.shared, room, selected, active)] : []),
           ...sceneTree(room.entities.filter(entity => !grouped.has(entity.id))).map(node => item(node, selected, active)));
-      } else tree.replaceChildren(globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
+      } else tree.replaceChildren(robot(), globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
     }
     tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }
@@ -281,7 +331,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   root.querySelector<HTMLButtonElement>('[data-tree-ceilings]')!.onclick = () => {
     const ceilings = (editor.document?.entities ?? []).filter(entity => entity.structure === 'ceiling' || entity.id === 'ceiling' ||
       (entity.solid && entity.size[1] <= 0.25 && Math.min(entity.size[0], entity.size[2]) >= 1.5 && entity.position[1] >= 1.8));
-    const ids = ceilings.map(entity => entity.id);
+    // With what hangs from them (ceiling lights): the inside of the rooms is seen from above.
+    const ids = [...new Set([...ceilings.map(entity => entity.id), ...descendants(editor.document?.entities ?? [], ceilings.map(entity => entity.id))])];
     editor.setHidden(ids, ids.some(id => !editor.isHidden(id)));
   };
   const stop = editor.onChange(() => render());

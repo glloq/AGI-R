@@ -243,7 +243,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 8;
+export const ROOM_SCHEMA_VERSION = 9;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -278,6 +278,15 @@ function toV8(document: Record<string, unknown>) {
 }
 
 /**
+ * v8 → v9: floor plans gain pillars, lights per room, an ambience, and doors that open as the
+ * robot comes (all optional or defaulted: the structure of an existing plan is unchanged until
+ * it is applied again).
+ */
+function toV9(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 9 };
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -286,14 +295,16 @@ function toV8(document: Record<string, unknown>) {
  * v5 → v6 adds the optional `inspect` field (reading view of an entity).
  * v6 → v7 adds the optional free `angle` of props.
  * v7 → v8 adds the optional texture placement `uv` of surfaces.
+ * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 7) return toV8(document);
-  if (document.schemaVersion === 6) return toV8(toV7(document));
-  if (document.schemaVersion === 5) return toV8(toV7(toV6(document)));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV8(toV7(toV6(dropCodedTrames(document))));
+  if (document.schemaVersion === 8) return toV9(document);
+  if (document.schemaVersion === 7) return toV9(toV8(document));
+  if (document.schemaVersion === 6) return toV9(toV8(toV7(document)));
+  if (document.schemaVersion === 5) return toV9(toV8(toV7(toV6(document))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV9(toV8(toV7(toV6(dropCodedTrames(document)))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -304,7 +315,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))));
+  return toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -341,7 +352,13 @@ export const floorPlanSchema = z.strictObject({
      * stands between two parts of one room. The main rectangle above is the largest one.
      */
     parts: z.optional(z.array(z.strictObject({ x: coordinate, z: coordinate, width: num(0.05, 100), depth: num(0.05, 100) })).check(z.maxLength(16))),
+    /** Ceiling lights generated for the room, in the style of its theme, as many as its size calls for. */
+    lights: z.optional(z.boolean()),
   })).check(z.minLength(1), z.maxLength(32)),
+  /** Square pillars from floor to ceiling (centre, side in metres). */
+  pillars: z._default(z.array(z.strictObject({ id, x: coordinate, z: coordinate, size: z._default(num(0.1, 2), 0.3) })).check(z.maxLength(32)), []),
+  /** Light of the whole level: ambient level, and whether the generated lights cast shadows. */
+  ambience: z.optional(z.strictObject({ level: z._default(num(0, 2), 0.9), shadows: z._default(z.boolean(), false) })),
   /**
    * Openings between rooms: `passage` (opening and lintel), `door` (a door leaf that rises when
    * its signal is on), `sliding` (a leaf that slides into the wall), `arch` (up to the ceiling, no
@@ -351,6 +368,8 @@ export const floorPlanSchema = z.strictObject({
     id, x: coordinate, z: coordinate,
     kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.4, 7.5), 2.1),
+    /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */
+    auto: z._default(z.boolean(), true),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
@@ -474,7 +493,7 @@ export const roomDocumentSchema = z.strictObject({
       artwork: z.optional(z.enum(artworkIds)),
     }).check(z.refine(value => value.text !== undefined || value.artwork !== undefined, 'Texte ou image requis.'))),
     /** Generated from the floor plan: wall, floor, ceiling or lintel (moved by the plan only). */
-    structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel', 'door'])),
+    structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel', 'door', 'pillar', 'light', 'trigger'])),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(150)),
   floorPlan: z.optional(floorPlanSchema),

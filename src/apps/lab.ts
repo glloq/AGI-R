@@ -337,7 +337,11 @@ export function mount(host: HTMLElement) {
     const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  }, part => void settings.focusLight(part));
+  }, part => void settings.focusLight(part), () => {
+    // The robot row: the next click on the floor in the view places its start.
+    editor.select(undefined);
+    tools.arm('spawn');
+  });
   // Right panel: settings of the selection adapted to its type, or of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open(), arm: kind => tools.arm(kind) });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.

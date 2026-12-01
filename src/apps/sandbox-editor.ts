@@ -232,7 +232,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
   /** Shows the arrows or rings of the current tool at the centre of the selection. */
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
-  const structural = () => group().some(item => item.structure);
+  const structural = () => group().some(isFixed);
   function updateGizmo(hot?: Axis) {
     if (!editing()) return;
     const box = groupBox(group());
@@ -266,6 +266,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const extra = new Set<string>();
   /** Editor-only visibility and locking (never saved in the room, as in classic level editors). */
   const hidden = new Set<string>();
+  /**
+   * Walls, floors and ceilings of a floor plan unlocked in the scene tree: the author may move or
+   * resize them by hand (a ceiling height…). Editor-only, never saved; the plan rebuilds them.
+   */
+  const unlocked = new Set<string>();
+  /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
+  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id);
   const locked = new Set<string>();
   const controller = new AbortController();
   const { signal } = controller;
@@ -350,7 +357,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (body.parentElement !== home) home.append(body);
     q<HTMLElement>('[data-interactions]').hidden = !current;
     // Structure: position, size and the actions that move or remove it belong to the plan.
-    const fixed = Boolean(current?.structure);
+    const fixed = Boolean(current && isFixed(current));
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
     for (const control of [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button'), ...toolBar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')]) {
       control.disabled = !current || fixed;
@@ -437,7 +444,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = describeError(parsed.error);
       return false;
     }
-    const fixed = plan ? undefined : structureChange(draft, parsed.data);
+    const fixed = plan ? undefined : structureChange(draft, parsed.data, unlocked);
     if (fixed) {
       message.textContent = fixed;
       showSelection();
@@ -484,6 +491,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     draft = room;
     past.length = future.length = 0;
     hidden.clear();
+    unlocked.clear();
     locked.clear();
     extra.clear();
     panel.hidden = false;
@@ -571,7 +579,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     chooseFace(clicked);
     // Only « Déplacer » drags an object along the floor; the other tools just choose. The
     // structure of a floor plan stays where the plan puts it.
-    if (tool !== 'move' || hit.structure) return;
+    if (tool !== 'move' || isFixed(hit)) return;
     if (hit.id !== selected) {
       // Pressing another member of the group makes it the main one and drags the whole group.
       extra.delete(hit.id);
@@ -952,6 +960,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (selected && hidden.has(selected)) select(undefined);
       else showSelection();
       applyVisibility();
+    },
+    /** Floor-plan structure locked in the 3D editor (unless unlocked in the scene tree). */
+    isLocked(id: string) { const item = entity(id); return Boolean(item && isFixed(item)); },
+    /** Locks or unlocks floor-plan structure for hand editing (editor only). */
+    setLocked(ids: readonly string[], lock: boolean) {
+      if (!editing()) return;
+      for (const id of ids) if (lock) unlocked.delete(id); else unlocked.add(id);
+      showSelection();
     },
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown) { return commit(candidate, selected, true); },

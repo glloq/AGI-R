@@ -31,7 +31,35 @@ Problèmes d’usage observés :
 6. **Tout au clavier aussi** : P et V pour les modes, Tab pour parcourir les éléments, la barre contextuelle pour régler, une cote saisie pendant un geste.
 7. **Économe** : le plan se redessine sur un événement et pas à chaque image ; aucune dépendance ajoutée (canvas 2D).
 
-## 3. Choix : deux modes, un stylo et une main
+## 3. Outils dédiés et volets (révision du 2026-12-01, livrée)
+
+Retour d’usage : le stylo unique cachait trop de choses derrière la forme du geste. Il est remplacé par **un bouton par chose à créer**. Les gestes du § 3 historique restent, chacun rangé sous son outil.
+
+| Outil | Touche | Ce qu’il crée |
+|---|---|---|
+| **Main** | V | Rien : choisir, glisser une pièce, un mur, une ouverture ou un pilier, Suppr |
+| **Pièce rectangle** | R | Une pièce en glissant dans le vide ; collée à un mur si le geste part d’un mur ; agrandir (de l’intérieur vers l’extérieur) ; entailler (de l’extérieur vers l’intérieur) |
+| **Murs** | M | Une pièce de toute forme, angle par angle (clic dans le vide, puis un clic par angle) ; une cloison d’un mur à l’autre d’une pièce |
+| **Pilier** | I | Un pilier du sol au plafond, au clic dans une pièce, à distance des murs (aperçu vert ou rouge). Côté réglable (10 cm à 2 m) |
+| **Portes et ouvertures** | O | Une ouverture au clic sur un mur entre deux pièces, ou de la largeur du geste. Type (1 à 5), largeur, et **« S’ouvre à l’approche du robot »** (coché par défaut) |
+
+**Portes automatiques.** Toute porte à battant ou coulissante s’ouvre à l’approche du robot : le plan génère devant elle un volume de déclenchement (`zone`, 0,9 m de chaque côté) relié à la porte. Décochée, la porte attend un signal à câbler dans l’éditeur. Une porte que l’auteur a déjà câblée garde son signal : le plan ne remet pas de volume d’approche.
+
+**Volets à gauche** (un bouton chacun, à droite de la barre d’outils) :
+
+| Volet | Contenu |
+|---|---|
+| **Styles** | Les huit thèmes de pièce (sol, murs, plafond en vignettes, style de lumière). S’applique à la pièce choisie, sinon à toutes. « Avec les lumières du style » ajoute des lumières au plafond : plafonniers, ampoules ou réglettes selon le thème, une pour 9 m² environ (1 à 6 par rectangle, grille complète) |
+| **Lumière** | Lumière ambiante du niveau (0 à 2) ; ombres projetées (une lumière par pièce les demande) ; éclairer toutes les pièces ou retirer les lumières |
+| **Paramètres** | Hauteur sous plafond, épaisseur des murs, grille |
+
+**Modèles dans l’en-tête (cinq au plus)** : Pièce simple, Étage de bureau, Appartement, Laboratoire, Hall à piliers (`content/floor-plan-presets.ts`). Chacun est valide, thématisé, éclairé et tient dans le budget (9 à 79 éléments sur 110). Choisir un modèle remplace le plan, en une étape d’annulation.
+
+**Finitions autour des ouvertures.** Les tableaux d’une ouverture (les faces de bout de mur) prennent la finition d’une des deux pièces, plus le béton extérieur. Le linteau prend la finition de chaque côté et de la pièce dessous.
+
+**Budget des lumières générées.** Le profil n’allume que 1 à 5 lumières dynamiques à la fois. Les lumières de l’auteur gardent leurs créneaux dans l’ordre du document. Celles du plan se partagent le reste : allumées d’abord, puis celles de la pièce du robot (de la caméra dans l’éditeur), puis les plus proches. Le nombre de lumières par type ne change jamais : aucun shader n’est recompilé ([ADR 0024](adr/0024-lumieres-du-plan-qui-suivent-le-robot.md)).
+
+## 3 bis. Choix initial : deux modes, un stylo et une main (remplacé)
 
 Retour du 2026-12-01 : la première version de l’étude listait trop d’outils (Pièce, Diviser, Ouverture, Mur, Liaison, Mesurer, Pipette, Pinceau…). L’édition doit tenir en **deux modes** ; tout le reste se décide par **où commence et où finit le geste**, et se règle dans une **petite barre contextuelle** posée à côté de la sélection.
 
@@ -177,7 +205,8 @@ Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée
 | PL-2c | Cotes en direct et saisie au clavier pendant un geste, guides, problèmes sur le plan, budget | e2e (cote saisie, problème cliqué) |
 | PL-2d | Plusieurs éléments à la fois, dupliquer, copier/coller, « Appliquer ce thème à… » | Tests des opérations ; e2e |
 | PL-3 | ✅ Livré : pièces composées (L, T, U et toute forme à murs droits), polygone au stylo, agrandir et entailler, mur déplacé sur une pièce de forme, fusion de pièces voisines quelconques, un sol et un plafond par rectangle. Reste à faire : hauteur par pièce, pièce sans plafond, finitions par mur | Tests de formes (génération sans mur intérieur, chevauchement, pièce en morceaux, polygone, U, agrandir, entailler, mur d’un L, division d’un L) ; e2e « agrandir en L et tracer une pièce angle par angle » |
-| PL-5, PL-6 | Niveaux, liaisons verticales : de nouveaux gestes du stylo, pas de nouveaux boutons | Voir docs/23 |
+| PL-2e | ✅ Livré : outils dédiés (Pièce rectangle, Murs, Pilier, Portes et ouvertures), volets Styles, Lumière, Paramètres, cinq modèles dans l’en-tête, portes automatiques, lumières par thème et par surface, piliers | Tests purs (piliers, lumières, volumes d’approche, liaisons de l’auteur prioritaires, tableaux, budget qui suit le robot) ; e2e « modèles, piliers, styles, lumière, porte à signal » |
+| PL-5, PL-6 | Niveaux, liaisons verticales | Voir docs/23 |
 
 ## 12. Hors périmètre, et pourquoi
 

@@ -79,42 +79,45 @@ Ce qui a changé :
 
 « Plan » (en-tête), « Plan d’étage… » (dans « Nouvelle scène ») ou le panneau de la salle en édition ouvrent une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
 
-Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle apparaît dans une **barre contextuelle** à côté de la sélection.
+Un bouton par chose à créer, la Main pour modifier ([étude](24-outils-plan-2d.md) § 3) ; ce qui se règle apparaît dans une **barre contextuelle** à côté de la sélection. Les gestes sont lus par `content/floor-plan-ops.ts` (`interpretStroke`), chaque outil ne garde que les siens.
 
-- **Stylo** (<kbd>P</kbd>) : c’est le geste qui décide (`content/floor-plan-ops.ts`, `interpretStroke`).
+| Outil | Touche | Geste | Résultat |
+|---|---|---|---|
+| **Pièce rectangle** | <kbd>R</kbd> | Glisser dans le vide | Une pièce (1 à 100 m de côté), calée sur la grille |
+| | | Glisser en partant d’un mur vers l’extérieur | Une pièce collée à ce mur (mur partagé) |
+| | | Glisser de l’intérieur d’une pièce vers l’extérieur | La pièce s’agrandit de ce rectangle |
+| | | Glisser de l’extérieur (ou d’un mur) vers l’intérieur | Le rectangle est retiré de la pièce : une entaille. Refusée si la pièce était coupée en deux |
+| **Murs** | <kbd>M</kbd> | Clic dans le vide, puis un clic à chaque angle | Une pièce de toute forme à murs droits (L, T, U…). Les côtés suivent X ou Z ; le premier point, un double-clic ou <kbd>Entrée</kbd> ferment la pièce ; <kbd>Échap</kbd> retire le dernier angle |
+| | | Tracer d’un mur à l’autre à travers une pièce | Une cloison : la pièce est divisée en deux |
+| **Pilier** | <kbd>I</kbd> | Clic dans une pièce | Un pilier du sol au plafond (côté réglable de 10 cm à 2 m), refusé contre un mur ou hors pièce. Aperçu vert ou rouge sous le pointeur |
+| **Portes et ouvertures** | <kbd>O</kbd> | Clic sur un mur entre deux pièces | Une ouverture du type et de la largeur choisis |
+| | | Glisser le long d’un mur | Une ouverture aussi large que le geste |
 
-  | Geste | Résultat |
-  |---|---|
-  | Glisser dans le vide | Une pièce (1 à 100 m de côté), calée sur la grille |
-  | Glisser en partant d’un mur vers l’extérieur | Une pièce collée à ce mur (mur partagé) |
-  | Tracer d’un mur à l’autre à travers une pièce | Une cloison : la pièce est divisée en deux |
-  | Clic sur un mur entre deux pièces | Une ouverture du type et de la largeur choisis dans la barre du stylo |
-  | Glisser le long d’un mur | Une ouverture aussi large que le geste |
-  | Clic dans le vide, puis un clic à chaque angle | Une pièce de toute forme à murs droits (L, T, U…). Les côtés suivent X ou Z ; le premier point, un double-clic ou <kbd>Entrée</kbd> ferment la pièce ; <kbd>Échap</kbd> retire le dernier angle |
-  | Glisser de l’intérieur d’une pièce vers l’extérieur | La pièce s’agrandit de ce rectangle |
-  | Glisser de l’extérieur (ou d’un mur) vers l’intérieur d’une pièce | Le rectangle est retiré de la pièce : une entaille. Refusée si la pièce était coupée en deux |
+Une pièce de forme est faite de plusieurs rectangles (`parts`) : aucun mur entre eux, un sol et un plafond par rectangle. Les murs restent droits et suivent X ou Z, car le moteur n’a que des collisions alignées sur les axes : les murs en biais attendent les boîtes orientées (S6).
 
-  Une pièce de forme est faite de plusieurs rectangles (`parts`) : aucun mur entre eux, un sol et un plafond par rectangle. Les murs restent droits et suivent X ou Z, car le moteur n’a que des collisions alignées sur les axes : les murs en biais attendent les boîtes orientées (S6).
+Avec « Portes et ouvertures », l’ouverture suit le pointeur sur les murs avant le clic. Pendant un geste, l’aperçu est vert s’il est possible, rouge sinon, avec la raison écrite à côté. Les touches <kbd>1</kbd> à <kbd>5</kbd> changent le type d’ouverture :
 
-  Avant le clic, l’ouverture suit le pointeur sur les murs. Pendant un geste, l’aperçu est vert s’il est possible, rouge sinon, avec la raison écrite à côté. Les touches <kbd>1</kbd> à <kbd>5</kbd> changent le type d’ouverture :
+| Type | Largeur × hauteur par défaut | En 3D |
+|---|---|---|
+| Passage | 0,9 × 2,1 m | ouverture et linteau |
+| Porte (monte) | 0,9 × 2,1 m | battant qui monte à l’approche du robot (ou sur un signal) |
+| Porte coulissante | 1,2 × 2,1 m | battant qui glisse le long du mur, à l’approche du robot (ou sur un signal) |
+| Arche | 2 m, jusqu’au plafond | sans linteau |
+| Passage bas | 0,6 × 0,55 m | le robot (38 cm) passe dessous |
 
-  | Type | Largeur × hauteur par défaut | En 3D |
-  |---|---|---|
-  | Passage | 0,9 × 2,1 m | ouverture et linteau |
-  | Porte (monte) | 0,9 × 2,1 m | battant fermé qui monte quand son signal est actif |
-  | Porte coulissante | 1,2 × 2,1 m | battant qui glisse le long du mur |
-  | Arche | 2 m, jusqu’au plafond | sans linteau |
-  | Passage bas | 0,6 × 0,55 m | le robot (38 cm) passe dessous |
+**Portes automatiques** : « S’ouvre à l’approche du robot » est coché par défaut. Le plan pose devant la porte un volume de déclenchement (`plan-zone-<ouverture>`, 0,9 m de chaque côté) relié au battant. Décochée (dans la barre de l’outil ou dans la barre contextuelle de la porte), la porte attend un signal à câbler dans l’éditeur.
 
 - **Main** (<kbd>V</kbd>) :
-  - clic sur une pièce, un mur ou une ouverture ;
-  - glisser une pièce : ses ouvertures la suivent ;
+  - clic sur une pièce, un mur, une ouverture ou un pilier ;
+  - glisser un pilier : il se déplace dans sa pièce (refusé contre un mur) ;
+  - glisser une pièce : ses ouvertures et ses piliers la suivent ;
   - glisser un mur : la surface qu’il balaie passe d’une pièce à l’autre (1 m au moins), et ses ouvertures restent dessus. Sur une pièce de forme, seul ce mur bouge ;
   - glisser une ouverture : elle glisse le long de son mur ;
   - <kbd>Suppr</kbd> supprime la sélection. Supprimer un mur réunit ses deux pièces, quelle que soit leur forme ; les ouvertures entre elles disparaissent.
 - **Barre contextuelle** :
-  - pièce : nom, thème, « Plus… » (matériau et teinte du sol, du plafond et des murs), supprimer ;
-  - ouverture : type, largeur, hauteur, supprimer ;
+  - pièce : nom, thème, lumières, « Plus… » (matériau et teinte du sol, du plafond et des murs), supprimer ;
+  - ouverture : type, largeur, hauteur, « S’ouvre à l’approche » (portes à battant), supprimer ;
+  - pilier : côté, supprimer ;
   - mur : position au centimètre, supprimer (réunit les pièces).
 
   Les thèmes sont Bureau, Couloir, Salle de réunion, Pause et cuisine, Local technique, Laboratoire, Réserve et Salon.
@@ -124,14 +127,20 @@ Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle appara�
   - <kbd>F</kbd> ou « Tout voir » : cadrer tout le plan.
 - **Annuler / Rétablir** : <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>, un geste par pas. <kbd>Échap</kbd> annule le geste en cours, puis la sélection.
 - **Battants de porte** : un battant (`plan-door-<ouverture>`) se relie dans l’éditeur à un interrupteur ou un terminal (Signaux). Ses réglages et ses liaisons sont conservés quand le plan est réappliqué. Si l’ouverture redevient un passage, les liaisons qui le visaient sont retirées.
-- **Réglages du plan** (pied de la fenêtre) : nom de la salle, hauteur sous plafond (2 à 8 m), épaisseur des murs, grille.
-- **Modèles** : « Pièce simple 6 × 5 m » et « Étage de bureau » (couloir de 16 m, quatre bureaux, salle de réunion, salle de pause, réserve, sept portes).
+- **Volets** (boutons à droite de la barre d’outils, le volet s’ouvre à gauche du plan) :
+  - **Styles** : les huit thèmes en vignettes (sol, murs, plafond, style de lumière). Ils s’appliquent à la pièce choisie, sinon à toutes. « Avec les lumières du style » ajoute des lumières au plafond, en plafonniers, ampoules ou réglettes selon le thème : une pour 9 m² environ, en grille complète, 1 à 6 par rectangle ;
+  - **Lumière** : lumière ambiante du niveau (0 à 2), ombres projetées (une lumière par pièce les demande), éclairer toutes les pièces ou retirer les lumières ;
+  - **Paramètres** : hauteur sous plafond (2 à 8 m), épaisseur des murs, grille.
+- **Nom de la salle** : au pied de la fenêtre.
+- **Modèles** (cinq dans l’en-tête, chacun valide, thématisé et éclairé) : Pièce simple 6 × 5 m ; Étage de bureau (couloir de 16 m, quatre bureaux, salle de réunion, salle de pause, réserve, sept ouvertures dont deux portes automatiques) ; Appartement (entrée, séjour, cuisine, chambre, salle d’eau) ; Laboratoire (sas, laboratoire, local technique, portes coulissantes) ; Hall à piliers (hall de 12 × 8 m à six piliers, réserve, bureau). Un modèle remplace le plan, en une étape d’annulation.
 - **Contrôle** : les problèmes s’affichent en clair (chevauchement, porte vers l’extérieur ou dans un angle…), avec le nombre d’éléments de structure sur 110.
-- **Créer la salle** construit une nouvelle salle et l’ouvre en édition. **Appliquer à la salle en cours** reconstruit murs, sols et plafonds en gardant le contenu (Ctrl+Z pour revenir).
+- **Créer la salle** construit une nouvelle salle et l’ouvre en édition. **Appliquer à la salle en cours** reconstruit murs, sols, plafonds, piliers, lumières et portes en gardant le contenu (Ctrl+Z pour revenir). Une porte que l’auteur a câblée à un signal le garde.
+
+Le profil graphique n’allume que quelques lumières à la fois. Les lumières de l’auteur gardent leur place. Celles du plan vont à la pièce du robot (à celle de la caméra dans l’éditeur), puis aux plus proches, sans recompiler de shader ([ADR 0024](adr/0024-lumieres-du-plan-qui-suivent-le-robot.md)). Les autres gardent leur luminaire allumé.
 
 Dans une salle construite avec le plan, chaque lampe n’éclaire que sa pièce : sa lumière ne traverse pas les murs, ni les ouvertures. Pour éclairer deux pièces, il faut une lampe dans chacune ([ADR 0022](adr/0022-lampes-limitees-a-leur-piece.md)).
 
-Dans l’éditeur 3D, murs, sols, plafonds et linteaux du plan sont verrouillés : pas de poignées, pas de glisser, et les champs de position, Supprimer et Dupliquer sont grisés. Leur apparence reste réglable. Dans l’arborescence, l’œil de chaque ligne masque un objet dans l’éditeur seulement, et « Masquer les plafonds » les masque tous.
+Dans l’éditeur 3D, murs, sols, plafonds, linteaux, piliers, lumières et portes du plan sont verrouillés : pas de poignées, pas de glisser, et les champs de position, Supprimer et Dupliquer sont grisés. Leur apparence reste réglable. Dans l’arborescence, la croix de déplacement barrée et grisée, à côté de l’œil, signale un objet verrouillé : un clic le **débloque** (par exemple un plafond pour changer sa hauteur à la main), un autre le rebloque. Sur une pièce, elle débloque toute sa structure. Le déblocage dure le temps de la session d’édition ; réappliquer le plan reconstruit la structure. L’œil de chaque ligne masque un objet dans l’éditeur seulement, et « Masquer les plafonds » les masque tous, avec ce qui y est accroché.
 
 ## Modèles de salle
 
@@ -191,6 +200,8 @@ Le panneau droit regroupe, de haut en bas : le nom, l’apparence, puis dans « 
 Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite l’apparence (seulement ce qui s’applique à l’objet), « Position et forme », l’alignement et les actions sur la sélection, les signaux (seulement pour ce qui a une entrée ou une sortie), puis l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
 
 ## Arborescence et liaisons (assemblage)
+
+**Robot en tête** : la première ligne est « Robot R‑01 · Départ », avant la lumière globale. Un clic arme l’outil « Placer le départ du robot » : le clic suivant dans la vue pose son point de départ.
 
 **Par pièces** (salle construite avec le plan d’étage, `content/room-groups.ts`) :
 - chaque pièce est un nœud qui regroupe son sol, son plafond, les murs qui ne donnent que sur elle et tout ce qui s’y trouve (rattaché à son support, sinon selon sa position) ;
