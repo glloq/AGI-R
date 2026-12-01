@@ -92,7 +92,7 @@ Détails, preuves et mesures : [suivi d’avancement](docs/17-suivi-avancement.m
 - **Plan d’étage** : cotes et guides, sélection multiple, puis pièces composées et niveaux reliés par escaliers et ascenseurs ([conception](docs/23-plan-etage-et-niveaux.md), [outils](docs/24-outils-plan-2d.md)).
 - **Règles « quand… alors… »** sans code.
 - **Pivots et composants** ajoutables à un objet.
-- **Collisions orientées** (OBB), puis rotation libre.
+- **Collisions orientées** (OBB), pour tourner librement les mécanismes aussi (le décor tourne déjà à tout angle).
 
 **Ensuite**, selon les retours :
 - proxys, pivots et animations depuis Blender ;

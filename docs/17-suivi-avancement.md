@@ -45,7 +45,7 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 
 ### E2 — Rotation versionnée (schéma v4) — ✅ livré
 - Fait : `yaw` par quarts de tour, migration v2/v3 → v4 sans perte, collisions exactes (largeur et profondeur permutées), directions monde tournées (pentes, faces, courses, axes, visées, marquages). Bouton « Tourner ¼ » dans le Studio et la Sandbox.
-- Rotation libre : toujours exclue tant que les OBB ne sont pas testées.
+- Rotation libre : livrée pour le décor, le mobilier et les blocs (angle quelconque, collisions en tranches, [ADR 0023](adr/0023-rotation-libre-par-tranches.md)). Les mécanismes gardent les quarts de tour tant que les OBB ne sont pas testées.
 
 ### E3 — Matériaux de surface procéduraux (SB‑03) — ✅ livré, mesures à faire
 - Fait : béton, métal brossé, tôle à pastilles, carrelage, bois, peinture écaillée, caillebotis, panneaux industriels, briques, bandes de sécurité. Champ `surface` avec `material`, `tint`, `scale` et remplacements par face. UV en mètres, motif continu d’un mur à l’autre. Un matériau par identifiant et des lots statiques groupés par matériau. Scène « Matériaux et marquages » : 34 appels de rendu en jeu, mesurés en rendu logiciel.
@@ -118,7 +118,7 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).
-8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).
+8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB pour tourner librement les mécanismes (S6 ; le décor tourne déjà librement).
 9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres. Les sons sont livrés : sons synthétisés par type de mécanisme, avec un réglage « Sons » ([ADR 0015](adr/0015-sons-synthetises.md)) ; restent le volume et les ambiances par salle.
 
 **Ensuite**, selon les mesures et les retours : proxys de collision, ancres, pivots et animations depuis Blender (P3) ; empilement des objets portés et ancres de prise (SB‑05, SB‑07) ; résolution des surfaces par profil et décalage du motif (SB‑03) ; reflets hors profil fluide (après #2) ; rayons bloqués par les rampes ; calage d’écrans au sol ou au plafond à vérifier en scène (SB‑04) ; dettes de la section 4.

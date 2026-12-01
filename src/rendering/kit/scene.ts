@@ -19,8 +19,9 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
 );
 
 /** Static props never move, change state or disappear: they can be merged into shared batches. */
+/** Merged into the static batches: props that never move nor turn by a free angle (drawn alone). */
 export function isStatic(entity: Entity) {
-  return !entity.mechanism && !entity.grippable;
+  return !entity.mechanism && !entity.grippable && !entity.angle;
 }
 
 export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;

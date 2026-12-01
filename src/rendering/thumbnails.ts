@@ -2,14 +2,14 @@ import { AmbientLight, Box3, DirectionalLight, Group, PerspectiveCamera, Scene, 
 import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
-import { roomSchema, type Room } from '../content/room';
+import { ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../content/room';
 import { KitLibrary } from './kit/scene';
 
 const SIZE = 96;
 /** Rendered pictures, kept for the visit (each is a few kilobytes). */
 const cache = new Map<string, string>();
 
-const empty: Room = roomSchema.parse({ schemaVersion: 6, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
+const empty: Room = roomSchema.parse({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
 
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {

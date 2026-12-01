@@ -2,7 +2,8 @@ import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
-import { rotateEntity, tiltEntity } from '../content/room-edit';
+import { tiltEntity, turnEntity } from '../content/room-edit';
+import { worldBox } from '../runtime/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, snap, type Axis } from '../runtime/editor-pick';
@@ -200,14 +201,14 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     turnSlider.setAttribute('aria-valuetext', `${degrees}°`);
   };
   turnSlider.oninput = showTurn;
-  // Finer turns need oriented collisions: the slider shows them, then comes back to 90°.
+  // The step of the vertical ring and of R. Under 90°, props (decor, furniture, blocks) turn
+  // freely; mechanisms keep quarter turns (their directions follow the axes).
   turnSlider.onchange = () => {
-    if (TURNS[turnSlider.valueAsNumber] !== 90) {
-      message.textContent = `Rotation de ${TURNS[turnSlider.valueAsNumber]}° : pas encore reproduite par le moteur (collisions orientées requises). Les quarts de tour restent le pas.`;
-    }
-    turnSlider.value = String(TURNS.length - 1);
     showTurn();
+    if (turnStep() < 90) message.textContent = `Rotation par pas de ${turnStep()}° : décor, mobilier et blocs tournent librement ; les mécanismes restent aux quarts de tour.`;
   };
+  /** Degrees of one turn (the Rotation slider). */
+  const turnStep = () => TURNS[turnSlider.valueAsNumber]!;
   function setTool(next: typeof tool) {
     tool = next;
     for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));
@@ -235,10 +236,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       : ringAt(origin as Vec3, direction as Vec3, center, scale * RING_RADIUS, scale * 0.09);
     return axis ? { axis, origin: origin as Vec3, direction: direction as Vec3, center } : undefined;
   }
-  /** Quarter turn of the selection about a world axis (X and Z: props only). */
-  function turnSelection(axis: Axis, quarters: number) {
+  /**
+   * Turns the selection about a world axis: about Y by `steps` steps of the Rotation slider (free
+   * angles for props), about X and Z by quarter turns (props lying on a side).
+   */
+  function turnSelection(axis: Axis, steps: number) {
     try {
-      const turned = new Map(group().map(item => [item.id, axis === 'y' ? rotateEntity(item, quarters) : tiltEntity(item, axis, quarters)]));
+      const turned = new Map(group().map(item => [item.id, axis === 'y' ? turnEntity(item, steps * turnStep()) : tiltEntity(item, axis, steps)]));
       if (draft) commitGroup({ ...draft, entities: draft.entities.map(item => turned.get(item.id) ?? item) });
     } catch (error) {
       message.textContent = describeError(error);
@@ -266,8 +270,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   };
   function groupBox(items: readonly Entity[]) {
     if (!items.length) return undefined;
-    const min = [0, 1, 2].map(axis => Math.min(...items.map(item => item.position[axis]! - item.size[axis]! / 2)));
-    const max = [0, 1, 2].map(axis => Math.max(...items.map(item => item.position[axis]! + item.size[axis]! / 2)));
+    // A freely turned prop: the box around its turned footprint.
+    const boxes = items.map(worldBox);
+    const min = [0, 1, 2].map(axis => Math.min(...boxes.map(item => item.position[axis]! - item.size[axis]! / 2)));
+    const max = [0, 1, 2].map(axis => Math.max(...boxes.map(item => item.position[axis]! + item.size[axis]! / 2)));
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
   }
   function applyVisibility() {
@@ -673,7 +679,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     else if ((event.ctrlKey || event.metaKey) && key === 'y') travel(future, past);
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
-    else if (current && key === 'r' && !event.repeat) changeGroup(item => rotateEntity(item, 1));
+    else if (current && key === 'r' && !event.repeat) turnSelection('y', event.shiftKey ? -1 : 1);
     else if (current && key.startsWith('arrow')) {
       const step = Number(gridStep.value) || 0.01;
       const dx = Number(key === 'arrowright') - Number(key === 'arrowleft');

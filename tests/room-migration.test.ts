@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
-import { migrateRoom, roomDocumentSchema, roomSchema } from '../src/content/room';
+import { migrateRoom, ROOM_SCHEMA_VERSION, roomDocumentSchema, roomSchema } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import reference from '../src/content/reference.json';
 
 test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
   const migrated = roomSchema.parse(reference);
-  expect(migrated.schemaVersion).toBe(6);
+  expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(migrated.entities.map(entity => entity.id)).toEqual(reference.entities.map(entity => entity.id));
   expect(migrated.links).toEqual(reference.links.map(link => ({ input: 'in', ...link })));
   const v1 = { ...createClosedRoom('migrated', 'Migration', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 1 };
@@ -44,7 +44,7 @@ test('décrit les erreurs de validation en français avec leur chemin', async ()
 test('v5 → v6 : ajoute seulement la fiche de lecture facultative', () => {
   const v5 = { ...createClosedRoom('reading', 'Lecture', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 5 };
   const migrated = roomSchema.parse(v5);
-  expect(migrated.schemaVersion).toBe(6);
+  expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(migrated.entities.map(entity => entity.id)).toEqual(v5.entities.map(entity => entity.id));
   const withReading = { ...migrated, entities: [...migrated.entities, {
     id: 'plaque', label: 'Plaque', position: [0, 1, 0], size: [0.2, 0.2, 0.02], color: '#cccccc', solid: false,

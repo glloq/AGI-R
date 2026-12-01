@@ -56,7 +56,16 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      # The Ubuntu mirrors behind « --with-deps » are sometimes out of reach for a minute: three
+      # tries before failing (a failed install says nothing about the tests).
+      - name: Install Chromium and its system packages
+        run: |
+          for attempt in 1 2 3; do
+            npx playwright install --with-deps chromium && exit 0
+            echo "Installation impossible (essai $attempt), nouvel essai dans 30 s"
+            sleep 30
+          done
+          exit 1
       - run: npm run test:e2e -- --shard=${{ matrix.shard }} '${{ matrix.filter }}'
       # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
       - uses: actions/upload-artifact@v4

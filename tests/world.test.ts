@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import fixture from '../src/content/reference.json';
-import { roomSchema } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
 import { EngineClock, type RenderRate } from '../src/core/clock';
 import { World } from '../src/runtime/world';
 
 it('rejette les références, producteurs multiples et versions invalides', () => {
-  expect(roomSchema.safeParse({ ...fixture, schemaVersion: 7 }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...fixture, schemaVersion: ROOM_SCHEMA_VERSION + 1 }).success).toBe(false);
   expect(roomSchema.safeParse({ ...fixture, links: [{ from: 'missing', to: 'gate' }] }).success).toBe(false);
   expect(roomSchema.safeParse({ ...fixture, links: [fixture.links[0], fixture.links[0]] }).success).toBe(false);
 });

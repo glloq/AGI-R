@@ -104,6 +104,20 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Rotation libre dans l’éditeur (schéma v7, 2026-12-01)
+
+Le curseur « Rotation » revenait toujours à 90° : le moteur ne savait tourner que par quarts de tour. Désormais, l’anneau vertical et R tournent du pas choisi (1°, 5°, 15°, 45° ou 90°). Décor, mobilier et blocs prennent n’importe quel angle ; les mécanismes gardent les quarts de tour et refusent en expliquant pourquoi ([ADR 0023](adr/0023-rotation-libre-par-tranches.md)).
+
+- **Schéma v7** : champ optionnel `angle` (de −45° à 45°) en plus de `yaw`, avec une migration explicite depuis v6.
+- **Collisions** : l’empreinte tournée est découpée en tranches alignées de 10 cm au plus. Toute la physique existante (collisions, sol, poussée, rayons, ombres de contact, placement) s’applique sans changement. Le dépassement reste de quelques centimètres, sans trou.
+- **Édition et rendu** :
+  - les objets liés suivent la rotation libre de leur parent ;
+  - le clic sélectionne l’objet par sa vraie forme, et le cadre de sélection entoure l’empreinte tournée ;
+  - un objet de biais est dessiné seul, ce qui coûte un appel de rendu par objet tourné.
+- **Tests** : 5 tests unitaires (`tests/free-turn.test.ts`), dont un robot arrêté par un mur à 45° à l’endroit où il passe ; e2e « R deux fois au pas de 15° → angle de 30° », puis refus sur un interrupteur.
+
+**CI** : l’installation de Chromium et de ses paquets système est réessayée trois fois. Les miroirs Ubuntu ont fait échouer deux exécutions sans rapport avec les tests.
+
 ## R‑01 : chenilles redessinées, crampons qui font le tour (2026-12-01)
 
 Les chenilles du R‑01 low poly (`src/rendering/robot-lowpoly.ts`) passent de deux roues et deux bandes plates, avec cinq lattes glissant sur le dessus, à une vraie chenille :

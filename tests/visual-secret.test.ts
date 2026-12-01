@@ -3,7 +3,7 @@ import { deflateSync, inflateSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { bundledImages } from '../src/content/image-library';
 import { insertPrefab } from '../src/content/prefabs';
-import { migrateRoom, roomSchema } from '../src/content/room';
+import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { checkSecret, decodePng, encodePng, secretContrast, secretMask, superimpose, visualSharePair, type Picture } from '../src/content/visual-secret';
 import { frameThrow, photographedImages, snapProjection, SNAP } from '../src/runtime/photo-match';
@@ -82,7 +82,7 @@ it('valide les images des salles et migre les trames codÃ©es des lecteurs (v4 â†
     }],
   };
   const migrated = roomSchema.parse(legacy);
-  expect(migrated.schemaVersion).toBe(6);
+  expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(migrated.entities.find(entity => entity.id === 'reader')?.mechanism).toEqual({ type: 'photo-reader', code: 'panel' });
   expect((migrateRoom(legacy) as { entities: unknown[] }).entities).toHaveLength(legacy.entities.length);
 });

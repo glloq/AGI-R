@@ -24,6 +24,37 @@ export function rotateEntity(entity: Entity, quarters: number): Entity {
   return next;
 }
 
+/** Whether an entity may turn by a free angle (props without mechanism, upright, not ramps or stairs). */
+export function freelyTurnable(entity: Pick<Entity, 'mechanism' | 'tilt' | 'shape'>) {
+  return !entity.mechanism && !entity.tilt && entity.shape !== 'ramp' && entity.shape !== 'stairs';
+}
+
+/** The whole turn of an entity about Y in degrees: its quarter turns and its free angle. */
+export const totalTurn = (entity: Pick<Entity, 'yaw' | 'angle'>) => (entity.yaw ?? 0) * 90 + (entity.angle ?? 0);
+
+/**
+ * Turns an entity by `degrees` about the vertical through its centre. Whole quarter turns go
+ * through `rotateEntity` (exact boxes, world directions); what is left (−45° to 45°) is kept as
+ * the free `angle`, for props only: a mechanism (its directions), a prop lying on a side, a ramp
+ * or stairs turn by quarter turns (Error otherwise).
+ */
+export function turnEntity(entity: Entity, degrees: number): Entity {
+  const whole = Math.round(degrees / 90);
+  if (Math.abs(degrees - whole * 90) < 1e-6 && !entity.angle) return rotateEntity(entity, whole);
+  if (!freelyTurnable(entity)) {
+    throw new Error(`« ${entity.label} » tourne par quarts de tour : ${entity.mechanism ? 'ses directions (portes, rayons, capteurs) suivent les axes' : 'couché sur le côté, rampe ou escalier'}. Choisissez 90° sur le curseur Rotation.`);
+  }
+  const quarters = entity.yaw ?? 0;
+  const total = quarters * 90 + (entity.angle ?? 0) + degrees;
+  const target = Math.round(total / 90);
+  // The quarter-turn part changes the stored box (width and depth swap); the rest is the angle.
+  const turned = rotateEntity(entity, target - quarters);
+  const rest = Math.round((total - target * 90) * 1000) / 1000;
+  if (Math.abs(rest) < 1e-6) delete turned.angle;
+  else turned.angle = rest;
+  return turned;
+}
+
 // ---- Orientation on three axes (quarter turns): props without mechanism may lie on a side. ----
 
 /** Row-major 3×3 integer rotation matrices. */
@@ -110,6 +141,7 @@ export function tiltEntity(entity: Entity, axis: 'x' | 'z', quarters: number): E
   if (entity.mechanism || entity.shape === 'ramp' || entity.shape === 'stairs') {
     throw new Error('Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.');
   }
+  if (entity.angle) throw new Error(`« ${entity.label} » est tourné de ${entity.angle}° : ramenez-le à un quart de tour (anneau vertical) avant de le coucher sur le côté.`);
   let next = structuredClone(entity);
   for (let step = 0; step < ((quarters % 4) + 4) % 4; step++) next = worldTurn(next, axis);
   return next;

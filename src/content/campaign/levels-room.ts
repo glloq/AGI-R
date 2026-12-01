@@ -1,4 +1,4 @@
-import { roomSchema, type Entity, type Room } from '../room';
+import { ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../room';
 import { applyRoomStyle } from '../room-styles';
 
 type Vec3 = [number, number, number];
@@ -71,7 +71,7 @@ export function levelsRoom(): Room {
     light('light-mezzanine', 'Plafonnier', [2.1, HEIGHT - 0.06, -1.2], 3, 4),
   ];
   const room = roomSchema.parse({
-    schemaVersion: 6, id: 'levels', title: 'Puits des niveaux', spawn: [0, 0, 1.9],
+    schemaVersion: ROOM_SCHEMA_VERSION, id: 'levels', title: 'Puits des niveaux', spawn: [0, 0, 1.9],
     lighting: { ambient: 1, ambientColor: '#e8f0ff', ground: '#3f474b', sun: true, key: { intensity: 1.4, color: '#fff1db', azimuth: -40, elevation: 62 }, contact: true },
     entities,
     links: [

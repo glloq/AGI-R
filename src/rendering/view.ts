@@ -731,6 +731,8 @@ export class View {
       ({ object, indicator } = this.kit.instantiate(entity));
     }
     object.position.set(...entity.position);
+    // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
+    if (entity.angle && !glb) object.rotation.y += entity.angle * Math.PI / 180;
     if (entity.mechanism?.type === 'ai-console') {
       const screen = new ConsoleScreen(localSize(entity));
       object.add(screen.mesh);

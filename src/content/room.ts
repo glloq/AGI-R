@@ -243,7 +243,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 6;
+export const ROOM_SCHEMA_VERSION = 7;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -267,6 +267,11 @@ function toV6(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 6 };
 }
 
+/** v6 → v7 only adds the optional free `angle` of props (degrees on top of the quarter turns). */
+function toV7(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 7 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -274,12 +279,14 @@ function toV6(document: Record<string, unknown>) {
  * v2 → v3 → v4 only add optional fields (v4: quarter-turn yaw, surfaces, painted markings).
  * v4 → v5 removes the code-generated trames of photo readers (visual secrets are now images).
  * v5 → v6 adds the optional `inspect` field (reading view of an entity).
+ * v6 → v7 adds the optional free `angle` of props.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 5) return toV6(document);
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV6(dropCodedTrames(document));
+  if (document.schemaVersion === 6) return toV7(document);
+  if (document.schemaVersion === 5) return toV7(toV6(document));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV7(toV6(dropCodedTrames(document)));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -290,7 +297,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV6(dropCodedTrames({ ...document, entities }));
+  return toV7(toV6(dropCodedTrames({ ...document, entities })));
 }
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
@@ -398,6 +405,13 @@ export const roomDocumentSchema = z.strictObject({
      * props without a mechanism: their world box (`size`) and colliders follow, like with `yaw`.
      */
     tilt: z.optional(z.tuple([z.int().check(z.gte(0), z.lte(3)), z.int().check(z.gte(0), z.lte(3))])),
+    /**
+     * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
+     * before this angle). Only for props without a mechanism, standing upright, not ramps or
+     * stairs: their collisions are cut into a few axis-aligned slices that follow the turned
+     * footprint (`runtime/collision-bodies.ts`).
+     */
+    angle: z.optional(num(-45, 45)),
     /**
      * Editor link (like a CAD assembly tree): the entity is attached to `parent` (a paper on a
      * table, a table on the floor, a lamp on the ceiling). Moving or turning the parent in the
@@ -509,6 +523,9 @@ export const roomDocumentSchema = z.strictObject({
       if (!entities.has(parent) || current !== undefined) {
         context.addIssue({ code: 'custom', path: ['entities', index, 'parent'], message: !entities.has(parent) ? 'Le parent lié n’existe pas.' : 'Liaison circulaire : un objet ne peut pas porter son propre parent.' });
       }
+    }
+    if (room.entities[index]!.angle && (mechanism || room.entities[index]!.tilt || shape === 'ramp' || shape === 'stairs')) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'angle'], message: 'Seul un objet sans mécanisme, debout, qui n’est ni rampe ni escalier, tourne d’un angle libre : les mécanismes tournent par quarts de tour.' });
     }
     if (room.entities[index]!.tilt && (mechanism || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'tilt'], message: 'Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.' });

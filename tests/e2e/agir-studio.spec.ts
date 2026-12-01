@@ -844,7 +844,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(6);
+  expect(room.schemaVersion).toBe(7);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -879,10 +879,10 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await tools.getByRole('slider', { name: 'Grille' }).fill('6');
   await expect(tools.locator('[data-snap-label]')).toHaveText('1 m');
   await tools.getByRole('slider', { name: 'Grille' }).fill('4');
-  // Finer turns are shown but not reproduced yet: the slider comes back to 90° and says why.
-  await tools.getByRole('slider', { name: 'Rotation' }).fill('1');
-  await expect(tools.locator('[data-turn-label]')).toHaveText('90°');
-  await expect(right.locator('[data-edit-message]')).toContainText('collisions orientées');
+  // Finer turns stay on the slider: props turn freely, mechanisms keep quarter turns.
+  await tools.getByRole('slider', { name: 'Rotation' }).fill('2');
+  await expect(tools.locator('[data-turn-label]')).toHaveText('15°');
+  await expect(right.locator('[data-edit-message]')).toContainText('tournent librement');
   // Nothing selected: the room panel (robot start, structure) and its wiring, no object fields.
   await expect(right.getByRole('button', { name: 'Placer le départ du robot' })).toBeVisible();
   await expect(right.locator('[data-transform]')).toBeHidden();
@@ -902,10 +902,20 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(right.locator('[data-material-refusal]')).toContainText('modèle du kit');
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
-  // A switch: colour and wiring.
+  // R turns the crate by the slider step (15°) twice: a free angle of 30°.
+  await canvas.focus();
+  await page.keyboard.press('r');
+  await page.keyboard.press('r');
+  const turned = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'cargo-crate-1');
+  expect(turned.angle).toBe(30);
+  // A switch: colour and wiring; it keeps quarter turns (R refuses 15° and says why).
   await page.getByLabel('Rechercher', { exact: true }).fill('Interrupteur');
   await page.locator('[data-catalog-item="switch"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'switch-1');
+  await canvas.focus();
+  await page.keyboard.press('r');
+  await expect(right.locator('[data-edit-message]')).toContainText('quarts de tour');
+  await tools.getByRole('slider', { name: 'Rotation' }).fill('4');
   await expect(material).toBeHidden();
   await expect(signals).toBeVisible();
   // A spot: its own light section (colour, intensity), no appearance block.

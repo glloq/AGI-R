@@ -32,13 +32,22 @@ export function rayBox(origin: Vec3, direction: Vec3, center: Vec3, size: Vec3) 
 export function pickEntity(room: Pick<Room, 'entities'>, origin: Vec3, direction: Vec3): Entity | undefined {
   let best: { entity: Entity; distance: number } | undefined;
   for (const entity of room.entities) {
-    const distance = rayBox(origin, direction, entity.position, entity.size);
+    const distance = entity.angle ? rayTurnedBox(origin, direction, entity) : rayBox(origin, direction, entity.position, entity.size);
     if (distance === undefined || distance <= 0) continue;
     // A marking sits on its host face: prefer it on a near tie.
     const bias = entity.mechanism?.type === 'decal' ? 0.02 : 0;
     if (!best || distance - bias < best.distance) best = { entity, distance: distance - bias };
   }
   return best?.entity;
+}
+
+/** The ray in the frame of a freely turned entity (turned back by its angle about its centre). */
+function rayTurnedBox(origin: Vec3, direction: Vec3, entity: Entity) {
+  const radians = -(entity.angle ?? 0) * Math.PI / 180;
+  const turn = ([x, y, z]: Vec3): Vec3 => [x * Math.cos(radians) + z * Math.sin(radians), y, -x * Math.sin(radians) + z * Math.cos(radians)];
+  const [cx, cy, cz] = entity.position;
+  const local = turn([origin[0] - cx, origin[1] - cy, origin[2] - cz]);
+  return rayBox([local[0] + cx, local[1] + cy, local[2] + cz], turn(direction), entity.position as Vec3, entity.size as Vec3);
 }
 
 /** Point where a ray meets the horizontal plane y = height (drag plane), if ahead of the origin. */

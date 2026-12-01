@@ -31,7 +31,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 - **Panneaux** : un bouton au bord gauche de la vue ouvre ou ferme le panneau de gauche (catalogue et arborescence). Un bouton au bord droit fait de même pour l’inspecteur, et l’onglet « Tests » en bas de la vue ouvre les outils de test. Les largeurs se règlent avec les séparateurs, et le choix est retenu par le navigateur.
 - **Outils de la vue** (en haut à droite, en colonne) : Sélection (pointeur), Déplacer (flèches), Tourner (anneau), Vue (main). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran. À leur gauche, deux curseurs verticaux :
   - « Grille » règle le pas des déplacements et des poses : libre, 1 cm, 5 cm, 10 cm, 25 cm (par défaut), 50 cm ou 1 m ;
-  - « Rotation » montre les pas de 1° à 90°. Seul le quart de tour est reproduit par le moteur (collisions alignées) : le curseur revient à 90° et explique pourquoi.
+  - « Rotation » règle le pas de l’anneau vertical et de <kbd>R</kbd> (<kbd>Maj</kbd>+<kbd>R</kbd> : sens inverse) : 1°, 5°, 15°, 45° ou 90°. Décor, mobilier et blocs tournent librement ; leurs collisions suivent l’empreinte tournée, découpée en tranches de 10 cm alignées sur les axes ([ADR 0023](adr/0023-rotation-libre-par-tranches.md)). Les mécanismes gardent les quarts de tour, car leurs directions (porte, rayon, capteur) suivent les axes : avec un pas plus fin, ils refusent en le disant. Coucher un objet sur le côté (anneaux X et Z) reste par quarts de tour.
 - **Outils qui visent dans la vue**, placés là où ils s’appliquent :
   - « Viser une cible » dans la section d’un spot ou d’un projecteur ;
   - « Relier dans la vue » dans la section Signaux ;
@@ -313,4 +313,4 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 | S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, seule ou avec ses images en un fichier (E7), textures importées et pack de textures, GLB de salle pour Blender, export du pack de kit, activation d’un pack de kit appliquée aussitôt et retour au kit procédural, import d’un GLB de salle remodelé dans Blender ✅ ; plan 2D dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
-| S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |
+| S6 | Rotation libre du décor (angle quelconque, collisions en tranches) ✅ ; collisions orientées (OBB) pour les mécanismes et les objets couchés, éléments manquants du catalogue ⬜ | 🟡 |

@@ -1,6 +1,6 @@
 import { collisionBodies } from '../runtime/collision-bodies';
 import type { Entity, Room } from './room';
-import { orientationMatrix, rotateEntity, tiltEntity } from './room-edit';
+import { freelyTurnable, orientationMatrix, rotateEntity, tiltEntity, turnEntity } from './room-edit';
 
 type Vec3 = [number, number, number];
 type Entities = readonly Entity[];
@@ -181,9 +181,18 @@ export function carryChildren<R extends { entities: Entity[] }>(before: { entiti
     const r = relative(orientationMatrix(to), orientationMatrix(from));
     // Edited without moving or turning (material, label…): the children stay as they are.
     if (to.position.every((value, k) => value === from.position[k]) && same(r, [1, 0, 0, 0, 1, 0, 0, 0, 1])) return next;
-    const offset = mulVec(r, entity.position.map((value, k) => value - from.position[k]!));
+    let offset = mulVec(r, entity.position.map((value, k) => value - from.position[k]!));
     const turn = turnOf(r);
     if (turn) next = turn.axis === 'y' ? rotateEntity(next, turn.quarters) : tiltEntity(next, turn.axis, turn.quarters);
+    // The free part of the parent's turn (its angle): the child's place turns with it, and the
+    // child too when it may turn freely (a mechanism keeps its quarter turns).
+    const free = (to.angle ?? 0) - (from.angle ?? 0);
+    if (Math.abs(free) > 1e-9) {
+      const radians = free * Math.PI / 180;
+      const [x, y, z] = offset;
+      offset = [x * Math.cos(radians) + z * Math.sin(radians), y, -x * Math.sin(radians) + z * Math.cos(radians)];
+      if (freelyTurnable(next)) next = turnEntity(next, free);
+    }
     return { ...next, position: offset.map((value, k) => Number((to.position[k]! + value).toFixed(4))) as Vec3 };
   });
   return { ...after, entities };
