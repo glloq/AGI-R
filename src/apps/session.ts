@@ -325,6 +325,7 @@ export function startSession(
             // 1:1 projector: projected from the distance it was taken at, the photo has its real size.
             projectionThrow = clampThrow(shot.shotThrow);
             expose('photoImages', shot.images.map(image => image.image).join(','));
+            expose('photoClues', JSON.stringify(shot.boxes.map(({ id, box }) => ({ id, box: box.map(value => Number(value.toFixed(3))) }))));
             thumbnail.src = photo.image.toDataURL('image/jpeg', 0.85);
             thumbnail.hidden = false;
           }

@@ -25,5 +25,18 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
   const shotThrow = frameThrow(camera.fov, crop.width, gl.drawingBufferHeight);
   if (!photo.capture(gl, code, images, shotThrow)) return undefined;
   // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
-  return { images, shotThrow, clues: photographedClues(world, eye, project) };
+  const clues = photographedClues(world, eye, project);
+  // Where each clue lies in the photo (0..1, its box corners projected): readability checks
+  // measure the contrast of the captured pixels inside it.
+  const boxes = clues.flatMap(clue => {
+    const [x, y, z] = world.position(clue);
+    const [w, h, d] = clue.size;
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map(i => project([x + (i & 1 ? w : -w) / 2, y + (i & 2 ? h : -h) / 2, z + (i & 4 ? d : -d) / 2]));
+    if (corners.some(corner => !corner)) return [];
+    const us = corners.map(corner => corner![0]);
+    const vs = corners.map(corner => corner![1]);
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    return [{ id: clue.id, box: [clamp(Math.min(...us)), clamp(Math.min(...vs)), clamp(Math.max(...us)), clamp(Math.max(...vs))] as const }];
+  });
+  return { images, shotThrow, clues, boxes };
 }

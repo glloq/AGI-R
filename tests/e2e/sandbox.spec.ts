@@ -755,3 +755,81 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   await page.clock.runFor(600);
   await expect(page.locator('[data-trace]')).toContainText('under-light · actif');
 });
+
+/** Luminance spread (p95 − p5, 0..1) of the photo pixels inside each clue frame it reports. */
+async function clueContrast(page: import('@playwright/test').Page) {
+  return page.evaluate(async () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')!;
+    const boxes = JSON.parse(canvas.dataset.photoClues ?? '[]') as { id: string; box: [number, number, number, number] }[];
+    const image = document.querySelector<HTMLImageElement>('img.robot-thumbnail')!;
+    await image.decode();
+    const sheet = document.createElement('canvas');
+    sheet.width = image.naturalWidth;
+    sheet.height = image.naturalHeight;
+    const context = sheet.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const linear = (value: number) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+    return boxes.map(({ id, box }) => {
+      // A tenth of the frame is left out on each side: the edges mix in the wall around it.
+      const [u0, v0, u1, v1] = box;
+      const inset = (a: number, b: number) => [a + (b - a) * 0.1, b - (b - a) * 0.1];
+      const [x0, x1] = inset(u0 * sheet.width, u1 * sheet.width).map(Math.round);
+      const [y0, y1] = inset(v0 * sheet.height, v1 * sheet.height).map(Math.round);
+      const width = Math.max(1, x1! - x0!);
+      const height = Math.max(1, y1! - y0!);
+      const pixels = context.getImageData(x0!, y0!, width, height).data;
+      const luminance: number[] = [];
+      for (let i = 0; i < pixels.length; i += 4) {
+        luminance.push(0.2126 * linear(pixels[i]! / 255) + 0.7152 * linear(pixels[i + 1]! / 255) + 0.0722 * linear(pixels[i + 2]! / 255));
+      }
+      luminance.sort((a, b) => a - b);
+      const at = (q: number) => luminance[Math.min(luminance.length - 1, Math.floor(luminance.length * q))]!;
+      return { id, pixels: luminance.length, spread: Number((at(0.95) - at(0.05)).toFixed(3)) };
+    });
+  });
+}
+
+test('lisibilité mesurée : l’indice révélé par la lampe reste contrasté sur la photo, en économique comme en normal', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=materials');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const at = await stationFrame(page, [0, 1.6]);
+  await goTo(page, ...at(0, -0.5));
+  await face(page, 0, true);
+  await page.keyboard.press('f');
+  await page.clock.runFor(600);
+  await expect(page.locator('[data-trace]')).toContainText('uv-mark · actif');
+  const measured: Record<string, unknown> = {};
+  for (const profile of ['eco', 'normal'] as const) {
+    await setProfile(page, profile);
+    await canvas.focus();
+    await page.keyboard.press('KeyQ');
+    await page.clock.runFor(600);
+    const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
+    await page.keyboard.press('e');
+    await expect.poll(async () => {
+      await page.clock.runFor(100);
+      return Number(await canvas.getAttribute('data-photos'));
+    }).toBeGreaterThan(photos);
+    const clues = await clueContrast(page);
+    measured[profile] = clues;
+    const eye = clues.find(clue => clue.id.endsWith('uv-mark'));
+    expect(eye, `${profile} : l’œil est dans la photo`).toBeDefined();
+    expect(eye!.pixels).toBeGreaterThan(100);
+    // Measured 0.78 in both profiles (Chromium, software rendering): half of it is the floor.
+    expect(eye!.spread, `${profile} : contraste de l’œil`).toBeGreaterThan(0.4);
+    await page.keyboard.press('KeyQ');
+    await page.clock.runFor(300);
+  }
+  console.log('clue-contrast', JSON.stringify(measured));
+  // The economy profile never takes a clue away (AGENTS): its contrast stays close to normal.
+  const spread = (profile: string) => (measured[profile] as { id: string; spread: number }[]).find(clue => clue.id.endsWith('uv-mark'))!.spread;
+  expect(spread('normal') - spread('eco')).toBeLessThan(0.15);
+});
