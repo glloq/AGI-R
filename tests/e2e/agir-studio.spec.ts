@@ -605,6 +605,8 @@ test('les textures résidentes estimées restent sous 128 Mio dans les salles de
 });
 
 test('panneau Fichiers : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
+  // A Blender round trip, two room exports and two room rebuilds: longer than a usual test.
+  test.setTimeout(process.env.CI ? 240_000 : 90_000);
   await page.goto('./?page=studio&scene=portes');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
