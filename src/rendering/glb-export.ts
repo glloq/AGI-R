@@ -30,7 +30,8 @@ export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitP
   try {
     for (const entity of room.entities) {
       let node: Object3D;
-      if (entity.finish && !entity.model) {
+      // A painted surface wins over the legacy wall finish, as in the game view.
+      if (entity.finish && !entity.model && !entity.surface) {
         node = new Group();
         const geometry = new BoxGeometry(...entity.size);
         const material = new MeshStandardMaterial({ color: entity.color, map: wallFinish ??= makeWallFinish() });

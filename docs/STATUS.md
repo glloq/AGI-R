@@ -68,14 +68,16 @@ Limites : les visuels du pack ne sont pas fusionnés ; les pièces tournantes ne
 
 ## Salle avec ses images en un seul fichier (E7, 2026-12-01)
 
+Vérification de cette tranche : `npm run typecheck`, `npm run lint`, `npm test` (343 tests) et `npm run build` passent ; `npm run test:e2e` passe 86/86 (Chromium SwiftShader, aller-retour Blender par la cale bpy), puis les 4 scénarios modifiés ensuite (GLB texturé, budget de textures, salle avec ses images, mesures exportables) passent sur un nouveau build.
+
 Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 - **Export** : « Exporter la salle avec ses images » (panneau Fichiers du Studio) écrit `<salle>-avec-images.json` au format versionné `agi-r-room-bundle` v1 : la salle et, en base64, les textures importées (`tex-…`) qu’elle utilise (matériaux de faces, marquages, écrans de calage). Les images livrées (`img-…`) ne sont pas copiées. Le message signale les textures absentes de ce navigateur.
 - **Import** : « Ouvrir une salle JSON » accepte une salle seule (1 Mio au plus) ou un fichier groupé (48 Mio au plus). Tout est validé avant d’enregistrer quoi que ce soit : schéma du fichier, salle, chaque image (PNG, JPEG ou WebP, 8 Mio, utilisée par la salle), place dans la limite de 64 textures, puis les dimensions au décodage. Les textures reprennent leurs identifiants : la salle s’ouvre texturée dans un autre navigateur. Une texture manquante garde le motif « texture absente ».
 - **Correctif** : la liste « Textures importées » se met à jour quand le secret visuel ajoute ses deux images.
 - **Tests** : `tests/room-bundle.test.ts` (textures utilisées, base64 au-delà de 32 Kio, emballage, refus d’un fichier altéré) et e2e « exporte la salle avec ses images… » (secret visuel, export, retrait des textures, réimport, `data-imported-textures=2`, fichier altéré refusé).
-- **GLB de salle** : les faces peintes gardent leurs UV et leurs images ; l’export attend désormais le chargement des textures importées au lieu d’exporter le motif « texture absente » (e2e : `TEXCOORD_0` présent, image importée de 64 px dans le GLB).
-- **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles : MESURES_TEXTURES.
+- **GLB de salle** : les faces peintes gardent leurs UV et leurs images ; l’export attend désormais le chargement des textures importées au lieu d’exporter le motif « texture absente », et une face peinte l’emporte sur l’ancien enduit de mur, comme dans le jeu (e2e : `TEXCOORD_0` présent, image importée de 64 px dans le GLB).
+- **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles. Mesures en Chromium logiciel, profil par défaut : vitrine 21,1 Mio, « Lumières et marquages » 12,6 Mio, « Photo et secrets visuels » 11,3 Mio, « Hauteurs » 11,1 Mio. Ces valeurs sont des estimations, pas une mesure de la mémoire vidéo.
 - **Reste d’E7** : endurance de 50 transitions avec textures, qualification matérielle.
 
 ## Blocs qui tombent et couches de débogage (2026-12-01)
