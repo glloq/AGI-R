@@ -7,6 +7,8 @@ export default defineConfig({
   // that drive R-01 in real time occasionally miss their window there. Two retries in CI only;
   // the report still lists such tests as « flaky ». Locally a test must pass on its first run.
   retries: process.env.CI ? 2 : 0,
+  // Same reason: real-time scenarios take several times longer there than on a workstation.
+  timeout: process.env.CI ? 60_000 : 30_000,
   use: {
     baseURL: 'http://127.0.0.1:4173/AGI-R/',
     launchOptions: {

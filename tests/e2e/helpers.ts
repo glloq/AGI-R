@@ -28,8 +28,17 @@ export async function face(page: Page, heading: number, paused = false) {
       }
       expect(remaining, `heading ${heading.toFixed(2)}`).toBeLessThan(0.16);
     } else {
-      // Allow for the chassis to keep turning briefly after key release.
-      await expect.poll(async () => direction * await error(), { intervals: [20], timeout: 3500 }).toBeLessThan(0.16);
+      // Budget in simulated time too (4 s of ticks): a slow software renderer (CI) drops ticks,
+      // so R-01 turns more slowly in wall time but just as far per simulated second.
+      const ticks = async () => Number(await canvas.getAttribute('data-simulation-ticks'));
+      const start = await ticks();
+      const deadline = Date.now() + 25_000;
+      let remaining = direction * await error();
+      while (remaining >= 0.16 && await ticks() - start < 120 && Date.now() < deadline) {
+        await page.waitForTimeout(20);
+        remaining = direction * await error();
+      }
+      expect(remaining, `heading ${heading.toFixed(2)}`).toBeLessThan(0.16);
     }
   } finally {
     await page.keyboard.up(key);
