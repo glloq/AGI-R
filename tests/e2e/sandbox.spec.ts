@@ -849,10 +849,24 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     // Slow runners draw a frame every few hundred milliseconds: the photo may take a while.
     await page.clock.resume();
     await page.keyboard.press('e');
+    const taken = async () => Number(await canvas.getAttribute('data-photos')) > photos;
+    const describe = async () => `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')} · page ${await page.evaluate(() => document.visibilityState)}`;
+    const ticks = Number(await canvas.getAttribute('data-simulation-ticks'));
     await expect.poll(async () => {
-      state = `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')}`;
-      return Number(await canvas.getAttribute('data-photos'));
-    }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(async (error: unknown) => {
+      state = await describe();
+      return await taken() || Number(await canvas.getAttribute('data-simulation-ticks')) > ticks + 30;
+    }, { timeout: 15_000 }).toBe(true).catch(() => undefined);
+    if (!await taken() && Number(await canvas.getAttribute('data-simulation-ticks')) <= ticks + 30) {
+      // CI only: the resumed clock sometimes stays frozen (ticks do not move, no page error). The
+      // test then drives the clock itself, a frame at a time, until the photo is taken.
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+      for (let step = 0; step < 100 && !await taken(); step++) await page.clock.runFor(100);
+      if (!await taken()) await page.clock.resume();
+    }
+    await expect.poll(async () => {
+      state = await describe();
+      return taken();
+    }, { timeout: 30_000, message: 'photo prise' }).toBe(true).catch(async (error: unknown) => {
       const boot = await page.locator('[data-boot-message]').textContent({ timeout: 2000 }).catch(() => '');
       throw new Error(`${(error as Error).message}\n${shooting} · état : ${state} · démarrage : ${boot} · erreurs : ${pageErrors.join(' | ') || 'aucune'}`);
     });
