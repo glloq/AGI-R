@@ -10,9 +10,12 @@ type Axis = 'x' | 'y' | 'z';
  * any mesh: what a ray can meet and what it does there. Rendering and logic read the same list.
  */
 export type OpticalElement =
-  | { readonly kind: 'mirror'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame }
+  /** `curvature`: radius of a spherical mirror (positive concave), 0 for a plane one. */
+  | { readonly kind: 'mirror'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly curvature: number; readonly reflectance: number }
+  /** Thin lens: focal per in-plane axis (Infinity: no power on that axis). */
+  | { readonly kind: 'lens'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly focal: readonly [horizontal: number, vertical: number]; readonly round: boolean; readonly transmission: number }
   | { readonly kind: 'filter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly transmit: Rgb }
-  | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName }
+  | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName; readonly threshold?: number }
   /** Anything solid that stops light (walls, props, a light-blocking slider). */
   | { readonly kind: 'blocker'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3 };
 
@@ -44,7 +47,7 @@ export function mirrorFrame(axis: Axis, angle: number): MirrorFrame {
  * Where a ray from `start` along unit `direction` crosses the mirror rectangle, if it does: its
  * distance and the mirror normal. The rectangle is the entity box width × height in the plane.
  */
-export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' }>, epsilon = 1e-4) {
+export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' | 'lens' }>, epsilon = 1e-4) {
   const { normal, horizontal, vertical } = element.frame;
   const denominator = dot(direction, normal);
   if (Math.abs(denominator) < epsilon) return undefined;
@@ -52,8 +55,13 @@ export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract
   const distance = -dot(relative, normal) / denominator;
   if (distance <= epsilon) return undefined;
   const hit: Vec3 = [relative[0] + direction[0] * distance, relative[1] + direction[1] * distance, relative[2] + direction[2] * distance];
-  if (Math.abs(dot(hit, horizontal)) > element.size[0] / 2 || Math.abs(dot(hit, vertical)) > element.size[1] / 2) return undefined;
-  return { distance, normal };
+  const across = dot(hit, horizontal);
+  const up = dot(hit, vertical);
+  // A round lens: its useful diameter is the smaller side of its box.
+  if (element.kind === 'lens' && element.round) {
+    if (Math.hypot(across, up) > Math.min(element.size[0], element.size[1]) / 2) return undefined;
+  } else if (Math.abs(across) > element.size[0] / 2 || Math.abs(up) > element.size[1] / 2) return undefined;
+  return { distance, normal, offset: [across, up] as const };
 }
 
 /** Beam direction from an azimuth (radians, 0 = −Z) and an elevation. */
@@ -86,13 +94,21 @@ export function opticalScene(
     if (entity === held) continue;
     const centre = [...position(entity)] as Vec3;
     if (mechanism?.type === 'mirror') {
-      elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)) });
+      const curvature = Math.abs(mechanism.curvature ?? 0) >= 0.05 ? mechanism.curvature! : 0;
+      elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), curvature, reflectance: mechanism.reflectance ?? 0.9 });
+    } else if (mechanism?.type === 'lens') {
+      const cylindrical = mechanism.form === 'cylindrical';
+      const focal: [number, number] = [
+        cylindrical && mechanism.power === 'vertical' ? Infinity : mechanism.focal,
+        cylindrical && mechanism.power === 'horizontal' ? Infinity : mechanism.focal,
+      ];
+      elements.push({ kind: 'lens', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), focal, round: !cylindrical, transmission: mechanism.transmission });
     } else if (mechanism?.type === 'optical-filter') {
       // A controlled filter out of the way lets light through untouched.
       if (mechanism.controlled && signal(entity.id) !== true) continue;
       elements.push({ kind: 'filter', entity, centre, size: entity.size, transmit: SPECTRA[mechanism.spectrum] });
     } else if (mechanism?.type === 'receiver') {
-      elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum });
+      elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum, ...(mechanism.threshold !== undefined ? { threshold: mechanism.threshold } : {}) });
     } else if (entity.solid && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {
       // Classic doors stay transparent to the beam (historical rule of the optics lab).
       elements.push({ kind: 'blocker', entity, centre, size: entity.size });

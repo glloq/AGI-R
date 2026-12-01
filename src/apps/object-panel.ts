@@ -19,6 +19,8 @@ const fieldNames: Record<string, string> = {
   ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
   color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
   projector: 'Voit le projecteur du robot (direct ou par miroirs)',
+  focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
+  curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
 };
 /**
  * Optional fields of the schema shown even when absent, with the value they stand for: an author
@@ -26,18 +28,20 @@ const fieldNames: Record<string, string> = {
  */
 export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
   'light-sensor': { projector: false },
+  mirror: { curvature: 0, reflectance: 0.9 },
+  receiver: { threshold: 0 },
 };
 /** Closed choices of the schema, shown as lists rather than free text. */
 const fieldChoices: Record<string, readonly string[]> = {
   axis: ['x', 'y', 'z'], mode: ['signal', 'cycle', 'auto'], kind: ['point', 'spot'], style: ['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip'],
-  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'],
+  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'], form: ['spherical', 'cylindrical'], power: ['horizontal', 'vertical'],
 };
 /** Section heading by family: the right panel adapts to what is selected. */
 const families: Record<string, string> = {
   switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
   slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
   plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
-  'photo-reader': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
+  'photo-reader': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
   lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
   'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
   'boolean-select': 'Logique', 'angle-select': 'Logique',

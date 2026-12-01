@@ -6,7 +6,7 @@ import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
-import { installProjectionClip, setProjectionClip } from './projection-clip';
+import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
@@ -186,6 +186,8 @@ export class View {
     /** Edit mode (E1): no merged batches, every entity is its own object and can be replaced in place. */
     readonly editable = false,
   ) {
+    // The view also draws the lenses' layer (lot O3).
+    this.camera.layers.enable(OPTIC_LAYER);
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
     this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => {
@@ -491,6 +493,15 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
+    // Lens meshes live on their own layer (seen by the view and by the projector's shadow only).
+    for (const entity of world.room.entities) {
+      if (entity.mechanism?.type !== 'lens') continue;
+      const object = this.scene.getObjectByName(entity.id);
+      if (object && !object.userData.opticLayer) {
+        object.userData.opticLayer = true;
+        object.traverse(node => node.layers.set(OPTIC_LAYER));
+      }
+    }
     const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;

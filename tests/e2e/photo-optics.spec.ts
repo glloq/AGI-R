@@ -194,3 +194,42 @@ test('Studio : un capteur de lumière propose « voit le projecteur du robot »'
   await expect(option).toBeChecked();
   await expect(page.locator('[data-panel="right"] input[data-field="robotLamp"]')).not.toBeChecked();
 });
+
+test('lentilles : le laser se concentre au foyer, la photo s’étire par la lentille cylindrique', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const gpuErrors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
+  });
+  await page.goto('./#/lab?scene=lens-convergent');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  const at = await stationFrame(page, [0.6, 1.2]);
+  await face(page, await headingTo(page, ...at(0.35, 1.3)));
+  await expect(page.locator('[data-status]')).toContainText('Interrupteur du laser');
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('laser · actif');
+  await approachPrompt(page, 0, 'Levier de la lentille');
+  await turnSteps(page, 1);
+  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lens-convergent.png` });
+  // Cylindrical lens: the photo stretched across lights both side sensors.
+  await page.goto('./#/lab?scene=lens-cylinder');
+  await canvas.focus();
+  const cylinder = await stationFrame(page, [0, 1.0]);
+  await face(page, await headingTo(page, ...cylinder(0.6, 0.6)));
+  await expect(page.locator('[data-status]')).toContainText('Levier de la lentille');
+  await turnSteps(page, 1);
+  await aim(page, 0, 0.03);
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/);
+  await page.keyboard.press('KeyQ');
+  await aim(page, 0, 0.03);
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*lens$/);
+  await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lens-cylinder.png` });
+  expect(gpuErrors).toEqual([]);
+});

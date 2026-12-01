@@ -106,7 +106,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
   z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
-  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum) }),
+  /**
+   * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
+   * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
+   */
+  z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum), threshold: z.optional(num(0, 16)) }),
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
     controlled: flag(false),
@@ -126,7 +130,25 @@ const mechanisms = z.discriminatedUnion('type', [
     ratio: num(-16, 16).check(z.refine(value => value !== 0)),
     phase: z._default(num(-Math.PI, Math.PI), 0),
   }),
-  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']) }),
+  /**
+   * Mirror turning around `axis` with its angle signal. v11 (lot O3): `curvature`, radius of a
+   * spherical mirror in metres, positive concave (focus at curvature / 2), negative convex, 0 or
+   * absent plane; `reflectance`, share of the light sent back. Optics are analytic: the mesh never
+   * changes the result.
+   */
+  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']), curvature: z.optional(num(-20, 20)), reflectance: z.optional(num(0.05, 1)) }),
+  /**
+   * Thin lens (v11, lot O3) in the plane of its box (width × height), turning around `axis` with
+   * its angle signal like a mirror. `focal` in metres, positive converging, negative diverging;
+   * `form` spherical, or cylindrical with power only across (`horizontal`) or up (`vertical`).
+   */
+  z.strictObject({
+    type: z.literal('lens'), axis: z.enum(['x', 'y', 'z']),
+    focal: num(-20, 20).check(z.refine(value => Math.abs(value) >= 0.05, 'Focale de 5 cm au moins (en valeur absolue).')),
+    form: z._default(z.enum(['spherical', 'cylindrical']), 'spherical'),
+    power: z._default(z.enum(['horizontal', 'vertical']), 'horizontal'),
+    transmission: z._default(num(0.05, 1), 0.95),
+  }),
   /**
    * Vertical platform. `signal`: rises while its input is active; `cycle`: travels up and down
    * forever; `auto`: rises when the robot stands on it, comes back down after it leaves.
@@ -204,6 +226,7 @@ export const ports: Record<MechanismType, Ports> = {
   gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
   mirror: { inputs: { in: 'angle' } },
+  lens: { inputs: { in: 'angle' } },
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
@@ -556,7 +579,7 @@ export const roomDocumentSchema = z.strictObject({
     inputs.add(key);
   });
   const opticalControls = room.entities.filter(({ mechanism, solid }) =>
-    mechanism?.type === 'mirror' ||
+    mechanism?.type === 'mirror' || mechanism?.type === 'lens' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
     (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
   );
@@ -666,6 +689,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if ((mechanism?.type === 'photo-clue' || mechanism?.type === 'photo-reader') && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une surface photo doit être solide.' });
+    }
+    if (mechanism?.type === 'lens' && solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une lentille laisse passer la lumière : elle ne peut pas être solide.' });
     }
     if ((mechanism?.type === 'lever' || mechanism?.type === 'gear') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Utiliser un support fixe séparé pour la collision de ces pièces rotatives.' });

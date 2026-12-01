@@ -11,7 +11,7 @@ const entity = (id: string, position: [number, number, number], size: [number, n
 function scene(entities: Entity[], angles: Record<string, number> = {}): PhotoScene {
   const { elements } = opticalScene(entities, id => angles[id] ?? 0, item => item.position);
   return {
-    mirrors: elements.filter(element => element.kind === 'mirror') as never,
+    optics: elements.filter(element => element.kind === 'mirror' || element.kind === 'lens') as never,
     bodies: entities,
     position: item => (item as Entity).position,
     clear: () => true,

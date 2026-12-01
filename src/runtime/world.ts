@@ -81,8 +81,8 @@ export class World {
   readonly consoles: Consoles;
   private signals = new Map<string, Signal>();
   private optics!: OpticalResult;
-  /** Mirrors of the current optical state (photo projections go through them). */
-  private mirrors: Extract<OpticalElement, { kind: 'mirror' }>[] = [];
+  /** Mirrors and lenses of the current optical state (photo projections go through them). */
+  private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' }>[] = [];
   /** Photo projections of the current state, computed on demand and cached (see `projections`). */
   private projectionCache?: { key: string; projectors: VirtualProjector[] };
   private readonly inventory = new Set<string>();
@@ -409,10 +409,10 @@ export class World {
     return done;
   }
 
-  /** What a photo projection meets: the mirrors of the optical state and the solid bodies. */
+  /** What a photo projection meets: the mirrors and lenses of the optical state, the solid bodies. */
   get photoScene(): PhotoScene {
     return {
-      mirrors: this.mirrors,
+      optics: this.photoOptics,
       bodies: this.bodies,
       position: entity => this.position(entity as Entity),
       clear: (from, to, ignore) => this.obstruction([...from] as Position, [...to] as Position, 0, ignore) >= 1,
@@ -434,7 +434,7 @@ export class World {
   get projections(): readonly VirtualProjector[] {
     if (!this.projector.on || !this.projector.projected) return [];
     const frame = this.projectorFrame;
-    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.mirrors.map(mirror => `${mirror.entity.id}:${mirror.centre.join(',')}:${mirror.frame.normal.join(',')}`).join(';')}`;
+    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}`;
     if (this.projectionCache?.key !== key) this.projectionCache = { key, projectors: photoProjections(this.photoScene, frame) };
     return this.projectionCache.projectors;
   }
@@ -540,7 +540,7 @@ export class World {
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held);
     this.optics = traceOptics(scene.elements, scene.sources);
-    this.mirrors = scene.elements.filter(element => element.kind === 'mirror') as typeof this.mirrors;
+    this.photoOptics = scene.elements.filter(element => element.kind === 'mirror' || element.kind === 'lens') as typeof this.photoOptics;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 

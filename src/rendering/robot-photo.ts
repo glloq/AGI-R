@@ -1,7 +1,7 @@
 import { CanvasTexture, SpotLight, SRGBColorSpace, type Scene } from 'three';
 import { firstPhotoSurface, photoFrame, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
 import { PHOTO_LIMITS, slideRay, type SlidePoint, type VirtualProjector } from '../runtime/optics/photo-path';
-import { installProjectionClip } from './projection-clip';
+import { installProjectionClip, OPTIC_LAYER } from './projection-clip';
 import { snapProjection, type Snap } from '../runtime/photo-match';
 import type { World } from '../runtime/world';
 import type { PhotoContent } from '../runtime/robot-projector';
@@ -265,8 +265,10 @@ class SlideSpot {
   key = '';
   pose = '';
 
-  constructor(scene: Scene) {
+  constructor(scene: Scene, direct: boolean) {
     this.slide.width = this.slide.height = 512;
+    // Only the projector itself is stopped by the lenses (their images pass through them).
+    if (direct) this.light.shadow.camera.layers.enable(OPTIC_LAYER);
     this.texture = new CanvasTexture(this.slide);
     this.texture.colorSpace = SRGBColorSpace;
     this.light.map = this.texture;
@@ -371,7 +373,7 @@ export class PhotoProjection {
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     installProjectionClip();
-    this.spots = Array.from({ length: PHOTO_LIMITS.reflections + 1 }, () => new SlideSpot(scene));
+    this.spots = Array.from({ length: PHOTO_LIMITS.reflections + 1 }, (_, index) => new SlideSpot(scene, index === 0));
   }
 
   /** The direct spot (shader warm-up, tests). */

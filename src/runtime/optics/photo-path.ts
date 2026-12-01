@@ -4,6 +4,9 @@ import { mirrorHit, type OpticalElement } from './elements';
 import { add, cross, dot, normalize, reflect, reflectPoint, scale, sub, type ReadVec3, type Vec3 } from './vec';
 
 type Mirror = Extract<OpticalElement, { kind: 'mirror' }>;
+type Lens = Extract<OpticalElement, { kind: 'lens' }>;
+/** What a photo projection can go through or be sent back by: mirrors (plane or curved), lenses. */
+export type PhotoOptic = Mirror | Lens;
 
 /** A point of the slide: `u` across (−½ left … ½ right), `v` up (−½ bottom … ½ top). */
 export type SlidePoint = readonly [u: number, v: number];
@@ -120,11 +123,108 @@ export function insidePolygon(point: SlidePoint, polygon: readonly SlidePoint[])
   return true;
 }
 
-/** Corners of the mirror rectangle (box width × height in its plane). */
-export function mirrorCorners(mirror: Mirror): Vec3[] {
-  const { horizontal, vertical } = mirror.frame;
-  const [w, h] = mirror.size;
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => add(add(mirror.centre, horizontal, x! * w / 2), vertical, y! * h / 2));
+/** Outline of a mirror or a lens in its plane: its rectangle, or a 12-gon for a round lens. */
+export function mirrorCorners(element: PhotoOptic): Vec3[] {
+  const { horizontal, vertical } = element.frame;
+  const [w, h] = element.size;
+  if (element.kind === 'lens' && element.round) {
+    const r = Math.min(w, h) / 2;
+    return Array.from({ length: 12 }, (_, i) => add(add(element.centre, horizontal, r * Math.cos(i * Math.PI / 6)), vertical, r * Math.sin(i * Math.PI / 6)));
+  }
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => add(add(element.centre, horizontal, x! * w / 2), vertical, y! * h / 2));
+}
+
+/** Focal of an element per in-plane axis (Infinity: none): lens, or curved mirror (radius / 2). */
+function focalOf(element: PhotoOptic): readonly [number, number] {
+  if (element.kind === 'lens') return element.focal;
+  return element.curvature ? [element.curvature / 2, element.curvature / 2] : [Infinity, Infinity];
+}
+
+/**
+ * Where a ray goes after crossing an element at `offset` (across, up) from its centre: a thin lens
+ * bends it towards the axis by height / focal; a mirror reflects it, about a normal tilted by the
+ * height over the curvature when it is spherical. Paraxial, analytic, independent of the mesh.
+ */
+export function bend(element: PhotoOptic, direction: ReadVec3, offset: readonly [number, number]): Vec3 {
+  const { horizontal, vertical, normal } = element.frame;
+  if (element.kind === 'lens') {
+    const along = Math.abs(dot(direction, normal));
+    return normalize(add(add(direction, horizontal, -along * offset[0] / element.focal[0]), vertical, -along * offset[1] / element.focal[1]));
+  }
+  if (!element.curvature) return reflect(direction, normal);
+  const facing = dot(direction, normal) < 0 ? normal : scale(normal, -1);
+  const lateral = add(scale(horizontal, offset[0]), vertical, offset[1]);
+  return reflect(direction, normalize(sub(facing, scale(lateral, 1 / element.curvature))));
+}
+
+/** Where a ray crosses an element's plane: distance along the ray and offset (across, up). */
+function planeCrossing(element: PhotoOptic, origin: ReadVec3, direction: ReadVec3) {
+  const denominator = dot(direction, element.frame.normal);
+  if (Math.abs(denominator) < 1e-9) return undefined;
+  const distance = -dot(sub(origin, element.centre), element.frame.normal) / denominator;
+  const point = add(origin, direction, distance);
+  const relative = sub(point, element.centre);
+  return { distance, point, offset: [dot(relative, element.frame.horizontal), dot(relative, element.frame.vertical)] as const };
+}
+
+/** Farthest image point kept for a nearly collimated beam (metres). */
+const FAR_IMAGE = 50;
+
+/**
+ * The projector as seen past an element: its mirror image for a plane mirror; for a lens or a
+ * curved mirror, a new pinhole projector at the image of the source (thin lens: 1/s + 1/s' = 1/f),
+ * its axes and throw fitted on the real rays, inverted beyond a real image. A cylindrical lens has
+ * two images; its frame keeps the source and stretches the picture on its power axis as seen at
+ * `distance` beyond the lens (exact there, approximate elsewhere, docs/27 § 4.2).
+ */
+export function throughElement(source: ProjectorFrame, element: PhotoOptic, distance = 1.5): { frame: ProjectorFrame; mirrored: boolean; gain: number } | undefined {
+  const reflected = element.kind === 'mirror' ? reflectFrame(source, element) : source;
+  const [fh, fv] = focalOf(element);
+  if (!Number.isFinite(fh) && !Number.isFinite(fv)) return { frame: reflected, mirrored: dot(cross(reflected.forward, reflected.up), reflected.right) < 0, gain: 1 };
+  // Rays of the (reflected) source through the slide centre and two nearby points.
+  const step = 0.1;
+  const rays = ([[0, 0], [step, 0], [0, step]] as const).map(point => {
+    const ray = slideRay(reflected, point);
+    // For a mirror the reflected frame's rays leave from behind the mirror: cross its plane.
+    const crossing = planeCrossing(element, reflected.origin, ray);
+    if (!crossing || crossing.distance <= 0) return undefined;
+    const bentLens = element.kind === 'lens' ? bend(element, ray, crossing.offset) : undefined;
+    // Mirror: the reflected frame already carries the plane reflection; the curvature acts as a
+    // thin lens of focal R/2 on the reflected rays.
+    const out = bentLens ?? normalize(add(add(ray, element.frame.horizontal, -Math.abs(dot(ray, element.frame.normal)) * crossing.offset[0] / fh), element.frame.vertical, -Math.abs(dot(ray, element.frame.normal)) * crossing.offset[1] / fv));
+    return { point: crossing.point, out };
+  });
+  if (rays.some(ray => !ray)) return undefined;
+  const [centre, across, up] = rays as { point: Vec3; out: Vec3 }[];
+  const forward = centre!.out;
+  const axis = dot(reflected.forward, element.frame.normal) >= 0 ? element.frame.normal : scale(element.frame.normal, -1);
+  const s = dot(sub(element.centre, reflected.origin), axis);
+  if (s <= 1e-3) return undefined;
+  const cylindrical = Number.isFinite(fh) !== Number.isFinite(fv);
+  // Spherical: the image of the source (signed: beyond the element when real), on the central
+  // ray. Cylindrical: two images; the frame keeps the source distance.
+  const inverse = 1 / (Number.isFinite(fh) ? fh : fv) - 1 / s;
+  const image = cylindrical ? -s : Math.abs(inverse) < 1 / FAR_IMAGE ? Math.sign(inverse || 1) * FAR_IMAGE : 1 / inverse;
+  const origin = add(centre!.point, forward, image / Math.max(0.05, dot(forward, axis)));
+  // Fit the pinhole frame on the rays: where the neighbours point, seen from the new origin, at
+  // a point beyond a real image (or at `distance` for a cylindrical lens).
+  const toward = (ray: { point: Vec3; out: Vec3 }) => {
+    const reach = cylindrical ? distance : Math.max(4, Math.abs(image) + 4);
+    const direction = normalize(sub(add(ray.point, ray.out, reach), origin));
+    return sub(scale(direction, 1 / dot(direction, forward)), forward);
+  };
+  const du = toward(across!);
+  const dv = toward(up!);
+  const throwRatio = step / Math.max(1e-6, Math.hypot(...du));
+  const aspect = step / Math.max(1e-6, Math.hypot(...dv) * throwRatio);
+  const right = normalize(du);
+  const upward = normalize(sub(dv, scale(right, dot(dv, right))));
+  const frame: ProjectorFrame = { origin, forward, up: upward, right, throwRatio, aspect };
+  // Handedness: a plane mirror and an inverted single axis turn the picture over.
+  const mirrored = dot(cross(forward, upward), right) < 0;
+  // The light keeps its flux: a narrower cone is brighter (at most 16 times).
+  const gain = Math.min(16, (throwRatio / reflected.throwRatio) ** 2 * (aspect / reflected.aspect));
+  return { frame, mirrored, gain };
 }
 
 /** The image of a projector in a mirror: reflected frame, swapped handedness. */
@@ -140,7 +240,8 @@ export function reflectFrame(frame: ProjectorFrame, mirror: Mirror): ProjectorFr
  * `clear(from, to, ignore)` tells whether nothing solid stands between two points.
  */
 export interface PhotoScene {
-  readonly mirrors: readonly Mirror[];
+  /** Mirrors (plane or curved) and lenses of the optical state. */
+  readonly optics: readonly PhotoOptic[];
   readonly bodies: readonly Pick<Entity, 'id' | 'solid' | 'size'>[];
   readonly position: (entity: Pick<Entity, 'id' | 'solid' | 'size'>) => ReadVec3;
   readonly clear: (from: ReadVec3, to: ReadVec3, ignore: readonly string[]) => boolean;
@@ -166,12 +267,12 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
   const via: string[] = [];
   let previous: string | undefined;
   for (let step = 0; step <= PHOTO_LIMITS.reflections; step++) {
-    let best: { distance: number; mirror?: Mirror; entity?: string } | undefined;
+    let best: { distance: number; optic?: PhotoOptic; offset?: readonly [number, number]; entity?: string } | undefined;
     if (step < PHOTO_LIMITS.reflections) {
-      for (const mirror of scene.mirrors) {
-        if (mirror.entity.id === previous) continue;
-        const hit = mirrorHit(start, toward, mirror);
-        if (hit && hit.distance <= remaining && (!best || hit.distance < best.distance)) best = { distance: hit.distance, mirror };
+      for (const optic of scene.optics) {
+        if (optic.entity.id === previous) continue;
+        const hit = mirrorHit(start, toward, optic);
+        if (hit && hit.distance <= remaining && (!best || hit.distance < best.distance)) best = { distance: hit.distance, optic, offset: hit.offset };
       }
     }
     const end = add(start, toward, remaining);
@@ -183,12 +284,12 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
     if (!best) return { via, travelled: travelled + remaining, direction: toward };
     const point = add(start, toward, best.distance);
     travelled += best.distance;
-    if (!best.mirror) return { via, hit: { entity: best.entity!, point, distance: travelled } as PhotoHit, travelled, direction: toward };
-    via.push(best.mirror.entity.id);
-    toward = reflect(toward, best.mirror.frame.normal);
+    if (!best.optic) return { via, hit: { entity: best.entity!, point, distance: travelled } as PhotoHit, travelled, direction: toward };
+    via.push(best.optic.entity.id);
+    toward = bend(best.optic, toward, best.offset!);
     start = point;
     remaining -= best.distance;
-    previous = best.mirror.entity.id;
+    previous = best.optic.entity.id;
   }
   return { via, travelled, direction: toward };
 }
@@ -202,42 +303,47 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
  */
 export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): VirtualProjector[] {
   const projectors: VirtualProjector[] = [{ ...frame, via: [], mirrored: false, intensity: 1 }];
-  type Candidate = { source: VirtualProjector; mirror: Mirror; outline: SlidePoint[]; score: number; distance: number };
+  type Candidate = { source: VirtualProjector; optic: PhotoOptic; outline: SlidePoint[]; score: number; distance: number };
   const frontier: Candidate[] = [];
   const expand = (source: VirtualProjector) => {
     const window = source.clip ?? SLIDE;
     const last = source.via[source.via.length - 1];
-    for (const mirror of scene.mirrors) {
-      if (mirror.entity.id === last) continue;
-      // In front of the previous mirror only (its plane cuts the virtual projector's light).
-      if (source.plane && dot(source.plane.normal, mirror.centre) + source.plane.offset < 0) continue;
-      const corners = mirrorCorners(mirror).map(corner => slidePoint(source, corner));
+    for (const optic of scene.optics) {
+      if (optic.entity.id === last) continue;
+      // In front of the previous element only (its plane cuts the virtual projector's light).
+      if (source.plane && dot(source.plane.normal, optic.centre) + source.plane.offset < 0) continue;
+      const corners = mirrorCorners(optic).map(corner => slidePoint(source, corner));
       if (corners.some(corner => !corner)) continue;
       const outline = clipPolygon(corners as SlidePoint[], window);
       if (!outline.length) continue;
-      // The mirror centre must be in sight: from the projector, or from the previous mirror.
+      // The element centre must be in sight: from the projector, or from the previous element.
       const seen = source.plane
-        ? scene.clear(crossing(source, mirror.centre), mirror.centre, [mirror.entity.id, ...source.via])
-        : scene.clear(source.origin, mirror.centre, [mirror.entity.id]);
+        ? scene.clear(crossing(source, optic.centre), optic.centre, [optic.entity.id, ...source.via])
+        : scene.clear(source.origin, optic.centre, [optic.entity.id]);
       if (!seen) continue;
-      // Mirrors near the centre of the picture first, whatever the depth: the chain the player
-      // aimed at wins over a mirror caught at the edge of the light.
+      // Elements near the centre of the picture first, whatever the depth: the chain the player
+      // aimed at wins over an element caught at the edge of the light.
       const centroid = outline.reduce((sum, [u, v]) => [sum[0] + u / outline.length, sum[1] + v / outline.length], [0, 0]);
-      frontier.push({ source, mirror, outline, score: Math.hypot(centroid[0], centroid[1]), distance: dot(sub(mirror.centre, source.origin), source.forward) });
+      frontier.push({ source, optic, outline, score: Math.hypot(centroid[0], centroid[1]), distance: dot(sub(optic.centre, source.origin), source.forward) });
     }
   };
   expand(projectors[0]!);
   while (frontier.length && projectors.length <= PHOTO_LIMITS.reflections) {
-    frontier.sort((a, b) => a.score - b.score || a.distance - b.distance || (a.mirror.entity.id < b.mirror.entity.id ? -1 : 1));
-    const { source, mirror, outline } = frontier.shift()!;
-    const image = reflectFrame(source, mirror);
-    const n = mirror.frame.normal;
-    // The plane faces the side the light comes from.
-    const side = Math.sign(dot(n, sub(source.origin, mirror.centre))) || 1;
+    frontier.sort((a, b) => a.score - b.score || a.distance - b.distance || (a.optic.entity.id < b.optic.entity.id ? -1 : 1));
+    const { source, optic, outline } = frontier.shift()!;
+    // How far the light goes past the element (a cylindrical lens stretches the picture there).
+    const centreRay = planeCrossing(optic, source.origin, source.forward);
+    const beyond = centreRay ? followRay(scene, centreRay.point, bend(optic, source.forward, centreRay.offset), [optic.entity.id]).hit?.distance ?? 1.5 : 1.5;
+    const through = throughElement(source, optic, Math.max(0.2, beyond));
+    if (!through) continue;
+    const n = optic.frame.normal;
+    // A mirror lights the side the light comes from; a lens, the side the light goes to.
+    const side = (Math.sign(dot(n, sub(source.origin, optic.centre))) || 1) * (optic.kind === 'lens' ? -1 : 1);
     const normal = scale(n, side);
     const projector: VirtualProjector = {
-      ...image, via: [...source.via, mirror.entity.id], mirrored: !source.mirrored, clip: outline,
-      plane: { normal, offset: -dot(normal, mirror.centre) }, intensity: source.intensity * PHOTO_LIMITS.reflectance,
+      ...through.frame, via: [...source.via, optic.entity.id], mirrored: through.mirrored, clip: outline,
+      plane: { normal, offset: -dot(normal, optic.centre) },
+      intensity: Math.min(16, source.intensity * (optic.kind === 'lens' ? optic.transmission : optic.reflectance) * through.gain),
     };
     projectors.push(projector);
     expand(projector);

@@ -8,6 +8,13 @@ import { Plane, ShaderChunk, ShaderLib, Vector3, Vector4, type Camera } from 'th
  * them first — by a step on a plane given in view space. Unused planes (0, 0, 0, 1) clip nothing.
  */
 export const CLIPPED_SPOTS = 4;
+
+/**
+ * Layer of the lens meshes (lot O3): drawn by the view camera and seen by the direct projector's
+ * shadow camera only. The lens stops the unbent light of the projector; its image (a spot of its
+ * own, behind or beyond the lens) goes through it.
+ */
+export const OPTIC_LAYER = 1;
 const planes = Array.from({ length: CLIPPED_SPOTS }, () => new Vector4(0, 0, 0, 1));
 let installed = false;
 

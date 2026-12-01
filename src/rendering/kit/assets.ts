@@ -230,6 +230,47 @@ const mirror: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
 };
 
+/**
+ * Spherical mirror (lot O3): the rim of the plane mirror, a glass face sunk in its middle
+ * (concave) or raised (convex) by low-poly steps. Visual only: the optics are analytic.
+ */
+const curvedMirror = (concave: boolean): Builder => ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const bar = Math.min(0.08 * Math.min(w, h), 0.03);
+  frame(body, [w, h, d], 2, bar, darkSteel);
+  body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
+  const face = mix(glass, c.light, 0.25);
+  const r = 0.5 * Math.min(w - 2 * bar, h - 2 * bar);
+  // Three rings: deeper (concave) or higher (convex) towards the centre.
+  for (const [k, ratio] of [[0, 1], [1, 0.66], [2, 0.33]] as const) {
+    const depth = concave ? (0.5 - 0.12 * k) * d : (0.5 + 0.12 * k) * d;
+    body.prism([0, 0, 0], 2, -0.26 * d, -0.26 * d + depth, r * ratio, 10, mix(face, c.light, 0.1 * k));
+  }
+};
+
+/**
+ * Thin lens (lot O3): a ring mount and a glass disc, thick in the middle (converging) or at the
+ * edge (diverging); a cylindrical lens is a glass slab with a bar along its power axis.
+ */
+const lens: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
+  const c = shades(color);
+  const r = 0.5 * Math.min(w, h);
+  const focal = mechanism?.type === 'lens' ? mechanism.focal : 1;
+  const cylindrical = mechanism?.type === 'lens' && mechanism.form === 'cylindrical';
+  const pane = mix(glass, c.light, 0.3);
+  if (cylindrical) {
+    frame(body, [w, h, d], 2, 0.08 * Math.min(w, h), darkSteel);
+    body.box([0, 0, 0], [0.84 * w, 0.84 * h, 0.4 * d], pane);
+    const across = mechanism.power === 'horizontal';
+    body.box([0, 0, 0], across ? [0.84 * w, 0.2 * h, (focal > 0 ? 0.9 : 0.2) * d] : [0.2 * w, 0.84 * h, (focal > 0 ? 0.9 : 0.2) * d], mix(pane, c.light, 0.2));
+    return;
+  }
+  body.prism([0, 0, 0], 2, -0.25 * d, 0.25 * d, r, 12, darkSteel);
+  body.prism([0, 0, 0], 2, -0.3 * d, 0.3 * d, 0.86 * r, 12, pane);
+  if (focal > 0) body.prism([0, 0, 0], 2, -0.5 * d, 0.5 * d, 0.5 * r, 12, mix(pane, c.light, 0.2));
+  else body.prism([0, 0, 0], 2, -0.12 * d, 0.12 * d, 0.5 * r, 12, mix(pane, darkSteel, 0.15));
+};
+
 const projector: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -1341,6 +1382,7 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
+  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false),
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,

@@ -17,6 +17,9 @@ it('reproduit les rayons et les détecteurs du traceur historique sur toutes les
     } catch {
       continue;
     }
+    // Lenses, curved mirrors and receiver thresholds (lot O3) are beyond the historical tracer.
+    if (world.room.entities.some(({ mechanism }) => mechanism?.type === 'lens' ||
+        (mechanism?.type === 'mirror' && mechanism.curvature) || (mechanism?.type === 'receiver' && mechanism.threshold !== undefined))) continue;
     const check = (label: string) => {
       const legacy = traceBeams(world.bodies, id => {
         const value = world.signalValue(id);

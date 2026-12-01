@@ -19,6 +19,7 @@ import { consoleRoom } from './console-lab';
 import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
+import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from './lens-scenes';
 import { photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
@@ -95,6 +96,24 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: photoMirrorRoom, guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
       { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: photoDoubleMirrorRoom, guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
+    ],
+  },
+  lenses: {
+    id: 'presentation-lenses', title: 'Optique : lentilles', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'lens-convergent', label: 'Lentille convergente', door: 'door', source: lensConvergentRoom, guide: 'Laser [E], levier : la lentille face au faisceau concentre la lumière sur le détecteur.' },
+      { key: 'lens-divergent', label: 'Lentille divergente', door: 'door', source: lensDivergentRoom, guide: 'Laser [E], levier : le rayon décentré s’écarte de l’axe vers le détecteur latéral.' },
+      { key: 'lens-cylinder', label: 'Lentille cylindrique', fullBay: true, source: lensCylinderRoom, guide: 'Photo [E], levier, projection [P] : l’image s’étire en largeur seulement.' },
+    ],
+  },
+  curved: {
+    id: 'presentation-curved', title: 'Optique : miroirs courbes et combinaisons', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'mirror-concave', label: 'Miroir concave', door: 'door', source: mirrorConcaveRoom, guide: 'Laser [E], levier : le foyer du miroir concave tombe sur le détecteur.' },
+      { key: 'mirror-convex', label: 'Miroir convexe', door: 'door', source: mirrorConvexRoom, guide: 'Laser [E], levier : le miroir bombé renvoie le rayon loin sur le côté.' },
+      { key: 'lens-combination', label: 'Deux lentilles', door: 'door', source: lensCombinationRoom, guide: 'Laser [E], levier : la seconde lentille rend le faisceau parallèle.' },
     ],
   },
   lights: {

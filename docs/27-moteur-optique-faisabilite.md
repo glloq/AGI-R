@@ -157,7 +157,7 @@ Ce document répond à la demande « Extension du moteur optique et des mécanis
 | 6 | Miroirs concaves et convexes | Faisable en paraxial. Pas de « déformation dépendant de la distance ». | O3 |
 | 7 | Lentilles convergentes, divergentes, combinaisons | Faisable : ABCD, foyers bornés | O3 |
 | 7 | Lentille cylindrique | Logique exacte. Rendu approché à la distance visée. | O3 |
-| 7 | Mise au point | Logique, avec un flou visuel unique (§ 3, point 3) | O3 |
+| 7 | Mise au point | Révisé en O3 : un sténopé suivi d'une lentille reste net partout, donc pas de flou ; la concentration d'un laser au foyer est simulée ([ADR 0029](adr/0029-lentilles-et-miroirs-courbes.md)) | O3 |
 | 8 | Filtres RGB, CMJ, neutre, personnalisés, successifs, sur photo | Faisable : spectre flottant, diapositive teintée sur le CPU | O4 |
 | 8 | Filtrage partiel de l'image | Faisable : polygone d'ouverture | O4 |
 | 8 | Masques, masque perforé, diaphragme, plaques | Faisable : masque = image d'auteur ou forme | O4 |
