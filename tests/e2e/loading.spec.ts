@@ -172,7 +172,9 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
 });
 
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {
-  test.setTimeout(300_000);
+  // AGI_R_ENDURANCE sets a longer series (e.g. 150) to tell a slow leak from heap noise.
+  const count = Number(process.env.AGI_R_ENDURANCE ?? 50);
+  test.setTimeout(300_000 * Math.max(1, count / 50));
   const rooms: [string, string][] = [
     ['lumieres', 'Lumières et marquages'], ['photo', 'Photo et secrets visuels'], ['hauteurs', 'Hauteurs et passerelles'],
     ['plateformes', 'Plateformes, ascenseurs et mezzanine'], ['portes', 'Portes et commandes'],
@@ -197,7 +199,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   // Warm-up: every room once (code chunks, kit, pictures and the robot GLB are cached after it).
   for (const room of rooms) await open(room);
   const before = await measure();
-  for (let transition = 0; transition < 50; transition++) await open(rooms[transition % rooms.length]!);
+  for (let transition = 0; transition < count; transition++) await open(rooms[transition % rooms.length]!);
   const after = await measure();
   console.log('endurance', JSON.stringify({ before, after }));
   test.info().annotations.push({ type: 'endurance', description: JSON.stringify({ before, after }) });
