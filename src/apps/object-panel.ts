@@ -6,6 +6,7 @@ import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } 
 import { describeError } from '../content/validation-messages';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { ambienceControls, type LightPart } from './lighting-panel';
+import { capabilityIds, capabilityLabels, DEFAULT_CAPABILITY_SOURCES, type CapabilityId, type CapabilitySource } from '../content/level-settings';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -230,6 +231,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Mémoire photo (garde une 2e photo)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
+    // Capability floppies (docs/28): the capability installed by a console that accepts the floppy.
+    const grants = el('select', {});
+    grants.add(new Option('Aucune (décorative)', ''));
+    for (const id of capabilityIds) grants.add(new Option(capabilityLabels[id], id));
+    grants.value = disk.grants ?? '';
+    const grantsField = field('Capacité accordée', grants);
+    const syncGrants = () => { grantsField.hidden = kind.value !== 'capability'; };
+    kind.addEventListener('change', syncGrants);
+    syncGrants();
     let image: Artwork | undefined = disk.image;
     const colour = el('input', { type: 'checkbox', checked: disk.colour ?? false });
     const none = el('button', { type: 'button' }, 'Sans image');
@@ -242,8 +252,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: { type: 'item', disk: {
       ...disk, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
       image, colour: image && colour.checked ? true : undefined,
+      grants: kind.value === 'capability' && grants.value ? grants.value as CapabilityId : undefined,
     } } }));
-    section.append(field('Étiquette', label), field('Type', kind), field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
+    section.append(field('Étiquette', label), field('Type', kind), grantsField, field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
       el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
     return section;
   }
@@ -328,7 +339,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   function roomSection(room: Room) {
-    const section = el('section', {}, el('h3', {}, 'Salle'));
+    const section = el('section', {}, el('h3', {}, 'Niveau'));
     const size = roomSize(room);
     if (size) {
       const inputs = (['width', 'depth', 'height'] as const).map(key => el('input', {
@@ -382,7 +393,40 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     battery.onchange = batteryChange;
     capacity.onchange = batteryChange;
     section.append(el('h4', {}, 'Batterie'), el('label', { className: 'inline' }, battery, ' Exploration à batterie limitée'), field('Capacité', capacity));
+    section.append(capabilitiesBlock(room));
     return section;
+  }
+
+  /**
+   * Level settings (docs/28): for each robot capability, available from the start, after its
+   * floppy, or off in this room. « Défaut » keeps the campaign's choice (engine default otherwise).
+   */
+  function capabilitiesBlock(room: Room) {
+    const block = el('div', { className: 'level-capabilities' });
+    block.dataset.levelCapabilities = '';
+    block.append(el('h4', {}, 'Capacités du robot'), el('p', { className: 'hint' },
+      '« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte.'));
+    const names: Record<CapabilitySource, string> = { start: 'Dès le début', disk: 'Par disquette', off: 'Désactivée' };
+    for (const id of capabilityIds) {
+      const select = el('select', {});
+      const fallback = DEFAULT_CAPABILITY_SOURCES[id];
+      select.add(new Option(`Défaut (${fallback === 'disk' ? 'disquette photo portée' : names[fallback].toLowerCase()})`, ''));
+      for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
+      select.value = room.settings?.capabilities?.[id] ?? '';
+      select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
+      block.append(field(capabilityLabels[id], select));
+    }
+    return block;
+  }
+
+  function setCapability(id: CapabilityId, value: CapabilitySource | '') {
+    const latest = editor.document!;
+    const capabilities = { ...latest.settings?.capabilities };
+    if (value) capabilities[id] = value;
+    else delete capabilities[id];
+    const settings = { ...latest.settings, capabilities: Object.keys(capabilities).length ? capabilities : undefined };
+    const empty = Object.values(settings).every(entry => entry === undefined);
+    editor.commit({ ...latest, settings: empty ? undefined : settings });
   }
 
   // ---- Specialised sections (IA-6, docs/25 § 6): plain words, no raw fields. ----

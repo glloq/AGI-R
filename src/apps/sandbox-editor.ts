@@ -401,10 +401,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (changed && editing()) highlightFace();
   }
 
-  /** Lighting, battery and lights are built once per view: those changes need a new edit view. */
+  /** Lighting, battery, level settings and lights are built once per view: those changes need a new edit view. */
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
+      JSON.stringify(before.settings) !== JSON.stringify(after.settings) ||
       JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
       lightIds(before) !== lightIds(after);
   }
