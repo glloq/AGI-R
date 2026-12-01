@@ -1,7 +1,16 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    # Documentation alone changes nothing the checks look at.
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
 permissions:
   contents: read
+# A newer push to the same branch makes the older run pointless (main runs always finish).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -15,19 +24,35 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
-      # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: e2e-failures
-          path: test-results/
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: npm run build
       - uses: actions/upload-artifact@v4
         with:
           name: agi-r-beta
           path: dist/
           if-no-files-found: error
           retention-days: 14
+  # The browser tests dominate (20 min in a row with software WebGL): six runners each take a
+  # sixth of the tests (fullyParallel spreads them one by one, not file by file).
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
+      # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-failures-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

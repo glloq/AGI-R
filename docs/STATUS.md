@@ -104,6 +104,21 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## CI : e2e répartis sur six runners (2026-12-01)
+
+Les e2e prenaient 21 min d’affilée sur un runner (37 min avec les relances), pour moins d’une minute de lint, typecheck, tests unitaires et installation. La CI a maintenant deux jobs parallèles :
+- `checks` : lint, typecheck, tests unitaires, build, archive bêta ;
+- `e2e` : six shards (`--shard=i/6`).
+
+`fullyParallel: true` répartit les tests un par un, pas fichier par fichier, si bien qu’aucun shard ne reçoit tout `sandbox.spec.ts`. En local, rien ne change : un seul worker, même ordre d’isolation, chaque test ouvre sa propre page.
+
+Autres changements :
+- une poussée plus récente annule l’exécution en cours de la même branche, sauf sur `main` ;
+- les commits qui ne touchent que `docs/` ou des `.md` ne lancent pas la CI ;
+- en CI, les assertions attendent 10 s au lieu de 5, car le rechargement d’une scène prend plusieurs secondes sur un runner lent.
+
+Ce dernier réglage a été mesuré sur `e34f93b` : 102/102 tests passés sans aucune relance, en 21 min sur un seul runner, contre 37 min et 4 à 5 tests instables auparavant. La durée avec six shards reste à mesurer sur la première exécution.
+
 ## CI : tests en temps réel sur runner lent (2026-12-01)
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.

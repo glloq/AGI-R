@@ -3,6 +3,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: './tests/e2e',
   workers: 1,
+  // Tests are independent: CI shards split them one by one (balanced), not file by file.
+  fullyParallel: true,
   // GitHub runners render WebGL in software, several times slower than a workstation: the tests
   // that drive R-01 in real time occasionally miss their window there. Two retries in CI only;
   // the report still lists such tests as « flaky ». Locally a test must pass on its first run.
