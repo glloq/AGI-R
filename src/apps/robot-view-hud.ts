@@ -19,6 +19,9 @@ export interface RobotViewState {
   /** The robot carries the red photo memory: the last photo can be kept. */
   readonly canMemorize: boolean;
   readonly roll: number;
+  /** Corrections of the projected picture (keystone across and up, mirrors). */
+  readonly keystone: readonly [number, number];
+  readonly flip: readonly [boolean, boolean];
 }
 
 export interface RobotViewActions {
@@ -28,6 +31,10 @@ export interface RobotViewActions {
   lean(direction: -1 | 0 | 1): void;
   select(slot: PhotoSlotId): void;
   memorize(): void;
+  /** Keystone step (axis 0: across, 1: up; ±1), mirror (axis), or back to the plain picture. */
+  keystone(axis: 0 | 1, direction: -1 | 1): void;
+  flip(axis: 0 | 1): void;
+  resetProjection(): void;
 }
 
 const ARC = { start: 225, sweep: 270 } as const;
@@ -85,7 +92,27 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   dial.append(ring, shutter);
   const projector = el('button', { type: 'button', className: 'robot-projector', title: 'Projecteur (P) : projette la photo choisie en haut à droite', ariaLabel: 'Projecteur' }, `${icon('projector')}<span>Projecteur</span>`);
   projector.dataset.robotProjector = '';
-  right.append(dial, projector);
+  // Projection corrections, while the projector is on: keystone, mirrors, plain picture.
+  const adjust = el('div', { className: 'projection-adjust', hidden: true });
+  adjust.setAttribute('role', 'group');
+  adjust.setAttribute('aria-label', 'Réglages de la projection');
+  const tool = (label: string, name: Parameters<typeof icon>[0], data: string, run: () => void) => {
+    const button = el('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label }, icon(name));
+    button.dataset.projectionAdjust = data;
+    button.onclick = run;
+    return button;
+  };
+  const keystoneOut = el('output', { className: 'projection-values' });
+  adjust.append(
+    tool('Trapèze : agrandir le côté gauche', 'keystoneLeft', 'left', () => actions.keystone(0, -1)),
+    tool('Trapèze : agrandir le côté droit', 'keystoneRight', 'right', () => actions.keystone(0, 1)),
+    tool('Trapèze : élargir le haut', 'keystoneTop', 'top', () => actions.keystone(1, -1)),
+    tool('Trapèze : élargir le bas', 'keystoneBottom', 'bottom', () => actions.keystone(1, 1)),
+    tool('Miroir gauche-droite', 'flipH', 'flip-h', () => actions.flip(0)),
+    tool('Miroir haut-bas', 'flipV', 'flip-v', () => actions.flip(1)),
+    tool('Image d’origine (sans correction)', 'reset', 'reset', () => actions.resetProjection()),
+    keystoneOut);
+  right.append(dial, projector, adjust);
   const lean = (direction: -1 | 0 | 1, label: string, key: string, name: Parameters<typeof icon>[0]) => {
     const button = el('button', { type: 'button', className: 'icon-button', title: `${label}${key ? ` (${key})` : ''}`, ariaLabel: label }, icon(name));
     button.dataset.robotLean = String(direction);
@@ -149,9 +176,14 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   });
 
   let shown = '';
+  let drawn = '';
   return {
     update(next: RobotViewState) {
       state = next;
+      // Nothing to write while nothing changed (called once per drawn frame).
+      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.roll, next.keystone, next.flip]);
+      if (signature === drawn) return;
+      drawn = signature;
       const { frame } = next;
       right.hidden = left.hidden = !next.firstPerson;
       if (next.firstPerson) {
@@ -173,6 +205,12 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
         rollOut.textContent = `${Math.round(next.roll * 180 / Math.PI)}°`;
       }
       projector.setAttribute('aria-pressed', String(next.projecting));
+      adjust.hidden = !next.projecting;
+      if (next.projecting) {
+        const [h, v] = next.keystone;
+        keystoneOut.textContent = `↔ ${Math.round(h * 100)} % · ↕ ${Math.round(v * 100)} %${next.flip[0] ? ' · ⇋' : ''}${next.flip[1] ? ' · ⇵' : ''}`;
+        for (const [data, on] of [['flip-h', next.flip[0]], ['flip-v', next.flip[1]]] as const) adjust.querySelector(`[data-projection-adjust="${data}"]`)!.setAttribute('aria-pressed', String(on));
+      }
       projector.disabled = !next.last && !next.memory;
       for (const [entry, url, id] of [[lastSlot, next.last, 'last'], [memorySlot, next.memory, 'memory']] as const) {
         entry.button.hidden = !url;

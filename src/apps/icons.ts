@@ -37,6 +37,13 @@ const paths = {
   leanLeft: '<path d="M7 7.5A7 7 0 1 1 5 12"/><path d="M3.5 6.5L7 7.5l-1 3.6"/><path d="M9 15.5l6-3.5"/>',
   leanRight: '<path d="M17 7.5A7 7 0 1 0 19 12"/><path d="M20.5 6.5L17 7.5l1 3.6"/><path d="M15 15.5l-6-3.5"/>',
   level: '<path d="M4 12h16"/><circle cx="12" cy="12" r="2"/>',
+  /** Projection corrections: keystone left or right side taller, top or bottom wider, mirrors. */
+  keystoneLeft: '<path d="M4 4l16 4v8L4 20z"/>',
+  keystoneRight: '<path d="M4 8l16-4v16L4 16z"/>',
+  keystoneTop: '<path d="M3 5h18l-4 14H7z"/>',
+  keystoneBottom: '<path d="M7 5h10l4 14H3z"/>',
+  flipH: '<path d="M12 3v18"/><path d="M9 7L4 12l5 5z"/><path d="M15 7l5 5-5 5"/>',
+  flipV: '<path d="M3 12h18"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5"/>',
   floppy: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4"/><rect x="8" y="13" width="8" height="5"/>',
   /** Plan tools: a rectangle room, walls corner by corner, a pillar, a door, the styles. */
   roomRect: '<rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 6l2-2M20 18l-2 2" opacity=".5"/>',

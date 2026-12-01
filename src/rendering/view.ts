@@ -5,7 +5,7 @@ import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, ty
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { REST_AIM } from '../runtime/robot-body';
-import { PhotoProjection, type RobotPhoto } from './robot-photo';
+import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import { DebugOverlay, NO_DEBUG, type DebugLayers } from './debug-layers';
@@ -40,6 +40,8 @@ export interface RobotLook extends PhotoAim {
   throwRatio?: number;
   /** Seconds Space has been held to charge a jump (0: not charging). */
   charge?: number;
+  /** Corrections of the projected picture (keystone, mirrors). */
+  adjust?: SlideAdjust;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
@@ -485,7 +487,7 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio, look.roll ?? 0);
+    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio, look.roll ?? 0, look.adjust);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';

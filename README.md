@@ -18,7 +18,7 @@ Le même écran sert à jouer, à construire une salle et à la tester aussitôt
 
 | En jeu | En édition |
 |---|---|
-| **Z/Q/S/D** ou flèches : conduire · **Espace** : petit saut · **A** : vue du robot · glisser : tourner la caméra · molette : distance · **E** : interagir (ouvre le panneau de l’objet s’il a un réglage) · **Tab** : cible suivante · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête · **N** : carnet · **B** : jumelles | outils en haut à droite : **Sélection**, **Déplacer** (flèches X/Y/Z), **Tourner** (anneaux, quarts de tour), **Vue**, avec les curseurs Grille et Rotation · clic : un objet et sa face (Maj+clic : plusieurs) · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · cube de vue en bas à droite (clic : Dessus, Face, côtés ; glisser : tourner) · molette : zoom |
+| **Z/Q/S/D** ou flèches : conduire · **Espace** : petit saut (maintenu 3 s : saut chargé jusqu’à 45 cm) · **A** : vue du robot (obturateur et anneau de zoom, projecteur, réglages de projection à l’écran) · **C/V** : pencher la tête · glisser : tourner la caméra (±90°, la tête suit) · molette : distance · **E** : interagir (ouvre le panneau de l’objet s’il a un réglage) · **Tab** : cible suivante · **G** : saisir · **F** : lampe · **P** : projeter la photo · **&/é** : tête · **N** : carnet · **B** : jumelles | outils en haut à droite : **Sélection**, **Déplacer** (flèches X/Y/Z), **Tourner** (anneaux, quarts de tour), **Vue**, avec les curseurs Grille et Rotation · clic : un objet et sa face (Maj+clic : plusieurs) · **R** : quart de tour · **Suppr** · **Ctrl+Z/Y** · cube de vue en bas à droite (clic : Dessus, Face, côtés ; glisser : tourner) · molette : zoom |
 
 Les touches sont lues par position : sur un clavier QWERTY, **WASD** conduit.
 
@@ -172,6 +172,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
+  - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;
   - [interactions focalisées](docs/22-interactions-focalisees.md) ;
   - [console AGI-R](docs/19-terminal-interactif.md) ;
   - [Blender](docs/05-blender.md) ;

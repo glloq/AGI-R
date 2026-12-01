@@ -4,7 +4,7 @@ import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
-import { RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
+import { KEYSTONE, RobotPhoto, type KeptPhoto } from '../rendering/robot-photo';
 import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
@@ -80,6 +80,8 @@ export function startSession(
   const aimGoal: [number, number, number] = [...world.body.aim];
   let aimSmooth: [number, number, number] = [...world.body.aim];
   let projecting = false;
+  /** Corrections of the projected picture chosen by the player (keystone, mirrors). */
+  let slideAdjust: { keystone: [number, number]; flip: [boolean, boolean] } = { keystone: [0, 0], flip: [false, false] };
   /** Space held to charge a jump: simulation ticks of charge (Space released: the jump). */
   let charging: { ticks: number } | undefined;
   let capturePending = false;
@@ -96,6 +98,17 @@ export function startSession(
       // Each photo is projected at its real size from where it was taken (1:1 throw).
       projectionThrow = clampThrow(photo.projected!.throwRatio);
     },
+    keystone: (axis, direction) => {
+      const next: [number, number] = [...slideAdjust.keystone];
+      next[axis] = clamp(Math.round((next[axis] + direction * KEYSTONE.step) * 100) / 100, -KEYSTONE.max, KEYSTONE.max);
+      slideAdjust = { ...slideAdjust, keystone: next };
+    },
+    flip: axis => {
+      const next: [boolean, boolean] = [...slideAdjust.flip];
+      next[axis] = !next[axis];
+      slideAdjust = { ...slideAdjust, flip: next };
+    },
+    resetProjection: () => { slideAdjust = { keystone: [0, 0], flip: [false, false] }; },
     memorize: () => {
       if (!world.photoMemory) return;
       const kept = photo.memorize();
@@ -320,7 +333,7 @@ export function startSession(
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
-    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting, throwRatio: projectionThrow, charge: chargeSeconds() };
+    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting, throwRatio: projectionThrow, charge: chargeSeconds(), adjust: slideAdjust };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -422,7 +435,7 @@ export function startSession(
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision, photo.projected?.key,
+        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projecting, photo.revision, photo.projected?.key, slideAdjust.keystone.join(','), slideAdjust.flip.join(','),
         world.body.aim.join(','), projectionThrow, charging?.ticks ?? -1,
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
@@ -525,8 +538,9 @@ export function startSession(
       robotHud.update({
         firstPerson, frame: photoFrame(size.width, size.height), zoom: viewZoom, projecting,
         last: pictures.last || undefined, memory: pictures.memory || undefined, selected: photo.selected,
-        canMemorize: world.photoMemory, roll: world.body.aim[2],
+        canMemorize: world.photoMemory, roll: world.body.aim[2], keystone: slideAdjust.keystone, flip: slideAdjust.flip,
       });
+      expose('projectionAdjust', `${slideAdjust.keystone.join(',')}|${slideAdjust.flip.map(Number).join('')}`);
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;

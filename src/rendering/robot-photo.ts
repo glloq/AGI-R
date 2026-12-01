@@ -163,6 +163,30 @@ export class RobotPhoto {
 /** Turn of the slide for a head lean to the right (+1 or −1: the spot light map's own handedness). */
 const SLIDE_ROLL = 1;
 
+/**
+ * Corrections of the projected picture (docs/26 § 4): keystone across (`keystone[0]`: the right
+ * side taller than the left when positive) and up (`keystone[1]`: the bottom wider than the top),
+ * −0.4 to 0.4, and mirrors. They let the player match a picture to a screen seen at an angle.
+ */
+export interface SlideAdjust {
+  readonly keystone: readonly [number, number];
+  readonly flip: readonly [boolean, boolean];
+}
+export const NO_ADJUST: SlideAdjust = { keystone: [0, 0], flip: [false, false] };
+export const KEYSTONE = { max: 0.4, step: 0.05 } as const;
+const adjustKey = (adjust: SlideAdjust) => `${adjust.keystone.map(value => value.toFixed(2)).join(',')}|${adjust.flip.map(Number).join('')}`;
+
+/** Where a point (u, v from 0 to 1 across the picture) lands with the keystone (corners of a quad). */
+export function keystoneQuad(width: number, height: number, [h, v]: readonly [number, number]) {
+  // Left and right sides scaled by (1 ∓ h) in height, top and bottom by (1 ∓ v) in width.
+  const at = (u: number, w: number): [number, number] => {
+    const across = (1 - v) + 2 * v * w;
+    const tall = (1 - h) + 2 * h * u;
+    return [(u - 0.5) * width * across, (w - 0.5) * height * tall];
+  };
+  return at;
+}
+
 export class PhotoProjection {
   readonly projector = new SpotLight(0xffffff, 0, 7, 0.4, 0.02, 2);
   private readonly slide = document.createElement('canvas');
@@ -195,7 +219,7 @@ export class PhotoProjection {
    * The slide: the picture centred in a square, black around it (black emits no light). The cone
    * circumscribes the picture, so its proportions and the throw ratio are exact.
    */
-  private paintSlide(image: CanvasImageSource, aspect: number, throwRatio: number, roll = 0) {
+  private paintSlide(image: CanvasImageSource, aspect: number, throwRatio: number, roll = 0, adjust: SlideAdjust = NO_ADJUST) {
     const g = this.slide.getContext('2d');
     if (!g) return;
     const angle = projectorConeAngle(aspect, throwRatio);
@@ -209,7 +233,9 @@ export class PhotoProjection {
     // The head leans: the picture leans with it (the light cone itself stays upright).
     g.translate(half, half);
     g.rotate(SLIDE_ROLL * roll);
-    g.drawImage(image, -width / 2, -height / 2, width, height);
+    g.scale(adjust.flip[0] ? -1 : 1, adjust.flip[1] ? -1 : 1);
+    if (adjust.keystone[0] || adjust.keystone[1]) drawKeystoned(g, image, width, height, adjust.keystone);
+    else g.drawImage(image, -width / 2, -height / 2, width, height);
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.slideTexture.needsUpdate = true;
   }
@@ -240,7 +266,7 @@ export class PhotoProjection {
    * Places the projection for this frame. Returns whether the photo is projected and whether the
    * projector moved (its shadow map then needs a refresh).
    */
-  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default, roll = 0) {
+  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default, roll = 0, adjust: SlideAdjust = NO_ADJUST) {
     this.throwRatio = throwRatio;
     const wasOn = this.projector.visible;
     this.projector.visible = false;
@@ -274,9 +300,9 @@ export class PhotoProjection {
     } else {
       // A real projector: the picture grows with distance, spills past the object aimed at and
       // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
-      const key = `plain|${slide.key}|${throwRatio}|${roll.toFixed(3)}`;
+      const key = `plain|${slide.key}|${throwRatio}|${roll.toFixed(3)}|${adjustKey(adjust)}`;
       if (key !== this.slideKey) {
-        this.paintSlide(slide.image, aspect, throwRatio, roll);
+        this.paintSlide(slide.image, aspect, throwRatio, roll, adjust);
         this.slideKey = key;
       }
       this.projector.angle = projectorConeAngle(aspect, throwRatio);
@@ -290,7 +316,7 @@ export class PhotoProjection {
     this.projector.target.updateMatrixWorld();
     this.projector.intensity = 28;
     this.projector.visible = true;
-    const full = `${pose}|${slide.key}|${throwRatio}|${roll.toFixed(3)}`;
+    const full = `${pose}|${slide.key}|${throwRatio}|${roll.toFixed(3)}|${adjustKey(adjust)}`;
     const moved = full !== this.lastPose || !wasOn;
     this.lastPose = full;
     return { lit: true, moved };
@@ -301,5 +327,57 @@ export class PhotoProjection {
     this.projector.target.removeFromParent();
     this.projector.shadow.dispose();
     this.slideTexture.dispose();
+  }
+}
+
+/**
+ * Draws `image` (centred, `width` × `height`) warped by the keystone: an 8 × 8 grid of cells, each
+ * drawn as two triangles with their own affine transform (2D canvas, no WebGL pass). Painted only
+ * when the slide changes.
+ */
+function drawKeystoned(g: CanvasRenderingContext2D, image: CanvasImageSource, width: number, height: number, keystone: readonly [number, number]) {
+  const source = image as HTMLCanvasElement;
+  const sw = source.width;
+  const sh = source.height;
+  const at = keystoneQuad(width, height, keystone);
+  const cells = 8;
+  const triangle = (a: [number, number, number, number], b: [number, number, number, number], c: [number, number, number, number]) => {
+    // a, b, c: source x, y then target x, y. Solve the affine map source → target.
+    const [x0, y0, X0, Y0] = a;
+    const [x1, y1, X1, Y1] = b;
+    const [x2, y2, X2, Y2] = c;
+    const det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+    if (Math.abs(det) < 1e-9) return;
+    const ma = ((X1 - X0) * (y2 - y0) - (X2 - X0) * (y1 - y0)) / det;
+    const mb = ((Y1 - Y0) * (y2 - y0) - (Y2 - Y0) * (y1 - y0)) / det;
+    const mc = ((X2 - X0) * (x1 - x0) - (X1 - X0) * (x2 - x0)) / det;
+    const md = ((Y2 - Y0) * (x1 - x0) - (Y1 - Y0) * (x2 - x0)) / det;
+    const me = X0 - ma * x0 - mc * y0;
+    const mf = Y0 - mb * x0 - md * y0;
+    g.save();
+    g.beginPath();
+    // A hair of overlap hides the seams between triangles.
+    const cx = (X0 + X1 + X2) / 3;
+    const cy = (Y0 + Y1 + Y2) / 3;
+    const grow = (x: number, y: number) => [x + Math.sign(x - cx) * 0.6, y + Math.sign(y - cy) * 0.6] as const;
+    g.moveTo(...grow(X0, Y0));
+    g.lineTo(...grow(X1, Y1));
+    g.lineTo(...grow(X2, Y2));
+    g.closePath();
+    g.clip();
+    g.transform(ma, mb, mc, md, me, mf);
+    g.drawImage(source, 0, 0);
+    g.restore();
+  };
+  for (let i = 0; i < cells; i++) {
+    for (let j = 0; j < cells; j++) {
+      const corner = (u: number, w: number): [number, number, number, number] => [u * sw, w * sh, ...at(u, w)];
+      const p00 = corner(i / cells, j / cells);
+      const p10 = corner((i + 1) / cells, j / cells);
+      const p01 = corner(i / cells, (j + 1) / cells);
+      const p11 = corner((i + 1) / cells, (j + 1) / cells);
+      triangle(p00, p10, p11);
+      triangle(p00, p11, p01);
+    }
   }
 }

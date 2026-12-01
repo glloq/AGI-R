@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v9, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -103,6 +103,34 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles. Mesures en Chromium logiciel, profil par défaut : vitrine 21,1 Mio, « Lumières et marquages » 12,6 Mio, « Photo et secrets visuels » 11,3 Mio, « Hauteurs » 11,1 Mio. Ces valeurs sont des estimations, pas une mesure de la mémoire vidéo.
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
+
+## Vue du robot : saut chargé, tête sur trois axes, commandes à l’écran, projection réglable (schéma v10, 2026-12-01)
+
+Conception et détails : [docs/26](26-vue-robot.md) ; décision : [ADR 0025](adr/0025-visee-de-la-tete-dans-le-monde.md).
+
+- **Saut chargé** :
+  - appui court : le petit saut ;
+  - Espace maintenu 3 s : jusqu’à 45 cm, assez pour monter sur une caisse de 40 cm ;
+  - pendant la charge, la coque s’accroupit sur les chenilles et se balance ; une jauge s’affiche.
+- **Tête** : lacet ±90°, tangage ±45°, roulis ±45°. La visée fait partie de l’état du monde (action `aim`, instantané). La caméra de la vue robot, la lampe et le projecteur suivent un seul axe.
+- **Lampe** : cône de 30°, sur l’axe de la tête.
+- **Vue 3e personne** : caméra bornée à ±90° de l’arrière du robot ; la tête suit la caméra. Passage animé entre les deux vues (0,45 s) ; la photo attend la fin du glissement.
+- **Vue robot** :
+  - obturateur entouré d’un anneau de zoom ;
+  - bouton Projecteur ;
+  - pencher la tête (boutons, C, V) ;
+  - deux emplacements photo, dont un clic choisit l’image projetée.
+- **Disquette mémoire photo** (rouge, type `photo`, schéma v10) : portée, elle permet de garder une photo, enregistrée avec la visite.
+- **Réglages de projection** :
+  - trapèze horizontal et vertical (±40 %, par pas de 5 %), miroirs, retour à l’image d’origine ;
+  - la diapositive est déformée sur un canvas 2D, seulement quand un réglage change.
+- **Tests** :
+  - Vitest : saut chargé (2), visée (3), trapèze (1) ; 462 tests en tout ;
+  - e2e `robot-view.spec.ts` (2) ; suite locale complète : 106 scénarios passés avant les réglages de projection.
+- **Limites** :
+  - le modèle GLB détaillé ne s’accroupit pas ;
+  - les réglages de projection ne sont proposés qu’en vue robot et ne sont pas enregistrés avec la photo gardée ;
+  - la transition et le saut n’ont pas été mesurés sur un ancien PC.
 
 ## Plan 2D : outils dédiés, styles avec lumières, piliers, portes automatiques (PL-2e, schéma v9, 2026-12-01)
 

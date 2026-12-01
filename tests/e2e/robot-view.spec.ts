@@ -55,7 +55,15 @@ test('vue robot : obturateur et zoom, tête penchée, projecteur, photo gardée 
   await projector.click();
   await expect(projector).toHaveAttribute('aria-pressed', 'true');
   await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  // Corrections of the projected picture: keystone, mirror, back to the plain picture.
+  await page.locator('[data-projection-adjust="right"]').click();
+  await page.locator('[data-projection-adjust="right"]').click();
+  await page.locator('[data-projection-adjust="bottom"]').click();
+  await page.locator('[data-projection-adjust="flip-h"]').click();
+  await expect(canvas).toHaveAttribute('data-projection-adjust', '0.1,0.05|10');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/robot-view-hud.png` });
+  await page.locator('[data-projection-adjust="reset"]').click();
+  await expect(canvas).toHaveAttribute('data-projection-adjust', '0,0|00');
   await projector.click();
   await expect(canvas).toHaveAttribute('data-projection', 'off');
   // Back to third person: the controls go, the photo slots stay.
