@@ -42,7 +42,7 @@ Pour chaque salle : un indice nécessaire reste visible dans tous les profils ; 
 3. « Style de la salle » : habiller sol, murs, plafond et lumière en une étape.
 4. « Secret visuel… » : générer deux images, les ajouter à la salle.
 5. Désactiver « Éditer » pour jouer la salle, puis y revenir ; activer les couches de débogage (collisions, lumières, zones) dans le panneau Tests.
-6. **Échanger** : « Exporter la salle avec ses images » écrit un seul fichier JSON ; « Ouvrir une salle JSON » le rouvre ailleurs avec ses textures. Le plan 2D, le GLB pour Blender et les packs de kit et de textures restent dans « Plan 2D et fichiers ».
+6. **Échanger** : « Exporter la salle avec ses images » écrit un seul fichier JSON ; « Ouvrir une salle JSON » le rouvre ailleurs avec ses textures. Le même panneau exporte la salle en GLB pour Blender et le pack de kit, et active un pack de kit remodelé (« Revenir au kit procédural » l’annule). L’import d’un GLB de salle reste dans « Plan 2D et fichiers ».
 
 À vérifier : rien ne se perd entre l’édition et le jeu ; un fichier modifié à la main est refusé avec un message clair ; la salle rouverte se joue à l’identique.
 

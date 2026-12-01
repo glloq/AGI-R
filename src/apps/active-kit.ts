@@ -25,5 +25,24 @@ export function followActiveKit(stage: HTMLElement, signal: AbortSignal, apply: 
   };
   stage.addEventListener('diagnostic', () => void start(), { once: true, signal });
   signal.addEventListener('abort', () => pack?.dispose(), { once: true });
-  return () => pack;
+  /**
+   * Reads the active pack again (after Studio activated or cleared one). Returns the previous
+   * pack: the caller disposes it once no session draws with it any more.
+   */
+  const reload = async () => {
+    const previous = pack;
+    const stored = await readActiveKitPack();
+    let next: KitPack | undefined;
+    if (stored) {
+      const { parseKitPack } = await import('../rendering/kit/pack');
+      next = await parseKitPack(await stored.bytes.arrayBuffer());
+    }
+    if (signal.aborted) {
+      next?.dispose();
+      return undefined;
+    }
+    pack = next;
+    return previous;
+  };
+  return Object.assign(() => pack, { reload });
 }

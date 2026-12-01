@@ -81,6 +81,12 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Studio : GLB et pack de kit dans le panneau Fichiers (S3, 2026-12-01)
+
+- Le panneau Fichiers du Studio 3D exporte la salle affichée en GLB pour Blender (faces peintes avec UV et images, pack actif compris) et le pack de kit. Il importe aussi un pack de kit : celui-ci est validé, activé pour tout le jeu et appliqué aussitôt à la salle, qui est reconstruite en édition et redémarrée en jeu. « Revenir au kit procédural » le désactive. Un pack refusé laisse le pack actif en place.
+- `followActiveKit` relit le pack actif à la demande (`reload`). L’ancien pack est libéré après la reconstruction de la salle.
+- Test : e2e « panneau Fichiers : exporte la salle et le pack de kit en GLB… ». L’import d’un GLB de salle reste dans le plan 2D.
+
 ## Blocs qui tombent et couches de débogage (2026-12-01)
 
 - **Chute des blocs poussés** (P2/SB-07) : un bloc poussé au-delà d’un rebord tombe sur le solide le plus haut sous lui (ou au sol) et reste sur cette hauteur. Les plaques de poids le comptent en bas, et son ombre de contact le suit. Tombé sur un autre bloc, il s’y empile : une plaque compte le poids de toute la pile. Un bloc franchit un rebord de 7 cm (la plateforme d’un ascenseur au ras du sol) et monte ou descend avec l’ascenseur, pile comprise ; l’ascenseur s’arrête si sa charge heurterait un solide ou le robot. Dans « Hauteurs », la caisse poussée sur l’ascenseur cyclique monte au sommet et se pousse sur la plaque du sommet (`tests/push-blocks.test.ts`, `tests/heights.test.ts`). Dans la salle « Hauteurs », le bloc de lest de la mezzanine, poussé par le coin sans garde-corps, tombe sur la plaque de réception et allume le voyant de la chute.

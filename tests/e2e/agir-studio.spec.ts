@@ -602,3 +602,32 @@ test('les textures résidentes estimées restent sous 128 Mio dans les salles de
   test.info().annotations.push({ type: 'texture-bytes', description: JSON.stringify(measured) });
   console.log('texture-bytes', JSON.stringify(measured));
 });
+
+test('panneau Fichiers : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
+  await page.goto('./?page=studio&scene=portes');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await openTests(page);
+  const status = page.locator('[data-studio-kit-status]');
+  const room = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter la salle GLB (Blender)' }).click();
+  expect((await room).suggestedFilename()).toBe('presentation-doors.glb');
+  await expect(status).toContainText('Salle exportée en GLB');
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter le pack de kit GLB' }).click();
+  const download = await pending;
+  expect(download.suggestedFilename()).toBe('agi-r-kit-v1.glb');
+  const { readFileSync } = await import('node:fs');
+  const bytes = readFileSync((await download.path())!);
+  // Importing it activates it for the game and redraws the room with it.
+  await page.getByLabel('Importer et activer un pack de kit GLB').setInputFiles({ name: 'kit.glb', mimeType: 'model/gltf-binary', buffer: bytes });
+  await expect(status).toContainText('Pack « kit.glb » activé');
+  await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
+  // A broken pack is refused and leaves the active one in place.
+  await page.getByLabel('Importer et activer un pack de kit GLB').setInputFiles({ name: 'casse.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from('pas un glb') });
+  await expect(status).not.toContainText('Pack « casse.glb » activé');
+  await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
+  await page.getByRole('button', { name: 'Revenir au kit procédural' }).click();
+  await expect(status).toContainText('Kit procédural rétabli');
+  await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-kit-pack', /.*/);
+});

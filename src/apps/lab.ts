@@ -11,6 +11,7 @@ import { mountSceneTree } from './scene-tree';
 import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
+import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { roomSchema } from '../content/room';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
@@ -62,6 +63,7 @@ export function mount(host: HTMLElement) {
       <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
       <button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button>
       ${texturesMarkup}
+      ${studioKitMarkup}
     </section>
     ${checksMarkup}`);
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
@@ -392,6 +394,17 @@ export function mount(host: HTMLElement) {
     }
   };
   const textures = mountTextures(host, () => catalog.refresh());
+  // Blender exchanges and the game-wide kit pack, applied to the room at once.
+  mountStudioKit(host, {
+    room: () => (active ? editor.document ?? session.world.room : undefined),
+    pack: () => activeKit(),
+    activated: async () => {
+      const previous = await activeKit.reload();
+      if (editor.document) rebuild(editor.document, true);
+      else await reset();
+      previous?.dispose();
+    },
+  });
   // New room from a model: built, validated, then opened in edit mode.
   const newRoom = host.querySelector<HTMLFormElement>('[data-new-room-form]')!;
   // Room models are chosen by picture: a 3D thumbnail of each model, rendered when the form opens.
