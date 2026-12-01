@@ -16,7 +16,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
 | P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Qualification matérielle (E7) |
-| P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 changements de salle (e2e, textures et canvas stables) | Série B01–B06 sur matériel réel |
+| P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, scénarios B01–B06 avec export, endurance de 50 changements de salle (e2e, textures et canvas stables) | Mesures B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
 ## 2. Sandbox (lots SB)
@@ -32,7 +32,7 @@ Mis à jour le 2026-12-01 (section 5 : ce qui reste avant la bêta ; salles de p
 | SB‑07 Physique étendue | 🟡 | Terrain cinématique, gravité du robot, ascenseurs, escaliers, blocs poussés qui franchissent un rebord de 7 cm, tombent, s’empilent (poids de la pile sur les plaques) et montent en ascenseur | OBB, empilement des objets portés |
 | SB‑08 Diagnostics et rejeu | ✅ | Rejeu versionné, export JSON, vérification dans la page, couches de débogage (collisions, lumières, zones) | — |
 | SB‑09 Persistance et échanges | ✅ | Schéma v4, migrations, brouillon Studio, pack de kit actif, base locale de textures et pack de textures, salle + images en un fichier validé (`agi-r-room-bundle` v1) | — |
-| SB‑10 Benchmark et gate | 🟡 🔬 | B07, endurance, budgets de lumières | Collecteur long, mesures B01–B06 sur matériel |
+| SB‑10 Benchmark et gate | 🟡 🔬 | B07, B01–B06 (protocole complet et essai court), critères du profil normal, endurance, budgets de lumières | Mesures B01–B06 sur matériel |
 
 ## 3. Étapes suivantes : Sandbox entièrement éditable et personnalisable
 
@@ -86,7 +86,7 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Reste » des tableaux ci-dessus pour atteindre la bêta. Les critères de sortie sont ceux des lots : [roadmap](08-roadmap.md), [spécification Sandbox](15-sandbox-objectives.md), [guide du Studio](20-agir-studio.md). 🧑 demande une personne ou du matériel réel ; le reste se fait dans le dépôt.
 
 **Bloquant**
-1. **Scénarios B01–B06** (P1, P2, P5, P8, SB‑10) : seul B07 existe. Il faut des scénarios déterministes qui suivent le protocole de [03-performance](03-performance.md) : échauffement, 120 s de mesure, 3 passes, export JSON et CSV.
+1. ✅ **Scénarios B01–B06** (P1, P2, P5, P8, SB‑10) : six scénarios déterministes dans Benchmark (graine, trajectoire en ticks, 10 s + 120 s, 3 passes, temps GPU si disponible, critères du profil normal, export JSON et CSV). Mode d’emploi dans le [guide de la pré-bêta](11-beta.md).
 2. **Qualification sur anciens PC** 🧑 (P8, SB‑10) : passer B01–B06 sur les machines cibles, puis ajuster les profils par ADR. Rien n’est mesuré sur matériel.
 3. **Contenu** (P9) : une ou deux salles de campagne qui utilisent escaliers, ascenseurs, blocs qui tombent ou montent, lumières et marquages, batterie et secrets visuels. Une énigme composée sur plusieurs salles.
 4. **Lisibilité des indices mesurée** (P5, E5) : test de contraste sur capture, en économique et en normal.

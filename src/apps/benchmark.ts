@@ -4,6 +4,7 @@ import { loadingMode, saveLoadingMode, type LoadingMode } from '../loading/brows
 import room from '../content/reference.json';
 import { download, layout } from './layout';
 import { startSession } from './session';
+import { benchmarkRunnerMarkup, mountBenchmarkRunner } from './benchmark-runner';
 
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Mesures de la scène de référence', 'Benchmark', `
@@ -14,14 +15,15 @@ export function mount(host: HTMLElement) {
       </select></label>
       <button type="button" data-bench-restart>Rejouer le démarrage</button><pre data-metrics></pre>
       <p>Fenêtre glissante de 301 rendus. Temps GPU et qualification matérielle indisponibles.</p>
-    </section>`);
+    </section>${benchmarkRunnerMarkup}`);
   const session = startSession(stage, room, undefined, undefined, undefined, { continuous: true });
+  let b07 = true;
   const loading = host.querySelector<HTMLSelectElement>('[data-bench-loading]')!;
   loading.value = loadingMode();
   loading.onchange = () => saveLoadingMode(loading.value as LoadingMode);
   host.querySelector<HTMLButtonElement>('[data-bench-restart]')!.onclick = () => location.reload();
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
-  profile.onchange = () => session.setProfile(profile.value);
+  profile.onchange = () => { if (b07) session.setProfile(profile.value); };
   const output = host.querySelector('[data-metrics]')!;
   const button = host.querySelector<HTMLButtonElement>('[data-export]')!;
   const csv = host.querySelector<HTMLButtonElement>('[data-csv]')!;
@@ -67,7 +69,15 @@ export function mount(host: HTMLElement) {
       devicePixelRatio,
     };
   }
+  // B01–B06 take the stage: the B07 session stops (« Rejouer le démarrage » brings it back).
+  const runner = mountBenchmarkRunner(host, stage, () => profile.value, () => {
+    b07 = false;
+    session.dispose();
+    button.disabled = csv.disabled = true;
+    output.textContent = 'B07 arrêté pendant les scénarios B01–B06 : « Rejouer le démarrage » le relance.';
+  });
   stage.addEventListener('diagnostic', () => {
+    if (!b07) return;
     const data = session.diagnostics;
     output.textContent = data ? JSON.stringify({ ...data, ...loadingMetrics() }, null, 2) : '';
     button.disabled = csv.disabled = !data || data.frames < 2;
@@ -91,6 +101,7 @@ export function mount(host: HTMLElement) {
     lifecycle.abort();
     observer?.disconnect();
     window.clearInterval(timer);
-    session.dispose();
+    runner();
+    if (b07) session.dispose();
   };
 }

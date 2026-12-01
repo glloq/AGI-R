@@ -85,6 +85,28 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Scénarios de mesure B01–B06 (P8, SB-10, 2026-12-01)
+
+- **Scénarios** (`src/core/benchmark-scenarios.ts`) :
+  - B01 galerie du kit ;
+  - B02 « Hauteurs » ;
+  - B03 bureau à taille humaine ;
+  - B04 baies optiques ;
+  - B05 changement de salle toutes les 6 s entre cinq salles ;
+  - B06 vitrine.
+
+  Chacun a une graine. Elle fixe une trajectoire d’environ 60 s de ticks, rejouée en boucle (avancer, tourner, arc, reculer) et identique d’une machine à l’autre. La caméra suit le robot et le rendu est continu. Un test unitaire vérifie que la trajectoire de B03 donne le même parcours dans le monde à chaque fois.
+- **Protocole** (docs/03) : 10 s d’échauffement, 120 s de mesure, 3 passes. Un « essai court » (2 s + 10 s, 1 passe) sert aux vérifications et n’a pas valeur de mesure.
+- **Ce qui est mesuré à chaque image** : temps, travail CPU, appels de rendu, triangles, et temps GPU par requête de minuterie (`EXT_disjoint_timer_query_webgl2`) quand le navigateur l’expose (« N/A » sinon).
+- **Ce qui est calculé par passe** : images par seconde, intervalles p50/p95/p99/max, pauses de plus de 250 ms, CPU et GPU p50/p95, appels et triangles maximum, ticks perdus, mémoire des textures estimée, tas JavaScript au début et à la fin, temps de chargement des salles (B05).
+- **Transitions** : une transition et la seconde qui la suit sont exclues des intervalles.
+- **Critères** : la page compare chaque passe aux critères proposés pour le profil normal et indique toujours « NON QUALIFIÉ ».
+- **Export JSON et CSV** : commit de la version (`__AGI_R_COMMIT__`), navigateur, GPU et pilote annoncés, cœurs, mémoire, DPR, taille du canvas, profil et une ligne par passe. Aucune donnée n’est envoyée automatiquement.
+- **Ajouts au moteur** : la session accepte un pilote automatique (`autopilot`) et des rappels par image (`onFrame`, `onGpu`), utilisés seulement par Benchmark. `View.gpuName` donne le GPU tel que le navigateur l’annonce.
+- **Essai court ici** (Chromium SwiftShader, 1238 × 622, profil normal) : B01 13,4 i/s ; B02 13,3 ; B03 18,0 ; B04 10,7 (15 ticks perdus) ; B05 13,0 ; B06 12,5 (74 appels). Le rendu logiciel n’atteint pas les critères, comme attendu. Ces chiffres ne qualifient aucun matériel.
+- **Tests** : `tests/benchmark-scenarios.test.ts` (scènes existantes, déterminisme, statistiques, transitions exclues, critères, CSV, parcours rejoué) et e2e « scénarios B03 et B05 en essai court » (passe mesurée, export JSON et CSV, transition et temps de chargement de B05).
+- **Reste** : passer le protocole complet sur les machines de référence (HD 520 / 8 Go, HD 4400–4600 / 4 Go, UHD 620, HD 4000 exploratoire).
+
 ## Reflets réservés au profil Fluidité, cause des échecs de CI (2026-12-01)
 
 Les styles de salle (laboratoire propre, atelier, archives, chaufferie) et la salle « Hauteurs » fixaient `lighting.reflections`. La carte d’environnement s’appliquait donc aussi en profil normal. Mesure en rendu logiciel (Chromium SwiftShader, 1280 × 720), robot qui tourne 3 s :

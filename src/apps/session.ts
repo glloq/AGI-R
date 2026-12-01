@@ -21,6 +21,7 @@ import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
 import { capturePhoto } from './session-photo';
 import { estimateTextureMemory } from '../rendering/texture-memory';
+import { GpuTimer } from '../rendering/gpu-timer';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
@@ -30,6 +31,11 @@ export function startSession(
     kit?: KitPack; continuous?: boolean; editable?: boolean;
     /** The robot's notebook (the campaign keeps one for the whole visit); a fresh one otherwise. */
     notebook?: Notebook; roomTitle?: (id: string) => string;
+    /** Benchmark: drives the robot from the tick index instead of the keyboard (B01–B06). */
+    autopilot?: (tick: number) => readonly [number, number];
+    /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
+    onFrame?: (sample: { frame: number; time: number; cpu: number; calls: number; triangles: number }) => void;
+    onGpu?: (frame: number, ms: number) => void;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -149,6 +155,10 @@ export function startSession(
   const status = host.querySelector<HTMLElement>('[data-status]')!;
   const hud = host.querySelector<HTMLElement>('[data-hud]')!;
   const canvas = view.renderer.domElement;
+  /** Benchmark only: GPU time per frame when the browser exposes a timer query. */
+  const gpuTimer = options.onFrame ? new GpuTimer(view.renderer.getContext() as WebGL2RenderingContext) : undefined;
+  if (gpuTimer) canvas.dataset.gpuTimer = gpuTimer.available ? 'available' : 'unavailable';
+  let drawnFrames = 0;
   const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
   canvas.tabIndex = 0;
   let gripNotice = '';
@@ -227,7 +237,7 @@ export function startSession(
       const target = photoTarget();
       if (target?.mechanism?.type === 'photo-reader') actions.push({ type: 'read-photo', entity: target.id, code: photo.code });
     }
-    const drive = [-z, x] as const;
+    const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
@@ -267,8 +277,10 @@ export function startSession(
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
+        gpuTimer?.begin();
         try {
           view.draw(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look());
+          gpuTimer?.end(drawnFrames);
         } catch (error) {
           unavailable = true;
           suspend();
@@ -331,6 +343,12 @@ export function startSession(
       if (draw) {
         previousRenderAt = time;
         metrics.record(time, renderMs);
+        if (options.onFrame) {
+          const { calls, triangles } = view.renderer.info.render;
+          options.onFrame({ frame: drawnFrames, time, cpu: renderMs, calls, triangles });
+          for (const { frame: measured, ms } of gpuTimer?.poll() ?? []) options.onGpu?.(measured, ms);
+        }
+        drawnFrames++;
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
       expose('projectionThrow', projectionThrow.toFixed(2));
@@ -497,6 +515,10 @@ export function startSession(
       };
     },
     get diagnostics() { return latest; },
+    /** What the benchmark records about the machine: GPU as reported, software rendering, canvas size. */
+    get environment() {
+      return { gpu: view.gpuName ?? null, software: view.software ?? null, width: canvas.width, height: canvas.height };
+    },
     /** Camera orbit, kept when the editor rebuilds the session. */
     get orbit() { return orbit; },
     set orbit(value: Orbit) {
@@ -566,6 +588,7 @@ export function startSession(
       controller.abort();
       robotLoad?.abort();
       suspend();
+      gpuTimer?.dispose();
       view.dispose();
     },
   };

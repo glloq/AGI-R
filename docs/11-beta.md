@@ -62,6 +62,25 @@ Noter : le lien exact (avec `scene` et `station`), le navigateur et la machine (
 - Le GLB de salle n’emporte pas encore les UV ni les textures des surfaces (le pack de textures et le fichier « salle avec ses images » le font).
 - Aucun playtest humain de la campagne n’a encore été mené : difficulté et durée sont à évaluer.
 
+## Mesurer une machine : scénarios B01–B06
+
+C’est la mesure qui manque pour qualifier les anciens PC. Ouvrir [Benchmark](https://glloq.github.io/AGI-R/#/benchmark) sur la machine à tester, navigateur en plein écran, rien d’autre d’ouvert, portable branché sur le secteur.
+
+1. Choisir le profil graphique dans **Réglages** : « Normal » pour une machine avec Intel HD 520 et 8 Go, « Économique » pour une HD 4400/4600 avec 4 Go.
+2. Dans « B01–B06 · Scénarios déterministes », choisir un scénario et **Protocole complet** : 10 s d’échauffement puis 120 s de mesure, 3 passes, soit environ 7 minutes par scénario. Le robot suit seul une trajectoire fixe : ne pas toucher au clavier.
+3. À la fin, **Exporter le scénario JSON** (ou CSV) et envoyer le fichier avec le modèle exact de la machine.
+
+| Scénario | Ce qu’il charge |
+|---|---|
+| B01 Géométrie, matériaux et instances | Galerie du kit low poly |
+| B02 Lumières et ombres | Salle « Hauteurs » : lumière principale avec ombre, plafonniers, ascenseurs |
+| B03 Robot et collisions | Bureau à taille humaine, contacts répétés avec les murs et le mobilier |
+| B04 Optique et shaders | Baies optiques : rayons, miroirs, filtres |
+| B05 Transitions et fuites | Une salle différente toutes les 6 s, temps de chargement et mémoire |
+| B06 Salle mixte | La vitrine, toutes les familles de mécanismes |
+
+Le fichier contient : images par seconde, percentiles de l’intervalle entre images, travail CPU, temps GPU si le navigateur le donne (sinon « N/A »), pauses de plus de 250 ms, appels de rendu, mémoire des textures estimée, ticks perdus, GPU et pilote tels que le navigateur les annonce, commit de la version. Le tableau indique si les critères proposés pour le profil normal sont atteints ([03-performance](03-performance.md) : 19 à 20,5 i/s, p95 de l’intervalle ≤ 55 ms, p95 CPU et GPU < 45 ms, aucune pause). Un résultat reste **NON QUALIFIÉ** tant que les machines de référence n’ont pas toutes été mesurées. « Essai court » sert seulement à vérifier que tout fonctionne.
+
 ## Mesurer le chargement B07
 
 Ouvrir [Benchmark](https://glloq.github.io/AGI-R/#/benchmark), sélectionner un mode de chargement puis cliquer sur **Rejouer le démarrage**. Garder le profil graphique et la résolution identiques. Exporter le JSON après le chargement du robot. Pour chaque mode, comparer trois démarrages avec cache froid et trois rechargements dans le même contexte. Relever le navigateur, le matériel et le réglage de cache utilisé.

@@ -208,3 +208,39 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   // Growth after garbage collection stays under 16 Mio (heap noise, caches of a few kilobytes).
   expect(after.heap - before.heap).toBeLessThan(16 * 1024 * 1024);
 });
+
+test('scénarios B03 et B05 en essai court : passe mesurée, critères, export JSON et CSV', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await page.goto('./#/benchmark');
+  await expect(page.locator('[data-metrics]').first()).toContainText(/"fps"/, { timeout: 30_000 });
+  const runner = page.locator('[data-bench-runner]');
+  await runner.getByLabel('Protocole').selectOption('short');
+  const { readFileSync } = await import('node:fs');
+  for (const id of ['B03', 'B05']) {
+    await runner.getByLabel('Scénario').selectOption(id);
+    await runner.getByRole('button', { name: 'Lancer le scénario' }).click();
+    await expect(runner.locator('[data-bench-status]')).toContainText(`${id} terminé : 1 passe(s)`, { timeout: 60_000 });
+    await expect(runner.locator('[data-bench-results] tbody tr')).toHaveCount(1);
+    const pending = page.waitForEvent('download');
+    await runner.getByRole('button', { name: 'Exporter le scénario JSON' }).click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe(`agi-r-${id.toLowerCase()}-short.json`);
+    const report = JSON.parse(readFileSync((await download.path())!, 'utf8'));
+    expect(report).toMatchObject({ format: 'agi-r-benchmark', scenario: id, protocol: 'short', qualification: 'NON QUALIFIÉ' });
+    expect(report.commit).toMatch(/^[0-9a-f]{7}$|^inconnu$/);
+    const [run] = report.runs;
+    expect(run.frames).toBeGreaterThan(5);
+    expect(run.fps).toBeGreaterThan(0);
+    expect(typeof run.normalGateMet).toBe('boolean');
+    if (id === 'B05') {
+      // One room change in 10 s of measurement (every 6 s), its load time recorded.
+      expect(run.transitions).toBeGreaterThanOrEqual(1);
+      expect(run.loadMsMax).toBeGreaterThan(0);
+    } else expect(run.lostTicks).toBeGreaterThanOrEqual(0);
+    const csvPending = page.waitForEvent('download');
+    await runner.getByRole('button', { name: 'Exporter le scénario CSV' }).click();
+    const csv = readFileSync((await (await csvPending).path())!, 'utf8');
+    expect(csv.split('\n')[0]).toContain('intervalP95');
+    expect(csv.trim().split('\n')).toHaveLength(2);
+  }
+});

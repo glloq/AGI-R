@@ -130,6 +130,8 @@ export class View {
   private hostHeight = 0;
   private readonly observer: ResizeObserver;
   readonly software: boolean | undefined;
+  /** GPU and driver as the browser reports them (benchmark exports), when it does. */
+  readonly gpuName: string | undefined;
   /** Camera volume of the closed room (orbit view never leaves it). */
   readonly interior: Interior | undefined;
   readonly textureLimit: number;
@@ -152,9 +154,8 @@ export class View {
     const context = canvas.getContext('webgl2', { antialias: false });
     if (!context) throw new Error('WebGL 2 est requis pour afficher la salle.');
     const debug = context.getExtension('WEBGL_debug_renderer_info');
-    this.software = debug ? /swiftshader|llvmpipe|software/i.test(
-      String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)),
-    ) : undefined;
+    this.gpuName = debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : undefined;
+    this.software = this.gpuName === undefined ? undefined : /swiftshader|llvmpipe|software/i.test(this.gpuName);
     this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
     this.interior = roomInterior(world.room);
     this.renderer = new T.WebGLRenderer({ canvas, context });
