@@ -142,6 +142,8 @@ function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, contex
       result.textContent = 'Réponse acceptée.';
       context.seen({ answer: value });
     } else if (response === 'incorrect') result.textContent = 'Réponse incorrecte.';
+    // Ghost Protocol: a decoy code (archives of a former installation) gets its own reaction, as text.
+    else if (response === 'ghost') result.textContent = context.world.ghostMessage(context.entity.id);
     else result.textContent = 'Commande indisponible.';
   };
   return { element: form, update: () => undefined, focus: () => input.focus() };

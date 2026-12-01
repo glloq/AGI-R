@@ -158,6 +158,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .robot-dial { position: relative; width: 92px; height: 92px; }
 .zoom-ring { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: none; }
 .zoom-ring:focus-visible { outline: 2px solid #7fe8ff; border-radius: 50%; }
+.zoom-ring.is-disabled { opacity: .35; cursor: not-allowed; }
 .zoom-track, .zoom-fill { fill: none; stroke-width: 6; stroke-linecap: round; }
 .zoom-track { stroke: #ffffff40; }
 .zoom-fill { stroke: #f2b632; }
@@ -207,23 +208,6 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .jump-charge[hidden] { display: none; }
 .jump-charge i { display: block; height: 100%; background: linear-gradient(90deg, #f2b632, #ffe08a); }
 
-
-#boot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  max-width: 1200px;
-  margin: 1rem auto;
-  padding: 1rem 1.25rem;
-  border: 1px solid #6b5840;
-  border-left: 4px solid #e6b77f;
-  background: #17252e;
-}
-#boot[hidden] { display: none; }
-#boot strong { color: #f2c68f; font-family: monospace; }
-#boot p { margin: 0.35rem 0 0; }
 .sandbox-editor form, .sandbox-editor fieldset { display: grid; gap: 6px; min-width: 0; }
 .sandbox-editor fieldset { margin: 4px 0; padding: 8px; border: 1px solid var(--line); border-radius: 5px; }
 .sandbox-editor legend { padding: 0 4px; font-size: 0.85rem; }
@@ -391,13 +375,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .visual-secret output { position: static; display: block; margin: 6px 0; padding: 0; background: none; color: #b9c9d1; font-size: .9rem; }
 .visual-secret .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .visual-secret-previews canvas { width: 100%; height: auto; max-height: 12rem; object-fit: contain; image-rendering: pixelated; background: #000; border: 1px solid #2f4450; }
-/* Loading: a modal card over the page, not a block that pushes the game down. */
-#boot { position: fixed; z-index: 50; left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(34rem, calc(100% - 2rem)); margin: 0;
-  box-shadow: 0 0 0 100vmax rgba(5, 10, 14, .6), 0 12px 40px #000a; border-radius: 8px; }
-#boot > div::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
-  border: 2px solid #e6b77f; border-right-color: transparent; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
-@keyframes boot-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #boot > div::before { animation: none; } }
 /* Editor tool modes, over the view (top right, from top to bottom), with the grid and rotation
    steps as vertical sliders on their left. */
 .editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }

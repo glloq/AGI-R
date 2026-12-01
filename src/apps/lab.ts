@@ -356,6 +356,13 @@ export function mount(host: HTMLElement) {
     editor.select(undefined);
     tools.arm('spawn');
   });
+  // « Niveau » : nothing selected, the inspector shows the room's settings (shown if hidden).
+  host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => {
+    editor.select(undefined);
+    const inspector = host.querySelector<HTMLButtonElement>('[data-toggle-panel="right"]')!;
+    if (inspector.getAttribute('aria-pressed') !== 'true') inspector.click();
+    requestAnimationFrame(() => host.querySelector<HTMLElement>('[data-object-settings] section')?.scrollIntoView({ block: 'start' }));
+  };
   // Right panel: settings of the selection adapted to its type, or of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open(), arm: kind => tools.arm(kind) });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.

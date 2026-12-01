@@ -1,5 +1,5 @@
 import { TICK_SECONDS } from '../core/clock';
-import { World } from './world';
+import { World, type WorldOptions } from './world';
 import type { WorldAction, WorldSnapshot } from './world-snapshot';
 
 /** Everything the player did during one fixed tick: held drive axes and discrete actions. */
@@ -23,8 +23,9 @@ export function simulateTick(world: World, input: TickInput = {}, onAction?: (ac
 }
 
 /** Runs `ticks` ticks from a room (or a snapshot of it), feeding sparse inputs by tick index. */
-export function replay(room: unknown, entries: readonly ReplayEntry[], ticks: number, from?: WorldSnapshot) {
-  const world = from ? World.restore(room, from) : new World(room);
+export function replay(room: unknown, entries: readonly ReplayEntry[], ticks: number, from?: WorldSnapshot, options: WorldOptions = {}) {
+  // `options`: campaign capabilities and installed modules, for a room replayed in its campaign.
+  const world = from ? World.restore(room, from, options) : new World(room, options);
   if (!world) throw new Error('Instantané incompatible avec la salle.');
   const byTick = new Map<number, ReplayEntry>();
   for (const entry of entries) {

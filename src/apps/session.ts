@@ -10,6 +10,7 @@ import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import { rayBox } from '../runtime/editor-pick';
 import type { Entity } from '../content/room';
+import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
@@ -107,11 +108,21 @@ export function startSession(
   let charging: { ticks: number } | undefined;
   let capturePending = false;
   let captureFailed = false;
+  /**
+   * Level capabilities (docs/30): an unavailable one refuses its control with a short reason in
+   * the status line. Within a session they can only be gained (a floppy), never lost.
+   */
+  let capabilityNotice = '';
+  const allowed = (id: CapabilityId) => {
+    if (world.can(id)) return true;
+    capabilityNotice = ` · ${capabilityRefusal(id, world.capability(id))}`;
+    return false;
+  };
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
   const robotHud = mountRobotViewHud(host, {
-    shoot: () => { if (firstPerson && readyToSimulate() && !paused) capturePending = true; },
-    zoom: fov => { viewZoom = clamp(fov, LENS.min, LENS.max); },
+    shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
+    zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
     toggleProjector: () => queue.push({ type: 'projector', toggle: true }),
     lean: direction => leanHead(direction),
     // Each photo is projected at its real size from where it was taken (1:1 throw, set by World).
@@ -224,6 +235,10 @@ export function startSession(
   const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
   canvas.tabIndex = 0;
   let gripNotice = '';
+  function toggleBinoculars() {
+    if (binoculars) binoculars = false;
+    else if (allowed('zoom')) binoculars = true;
+  }
   /**
    * Target chosen with Tab or a click (World.interactables), kept while the same things are in
    * reach; undefined (or anything new coming into reach): the first one, controls first.
@@ -421,8 +436,17 @@ export function startSession(
         if (record) options.onPhotoDisk?.(record);
       }
       if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      // A refusal for want of a capability explains itself; any action that works clears it.
+      const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
+        : action.type === 'grip' || action.type === 'rotate-grip' ? 'gripper' : action.type === 'photo' ? 'camera'
+          : action.type === 'memorize' || (action.type === 'photo-undo' && action.slot === 'memory') ? 'photoMemory'
+            : action.type === 'projector' ? (!world.can('projector') ? 'projector' : action.slot === 'memory' || action.disk ? 'photoMemory' : undefined)
+              : undefined;
+      if (needs && (result === false || result === 'blocked') && !world.can(needs)) allowed(needs);
+      else if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') capabilityNotice = '';
       if (action.type === 'grip') {
-        gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
+        gripNotice = result === 'blocked' && !world.can('gripper') ? ''
+          : result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
@@ -499,7 +523,7 @@ export function startSession(
       }
       if (capturePending && !view.transitioning) {
         capturePending = false;
-        if (firstPerson) {
+        if (firstPerson && allowed('camera')) {
           const marker = photoTarget()?.mechanism;
           const shot = capturePhoto(world, view.renderer.getContext(), view.camera, photo, marker?.type === 'photo-clue' ? marker.code : undefined);
           captureFailed = !shot;
@@ -570,6 +594,7 @@ export function startSession(
         } : undefined,
         undo: { last: projector.last?.previous !== undefined, memory: projector.memory?.previous !== undefined && projector.canMemorize },
         exposure: photo.exposure,
+        camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
       });
       expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
@@ -582,7 +607,7 @@ export function startSession(
         }
       }
       const { list, target } = targets();
-      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice, target, targets: list });
+      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
@@ -656,7 +681,7 @@ export function startSession(
     if (key === 'a' && !event.repeat) setFirstPerson(!firstPerson);
     if (key === '+' || key === '-') {
       const delta = key === '+' ? -3 : 3;
-      if (firstPerson) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max);
+      if (firstPerson) { if (allowed('zoom')) viewZoom = clamp(viewZoom + delta, LENS.min, LENS.max); }
       else if (binoculars) zoom = clamp(zoom + delta, 12, 38);
       else turnOrbit({ distance: delta / 12 });
     }
@@ -677,7 +702,7 @@ export function startSession(
     if ((key === 'r' || key === 't') && !event.repeat) queue.push({ type: 'rotate-grip', direction: key === 'r' ? -1 : 1 });
     if (key === 'e' && !event.repeat) {
       if (firstPerson) {
-        capturePending = true;
+        if (allowed('camera')) capturePending = true;
         return;
       }
       // E opens the target's panel (or acts at once on a single-action control); E again closes it.
@@ -691,10 +716,10 @@ export function startSession(
     if (key === ' ') {
       // Space hops (and never scrolls the page while playing); held, it charges a higher jump.
       event.preventDefault();
-      if (!event.repeat && !firstPerson && !charging) charging = { ticks: 0 };
+      if (!event.repeat && !firstPerson && !charging && allowed('jump')) charging = { ticks: 0 };
     }
-    if (key === 'b' && !event.repeat) binoculars = !binoculars;
-    if (key === 'n' && !event.repeat && !options.editable) {
+    if (key === 'b' && !event.repeat) toggleBinoculars();
+    if (key === 'n' && !event.repeat && !options.editable && (notes.open || allowed('notebook'))) {
       pressed.clear();
       world.stopDrive();
       notes.toggle();
@@ -743,7 +768,7 @@ export function startSession(
   canvas.addEventListener('contextmenu', event => {
     event.preventDefault();
     if (options.editable) return;
-    binoculars = !binoculars;
+    toggleBinoculars();
   }, { signal });
   canvas.addEventListener('wheel', event => {
     if (firstPerson) return;
@@ -850,7 +875,7 @@ export function startSession(
     },
     /** The robot's notebook (N) and its dialog. */
     notebook,
-    toggleNotebook: () => notes.toggle(),
+    toggleNotebook: () => { if (notes.open || allowed('notebook')) notes.toggle(); },
     dispose() {
       photo.dropPending();
       robotHud.dispose();

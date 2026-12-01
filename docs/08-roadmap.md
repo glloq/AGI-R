@@ -2,7 +2,7 @@
 
 Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. Ne pas créer le donjon final avant le laboratoire. L’état ci-dessous date du 2026-12-01 ; le détail est dans le [suivi d’avancement](17-suivi-avancement.md).
 
-**Légende.** ✅ fait et testé · 🟡 partiel · 🔬 qualification matérielle à faire.
+**Légende.** ✅ fait et testé · 🟡 partiel · ⬜ spécifié, non commencé · 🔬 qualification matérielle à faire.
 
 | Lot | État | Travail | Critère de sortie |
 |---|---|---|---|
@@ -16,6 +16,9 @@ Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. 
 | P7 | 🟡 | Studio MVP et Lab | créer/importer/configurer salle et règle sans code, export/import, undo/redo, Jouer ici ; lab par primitive |
 | P8 | 🟡 🔬 | Benchmarks complets, packaging GitHub Pages, durcissement | B01–B06, 50 transitions, tests e2e, aucune qualification matérielle sans mesures, build Pages validé |
 | P9 | 🟡 | Contenu prototype six salles | énigmes individuelles et composée, playtests, pas de blocage |
+| BOOT-V5 | ✅ 🔬 | Écran de démarrage V5 (branche `feat/loading-animation-v5`), carte compacte aux rechargements internes, fond limité au démarrage | e2e du démarrage, mesure boot avant/après ; [proposition](29-proposition-studio-chargement-ghost.md) |
+| LS | 🟡 | Réglages de niveau (panneau « Niveau ») et capacités du robot dès le début ou par disquette | LS-1 à LS-4 de [30-parametres-niveau.md](30-parametres-niveau.md) |
+| GP | ✅ | Ghost Protocol : codes leurres sur terminal, archives statiques | GP-1 à GP-4 de [31-ghost-protocol.md](31-ghost-protocol.md), après LS-1/LS-2 |
 
 **Extension optique et photographique (lots O0–O7) : ✅ implémentés et testés, 🔬 qualification matérielle B04 à faire.** Le lot P5 se poursuit par les lots O0 à O7 : socle commun, support photo, miroirs plans, lentilles, filtres et capteurs, branches, banc optique, qualification. Faisabilité, écarts et critères : [moteur optique](27-moteur-optique-faisabilite.md). Guide auteur : [énigmes optiques](28-guide-enigmes-optiques.md).
 
