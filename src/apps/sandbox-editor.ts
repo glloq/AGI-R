@@ -807,6 +807,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const copies = members.map(source => {
       const [x, y, z] = source.position;
       const copy: Entity = { ...structuredClone(source), id: ids.get(source.id)!, position: [x + 0.25, y, z + 0.25] as Vec3 };
+      // A copy of a wall of the floor plan is a free block: the plan only owns what it generated.
+      delete copy.structure;
       if (source.parent && ids.has(source.parent)) copy.parent = ids.get(source.parent);
       return copy;
     });
