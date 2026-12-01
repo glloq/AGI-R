@@ -1,6 +1,6 @@
 // Player et campagne.
 import { expect, test } from '@playwright/test';
-import { west, face, approachPrompt, driveUntil, goTo, faceTowards } from './helpers';
+import { west, face, approachPrompt, driveUntil, goTo, faceTowards, turnSteps } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
@@ -80,10 +80,7 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   // Baie optique : trois crans de manivelle orientent le rayon rouge vers le détecteur.
   await goTo(page, 1.4, 1.35);
   await faceTowards(page, 1.4, 0.9, 'Manivelle du miroir');
-  for (let press = 0; press < 3; press++) {
-    await page.keyboard.press('e');
-    await page.clock.runFor(100);
-  }
+  await turnSteps(page, 3, true);
   await goTo(page, 0.35, 0.2);
   await goTo(page, 0.35, -1.75);
   await faceTowards(page, 0, -2.2);

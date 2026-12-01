@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { settings, selectStation } from './helpers';
+import { settings, selectStation, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -94,7 +94,7 @@ test('affiche le démarrage avant le moteur et joue en économique pendant le tr
     await expect(page.locator('[data-profile]')).toHaveValue('normal');
     await expect(canvas).toHaveAttribute('data-robot-model', 'loading');
     await canvas.focus();
-    await page.keyboard.press('e');
+    await turnSteps(page, 1);
     await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
     resumeModel();
     await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
@@ -136,7 +136,7 @@ test('joue avec le modèle léger sans télécharger le GLB et garde les signaux
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
   await canvas.focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   expect(requests).toBe(0);
 });
@@ -164,7 +164,7 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
     await expect(page.locator('[data-load-details]')).toContainText('0 en cours');
     await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Fermer' }).click();
     await canvas.focus();
-    await page.keyboard.press('e');
+    await turnSteps(page, 1);
     await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   } finally {
     release();

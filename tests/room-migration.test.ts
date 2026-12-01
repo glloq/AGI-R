@@ -5,7 +5,7 @@ import reference from '../src/content/reference.json';
 
 test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
   const migrated = roomSchema.parse(reference);
-  expect(migrated.schemaVersion).toBe(5);
+  expect(migrated.schemaVersion).toBe(6);
   expect(migrated.entities.map(entity => entity.id)).toEqual(reference.entities.map(entity => entity.id));
   expect(migrated.links).toEqual(reference.links.map(link => ({ input: 'in', ...link })));
   const v1 = { ...createClosedRoom('migrated', 'Migration', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 1 };
@@ -39,4 +39,19 @@ test('décrit les erreurs de validation en français avec leur chemin', async ()
   expect(text).toContain('title : valeur trop petite');
   expect(text).toContain('clé inconnue extra');
   expect(describeError(new Error('simple'))).toBe('simple');
+});
+
+test('v5 → v6 : ajoute seulement la fiche de lecture facultative', () => {
+  const v5 = { ...createClosedRoom('reading', 'Lecture', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 5 };
+  const migrated = roomSchema.parse(v5);
+  expect(migrated.schemaVersion).toBe(6);
+  expect(migrated.entities.map(entity => entity.id)).toEqual(v5.entities.map(entity => entity.id));
+  const withReading = { ...migrated, entities: [...migrated.entities, {
+    id: 'plaque', label: 'Plaque', position: [0, 1, 0], size: [0.2, 0.2, 0.02], color: '#cccccc', solid: false,
+    inspect: { title: 'Plaque', text: 'Tourner deux crans.' },
+  }] };
+  expect(roomDocumentSchema.safeParse(withReading).success).toBe(true);
+  // Text or picture required; unknown pictures refused.
+  expect(roomDocumentSchema.safeParse({ ...withReading, entities: [...migrated.entities, { ...withReading.entities.at(-1), inspect: { title: 'Vide' } }] }).success).toBe(false);
+  expect(roomDocumentSchema.safeParse({ ...withReading, entities: [...migrated.entities, { ...withReading.entities.at(-1), inspect: { artwork: 'nope' } }] }).success).toBe(false);
 });

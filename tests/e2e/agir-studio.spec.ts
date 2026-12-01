@@ -781,3 +781,27 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   expect(room.lighting.sun).toBe(true);
   expect(room.lighting.key.azimuth).toBe(90);
 });
+
+test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fiche de lecture', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const entity = page.locator('[data-sandbox-editor]').getByLabel(/^Entité/);
+  const settings = page.locator('[data-object-settings]');
+  await entity.selectOption('crank');
+  await expect(settings.locator('[data-step-preview="crank"] .step-mark')).toHaveCount(8);
+  await entity.selectOption('lever');
+  const preview = settings.locator('[data-step-preview="lever"]');
+  await expect(preview.locator('.step-mark')).toHaveCount(3);
+  await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').fill('-40 ; 0 ; 20 ; 40');
+  await preview.getByRole('button', { name: 'Appliquer les crans' }).click();
+  await expect(settings.locator('[data-step-preview="lever"] .step-mark')).toHaveCount(4);
+  await entity.selectOption('terminal');
+  const reading = settings.locator('[data-reading-fields]');
+  await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
+  await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
+  const room = await downloadRoom(page);
+  expect(room.schemaVersion).toBe(6);
+  expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
+  expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
+});

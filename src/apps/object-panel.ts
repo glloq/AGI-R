@@ -259,6 +259,73 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
     return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint), apply);
   }
 
+  /**
+   * What the player will see in the focus panel of a crank or lever (docs/22): the same dial or
+   * detent arc, read-only. Lever detents are edited here in degrees (a list, not a simple field).
+   */
+  async function stepSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'crank' | 'lever' }>) {
+    // Same widgets as the game panels, loaded only when a crank or lever is selected.
+    const { degrees, detentsWidget, dialWidget } = await import('./focus-widgets');
+    const section = el('section', { className: 'step-preview' }, el('h3', {}, 'Panneau du joueur'),
+      el('p', { className: 'hint' }, 'Aperçu du panneau ouvert avec E : le joueur choisit directement un cran.'));
+    section.dataset.stepPreview = mechanism.type;
+    if (mechanism.type === 'crank') {
+      section.append(dialWidget({ label: entity.label, stops: mechanism.stops, index: 0 }).element);
+      return section;
+    }
+    section.append(detentsWidget({ label: entity.label, angles: mechanism.detents, index: 0 }).element);
+    const list = el('input', { value: mechanism.detents.map(degrees).join(' ; ') });
+    list.dataset.field = 'detents';
+    const apply = el('button', { type: 'button' }, 'Appliquer les crans');
+    apply.onclick = () => {
+      const values = list.value.split(/[;\s]+/).filter(Boolean).map(value => Number(value.replace(',', '.')) * Math.PI / 180);
+      if (values.some(value => !Number.isFinite(value))) {
+        editor.report('Crans : des angles en degrés, séparés par des points-virgules.');
+        return;
+      }
+      update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: values.map(value => Number(value.toFixed(4))) } }));
+      // The button keeps the focus, which normally keeps the panel: redraw the preview anyway.
+      void render(true);
+    };
+    section.append(field('Crans (degrés, croissants, 2 à 12)', list), apply);
+    return section;
+  }
+
+  /**
+   * Reading view of any entity (schema v6 `inspect`): a sharp text and/or picture the player
+   * opens with E within 2.5 m, in every graphics profile. Clue markings have one automatically.
+   */
+  function readingFields(entity: Entity) {
+    const section = el('section', { className: 'reading-fields' }, el('h3', {}, 'Lecture (Inspecter)'));
+    section.dataset.readingFields = '';
+    const clue = entity.mechanism?.type === 'decal' && entity.mechanism.clue;
+    section.append(el('p', { className: 'hint' }, clue
+      ? 'Marquage indice : le joueur le lit déjà en gros plan (E). Un texte ajouté ici le complète.'
+      : 'Texte ou image que le joueur lit en gros plan avec E, net dans tous les profils graphiques.'));
+    const title = el('input', { maxLength: 40, value: entity.inspect?.title ?? '', placeholder: entity.label });
+    const text = el('textarea', { rows: 3, maxLength: 600, value: entity.inspect?.text ?? '' });
+    text.dataset.field = 'inspect-text';
+    const artwork = el('select');
+    artwork.add(new Option('Sans image', ''));
+    for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
+    artwork.value = entity.inspect?.artwork ?? '';
+    const apply = el('button', { type: 'button' }, 'Appliquer la fiche de lecture');
+    apply.onclick = () => {
+      const inspect = {
+        ...(title.value.trim() ? { title: title.value.trim() } : {}),
+        ...(text.value.trim() ? { text: text.value.trim() } : {}),
+        ...(artwork.value ? { artwork: artwork.value as Artwork } : {}),
+      };
+      update(entity.id, item => {
+        const { inspect: _previous, ...rest } = item;
+        void _previous;
+        return (inspect.text || inspect.artwork ? { ...rest, inspect } : rest) as Entity;
+      });
+    };
+    section.append(field('Titre', title), field('Texte', text), field('Image', artwork), apply);
+    return section;
+  }
+
   function jsonSection(entity: Entity) {
     const text = el('textarea', { rows: 8, value: JSON.stringify(entity.mechanism ?? {}, null, 2), spellcheck: false });
     const apply = el('button', { type: 'button' }, 'Valider le mécanisme');
@@ -341,7 +408,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       } else if (typeof value === 'number') {
         const input = el('input', { type: 'number', step: 'any', value: String(value) });
         input.dataset.field = key;
-        input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) apply(input.valueAsNumber); };
+        input.onchange = () => {
+          if (!Number.isFinite(input.valueAsNumber)) return;
+          apply(input.valueAsNumber);
+          // A crank's step count changes its dial preview.
+          if (mechanism.type === 'crank' && key === 'stops') void render(true);
+        };
         section.append(field(name, input));
       } else if (fieldChoices[key]) {
         const select = el('select');
@@ -390,7 +462,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
       else if (mechanism) body.append(genericSection(entity, mechanism));
       else body.append(el('p', { className: 'hint' }, 'Objet de décor : forme, matériaux et collisions se règlent ci-dessus.'));
-      body.append(jsonSection(entity));
+      if (mechanism?.type === 'crank' || mechanism?.type === 'lever') body.append(await stepSection(entity, mechanism));
+      body.append(readingFields(entity), jsonSection(entity));
     }
     // The selection may have changed while pictures were loading.
     if (shown === key) container.replaceChildren(body);

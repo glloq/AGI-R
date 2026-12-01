@@ -7,7 +7,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 ## Principes
 
 - **Pas de troisième éditeur.** Le Studio assemble les modules existants : moteur (`session.ts`), édition 3D (`sandbox-editor.ts`), champs communs (`entity-fields.ts`), palette (`content/pieces.ts`), prefabs, scènes de référence (`lab-catalog.ts`), validation (`sandbox-checks.ts`), textures (`studio-textures.ts`).
-- **Une seule source de vérité** : le document de salle JSON v4, validé par `roomSchema` à chaque modification. Toute édition est annulable.
+- **Une seule source de vérité** : le document de salle JSON (v6), validé par `roomSchema` à chaque modification. Toute édition est annulable.
 - **Ne jamais permettre ce que le moteur ne reproduit pas.** Les collisions sont des boîtes alignées sur les axes (AABB), plus des boîtes composées pour le mobilier. La rotation est donc limitée aux quarts de tour. Les autres pas de rotation apparaissent désactivés, avec leur raison, jusqu’à l’arrivée de collisions orientées testées (OBB).
 - **Indices garantis.** Le mode économique ne réduit jamais un indice : un marquage `clue` reste lisible, la lampe à ombre fonctionnelle est conservée.
 
@@ -46,6 +46,8 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
 
 ## Apparence d’une face
+
+**Panneau du joueur et lecture** : l’inspecteur d’une manivelle ou d’un levier montre son panneau tel que le joueur l’ouvrira avec E (cadran ou arc de crans). Les crans du levier s’y éditent en degrés (« −40 ; 0 ; 40 »). La section « Lecture (Inspecter) » de toute entité règle le titre, le texte et l’image que le joueur lit en gros plan (champ `inspect`, schéma v6). Voir [Interactions focalisées](22-interactions-focalisees.md).
 
 Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. Position, dimensions et nom restent dans « Position et forme » avec « Appliquer à l’entité ».
 

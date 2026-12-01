@@ -28,6 +28,7 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   'photo-lock': { steps: [['photo-lock-1-reader', true], ['photo-lock-1-door', true]], manual: 'Vérifier la photo et la lisibilité de la projection.' },
   moire: { steps: [['moire-1-terminal', true], ['moire-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux trames avant de le saisir.' },
   cipher: { steps: [['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux images avant de le saisir.' },
+  focus: { steps: [['crank-window', true], ['lever-threshold', true], ['terminal', true], ['console', true]], manual: 'Régler chaque commande depuis son panneau (clavier, souris, tactile), vérifier la lisibilité du cadran, de la console et de la consigne en profil économique.' },
   kit: { steps: [['switch', true], ['lamp', true]], manual: 'Vérifier que chaque asset reste lisible, sans trou ni face inversée, en profils économique et normal.' },
   terrain: { steps: [['deck-switch', true], ['socket', true]], manual: 'Vérifier l’inclinaison du robot sur la rampe et la chute depuis le bord de la plateforme.' },
   elevators: { steps: [['lift-cycle', true], ['top-switch', true]], manual: 'Monter avec chacun des trois ascenseurs et vérifier qu’aucun ne descend sur le robot.' },

@@ -12,7 +12,7 @@ export const noteSchema = z.strictObject({
   /** Stable key (room/entity/kind): seeing the same thing again updates the note, never duplicates it. */
   id: z.string().check(z.minLength(1), z.maxLength(160)),
   room: z.string().check(z.minLength(1), z.maxLength(64)),
-  kind: z.enum(['question', 'hint', 'answer', 'disk', 'photo']),
+  kind: z.enum(['question', 'hint', 'answer', 'disk', 'photo', 'reading']),
   title: z.string().check(z.minLength(1), z.maxLength(80)),
   text: z.string().check(z.maxLength(900)),
 });
@@ -81,6 +81,14 @@ export function diskNote(room: string, entity: Entity): Note | undefined {
   const disk = entity.mechanism?.type === 'item' ? entity.mechanism.disk : undefined;
   if (!disk) return undefined;
   return { id: `${room}/${entity.id}/disk`, room, kind: 'disk', title: `Disquette « ${disk.label} »`, text: disk.text ?? 'Lue à la console.' };
+}
+
+/** Note of something read in a focus panel (« Noter ») : its `inspect` text, or the text of a clue marking. */
+export function readingNote(room: string, entity: Entity): Note | undefined {
+  const id = `${room}/${entity.id}/reading`;
+  const title = entity.inspect?.title ?? entity.label;
+  const text = entity.inspect?.text ?? photoNote(room, entity)?.text;
+  return text ? { id, room, kind: 'reading', title, text } : undefined;
 }
 
 /**

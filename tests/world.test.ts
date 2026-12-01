@@ -5,7 +5,7 @@ import { EngineClock, type RenderRate } from '../src/core/clock';
 import { World } from '../src/runtime/world';
 
 it('rejette les références, producteurs multiples et versions invalides', () => {
-  expect(roomSchema.safeParse({ ...fixture, schemaVersion: 6 }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...fixture, schemaVersion: 7 }).success).toBe(false);
   expect(roomSchema.safeParse({ ...fixture, links: [{ from: 'missing', to: 'gate' }] }).success).toBe(false);
   expect(roomSchema.safeParse({ ...fixture, links: [fixture.links[0], fixture.links[0]] }).success).toBe(false);
 });

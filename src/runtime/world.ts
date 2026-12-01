@@ -17,10 +17,13 @@ import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, JUMP_SPEED, rampTop, STEP
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
+import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
+export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 
 
 
@@ -315,6 +318,8 @@ export class World {
     }
     if (action.type === 'jump') return this.jump();
     if (action.type === 'interact') return this.interact(action.entity);
+    if (action.type === 'set-step') return this.setStep(action.entity, action.index);
+    if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
     if (action.type === 'read-photo') {
@@ -746,23 +751,64 @@ export class World {
     return 'blocked';
   }
 
-  nearestInteractable(): Entity | undefined {
-    let closest: Entity | undefined;
-    let distance: number = robotDimensions.reach;
+  /**
+   * Everything E can act on or read from here: controls first, then things only read, each group
+   * nearest first, an exact tie going to the later one in the room as before (the stable order of target selection, Tab). A clue marking
+   * never takes E from the socket it points to. Controls must be within the robot's reach; things
+   * only read (a clue marking, an `inspect` text) within sight range. All visible and unoccluded.
+   */
+  interactables(): Entity[] {
     const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
-    for (const entity of this.room.entities) {
-      if (!entity.mechanism || !ports[entity.mechanism.type].interactive || !this.visible(entity)) continue;
-      if (entity.mechanism.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
-      if (entity.mechanism.type === 'socket' &&
+    const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
+    for (const [order, entity] of this.room.entities.entries()) {
+      const interactive = entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
+      if ((!interactive && !inspectable(entity)) || !this.visible(entity)) continue;
+      if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
+      if (entity.mechanism?.type === 'socket' &&
         (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
-      const position = this.position(entity);
-      const candidate = Math.hypot(position[0] - eye[0], position[1] - eye[1], position[2] - eye[2]);
-      if (candidate <= distance && this.obstruction(eye, position, 0, entity.id) >= 1) {
-        distance = candidate;
-        closest = entity;
-      }
+      const point = this.interactionPoint(entity);
+      const distance = Math.hypot(point[0] - eye[0], point[1] - eye[1], point[2] - eye[2]);
+      if (distance > (interactive ? robotDimensions.reach : INSPECT_RANGE)) continue;
+      if (this.obstruction(eye, point, 0, entity.id) >= 1) found.push({ entity, distance, control: interactive, order });
     }
-    return closest;
+    return found.sort((a, b) => Number(b.control) - Number(a.control) || a.distance - b.distance || b.order - a.order)
+      .map(({ entity }) => entity);
+  }
+
+  nearestInteractable(): Entity | undefined {
+    return this.interactables()[0];
+  }
+
+  /** A painted marking is reached 1 cm in front of its face (its host wall never hides it). */
+  private interactionPoint(entity: Entity): Position {
+    const point = this.position(entity);
+    const marking = entity.mechanism;
+    if (marking?.type !== 'decal') return point;
+    const axis = marking.facing[1] === 'x' ? 0 : marking.facing[1] === 'y' ? 1 : 2;
+    point[axis] += (marking.facing[0] === '+' ? 1 : -1) * (entity.size[axis] / 2 + 0.01);
+    return point;
+  }
+
+  /** The target `id` if E can reach it now (any of the interactables, not only the nearest). */
+  private reachable(id: string) {
+    return this.interactables().find(entity => entity.id === id);
+  }
+
+  /** What the focus panel of `id` offers now, or undefined when it is out of reach. */
+  affordance(id: string): Affordance | undefined {
+    const entity = this.reachable(id);
+    if (!entity) return undefined;
+    if (!entity.mechanism || !ports[entity.mechanism.type].interactive) return { kind: 'read' };
+    const entities = new Map(this.room.entities.map(item => [item.id, item]));
+    return describe(entity, {
+      output: this.outputs.get(id),
+      solved: this.active(id),
+      console: this.consoles.get(id),
+      accepted: this.consoles.output(id),
+      carried: [...this.inventory].flatMap(item => entities.get(item) ?? []),
+      handsFull: this.inventory.size >= INVENTORY_CAPACITY,
+      entity: item => entities.get(item),
+    });
   }
 
   switchState(): Record<string, boolean> {
@@ -797,8 +843,8 @@ export class World {
   }
 
   submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
-    const entity = this.nearestInteractable();
-    if (entity?.id !== id || entity.mechanism?.type !== 'terminal') return 'unavailable';
+    const entity = this.reachable(id);
+    if (entity?.mechanism?.type !== 'terminal') return 'unavailable';
     const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
     if (answer.length > 80 || !entity.mechanism.answers.some(value => normalize(value) === normalize(answer))) {
       return 'incorrect';
@@ -860,18 +906,62 @@ export class World {
   };
 
   private activate(id: string): boolean {
-    const target = this.nearestInteractable();
-    const mechanism = target?.id === id ? target.mechanism : undefined;
+    const target = this.reachable(id);
+    const mechanism = target?.mechanism;
     if (!target || !mechanism) return false;
     const interaction = this.interactions[mechanism.type] as Interaction<Mechanism['type']> | undefined;
     return interaction ? interaction(target, mechanism, this.outputs.get(id)) : false;
   }
 
   /**
-   * E on an AGI-R console: power it on; when on, insert the first carried floppy, else eject the
-   * floppy inside, else power it off. Each step is atomic: a refused output undoes it.
+   * A chosen step of a crank (0..stops-1) or lever detent (0..n-1), from the focus panel. Indices,
+   * never angles from the interface: replays stay exact. Refused out of reach, out of range, when
+   * already there, or when the output is refused (a door would close on the robot).
    */
+  private setStep(id: string, index: number): boolean {
+    const mechanism = this.reachable(id)?.mechanism;
+    if (!Number.isInteger(index) || index < 0) return false;
+    if (mechanism?.type === 'crank') {
+      const angle = index * 2 * Math.PI / mechanism.stops;
+      if (index >= mechanism.stops || Object.is(this.outputs.get(id), angle)) return false;
+      return this.commitOutput(id, angle);
+    }
+    if (mechanism?.type === 'lever') {
+      const angle = mechanism.detents[index];
+      if (angle === undefined || Object.is(this.outputs.get(id), angle) || !this.commitOutput(id, angle)) return false;
+      // The next E goes on from this detent (towards the far end first).
+      this.leverSteps.set(id, index);
+      return true;
+    }
+    return false;
+  }
+
+  /** E on an AGI-R console: power it on; when on, eject the floppy inside, else insert the first carried one, else power off. */
   private useConsole(id: string) {
+    const state = this.consoles.get(id);
+    if (!state) return false;
+    if (!state.power) return this.consoleStep(id, 'power-on');
+    if (state.disk) return this.consoleStep(id, 'eject');
+    const carried = [...this.inventory].find(item => this.isDisk(item));
+    return carried ? this.consoleStep(id, 'insert', carried) : this.consoleStep(id, 'power-off');
+  }
+
+  /** An explicit console operation from the focus panel (the console must be within reach). */
+  private operateConsole(id: string, op: ConsoleOp, item?: string) {
+    return this.reachable(id)?.mechanism?.type === 'ai-console' && this.consoleStep(id, op, item);
+  }
+
+  private isDisk(id: string) {
+    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    return mechanism?.type === 'item' && mechanism.disk !== undefined;
+  }
+
+  /**
+   * One console step, atomic: power on or off (the floppy stays inside), eject the floppy into
+   * the inventory (powered, with a free hand) or insert a carried floppy (powered, slot empty).
+   * A refused output undoes the step.
+   */
+  private consoleStep(id: string, op: ConsoleOp, item?: string) {
     const state = this.consoles.get(id);
     if (!state) return false;
     const commit = (undo: () => void, move?: () => void, rollback?: () => void) => {
@@ -884,20 +974,16 @@ export class World {
       rollback?.();
       return false;
     };
-    if (!state.power) return commit(this.consoles.change(id, { power: true, poweredAt: this.time }));
-    if (state.disk) {
+    if (op === 'power-on') return !state.power && commit(this.consoles.change(id, { power: true, poweredAt: this.time }));
+    if (op === 'power-off') return state.power && commit(this.consoles.change(id, { power: false }));
+    if (!state.power) return false;
+    if (op === 'eject') {
       const disk = state.disk;
-      if (this.inventory.size >= INVENTORY_CAPACITY) return false;
+      if (!disk || this.inventory.size >= INVENTORY_CAPACITY) return false;
       return commit(this.consoles.change(id, { disk: null, diskAt: this.time }), () => this.inventory.add(disk), () => this.inventory.delete(disk));
     }
-    const carried = [...this.inventory].find(item => {
-      const mechanism = this.room.entities.find(entity => entity.id === item)?.mechanism;
-      return mechanism?.type === 'item' && mechanism.disk !== undefined;
-    });
-    if (carried) {
-      return commit(this.consoles.change(id, { disk: carried, diskAt: this.time }), () => this.inventory.delete(carried), () => this.inventory.add(carried));
-    }
-    return commit(this.consoles.change(id, { power: false }));
+    if (state.disk || !item || !this.inventory.has(item) || !this.isDisk(item)) return false;
+    return commit(this.consoles.change(id, { disk: item, diskAt: this.time }), () => this.inventory.delete(item), () => this.inventory.add(item));
   }
 
   /** World time in seconds (console animations read it; the view never writes it). */

@@ -33,6 +33,12 @@ describe('sons par type de mécanisme', () => {
     expect(cueForAction({ type: 'interact', entity: 'b' }, true, entity('push-block'))).toBe('thud');
     expect(cueForAction({ type: 'interact', entity: 'b' }, false, entity('push-block'))).toBeUndefined();
     expect(cueForAction({ type: 'interact', entity: 'm' }, true, entity('item'))).toBe('insert');
+    // Focus panels: a refused step, a floppy in or out, the power switch.
+    expect(cueForAction({ type: 'set-step', entity: 'c' }, false, entity('crank'))).toBe('error');
+    expect(cueForAction({ type: 'set-step', entity: 'c' }, true, entity('crank'))).toBeUndefined();
+    expect(cueForAction({ type: 'console', entity: 'k', op: 'insert' }, true, entity('ai-console'))).toBe('insert');
+    expect(cueForAction({ type: 'console', entity: 'k', op: 'power-on' }, true, entity('ai-console'))).toBe('click');
+    expect(cueForAction({ type: 'console', entity: 'k', op: 'eject' }, false, entity('ai-console'))).toBe('error');
     expect(cueForAction({ type: 'grip' }, 'blocked', undefined)).toBe('error');
   });
 

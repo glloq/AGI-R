@@ -1,8 +1,34 @@
-# Interactions focalisées — étude
+# Interactions focalisées — étude et implémentation
 
-Statut : étude et recommandation, pas une implémentation. Date : 2026-12-01. Base : branche `claude/quirky-mccarthy-xlvyf3`.
+Statut : **implémenté et testé** (lots I1 à I5), le 2026-12-01. Décision : [ADR 0019](adr/0019-panneaux-d-interaction-focalises.md). L’étude d’origine suit ; les écarts décidés pendant l’implémentation sont listés ci-dessous.
 
-Question posée : remplacer la logique actuelle, où E déclenche une action unique, par un **panneau focalisé sur l’objet avec lequel on interagit**. Par exemple, le terminal affiche son écran et une zone de texte, et la manivelle affiche un cadran pour choisir son angle. L’étude recense les cas d’usage, l’expérience à prévoir pour chacun, puis compare les façons de l’implémenter.
+Question posée : remplacer la logique actuelle, où E déclenche une action unique, par un **panneau focalisé sur l’objet avec lequel on interagit**. Par exemple, le terminal affiche son écran et une zone de texte, et la manivelle affiche un cadran pour choisir son angle.
+
+## État d’implémentation
+
+| Lot | État | Où |
+|---|---|---|
+| I1 Noyau, manivelle et levier | Fait | `src/runtime/affordance.ts`, `World.affordance`, action `set-step`, `src/apps/interaction-focus.ts`, `src/apps/focus-widgets.ts` |
+| I2 Terminal et console | Fait | `src/apps/focus-panels.ts` (panneaux réponse et console), action `console`, `src/rendering/console/paint.ts` partagé avec l’écran 3D |
+| I3 Choix de cible | Fait | `World.interactables()`, Tab et Maj+Tab, clic dans la vue, HUD « Cible 2/3 (Tab) » |
+| I4 Lecture | Fait | Schéma de salle v6 (`inspect`), marquages `clue` lisibles d’office, note `reading` au carnet |
+| I5 Studio, tactile, caméra | Fait | Aperçu du cadran et du levier et fiche de lecture dans l’inspecteur, bouton d’action et boutons de cran de 44 px, option « Cadrer » |
+
+Style : les panneaux suivent le kit low poly. Ils utilisent des plaques chanfreinées, des facettes à deux tons sans flou, un cadran polygonal, des bras bicolores à pommeau hexagonal et la console olive et crème du modèle. Le focus clavier est signalé en ambre. Voir `src/style.css` (section « Focus panels ») et `src/apps/focus-widgets.ts`.
+
+Scène de qualification : Lab « Interactions focalisées » (`?page=sandbox&scene=focus`). Tests :
+- unitaires : `tests/interaction-focus.test.ts`, `tests/session-hud.test.ts` et `tests/room-migration.test.ts` ;
+- navigateur : `tests/e2e/focus.spec.ts`, plus le test d’inspecteur dans `tests/e2e/agir-studio.spec.ts`.
+
+Écarts avec l’étude :
+- **Pas de raccourci Maj+E** : E ouvre toujours le panneau d’un réglage, à la demande du projet. Les e2e de campagne passent par le panneau.
+- **Ordre des cibles** : les commandes passent avant les choses seulement lues. Sinon un marquage-indice au sol prendrait E au socle qu’il désigne (salle de démo).
+- **Portée de lecture** : 2,5 m, contre 0,85 m pour les commandes. On lit une affiche sans la toucher.
+- **Tab** n’est capturé que s’il y a au moins deux cibles. Sinon la page garde son ordre de tabulation habituel.
+- **Choix de cible** : il est conservé tant que les mêmes objets restent à portée. Un nouvel objet à portée rend la main à la cible la plus prioritaire.
+- **Conduire depuis la vue** referme le panneau ouvert.
+- **Cadrage caméra** : désactivé par défaut. Le bouton « Cadrer » du panneau l’active, et le choix est mémorisé dans le navigateur. Il n’existe pas dans les sessions éditables du Studio, où l’éditeur possède la caméra.
+- **Inspection et secrets visuels** : le panneau ne montre que les données de l’objet (texte, œuvre, marquage). Il ne superpose jamais d’images, donc un secret en deux images reste illisible sans la projection.
 
 ## 1. Fonctionnement actuel
 
@@ -97,7 +123,7 @@ Le socle reste en action directe tant qu’il n’accepte qu’un `item`. Si un 
 
 ### 3.9 Choix de la cible
 
-Quand plusieurs entités sont à portée, Tab (ou molette en mode focus) passe à la suivante, dans un **ordre stable et déterministe** (distance puis identifiant). Le HUD affiche « E · Manivelle (1/2) ». Le monde valide toujours la cible au moment de l’action.
+Quand plusieurs entités sont à portée, Tab (ou molette en mode focus) passe à la suivante, dans un **ordre stable et déterministe** (distance (à égalité, la dernière dans la salle, comme avant)). Le HUD affiche « E · Manivelle (1/2) ». Le monde valide toujours la cible au moment de l’action.
 
 ### 3.10 Sortie verrouillée, refus
 
@@ -209,9 +235,9 @@ Ordre conseillé : I1 → I2 → I3, puis I4 et I5 selon les besoins de contenu.
 
 ## 7. Risques et questions ouvertes
 
-- **Rythme** : passer par un panneau pour la manivelle ajoute une étape. Il faut garder l’action rapide sur un raccourci (Maj+E = `interact` direct, cran suivant) pour les joueurs habitués et pour les e2e de campagne existants, ou mettre ceux-ci à jour.
+- **Rythme** : passer par un panneau pour la manivelle ajoute une étape. Décision : pas de raccourci, les e2e de campagne ont été mis à jour (`turnSteps`). À surveiller en playtest.
 - **Facilité** : choisir directement un cran rend certaines énigmes plus rapides à résoudre par essais. Cela relève du contenu (nombre de crans, liaisons, fenêtres de tolérance), pas de l’interface. À surveiller en playtest.
 - **Écran** : sur 1366 × 768, le tiroir F1 ne doit pas masquer l’objet réglé ni son effet. Prévoir une position (bas ou côté) selon le rapport d’aspect, et la vérifier en e2e à cette taille.
 - **Manette** : non couverte aujourd’hui. La structure (actions discrètes, ordre de focus) la permet plus tard.
 - **Inspection et triche** : l’inspection ne doit montrer que ce que la vue 3D rend déjà lisible de près. À valider pour chaque type d’indice.
-- **Non mesuré** : aucun coût réel n’est mesuré dans cette étude. Le critère « aucun rendu WebGL supplémentaire quand le panneau est immobile » doit être vérifié par les attributs de diagnostic existants dès I1.
+- **Mesuré en rendu logiciel seulement** : un e2e vérifie que `data-render-state="idle"` est atteint avec le panneau ouvert et immobile. Le chunk des panneaux pèse environ 10 Ko minifiés (4 Ko gzip). Aucune mesure n’a été faite sur une machine cible.

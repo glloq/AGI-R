@@ -51,6 +51,10 @@ export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
 /** Player-issued actions, validated by World and consumed at the start of a simulation tick. */
 export type WorldAction =
   | { readonly type: 'interact'; readonly entity: string }
+  /** Focus panel: go to step `index` of a crank or lever detent (validated by World). */
+  | { readonly type: 'set-step'; readonly entity: string; readonly index: number }
+  /** Focus panel: one explicit operation of an AGI-R console (`item`: the floppy to insert). */
+  | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
   | { readonly type: 'grip' }
   | { readonly type: 'rotate-grip'; readonly direction: -1 | 1 }
   /** A projected photo reaching a reader this tick (the view decides where the photo lands). */

@@ -1,0 +1,247 @@
+import type { Entity } from '../content/room';
+import type { Affordance, Reading } from '../runtime/affordance';
+import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
+import type { World } from '../runtime/world';
+import type { WorldAction } from '../runtime/world-snapshot';
+import { paintConsoleScreen } from '../rendering/console/paint';
+import { paintArtwork, paintDocument } from '../rendering/surfaces/artworks';
+import { decalExtent, paintMarking } from '../rendering/surfaces/decal';
+import type { artworkIds } from '../content/surface-materials';
+import { detentsWidget, dialWidget, type StepWidget } from './focus-widgets';
+
+/**
+ * Contents of the focus panels (docs/22), loaded on first use. A panel shows what the world
+ * describes (`Affordance`, `Reading`) and only ever acts through typed world actions.
+ */
+export interface PanelContext {
+  readonly entity: Entity;
+  readonly world: World;
+  /** Queues a world action for the next tick (logged, replayable). */
+  emit(action: WorldAction): void;
+  /** Terminal answer, applied at once like the former terminal dialog (logged before the next tick). */
+  answer(text: string): ReturnType<World['apply']>;
+  /** Terminal notes for the notebook (question seen, hint unfolded, accepted answer). */
+  seen(seen: { hint?: boolean; answer?: string }): void;
+  /** Writes what is read here into the notebook; false when there is nothing to note. */
+  noteReading(): boolean;
+  /** The single action of a direct control (switch, socket, exit…) that also has something to read. */
+  direct(): void;
+  /** Redraws at once what depends on the world (after a display option changed). */
+  refresh(): void;
+}
+
+export interface Panel {
+  readonly element: HTMLElement;
+  update(affordance: Affordance): void;
+  /** Called at the render cadence (20/30 Hz): only redraws what changed (console screen). */
+  frame?(world: World): void;
+  result?(action: WorldAction, result: unknown): void;
+  focus(): void;
+}
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & Record<string, unknown> = {}, ...children: (Node | string)[]) => {
+  const node = document.createElement(tag);
+  Object.assign(node, props);
+  node.append(...children);
+  return node;
+};
+
+const statusLine = () => el('p', { className: 'focus-status' }, '');
+
+/** The reading view: sharp text and the marking or picture painted again at full resolution. */
+function readingSection(entity: Entity, reading: Reading, context: PanelContext) {
+  const section = el('section', { className: 'focus-reading' });
+  section.dataset.focusReading = '';
+  if (reading.title !== entity.label) section.append(el('h3', {}, reading.title));
+  const decal = reading.decal;
+  let picture: HTMLCanvasElement | undefined;
+  if (decal) {
+    const extent = decalExtent(entity, decal.facing);
+    if (decal.content === 'document' && decal.document) picture = paintDocument(decal.document, extent, 512);
+    else if (decal.content === 'artwork' && decal.artwork) picture = paintArtwork(decal.artwork, extent, decal.frame, 512);
+    else if (decal.content === 'text' || decal.content === 'symbol') picture = paintMarking(decal, entity.color, extent, 512);
+    else if (decal.content === 'texture' && decal.texture) {
+      const slot = el('div', { className: 'focus-picture' });
+      section.append(slot);
+      void import('../loading/pictures').then(pictures => pictures.pictureImage(decal.texture!)).then(image => {
+        if (image) slot.append(Object.assign(image, { role: 'img', ariaLabel: entity.label }));
+        else slot.textContent = 'Image absente de ce navigateur.';
+      });
+    }
+  }
+  if (reading.artwork) picture = paintArtwork(reading.artwork as (typeof artworkIds)[number], [1.4, 1], 'none', 512);
+  if (picture) {
+    picture.setAttribute('role', 'img');
+    picture.setAttribute('aria-label', reading.title);
+    section.append(el('div', { className: 'focus-picture' }, picture));
+  }
+  const text = reading.text ?? (decal?.content === 'document' && decal.document
+    ? [decal.document.title, ...decal.document.lines].join('\n') : decal?.content === 'text' ? decal.text : undefined);
+  // Text painted on the picture stays in the DOM for screen readers, without showing it twice.
+  if (text) section.append(el('p', { className: !reading.text && picture ? 'focus-text visually-hidden' : 'focus-text' }, text));
+  const noteButton = el('button', { type: 'button' }, 'Noter dans le carnet');
+  noteButton.onclick = () => {
+    noteButton.textContent = context.noteReading() ? 'Noté dans le carnet' : 'Déjà noté';
+  };
+  section.append(noteButton);
+  return section;
+}
+
+function stepPanel(affordance: Extract<Affordance, { kind: 'dial' | 'detents' }>, context: PanelContext): Panel {
+  const status = statusLine();
+  const label = `Cran de ${context.entity.label}`;
+  const choose = (index: number) => {
+    status.textContent = '';
+    context.emit({ type: 'set-step', entity: context.entity.id, index });
+  };
+  const widget: StepWidget = affordance.kind === 'dial'
+    ? dialWidget({ label, stops: affordance.stops, index: affordance.index, choose })
+    : detentsWidget({ label, angles: affordance.angles, index: affordance.index, choose });
+  const element = el('div', { className: 'focus-control' }, widget.element,
+    el('p', { className: 'hint' }, `Axe ${affordance.axis.toUpperCase()} · flèches, glisser ou clic sur un cran`), status);
+  let shown = affordance.index;
+  return {
+    element,
+    update(next) {
+      if (next.kind !== affordance.kind) return;
+      shown = next.index;
+      widget.set(shown);
+    },
+    result(action, result) {
+      if (action.type !== 'set-step' || result) return;
+      status.textContent = 'Mouvement refusé : le mécanisme est bloqué.';
+      // Back to the step the world kept.
+      widget.set(shown);
+    },
+    focus: () => widget.focus(),
+  };
+}
+
+function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, context: PanelContext): Panel {
+  const form = el('form', { className: 'focus-terminal' });
+  form.innerHTML = `
+    <p data-question></p>
+    <label>Réponse <input type="text" maxlength="80" required autocomplete="off"></label>
+    <button type="submit">Valider</button>
+    <details><summary>Indice</summary><p data-hint></p></details>
+    <p data-answer-result role="status"></p>`;
+  form.querySelector('[data-question]')!.textContent = affordance.prompt;
+  const hint = form.querySelector('details')!;
+  hint.hidden = !affordance.hint;
+  form.querySelector('[data-hint]')!.textContent = affordance.hint ?? '';
+  const result = form.querySelector('[data-answer-result]')!;
+  const input = form.querySelector('input')!;
+  context.seen({});
+  hint.addEventListener('toggle', () => { if (hint.open) context.seen({ hint: true }); });
+  if (affordance.solved) result.textContent = 'Terminal déjà validé.';
+  form.onsubmit = event => {
+    event.preventDefault();
+    const value = input.value;
+    const response = context.answer(value);
+    if (response === 'accepted') {
+      result.textContent = 'Réponse acceptée.';
+      context.seen({ answer: value });
+    } else if (response === 'incorrect') result.textContent = 'Réponse incorrecte.';
+    else result.textContent = 'Commande indisponible.';
+  };
+  return { element: form, update: () => undefined, focus: () => input.focus() };
+}
+
+function consolePanel(affordance: Extract<Affordance, { kind: 'console' }>, context: PanelContext): Panel {
+  const { entity } = context;
+  const screen = el('canvas', { className: 'focus-screen', width: 256, height: 176 });
+  screen.setAttribute('role', 'img');
+  screen.setAttribute('aria-label', `Écran de ${entity.label}`);
+  const sharp = el('input', { type: 'checkbox' });
+  const actions = el('div', { className: 'focus-actions' });
+  const readout = el('div', { className: 'focus-disk' });
+  readout.setAttribute('aria-live', 'polite');
+  const status = statusLine();
+  const element = el('div', { className: 'focus-console' },
+    el('div', { className: 'focus-screen-frame' }, screen),
+    el('label', { className: 'inline' }, sharp, ' Lecture nette (sans balayage)'), readout, actions, status);
+  let screenShown = '';
+  sharp.onchange = () => {
+    screenShown = '';
+    context.refresh();
+  };
+  const op = (name: string, action: WorldAction, disabled?: string) => {
+    const button = el('button', { type: 'button', disabled: disabled !== undefined }, name);
+    if (disabled) button.title = disabled;
+    button.dataset.op = JSON.stringify(action);
+    button.onclick = () => {
+      status.textContent = '';
+      context.emit(action);
+    };
+    return button;
+  };
+  function render(state: Extract<Affordance, { kind: 'console' }>) {
+    const id = entity.id;
+    const buttons = [state.power
+      ? op('Éteindre', { type: 'console', entity: id, op: 'power-off' })
+      : op('Allumer', { type: 'console', entity: id, op: 'power-on' })];
+    if (state.disk) {
+      buttons.push(op(`Éjecter « ${state.disk.label} »`, { type: 'console', entity: id, op: 'eject' },
+        !state.power ? 'Allumez la console pour éjecter.' : state.handsFull ? 'Mains pleines : posez un objet.' : undefined));
+    }
+    for (const disk of state.carried) {
+      buttons.push(op(`Insérer « ${disk.label} »`, { type: 'console', entity: id, op: 'insert', item: disk.id },
+        !state.power ? 'Allumez la console pour insérer une disquette.' : state.disk ? 'Lecteur occupé : éjectez d’abord.' : undefined));
+    }
+    // Rebuilding the buttons must not drop the keyboard focus: the same operation keeps it,
+    // otherwise the first available one takes it.
+    const focused = actions.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.op : undefined;
+    actions.replaceChildren(...buttons);
+    if (focused !== undefined) (buttons.find(button => button.dataset.op === focused && !button.disabled) ?? buttons.find(button => !button.disabled))?.focus();
+    const reasons = buttons.flatMap(button => button.disabled && button.title ? [button.title] : []);
+    const hints = [...new Set(reasons)];
+    if (!state.carried.length && !state.disk) hints.push('Aucune disquette portée.');
+    actions.append(...hints.map(text => el('p', { className: 'hint' }, text)));
+    readout.replaceChildren(...(state.disk ? [
+      el('strong', {}, `Disquette « ${state.disk.label} »${state.disk.accepted && state.power ? ' · acceptée' : ''}`),
+      el('p', {}, state.power ? state.disk.text ?? 'Contenu sans texte.' : 'Console éteinte : rien n’est lu.'),
+    ] : [el('p', { className: 'hint' }, 'Lecteur vide.')]));
+  }
+  render(affordance);
+  return {
+    element,
+    update(next) { if (next.kind === 'console') render(next); },
+    frame(current) {
+      const state = current.consoles.get(entity.id);
+      if (entity.mechanism?.type !== 'ai-console' || !state) return;
+      const view = consoleScreen(entity.mechanism, state, insertedDisk(current.room.entities, state), current.seconds);
+      const key = screenKey(view) + (sharp.checked ? '|sharp' : '');
+      if (key === screenShown) return;
+      screenShown = key;
+      paintConsoleScreen(screen, view, !sharp.checked);
+    },
+    result(action, result) {
+      if (action.type === 'console' && !result) status.textContent = 'Opération refusée.';
+    },
+    focus: () => (actions.querySelector<HTMLButtonElement>('button:not(:disabled)') ?? sharp).focus(),
+  };
+}
+
+/** Builds the panel of a focused entity: its reading (if any) then its control. */
+export function buildPanel(affordance: Affordance, reading: Reading | undefined, context: PanelContext): Panel {
+  const parts: HTMLElement[] = [];
+  if (reading) parts.push(readingSection(context.entity, reading, context));
+  let control: Panel | undefined;
+  if (affordance.kind === 'dial' || affordance.kind === 'detents') control = stepPanel(affordance, context);
+  else if (affordance.kind === 'answer') control = answerPanel(affordance, context);
+  else if (affordance.kind === 'console') control = consolePanel(affordance, context);
+  else if (affordance.kind === 'direct') {
+    const button = el('button', { type: 'button', className: 'focus-direct' }, 'Actionner');
+    button.onclick = () => context.direct();
+    control = { element: button, update: () => undefined, focus: () => button.focus() };
+  }
+  if (control) parts.push(control.element);
+  const element = el('div', { className: 'focus-body' }, ...parts);
+  return {
+    element,
+    update: next => control?.update(next),
+    frame: world => control?.frame?.(world),
+    result: (action, result) => control?.result?.(action, result),
+    focus: () => control ? control.focus() : element.querySelector<HTMLElement>('button')?.focus(),
+  };
+}

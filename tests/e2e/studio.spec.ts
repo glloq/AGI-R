@@ -167,7 +167,7 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   for await (const chunk of stream) chunks.push(chunk);
   const schema = JSON.parse(Buffer.concat(chunks).toString());
   expect(schema.properties.links).toBeDefined();
-  expect(schema.properties.schemaVersion.const).toBe(5);
+  expect(schema.properties.schemaVersion.const).toBe(6);
 });
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
@@ -296,7 +296,7 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
   await expect(editor).toHaveValue(/"shape": "ramp"/);
   await expect(editor).toHaveValue(/"type": "elevator"/);
   await expect(editor).toHaveValue(/"style": "ceiling"/);
-  await expect(editor).toHaveValue(/"schemaVersion": 5/);
+  await expect(editor).toHaveValue(/"schemaVersion": 6/);
 });
 
 test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {
