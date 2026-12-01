@@ -333,7 +333,7 @@ export function mount(host: HTMLElement) {
     const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  });
+  }, part => void settings.focusLight(part));
   // Right panel: settings of the selection adapted to its type, or of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor);
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.

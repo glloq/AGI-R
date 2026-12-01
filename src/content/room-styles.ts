@@ -106,5 +106,6 @@ export function applyRoomStyle(room: Room, style: RoomStyleId): Room {
     if (entity.mechanism?.type === 'light') return { ...entity, color: preset.lamps };
     return entity;
   });
-  return roomSchema.parse({ ...room, lighting: preset.lighting, entities });
+  // The style sets the mood; the author's fill suns stay (they are not part of a style).
+  return roomSchema.parse({ ...room, lighting: { ...preset.lighting, ...(room.lighting?.fill ? { fill: room.lighting.fill } : {}) }, entities });
 }

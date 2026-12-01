@@ -831,15 +831,21 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
     await page.keyboard.press('e');
     // Slow runners draw a frame every few hundred milliseconds: the photo may take a while.
+    // The status line says why when it does not come (not in the robot view, capture refused).
+    let state = '';
     await expect.poll(async () => {
       await page.clock.runFor(100);
+      state = `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')}`;
       return Number(await canvas.getAttribute('data-photos'));
-    }, { timeout: 20_000 }).toBeGreaterThan(photos);
+    }, { timeout: 20_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
+      throw new Error(`${(error as Error).message}\n${shooting} · état : ${state}`);
+    });
     const clues = await clueContrast(page);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);
     return clues;
   };
+  let shooting = '';
   const measured: Record<string, Record<string, number>> = { eco: {}, normal: {} };
   // Eye: 0.9 m from the north wall, in the lamp beam. Arrow: 1.1 m ahead on the floor. Ceiling
   // code: 2.4 m up, 1.15 m ahead, the gaze raised by about 1.07 rad (0.007 rad per pixel dragged).
@@ -852,6 +858,7 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     await setProfile(page, profile);
     await canvas.focus();
     for (const { clue, place, towards, lookUp } of shots) {
+      shooting = `${profile} : ${clue}`;
       await goTo(page, ...place);
       await faceTowards(page, ...towards);
       const found = (await photograph(lookUp)).find(item => item.id.endsWith(clue));

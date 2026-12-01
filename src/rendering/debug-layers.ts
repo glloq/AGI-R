@@ -1,5 +1,6 @@
 import * as T from 'three';
-import type { Entity } from '../content/room';
+import type { Entity, Room } from '../content/room';
+import { fillDirections } from './fill-light';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
 
@@ -70,6 +71,35 @@ export function lightLines(entity: Entity): number[] {
 }
 
 /**
+ * The room's suns as rays falling on the middle of the room, from where their light comes: the
+ * shadow sun (one long ray) and the three fill suns (shorter rays).
+ */
+export function sunLines(room: Room): number[] {
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  for (const { position, size } of room.entities) {
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis]!, position[axis]! - size[axis]! / 2);
+      max[axis] = Math.max(max[axis]!, position[axis]! + size[axis]! / 2);
+    }
+  }
+  if (!Number.isFinite(min[0]!)) return [];
+  const centre = [(min[0]! + max[0]!) / 2, min[1]! + 0.05, (min[2]! + max[2]!) / 2] as const;
+  const ray = (direction: { x: number; y: number; z: number }, from: number, to: number) => [
+    centre[0] + direction.x * from, centre[1] + direction.y * from, centre[2] + direction.z * from,
+    centre[0] + direction.x * to, centre[1] + direction.y * to, centre[2] + direction.z * to,
+  ];
+  const light = room.lighting;
+  const out: number[] = [];
+  if (light?.sun ?? true) {
+    const [direction] = fillDirections({ azimuth: light?.key?.azimuth ?? -38.7, elevation: light?.key?.elevation ?? 51.3 });
+    out.push(...ray(direction!, 0.2, 2.2));
+  }
+  if (light?.fill) for (const direction of fillDirections(light.fill)) out.push(...ray(direction, 0.6, 1.4));
+  return out;
+}
+
+/**
  * Line overlays of the debug layers, one draw call per layer. Collision boxes are rebuilt when
  * something moves (doors, blocks, lifts); lights and zones once per room.
  */
@@ -112,7 +142,7 @@ export class DebugOverlay {
     if (this.room !== world.room) {
       this.room = world.room;
       const lights = world.room.entities.filter(entity => entity.mechanism?.type === 'light');
-      this.set('lights', lights.flatMap(lightLines));
+      this.set('lights', [...lights.flatMap(lightLines), ...sunLines(world.room)]);
       const zones = world.room.entities.filter(entity => entity.mechanism?.type === 'zone');
       this.set('zones', zones.flatMap(zone => boxEdges(zone.position, zone.size)));
       this.counts = { ...this.counts, lights: lights.length, zones: zones.length };

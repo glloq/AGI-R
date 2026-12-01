@@ -22,40 +22,79 @@ const field = (label: string, control: HTMLElement) => el('label', {}, label, co
 const range = (min: number, max: number, step: number, value: number, label: string) =>
   el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), title: label, ariaLabel: label });
 
+/** Default fill light when the author switches it on (faint, cool, three suns at 35°). */
+export const DEFAULT_FILL = { intensity: 0.25, color: '#dfe8ff', azimuth: 0, elevation: 35 } as const;
+
+/** The global light parts, in the scene tree and the inspector (`data-light-part`). */
+export type LightPart = 'ambient' | 'fill' | 'sun' | 'shadows';
+
+export const LIGHT_PARTS: readonly { part: LightPart; label: string; kind: string }[] = [
+  { part: 'ambient', label: 'Ciel et sol (ambiance)', kind: 'Ambiance' },
+  { part: 'fill', label: 'Soleils d’ambiance · 3 × 120°', kind: 'Sans ombre' },
+  { part: 'sun', label: 'Soleil à ombre portée', kind: 'Soleil' },
+];
+
 /**
- * Ambient light, sky and ground colours, key light (sun) and its shadow, contact shadows and
- * reflections: every control previews live (no rebuild) and records one undo step when released.
- * Shared by the room panel of the inspector and the « Éclairage » panel.
+ * The global light of the room, one section per part: ambience (sky and ground colours), fill
+ * light (three faint suns 120° apart, no shadow, ADR 0018), the single shadow-casting sun with its
+ * orientation, then contact shadows and reflections. Every control previews live (no rebuild) and
+ * records one undo step when released. Shared by the room panel of the inspector and the
+ * « Éclairage » panel.
  */
 export function ambienceControls(room: Room, editor: Editor) {
   const light = room.lighting;
   const ambient = range(0, 4, 0.02, light?.ambient ?? 2, 'Lumière ambiante');
   const ambientColor = el('input', { type: 'color', value: light?.ambientColor ?? '#e8f8ff' });
   const ground = el('input', { type: 'color', value: light?.ground ?? '#445260' });
+  const fillValue = light?.fill ?? DEFAULT_FILL;
+  const fill = el('input', { type: 'checkbox', checked: Boolean(light?.fill) });
+  fill.dataset.field = 'fill';
+  const fillIntensity = range(0, 2, 0.01, fillValue.intensity, 'Intensité des soleils d’ambiance');
+  const fillColor = el('input', { type: 'color', value: fillValue.color });
+  const fillAzimuth = range(-180, 180, 5, fillValue.azimuth, 'Rotation des soleils d’ambiance');
+  const fillElevation = range(5, 85, 1, fillValue.elevation, 'Hauteur des soleils d’ambiance');
   const sun = el('input', { type: 'checkbox', checked: light?.sun ?? true });
-  const keyIntensity = range(0, 8, 0.1, light?.key?.intensity ?? 2.4, 'Intensité de la lumière principale');
+  sun.dataset.field = 'sun';
+  const keyIntensity = range(0, 8, 0.1, light?.key?.intensity ?? 2.4, 'Intensité du soleil');
   const keyColor = el('input', { type: 'color', value: light?.key?.color ?? '#fff1db' });
-  const azimuth = range(-180, 180, 5, light?.key?.azimuth ?? -38.7, 'Direction de la lumière principale');
-  const elevation = range(10, 90, 1, light?.key?.elevation ?? 51.3, 'Hauteur de la lumière principale');
+  const azimuth = range(-180, 180, 5, light?.key?.azimuth ?? -38.7, 'Direction du soleil (azimut)');
+  const elevation = range(10, 90, 1, light?.key?.elevation ?? 51.3, 'Hauteur du soleil');
   const contact = el('input', { type: 'checkbox', checked: light?.contact ?? true });
   const reflections = range(0, 1, 0.05, light?.reflections ?? 0, 'Reflets');
+  const fillControls = [fillIntensity, fillColor, fillAzimuth, fillElevation];
+  const sunControls = [keyIntensity, keyColor, azimuth, elevation];
+  const enable = () => {
+    for (const control of fillControls) control.disabled = !fill.checked;
+    for (const control of sunControls) control.disabled = !sun.checked;
+  };
+  enable();
   const read = () => ({
     ambient: ambient.valueAsNumber, ambientColor: ambientColor.value, ground: ground.value, sun: sun.checked,
     key: { intensity: keyIntensity.valueAsNumber, color: keyColor.value, azimuth: azimuth.valueAsNumber, elevation: elevation.valueAsNumber },
+    ...(fill.checked ? { fill: { intensity: fillIntensity.valueAsNumber, color: fillColor.value, azimuth: fillAzimuth.valueAsNumber, elevation: fillElevation.valueAsNumber } } : {}),
     contact: contact.checked, reflections: reflections.valueAsNumber || undefined,
   });
-  for (const control of [ambient, ambientColor, ground, sun, keyIntensity, keyColor, azimuth, elevation, contact, reflections]) {
-    control.oninput = () => editor.previewLighting(read());
-    control.onchange = () => editor.commit({ ...editor.document!, lighting: read() });
+  for (const control of [ambient, ambientColor, ground, fill, ...fillControls, sun, ...sunControls, contact, reflections]) {
+    control.oninput = () => { enable(); editor.previewLighting(read()); };
+    control.onchange = () => { enable(); editor.commit({ ...editor.document!, lighting: read() }); };
   }
+  const part = (name: LightPart, title: string, ...children: (Node | string)[]) => {
+    const section = el('div', { className: 'light-part' }, el('h4', {}, title), ...children);
+    section.dataset.lightPart = name;
+    return section;
+  };
   return [
-    el('h4', {}, 'Ambiance'), field('Lumière ambiante', ambient), field('Couleur du ciel', ambientColor), field('Couleur renvoyée par le sol', ground),
-    el('h4', {}, 'Lumière principale'),
-    el('label', { className: 'inline' }, sun, ' Allumée, avec ombres portées (calculées une fois, mises à jour quand un objet bouge)'),
-    field('Intensité', keyIntensity), field('Couleur', keyColor), field('Direction (azimut)', azimuth), field('Hauteur dans le ciel', elevation),
-    el('h4', {}, 'Ombres et reflets'),
-    el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
-    field('Reflets de l’environnement (faces brillantes, métal, profil Fluidité)', reflections),
+    part('ambient', 'Ambiance (ciel et sol)', field('Lumière ambiante', ambient), field('Couleur du ciel', ambientColor), field('Couleur renvoyée par le sol', ground)),
+    part('fill', 'Soleils d’ambiance · 3 × 120°',
+      el('label', { className: 'inline' }, fill, ' Allumés : trois soleils très faibles, sans ombre, éclairent chaque face selon son orientation'),
+      field('Intensité (faible)', fillIntensity), field('Couleur', fillColor), field('Rotation de l’ensemble (°)', fillAzimuth), field('Hauteur dans le ciel (°)', fillElevation),
+      el('p', { className: 'hint' }, 'Calculés en une seule sonde de lumière : le coût d’une ambiance, pas de trois lumières.')),
+    part('sun', 'Soleil à ombre portée',
+      el('label', { className: 'inline' }, sun, ' Allumé, avec ombres portées (calculées une fois, mises à jour quand un objet bouge)'),
+      field('Intensité', keyIntensity), field('Couleur', keyColor), field('Orientation (azimut, °)', azimuth), field('Hauteur dans le ciel (°)', elevation)),
+    part('shadows', 'Ombres et reflets',
+      el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
+      field('Reflets de l’environnement (faces brillantes, métal, profil Fluidité)', reflections)),
   ];
 }
 

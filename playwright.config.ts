@@ -11,6 +11,8 @@ export default defineConfig({
   timeout: process.env.CI ? 60_000 : 30_000,
   use: {
     baseURL: 'http://127.0.0.1:4173/AGI-R/',
+    // A screenshot of each failed test (uploaded by the CI with the page snapshot).
+    screenshot: 'only-on-failure',
     launchOptions: {
       executablePath: process.env.AGI_R_CHROMIUM || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

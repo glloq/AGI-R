@@ -1,3 +1,4 @@
+import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS } from '../content/room';
 import { loadingSlot } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
@@ -97,6 +98,11 @@ export class View {
   private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
   private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
+  /**
+   * Fill light: three faint suns 120° apart as one light probe (fill-light.ts). Always in the
+   * scene (zero when the room has none) so switching it never recompiles the shaders.
+   */
+  private readonly fill = new T.LightProbe();
   private readonly contact = new ContactShadows();
   private contactDirty = true;
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
@@ -186,7 +192,7 @@ export class View {
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
-    this.scene.add(this.hemisphere, this.contact.group, this.debug.group);
+    this.scene.add(this.hemisphere, this.fill, this.contact.group, this.debug.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
     sun.shadow.mapSize.set(1024, 1024);
@@ -636,6 +642,9 @@ export class View {
     if (sunWas !== this.sunOn || this.lampShadowKey === 'init') this.applyShadowPlan();
     this.sun.intensity = lighting?.key?.intensity ?? 2.4;
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
+    if (lighting?.fill) fillHarmonics(lighting.fill, this.fill.sh);
+    else this.fill.sh.zero();
+    this.renderer.domElement.dataset.fillLight = lighting?.fill ? lighting.fill.intensity.toFixed(2) : 'off';
     this.fitShadow(world);
     this.contact.group.visible = lighting?.contact ?? true;
     // Environment reflections only in the « Fluidité » profile, at the room's strength (default

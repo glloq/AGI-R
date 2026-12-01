@@ -306,6 +306,15 @@ export const roomDocumentSchema = z.strictObject({
       /** Direction the light comes from, in degrees: azimuth around Y, elevation above the floor. */
       azimuth: z._default(num(-360, 360), -38.7), elevation: z._default(num(10, 90), 51.3),
     })),
+    /**
+     * Fill light (« soleils d’ambiance ») : three suns 120° apart, very faint and never casting a
+     * shadow, so every face reads by its orientation. Drawn as one light probe (ADR 0018).
+     */
+    fill: z.optional(z.strictObject({
+      intensity: z._default(num(0, 2), 0.25), color: z._default(color, '#dfe8ff'),
+      /** Azimuth of the first sun (the others follow at +120° and +240°) and their elevation, in degrees. */
+      azimuth: z._default(num(-360, 360), 0), elevation: z._default(num(5, 85), 35),
+    })),
     /** Soft patches under objects and the robot (one draw call); on by default. */
     contact: z.optional(z.boolean()),
     /** Strength of the soft environment reflections on glossy and metal faces (0 = none). */

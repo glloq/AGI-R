@@ -85,6 +85,24 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Soleils d’ambiance à 120° et soleil à ombre orientable (2026-12-01)
+
+Décision : [ADR 0018](adr/0018-soleils-d-ambiance-en-sonde.md).
+
+- **Soleils d’ambiance** (`lighting.fill`, facultatif) : trois soleils très faibles à 120° les uns des autres, sans ombre, réglables en intensité (0,25 par défaut), couleur, rotation de l’ensemble et hauteur. Ils sont rendus en une seule sonde de lumière (harmoniques sphériques d’ordre 2, `src/rendering/fill-light.ts`) : le coût d’une ambiance, pas de trois lumières. Le canvas expose `data-fill-light`.
+- **Soleil à ombre portée** : la lumière principale, seule à projeter une ombre de soleil, orientable par azimut et hauteur.
+- **Studio** :
+  - l’arborescence commence par « Lumière globale » (ciel et sol, soleils d’ambiance, soleil à ombre portée, avec leur état) ;
+  - un clic ouvre la section correspondante de l’inspecteur, encadrée ;
+  - les mêmes sections figurent dans le panneau « Éclairage » ;
+  - le calque « Lumières » trace les rayons des soleils.
+- **Contenus** : les modèles fermés du Studio et la salle « Terrain accidenté » allument les soleils d’ambiance. Un style de salle les conserve.
+- **Mesure** (rendu logiciel, 960 × 540, 300 boîtes, indicative car prise pendant la suite e2e) : ambiance seule 25,4 à 28,3 ms par image, avec la sonde 26,8 à 28,9 ms, avec trois lumières directionnelles 28,5 à 29,6 ms. Le test e2e mesure la luminance de la salle à une lampe : 0,192 sans soleils d’ambiance, 0,231 à l’intensité 1,5.
+- **Tests** :
+  - `tests/fill-light.test.ts` (directions à 120°, éclairement de chaque mur, dessous jamais négatif, intensité et couleur, schéma, rayons du calque, styles et modèles) ;
+  - e2e « lumière globale » (arborescence, section encadrée, aucun créneau d’ombre pris, luminance, orientation du soleil, salle téléchargée).
+- **Limites** : les soleils d’ambiance n’éclairent pas les capteurs de lumière de la logique. Le rayon du calque « Lumières » se met à jour au relâchement du curseur, pas pendant l’aperçu.
+
 ## Chenilles suspendues, petit saut et terrain accidenté (2026-12-01)
 
 Décision : [ADR 0017](adr/0017-suspension-chenilles-et-saut.md).

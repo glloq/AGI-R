@@ -66,7 +66,8 @@ export function roughTerrainRoom(): Room {
   const room = roomSchema.parse({
     ...shell,
     spawn: [0, 0, 3.5],
-    lighting: { ambient: 1.2, ambientColor: '#e8f0ff', ground: '#4a4f52', sun: true, key: { intensity: 1.8, color: '#fff1db', azimuth: -40, elevation: 55 }, contact: true },
+    // Slopes read by their shade: three faint fill suns light each face by its orientation.
+    lighting: { ambient: 0.9, ambientColor: '#e8f0ff', ground: '#4a4f52', sun: true, key: { intensity: 1.8, color: '#fff1db', azimuth: -40, elevation: 55 }, fill: { intensity: 0.35, color: '#dfe8ff', azimuth: 20, elevation: 30 }, contact: true },
     entities: [...shell.entities, ...entities],
   });
   const styled = applyRoomStyle(room, 'workshop');

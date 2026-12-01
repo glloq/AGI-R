@@ -55,7 +55,7 @@ Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotatio
 
 | Type sélectionné | Section |
 |---|---|
-| Rien | Salle : dimensions (salles construites par le Studio), ambiance (intensité, couleurs du ciel et du sol), lumière principale (intensité, couleur, direction, ombres), ombres de contact, reflets, batterie — en aperçu direct |
+| Rien | Salle : dimensions (salles construites par le Studio), ambiance (intensité, couleurs du ciel et du sol), soleils d’ambiance à 120° sans ombre (intensité, couleur, rotation, hauteur), soleil à ombre portée (intensité, couleur, orientation), ombres de contact, reflets, batterie — en aperçu direct. Les lignes « Lumière globale » de l’arborescence ouvrent directement la section voulue |
 | Affiche, tableau, photo, plan, document, marquage | Affichage : œuvres et cadres en vignettes, document avec aperçu, indice nécessaire |
 | Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat) |
 | Console AGI-R | Visages chargés en vignettes, visage de repos, accueil, disquettes acceptées |

@@ -311,3 +311,8 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .lighting-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; }
 .lighting-name { font-weight: 600; }
 .lighting-line { display: flex; gap: 0.75rem; align-items: end; }
+
+/* Global light parts of the room panel (ambience, fill suns, shadow sun): the one chosen in the
+   scene tree is outlined. */
+.light-part { border-left: 2px solid transparent; padding-left: 6px; margin-left: -8px; }
+.light-part[data-focused='true'] { border-left-color: var(--accent, #4cd9ff); }

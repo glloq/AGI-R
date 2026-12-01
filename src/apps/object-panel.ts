@@ -5,7 +5,7 @@ import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-st
 import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { describeError } from '../content/validation-messages';
 import type { mountSandboxEditor } from './sandbox-editor';
-import { ambienceControls } from './lighting-panel';
+import { ambienceControls, type LightPart } from './lighting-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -360,10 +360,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
     return section;
   }
 
+  /** Global light part chosen in the scene tree (its inspector section is outlined). */
+  let lightPart: LightPart | undefined;
+
   /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
+    if (entity) lightPart = undefined;
     const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { lighting: room.lighting, battery: room.battery, size: roomSize(room) })}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
@@ -390,8 +394,24 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
     }
     // The selection may have changed while pictures were loading.
     if (shown === key) container.replaceChildren(body);
+    showLightPart();
+  }
+
+  /** A global light part chosen in the scene tree: its section, outlined and in view. */
+  function showLightPart() {
+    for (const section of container.querySelectorAll<HTMLElement>('[data-light-part]')) {
+      if (section.dataset.lightPart === lightPart) {
+        section.dataset.focused = 'true';
+        section.scrollIntoView({ block: 'nearest' });
+      } else delete section.dataset.focused;
+    }
+  }
+  async function focusLight(part: LightPart) {
+    lightPart = part;
+    if (editor.selection) editor.select(undefined);
+    await render(true);
   }
 
   const stop = editor.onChange(() => void render());
-  return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };
+  return { render: () => render(true), focusLight, dispose: () => { stop(); container.replaceChildren(); } };
 }

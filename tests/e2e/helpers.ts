@@ -73,10 +73,14 @@ export async function face(page: Page, heading: number, paused = false) {
     const remaining = await error();
     if (Math.abs(remaining) < 0.16) return;
     const tap = remaining > 0 ? 'd' : 'KeyA';
+    // A one-tick tap turns R-01 by about 0.007 rad (it accelerates at 6 rad/s²): a slow runner
+    // overshoots by half a radian before the key is released. Hold for as many ticks as the error
+    // needs (about 0.0033·n² while held plus the braking), from 1 to 10.
+    const hold = Math.max(1, Math.min(10, Math.round(Math.sqrt(Math.abs(remaining) / 0.006))));
     const start = await ticks();
     await page.keyboard.down(tap);
     try {
-      for (let wait = 0; wait < 200 && await ticks() === start; wait++) await page.waitForTimeout(5);
+      for (let wait = 0; wait < 400 && await ticks() - start < hold; wait++) await page.waitForTimeout(5);
     } finally {
       await page.keyboard.up(tap);
     }

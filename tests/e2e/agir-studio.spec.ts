@@ -729,3 +729,55 @@ test('panneau Éclairage : toutes les lumières, ombres par profil, réglage imm
   await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
 });
+
+test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l’arborescence et réglés dans l’inspecteur', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-fill-light', 'off');
+  // Edit view lit like the game (no work light), so the fill shows.
+  await page.getByRole('button', { name: 'Éclairage' }).click();
+  const panel = page.getByRole('dialog', { name: 'Éclairage' });
+  await panel.getByLabel('Vue en édition').selectOption('lit');
+  await panel.getByRole('button', { name: 'Fermer l’éclairage' }).click();
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
+  await expect(tree.locator('[data-tree-item="global-light"]')).toContainText('Lumière globale');
+  await expect(tree.locator('[data-tree-item="light:fill"]')).toContainText('Sans ombre · éteint');
+  await expect(tree.locator('[data-tree-item="light:sun"]')).toContainText('Soleil · éteint');
+  // The tree row opens the room panel at the fill section.
+  await tree.locator('[data-tree-item="light:fill"] .scene-tree-row').click();
+  const fill = page.locator('[data-object-settings] [data-light-part="fill"]');
+  await expect(fill).toHaveAttribute('data-focused', 'true');
+  await expect(fill.getByLabel('Intensité des soleils d’ambiance')).toBeDisabled();
+  const shadows = await canvas.getAttribute('data-shadow-lights');
+  await page.waitForTimeout(400);
+  const dark = await viewLuminance(page);
+  await fill.locator('input[data-field="fill"]').check();
+  await expect(canvas).toHaveAttribute('data-fill-light', '0.25');
+  await expect(fill.getByLabel('Intensité des soleils d’ambiance')).toBeEnabled();
+  await expect(tree.locator('[data-tree-item="light:fill"]')).toContainText('Sans ombre');
+  await expect(tree.locator('[data-tree-item="light:fill"]')).not.toContainText('éteint');
+  // No shadow slot taken: the three suns cast none.
+  await expect(canvas).toHaveAttribute('data-shadow-lights', shadows!);
+  // At 0.25 the fill is meant to be barely visible (it only lifts the black faces): measured at 1.5.
+  const intensity = fill.getByLabel('Intensité des soleils d’ambiance');
+  await intensity.fill('1.5');
+  await intensity.dispatchEvent('change');
+  await expect(canvas).toHaveAttribute('data-fill-light', '1.50');
+  let lit = dark;
+  await expect.poll(async () => (lit = await viewLuminance(page)), { timeout: 15_000 }).toBeGreaterThan(dark + 0.01);
+  console.log('fill-luminance', dark.toFixed(3), lit.toFixed(3));
+  // The shadow sun: chosen from the tree, switched on, then oriented.
+  await tree.locator('[data-tree-item="light:sun"] .scene-tree-row').click();
+  const sun = page.locator('[data-object-settings] [data-light-part="sun"]');
+  await expect(sun).toHaveAttribute('data-focused', 'true');
+  await sun.locator('input[data-field="sun"]').check();
+  await sun.getByLabel('Direction du soleil (azimut)').fill('90');
+  await sun.getByLabel('Direction du soleil (azimut)').dispatchEvent('change');
+  await expect(tree.locator('[data-tree-item="light:sun"]')).not.toContainText('éteint');
+  const room = await downloadRoom(page);
+  expect(room.lighting.fill).toEqual({ intensity: 1.5, color: '#dfe8ff', azimuth: 0, elevation: 35 });
+  expect(room.lighting.sun).toBe(true);
+  expect(room.lighting.key.azimuth).toBe(90);
+});

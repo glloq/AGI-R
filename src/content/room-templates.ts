@@ -191,9 +191,10 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
   }
   return roomSchema.parse({
     ...room, spawn,
-    // Closed rooms: a soft overhead key light casts the room's cached shadows (optics stays dark).
+    // Closed rooms: a soft overhead key light casts the room's cached shadows, three faint fill
+    // suns give every face its own shade (ADR 0018); optics stays dark.
     lighting: template === 'optics-lab' ? { ambient: 0.5, sun: false }
-      : { ambient: 0.85, sun: true, key: { intensity: 1.5, color: '#fff4e0', azimuth: -30, elevation: 72 } },
+      : { ambient: 0.7, sun: true, key: { intensity: 1.5, color: '#fff4e0', azimuth: -30, elevation: 72 }, fill: { intensity: 0.3, color: '#dfe8ff', azimuth: 15, elevation: 35 } },
     entities: [...room.entities, ...entities],
     links: template === 'optics-lab' ? [{ from: 'receiver', to: 'indicator', input: 'in' }] : [],
   });

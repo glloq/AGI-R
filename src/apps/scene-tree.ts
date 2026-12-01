@@ -1,5 +1,6 @@
 import { sceneTree, type TreeNode } from '../content/hierarchy';
-import type { Entity } from '../content/room';
+import type { Entity, Room } from '../content/room';
+import { LIGHT_PARTS, type LightPart } from './lighting-panel';
 import type { mountSandboxEditor } from './sandbox-editor';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -33,7 +34,11 @@ function kind(entity: Entity) {
  * table → paper), collapsed by default. A click chooses, Shift+click adds to the selection; the
  * branch of the active object opens so it can be seen. Links are made with K (or the inspector).
  */
-export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void) {
+/**
+ * `onLight`: a global light row was chosen (ambience, fill suns, shadow sun): the inspector shows
+ * the room with that part's section.
+ */
+export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () => void, onLight: (part: LightPart) => void = () => undefined) {
   const tree = root.querySelector<HTMLElement>('[data-tree-root]')!;
   const hint = root.querySelector<HTMLElement>('[data-tree-hint]')!;
   const actions = root.querySelector<HTMLElement>('[data-tree-actions]')!;
@@ -85,6 +90,66 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     return li;
   }
 
+  /** « Lumière globale » : the lights that belong to the room, not to an object (always first). */
+  function globalLight(room: Room) {
+    const li = document.createElement('li');
+    li.setAttribute('role', 'treeitem');
+    li.dataset.treeItem = 'global-light';
+    const open = !expanded.has('global-light:closed');
+    li.setAttribute('aria-expanded', String(open));
+    const row = document.createElement('div');
+    row.className = 'scene-tree-row';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'scene-tree-toggle';
+    toggle.textContent = open ? '▾' : '▸';
+    toggle.title = open ? 'Replier' : 'Déplier';
+    toggle.onclick = event => {
+      event.stopPropagation();
+      if (open) expanded.add('global-light:closed');
+      else expanded.delete('global-light:closed');
+      render(true);
+    };
+    const label = document.createElement('span');
+    label.className = 'scene-tree-label';
+    label.textContent = 'Lumière globale';
+    const tag = document.createElement('span');
+    tag.className = 'scene-tree-kind';
+    tag.textContent = 'Salle';
+    row.append(toggle, label, tag);
+    row.onclick = () => onLight('ambient');
+    li.append(row);
+    if (open) {
+      const group = document.createElement('ul');
+      group.setAttribute('role', 'group');
+      const lighting = room.lighting;
+      for (const { part, label: name, kind: type } of LIGHT_PARTS) {
+        const on = part === 'fill' ? Boolean(lighting?.fill) : part === 'sun' ? lighting?.sun ?? true : true;
+        const child = document.createElement('li');
+        child.setAttribute('role', 'treeitem');
+        child.dataset.treeItem = `light:${part}`;
+        const line = document.createElement('div');
+        line.className = 'scene-tree-row';
+        const spacer = document.createElement('button');
+        spacer.type = 'button';
+        spacer.className = 'scene-tree-toggle';
+        spacer.disabled = true;
+        const text = document.createElement('span');
+        text.className = 'scene-tree-label';
+        text.textContent = name;
+        const state = document.createElement('span');
+        state.className = 'scene-tree-kind';
+        state.textContent = on ? type : `${type} · éteint`;
+        line.append(spacer, text, state);
+        line.onclick = () => onLight(part);
+        child.append(line);
+        group.append(child);
+      }
+      li.append(group);
+    }
+    return li;
+  }
+
   function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     hint.hidden = Boolean(room);
@@ -99,10 +164,10 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
     for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
-    const key = `${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '']))}|${[...selected].join(',')}|${[...expanded].join(',')}`;
+    const key = `${JSON.stringify(room.entities.map(entity => [entity.id, entity.label, entity.parent ?? '']))}|${Boolean(room.lighting?.fill)},${room.lighting?.sun ?? true}|${[...selected].join(',')}|${[...expanded].join(',')}`;
     if (!force && key === shown) return;
     shown = key;
-    tree.replaceChildren(...sceneTree(room.entities).map(node => item(node, selected, active)));
+    tree.replaceChildren(globalLight(room), ...sceneTree(room.entities).map(node => item(node, selected, active)));
     tree.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });
   }
 
