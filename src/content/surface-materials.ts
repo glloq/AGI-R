@@ -20,13 +20,24 @@ export const surfaceMaterials = {
   checker: { label: 'Damier', tile: 0.6 },
   'ceiling-tiles': { label: 'Dalles de faux plafond', tile: 1.2 },
   marble: { label: 'Marbre', tile: 1.2 },
+  linoleum: { label: 'Linoléum', tile: 1.5 },
+  terrazzo: { label: 'Terrazzo', tile: 0.8 },
+  corrugated: { label: 'Tôle ondulée', tile: 0.6 },
+  rust: { label: 'Métal rouillé', tile: 1 },
+  'rubber-floor': { label: 'Sol caoutchouc à pastilles', tile: 0.5 },
+  stone: { label: 'Pierre de taille', tile: 1.2 },
+  acoustic: { label: 'Tissu acoustique', tile: 0.4 },
+  perforated: { label: 'Tôle perforée', tile: 0.4 },
 } as const;
 
 export type ProceduralMaterialId = keyof typeof surfaceMaterials;
 
 /** Finish of each procedural material when the author sets none (rendering and inspector). */
-const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1 };
-const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4 };
+const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = {
+  'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1,
+  linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45,
+};
+const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4, corrugated: 0.5, rust: 0.25, perforated: 0.55 };
 
 /** Roughness and metalness a surface gets by default (imported textures: 0.8 and 0.05). */
 export function finishDefaults(material: string) {

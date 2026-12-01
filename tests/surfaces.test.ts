@@ -53,7 +53,7 @@ test('le schéma accepte les matériaux connus et refuse les autres', () => {
   expect(roomSchema.safeParse({ ...room, entities: imported }).success).toBe(true);
   const unknown = room.entities.map(entity => entity.id === 'floor' ? { ...entity, surface: { material: 'marbre' } } : entity);
   expect(roomSchema.safeParse({ ...room, entities: unknown }).success).toBe(false);
-  expect(proceduralMaterialIds.length).toBe(16);
+  expect(proceduralMaterialIds.length).toBe(24);
 });
 
 test('rotation du motif par quart de tour, rugosité et émission par face (S4)', () => {

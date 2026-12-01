@@ -385,6 +385,122 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
+  // ---- Specialised sections (IA-6, docs/25 § 6): plain words, no raw fields. ----
+
+  const checkbox = (label: string, checked: boolean, change: (checked: boolean) => void) => {
+    const box = el('input', { type: 'checkbox', checked });
+    box.onchange = () => change(box.checked);
+    return el('label', { className: 'inline' }, box, ` ${label}`);
+  };
+  const rangeField = (label: string, min: number, max: number, step: number, value: number, unit: (value: number) => string, change: (value: number) => void) => {
+    const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
+    const output = el('output', {}, unit(value));
+    input.oninput = () => { output.textContent = unit(input.valueAsNumber); };
+    input.onchange = () => change(input.valueAsNumber);
+    return el('label', { className: 'range-field' }, el('span', {}, label, ' ', output), input);
+  };
+  const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
+    update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
+  /** What drives an entity's input, in words (links of the room). */
+  const drivenBy = (entity: Entity) => {
+    const room = editor.document;
+    const sources = room?.links.filter(link => link.to === entity.id).map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
+    return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Signaux » ci-dessous.';
+  };
+
+  /** Directions a door can open towards: its travel vector, by name. */
+  const doorDirections: Record<string, { label: string; axis: 0 | 1 | 2; sign: 1 | -1 }> = {
+    up: { label: 'Monte', axis: 1, sign: 1 }, down: { label: 'Descend', axis: 1, sign: -1 },
+    east: { label: 'Glisse vers +X', axis: 0, sign: 1 }, west: { label: 'Glisse vers −X', axis: 0, sign: -1 },
+    south: { label: 'Glisse vers +Z', axis: 2, sign: 1 }, north: { label: 'Glisse vers −Z', axis: 2, sign: -1 },
+  };
+  function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
+    const section = el('section', {}, el('h3', {}, 'Porte'));
+    const axis = mechanism.travel.findIndex(value => Math.abs(value) > 1e-9);
+    const current = Object.entries(doorDirections).find(([, item]) => item.axis === axis && Math.sign(mechanism.travel[axis] ?? 0) === item.sign)?.[0] ?? 'up';
+    const distance = Math.abs(mechanism.travel[Math.max(0, axis)] ?? entity.size[1]);
+    const direction = el('select', {});
+    for (const [value, item] of Object.entries(doorDirections)) direction.add(new Option(item.label, value));
+    direction.value = current;
+    const length = el('input', { type: 'number', min: '0.05', max: '10', step: '0.05', value: String(Number(distance.toFixed(3))) });
+    const apply = () => {
+      const chosen = doorDirections[direction.value]!;
+      const travel: [number, number, number] = [0, 0, 0];
+      travel[chosen.axis] = chosen.sign * Math.max(0.05, length.valueAsNumber || distance);
+      withMechanism<typeof mechanism>(entity, { travel });
+    };
+    direction.onchange = apply;
+    length.onchange = apply;
+    section.append(field('Ouverture', direction), field('Distance d’ouverture (m)', length), el('p', { className: 'hint' }, drivenBy(entity)));
+    return section;
+  }
+  function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
+    return el('section', {}, el('h3', {}, 'Sortie'),
+      checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
+      el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
+  }
+  function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
+    return el('section', {}, el('h3', {}, 'Interrupteur'),
+      checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
+      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Signaux).'));
+  }
+  function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
+    return el('section', {}, el('h3', {}, 'Bouton temporisé'),
+      rangeField('Reste actif', 0.5, 60, 0.5, mechanism.seconds, value => `${value} s`, seconds => withMechanism<typeof mechanism>(entity, { seconds })),
+      el('p', { className: 'hint' }, 'E l’active pour cette durée, puis il se relâche.'));
+  }
+  function itemSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
+      el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'));
+    const travels = Boolean(mechanism.carry);
+    section.append(checkbox('Emporté d’une salle à l’autre (campagne)', travels, on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined })));
+    if (mechanism.carry) {
+      const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
+      key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
+      section.append(field('Identifiant partagé entre les salles', key),
+        checkbox('Présent dans cette salle au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
+    }
+    const sockets = editor.document?.entities.filter(item => item.mechanism?.type === 'socket' && item.mechanism.item === entity.id).map(item => item.label) ?? [];
+    section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans cette salle.'));
+    return section;
+  }
+  function socketSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'socket' }>) {
+    const items = editor.document?.entities.filter(item => item.mechanism?.type === 'item') ?? [];
+    const select = el('select', {});
+    for (const item of items) select.add(new Option(item.label, item.id));
+    if (!items.some(item => item.id === mechanism.item)) select.add(new Option(`Absent de la salle · ${mechanism.item}`, mechanism.item));
+    select.value = mechanism.item;
+    select.onchange = () => withMechanism<typeof mechanism>(entity, { item: select.value });
+    return el('section', {}, el('h3', {}, 'Socle'), field('Objet attendu', select),
+      el('p', { className: 'hint' }, 'Actif tant que l’objet attendu y est posé (E avec l’objet en main).'));
+  }
+  function pushBlockSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'push-block' }>) {
+    return el('section', {}, el('h3', {}, 'Bloc à pousser'),
+      rangeField('Poids', 1, 100, 1, mechanism.weight, value => `${value}`, weight => withMechanism<typeof mechanism>(entity, { weight })),
+      el('p', { className: 'hint' }, 'Le robot le pousse en roulant contre lui ; il tombe des rebords et pèse sur les plaques de poids.'));
+  }
+  function weightPlateSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'weight-plate' }>) {
+    return el('section', {}, el('h3', {}, 'Plaque de poids'),
+      rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
+      el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
+  }
+  /** A light prop the gripper may carry (non-solid, 24 cm at most). */
+  function grabSection(entity: Entity) {
+    const eligible = !entity.solid && Math.max(...entity.size) <= 0.24;
+    const section = el('section', {}, el('h3', {}, 'Objet à saisir'));
+    if (!eligible) {
+      section.append(el('p', { className: 'hint' }, 'Décor fixe. Pour qu’il se saisisse à la pince, il doit être non solide et mesurer 24 cm au plus.'));
+      return section;
+    }
+    section.append(checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
+      const next = { ...item };
+      if (on) next.grippable = true;
+      else delete next.grippable;
+      return next;
+    })));
+    return section;
+  }
+
   /**
    * Typed fields for the simple settings of any mechanism (booleans, numbers, short texts,
    * closed choices): interactions, sensors, optics and logic. Lists and nested objects stay in
@@ -461,7 +577,16 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
       else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
       else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
+      else if (mechanism?.type === 'item') body.append(itemSection(entity, mechanism));
+      else if (mechanism?.type === 'door') body.append(doorSection(entity, mechanism));
+      else if (mechanism?.type === 'exit') body.append(exitSection(entity, mechanism));
+      else if (mechanism?.type === 'switch') body.append(switchSection(entity, mechanism));
+      else if (mechanism?.type === 'timed-button') body.append(timedSection(entity, mechanism));
+      else if (mechanism?.type === 'socket') body.append(socketSection(entity, mechanism));
+      else if (mechanism?.type === 'push-block') body.append(pushBlockSection(entity, mechanism));
+      else if (mechanism?.type === 'weight-plate') body.append(weightPlateSection(entity, mechanism));
       else if (mechanism) body.append(genericSection(entity, mechanism));
+      else if (!entity.structure) body.append(grabSection(entity));
       // What points somewhere is aimed in the view: the next click gives the target.
       if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
         const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');

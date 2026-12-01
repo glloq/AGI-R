@@ -243,7 +243,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 7;
+export const ROOM_SCHEMA_VERSION = 8;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -272,6 +272,11 @@ function toV7(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 7 };
 }
 
+/** v7 → v8 only adds the optional texture placement `uv` of surfaces and faces. */
+function toV8(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 8 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -280,13 +285,15 @@ function toV7(document: Record<string, unknown>) {
  * v4 → v5 removes the code-generated trames of photo readers (visual secrets are now images).
  * v5 → v6 adds the optional `inspect` field (reading view of an entity).
  * v6 → v7 adds the optional free `angle` of props.
+ * v7 → v8 adds the optional texture placement `uv` of surfaces.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 6) return toV7(document);
-  if (document.schemaVersion === 5) return toV7(toV6(document));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV7(toV6(dropCodedTrames(document)));
+  if (document.schemaVersion === 7) return toV8(document);
+  if (document.schemaVersion === 6) return toV8(toV7(document));
+  if (document.schemaVersion === 5) return toV8(toV7(toV6(document)));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV8(toV7(toV6(dropCodedTrames(document))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -297,8 +304,17 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV7(toV6(dropCodedTrames({ ...document, entities })));
+  return toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))));
 }
+
+/** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
+const uvPlacement = z.strictObject({
+  mode: z.optional(z.enum(['tile', 'fit'])),
+  offset: z.optional(z.tuple([num(-100, 100), num(-100, 100)])),
+  scale: z.optional(z.tuple([num(0.01, 100), num(0.01, 100)])),
+  angle: z.optional(num(-360, 360)),
+  flip: z.optional(z.tuple([z.boolean(), z.boolean()])),
+});
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
 const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color) });
@@ -418,16 +434,22 @@ export const roomDocumentSchema = z.strictObject({
      * Studio carries its children. Positions stay in world space: the runtime ignores the link.
      */
     parent: z.optional(id),
-    /** Materials of the box faces, sized in metres (`scale` = metres per texture repeat). */
+    /**
+     * Materials of the box faces, sized in metres (`scale` = metres per texture repeat). `uv`
+     * places the texture (content/uv.ts): repeated in metres, or one picture filling the face,
+     * with offset, stretch, angle and mirror.
+     */
     surface: z.optional(z.strictObject({
       material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
       /** Pattern rotation (degrees), surface roughness (0 glossy..1 matte), light emission (0..2). */
       rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
       roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+      uv: z.optional(uvPlacement),
       faces: z.optional(z.partialRecord(z.enum(faces), z.strictObject({
         material: surfaceId, tint: z.optional(color), scale: z.optional(num(0.05, 20)),
         rotation: z.optional(z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])),
         roughness: z.optional(num(0, 1)), emission: z.optional(num(0, 2)), metalness: z.optional(num(0, 1)),
+        uv: z.optional(uvPlacement),
       }))),
     })),
     /**

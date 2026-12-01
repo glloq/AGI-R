@@ -344,16 +344,24 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await expect(settings.getByRole('heading', { name: /Salle/ }).first()).toBeVisible();
   await settings.getByLabel('Lumière ambiante').fill('1.2');
   await settings.getByLabel('Lumière ambiante').dispatchEvent('change');
-  // A switch shows an interaction section with typed fields.
+  // A switch, a door, an object to collect and its socket: their own sections, in plain words.
   await selectEntity(page, 'wall-switch');
-  await expect(settings.getByRole('heading', { name: 'Interaction' })).toBeVisible();
+  await expect(settings.getByRole('heading', { name: 'Interrupteur' })).toBeVisible();
   await settings.getByLabel('Allumé au départ').check();
+  await selectEntity(page, 'module');
+  await expect(settings.getByRole('heading', { name: 'Objet à collecter' })).toBeVisible();
+  await expect(settings).toContainText('S’utilise dans');
+  await selectEntity(page, 'door');
+  await expect(settings.getByRole('heading', { name: 'Porte' })).toBeVisible();
+  await expect(settings.getByLabel('Ouverture')).toHaveValue('east');
+  await settings.getByLabel('Ouverture').selectOption('up');
   // A light shows its lighting section.
   await selectEntity(page, 'ceiling-light');
   await expect(settings.getByRole('heading', { name: 'Éclairage' })).toBeVisible();
   const room = await downloadRoom(page);
   expect(room.lighting.ambient).toBeCloseTo(1.2, 3);
   expect(room.entities.find((item: { id: string }) => item.id === 'wall-switch').mechanism.initial).toBe(true);
+  expect(room.entities.find((item: { id: string }) => item.id === 'door').mechanism.travel).toEqual([0, 1.05, 0]);
 });
 
 test('vue du robot : cadre photo, photo au format du cadre, angle de projection réglable', async ({ page }) => {
@@ -404,6 +412,20 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   expect(wall.surface.faces.south.material).toBe('wallpaper');
   // Other faces keep their material.
   expect(wall.surface.faces.north?.material).not.toBe('wallpaper');
+  // « Placer la texture… » : one picture filling the face, turned by 90°, applied in one step.
+  await page.getByRole('button', { name: 'Placer la texture…' }).click();
+  const uv = page.getByRole('dialog', { name: 'Placement de la texture' });
+  await expect(uv.locator('[data-uv-preview]')).toHaveAttribute('data-uv-texture', 'ready');
+  await uv.getByRole('button', { name: 'Remplir la face' }).click();
+  await expect(uv.locator('[data-uv-preview]')).toHaveAttribute('data-uv-mode', 'fit');
+  await uv.getByLabel('Angle').fill('90');
+  if (process.env.AGI_R_SAVE_PHOTOS) await uv.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/uv-dialog.png` });
+  await uv.getByRole('button', { name: 'Appliquer' }).click();
+  await expect(uv).toBeHidden();
+  await expect(page.locator('[data-uv-summary]')).toContainText('Une image sur la face');
+  const placed = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'north');
+  expect(placed.surface.faces.south.uv).toEqual({ mode: 'fit', angle: 90 });
+  expect(placed.surface.faces.south.material).toBe('wallpaper');
 });
 
 test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode Vue sans sélection', async ({ page }) => {
@@ -845,7 +867,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(7);
+  expect(room.schemaVersion).toBe(8);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });

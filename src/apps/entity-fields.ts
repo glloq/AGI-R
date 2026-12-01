@@ -1,6 +1,8 @@
 import type { Entity, Mechanism } from '../content/room';
 import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfaceMaterials, type Face } from '../content/surface-materials';
-import { faceSurface } from '../rendering/surfaces/geometry';
+import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
+import { type UvPlacement } from '../content/uv';
+import { openUvDialog } from './uv-dialog';
 import { kitColliders } from '../content/asset-kit';
 import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/decal';
@@ -37,6 +39,8 @@ export const entityFieldsMarkup = `
     <label>Rotation du motif <select data-surface-rotation>
       <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
     </select></label>
+    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : une image qui remplit la face, décalage, échelle, angle, miroir">Placer la texture…</button>
+      <span class="hint" data-uv-summary></span></p>
     <div class="finish-sliders">
       <label>Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
       <p class="hint">0 : brillant, reflets nets · 1 : mat, lumière diffuse.</p>
@@ -51,7 +55,7 @@ export const entityFieldsMarkup = `
     <legend>Marquage peint</legend>
     <label>Orientation <select data-decal-facing></select></label>
     <label>Contenu <select data-decal-content>
-      <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Texture importée</option>
+      <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Image (livrée ou importée)</option>
       <option value="artwork">Œuvre (affiche, tableau, photo, plan)</option><option value="document">Document</option>
     </select></label>
     <label data-decal-artwork-label>Œuvre <select data-decal-artwork></select></label>
@@ -62,7 +66,7 @@ export const entityFieldsMarkup = `
     <label data-decal-lines-label>Lignes du document <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
     <label data-decal-text-label>Texte <input data-decal-text maxlength="24"></label>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
-    <label data-decal-texture-label>Texture <select data-decal-texture></select></label>
+    <label data-decal-texture-label>Image <select data-decal-texture></select></label>
     <label>Visibilité <select data-decal-reveal>
       <option value="always">Toujours visible</option>
       <option value="robot-lamp">Sous la lampe du robot</option>
@@ -106,6 +110,18 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   for (const name of markingSymbols) symbol.add(new Option(symbolNames[name], name));
   let entity: Entity | undefined;
   let onFace: ((face: Face | '') => void) | undefined;
+  /** Texture placement of the shown face (or of all faces), saved with the other fields. */
+  let placement: UvPlacement | undefined;
+  const uvSummary = q<HTMLElement>('[data-uv-summary]');
+  const describePlacement = (uv: UvPlacement | undefined) => {
+    if (!uv) return 'Motif répété à la taille du matériau.';
+    const parts = [uv.mode === 'fit' ? 'Une image sur la face' : 'Motif répété'];
+    if (uv.scale) parts.push(`échelle ${uv.scale[0]} × ${uv.scale[1]}`);
+    if (uv.offset) parts.push('décalée');
+    if (uv.angle) parts.push(`${uv.angle}°`);
+    if (uv.flip?.[0] || uv.flip?.[1]) parts.push('en miroir');
+    return `${parts.join(', ')}.`;
+  };
   // Picture tiles: a click selects the option and fires `change`, which applies it at once.
   const form = root instanceof HTMLFormElement ? root : root.closest('form');
   const pickers = [
@@ -117,8 +133,23 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     imagePicker(symbol, value => paintMarking({ type: 'decal', content: 'symbol', symbol: value, facing: '+z', reveal: 'always', clue: false, frame: 'none' } as Extract<Mechanism, { type: 'decal' }>, '#f4f1e8', [1, 1], 48)),
     imagePicker(artwork, value => paintArtwork(value as (typeof artworkIds)[number], [1.4, 1], 'none', 64)),
     imagePicker(frame, value => paintArtwork('landscape', [1.4, 1], value as 'none', 48)),
+    // Pictures of a display panel (puzzle images, imported textures): their own thumbnails.
+    imagePicker(texture, value => {
+      void panelPicture(value);
+      return undefined;
+    }),
   ];
   const refreshPickers = () => { for (const picker of pickers) picker.refresh(); };
+  /** Thumbnail of a panel picture, read when first shown. */
+  async function panelPicture(id: string) {
+    const { pictureImage } = await import('../loading/pictures');
+    const image = await pictureImage(id).catch(() => undefined);
+    if (!image) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 48;
+    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    pickers[4]!.setPicture(id, canvas.toDataURL('image/png'));
+  }
   /** Bundled images and imported textures: their own picture, read when first shown. */
   async function importedPicture(id: string) {
     const { pictureImage } = await import('../loading/pictures');
@@ -152,6 +183,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.value = surface?.scale !== undefined ? String(surface.scale) : '';
       rotation.value = String(surface?.rotation ?? 0);
       showFinish(surface?.material, surface);
+      placement = surface?.uv;
     } else {
       const override = surface?.faces?.[target];
       fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Couleur unie (kit)');
@@ -160,7 +192,10 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       scale.value = override?.scale !== undefined ? String(override.scale) : '';
       rotation.value = String(override?.rotation ?? 0);
       showFinish(override?.material ?? effective?.material, override);
+      placement = override?.uv ?? (override ? undefined : surface?.uv);
     }
+    uvSummary.textContent = describePlacement(placement);
+    q<HTMLButtonElement>('[data-uv-open]').disabled = !entity || !material.value;
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
     refreshPickers();
@@ -189,6 +224,28 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       showFinishValue(input, key);
     });
   }
+  q<HTMLButtonElement>('[data-uv-open]').onclick = () => {
+    if (!entity || !material.value) return;
+    const target = entity;
+    const shownFace = (face.value as Face | '') || largestFace(target);
+    const frame = faceFrame(target, shownFace);
+    const current = faceSurface(target, shownFace);
+    const id = material.value;
+    openUvDialog({
+      face: shownFace, size: frame.size, centre: frame.centre,
+      tile: scale.value ? scale.valueAsNumber : current?.scale ?? 1, rotation: Number(rotation.value), placement,
+      async picture() {
+        if (Object.hasOwn(surfaceMaterials, id)) return paintSurface(id as keyof typeof surfaceMaterials, 128);
+        const { pictureImage } = await import('../loading/pictures');
+        return pictureImage(id).catch(() => undefined);
+      },
+      apply(next) {
+        placement = next;
+        uvSummary.textContent = describePlacement(placement);
+        form?.requestSubmit();
+      },
+    });
+  };
   q<HTMLButtonElement>('[data-finish-reset]').onclick = () => {
     for (const input of [roughness, emission, metalness]) input.dataset.explicit = 'false';
     if (entity) form?.requestSubmit();
@@ -281,6 +338,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         roughness: roughness.dataset.explicit !== 'true' ? undefined : Math.min(1, Math.max(0, roughness.valueAsNumber)),
         emission: emission.dataset.explicit !== 'true' || !emission.valueAsNumber ? undefined : Math.min(2, Math.max(0, emission.valueAsNumber)),
         metalness: metalness.dataset.explicit !== 'true' ? undefined : Math.min(1, Math.max(0, metalness.valueAsNumber)),
+        uv: placement,
       };
       if (!surfaceFields.hidden) {
         if (!faceName) {

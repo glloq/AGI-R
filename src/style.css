@@ -587,3 +587,17 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .scene-tree-filter[hidden] { display: none; }
 
 
+/* « Placement de la texture » (IA-5): the face preview beside its fields. */
+.uv-dialog { max-width: min(760px, 96vw); }
+.uv-layout { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.uv-stage canvas { display: block; max-width: 100%; border: 1px solid #3d535e; border-radius: 4px; cursor: grab; touch-action: none; image-rendering: pixelated; }
+.uv-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; min-width: 260px; flex: 1; align-content: start; }
+.uv-fields > :is(label:first-child, .uv-quick, .uv-angle, .uv-flips, label.inline) { grid-column: 1 / -1; }
+.uv-fields label { display: grid; gap: 3px; font-size: .82rem; }
+.uv-fields output { position: static; font-size: .8rem; color: var(--muted); }
+.uv-dialog h2 { font-size: 1rem; }
+.uv-fields label.inline { display: flex; align-items: center; gap: 6px; }
+.uv-quick { display: flex; flex-wrap: wrap; gap: 4px; }
+.uv-quick button { padding: 4px 8px; font-size: .8rem; }
+.uv-flips { display: flex; gap: 12px; }
+.uv-summary { display: grid; gap: 4px; margin: 6px 0; }

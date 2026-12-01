@@ -1,6 +1,7 @@
 import { Color } from 'three';
 import type { Entity } from '../../content/room';
 import { surfaceMaterials, type Face } from '../../content/surface-materials';
+import { faceUv } from '../../content/uv';
 
 type Vec3 = [number, number, number];
 
@@ -25,6 +26,18 @@ const layout: Record<Face, { normal: Vec3; u: 0 | 1 | 2; v: 0 | 1 | 2 }> = {
   east: { normal: [1, 0, 0], u: 2, v: 1 },
   west: { normal: [-1, 0, 0], u: 2, v: 1 },
 };
+
+/** Width and height of a face along its two axes, and its centre along them (world, m). */
+export function faceFrame(entity: Pick<Entity, 'size' | 'position'>, face: Face) {
+  const { u, v } = layout[face];
+  return { size: [entity.size[u]!, entity.size[v]!] as const, centre: [entity.position[u]!, entity.position[v]!] as const };
+}
+
+/** The largest face of a box (shown when « Toutes les faces » is chosen). */
+export function largestFace(entity: Pick<Entity, 'size'>): Face {
+  const area = (face: Face) => entity.size[layout[face].u]! * entity.size[layout[face].v]!;
+  return (['south', 'east', 'top', 'north', 'west', 'bottom'] as Face[]).reduce((best, face) => (area(face) > area(best) + 1e-9 ? face : best));
+}
 
 /**
  * Material variant key: the surface id plus roughness and emission when set. Faces sharing a key
@@ -60,6 +73,7 @@ export function faceSurface(entity: Pick<Entity, 'surface'>, face: Face) {
     roughness: override?.roughness ?? surface.roughness,
     emission: override?.emission ?? surface.emission,
     metalness: override?.metalness ?? surface.metalness,
+    uv: override?.uv ?? surface.uv,
   };
 }
 
@@ -95,15 +109,14 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
-    const turns = surface.rotation / 90;
+    const faceSize = [entity.size[u]!, entity.size[v]!] as const;
     for (const index of [0, 1, 2, 0, 2, 3]) {
       const point = corners[index]!;
       positions.push(...point);
       normals.push(...normal);
-      let s = (point[u]! + entity.position[u]!) / surface.scale;
-      let t = (point[v]! + entity.position[v]!) / surface.scale;
-      for (let k = 0; k < turns; k++) [s, t] = [-t, s];
-      uvs.push(s, t);
+      // Same placement as the « Placement de la texture » preview (content/uv.ts).
+      uvs.push(...faceUv(face, { local: [point[u]!, point[v]!], world: [point[u]! + entity.position[u]!, point[v]! + entity.position[v]!] },
+        faceSize, surface.scale, surface.rotation, surface.uv));
     }
     patches.push({ face, material: materialKey(surface), tint: [tint.r, tint.g, tint.b], positions, normals, uvs });
   }

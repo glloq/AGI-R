@@ -23,6 +23,15 @@ const speckle = (g: CanvasRenderingContext2D, size: number, rnd: () => number, c
   }
 };
 
+/** Draws a shape at a point and at its copies across the tile edges, so the repeat is seamless. */
+const wrapped = (g: CanvasRenderingContext2D, size: number, x: number, y: number, draw: (x: number, y: number) => void) => {
+  for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
+    const px = x + dx;
+    const py = y + dy;
+    if (px > -size * 0.2 && px < size * 1.2 && py > -size * 0.2 && py < size * 1.2) draw(px, py);
+  }
+};
+
 /** One texture repeat per material; tiling edges match so repeats are seamless. */
 const painters: Record<ProceduralMaterialId, Paint> = {
   concrete(g, size, rnd) {
@@ -232,6 +241,127 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       }
     }
     speckle(g, size, rnd, size, 0.04);
+  },
+  linoleum(g, size, rnd) {
+    g.fillStyle = '#8fa08a';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 40; i++) wrapped(g, size, rnd() * size, rnd() * size, (x, y) => {
+      g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '50,70,50'},${0.04 + rnd() * 0.05})`;
+      g.beginPath();
+      g.ellipse(x, y, size * (0.04 + rnd() * 0.08), size * (0.02 + rnd() * 0.04), rnd() * Math.PI, 0, Math.PI * 2);
+      g.fill();
+    });
+    speckle(g, size, rnd, size * 3, 0.15);
+  },
+  terrazzo(g, size, rnd) {
+    g.fillStyle = '#d8d3c8';
+    g.fillRect(0, 0, size, size);
+    const chips = ['#5f6466', '#a8473b', '#2c2f31', '#f4f1ea', '#9a8f7a'];
+    for (let i = 0; i < size * 0.9; i++) {
+      const colour = chips[Math.floor(rnd() * chips.length)]!;
+      const radius = size * (0.006 + rnd() * 0.02);
+      const turn = rnd() * Math.PI;
+      wrapped(g, size, rnd() * size, rnd() * size, (x, y) => {
+        g.fillStyle = colour;
+        g.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const a = turn + k * Math.PI * 2 / 5;
+          const r = radius * (0.6 + 0.4 * Math.abs(Math.sin(a * 3)));
+          if (k) g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+          else g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+        }
+        g.fill();
+      });
+    }
+  },
+  corrugated(g, size) {
+    // Vertical waves: light and shade follow a sine across the tile (whole waves: seamless).
+    const waves = 6;
+    for (let x = 0; x < size; x++) {
+      const shade = Math.round(150 + 55 * Math.sin((x / size) * waves * Math.PI * 2));
+      g.fillStyle = `rgb(${shade},${shade + 4},${shade + 8})`;
+      g.fillRect(x, 0, 1, size);
+    }
+  },
+  rust(g, size, rnd) {
+    g.fillStyle = '#6e4a33';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 60; i++) wrapped(g, size, rnd() * size, rnd() * size, (x, y) => {
+      const warm = rnd();
+      g.fillStyle = `rgba(${Math.round(150 + warm * 70)},${Math.round(70 + warm * 40)},${Math.round(30 + warm * 10)},${0.12 + rnd() * 0.2})`;
+      g.beginPath();
+      g.arc(x, y, size * (0.02 + rnd() * 0.09), 0, Math.PI * 2);
+      g.fill();
+    });
+    // Runs of rust down the plate.
+    for (let i = 0; i < 10; i++) {
+      const x = rnd() * size;
+      g.fillStyle = `rgba(70,40,25,${0.12 + rnd() * 0.12})`;
+      g.fillRect(x, 0, 1 + rnd() * 2, size);
+    }
+    speckle(g, size, rnd, size * 5, 0.3);
+  },
+  'rubber-floor'(g, size) {
+    g.fillStyle = '#2f3336';
+    g.fillRect(0, 0, size, size);
+    const step = size / 5;
+    for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) {
+      const cx = (x + 0.5) * step;
+      const cy = (y + 0.5) * step;
+      g.fillStyle = '#3d4246';
+      g.beginPath();
+      g.arc(cx, cy, step * 0.3, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.12)';
+      g.beginPath();
+      g.arc(cx - step * 0.07, cy - step * 0.07, step * 0.12, 0, Math.PI * 2);
+      g.fill();
+    }
+  },
+  stone(g, size, rnd) {
+    g.fillStyle = '#6f6a62';
+    g.fillRect(0, 0, size, size);
+    // Two courses of blocks in running bond; the joints wrap at the tile edges.
+    const rows = 2;
+    const height = size / rows;
+    for (let row = 0; row < rows; row++) {
+      const shift = row % 2 ? size / 4 : 0;
+      for (let column = -1; column < 2; column++) {
+        const x = column * size / 2 + shift;
+        const base = 150 + Math.round(rnd() * 30);
+        g.fillStyle = `rgb(${base},${base - 6},${base - 16})`;
+        g.fillRect(x + 2, row * height + 2, size / 2 - 4, height - 4);
+      }
+    }
+    speckle(g, size, rnd, size * 6, 0.25);
+  },
+  acoustic(g, size, rnd) {
+    g.fillStyle = '#4b5560';
+    g.fillRect(0, 0, size, size);
+    // A fine weave: crossing threads every few pixels.
+    const step = Math.max(2, Math.round(size / 64));
+    for (let i = 0; i < size; i += step) {
+      g.fillStyle = `rgba(255,255,255,${0.04 + rnd() * 0.04})`;
+      g.fillRect(i, 0, 1, size);
+      g.fillStyle = `rgba(0,0,0,${0.06 + rnd() * 0.05})`;
+      g.fillRect(0, i, size, 1);
+    }
+  },
+  perforated(g, size) {
+    g.fillStyle = '#a6adb2';
+    g.fillRect(0, 0, size, size);
+    const step = size / 8;
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      // Staggered holes: every other row shifted by half a step (8 rows: seamless).
+      const cx = (x + (y % 2 ? 1 : 0.5)) * step;
+      const cy = (y + 0.5) * step;
+      wrapped(g, size, cx, cy, (px, py) => {
+        g.fillStyle = '#2b3034';
+        g.beginPath();
+        g.arc(px, py, step * 0.26, 0, Math.PI * 2);
+        g.fill();
+      });
+    }
   },
 };
 

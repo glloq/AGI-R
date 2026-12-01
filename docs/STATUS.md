@@ -104,6 +104,24 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo ; seuil du test 16 Mo). Sur 150 changements (`AGI_R_ENDURANCE=150`), +1,8 Mo seulement : le tas se stabilise (caches remplis), ce n’est pas une fuite proportionnelle au nombre de salles. La mémoire vidéo réelle n’est pas mesurée.
 - **Reste d’E7** : qualification matérielle.
 
+## Placement des textures, matériaux, objets spécialisés (IA-3 à IA-6, schéma v8, 2026-12-01)
+
+Suite de [docs/25](25-inspecteur-apparence.md).
+
+- **IA-5, placement UV** : champ `uv` (schéma v8, migration v7 → v8) sur la surface et sur chaque face.
+  - **Modes** : motif répété en mètres, ou une image qui remplit la face, à l’endroit vue de l’extérieur.
+  - **Réglages** : décalage, échelle sur deux axes, angle libre, miroir.
+  - **Calcul** : un seul calcul pur (`content/uv.ts`) pour le rendu et la fenêtre « Placement de la texture ».
+  - **Fenêtre** : aperçu de la face avec sa vraie texture, glisser et molette, et les boutons « Remplir la face », « Ajuster sans déformer », « Centrer », « Pavage du matériau ».
+  - **Coût** : les UV sont calculées à la génération des faces, donc rien en jeu.
+- **IA-3, images d’énigme** : le panneau d’affichage propose « Image (livrée ou importée) » en vignettes. Les salles d’optique utilisaient déjà des panneaux : rien à migrer.
+- **IA-4, matériaux** : huit matériaux procéduraux de plus (24 en tout), raccordables sans couture et vérifiés sur une planche :
+  - linoléum, terrazzo ;
+  - tôle ondulée, métal rouillé, tôle perforée ;
+  - sol caoutchouc à pastilles, pierre de taille, tissu acoustique.
+- **IA-6, objets spécialisés** : une section dédiée, en mots, remplace le formulaire générique pour la porte, la sortie, l’interrupteur, le bouton temporisé, l’objet à collecter, le socle, le bloc à pousser et la plaque de poids. Un décor léger peut être rendu saisissable par la pince. Restent : le texte libre des panneaux, les capteurs, la logique.
+- **Tests** : 5 tests unitaires du placement (image à l’endroit sur les six faces, pavage inchangé, décalage, échelle, angle, miroir, ajustement, migration). Les e2e couvrent : placer une image qui remplit la face et la tourner de 90° (export vérifié), puis l’interrupteur, l’objet à collecter et la porte dont on change le sens d’ouverture.
+
 ## Inspecteur réorganisé, finitions utilisables (IA-1, IA-2, 2026-12-01)
 
 Audit et plan complet : [docs/25](25-inspecteur-apparence.md).

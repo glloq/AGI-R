@@ -104,9 +104,9 @@ Chaque famille a sa section « Interactions » : des champs typés, un aperçu q
 |---|---|---|
 | IA-1 | Ordre Nom → Apparence → Interactions → Emplacement et taille, proportions sur 2 ou 3 axes, actions dans « ⋯ », champs appliqués seuls | ✅ |
 | IA-2 | Curseurs rugosité, émission, métal avec vraies valeurs et explications ; images d’énigme hors de la liste des matériaux | ✅ |
-| IA-3 | Panneau d’affichage « Image » (images livrées et importées), salles d’optique migrées | ⬜ |
-| IA-4 | Huit nouveaux matériaux procéduraux | ⬜ |
-| IA-5 | Placement UV (schéma v8) et fenêtre « Placement de la texture » | ⬜ |
-| IA-6 | Sections spécialisées, une famille à la fois : portes, actionneurs, objets à déplacer, objets à collecter, panneaux d’affichage, capteurs, logique | ⬜ |
+| IA-3 | Panneau d’affichage « Image (livrée ou importée) » choisie en vignettes. Les salles d’optique posaient déjà leurs images d’énigme sur des panneaux : aucune migration nécessaire | ✅ |
+| IA-4 | Huit nouveaux matériaux procéduraux (24 en tout), chacun avec sa rugosité et son métal | ✅ |
+| IA-5 | Placement UV (schéma v8, `content/uv.ts`) et fenêtre « Placement de la texture » | ✅ |
+| IA-6 | Sections spécialisées. Livrées : porte (sens et distance d’ouverture, ce qui la commande), sortie, interrupteur, bouton temporisé, objet à collecter (emporté entre salles, socles qui l’attendent), socle (objet attendu), bloc à pousser (poids), plaque de poids (seuil), décor saisissable par la pince. À faire : texte libre des panneaux (police, taille, couleurs), capteurs (lumière, orientation, zone), logique | 🟡 |
 
 Ordre recommandé : IA-5 avant IA-3, car le panneau d’affichage a besoin du placement. Puis IA-6 en commençant par les panneaux d’affichage et les portes. IA-4 peut avancer en parallèle.

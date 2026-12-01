@@ -121,10 +121,10 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 7 bis. 🟡 **Inspecteur et apparence** ([docs/25](25-inspecteur-apparence.md)) :
    - ✅ IA-1 : ordre Nom, Apparence, Interactions, Emplacement et taille ;
    - ✅ IA-2 : finitions utilisables ;
-   - ⬜ IA-5 : placement UV et sa fenêtre ;
-   - ⬜ IA-3 : panneau d’affichage « Image » ;
-   - ⬜ IA-4 : nouveaux matériaux ;
-   - ⬜ IA-6 : réglages des objets spécialisés (portes, actionneurs, objets à déplacer ou à collecter, panneaux d’affichage).
+   - ✅ IA-5 : placement UV et sa fenêtre ;
+   - ✅ IA-3 : panneau d’affichage « Image » ;
+   - ✅ IA-4 : huit nouveaux matériaux ;
+   - 🟡 IA-6 : portes, sortie, interrupteur, bouton temporisé, objets à collecter, socles, blocs, plaques et saisissables livrés ; restent le texte libre des panneaux, les capteurs et la logique.
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB pour tourner librement les mécanismes (S6 ; le décor tourne déjà librement).
 9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres. Les sons sont livrés : sons synthétisés par type de mécanisme, avec un réglage « Sons » ([ADR 0015](adr/0015-sons-synthetises.md)) ; restent le volume et les ambiances par salle.
 
