@@ -91,7 +91,7 @@ Deux niveaux de déclaration, résolus par une fonction pure `resolveCapability(
 
 Résolution : `valeur = room ?? campagne ?? 'start'` ; `off` → indisponible ; `start` → disponible ; `disk` → disponible si la capacité est dans l'ensemble `acquired`.
 
-**Disquette de capacité.** Le schéma possède déjà `disk.kind: 'capability'` (`content/room.ts`), sans effet à ce jour. Ajouter `disk.grants: <capacité>` (obligatoire pour `kind: 'capability'`, interdit sinon). Acquisition **permanente** quand la disquette est insérée dans une console AGI-R alimentée qui l'accepte (action typée existante `console` / `insert`, donc déterministe et rejouable) ; éjecter ensuite la disquette ne retire pas la capacité. Raisons : ne pas occuper l'inventaire limité, et ne pas bloquer le joueur qui poserait la disquette ailleurs.
+**Disquette de capacité.** Le schéma possède déjà `disk.kind: 'capability'` (`content/room.ts`), sans effet à ce jour. Ajouter `disk.grants: <capacité>` (permis seulement pour `kind: 'capability'` ; facultatif, car le Studio permet déjà de créer des disquettes de capacité : sans `grants`, elles restent décoratives comme avant v11, et le diagnostic auteur l'avertit). Acquisition **permanente** quand la disquette est insérée dans une console AGI-R alimentée qui l'accepte (action typée existante `console` / `insert`, donc déterministe et rejouable) ; éjecter ensuite la disquette ne retire pas la capacité. Raisons : ne pas occuper l'inventaire limité, et ne pas bloquer le joueur qui poserait la disquette ailleurs.
 
 **Exception rétrocompatible : `photoMemory`.** Aujourd'hui, la mémoire photo fonctionne seulement quand le robot **porte** la disquette rouge `kind: 'photo'` (`World.photoMemory`). Ce comportement est conservé tel quel : pour `photoMemory`, `disk` (sa valeur effective actuelle) se satisfait en portant la disquette photo ; `start` la rend disponible sans disquette ; `off` l'interdit. Le défaut de `photoMemory` reste donc l'actuel (disquette portée), pas `start`.
 
@@ -105,7 +105,8 @@ Résolution une fois à l'entrée de salle et à chaque installation, jamais par
 **Studio.** Onglet Robot du panneau Niveau : pour chaque capacité, sélecteur Début / Disquette / Interdite / (hérité de la campagne), avec l'état effectif affiché. Inspecteur d'une disquette `capability` : liste « Accorde ». Pas d'éditeur de manifeste de campagne au premier lot : le bloc se règle dans le JSON validé.
 
 **Validation auteur.**
-- Erreur : `grants` absent sur une disquette de capacité, ou capacité inconnue.
+- Erreur : `grants` sur une disquette qui n'est pas de capacité, ou capacité inconnue (refusées par le schéma).
+- Avertissement : disquette de capacité sans `grants` (décorative).
 - Avertissement (salle autonome) : capacité en `disk` sans disquette qui l'accorde ou sans console qui l'accepte dans la salle.
 - Avertissement (campagne) : capacité en `disk` sans disquette qui l'accorde dans aucune salle accessible, ou disquette accessible seulement après une salle qui exige la capacité.
 

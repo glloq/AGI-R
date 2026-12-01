@@ -2,10 +2,11 @@ import { checkpointSchema, checkpointV1Schema, keptPhotoSchema, type Checkpoint,
 import * as z from 'zod/mini';
 import { World } from './world';
 import { Notebook } from './notebook';
+import { capabilitySourcesSchema } from '../content/level-settings';
 
 const coordinate = z.number().check(z.gte(-100), z.lte(100));
 const position = z.tuple([coordinate, coordinate, coordinate]);
-const manifestSchema = z.strictObject({
+export const campaignManifestSchema = z.strictObject({
   id: z._default(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/)), 'atelier-annexe-v1'),
   title: z.optional(z.string().check(z.minLength(1), z.maxLength(80))),
   entry: z.string(),
@@ -13,6 +14,11 @@ const manifestSchema = z.strictObject({
   migratesFrom: z._default(z.array(z.string()).check(z.maxLength(8)), []),
   /** Optional end of the campaign: an entity whose active signal means the visit is complete. */
   goal: z.optional(z.strictObject({ room: z.string(), entity: z.string(), message: z.string().check(z.minLength(1), z.maxLength(160)) })),
+  /**
+   * Robot capabilities for the whole game: `start` (from the beginning), `disk` (after its floppy)
+   * or `off`. A room's `settings.capabilities` overrides them (docs/28-parametres-niveau.md § 3 bis).
+   */
+  capabilities: z.optional(capabilitySourcesSchema),
   routes: z.array(z.strictObject({
     from: z.string(), exit: z.string(), to: z.string(), spawn: position,
   })),
@@ -20,8 +26,8 @@ const manifestSchema = z.strictObject({
 
 export class Journey {
   private readonly rooms: Map<string, World>;
-  private readonly routes = new Map<string, z.infer<typeof manifestSchema>['routes'][number]>();
-  private readonly manifest: z.infer<typeof manifestSchema>;
+  private readonly routes = new Map<string, z.infer<typeof campaignManifestSchema>['routes'][number]>();
+  private readonly manifest: z.infer<typeof campaignManifestSchema>;
   active: World;
   private readonly attempts = new Map<string, number>();
   private readonly arrivals = new Map<string, [number, number, number]>();
@@ -36,7 +42,7 @@ export class Journey {
   photoMemory?: KeptPhotoData;
 
   constructor(rooms: unknown[], manifest: unknown) {
-    const parsed = manifestSchema.parse(manifest);
+    const parsed = campaignManifestSchema.parse(manifest);
     this.manifest = parsed;
     const worlds = rooms.map(room => new World(room));
     this.rooms = new Map(worlds.map(world => [world.room.id, world]));

@@ -3,6 +3,7 @@ import { kitAssetFits, kitAssetIds } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
+import { capabilityIds, capabilitySourcesSchema } from './level-settings';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -62,7 +63,15 @@ const mechanisms = z.discriminatedUnion('type', [
     /** Picture shown on the screen once read (plan, photo…), in phosphor green unless `colour`. */
     image: z.optional(z.enum(artworkIds)),
     colour: z.optional(z.boolean()),
-  })) }),
+    /**
+     * `capability` floppy only: the robot capability it installs once inserted into a powered AGI-R
+     * console that accepts it (docs/28-parametres-niveau.md § 3 bis). Without it the floppy stays
+     * decorative, as before v11.
+     */
+    grants: z.optional(z.enum(capabilityIds)),
+  }).check(z.refine(disk => disk.grants === undefined || disk.kind === 'capability', {
+    message: 'Seule une disquette de capacité accorde une capacité.', path: ['grants'],
+  }))) }),
   /**
    * AGI-R console (the AI's face). E powers it on, inserts a carried floppy, ejects it, or powers
    * it off. Output: powered with an accepted floppy inside. Only the `faces` listed are ever drawn.
@@ -244,7 +253,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 10;
+export const ROOM_SCHEMA_VERSION = 11;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -292,6 +301,11 @@ function toV10(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 10 };
 }
 
+/** v10 → v11 only adds the optional level `settings` (robot capabilities) and `disk.grants`. */
+function toV11(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 11 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -303,16 +317,18 @@ function toV10(document: Record<string, unknown>) {
  * v7 → v8 adds the optional texture placement `uv` of surfaces.
  * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
  * v9 → v10 adds the `photo` floppy (photo memory).
+ * v10 → v11 adds the level `settings` (capabilities from the start, by floppy or forbidden).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 9) return toV10(document);
-  if (document.schemaVersion === 8) return toV10(toV9(document));
-  if (document.schemaVersion === 7) return toV10(toV9(toV8(document)));
-  if (document.schemaVersion === 6) return toV10(toV9(toV8(toV7(document))));
-  if (document.schemaVersion === 5) return toV10(toV9(toV8(toV7(toV6(document)))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))));
+  if (document.schemaVersion === 10) return toV11(document);
+  if (document.schemaVersion === 9) return toV11(toV10(document));
+  if (document.schemaVersion === 8) return toV11(toV10(toV9(document)));
+  if (document.schemaVersion === 7) return toV11(toV10(toV9(toV8(document))));
+  if (document.schemaVersion === 6) return toV11(toV10(toV9(toV8(toV7(document)))));
+  if (document.schemaVersion === 5) return toV11(toV10(toV9(toV8(toV7(toV6(document))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -323,7 +339,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))));
+  return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -384,7 +400,7 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
-/** Current document schema (v6), without migration: used for exports and JSON Schema. */
+/** Current document schema (v11), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -418,6 +434,12 @@ export const roomDocumentSchema = z.strictObject({
     /** Strength of the soft environment reflections on glossy and metal faces (0 = none). */
     reflections: z.optional(num(0, 1)),
   })),
+  /**
+   * Level settings (v11). `capabilities`: for each robot capability, `start` (available at once),
+   * `disk` (after its floppy is installed) or `off` (forbidden here). Absent: engine behaviour
+   * before v11 (docs/28-parametres-niveau.md).
+   */
+  settings: z.optional(z.strictObject({ capabilities: z.optional(capabilitySourcesSchema) })),
   /** Optional robot battery: attempts end when it is empty (limited exploration). */
   battery: z.optional(z.strictObject({
     capacity: num(1, 100000),
