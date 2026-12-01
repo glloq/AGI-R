@@ -75,7 +75,7 @@ function firstHit(elements: readonly OpticalElement[], start: Vec3, direction: V
     let fraction: number | null;
     let normal: Vec3 | undefined;
     let offset: readonly [number, number] | undefined;
-    if (element.kind === 'mirror' || element.kind === 'lens') {
+    if (element.kind === 'mirror' || element.kind === 'lens' || element.kind === 'aperture') {
       const hit = mirrorHit(start, direction, element, EPSILON);
       if (!hit) continue;
       fraction = hit.distance / reach;
@@ -121,7 +121,7 @@ export function traceOptics(elements: readonly OpticalElement[], sources: readon
       const element = hit.element;
       if (element.kind === 'receiver') {
         const colour = !element.spectrum || matches(rgb, element.spectrum);
-        const level = concentration(intensity, radius[0], radius[1]);
+        const level = concentration(intensity * Math.max(rgb[0], rgb[1], rgb[2]), radius[0], radius[1]);
         const strong = element.threshold === undefined || level + 1e-9 >= element.threshold;
         if (colour && strong) receivers.add(element.entity.id);
         end = !colour ? { reason: 'wrong-colour', entity: element.entity.id }
@@ -140,6 +140,18 @@ export function traceOptics(elements: readonly OpticalElement[], sources: readon
           end = { reason: 'absorbed', entity: element.entity.id };
           break;
         }
+      } else if (element.kind === 'aperture') {
+        // Through the opening only; the beam loses what the plate cuts.
+        const [across, up] = hit.offset!;
+        const half = element.opening / 2;
+        const inside = element.round ? Math.hypot(across, up) <= half : Math.max(Math.abs(across), Math.abs(up)) <= half;
+        if (!inside) {
+          end = { reason: 'blocked', entity: element.entity.id };
+          break;
+        }
+        const before = Math.max(Math.abs(radius[0]), OPTICAL_LIMITS.waist) * Math.max(Math.abs(radius[1]), OPTICAL_LIMITS.waist);
+        for (const axis of [0, 1] as const) radius[axis] = Math.sign(radius[axis]) * Math.min(Math.abs(radius[axis]), half);
+        intensity *= Math.max(Math.abs(radius[0]), OPTICAL_LIMITS.waist) * Math.max(Math.abs(radius[1]), OPTICAL_LIMITS.waist) / before;
       } else if (element.kind === 'lens') {
         // Thin lens: the ray bends towards the axis by its height over the focal (paraxial),
         // and the beam envelope converges or diverges the same way.

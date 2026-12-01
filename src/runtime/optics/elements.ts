@@ -14,7 +14,10 @@ export type OpticalElement =
   | { readonly kind: 'mirror'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly curvature: number; readonly reflectance: number }
   /** Thin lens: focal per in-plane axis (Infinity: no power on that axis). */
   | { readonly kind: 'lens'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly focal: readonly [horizontal: number, vertical: number]; readonly round: boolean; readonly transmission: number }
-  | { readonly kind: 'filter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly transmit: Rgb }
+  /** Colour filter; `frame` is the plane of its box's thinnest side (photo projections cross it). */
+  | { readonly kind: 'filter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly transmit: Rgb; readonly frame: MirrorFrame; readonly plate: readonly [number, number] }
+  /** Opaque plate with one opening (diameter now, circle or square) at its centre. */
+  | { readonly kind: 'aperture'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly opening: number; readonly round: boolean }
   | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName; readonly threshold?: number }
   /** Anything solid that stops light (walls, props, a light-blocking slider). */
   | { readonly kind: 'blocker'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3 };
@@ -47,7 +50,7 @@ export function mirrorFrame(axis: Axis, angle: number): MirrorFrame {
  * Where a ray from `start` along unit `direction` crosses the mirror rectangle, if it does: its
  * distance and the mirror normal. The rectangle is the entity box width × height in the plane.
  */
-export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' | 'lens' }>, epsilon = 1e-4) {
+export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'aperture' }>, epsilon = 1e-4) {
   const { normal, horizontal, vertical } = element.frame;
   const denominator = dot(direction, normal);
   if (Math.abs(denominator) < epsilon) return undefined;
@@ -62,6 +65,14 @@ export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract
     if (Math.hypot(across, up) > Math.min(element.size[0], element.size[1]) / 2) return undefined;
   } else if (Math.abs(across) > element.size[0] / 2 || Math.abs(up) > element.size[1] / 2) return undefined;
   return { distance, normal, offset: [across, up] as const };
+}
+
+/** The plane of a box's thinnest side (a filter pane): its frame and the pane's two sides. */
+function thinPlane(size: ReadVec3): { frame: MirrorFrame; plate: [number, number] } {
+  const thin = size[0] <= size[1] && size[0] <= size[2] ? 0 : size[1] <= size[2] ? 1 : 2;
+  if (thin === 0) return { frame: { normal: [1, 0, 0], horizontal: [0, 0, -1], vertical: [0, 1, 0] }, plate: [size[2], size[1]] };
+  if (thin === 1) return { frame: { normal: [0, 1, 0], horizontal: [1, 0, 0], vertical: [0, 0, -1] }, plate: [size[0], size[2]] };
+  return { frame: { normal: [0, 0, 1], horizontal: [1, 0, 0], vertical: [0, 1, 0] }, plate: [size[0], size[1]] };
 }
 
 /** Beam direction from an azimuth (radians, 0 = −Z) and an elevation. */
@@ -106,7 +117,13 @@ export function opticalScene(
     } else if (mechanism?.type === 'optical-filter') {
       // A controlled filter out of the way lets light through untouched.
       if (mechanism.controlled && signal(entity.id) !== true) continue;
-      elements.push({ kind: 'filter', entity, centre, size: entity.size, transmit: SPECTRA[mechanism.spectrum] });
+      const plane = thinPlane(entity.size);
+      elements.push({ kind: 'filter', entity, centre, size: entity.size, transmit: mechanism.rgb ?? SPECTRA[mechanism.spectrum], frame: plane.frame, plate: plane.plate });
+    } else if (mechanism?.type === 'aperture') {
+      const value = signal(entity.id);
+      // Linked to an angle: open at π/2, a tenth at 0; otherwise fully open.
+      const share = typeof value === 'number' ? Math.min(1, Math.max(0.1, value / (Math.PI / 2))) : 1;
+      elements.push({ kind: 'aperture', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, 0), opening: mechanism.diameter * share, round: mechanism.shape === 'circle' });
     } else if (mechanism?.type === 'receiver') {
       elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum, ...(mechanism.threshold !== undefined ? { threshold: mechanism.threshold } : {}) });
     } else if (entity.solid && mechanism?.type !== 'door' && (mechanism?.type !== 'slider' || mechanism.blocksLight)) {

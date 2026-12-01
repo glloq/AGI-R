@@ -18,7 +18,7 @@ export interface PhotographedImage {
 }
 
 /** Right and up of a marking picture as seen from the front, and its normal (markings are world-aligned). */
-const FRAMES: Record<Facing, { right: Vec3; up: Vec3; normal: Vec3 }> = {
+export const FRAMES: Record<Facing, { right: Vec3; up: Vec3; normal: Vec3 }> = {
   '+z': { right: [1, 0, 0], up: [0, 1, 0], normal: [0, 0, 1] },
   '-z': { right: [-1, 0, 0], up: [0, 1, 0], normal: [0, 0, -1] },
   '+x': { right: [0, 0, -1], up: [0, 1, 0], normal: [1, 0, 0] },

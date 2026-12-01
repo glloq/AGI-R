@@ -19,6 +19,7 @@ import { consoleRoom } from './console-lab';
 import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
+import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from './mask-scenes';
 import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from './lens-scenes';
 import { photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
@@ -96,6 +97,15 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: photoMirrorRoom, guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
       { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: photoDoubleMirrorRoom, guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
+    ],
+  },
+  photoMasks: {
+    id: 'presentation-photo-masks', title: 'Photo : filtres, diaphragme et matrice', style: 'clean-lab',
+    lighting: { ambient: 0.45, ambientColor: '#d8e8ff', sun: true, key: { intensity: 0.6, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-filter', label: 'Filtre sur une partie de la photo', door: 'door', source: photoFilterRoom, guide: 'Photo [E], projection [P] au nord : rouge à gauche à travers le filtre, blanc à droite.' },
+      { key: 'photo-mask', label: 'Diaphragme', door: 'door', source: photoMaskRoom, guide: 'Photo [E], projection [P], levier [E] : le diaphragme fermé ne laisse que le centre.' },
+      { key: 'photo-matrix', label: 'Matrice photosensible', door: 'door', source: photoMatrixRoom, guide: 'Photo, projection, diaphragme fermé : seule la cellule centrale de la matrice s’allume.' },
     ],
   },
   lenses: {

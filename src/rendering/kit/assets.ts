@@ -271,6 +271,32 @@ const lens: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
   else body.prism([0, 0, 0], 2, -0.12 * d, 0.12 * d, 0.5 * r, 12, mix(pane, darkSteel, 0.15));
 };
 
+/** Diaphragm or mask (lot O4): a dark plate around a square-ish opening (the size at rest). */
+const diaphragm: Builder = ({ body }, { size: [w, h, d], mechanism }) => {
+  const opening = mechanism?.type === 'aperture' ? Math.min(mechanism.diameter, 0.9 * Math.min(w, h)) : 0.5 * Math.min(w, h);
+  const side = (Math.min(w, h) - opening) / 2;
+  // Four bars around the opening (the hole lets the projector's light through).
+  body.box([0, (h - (h - opening) / 2) / 2, 0], [w, (h - opening) / 2, d], darkSteel);
+  body.box([0, -(h - (h - opening) / 2) / 2, 0], [w, (h - opening) / 2, d], darkSteel);
+  body.box([(w - side) / 2, 0, 0], [side, opening, d], black);
+  body.box([-(w - side) / 2, 0, 0], [side, opening, d], black);
+};
+
+/** Photosensitive matrix (lot O4): a frame, a grid of cells, an indicator rim lit when matched. */
+const photodiodeArray: Builder = ({ body, light }, { size: [w, h, d], color, mechanism }) => {
+  const columns = mechanism?.type === 'photo-matrix' ? mechanism.columns : 3;
+  const rows = mechanism?.type === 'photo-matrix' ? mechanism.rows : 3;
+  body.box([0, 0, -0.25 * d], [w, h, 0.5 * d], darkSteel);
+  light.box([0, 0, 0.1 * d], [0.96 * w, 0.96 * h, 0.2 * d], rgb(color));
+  const cw = 0.86 * w / columns;
+  const ch = 0.86 * h / rows;
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      body.box([(-0.43 * w + (column + 0.5) * cw), (0.43 * h - (row + 0.5) * ch), 0.3 * d], [0.8 * cw, 0.8 * ch, 0.4 * d], (row + column) % 2 ? black : darkSteel);
+    }
+  }
+};
+
 const projector: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -1382,7 +1408,7 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
-  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false),
+  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,

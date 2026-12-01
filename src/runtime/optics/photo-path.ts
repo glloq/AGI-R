@@ -1,12 +1,15 @@
 import { intersectBox } from '../../core/segment';
 import type { Entity } from '../../content/room';
 import { mirrorHit, type OpticalElement } from './elements';
+import { multiply, type Rgb } from './spectrum';
 import { add, cross, dot, normalize, reflect, reflectPoint, scale, sub, type ReadVec3, type Vec3 } from './vec';
 
 type Mirror = Extract<OpticalElement, { kind: 'mirror' }>;
 type Lens = Extract<OpticalElement, { kind: 'lens' }>;
-/** What a photo projection can go through or be sent back by: mirrors (plane or curved), lenses. */
-export type PhotoOptic = Mirror | Lens;
+type Filter = Extract<OpticalElement, { kind: 'filter' }>;
+type Aperture = Extract<OpticalElement, { kind: 'aperture' }>;
+/** What a photo projection can go through or be sent back by: mirrors (plane or curved), lenses, filters. */
+export type PhotoOptic = Mirror | Lens | Filter;
 
 /** A point of the slide: `u` across (−½ left … ½ right), `v` up (−½ bottom … ½ top). */
 export type SlidePoint = readonly [u: number, v: number];
@@ -36,8 +39,10 @@ export interface VirtualProjector extends ProjectorFrame {
   readonly clip?: readonly SlidePoint[];
   /** Light exists only in front of this plane (the last mirror): `dot(normal, p) + offset >= 0`. */
   readonly plane?: { readonly normal: Vec3; readonly offset: number };
-  /** Share of the light left (mirror reflectance). */
+  /** Share of the light left (mirror reflectance, lens transmission, concentration). */
   readonly intensity: number;
+  /** Colour of the light after the filters crossed (white: no filter). */
+  readonly tint?: Rgb;
 }
 
 /** Bounds of the photo path, the same in every graphics profile (docs/27 § 3, point 1). */
@@ -126,7 +131,7 @@ export function insidePolygon(point: SlidePoint, polygon: readonly SlidePoint[])
 /** Outline of a mirror or a lens in its plane: its rectangle, or a 12-gon for a round lens. */
 export function mirrorCorners(element: PhotoOptic): Vec3[] {
   const { horizontal, vertical } = element.frame;
-  const [w, h] = element.size;
+  const [w, h] = element.kind === 'filter' ? element.plate : element.size;
   if (element.kind === 'lens' && element.round) {
     const r = Math.min(w, h) / 2;
     return Array.from({ length: 12 }, (_, i) => add(add(element.centre, horizontal, r * Math.cos(i * Math.PI / 6)), vertical, r * Math.sin(i * Math.PI / 6)));
@@ -137,6 +142,7 @@ export function mirrorCorners(element: PhotoOptic): Vec3[] {
 /** Focal of an element per in-plane axis (Infinity: none): lens, or curved mirror (radius / 2). */
 function focalOf(element: PhotoOptic): readonly [number, number] {
   if (element.kind === 'lens') return element.focal;
+  if (element.kind === 'filter') return [Infinity, Infinity];
   return element.curvature ? [element.curvature / 2, element.curvature / 2] : [Infinity, Infinity];
 }
 
@@ -147,6 +153,7 @@ function focalOf(element: PhotoOptic): readonly [number, number] {
  */
 export function bend(element: PhotoOptic, direction: ReadVec3, offset: readonly [number, number]): Vec3 {
   const { horizontal, vertical, normal } = element.frame;
+  if (element.kind === 'filter') return normalize(direction);
   if (element.kind === 'lens') {
     const along = Math.abs(dot(direction, normal));
     return normalize(add(add(direction, horizontal, -along * offset[0] / element.focal[0]), vertical, -along * offset[1] / element.focal[1]));
@@ -240,11 +247,38 @@ export function reflectFrame(frame: ProjectorFrame, mirror: Mirror): ProjectorFr
  * `clear(from, to, ignore)` tells whether nothing solid stands between two points.
  */
 export interface PhotoScene {
-  /** Mirrors (plane or curved) and lenses of the optical state. */
+  /** Mirrors (plane or curved), lenses and filters of the optical state. */
   readonly optics: readonly PhotoOptic[];
+  /** Diaphragms and masks: light passes their opening only (lot O4). */
+  readonly apertures?: readonly Aperture[];
   readonly bodies: readonly Pick<Entity, 'id' | 'solid' | 'size'>[];
   readonly position: (entity: Pick<Entity, 'id' | 'solid' | 'size'>) => ReadVec3;
   readonly clear: (from: ReadVec3, to: ReadVec3, ignore: readonly string[]) => boolean;
+}
+
+/** Where a ray meets an element (its plate for a filter), if it does. */
+function opticHit(optic: PhotoOptic, start: ReadVec3, direction: ReadVec3) {
+  if (optic.kind !== 'filter') return mirrorHit(start, direction, optic);
+  const crossing = planeCrossing(optic, start, direction);
+  if (!crossing || crossing.distance <= 1e-4 || Math.abs(crossing.offset[0]) > optic.plate[0] / 2 || Math.abs(crossing.offset[1]) > optic.plate[1] / 2) return undefined;
+  return crossing;
+}
+
+/** The first aperture plate (outside its opening) the segment from `from` to `to` crosses, if any. */
+export function apertureBlock(scene: PhotoScene, from: ReadVec3, to: ReadVec3) {
+  const toward = sub(to, from);
+  const length = Math.hypot(...toward);
+  if (length < 1e-9) return undefined;
+  const direction = scale(toward, 1 / length);
+  let best: { entity: string; distance: number } | undefined;
+  for (const aperture of scene.apertures ?? []) {
+    const hit = mirrorHit(from, direction, aperture);
+    if (!hit || hit.distance >= length - 1e-6) continue;
+    const half = aperture.opening / 2;
+    const inside = aperture.round ? Math.hypot(...hit.offset) <= half : Math.max(Math.abs(hit.offset[0]), Math.abs(hit.offset[1])) <= half;
+    if (!inside && (!best || hit.distance < best.distance)) best = { entity: aperture.entity.id, distance: hit.distance };
+  }
+  return best;
 }
 
 /** Where a ray from a (virtual) projector ends: the surface it lights, after mirrors. */
@@ -271,7 +305,7 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
     if (step < PHOTO_LIMITS.reflections) {
       for (const optic of scene.optics) {
         if (optic.entity.id === previous) continue;
-        const hit = mirrorHit(start, toward, optic);
+        const hit = opticHit(optic, start, toward);
         if (hit && hit.distance <= remaining && (!best || hit.distance < best.distance)) best = { distance: hit.distance, optic, offset: hit.offset };
       }
     }
@@ -281,6 +315,9 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
       const fraction = intersectBox(start, end, scene.position(body), body.size);
       if (fraction !== null && fraction > 1e-6 && fraction * remaining < (best?.distance ?? Infinity)) best = { distance: fraction * remaining, entity: body.id };
     }
+    // A mask or a diaphragm stops the ray outside its opening.
+    const plate = apertureBlock(scene, start, add(start, toward, Math.min(remaining, best?.distance ?? remaining)));
+    if (plate) best = { distance: plate.distance, entity: plate.entity };
     if (!best) return { via, travelled: travelled + remaining, direction: toward };
     const point = add(start, toward, best.distance);
     travelled += best.distance;
@@ -337,18 +374,30 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
     const through = throughElement(source, optic, Math.max(0.2, beyond));
     if (!through) continue;
     const n = optic.frame.normal;
-    // A mirror lights the side the light comes from; a lens, the side the light goes to.
-    const side = (Math.sign(dot(n, sub(source.origin, optic.centre))) || 1) * (optic.kind === 'lens' ? -1 : 1);
+    // A mirror lights the side the light comes from; a lens or a filter, the side it goes to.
+    const side = (Math.sign(dot(n, sub(source.origin, optic.centre))) || 1) * (optic.kind === 'mirror' ? 1 : -1);
     const normal = scale(n, side);
+    const share = optic.kind === 'lens' ? optic.transmission : optic.kind === 'mirror' ? optic.reflectance : 1;
+    const tint = optic.kind === 'filter' ? multiply(source.tint ?? [1, 1, 1], optic.transmit) : source.tint;
     const projector: VirtualProjector = {
       ...through.frame, via: [...source.via, optic.entity.id], mirrored: through.mirrored, clip: outline,
       plane: { normal, offset: -dot(normal, optic.centre) },
-      intensity: Math.min(16, source.intensity * (optic.kind === 'lens' ? optic.transmission : optic.reflectance) * through.gain),
+      intensity: Math.min(16, source.intensity * share * through.gain),
+      ...(tint ? { tint } : {}),
     };
     projectors.push(projector);
     expand(projector);
   }
   return projectors;
+}
+
+/** Whether the segment crosses a filter's pane (its light then belongs to the filtered image). */
+function crossesPane(filter: Filter, from: ReadVec3, to: ReadVec3) {
+  const toward = sub(to, from);
+  const length = Math.hypot(...toward);
+  const crossing = planeCrossing(filter, from, scale(toward, 1 / (length || 1)));
+  return crossing !== undefined && crossing.distance > 1e-6 && crossing.distance < length - 1e-6 &&
+    Math.abs(crossing.offset[0]) <= filter.plate[0] / 2 && Math.abs(crossing.offset[1]) <= filter.plate[1] / 2;
 }
 
 /**
@@ -376,5 +425,8 @@ export function lights(scene: PhotoScene, projector: VirtualProjector, point: Re
   if (distance > PHOTO_LIMITS.range + 1e-9) return undefined;
   const from = projector.plane ? crossing(projector, point) : projector.origin;
   if (!scene.clear(from, point, [...ignore, ...projector.via])) return undefined;
-  return { slide, distance };
+  if (apertureBlock(scene, from, point)) return undefined;
+  // A filter crossed by the straight light (not one of this projection's own) takes it.
+  if (scene.optics.some(optic => optic.kind === 'filter' && !projector.via.includes(optic.entity.id) && crossesPane(optic, from, point))) return undefined;
+  return { slide, distance, rgb: projector.tint ?? [1, 1, 1] as Rgb };
 }

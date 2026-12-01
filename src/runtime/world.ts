@@ -21,6 +21,9 @@ import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { RobotProjector, type PhotoContent } from './robot-projector';
+import { contentLuminance } from './optics/photo-content';
+import { matches } from './optics/spectrum';
+import { FRAMES } from './photo-match';
 import { bundledImage } from '../content/image-library';
 import { PROJECTOR_THROW, robotSight } from './photo-sight';
 
@@ -59,6 +62,7 @@ export class World {
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
+  private readonly matrices: Entity[];
   private readonly decals: Entity[];
   /** Collision boxes (props split into their colliders); logic still uses `room.entities`. */
   readonly bodies: Entity[];
@@ -82,7 +86,8 @@ export class World {
   private signals = new Map<string, Signal>();
   private optics!: OpticalResult;
   /** Mirrors and lenses of the current optical state (photo projections go through them). */
-  private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' }>[] = [];
+  private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' }>[] = [];
+  private apertures: Extract<OpticalElement, { kind: 'aperture' }>[] = [];
   /** Photo projections of the current state, computed on demand and cached (see `projections`). */
   private projectionCache?: { key: string; projectors: VirtualProjector[] };
   private readonly inventory = new Set<string>();
@@ -116,6 +121,7 @@ export class World {
     this.facingSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'facing-sensor');
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
+    this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -413,6 +419,7 @@ export class World {
   get photoScene(): PhotoScene {
     return {
       optics: this.photoOptics,
+      apertures: this.apertures,
       bodies: this.bodies,
       position: entity => this.position(entity as Entity),
       clear: (from, to, ignore) => this.obstruction([...from] as Position, [...to] as Position, 0, ignore) >= 1,
@@ -434,7 +441,7 @@ export class World {
   get projections(): readonly VirtualProjector[] {
     if (!this.projector.on || !this.projector.projected) return [];
     const frame = this.projectorFrame;
-    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}`;
+    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}|${this.apertures.map(aperture => `${aperture.entity.id}:${aperture.opening}`).join(';')}`;
     if (this.projectionCache?.key !== key) this.projectionCache = { key, projectors: photoProjections(this.photoScene, frame) };
     return this.projectionCache.projectors;
   }
@@ -469,7 +476,46 @@ export class World {
         points.push(point);
       }
     }
-    return points.some(point => projections.some(projection => photoLights(this.photoScene, projection, point, [sensor.id]) !== undefined));
+    const wanted = sensor.mechanism?.type === 'light-sensor' ? sensor.mechanism.spectrum : undefined;
+    return points.some(point => projections.some(projection => {
+      const lit = photoLights(this.photoScene, projection, point, [sensor.id]);
+      // A coloured sensor wants the light of its colour (through the filters).
+      return lit !== undefined && (!wanted || matches(lit.rgb, wanted));
+    }));
+  }
+
+  /**
+   * A photosensitive matrix (lot O4): each cell centre on its face is lit when a projection
+   * reaches it and the photo is bright there (authored picture content, never captured pixels;
+   * light of unknown content counts as bright). True when every cell matches the pattern.
+   */
+  private matrixMatches(matrix: Entity) {
+    const mechanism = matrix.mechanism;
+    if (mechanism?.type !== 'photo-matrix') return false;
+    const projections = this.projections;
+    const content = this.projector.projected;
+    const frame = FRAMES[mechanism.facing];
+    const axis = mechanism.facing[1] === 'x' ? 0 : mechanism.facing[1] === 'y' ? 1 : 2;
+    const [w, h, d] = matrix.size;
+    const extent: [number, number] = axis === 0 ? [d, h] : axis === 1 ? [w, d] : [w, h];
+    const centre = this.position(matrix);
+    for (let row = 0; row < mechanism.rows; row++) {
+      for (let column = 0; column < mechanism.columns; column++) {
+        const want = mechanism.pattern[row * mechanism.columns + column];
+        if (want === '?') continue;
+        const x = ((column + 0.5) / mechanism.columns - 0.5) * extent[0];
+        const y = (0.5 - (row + 0.5) / mechanism.rows) * extent[1];
+        const point = [0, 1, 2].map(k => centre[k]! + frame.right[k]! * x + frame.up[k]! * y + frame.normal[k]! * (matrix.size[axis]! / 2 + 0.01)) as Position;
+        const lit = projections.some(projection => {
+          const hit = photoLights(this.photoScene, projection, point, [matrix.id]);
+          if (!hit || !content) return false;
+          const brightness = (contentLuminance(content, hit.slide, this.projector.flip) ?? 1) * Math.max(...hit.rgb);
+          return brightness >= 0.5;
+        });
+        if (lit !== (want === '1')) return false;
+      }
+    }
+    return true;
   }
 
   active(id: string): boolean {
@@ -540,7 +586,8 @@ export class World {
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held);
     this.optics = traceOptics(scene.elements, scene.sources);
-    this.photoOptics = scene.elements.filter(element => element.kind === 'mirror' || element.kind === 'lens') as typeof this.photoOptics;
+    this.photoOptics = scene.elements.filter(element => element.kind === 'mirror' || element.kind === 'lens' || element.kind === 'filter') as typeof this.photoOptics;
+    this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
@@ -846,6 +893,7 @@ export class World {
     }
     // A floppy put down or inserted takes its photo with it: nothing left to project, off.
     if (this.projector.settle()) this.changes++;
+    if (this.matrices.length) this.commitOutputs(this.matrices.map(entity => [entity.id, this.matrixMatches(entity)]));
     this.readProjectedPhoto();
     this.time += seconds;
     for (const [id, deadline] of this.timers) {

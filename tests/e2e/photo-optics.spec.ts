@@ -233,3 +233,39 @@ test('lentilles : le laser se concentre au foyer, la photo s’étire par la len
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/lens-cylinder.png` });
   expect(gpuErrors).toEqual([]);
 });
+
+test('filtre partiel, diaphragme et matrice photosensible', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const gpuErrors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
+  });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const photoNorth = async () => {
+    await canvas.focus();
+    await aim(page, 0, 0.03);
+    await page.keyboard.press('KeyQ');
+    await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+    await page.keyboard.press('e');
+    await expect(canvas).toHaveAttribute('data-photos', /[1-9]/);
+    await page.keyboard.press('KeyQ');
+    await aim(page, 0, 0.03);
+    await page.keyboard.press('p');
+    await expect(canvas).toHaveAttribute('data-projection', 'visible');
+  };
+  await page.goto('./#/lab?scene=photo-filter');
+  await photoNorth();
+  await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*filter$/);
+  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-filter.png` });
+  await page.goto('./#/lab?scene=photo-matrix');
+  await photoNorth();
+  const at = await stationFrame(page, [0, 1.0]);
+  await face(page, await headingTo(page, ...at(0.6, 0.7)));
+  await expect(page.locator('[data-status]')).toContainText('Levier du diaphragme');
+  await turnSteps(page, 1);
+  await aim(page, 0, 0.03);
+  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-matrix.png` });
+  expect(gpuErrors).toEqual([]);
+});

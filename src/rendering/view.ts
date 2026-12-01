@@ -493,9 +493,9 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    // Lens meshes live on their own layer (seen by the view and by the projector's shadow only).
+    // Lens and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
-      if (entity.mechanism?.type !== 'lens') continue;
+      if (entity.mechanism?.type !== 'lens' && entity.mechanism?.type !== 'optical-filter') continue;
       const object = this.scene.getObjectByName(entity.id);
       if (object && !object.userData.opticLayer) {
         object.userData.opticLayer = true;

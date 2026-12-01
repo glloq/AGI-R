@@ -255,6 +255,8 @@ interface SlidePaint {
   readonly adjust: SlideAdjust;
   /** Slide outline that keeps its light (u right, v up, −½..½), the mirror's. */
   readonly clip?: readonly SlidePoint[];
+  /** Colour of the filters crossed (each channel 0–1). */
+  readonly tint?: readonly [number, number, number];
 }
 
 /** One projection spot: a spot light whose slide (map) is the picture, black around it. */
@@ -310,6 +312,13 @@ class SlideSpot {
     g.scale(paint.adjust.flip[0] ? -1 : 1, paint.adjust.flip[1] ? -1 : 1);
     if (paint.adjust.keystone[0] || paint.adjust.keystone[1]) drawKeystoned(g, paint.image, width, height, paint.adjust.keystone);
     else g.drawImage(paint.image, -width / 2, -height / 2, width, height);
+    // Filters: the light keeps their colour only (multiplied, black stays black).
+    if (paint.tint) {
+      g.globalCompositeOperation = 'multiply';
+      g.fillStyle = `rgb(${paint.tint.map(value => Math.round(Math.max(0, Math.min(1, value)) * 255)).join(',')})`;
+      g.fillRect(-width, -height, 2 * width, 2 * height);
+      g.globalCompositeOperation = 'source-over';
+    }
     g.setTransform(1, 0, 0, 1, 0, 0);
     this.texture.needsUpdate = true;
   }
@@ -459,13 +468,14 @@ export class PhotoProjection {
         // A real projector: the picture grows with distance, spills past the object aimed at and
         // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
         const clip = projection.clip;
-        this.paintOnce(spot, `plain|${slide.key}|${projection.throwRatio}|${turn.toFixed(3)}|${projection.mirrored}|${adjustKey}|${clip?.map(point => point.map(value => value.toFixed(4)).join(',')).join(';') ?? ''}`, () => ({
-          image: slide.image, aspect, throwRatio: projection.throwRatio, turn, mirrored: projection.mirrored, adjust, clip,
+        this.paintOnce(spot, `plain|${slide.key}|${projection.throwRatio}|${projection.aspect}|${turn.toFixed(3)}|${projection.mirrored}|${adjustKey}|${projection.tint?.join(',') ?? ''}|${clip?.map(point => point.map(value => value.toFixed(4)).join(',')).join(';') ?? ''}`, () => ({
+          image: slide.image, aspect: projection.aspect, throwRatio: projection.throwRatio, turn, mirrored: projection.mirrored, adjust, clip,
+          ...(projection.tint ? { tint: projection.tint as [number, number, number] } : {}),
         }));
         // A mirror image starts at its mirror: nothing between it and the mirror casts a shadow.
         const near = projection.plane ? Math.max(0.05, 0.95 * nearestCrossing(projection)) : 0.05;
         const start = projection.plane ? projection.origin : projection.origin.map((value, k) => value + projection.forward[k]! * 0.02);
-        spot.aim(start, projection.forward, projectorConeAngle(aspect, projection.throwRatio), PROJECTOR_POWER * projection.intensity, near, 7 + near);
+        spot.aim(start, projection.forward, projectorConeAngle(projection.aspect, projection.throwRatio), PROJECTOR_POWER * projection.intensity, near, 7 + near);
         if (index === 0) {
           const surface = firstPhotoSurface(world, projection.origin, projection.forward);
           this.footprint = surface ? projectedImageSize(surface.distance, aspect, projection.throwRatio).width : 0;

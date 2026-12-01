@@ -111,9 +111,34 @@ const mechanisms = z.discriminatedUnion('type', [
    * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
    */
   z.strictObject({ type: z.literal('receiver'), spectrum: z.optional(spectrum), threshold: z.optional(num(0, 16)) }),
+  /**
+   * Colour filter. v11 (lot O4): `rgb`, the transmission of each channel (0–1), overrides
+   * `spectrum` (neutral density: equal values below 1; any custom colour). It also filters the
+   * part of a projected photo that goes through it.
+   */
   z.strictObject({
     type: z.literal('optical-filter'), spectrum,
     controlled: flag(false),
+    rgb: z.optional(z.tuple([num(0, 1), num(0, 1), num(0, 1)])),
+  }),
+  /**
+   * Diaphragm or mask (v11, lot O4): an opaque plate in the plane of its box (turned around
+   * `axis` like a mirror at rest) with one opening at its centre, `diameter` across (circle or
+   * square). With a linked angle input, the opening follows it: fully open at π/2, a tenth at 0.
+   */
+  z.strictObject({
+    type: z.literal('aperture'), axis: z.enum(['x', 'y', 'z']), diameter: pos(2),
+    shape: z._default(z.enum(['circle', 'square']), 'circle'),
+  }),
+  /**
+   * Photosensitive matrix (v11, lot O4): `columns` × `rows` cells on the face `facing` of its
+   * box; `pattern` gives each cell, row by row from the top left: 1 lit, 0 dark, ? either. Output:
+   * the robot projector draws the pattern (geometry and authored picture content, never pixels).
+   */
+  z.strictObject({
+    type: z.literal('photo-matrix'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
+    columns: int(2, 5), rows: int(2, 5),
+    pattern: z.string().check(z.regex(/^[01?]{4,25}$/)),
   }),
   z.strictObject({ type: z.literal('threshold'), radians: num(-100, 100) }),
   z.strictObject({
@@ -170,7 +195,7 @@ const mechanisms = z.discriminatedUnion('type', [
    * Active while lit by a room light or the robot lamp (geometry, never pixels). With `projector`
    * (v11), the robot projector's light counts too, directly or through mirrors (lot O2).
    */
-  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true), projector: z.optional(z.boolean()) }),
+  z.strictObject({ type: z.literal('light-sensor'), robotLamp: z._default(z.boolean(), true), projector: z.optional(z.boolean()), spectrum: z.optional(spectrum) }),
   /**
    * Painted marking on a face: text, symbol or imported texture. Output: visible. `clue` markings
    * are never reduced, merged or dropped; `reveal` shows them only under the robot lamp or a light.
@@ -230,6 +255,8 @@ export const ports: Record<MechanismType, Ports> = {
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
+  aperture: { inputs: { in: 'angle' } },
+  'photo-matrix': { output: 'boolean' },
   decal: { output: 'boolean' },
   item: { interactive: true },
   socket: { output: 'boolean', interactive: true },
@@ -579,7 +606,7 @@ export const roomDocumentSchema = z.strictObject({
     inputs.add(key);
   });
   const opticalControls = room.entities.filter(({ mechanism, solid }) =>
-    mechanism?.type === 'mirror' || mechanism?.type === 'lens' ||
+    mechanism?.type === 'mirror' || mechanism?.type === 'lens' || mechanism?.type === 'aperture' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
     (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
   );
@@ -689,6 +716,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if ((mechanism?.type === 'photo-clue' || mechanism?.type === 'photo-reader') && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une surface photo doit être solide.' });
+    }
+    if (mechanism?.type === 'photo-matrix' && (mechanism.pattern.length !== mechanism.columns * mechanism.rows || !mechanism.pattern.includes('1'))) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'pattern'], message: 'Le motif doit donner une case par cellule (colonnes × lignes), dont au moins une allumée.' });
     }
     if (mechanism?.type === 'lens' && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une lentille laisse passer la lumière : elle ne peut pas être solide.' });
