@@ -33,7 +33,7 @@ Chaque salle est **fermée** (plafond, murs jusqu’au plafond, portes encadrée
 
 Outils secondaires pour le développement : le plan 2D (JSON, GLB, packs Blender) s’ouvre depuis le panneau Tests sur la salle en cours et la rapporte dans le Studio ; [campagne « Complexe R‑01 »](https://glloq.github.io/AGI-R/#/play) (sept salles enchaînées, sauvegarde locale).
 
-[État du moteur](docs/STATUS.md) · [Assets à prévoir](docs/21-assets-a-prevoir.md) · [Suivi d’avancement](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Console AGI-R](docs/19-terminal-interactif.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide de la pré-bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
+[État du moteur](docs/STATUS.md) · [Assets à prévoir](docs/21-assets-a-prevoir.md) · [Suivi d’avancement](docs/17-suivi-avancement.md) · [Tester sur GitHub Pages](docs/18-github-pages.md) · [Console AGI-R](docs/19-terminal-interactif.md) · [Interactions focalisées (étude)](docs/22-interactions-focalisees.md) · [Spécification Sandbox](docs/15-sandbox-objectives.md) · [Validation technique](docs/16-validation-sandbox.md) · [Guide de la pré-bêta](docs/11-beta.md) · [Chargement adaptatif](docs/14-adaptive-loading.md)
 
 ## Priorité : le moteur avant le contenu
 
