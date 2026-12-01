@@ -133,6 +133,8 @@ Autres changements :
 
 Ce dernier réglage a été mesuré sur `e34f93b` : 102/102 tests passés sans aucune relance, en 21 min sur un seul runner, contre 37 min et 4 à 5 tests instables auparavant. Première exécution avec six shards (`f7b36d2`) : 9 min 32 s au total, contre 21 à 37 min avant. Le job `checks` prend 52 s. Les shards e2e prennent 1,3, 1,6, 3,5, 4,9, 6,7 et 8,7 min de tests, avec 2 tests instables passés à la relance. Le plus long est celui qui reçoit les parcours de la campagne (`player.spec.ts`) : on rééquilibrera s’il dépasse 10 min.
 
+Rééquilibrage : sur `a482fbb`, ce shard a pris 13 min, car les parcours de la campagne y arrivaient groupés. Ils ont maintenant deux runners à eux (`player.spec.ts`, 3 + 2 tests). Les autres fichiers se répartissent sur cinq runners, avec un filtre qui exclut `player.spec.ts` par motif : un nouveau fichier de test tourne toujours. Cela fait sept jobs e2e en tout.
+
 ## CI : tests en temps réel sur runner lent (2026-12-01)
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.

@@ -31,14 +31,24 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-  # The browser tests dominate (20 min in a row with software WebGL): six runners each take a
-  # sixth of the tests (fullyParallel spreads them one by one, not file by file).
+  # The browser tests dominate (20 min in a row with software WebGL). The campaign playthroughs
+  # (player.spec.ts, a few minutes each) get two runners of their own; every other test file is
+  # spread over five (fullyParallel deals them one by one). The filter excludes player.spec.ts
+  # by pattern, so a new test file always runs.
   e2e:
+    name: e2e ${{ matrix.group }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        include:
+          - { group: campagne, filter: 'tests/e2e/player', shard: '1/2' }
+          - { group: campagne, filter: 'tests/e2e/player', shard: '2/2' }
+          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '1/5' }
+          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '2/5' }
+          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '3/5' }
+          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '4/5' }
+          - { group: reste, filter: 'tests/e2e/(?!player)', shard: '5/5' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,12 +57,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/6
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }} '${{ matrix.filter }}'
       # Page snapshots and screenshots of failed e2e tests, to diagnose what only a slow runner shows.
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-failures-${{ matrix.shard }}
+          name: e2e-failures-${{ matrix.group }}-${{ strategy.job-index }}
           path: test-results/
           if-no-files-found: ignore
           retention-days: 7
