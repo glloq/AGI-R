@@ -15,7 +15,7 @@ Mis à jour le 2026-11-30 (salles de présentation fermées par famille, aucun m
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
-| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages | Échanges groupés (E7) |
+| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Endurance avec textures (E7) |
 | P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
@@ -23,15 +23,15 @@ Mis à jour le 2026-11-30 (salles de présentation fermées par famille, aucun m
 
 | Lot | État | Livré | Reste |
 |---|---|---|---|
-| SB‑01 Socle Lab/session | ✅ | Catalogue léger chargé à la demande, pause, pas d’un tick, actions typées au tick, instantané et restauration, jeton contre les chargements obsolètes | Extraire caméra et HUD de `session.ts` |
+| SB‑01 Socle Lab/session | ✅ | Catalogue léger chargé à la demande, pause, pas d’un tick, actions typées au tick, instantané et restauration, jeton contre les chargements obsolètes | Extraire caméra et entrées de `session.ts` (HUD et photo extraits) |
 | SB‑02 Éditeur commun | 🟡 | AGI-R Studio (interface unique, phase S1) : catalogue en glisser-déposer, modèles de salle, vue 3D, inspecteur, outils de test, plan 2D en outil séparé | Phases S2 à S6 du [guide du Studio](20-agir-studio.md) |
 | SB‑03 Matériaux et textures | 🟡 | 10 matériaux procéduraux par face à taille réelle, textures importées, pack GLB, marquages et indices | Styles (E6), décalage et rotation du motif, rugosité réglable, mesures mémoire |
 | SB‑04 Photo et projecteur | 🟡 | Photo avec exposition automatique, vrai projecteur (multi-faces, ombres), secrets visuels par images et calage sur écran | Calage d’écrans au sol ou au plafond |
 | SB‑05 Préhension | 🟡 | Pince, miroir mobile, pose contrôlée | Ancres de prise, objets plus variés |
 | SB‑06 Lumière et ombres | ✅ | Ambiance, soleil optionnel, 6 styles de lampe, spots, budgets, ombre-indice garantie, capteurs | Débogage des cônes et des cartes d’ombre, éclairage précalculé |
-| SB‑07 Physique étendue | 🟡 | Terrain cinématique, gravité du robot, ascenseurs | Chute et empilement des objets, OBB |
-| SB‑08 Diagnostics et rejeu | 🟡 | Rejeu versionné, export JSON, vérification dans la page | Couches de débogage (colliders, rayons, cônes) |
-| SB‑09 Persistance et échanges | 🟡 | Schéma v4, migrations, brouillon Studio, pack de kit actif, base locale de textures et pack de textures | Import/export groupé salle + textures (E7) |
+| SB‑07 Physique étendue | 🟡 | Terrain cinématique, gravité du robot, ascenseurs, escaliers, blocs poussés qui franchissent un rebord de 7 cm, tombent, s’empilent (poids de la pile sur les plaques) et montent en ascenseur | OBB, empilement des objets portés |
+| SB‑08 Diagnostics et rejeu | ✅ | Rejeu versionné, export JSON, vérification dans la page, couches de débogage (collisions, lumières, zones) | — |
+| SB‑09 Persistance et échanges | ✅ | Schéma v4, migrations, brouillon Studio, pack de kit actif, base locale de textures et pack de textures, salle + images en un fichier validé (`agi-r-room-bundle` v1) | — |
 | SB‑10 Benchmark et gate | 🟡 🔬 | B07, endurance, budgets de lumières | Collecteur long, mesures B01–B06 sur matériel |
 
 ## 3. Étapes suivantes : Sandbox entièrement éditable et personnalisable
@@ -68,14 +68,15 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 - **Acceptation** : changer de style sans modifier la logique ni la solution (test de rejeu identique avant et après).
 
 ### E7 — Échanges, Blender et qualification
-- L’export GLB inclut les UV et les textures des surfaces ; le pack de textures est séparé. Aller-retour Blender testé avec une texture modifiée.
-- Mesure de la mémoire des textures (octets estimés), budget de moins de 128 Mio en normal. Endurance de 50 transitions avec textures.
+- ✅ Salle et textures importées qu’elle utilise dans un seul fichier versionné, validé avant tout enregistrement, réimporté avec les mêmes identifiants.
+- ✅ L’export GLB inclut les UV et les textures des surfaces, textures importées comprises ; le pack de textures est séparé. Aller-retour Blender testé avec une texture modifiée.
+- ✅ Mesure de la mémoire des textures (octets estimés, `data-texture-bytes`), budget de moins de 128 Mio vérifié en e2e. Reste : endurance de 50 transitions avec textures.
 - Qualification matérielle B01–B06 sur anciens PC : tant qu’elle n’est pas faite, tout reste **NON QUALIFIÉ**.
 
 ## 4. Dettes techniques suivies
 
-- `session.ts` mélange entrées, caméra, HUD et cycle de vie (l’édition y ajoute une API `edit` étroite) : à découper.
-- Les blocs poussés et les objets restent sur leur plan horizontal : ni chute, ni ascenseur, ni empilement.
+- `session.ts` mélange encore entrées, caméra et cycle de vie (568 lignes) ; la ligne d’état, le compteur de mesures (`session-hud.ts`) et la prise de photo (`session-photo.ts`) en sont sortis avec leurs tests. Reste à extraire la caméra et les entrées.
+- Les objets portés à la main ne s’empilent pas ; collisions alignées sur les axes (pas d’OBB).
 - Les rampes ne bloquent pas les rayons ; la pente est limitée à 0,3 par le schéma.
 - Aucun temps GPU ni aucune mémoire vidéo mesurés ; la CI teste les fonctions, pas les performances matérielles.
 - Pas de playtest humain de la campagne ni des nouvelles scènes.

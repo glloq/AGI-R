@@ -2,7 +2,7 @@ import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Material,
   type Object3D, type Texture,
 } from 'three';
-import { kitAssetFor } from '../../content/asset-kit';
+import { kitAssetFor, kitFinish, type KitFinish } from '../../content/asset-kit';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/room-edit';
 import { surfacePatches, type FacePatch } from '../surfaces/geometry';
 import { SurfaceLibrary } from '../surfaces/library';
@@ -92,6 +92,14 @@ const linear = (hex: string, factor = 1) => {
   return [color.r * factor, color.g * factor, color.b * factor];
 };
 
+/** How light plays on each finish: roughness and metalness of its shared material. */
+export const FINISHES: Record<KitFinish, { roughness: number; metalness: number }> = {
+  paint: { roughness: 0.72, metalness: 0.08 },
+  metal: { roughness: 0.38, metalness: 0.6 },
+  gloss: { roughness: 0.3, metalness: 0.05 },
+  matte: { roughness: 0.95, metalness: 0 },
+};
+
 function geometryOf(mesher: Mesher) {
   return mesher.geometry(true);
 }
@@ -101,7 +109,10 @@ function geometryOf(mesher: Mesher) {
  * bodies, cached geometries per (asset, size, colour, axis) and state materials per colour.
  */
 export class KitLibrary {
-  readonly bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.06 });
+  readonly bodyMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: FINISHES.paint.roughness, metalness: FINISHES.paint.metalness });
+  /** One body material per finish (metal, gloss, matte; paint is `bodyMaterial`). */
+  private readonly finishes = new Map<KitFinish, MeshStandardMaterial>([['paint', this.bodyMaterial]]);
+  private reflective = true;
   private readonly cache = new Map<string, Parts>();
   private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
   private readonly owned = new Set<{ dispose(): void }>();
@@ -109,6 +120,27 @@ export class KitLibrary {
   private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
   private finishMaterial?: MeshStandardMaterial;
   private finishTexture?: Texture;
+
+  /** Body material of a finish, shared by every asset with that finish. */
+  body(finish: KitFinish) {
+    let material = this.finishes.get(finish);
+    if (!material) {
+      const { roughness, metalness } = FINISHES[finish];
+      material = new MeshStandardMaterial({ vertexColors: true, roughness, metalness: this.reflective ? metalness : metalness * 0.4 });
+      material.name = `kit:${finish}`;
+      this.finishes.set(finish, material);
+    }
+    return material;
+  }
+
+  /**
+   * Without environment reflections (economy profile), metal would look dark: its metalness is
+   * lowered so it stays readable. Applied in place (no recompilation).
+   */
+  setReflective(reflective: boolean) {
+    this.reflective = reflective;
+    for (const [finish, material] of this.finishes) material.metalness = reflective ? FINISHES[finish].metalness : FINISHES[finish].metalness * 0.4;
+  }
 
   /** Surface materials (walls, floors, ceilings…); created on first use, owned by this library. */
   constructor(private surfaceLibrary?: SurfaceLibrary) {
@@ -214,7 +246,7 @@ export class KitLibrary {
     group.name = entity.id;
     const cast = castsShadow(entity);
     if (parts.body) {
-      const mesh = new Mesh(parts.body, this.bodyMaterial);
+      const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -277,7 +309,7 @@ export class KitLibrary {
       for (const mesher of [body, light]) {
         const geometry = mesher.geometry(true);
         if (!geometry) continue;
-        batch(`kit|${cast}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
+        batch(`kit|${cast}|${kitFinish(kitAssetFor(entity))}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
         geometry.dispose();
       }
     }
@@ -287,7 +319,7 @@ export class KitLibrary {
       if (!geometry) continue;
       this.owned.add(geometry);
       const [kind, cast, surface] = key.split('|');
-      const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.bodyMaterial;
+      const material: Material = kind === 'finish' ? this.finish() : kind === 'surface' ? this.surfaces.material(surface!) : this.body(surface as KitFinish);
       const mesh = new Mesh(geometry, material);
       mesh.name = `static-${kind}-${cast}`;
       mesh.castShadow = cast === 'cast';
@@ -325,7 +357,8 @@ export class KitLibrary {
     this.perObject.clear();
     this.cache.clear();
     this.stateMaterials.clear();
-    this.bodyMaterial.dispose();
+    for (const material of this.finishes.values()) material.dispose();
+    this.finishes.clear();
   }
 }
 

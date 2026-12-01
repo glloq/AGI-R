@@ -98,5 +98,5 @@ export function mountTextures(host: HTMLElement, changed: () => void) {
   });
 
   void refresh();
-  return { choices: () => choices, dispose: () => { disposed = true; } };
+  return { choices: () => choices, refresh, dispose: () => { disposed = true; } };
 }

@@ -5,7 +5,7 @@ const span = (entity: Pick<Entity, 'position' | 'size'>, axis: 0 | 1 | 2) =>
   [entity.position[axis] - entity.size[axis] / 2, entity.position[axis] + entity.size[axis] / 2] as const;
 
 /** A plain wall-like box standing on the floor (no mechanism, no kit model). */
-const wallLike = (entity: Entity) => entity.solid && !entity.mechanism && !entity.model && entity.shape !== 'ramp' &&
+const wallLike = (entity: Entity) => entity.solid && !entity.mechanism && !entity.model && entity.shape !== 'ramp' && entity.shape !== 'stairs' &&
   span(entity, 1)[0] <= 0.05 && Math.min(entity.size[0], entity.size[2]) <= 0.3 && Math.max(entity.size[0], entity.size[2]) >= 0.8;
 
 /**

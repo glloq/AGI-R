@@ -62,7 +62,7 @@ export type RoomStyleId = keyof typeof roomStyles;
  * Mechanisms, kit models and markings are never part of the shell.
  */
 export function roomShell(room: Pick<Room, 'entities'>) {
-  const candidates = room.entities.filter(entity => !entity.mechanism && !entity.model && entity.shape !== 'ramp');
+  const candidates = room.entities.filter(entity => !entity.mechanism && !entity.model && entity.shape !== 'ramp' && entity.shape !== 'stairs');
   const slabs = candidates.filter(entity => entity.size[1] <= 0.35);
   const area = (entity: Entity) => entity.size[0] * entity.size[2];
   const largest = Math.max(0, ...slabs.map(area));

@@ -26,6 +26,19 @@ output { position: absolute; color: #f3fafc; background: #101820eb; padding: 6px
 [data-status] { bottom: 16px; left: 16px; }
 output:empty { display: none; }
 .controls { color: var(--muted); }
+/* Playable pages: one bar, then the game view over the remaining height. */
+.game-bar { align-items: center; margin-bottom: 8px; }
+.debug-layers { display: grid; gap: 4px; margin: 10px 0; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.debug-layers label { display: flex; align-items: center; gap: 6px; }
+.game-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.game-info { display: grid; gap: 2px; color: var(--muted); font-size: .85rem; text-align: right; margin-right: 6px; }
+.game-info:empty, .game-info > :empty { display: none; }
+.game-shell > .stage { height: clamp(360px, calc(100vh - 96px), 1400px); }
+.game-completion { margin: 10px 0 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 8px; background: #12302b; color: #d8fff6; font-weight: 700; }
+.studio-modal h3 { margin: 14px 0 4px; font-size: 1rem; }
+.studio-modal label.inline { display: flex; align-items: center; gap: 8px; }
+/* The performance counter is an option (Réglages): hidden unless asked for. */
+body:not([data-show-metrics="on"]) [data-hud] { visibility: hidden; }
 kbd { border: 1px solid var(--line); border-radius: 3px; padding: 1px 4px; color: #f0f7f8; }
 .panel { background: #141f29; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
 button, select, textarea { color: inherit; background: #253743; border: 1px solid #49616d; border-radius: 5px; padding: 7px 9px; font: inherit; }

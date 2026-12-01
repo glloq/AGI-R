@@ -107,7 +107,7 @@ function worldTurn(entity: Entity, axis: 'x' | 'y' | 'z'): Entity {
  * ramps, whose directions (doors, lights, slopes…) only turn about the vertical.
  */
 export function tiltEntity(entity: Entity, axis: 'x' | 'z', quarters: number): Entity {
-  if (entity.mechanism || entity.shape === 'ramp') {
+  if (entity.mechanism || entity.shape === 'ramp' || entity.shape === 'stairs') {
     throw new Error('Seul un objet sans mécanisme (décor, bloc) se couche sur le côté : les mécanismes tournent autour de la verticale.');
   }
   let next = structuredClone(entity);
@@ -175,7 +175,7 @@ export function localSize(entity: Pick<Entity, 'size' | 'yaw' | 'tilt'>): Vec3 {
  */
 export function visualQuarterTurns(entity: Pick<Entity, 'yaw' | 'shape' | 'mechanism'>) {
   const type = entity.mechanism?.type;
-  if (entity.shape === 'ramp' || type === 'crank' || type === 'lever' || type === 'gear' || type === 'mirror' ||
+  if (entity.shape === 'ramp' || entity.shape === 'stairs' || type === 'crank' || type === 'lever' || type === 'gear' || type === 'mirror' ||
       type === 'projector' || type === 'decal' || (type === 'light' && entity.mechanism?.type === 'light' && entity.mechanism.style === 'spot')) return 0;
   return entity.yaw ?? 0;
 }

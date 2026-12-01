@@ -15,6 +15,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 
 Tous les boutons sont dans l’en-tête : scène, Réinitialiser, Éditer/Jouer, Nouvelle salle, Catalogue, Inspecteur, Tests, Aide, Réglages.
 
+- **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages.
 - **Pas d’en-tête de site** : la page (GitHub Pages compris) commence directement par la barre du Studio (titre, Scène, Station, boutons).
 - **En jeu**, seule la vue du jeu reste, sur toute la largeur ; l’objectif de la scène apparaît quelques secondes en bandeau (il reste dans « Aide »). Le catalogue et l’inspecteur n’existent qu’en édition.
 - **En édition**, le catalogue (images) est à gauche, la vue au centre avec sa barre de vue, l’inspecteur à droite ; leurs largeurs se règlent et ils se masquent depuis l’en-tête.
@@ -79,6 +80,10 @@ L’onglet « Arborescence » du panneau de gauche présente la salle comme l’
 ## Salles de présentation et stations
 
 Le menu « Scène » propose la vitrine, sept salles de présentation fermées (une par famille de mécanismes), la batterie, le bureau à taille humaine et la galerie du kit. Dans une salle de présentation, le menu « Station » place le robot devant un montage. Chaque porte s’ouvre dans une cellule aux murs pleine hauteur, surmontée d’un linteau. Les montages sans porte occupent une baie entre deux murs pleine hauteur. Chaque montage a son panneau d’instructions. Les anciens liens par mécanique ouvrent directement la bonne station.
+
+## Couches de débogage
+
+Le panneau Tests propose trois couches dessinées par-dessus la salle. Les **boîtes de collision** sont celles qu’utilise le déplacement, y compris les portes, blocs et ascenseurs, à leur position du moment. Les **lumières** montrent le cône de chaque spot et la portée de chaque lampe. Les **zones** de déclenchement sont invisibles en jeu. Les couches restent actives quand on change de scène ou qu’on édite.
 
 ## Style de salle
 
@@ -180,7 +185,7 @@ Tous les mécanismes du moteur sont accessibles depuis le catalogue, avec des r�
 |---|---|---|
 | S1 | Interface unique, panneaux redimensionnables et masquables, catalogue en glisser-déposer avec aperçu, quatre modèles de salle, grilles fines, visée, départ du robot, matériau par face | ✅ livré |
 | S2 | Réglages par type d’objet dans le panneau droit (affichages, lampes, console, disquettes, terminal, interactions, capteurs, optique, logique, salle, JSON), dimensions de la salle après création, catalogue en vignettes, affichages muraux, sélection multiple, masquer, isoler, verrouiller ✅ ; alignement, répartition, pose sur la surface dessous, collage à la paroi ✅ ; référentiel local et pivots ⬜ | 🟡 |
-| S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
+| S3 | Panneau Fichiers du Studio : ouvrir et exporter une salle JSON, seule ou avec ses images en un fichier (E7), textures importées et pack de textures ✅ ; plan 2D, GLB et pack de kit dans le Studio, retrait de l’outil séparé ⬜ | 🟡 |
 | S4 | Éclairage avec aperçu immédiat (intensité, portée, angle, température, ombres fonctionnelles) ✅ ; matériaux par face : rotation du motif par quart de tour, rugosité, émission, choix par vignettes appliqué au clic ✅ | ✅ livré |
 | S5 | Composants ajoutables à une entité (Grabbable, Pushable, Trigger…) avec contrôle de compatibilité | ⬜ |
 | S6 | Collisions orientées (OBB) testées, puis rotation libre ; éléments manquants du catalogue | ⬜ |

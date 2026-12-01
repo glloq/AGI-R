@@ -25,6 +25,7 @@ Chaque salle est **fermée** (plafond, murs jusqu’au plafond, portes encadrée
 - **Rayons, miroirs et filtres** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=optique) : réflexion, manivelle et miroir, somme de manivelles, obturateur, miroir vers le plafond, pince et miroir mobile, filtre rouge.
 - **Photo et secrets visuels** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=photo) : indice photographique, moiré en deux trames, secret en deux images.
 - **Lumières et marquages** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=lumieres) : lampes, ombre-indice et capteur de lumière, marquages révélés par une lampe.
+- **Hauteurs et passerelles** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=hauteurs) : trois niveaux sous 4 m, escaliers, mezzanine suspendue, passerelle, ascenseurs cyclique et automatique, chute, blocs qui tombent, s’empilent et montent en ascenseur.
 - **Plateformes, ascenseurs et mezzanine** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) : rampes, plateforme, passage bas, trois ascenseurs et mezzanine.
 - **Robot et échelle** — [Exploration à batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [Galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
 

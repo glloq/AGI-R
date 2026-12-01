@@ -189,7 +189,7 @@ export function mount(host: HTMLElement) {
       const imported = model && await importRoomModel(await model.arrayBuffer(), next);
       const pack = !imported && kit ? await loadPack(kit) : undefined;
       try {
-        const bytes = await exportRoomModel(next, imported, pack);
+        const bytes = await exportRoomModel(next, imported, pack, id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)));
         if (!disposed) download(`${next.id}.glb`, bytes, 'model/gltf-binary');
       } finally {
         imported?.dispose();

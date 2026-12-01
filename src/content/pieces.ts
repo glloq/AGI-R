@@ -13,6 +13,8 @@ const pieces = {
   lamp: { label: 'Voyant', solid: false, mechanism: { type: 'lamp' } },
   door: { label: 'Porte verticale', solid: true, mechanism: { type: 'door', travel: [0, 0.9, 0] } },
   ramp: { label: 'Rampe', solid: false, shape: 'ramp', slope: '-z', size: [0.8, 0.3, 1.4], y: 0.15 },
+  // 0.6 m up over 1.2 m: ten 6 cm risers, twice as steep as a ramp.
+  stairs: { label: 'Escalier', solid: false, shape: 'stairs', slope: '-z', size: [0.8, 0.6, 1.2], y: 0.3 },
   lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
     mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
   'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,

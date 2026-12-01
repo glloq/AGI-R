@@ -85,6 +85,14 @@ Le carnet (touche **N**, bouton « Carnet » du Player) garde ce que le joueur a
 
 Une note par élément vu (même clé : mise à jour sans doublon), 60 notes au plus, classées par salle. Dans le Player, le carnet est enregistré avec la visite (`notes`, absent des anciennes sauvegardes). Dans le Lab et le Studio, chaque session a son propre carnet.
 
+## Hauteurs : rampes, escaliers, plateformes
+
+- **Rampe** (`shape: "ramp"`, `slope`) : pente continue de 30 cm par mètre au plus.
+- **Escalier** (`shape: "stairs"`, `slope`) : la même boîte, mais montée par marches de 6 cm au plus, que le robot franchit comme des seuils. Il peut donc être deux fois plus raide qu’une rampe (60 cm par mètre). Une contremarche se trouve au pied et la dernière marche affleure le palier. Comme la rampe, il n’est ni solide ni un mécanisme, et on ne le franchit pas par le flanc côté haut.
+- **Blocs poussés** : poussés au-delà d’un rebord, ils tombent sur ce qui se trouve dessous (ou au sol). Une plaque de poids les compte là où ils tombent.
+- **Plateformes suspendues** : une dalle solide posée sur des piliers laisse passer le robot dessous dès que l’espace libre dépasse sa hauteur, car les collisions tiennent compte de l’étage. Des garde-corps de 30 cm bloquent le robot ; un bord sans garde-corps le laisse tomber.
+- La salle « Hauteurs et passerelles » réunit tout cela sur trois niveaux sous 4 m : sol, mezzanine à 1,2 m, sommet et passerelle à 2,4 m, avec deux escaliers, deux ascenseurs, un dessous de mezzanine et un coin de chute.
+
 ## Terminal et optique pilotée
 
 Le terminal accepte plusieurs réponses. Il compare après retrait des espaces de bord, normalisation Unicode NFC et conversion en minuscules. Les accents significatifs restent distincts. Les réponses sont des données locales de la scène et ne constituent pas un contrôle d’accès.

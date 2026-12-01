@@ -417,6 +417,8 @@ export class World {
         bottom: cy - entity.size[1] / 2,
       };
     };
+    const carried = new Map<string, Entity[]>();
+    let shifted = false;
     const moved = this.elevators.advance(seconds, {
       input: id => this.signals.get(this.liftInputs.get(id) ?? '') === true,
       rider: entity => {
@@ -427,14 +429,28 @@ export class World {
         const current = this.elevators.offset(entity) ?? 0;
         const { over, top, bottom } = footprint(entity);
         const delta = offset - current;
+        // Blocks resting on the platform ride with it: they move too, and must not hit anything.
+        const cargo = this.blocks.cargo(entity, item => this.position(item));
+        const riding = [entity, ...cargo];
+        const hits = (item: Entity) => {
+          const [cx, cy, cz] = this.position(item);
+          const moved = [cx, cy + delta, cz];
+          return this.bodies.some(other => {
+            if (!other.solid || riding.includes(other)) return false;
+            const at = this.position(other);
+            return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (item.size[axis]! + other.size[axis]!) / 2 - 1e-6);
+          });
+        };
         // Never move through another solid (blocks, walls, other lifts); touching faces are fine.
-        const [cx, cy, cz] = this.position(entity);
-        const moved = [cx, cy + delta, cz];
-        if (this.bodies.some(other => {
-          if (!other.solid || other === entity) return false;
-          const at = this.position(other);
-          return [0, 1, 2].every(axis => Math.abs(moved[axis]! - at[axis]!) < (entity.size[axis]! + other.size[axis]!) / 2 - 1e-6);
+        if (riding.some(hits)) return true;
+        // Nor carry a block into the robot.
+        if (cargo.some(block => {
+          const [bx, by, bz] = this.position(block);
+          return Math.abs(this.player[0] - bx) < block.size[0] / 2 + robotDimensions.radius &&
+            Math.abs(this.player[2] - bz) < block.size[2] / 2 + robotDimensions.radius &&
+            by + delta - block.size[1] / 2 < this.player[1] + this.body.height && by + delta + block.size[1] / 2 > this.player[1] + 1e-6;
         })) return true;
+        carried.set(entity.id, cargo);
         // Coming down onto the robot, or rising under it while something blocks its head.
         if (over && delta < 0 && bottom + delta < this.player[1] + this.body.height && top > this.player[1] + STEP_HEIGHT) return true;
         if (over && delta > 0 && Math.abs(this.player[1] - top) < 0.02) {
@@ -445,7 +461,14 @@ export class World {
         }
         return false;
       },
+      moved: (entity, delta) => {
+        const cargo = carried.get(entity.id) ?? [];
+        if (!cargo.length) return;
+        this.blocks.raise(cargo, delta, item => this.position(item));
+        shifted = true;
+      },
     });
+    if (shifted) this.commitOutputs(this.blocks.signals(), true);
     if (moved) {
       this.commitOutputs(this.elevators.atTop(), true);
       this.changes++;

@@ -37,6 +37,12 @@ export function mount(host: HTMLElement) {
       <button type="button" data-replay-check>Vérifier le rejeu</button>
       <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
       <output data-replay-result></output>
+      <fieldset class="debug-layers" data-debug-layers>
+        <legend>Couches de débogage</legend>
+        <label><input type="checkbox" data-debug="colliders"> Boîtes de collision (les objets mobiles suivent)</label>
+        <label><input type="checkbox" data-debug="lights"> Lumières : cônes des spots, portée des lampes</label>
+        <label><input type="checkbox" data-debug="zones"> Zones de déclenchement</label>
+      </fieldset>
       <p data-edit-status role="status"></p>
       <h2>Trace des changements</h2>
       <pre data-trace aria-label="Trace de propagation"></pre>
@@ -50,9 +56,10 @@ export function mount(host: HTMLElement) {
     </section>
     <section class="panel studio-files">
       <h2>Fichiers</h2>
-      <label for="studio-room-file">Ouvrir une salle JSON</label>
+      <label for="studio-room-file">Ouvrir une salle JSON (seule ou avec ses images)</label>
       <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
       <button type="button" data-room-export>Exporter la salle JSON</button>
+      <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
       <button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button>
       ${texturesMarkup}
     </section>
@@ -168,7 +175,17 @@ export function mount(host: HTMLElement) {
     toastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
   }
   toast.onclick = () => { toast.hidden = true; };
+  // Debug layers stay on across scene changes and edits.
+  const debugInputs = [...host.querySelectorAll<HTMLInputElement>('[data-debug]')];
+  const debugLayers = () => ({
+    colliders: debugInputs.some(input => input.dataset.debug === 'colliders' && input.checked),
+    lights: debugInputs.some(input => input.dataset.debug === 'lights' && input.checked),
+    zones: debugInputs.some(input => input.dataset.debug === 'zones' && input.checked),
+  });
+  for (const input of debugInputs) input.onchange = () => { if (active) session.setDebug(debugLayers()); };
+
   function describe(selected: LabScene, stationKey = currentStation) {
+    session.setDebug(debugLayers());
     const station = selected.stations?.find(item => item.key === stationKey);
     checks.start(station?.key ?? selected.key, session.world, profile.value);
     title.textContent = station?.label ?? selected.label;
@@ -246,6 +263,7 @@ export function mount(host: HTMLElement) {
     active = false;
     session = startSession(stage, room, undefined, undefined, undefined, { editable });
     active = true;
+    session.setDebug(debugLayers());
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
     session.setProfile(profile.value);
@@ -277,7 +295,7 @@ export function mount(host: HTMLElement) {
   host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
   host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
-  mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!);
+  mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!, () => void textures.refresh());
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
     const room = editor.document;
@@ -322,12 +340,31 @@ export function mount(host: HTMLElement) {
     roomFile.value = '';
     if (!selected) return;
     try {
-      if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
-      const room = roomSchema.parse(JSON.parse(await selected.text()));
+      const { MAX_BUNDLE_BYTES, isRoomBundle, unpackRoomBundle } = await import('../content/room-bundle');
+      if (selected.size > MAX_BUNDLE_BYTES) throw new Error('Le fichier dépasse 48 Mio.');
+      const parsed: unknown = JSON.parse(await selected.text());
+      let room: Room;
+      let note = '';
+      if (isRoomBundle(parsed)) {
+        // Room and images are all checked before anything is stored.
+        const bundle = unpackRoomBundle(parsed);
+        const [{ storeTexture, listTextures }, { MAX_TEXTURES }] = await Promise.all([import('../loading/texture-store'), import('../content/texture-import')]);
+        const known = new Set((await listTextures()).map(texture => texture.id));
+        if (known.size + bundle.images.filter(image => !known.has(image.id)).length > MAX_TEXTURES) {
+          throw new Error(`Au plus ${MAX_TEXTURES} textures importées : retirez-en avant d’ouvrir cette salle.`);
+        }
+        for (const image of bundle.images) await storeTexture(new Blob([image.bytes]), image.label, image.id);
+        await textures.refresh();
+        room = bundle.room;
+        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}`;
+      } else {
+        if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
+        room = roomSchema.parse(parsed);
+      }
       title.textContent = room.title;
       await editor.edit(room);
       syncMode();
-      editStatus.textContent = `Salle « ${room.title} » ouverte en édition.`;
+      editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
@@ -336,6 +373,23 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editor.document ?? session.world.room;
     download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
+  };
+  host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.onclick = async () => {
+    if (!active) return;
+    const room = editor.document ?? session.world.room;
+    try {
+      const [{ packRoomBundle, textureIdsOf }, { readTexture }] = await Promise.all([import('../content/room-bundle'), import('../loading/texture-store')]);
+      const images = [];
+      for (const id of textureIdsOf(room)) {
+        const stored = await readTexture(id);
+        if (stored) images.push({ id, label: stored.label, bytes: new Uint8Array(await stored.bytes.arrayBuffer()) });
+      }
+      const { bundle, missing } = packRoomBundle(room, images);
+      download(`${room.id}-avec-images.json`, JSON.stringify(bundle), 'application/json');
+      editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${missing.length ? ` · ${missing.length} absente(s) de ce navigateur` : ''}.`;
+    } catch (error) {
+      editStatus.textContent = describeError(error);
+    }
   };
   const textures = mountTextures(host, () => catalog.refresh());
   // New room from a model: built, validated, then opened in edit mode.

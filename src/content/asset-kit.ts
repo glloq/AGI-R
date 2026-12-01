@@ -90,6 +90,7 @@ export const kitAssets = {
   'cable-tray': { label: 'Chemin de câbles', size: [2, 0.15, 0.3], category: 'décor', mechanisms: [], decor: true },
   pallet: { label: 'Palette', size: [1.2, 0.15, 0.8], category: 'décor', mechanisms: [], decor: true },
   ramp: { label: 'Rampe antidérapante', size: [0.8, 0.3, 1.4], category: 'structure', mechanisms: [], decor: true },
+  stairs: { label: 'Escalier', size: [0.8, 0.6, 1.2], category: 'structure', mechanisms: [], decor: true },
   'platform-plate': { label: 'Plaque de plateforme', size: [1, 0.06, 1], category: 'structure', mechanisms: [], decor: true },
   'platform-block': { label: 'Bloc de plateforme', size: [1, 0.4, 1], category: 'structure', mechanisms: ['elevator'], decor: true },
   'lift-platform': { label: 'Plateforme d’ascenseur', size: [0.8, 0.06, 0.8], category: 'mécanisme', mechanisms: ['elevator'] },
@@ -158,13 +159,14 @@ interface VisualEntity {
   readonly size: readonly [number, number, number];
   readonly model?: KitAssetId;
   readonly mechanism?: Mechanism;
-  readonly shape?: 'box' | 'ramp';
+  readonly shape?: 'box' | 'ramp' | 'stairs';
 }
 
 /** The visual used by an entity: explicit model, mechanism default, or a plain block. */
 export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.model) return entity.model;
   if (entity.shape === 'ramp') return 'ramp';
+  if (entity.shape === 'stairs') return 'stairs';
   if (entity.mechanism?.type === 'light') return lightAssets[entity.mechanism.style];
   const type = entity.mechanism?.type;
   if (entity.mechanism?.type === 'item' && entity.mechanism.disk) return 'floppy';
@@ -213,4 +215,28 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
     return [box([0, 0.47, 0], [1, 0.53, 1]), box([0, 0.53, 0.88], [1, 1, 1]), ...legs(leg / 2, leg, 0.47)];
   }
   return undefined;
+}
+
+/**
+ * Surface finish of a kit asset (whole asset): how light plays on it. Metal and glossy parts
+ * catch highlights and the soft environment reflections; matte ones (wood, fabric, cardboard)
+ * stay diffuse. Painted metal (most of the kit) sits in between.
+ */
+export type KitFinish = 'paint' | 'metal' | 'gloss' | 'matte';
+
+const finishes: Partial<Record<KitAssetId, KitFinish>> = {
+  'blast-door': 'metal', shutter: 'metal', barrel: 'metal', pillar: 'metal', 'pipe-vertical': 'metal', 'pipe-horizontal': 'metal',
+  locker: 'metal', 'server-rack': 'metal', toolbox: 'metal', girder: 'metal', generator: 'metal', tank: 'metal', valve: 'metal',
+  'cable-tray': 'metal', 'platform-block': 'metal', 'lift-platform': 'metal', 'filing-cabinet': 'metal', 'drill-press': 'metal',
+  conveyor: 'metal', 'storage-rack': 'metal', fridge: 'metal', vent: 'metal', 'exit-hatch': 'metal', key: 'metal', 'optical-table': 'metal',
+  terminal: 'gloss', 'ai-console': 'gloss', monitor: 'gloss', mirror: 'gloss', projector: 'gloss', receiver: 'gloss', floppy: 'gloss',
+  'computer-tower': 'gloss', microscope: 'gloss', 'beaker-rack': 'gloss', 'coffee-machine': 'gloss', microwave: 'gloss',
+  'vending-machine': 'gloss', 'water-cooler': 'gloss', printer: 'gloss', 'tv-stand': 'gloss', 'laser-emitter': 'gloss', 'lens-mount': 'gloss',
+  'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', bookcase: 'matte',
+  'cardboard-box': 'matte', 'stacked-boxes': 'matte', corkboard: 'matte', 'coat-rack': 'matte', table: 'matte', desk: 'matte',
+  'coffee-table': 'matte', workbench: 'matte', shelf: 'matte', 'traffic-cone': 'matte',
+};
+
+export function kitFinish(asset: KitAssetId): KitFinish {
+  return finishes[asset] ?? 'paint';
 }

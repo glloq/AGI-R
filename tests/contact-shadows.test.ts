@@ -58,3 +58,23 @@ test('l’ombre du robot s’allonge à l’opposé de la lumière principale, p
   // Overhead light: the patch under the chassis is enough.
   expect(robotCastShadow({ x: 0, y: 1, z: 0 })).toBeUndefined();
 });
+
+test('les objets mobiles (bloc, ascenseur, porte) ont une ombre qui les suit et s’efface en montant', async () => {
+  const { contactMovers, moverOpacity } = await import('../src/rendering/contact-shadows');
+  const { createClosedRoom } = await import('../src/content/room-builder');
+  const room = createClosedRoom('movers', 'Mobiles', { width: 6, depth: 6, height: 2.4 });
+  const entities = [...room.entities,
+    { id: 'block', label: 'Bloc', position: [0, 0.14, 0], size: [0.24, 0.28, 0.24], color: '#e1a555', solid: true, mechanism: { type: 'push-block', weight: 2 } },
+    { id: 'lift', label: 'Ascenseur', position: [1, 0.03, 0], size: [0.8, 0.06, 0.8], color: '#7ee0a1', solid: true, mechanism: { type: 'elevator', mode: 'auto', travel: 1, speed: 0.4, dwell: 2 } },
+    { id: 'door', label: 'Porte', position: [-1, 0.45, 0], size: [0.8, 0.9, 0.13], color: '#dd8050', solid: true, mechanism: { type: 'door', travel: [0, 0.95, 0] } },
+    { id: 'lamp', label: 'Lampe', position: [0, 2, 0], size: [0.2, 0.2, 0.2], color: '#ffffff', solid: false, mechanism: { type: 'lamp' } },
+  ] as Parameters<typeof contactMovers>[0];
+  const movers = contactMovers(entities);
+  expect(movers.map(mover => mover.id).sort()).toEqual(['block', 'door', 'lift']);
+  const door = movers.find(mover => mover.id === 'door')!;
+  expect(door.rest).toBeCloseTo(0, 6);
+  expect(door.support).toBeCloseTo(0, 6);
+  expect(moverOpacity(door.opacity, 0)).toBe(door.opacity);
+  expect(moverOpacity(door.opacity, 0.75)).toBeCloseTo(door.opacity / 2, 6);
+  expect(moverOpacity(door.opacity, 2)).toBe(0);
+});

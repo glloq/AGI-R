@@ -18,6 +18,8 @@ export interface ElevatorContext {
   rider(entity: Entity): boolean;
   /** True when moving the platform to `offset` would hit the robot or another solid. */
   blocked(entity: Entity, offset: number): boolean;
+  /** Called once the platform moved by `delta` (carries what rests on it). */
+  moved?(entity: Entity, delta: number): void;
 }
 
 /**
@@ -70,7 +72,9 @@ export class Elevators {
       const step = Math.sign(target - state.offset) * Math.min(Math.abs(target - state.offset), config.speed * seconds);
       const next = state.offset + step;
       if (context.blocked(entity, next)) continue;
+      const before = state.offset;
       state.offset = Math.abs(next - target) < 1e-9 ? target : next;
+      context.moved?.(entity, state.offset - before);
       if (state.offset === target && config.mode !== 'signal') {
         state.direction = 0;
         state.wait = config.dwell;

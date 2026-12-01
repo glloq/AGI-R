@@ -1,10 +1,12 @@
+import { DEFAULT_REFLECTIONS } from '../content/room';
 import { loadingSlot } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP } from '../runtime/lighting';
 import { PhotoProjection, type RobotPhoto } from './robot-photo';
 import { loadRobotModel } from './robot-loading';
-import { ContactShadows, contactPatches } from './contact-shadows';
+import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
+import { DebugOverlay, NO_DEBUG, type DebugLayers } from './debug-layers';
 import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
@@ -90,9 +92,23 @@ export class View {
   private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
   private readonly contact = new ContactShadows();
   private contactDirty = true;
+  /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
+  private readonly debug = new DebugOverlay();
+  private debugLayers: DebugLayers = NO_DEBUG;
+  /** Entities whose contact shadow follows them (looked up by id every frame). */
+  private get moving() {
+    if (!this.movingIndex || this.movingIndex.room !== this.world?.room) {
+      const room = this.world?.room;
+      this.movingIndex = { room, byId: new Map((room?.entities ?? []).map(entity => [entity.id, entity])) };
+    }
+    return this.movingIndex.byId;
+  }
+  private movingIndex: { room: World['room'] | undefined; byId: Map<string, World['room']['entities'][number]> } | undefined;
   private sunShadowAllowed = true;
   private sunOn = true;
   private environment: T.Texture | undefined;
+  private profile: 'eco' | 'normal' | 'fluid' = 'normal';
+  private world: World | undefined;
   private lighting: World['room']['lighting'];
   private cutIds = new Set<string>();
   get cutaway(): ReadonlySet<string> { return this.cutIds; }
@@ -145,10 +161,13 @@ export class View {
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    // Highlights roll off instead of clipping to white; mid-tones and colours stay as authored.
+    this.renderer.toneMapping = T.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1;
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
-    this.scene.add(this.hemisphere, this.contact.group);
+    this.scene.add(this.hemisphere, this.contact.group, this.debug.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world, true);
     this.sunShadowAllowed = this.roomLights.setBudget('normal');
@@ -252,7 +271,18 @@ export class View {
     return mesh;
   }
 
+  /** Shows the debug layers asked for (Studio, Tests panel); a new frame follows. */
+  setDebug(layers: DebugLayers) {
+    this.debugLayers = layers;
+    this.changes++;
+  }
+
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debug.group.children.some(child => child.visible)) {
+      if (this.debug.update(world, this.debugLayers)) this.changes++;
+      const counts = this.debug.counts;
+      this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0}`;
+    }
     const { hostWidth, hostHeight } = this;
     const factor = Math.min(scale, 1920 / Math.max(1, hostWidth), 1080 / Math.max(1, hostHeight));
     const width = Math.max(1, Math.floor(hostWidth * factor));
@@ -316,8 +346,18 @@ export class View {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
       this.contact.setPatches(contactPatches(entities, entity => this.editable || isStatic(entity)));
+      // Play: blocks, lifts and doors keep a soft shadow that follows them.
+      this.contact.setMovers(this.editable ? [] : contactMovers(entities));
       this.contactDirty = false;
       this.renderer.domElement.dataset.contactShadows = String(this.contact.count);
+    }
+    if (this.contact.movingCount) {
+      this.contact.moveMovers(id => {
+        const entity = this.moving.get(id);
+        if (!entity) return undefined;
+        const [x, y, z] = world.position(entity);
+        return [x, y - entity.size[1] / 2, z];
+      });
     }
     // The robot's shadow: under the chassis, and stretched away from the key light when it is on.
     this.contact.follow(world.player, world.heading, this.sunOn ? this.sun.position.clone().sub(this.sun.target.position).normalize() : undefined);
@@ -502,7 +542,10 @@ export class View {
   /** Shadow map texels follow the graphics budget (eco 512², normal/fluid 1024²). */
   /** Profile budget for room lights (dynamic count, shadow casters, map size). */
   setLightProfile(profile: 'eco' | 'normal' | 'fluid') {
+    this.profile = profile;
     this.sunShadowAllowed = this.roomLights.setBudget(profile);
+    // Reflections follow the profile when the room leaves them to the engine.
+    if (this.world) this.setLighting(this.lighting, this.world);
     this.sun.castShadow = this.sunOn && this.sunShadowAllowed;
     this.renderer.domElement.dataset.lightsCulled = String(this.roomLights.culled);
     this.shadowsDirty = true;
@@ -516,6 +559,7 @@ export class View {
    */
   setLighting(lighting: World['room']['lighting'], world: World) {
     this.lighting = lighting;
+    this.world = world;
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
     this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
     this.hemisphere.intensity = lighting?.ambient ?? 2;
@@ -526,7 +570,10 @@ export class View {
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     this.fitShadow(world);
     this.contact.group.visible = lighting?.contact ?? true;
-    const reflections = lighting?.reflections ?? 0;
+    // Rooms that do not set reflections get soft ones in the « Fluidité » profile only: measured in
+    // software rendering, they slowed every frame noticeably (old PCs first, docs/03).
+    const reflections = lighting?.reflections ?? (this.profile === 'fluid' ? DEFAULT_REFLECTIONS : 0);
+    this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
       const generator = new T.PMREMGenerator(this.renderer);
       this.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -862,6 +909,7 @@ export class View {
   }
 
   dispose() {
+    this.debug.dispose();
     this.disposed = true;
     this.visual?.dispose();
     this.lowPoly.dispose();
