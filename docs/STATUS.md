@@ -99,6 +99,11 @@ Les styles de salle (laboratoire propre, atelier, archives, chaufferie) et la sa
 
 Avec reflets, le rapport simulation sur temps réel tombait à 0,76–0,86 : des ticks étaient perdus. Le robot tournait et roulait alors moins vite que l’horloge des tests, d’où les échecs intermittents de la CI (station voisine activée, cap non atteint). Les reflets ne s’activent plus qu’en profil Fluidité, à l’intensité demandée par la salle ([ADR 0009](adr/0009-lumiere-economique.md)). Ces chiffres viennent du rendu logiciel : ils ne qualifient aucun matériel.
 
+Avec une simulation à pleine vitesse, trois aides des e2e se sont révélées trop lâches. Le jeu n’est pas en cause : ce sont les tests qui sont corrigés.
+- `approachPrompt` attendait l’invite avec `toContainText`, dont les intervalles s’allongent jusqu’à 1 s : le robot dépassait une petite commande entre deux lectures. L’invite est maintenant lue toutes les 20 ms. Le robot s’arrête et recule par petites touches s’il a glissé au-delà. Une invite peut être une expression exacte (`/E · Interrupteur$/`), car dans une salle de présentation « Interrupteur » est aussi le début de « Interrupteur d’armement », la commande de la station voisine.
+- `face` acceptait n’importe quel dépassement du cap. Il le corrige désormais par petites touches et vérifie qu’il reste sous 0,25 rad.
+- Vérification : les quatre tests concernés passent 20 fois sur 20 (`--repeat-each=5`).
+
 ## Studio : GLB et pack de kit dans le panneau Fichiers (S3, 2026-12-01)
 
 - Le panneau Fichiers du Studio 3D exporte la salle affichée en GLB pour Blender (faces peintes avec UV et images, pack actif compris) et le pack de kit. Il importe aussi un pack de kit : celui-ci est validé, activé pour tout le jeu et appliqué aussitôt à la salle, qui est reconstruite en édition et redémarrée en jeu. « Revenir au kit procédural » le désactive. Un pack refusé laisse le pack actif en place.

@@ -11,7 +11,7 @@ test('rejoue à l’identique les actions du Sandbox et exporte l’état', asyn
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toBeVisible();
   await canvas.focus();
-  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   await page.keyboard.down('d');

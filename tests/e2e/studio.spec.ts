@@ -34,7 +34,7 @@ test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ pa
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(room).toHaveCount(0);
   await page.locator('canvas[data-robot-model]').focus();
-  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   await page.getByRole('link', { name: 'Retour au plan 2D' }).click();
@@ -98,7 +98,7 @@ test('active le pack de kit pour le Sandbox après le premier rendu puis le dés
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-kit-pack', /^[1-9]\d*$/);
   await canvas.focus();
-  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   await page.goto('./?page=atelier');

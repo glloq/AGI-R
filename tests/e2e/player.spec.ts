@@ -8,7 +8,7 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
   await expect(canvas).toBeVisible();
   await expect(page.locator('[data-hud]')).toContainText(/\d+ appels/);
   await canvas.focus();
-  await approachPrompt(page, -Math.PI / 4, 'Interrupteur');
+  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');

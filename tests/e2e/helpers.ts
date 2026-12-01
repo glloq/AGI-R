@@ -43,8 +43,24 @@ export async function face(page: Page, heading: number, paused = false) {
   } finally {
     await page.keyboard.up(key);
   }
-  if (paused) await page.clock.runFor(233);
-  else await page.waitForTimeout(233);
+  if (paused) {
+    await page.clock.runFor(233);
+    return;
+  }
+  await page.waitForTimeout(233);
+  // The heading is read once per drawn frame: R-01 may have turned past the target before the key
+  // was released. Short taps bring it back within the tolerance.
+  for (let taps = 0; taps < 20; taps++) {
+    const remaining = await error();
+    if (Math.abs(remaining) < 0.16) return;
+    const tap = remaining > 0 ? 'd' : 'KeyA';
+    await page.keyboard.down(tap);
+    await page.waitForTimeout(25);
+    await page.keyboard.up(tap);
+    await page.waitForTimeout(150);
+  }
+  // A tap turns about as much as the tolerance: accept a little more rather than oscillate.
+  expect(Math.abs(await error()), `heading ${heading.toFixed(2)}`).toBeLessThan(0.25);
 }
 
 /** Turns by short taps until the heading is within `tolerance` (fine aim, e.g. a projection). */
@@ -67,18 +83,51 @@ export async function aim(page: Page, heading: number, tolerance = 0.04) {
   expect(Math.abs(await error()), `heading ${heading.toFixed(2)}`).toBeLessThan(tolerance);
 }
 
-export async function approachPrompt(page: Page, heading: number, prompt: string) {
-  await face(page, heading);
-  await page.keyboard.down('w');
-  try {
-    // Real time: on a slow software renderer (CI) frames drop ticks and R-01 advances slower.
-    await expect(page.locator('[data-status]')).toContainText(prompt, { timeout: 15_000 });
-  } finally {
-    await page.keyboard.up('w');
+/** Waits until R-01 has stopped (same position on two reads a tenth of a second apart). */
+async function settle(page: Page) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  let previous = '';
+  for (let tries = 0; tries < 40; tries++) {
+    const now = await canvas.getAttribute('data-robot-position') ?? '';
+    if (now === previous) return;
+    previous = now;
+    await page.waitForTimeout(100);
   }
 }
 
-/** Holds forward on the paused clock until the status shows `prompt`. */
+/**
+ * Drives forward along `heading` until the status line offers `prompt`, then stops there. Once
+ * the key is released R-01 still coasts a little: past a small control (or onto a neighbour in a
+ * presentation room), it backs up in short taps until the prompt is offered again. A RegExp
+ * prompt tells close labels apart (« Interrupteur » and « Interrupteur d’armement »).
+ */
+export async function approachPrompt(page: Page, heading: number, prompt: string | RegExp) {
+  await face(page, heading);
+  const status = page.locator('[data-status]');
+  const offered = async () => {
+    const text = await status.textContent() ?? '';
+    return typeof prompt === 'string' ? text.includes(prompt) : prompt.test(text);
+  };
+  await page.keyboard.down('w');
+  try {
+    // Checked every 20 ms, not with expect's growing intervals (up to 1 s): at full speed R-01
+    // can drive past a small control between two slow checks. Real time: a slow software
+    // renderer (CI) drops ticks and R-01 advances slower, hence the generous limit.
+    const deadline = Date.now() + 15_000;
+    while (!await offered() && Date.now() < deadline) await page.waitForTimeout(20);
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await settle(page);
+  for (let tries = 0; tries < 15 && !await offered(); tries++) {
+    await page.keyboard.down('s');
+    await page.waitForTimeout(100);
+    await page.keyboard.up('s');
+    await settle(page);
+  }
+  await expect(status).toContainText(prompt);
+}
+
 export async function driveUntil(page: Page, prompt: string, limit = 4000) {
   const status = page.locator('[data-status]');
   await page.keyboard.down('w');
