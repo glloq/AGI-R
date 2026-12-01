@@ -195,3 +195,107 @@ Par gain attendu. Aucune ne touche la logique : les ombres, projections et photo
 2. M2 + M3 : régulation automatique du profil et de la résolution, avec test de lisibilité des indices.
 3. P3 (renderer persistant), puis M5, M6, M7, P4 à P7.
 4. Qualification sur matériel réel (B01, B02, B04) pour M1 à M5 : les gains ci-dessus sont des mesures en rendu logiciel.
+
+## 6. Seconde recherche : temps de chargement au maximum, et écran de chargement invisible
+
+Date : 2026-12-01, après la fusion de `main` à `cd06f96` (démarrage V5 inclus). Build statique, Chromium headless avec SwiftShader, 1280 × 720. Marques `performance.mark` posées temporairement (hors dépôt) à chaque étape ; réseau local, puis réseau émulé à 4 Mbit/s et 80 ms de latence (connexion modeste vers GitHub Pages).
+
+### 6.1 Pourquoi l'écran de chargement ne se voit plus
+
+L'écran V5 et la carte compacte sont bien dans le DOM et leurs e2e passent, car ils vérifient l'état du DOM. Mais ils ne sont **pas peints**, ou bien ils restent figés : le travail lourd s'exécute d'un bloc sur le fil principal sans jamais rendre la main au navigateur.
+
+| Situation | Ce que fait le DOM | Ce qui est peint (mesuré par les images présentées) |
+|---|---|---|
+| Premier démarrage (Lab) | V5 affiché de 0 à 894 ms, puis masqué | Animation peinte jusqu'à ~350 ms, puis **page figée de 354 à 2291 ms** : l'étoile s'arrête en route ; au dégel, le jeu est déjà là |
+| Changement de scène | Carte affichée à 241 ms, masquée à 554 ms | **Aucune image de 15 à 1438 ms** : la carte n'est jamais peinte |
+| « Éditer » | Carte affichée à 237 ms, masquée à 558 ms | **Aucune image de 81 à 1297 ms** : jamais peinte |
+| Player (`#/play`) | V5 masqué à 572 ms | Figé de 228 à 1511 ms |
+
+Causes, dans l'ordre :
+1. `startSession` émet `reportBoot('loading')`, puis enchaîne **dans la même tâche** la libération de l'ancienne session (~190 ms), la construction du monde et de la vue, puis le premier rendu au rAF suivant. Rien n'est peint entre « afficher la carte » et « la masquer ».
+2. Le premier rendu compile ses ~11 programmes **de façon synchrone** (340 à 420 ms), et `ready` est émis dans ce même rAF.
+3. Toujours dans ce rAF, `warmShaders()` soumet ~98 programmes. Le rendu de l'image suivante attend leur compilation : **1 à 2 s figées juste après `ready`**, quand l'écran de chargement a déjà disparu.
+4. L'animation V5 (orbite au rAF, lettres et étoiles en animations CSS sur des éléments SVG) et les transmissions (`setTimeout`) tournent sur le fil principal : elles s'arrêtent dès qu'il est bloqué.
+
+Ce n'est donc pas un problème de style ni de logique de l'écran : c'est l'ordonnancement du chargement qui l'empêche d'être peint.
+
+### 6.2 Chronologie du premier démarrage (Lab, vitrine)
+
+| Étape | Réseau local | 4 Mbit/s, 80 ms |
+|---|---:|---:|
+| HTML reçu / premier affichage (FCP, écran V5) | 14 / 140 ms | 87 / 312 ms |
+| `main.ts` exécuté : **70 ms dans `accent()`** (390 appels `getPointAtLength` pour dessiner deux accents fixes du logo) avant de lancer l'import de la route | 30 → 99 | 206 → 281 |
+| Morceaux de la route (lab, session, three…, 19 requêtes en parallèle) | 95 → 141 | 279 → 1123 |
+| Évaluation des modules, montage du Lab | 141 → 204 | 1123 → 1178 |
+| Morceau de la salle `showcase` (3ᵉ niveau de requêtes) | 204 → 208 | 1178 → 1272 |
+| … traité seulement à | 235 | **1871** : les vignettes du catalogue démarrent à 1263 et occupent le fil principal pendant que la salle arrive (**+600 ms sur le chemin critique**) |
+| Monde + vue (construction de la scène) | 236 → 339 | 1873 → 1949 |
+| Premier rendu (compilation synchrone de 11 programmes) | 357 → 777 | 1969 → 2310 |
+| Préchauffage soumis, `ready`, écran masqué | 890 / 894 | 2438 / 2443 |
+| **Image suivante réellement présentée** | **2291** | **3943** |
+| Deux images lentes (programmes du préchauffage) | → 2956 | → 4460 |
+| Vignettes du catalogue (tâches de 75 à 320 ms, le joueur conduit déjà) | 2636 → 3608 | 1263 → 4851 |
+
+Transfert total : 380 Ko compressés (three 139 Ko, session 77 Ko, lab 62 Ko, chunk partagé 33 Ko). Sur 4 Mbit/s, environ 0,8 s de réseau incompressible.
+
+### 6.3 Changement de scène et entrée en édition
+
+| Action | Libération + construction | Premier rendu | Programmes recompilés | Figé au total |
+|---|---:|---:|---:|---:|
+| Vitrine → Portes | ~190 ms + 32 ms | 207 ms | 92 | 1,4 s (+0,2 s) |
+| Portes → Vitrine | ~150 ms + 50 ms | 348 ms | 109 | 1,27 s (+0,18 s) |
+| Éditer | ~120 ms + 42 ms | 388 ms | 110 | 1,2 s (+0,2 s) |
+
+Chaque fois, un nouveau contexte WebGL : on repart de zéro (point P3).
+
+### 6.4 Améliorations, classées par gain sur le temps perçu
+
+Gains en rendu logiciel. Sur GPU réel, ce qui touche aux shaders (C2, C3, C5, C8) pèse plus lourd.
+
+**C1 — Rendre la main au navigateur avant chaque étape lourde (corrige l'écran invisible).** Une fonction `nextPaint()` (un `requestAnimationFrame`, puis une tâche) attendue après chaque `reportBoot('loading')` et entre les étapes : libération de l'ancienne session, monde + vue, compilation, premier rendu. La carte compacte et l'écran V5 sont alors peints et animés entre les étapes. Le coût total est de deux ou trois images (~50 à 100 ms), en échange d'un retour visuel immédiat. `startSession` devient une suite d'étapes asynchrones, annulable par le jeton de génération que le Lab possède déjà. *Gain : l'écran se voit et vit ; condition de tout le reste.*
+
+**C2 — `ready` seulement après la première image réellement présentée, et préchauffage hors du chemin critique.** Émettre `ready` au rAF qui suit le premier rendu. Lancer le préchauffage (P1 : combinaisons utiles seulement, une par créneau inactif, en attendant chaque `compileAsync`) **après** `ready`. *Gain mesuré : 1 à 2 s de gel en moins juste après la disparition de l'écran (Lab 894 → 2291 ms, Player 572 → 1511 ms aujourd'hui).*
+
+**C3 — Compiler les shaders du premier rendu en asynchrone, avant de dessiner.** `await renderer.compileAsync(scene, camera)` avec le message « Préparation des shaders… ». Quand `KHR_parallel_shader_compile` existe (Chrome sur Windows et macOS en général), la compilation sort du fil principal et l'animation continue. Sans l'extension, le coût reste le même mais l'écran a déjà été peint (C1). *Gain : jusqu'à 340–420 ms de gel en moins, plus sur GPU réel.*
+
+**C4 — Vignettes du catalogue à la demande (P2).** *Gain mesuré : +600 ms retirés du chemin critique sur réseau lent ; ~1 s de saccades en moins pendant les premières secondes de jeu ; un seul contexte WebGL.*
+
+**C5 — Renderer persistant pour la visite (P3).** *Gain mesuré : ~150 à 190 ms de libération en moins et 92 à 110 programmes non recompilés, soit ~1,2 s de gel en moins à chaque changement de scène, station, « Éditer » ou « Jouer », et à chaque lumière modifiée en édition.*
+
+**C6 — Accents du logo V5 précalculés.** Les deux arcs effilés sont une géométrie fixe : écrire leurs `d` en dur dans `index.html` (générés une fois par un script), ou lancer `navigate()` avant `mountBootScreen()`. *Gain mesuré : 70 ms plus tôt pour toutes les requêtes du jeu (davantage sur vieux CPU), et un logo complet dès la première peinture.*
+
+**C7 — Réduire la cascade de requêtes.**
+- La salle par défaut (`showcase-room`, 4 Ko) arrive au 3ᵉ niveau de requêtes, après le montage du Lab. La lancer en parallèle de la route (import démarré dès le début de `mount`, ou import statique pour la scène par défaut). *Gain : 1 aller-retour, ~95 ms à 80 ms de latence.*
+- Les morceaux de la route ne partent qu'après l'exécution de `main.ts` (2ᵉ niveau). Des `<link rel="modulepreload">` pour la route par défaut, injectés au build (petit plugin `transformIndexHtml` qui lit le manifeste Vite ; à valider avec Vite 8), les feraient partir avec le HTML. *Gain estimé : ~190 ms sur 4 Mbit/s.*
+- `pictures` et `focus-panels` sont des niveaux supplémentaires, mais hors du chemin critique : à laisser.
+
+**C8 — Moins de variantes de matériaux.** Le premier rendu compile 11 programmes pour 6 variantes `MeshStandardMaterial` : couleurs par sommet, sans rien, carte + alpha, carte + émission + alpha, carte + couleurs par sommet, instancié. Ramener le kit à 3 variantes (couleurs par sommet partout, carte blanche 1 × 1 quand il n'y en a pas) réduit d'autant le premier rendu **et** chaque combinaison du préchauffage. *Gain estimé : ~4 programmes de moins au premier rendu, ~25 de moins au préchauffage. À vérifier visuellement (couleurs identiques).*
+
+**C9 — Animation d'attente qui survit à un blocage.** Les compilations sans `KHR_parallel_shader_compile` restent indivisibles. Une petite animation qui ne dépend que de `transform` ou `opacity` sur un élément HTML (pas SVG), avec `will-change: transform`, est animée par le compositeur et continue de bouger quand le fil principal est occupé : un balayage de l'écran cathodique du logo, par exemple. Le comportement est connu dans Chromium ; à vérifier dans Firefox, et sans toucher à l'animation V5 approuvée.
+
+**C10 — Visites suivantes.** Les fichiers ont des noms hachés, mais GitHub Pages impose une durée de cache courte (en général 10 min, à vérifier) : ensuite, chaque fichier est revalidé. Un service worker « cache d'abord » limité aux fichiers hachés de `assets/` (sans HTML ni données de sauvegarde) rendrait la deuxième visite quasi instantanée, et utilisable hors ligne. C'est à décider : il faut une stratégie de mise à jour (nouvelle version prise au rechargement suivant) et un test e2e.
+
+**C11 — Poids du JavaScript.** Le chunk `lab` (62 Ko gzip) embarque tous les outils d'édition (P6) ; le plan 2D télécharge Three.js (P5). Le reste du code (three 139 Ko) est déjà découpé raisonnablement. *Gain estimé : ~25 à 30 Ko gzip pour jouer dans le Lab, ~140 Ko pour le plan 2D.*
+
+### 6.5 Effet attendu cumulé (estimation en rendu logiciel)
+
+| Situation | Aujourd'hui | Après C1–C7 |
+|---|---|---|
+| Premier démarrage, réseau local : jeu utilisable sans gel | ~2,3 s (écran figé dès 0,35 s) | ~0,9 s, écran animé jusqu'au bout |
+| Premier démarrage, 4 Mbit/s | ~3,9 s (+0,5 s de saccades) | ~2,2 s |
+| Changement de scène, « Éditer » | 1,2 à 1,4 s figé, carte jamais visible | ~0,3 à 0,4 s, carte visible |
+
+Ces estimations additionnent des gains mesurés séparément. Elles seront à remesurer avec `tools/boot-audit.mjs` après chaque lot, puis sur matériel réel.
+
+### 6.6 Tests à ajouter pour ne plus régresser
+
+- e2e « l'écran se voit » : pendant un changement de scène, au moins une image présentée avec `#boot` visible (compteur rAF instrumenté), et aucune image figée de plus de 500 ms entre `loading` et `ready` en rendu logiciel.
+- e2e « gel après prêt » : aucune image figée de plus de 300 ms dans les 2 s qui suivent `ready`.
+- Budgets : programmes au premier rendu, un seul contexte WebGL avant l'ouverture du catalogue, aucun chunk `three` dans le plan 2D.
+
+### 6.7 Ordre de mise en œuvre proposé
+
+1. **C1 + C2 + C4 + C6** : l'écran de chargement redevient visible et animé, le gel après `ready` disparaît, le chemin critique perd 0,6 s sur réseau lent. Changements localisés, testables en CI.
+2. C3 + C7 (premier rendu asynchrone, cascade de requêtes).
+3. C5 (renderer persistant, ADR à écrire), puis C8, C11.
+4. C9 et C10 : décisions de conception à valider avant d'écrire du code.
