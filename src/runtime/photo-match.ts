@@ -108,6 +108,8 @@ export interface Snap {
   /** Picture of the screen: centre, normal, size (where the projector holds the photo). */
   readonly centre: Vec3;
   readonly normal: Vec3;
+  /** Up of the screen picture (the projector holds the photo upright on it). */
+  readonly up: Vec3;
   readonly width: number;
   readonly height: number;
   /** Distance from the projector to the screen plane, along its normal. */
@@ -118,19 +120,22 @@ export interface Snap {
  * The superimposition screen the projected photo is held on, if any. The projector model is a
  * real one: a photo point (u, v) leaves along direction + (u − ½)/throw · right − (v − ½)/(aspect · throw) · up.
  */
-export function snapProjection(world: World, photo: ProjectedPhoto, origin: Vec3, direction: Vec3, held?: string): Snap | undefined {
-  if (!photo.images.length || Math.abs(direction[1]) > 0.97) return undefined;
+export function snapProjection(world: World, photo: ProjectedPhoto, origin: Vec3, direction: Vec3, held?: string, options: { up?: Vec3; through?: boolean } = {}): Snap | undefined {
+  // The projector's own up (head lean, mirror image): screens on the floor or the ceiling too.
+  const sky: Vec3 = options.up ?? [0, 1, 0];
   const forward = normalize(direction);
-  const right = normalize(cross(forward, [0, 1, 0]));
+  if (!photo.images.length || Math.abs(dot(forward, normalize(sky))) > 0.97) return undefined;
+  const right = normalize(cross(forward, sky));
   const up = cross(right, forward);
   let best: (Snap & { score: number }) | undefined;
   for (const entity of world.room.entities) {
     const marking = entity.mechanism;
     if (marking?.type !== 'decal' || !marking.match?.snap) continue;
+    // Through mirrors, only the screens that ask for it (never solves a mirror puzzle by itself).
+    if (options.through && !marking.match.through) continue;
     const shot = photo.images.find(image => image.image === marking.match!.image);
     if (!shot) continue;
     const picture = pictureOf(world, entity)!;
-    if (Math.abs(picture.normal[1]) > 0.1) continue;
     const stay = entity.id === held ? 1 : 0;
     const facing = -dot(forward, picture.normal);
     if (facing <= Math.cos(SNAP.incidence[stay] * Math.PI / 180)) continue;
@@ -151,7 +156,7 @@ export function snapProjection(world: World, photo: ProjectedPhoto, origin: Vec3
     const score = offset + scale;
     if (best && best.score <= score) continue;
     const distance = Math.max(0.3, -dot(sub(picture.centre, origin), picture.normal));
-    best = { entity: entity.id, rect: shot.rect, centre: picture.centre, normal: picture.normal, width: picture.width, height: picture.height, distance, score };
+    best = { entity: entity.id, rect: shot.rect, centre: picture.centre, normal: picture.normal, up: picture.up, width: picture.width, height: picture.height, distance, score };
   }
   if (!best) return undefined;
   const { score: _score, ...snap } = best;

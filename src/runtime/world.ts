@@ -453,9 +453,23 @@ export class World {
     if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
   }
 
-  /** Whether the robot projector lights `point` (directly or through mirrors), never `ignore`. */
-  private projectorLights(point: Position, ignore: string) {
-    return this.projections.some(projection => photoLights(this.photoScene, projection, point, [ignore]) !== undefined);
+  /**
+   * Whether the robot projector lights a sensor (directly or through mirrors): its centre or the
+   * middle of one of its edges, since a photocell has an area. Geometry only, fixed samples.
+   */
+  private projectorLights(sensor: Entity) {
+    const projections = this.projections;
+    if (!projections.length) return false;
+    const centre = this.position(sensor);
+    const points: Position[] = [centre];
+    for (const axis of [0, 1, 2] as const) {
+      for (const side of [-1, 1]) {
+        const point: Position = [...centre];
+        point[axis] += side * sensor.size[axis] / 2;
+        points.push(point);
+      }
+    }
+    return points.some(point => projections.some(projection => photoLights(this.photoScene, projection, point, [sensor.id]) !== undefined));
   }
 
   active(id: string): boolean {
@@ -707,7 +721,7 @@ export class World {
       this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
-    if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(point, sensor.id)) return true;
+    if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
   }
 

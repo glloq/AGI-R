@@ -10,9 +10,9 @@ export type SlidePoint = readonly [u: number, v: number];
 
 /**
  * A pinhole projector (the robot projector, or its image in a mirror): a slide point (u, v)
- * leaves along `forward + u / throwRatio · right + v / (aspect · throwRatio) · up`.
- * `right` is always `forward × up`: a mirror image is handed the other way, so its slide is
- * drawn mirrored (`mirrored`).
+ * leaves along `forward + u / throwRatio · right + v / (aspect · throwRatio) · up`. `right` is
+ * where +u really goes: for a mirror image it is `−forward × up` (handed the other way), and
+ * its slide is drawn mirrored (`mirrored`).
  */
 export interface ProjectorFrame {
   readonly origin: Vec3;
@@ -132,7 +132,7 @@ export function reflectFrame(frame: ProjectorFrame, mirror: Mirror): ProjectorFr
   const n = mirror.frame.normal;
   const forward = reflect(frame.forward, n);
   const up = reflect(frame.up, n);
-  return { ...frame, origin: reflectPoint(frame.origin, mirror.centre, n), forward, up, right: normalize(cross(forward, up)) };
+  return { ...frame, origin: reflectPoint(frame.origin, mirror.centre, n), forward, up, right: reflect(frame.right, n) };
 }
 
 /**
@@ -202,40 +202,45 @@ export function followRay(scene: PhotoScene, origin: ReadVec3, direction: ReadVe
  */
 export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): VirtualProjector[] {
   const projectors: VirtualProjector[] = [{ ...frame, via: [], mirrored: false, intensity: 1 }];
-  const queue = [projectors[0]!];
-  while (queue.length && projectors.length <= PHOTO_LIMITS.reflections) {
-    const source = queue.shift()!;
+  type Candidate = { source: VirtualProjector; mirror: Mirror; outline: SlidePoint[]; score: number; distance: number };
+  const frontier: Candidate[] = [];
+  const expand = (source: VirtualProjector) => {
     const window = source.clip ?? SLIDE;
     const last = source.via[source.via.length - 1];
-    const candidates = scene.mirrors.flatMap(mirror => {
-      if (mirror.entity.id === last) return [];
+    for (const mirror of scene.mirrors) {
+      if (mirror.entity.id === last) continue;
       // In front of the previous mirror only (its plane cuts the virtual projector's light).
-      if (source.plane && dot(source.plane.normal, mirror.centre) + source.plane.offset < 0) return [];
+      if (source.plane && dot(source.plane.normal, mirror.centre) + source.plane.offset < 0) continue;
       const corners = mirrorCorners(mirror).map(corner => slidePoint(source, corner));
-      if (corners.some(corner => !corner)) return [];
+      if (corners.some(corner => !corner)) continue;
       const outline = clipPolygon(corners as SlidePoint[], window);
-      if (!outline.length) return [];
+      if (!outline.length) continue;
       // The mirror centre must be in sight: from the projector, or from the previous mirror.
       const seen = source.plane
         ? scene.clear(crossing(source, mirror.centre), mirror.centre, [mirror.entity.id, ...source.via])
         : scene.clear(source.origin, mirror.centre, [mirror.entity.id]);
-      if (!seen) return [];
-      return [{ mirror, outline, distance: dot(sub(mirror.centre, source.origin), source.forward) }];
-    }).sort((a, b) => a.distance - b.distance || (a.mirror.entity.id < b.mirror.entity.id ? -1 : 1));
-    for (const { mirror, outline } of candidates) {
-      if (projectors.length > PHOTO_LIMITS.reflections) break;
-      const image = reflectFrame(source, mirror);
-      const n = mirror.frame.normal;
-      // The plane faces the side the light comes from.
-      const side = Math.sign(dot(n, sub(source.origin, mirror.centre))) || 1;
-      const normal = scale(n, side);
-      const projector: VirtualProjector = {
-        ...image, via: [...source.via, mirror.entity.id], mirrored: !source.mirrored, clip: outline,
-        plane: { normal, offset: -dot(normal, mirror.centre) }, intensity: source.intensity * PHOTO_LIMITS.reflectance,
-      };
-      projectors.push(projector);
-      queue.push(projector);
+      if (!seen) continue;
+      // Mirrors near the centre of the picture first, whatever the depth: the chain the player
+      // aimed at wins over a mirror caught at the edge of the light.
+      const centroid = outline.reduce((sum, [u, v]) => [sum[0] + u / outline.length, sum[1] + v / outline.length], [0, 0]);
+      frontier.push({ source, mirror, outline, score: Math.hypot(centroid[0], centroid[1]), distance: dot(sub(mirror.centre, source.origin), source.forward) });
     }
+  };
+  expand(projectors[0]!);
+  while (frontier.length && projectors.length <= PHOTO_LIMITS.reflections) {
+    frontier.sort((a, b) => a.score - b.score || a.distance - b.distance || (a.mirror.entity.id < b.mirror.entity.id ? -1 : 1));
+    const { source, mirror, outline } = frontier.shift()!;
+    const image = reflectFrame(source, mirror);
+    const n = mirror.frame.normal;
+    // The plane faces the side the light comes from.
+    const side = Math.sign(dot(n, sub(source.origin, mirror.centre))) || 1;
+    const normal = scale(n, side);
+    const projector: VirtualProjector = {
+      ...image, via: [...source.via, mirror.entity.id], mirrored: !source.mirrored, clip: outline,
+      plane: { normal, offset: -dot(normal, mirror.centre) }, intensity: source.intensity * PHOTO_LIMITS.reflectance,
+    };
+    projectors.push(projector);
+    expand(projector);
   }
   return projectors;
 }

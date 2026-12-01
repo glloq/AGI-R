@@ -6,6 +6,10 @@ import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
+import { installProjectionClip, setProjectionClip } from './projection-clip';
+
+// Before any lit material compiles: mirror images of the projector light only in front of their mirror.
+installProjectionClip();
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import { DebugOverlay, NO_DEBUG, type DebugLayers } from './debug-layers';
@@ -487,13 +491,15 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    const { lit, moved } = this.projection.place(world, eye, direction, look.projecting, look.throwRatio, look.roll ?? 0, look.adjust);
+    const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
     // The projector casts shadows: refresh shadow maps when it moves or switches.
     if (moved) this.shadowsDirty = true;
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
     this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
     this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
+    // The projector and its images in mirrors (lot O2), as drawn: « direct », then mirror paths.
+    this.renderer.domElement.dataset.projections = lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '';
     if (look.firstPerson) {
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
@@ -552,6 +558,9 @@ export class View {
     this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
     this.shadowsDirty = false;
     this.renderer.info.reset();
+    // View-space clip planes of the projector's mirror images (they follow the camera).
+    this.camera.updateMatrixWorld();
+    setProjectionClip(this.projection.clips, this.camera);
     this.renderer.render(this.scene, this.camera);
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
@@ -1028,20 +1037,23 @@ export class View {
   warmShaders() {
     if (this.warmed || this.disposed) return;
     this.warmed = true;
-    // Programs depend on the visible light set: compile lamp, projector and both once, so neither
-    // F nor P stalls on first use.
-    const projector = this.projection.projector;
+    // Programs depend on the visible light set: compile the lamp with 0 to 3 projection spots (the
+    // projector and its mirror images), so neither F nor P nor a mirror stalls on first use.
+    const spots = this.projection.lights;
     const lamp = this.lamp.visible;
-    const projecting = projector.visible;
+    const shown = spots.map(spot => spot.visible);
     try {
-      for (const [withLamp, withProjector] of [[true, false], [false, true], [true, true]] as const) {
-        this.lamp.visible = withLamp;
-        projector.visible = withProjector;
-        void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+      for (const withLamp of [false, true]) {
+        for (let count = 0; count <= spots.length; count++) {
+          if (!withLamp && count === 0) continue;
+          this.lamp.visible = withLamp;
+          spots.forEach((spot, index) => { spot.visible = index < count; });
+          void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+        }
       }
     } finally {
       this.lamp.visible = lamp;
-      projector.visible = projecting;
+      spots.forEach((spot, index) => { spot.visible = shown[index]!; });
     }
   }
 

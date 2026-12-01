@@ -91,3 +91,43 @@ it('un miroir hors de l’image ou masqué ne renvoie rien', () => {
   const hidden = { ...scene([ahead], { m: Math.PI / 4 }), clear: () => false };
   expect(photoProjections(hidden, frame)).toHaveLength(1);
 });
+
+it('scènes O2 : la photo passe par le miroir jusqu’au lecteur caché, puis par deux miroirs jusqu’au capteur', async () => {
+  const { photoMirrorRoom, photoDoubleMirrorRoom } = await import('../src/content/photo-optics-scenes');
+  const { World } = await import('../src/runtime/world');
+  const content = (code?: string) => ({ ...(code ? { code } : {}), images: [], throwRatio: 1.5, aspect: 4 / 3 });
+  // One mirror: wrong detent, then the right one opens the door.
+  const single = new World(photoMirrorRoom());
+  single.apply({ type: 'photo', content: content('cyan-mirror') });
+  single.apply({ type: 'projector', on: true });
+  single.heading = 0;
+  single.step(0, 0, 1 / 30);
+  expect(single.active('door')).toBe(false);
+  expect(single.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror']);
+  expect(single.apply({ type: 'set-step', entity: 'lever', index: 1 })).toBe(true);
+  single.step(0, 0, 1 / 30);
+  expect(single.active('door')).toBe(true);
+  // Two mirrors: the sensor sees the projector only once mirror B is set.
+  const double = new World(photoDoubleMirrorRoom());
+  double.apply({ type: 'photo', content: content() });
+  double.heading = 0;
+  double.step(0, 0, 1 / 30);
+  expect(double.active('sensor')).toBe(false);
+  double.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  double.step(0, 0, 1 / 30);
+  expect(double.active('sensor')).toBe(false);
+  double.apply({ type: 'projector', on: true });
+  double.step(0, 0, 1 / 30);
+  expect(double.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror-a', 'mirror-a>mirror-b']);
+  expect(double.active('sensor')).toBe(true);
+  expect(double.active('door')).toBe(true);
+  // A wide projection also catches mirror B at its edge: the chain through A still wins.
+  const wide = new World(photoDoubleMirrorRoom());
+  wide.apply({ type: 'photo', content: { ...content(), throwRatio: 0.96 } });
+  wide.apply({ type: 'set-step', entity: 'lever', index: 1 });
+  wide.apply({ type: 'projector', on: true });
+  wide.heading = 0.06;
+  wide.step(0, 0, 1 / 30);
+  expect(wide.projections.map(item => item.via.join('>'))).toEqual(['', 'mirror-a', 'mirror-a>mirror-b']);
+  expect(wide.active('sensor')).toBe(true);
+});

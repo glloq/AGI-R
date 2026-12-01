@@ -19,7 +19,7 @@ import { consoleRoom } from './console-lab';
 import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
-import { photoFloppyRoom, photoRecursiveRoom } from './photo-optics-scenes';
+import { photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
 import { buildPresentation, type PresentationSpec } from './presentation';
@@ -87,6 +87,14 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: photoFloppyRoom, guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
       { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: photoRecursiveRoom, guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
+    ],
+  },
+  photoMirrors: {
+    id: 'presentation-photo-mirrors', title: 'Photo : miroirs', style: 'clean-lab',
+    lighting: { ambient: 0.5, ambientColor: '#e8f8ff', sun: true, key: { intensity: 0.8, color: '#fff1db', azimuth: -38.7, elevation: 51.3 }, contact: true },
+    stations: [
+      { key: 'photo-mirror', label: 'Photo et miroir', door: 'door', source: photoMirrorRoom, guide: 'Photo de la plaque cyan [E], levier du miroir [E], projection [P] vers le miroir : le lecteur caché la lit.' },
+      { key: 'photo-double-mirror', label: 'Deux miroirs', door: 'door', source: photoDoubleMirrorRoom, guide: 'Une photo [E], levier du miroir B [E], projection [P] vers le miroir A : le capteur jaune s’allume.' },
     ],
   },
   lights: {

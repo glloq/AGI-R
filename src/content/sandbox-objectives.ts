@@ -29,6 +29,8 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   moire: { steps: [['moire-1-terminal', true], ['moire-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux trames avant de le saisir.' },
   cipher: { steps: [['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux images avant de le saisir.' },
   'photo-floppy': { steps: [['photo-lock-1-reader', true], ['photo-lock-1-door', true]], manual: 'Vérifier que la disquette posée ne se projette plus, que VIERGE garde une seule photo et que « ↶ Disquette » rend la précédente.' },
+  'photo-mirror': { steps: [['reader', true], ['door', true]], manual: 'Vérifier que l’image réfléchie est retournée, limitée au contour du miroir, et que rien n’est éclairé derrière le miroir.' },
+  'photo-double-mirror': { steps: [['sensor', true], ['door', true]], manual: 'Vérifier que l’image revient à l’endroit après deux miroirs et reste lisible en profil économique.' },
   'photo-recursive': { steps: [['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Photographier la projection de A sur B, projeter cette photo sur l’écran C : elle doit s’y caler (data-projection-snap) et le chiffre rester lisible en exposition fixe.' },
   focus: { steps: [['crank-window', true], ['lever-threshold', true], ['terminal', true], ['console', true]], manual: 'Régler chaque commande depuis son panneau (clavier, souris, tactile), vérifier la lisibilité du cadran, de la console et de la consigne en profil économique.' },
   kit: { steps: [['switch', true], ['lamp', true]], manual: 'Vérifier que chaque asset reste lisible, sans trou ni face inversée, en profils économique et normal.' },

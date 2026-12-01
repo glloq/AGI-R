@@ -18,6 +18,14 @@ const fieldNames: Record<string, string> = {
   mode: 'Mode', speed: 'Vitesse', dwell: 'Pause (s)', phase: 'Phase', factor: 'Rapport', min: 'Minimum', max: 'Maximum',
   ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
   color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
+  projector: 'Voit le projecteur du robot (direct ou par miroirs)',
+};
+/**
+ * Optional fields of the schema shown even when absent, with the value they stand for: an author
+ * finds them in the panel instead of having to know them (optical lots O1–O7, docs/27).
+ */
+export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
+  'light-sensor': { projector: false },
 };
 /** Closed choices of the schema, shown as lists rather than free text. */
 const fieldChoices: Record<string, readonly string[]> = {
@@ -535,7 +543,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism) {
     const title = families[mechanism.type] ?? 'Mécanisme';
     const section = el('section', {}, el('h3', {}, title));
-    const keys = Object.entries(mechanism).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
+    const keys = Object.entries({ ...optionalFields[mechanism.type], ...mechanism }).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
     if (!keys.length) {
       section.append(el('p', { className: 'hint' }, 'Aucun réglage simple : ce mécanisme se règle par ses liaisons (Signaux) ou en JSON.'));
       return section;

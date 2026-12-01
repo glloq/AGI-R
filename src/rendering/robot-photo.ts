@@ -1,5 +1,7 @@
-import { CanvasTexture, SpotLight, SRGBColorSpace, type Vector3, type Scene } from 'three';
-import { firstPhotoSurface, photoFrame, PROJECTOR_THROW, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
+import { CanvasTexture, SpotLight, SRGBColorSpace, type Scene } from 'three';
+import { firstPhotoSurface, photoFrame, projectedImageSize, projectorConeAngle } from '../runtime/photo-sight';
+import { PHOTO_LIMITS, slideRay, type SlidePoint, type VirtualProjector } from '../runtime/optics/photo-path';
+import { installProjectionClip } from './projection-clip';
 import { snapProjection, type Snap } from '../runtime/photo-match';
 import type { World } from '../runtime/world';
 import type { PhotoContent } from '../runtime/robot-projector';
@@ -209,7 +211,6 @@ export interface SlideAdjust {
 }
 export const NO_ADJUST: SlideAdjust = { keystone: [0, 0], flip: [false, false] };
 export { KEYSTONE } from '../runtime/robot-projector';
-const adjustKey = (adjust: SlideAdjust) => `${adjust.keystone.map(value => value.toFixed(2)).join(',')}|${adjust.flip.map(Number).join('')}`;
 
 /** Where a point (u, v from 0 to 1 across the picture) lands with the keystone (corners of a quad). */
 export function keystoneQuad(width: number, height: number, [h, v]: readonly [number, number]) {
@@ -222,57 +223,165 @@ export function keystoneQuad(width: number, height: number, [h, v]: readonly [nu
   return at;
 }
 
-export class PhotoProjection {
-  readonly projector = new SpotLight(0xffffff, 0, 7, 0.4, 0.02, 2);
-  private readonly slide = document.createElement('canvas');
-  private readonly crop = document.createElement('canvas');
-  private readonly slideTexture: CanvasTexture;
-  private slideKey = '';
-  private lastPose = '';
-  private throwRatio: number = PROJECTOR_THROW.default;
-  mode: 'plain' | 'snapped' = 'plain';
-  /** Screen the photo is held on (auto-alignment), if any. */
-  snapped?: string;
-  /** Width of the picture on the surface aimed at, in metres (diagnostics and tests). */
-  footprint = 0;
+/** Reference up of a spot's slide camera: the world up, or north when the spot looks up or down. */
+function slideUp(forward: readonly number[]): Vec3 {
+  return Math.abs(forward[1]!) > 0.97 ? [0, 0, -1] : [0, 1, 0];
+}
 
-  constructor(private readonly photo: RobotPhoto, scene: Scene) {
+/**
+ * Turn of the picture on the slide (radians, positive to the right like a head lean): the angle
+ * of the projector's `up` around its axis, from the up of the slide camera. Zero for an upright
+ * projector; the head lean for the robot's; any angle for a mirror image.
+ */
+export function slideTurn(forward: readonly number[], up: readonly number[]) {
+  const sky = slideUp(forward);
+  const dot = (a: readonly number[], b: readonly number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+  const cross = (a: readonly number[], b: readonly number[]): Vec3 => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+  const right = cross(forward, sky);
+  const length = Math.hypot(...right) || 1;
+  const cameraRight = right.map(value => value / length) as Vec3;
+  const cameraUp = cross(cameraRight, forward);
+  return Math.atan2(dot(up, cameraRight), dot(up, cameraUp));
+}
+
+/** How a slide is painted: picture, proportions, throw, turn, mirror image, corrections, outline. */
+interface SlidePaint {
+  readonly image: CanvasImageSource & { width: number; height: number };
+  readonly aspect: number;
+  readonly throwRatio: number;
+  readonly turn: number;
+  /** A mirror image (odd number of reflections): the picture is seen the other way round. */
+  readonly mirrored: boolean;
+  readonly adjust: SlideAdjust;
+  /** Slide outline that keeps its light (u right, v up, −½..½), the mirror's. */
+  readonly clip?: readonly SlidePoint[];
+}
+
+/** One projection spot: a spot light whose slide (map) is the picture, black around it. */
+class SlideSpot {
+  readonly light = new SpotLight(0xffffff, 0, 7, 0.4, 0.02, 2);
+  private readonly slide = document.createElement('canvas');
+  private readonly texture: CanvasTexture;
+  key = '';
+  pose = '';
+
+  constructor(scene: Scene) {
     this.slide.width = this.slide.height = 512;
-    this.slideTexture = new CanvasTexture(this.slide);
-    this.slideTexture.colorSpace = SRGBColorSpace;
-    this.projector.map = this.slideTexture;
-    this.projector.castShadow = true;
-    this.projector.shadow.mapSize.set(512, 512);
-    this.projector.shadow.camera.near = 0.05;
-    this.projector.shadow.bias = -0.0005;
-    this.projector.shadow.normalBias = 0.02;
-    this.projector.visible = false;
-    scene.add(this.projector, this.projector.target);
+    this.texture = new CanvasTexture(this.slide);
+    this.texture.colorSpace = SRGBColorSpace;
+    this.light.map = this.texture;
+    this.light.castShadow = true;
+    this.light.shadow.mapSize.set(512, 512);
+    this.light.shadow.camera.near = 0.05;
+    this.light.shadow.bias = -0.0005;
+    this.light.shadow.normalBias = 0.02;
+    this.light.visible = false;
+    scene.add(this.light, this.light.target);
   }
 
   /**
    * The slide: the picture centred in a square, black around it (black emits no light). The cone
    * circumscribes the picture, so its proportions and the throw ratio are exact.
    */
-  private paintSlide(image: CanvasImageSource, aspect: number, throwRatio: number, roll = 0, adjust: SlideAdjust = NO_ADJUST) {
+  paint(paint: SlidePaint) {
     const g = this.slide.getContext('2d');
     if (!g) return;
-    const angle = projectorConeAngle(aspect, throwRatio);
+    const angle = projectorConeAngle(paint.aspect, paint.throwRatio);
     const half = this.slide.width / 2;
     // The picture fills the same share of the slide whatever the angle: only the cone changes.
-    const width = (0.5 / throwRatio) / Math.tan(angle) * half * 2;
-    const height = width / aspect;
+    const width = (0.5 / paint.throwRatio) / Math.tan(angle) * half * 2;
+    const height = width / paint.aspect;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = '#000';
     g.fillRect(0, 0, this.slide.width, this.slide.height);
-    // The head leans: the picture leans with it (the light cone itself stays upright).
+    // The projector's up turns the picture (the light cone itself stays upright).
     g.translate(half, half);
-    g.rotate(SLIDE_ROLL * roll);
-    g.scale(adjust.flip[0] ? -1 : 1, adjust.flip[1] ? -1 : 1);
-    if (adjust.keystone[0] || adjust.keystone[1]) drawKeystoned(g, image, width, height, adjust.keystone);
-    else g.drawImage(image, -width / 2, -height / 2, width, height);
+    g.rotate(SLIDE_ROLL * paint.turn);
+    if (paint.mirrored) g.scale(-1, 1);
+    // Now x = u · width, y = −v · height: the mirror outline keeps its light, nothing else.
+    if (paint.clip) {
+      g.beginPath();
+      paint.clip.forEach(([u, v], index) => index ? g.lineTo(u * width, -v * height) : g.moveTo(u * width, -v * height));
+      g.closePath();
+      g.clip();
+    }
+    g.scale(paint.adjust.flip[0] ? -1 : 1, paint.adjust.flip[1] ? -1 : 1);
+    if (paint.adjust.keystone[0] || paint.adjust.keystone[1]) drawKeystoned(g, paint.image, width, height, paint.adjust.keystone);
+    else g.drawImage(paint.image, -width / 2, -height / 2, width, height);
     g.setTransform(1, 0, 0, 1, 0, 0);
-    this.slideTexture.needsUpdate = true;
+    this.texture.needsUpdate = true;
+  }
+
+  /** Points the spot: from `origin` along `forward`, slide camera up `up`, cone `angle`. */
+  aim(origin: readonly number[], forward: readonly number[], angle: number, intensity: number, near: number, distance: number) {
+    this.light.angle = angle;
+    this.light.position.set(origin[0]!, origin[1]!, origin[2]!);
+    this.light.target.position.set(origin[0]! + forward[0]! * 2, origin[1]! + forward[1]! * 2, origin[2]! + forward[2]! * 2);
+    this.light.shadow.camera.up.set(...slideUp(forward));
+    this.light.target.updateMatrixWorld();
+    this.light.shadow.camera.near = near;
+    this.light.distance = distance;
+    this.light.intensity = intensity;
+    this.light.visible = true;
+  }
+
+  setShadowSize(size: number) {
+    if (this.light.shadow.mapSize.x === size) return;
+    this.light.shadow.mapSize.set(size, size);
+    this.light.shadow.map?.dispose();
+    this.light.shadow.map = null;
+  }
+
+  dispose() {
+    this.light.removeFromParent();
+    this.light.target.removeFromParent();
+    this.light.shadow.dispose();
+    this.texture.dispose();
+  }
+}
+
+/** Light of the projector at full power (spot intensity, decay 2). */
+const PROJECTOR_POWER = 28;
+
+/**
+ * The robot projector: real spot lights whose slide is the photo (additive light, shadows, the
+ * picture grows with distance and spills over). Projected on an image marking, the photo
+ * multiplies its brightness like a transparency laid on it: a photo of image A on image B shows
+ * their superimposition (visual secrets, moiré). On a screen that asks for it (`match.snap`), a
+ * projection close enough is held exactly over the screen (auto-alignment).
+ *
+ * Lot O2: the logic (`World.projections`) gives the projector and its images in plane mirrors;
+ * each is a spot of a fixed pool of PHOTO_LIMITS.reflections + 1, cut to its mirror outline and
+ * lit only in front of its mirror (projection-clip.ts). The pool size never depends on the
+ * graphics profile; only the shadow map size does.
+ */
+export class PhotoProjection {
+  private readonly spots: SlideSpot[];
+  private readonly crop = document.createElement('canvas');
+  private lastPose = '';
+  mode: 'plain' | 'snapped' = 'plain';
+  /** Screen the photo is held on (auto-alignment), if any. */
+  snapped?: string;
+  /** Width of the picture on the surface aimed at, in metres (diagnostics and tests). */
+  footprint = 0;
+  /** Projections drawn this frame (the projector and its mirror images) and their mirrors. */
+  drawn: readonly string[] = [];
+  /** Clip planes of the visible spots, in pool order (for projection-clip.ts). */
+  clips: ({ normal: Vec3; offset: number } | undefined)[] = [];
+
+  constructor(private readonly photo: RobotPhoto, scene: Scene) {
+    installProjectionClip();
+    this.spots = Array.from({ length: PHOTO_LIMITS.reflections + 1 }, () => new SlideSpot(scene));
+  }
+
+  /** The direct spot (shader warm-up, tests). */
+  get projector() {
+    return this.spots[0]!.light;
+  }
+
+  /** Every spot of the pool (shader warm-up compiles each count once). */
+  get lights() {
+    return this.spots.map(spot => spot.light);
   }
 
   /** The part of the photo showing the image, exposed on its own (strong blacks and whites). */
@@ -289,82 +398,107 @@ export class PhotoProjection {
     return this.crop;
   }
 
-  /** Shadow map size of the projector (follows the quality profile). */
+  /** Shadow map size of the projector spots (follows the quality profile). */
   setShadowSize(size: number) {
-    if (this.projector.shadow.mapSize.x === size) return;
-    this.projector.shadow.mapSize.set(size, size);
-    this.projector.shadow.map?.dispose();
-    this.projector.shadow.map = null;
+    for (const spot of this.spots) spot.setShadowSize(size);
+  }
+
+  /** Paints a spot's slide when what it shows changed. */
+  private paintOnce(spot: SlideSpot, key: string, paint: () => SlidePaint) {
+    if (spot.key === key) return;
+    spot.paint(paint());
+    spot.key = key;
   }
 
   /**
-   * Places the projection for this frame. Returns whether the photo is projected and whether the
-   * projector moved (its shadow map then needs a refresh).
+   * Places the projections for this frame. Returns whether the photo is projected and whether a
+   * spot moved or changed (shadow maps then need a refresh).
    */
-  place(world: World, origin: Vector3, direction: Vector3, enabled: boolean, throwRatio: number = PROJECTOR_THROW.default, roll = 0, adjust: SlideAdjust = NO_ADJUST) {
-    this.throwRatio = throwRatio;
-    const wasOn = this.projector.visible;
-    this.projector.visible = false;
+  place(world: World, enabled: boolean, adjust: SlideAdjust = NO_ADJUST) {
+    const wasOn = this.spots.map(spot => spot.light.visible);
+    for (const spot of this.spots) spot.light.visible = false;
+    this.clips = [];
+    this.drawn = [];
     const slide = this.photo.projected;
-    if (!enabled || !slide) {
+    const projections = enabled && slide ? world.projections : [];
+    if (!projections.length || !slide) {
       this.snapped = undefined;
-      return { lit: false, moved: wasOn };
+      return { lit: false, moved: wasOn.some(Boolean) };
     }
-    const aspect = slide.image.width / slide.image.height;
-    const from = origin.toArray() as Vec3;
-    const toward = direction.toArray() as Vec3;
-    // What the photo shows comes from the logic (World), never from its pixels.
     const images = world.projector.projected?.images ?? [];
-    const snap = snapProjection(world, { aspect, throwRatio, images }, from, toward, this.snapped);
-    this.snapped = snap?.entity;
-    let pose: string;
-    if (snap) {
-      // Auto-alignment: the projector stands on the screen axis at the same distance and only the
-      // image part of the photo is projected, exactly over the screen.
-      const key = `snap|${slide.key}|${snap.entity}`;
-      const screenAspect = snap.width / snap.height;
-      const snapThrow = snap.distance / snap.width;
-      if (key !== this.slideKey) {
-        this.paintSlide(this.cropOf(slide.image, snap.rect), screenAspect, snapThrow);
-        this.slideKey = key;
+    const aspect = slide.image.width / slide.image.height;
+    const adjustKey = `${adjust.keystone.map(value => value.toFixed(2)).join(',')}|${adjust.flip.map(Number).join('')}`;
+    const poses: string[] = [];
+    let snapped: Snap | undefined;
+    projections.forEach((projection, index) => {
+      const spot = this.spots[index]!;
+      const turn = slideTurn(projection.forward, projection.up);
+      // Auto-alignment: straight from the projector, or through mirrors for screens asking for it.
+      const snap = index === 0 || !snapped
+        ? snapProjection(world, { aspect, throwRatio: projection.throwRatio, images }, projection.origin, projection.forward, this.snapped, { up: projection.up, through: index > 0 })
+        : undefined;
+      if (snap && !snapped) {
+        snapped = snap;
+        // The projector stands on the screen axis at the same distance and only the image part
+        // of the photo is projected, exactly over the screen (upright on it).
+        const screenAspect = snap.width / snap.height;
+        const snapThrow = snap.distance / snap.width;
+        const origin = snap.centre.map((value, k) => value + snap.normal[k]! * snap.distance);
+        const forward = snap.normal.map(value => -value);
+        this.paintOnce(spot, `snap|${slide.key}|${snap.entity}|${projection.mirrored}`, () => ({
+          image: this.cropOf(slide.image, snap.rect), aspect: screenAspect, throwRatio: snapThrow,
+          turn: slideTurn(forward, snap.up), mirrored: projection.mirrored, adjust: NO_ADJUST,
+        }));
+        spot.aim(origin, forward, projectorConeAngle(screenAspect, snapThrow), PROJECTOR_POWER * projection.intensity, 0.05, 7);
+        this.footprint = snap.width;
+        poses.push(`${snap.entity}|${snap.distance.toFixed(3)}`);
+        this.clips.push(undefined);
+      } else {
+        // A real projector: the picture grows with distance, spills past the object aimed at and
+        // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
+        const clip = projection.clip;
+        this.paintOnce(spot, `plain|${slide.key}|${projection.throwRatio}|${turn.toFixed(3)}|${projection.mirrored}|${adjustKey}|${clip?.map(point => point.map(value => value.toFixed(4)).join(',')).join(';') ?? ''}`, () => ({
+          image: slide.image, aspect, throwRatio: projection.throwRatio, turn, mirrored: projection.mirrored, adjust, clip,
+        }));
+        // A mirror image starts at its mirror: nothing between it and the mirror casts a shadow.
+        const near = projection.plane ? Math.max(0.05, 0.95 * nearestCrossing(projection)) : 0.05;
+        const start = projection.plane ? projection.origin : projection.origin.map((value, k) => value + projection.forward[k]! * 0.02);
+        spot.aim(start, projection.forward, projectorConeAngle(aspect, projection.throwRatio), PROJECTOR_POWER * projection.intensity, near, 7 + near);
+        if (index === 0) {
+          const surface = firstPhotoSurface(world, projection.origin, projection.forward);
+          this.footprint = surface ? projectedImageSize(surface.distance, aspect, projection.throwRatio).width : 0;
+        }
+        poses.push(`${projection.origin.map(value => value.toFixed(4))}|${projection.forward.map(value => value.toFixed(4))}|${spot.key}`);
+        this.clips.push(projection.plane);
       }
-      this.projector.angle = projectorConeAngle(screenAspect, snapThrow);
-      this.projector.position.set(...snap.centre.map((value, k) => value + snap.normal[k]! * snap.distance) as Vec3);
-      this.projector.target.position.set(...snap.centre);
-      this.mode = 'snapped';
-      this.footprint = snap.width;
-      pose = `${snap.entity}|${snap.distance.toFixed(3)}`;
-    } else {
-      // A real projector: the picture grows with distance, spills past the object aimed at and
-      // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
-      const key = `plain|${slide.key}|${throwRatio}|${roll.toFixed(3)}|${adjustKey(adjust)}`;
-      if (key !== this.slideKey) {
-        this.paintSlide(slide.image, aspect, throwRatio, roll, adjust);
-        this.slideKey = key;
-      }
-      this.projector.angle = projectorConeAngle(aspect, throwRatio);
-      this.projector.position.copy(origin).addScaledVector(direction, 0.02);
-      this.projector.target.position.copy(origin).addScaledVector(direction, 2);
-      this.mode = 'plain';
-      const surface = firstPhotoSurface(world, from, toward);
-      this.footprint = surface ? projectedImageSize(surface.distance, aspect, throwRatio).width : 0;
-      pose = `${from.map(value => value.toFixed(4))}|${toward.map(value => value.toFixed(4))}`;
-    }
-    this.projector.target.updateMatrixWorld();
-    this.projector.intensity = 28;
-    this.projector.visible = true;
-    const full = `${pose}|${slide.key}|${throwRatio}|${roll.toFixed(3)}|${adjustKey(adjust)}`;
-    const moved = full !== this.lastPose || !wasOn;
+      this.drawn = [...this.drawn, projection.via.join('>')];
+    });
+    this.snapped = snapped?.entity;
+    this.mode = snapped ? 'snapped' : 'plain';
+    const full = `${poses.join(';')}|${slide.key}|${adjustKey}`;
+    const moved = full !== this.lastPose || this.spots.some((spot, index) => spot.light.visible !== wasOn[index]);
     this.lastPose = full;
     return { lit: true, moved };
   }
 
   dispose() {
-    this.projector.removeFromParent();
-    this.projector.target.removeFromParent();
-    this.projector.shadow.dispose();
-    this.slideTexture.dispose();
+    for (const spot of this.spots) spot.dispose();
   }
+}
+
+/** Shortest distance, along a mirror image's axis, from it to its mirror within its outline. */
+function nearestCrossing(projection: VirtualProjector) {
+  const plane = projection.plane!;
+  let nearest = Infinity;
+  for (const point of projection.clip ?? [[0, 0] as const]) {
+    const ray = slideRay(projection, point);
+    const denominator = plane.normal[0] * ray[0] + plane.normal[1] * ray[1] + plane.normal[2] * ray[2];
+    if (Math.abs(denominator) < 1e-9) continue;
+    const t = -(plane.normal[0] * projection.origin[0] + plane.normal[1] * projection.origin[1] + plane.normal[2] * projection.origin[2] + plane.offset) / denominator;
+    const depth = t * (ray[0] * projection.forward[0] + ray[1] * projection.forward[1] + ray[2] * projection.forward[2]);
+    if (depth > 0) nearest = Math.min(nearest, depth);
+  }
+  return Number.isFinite(nearest) ? nearest : 0.05;
 }
 
 /**

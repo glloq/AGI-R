@@ -1,6 +1,6 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
-import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, west } from './helpers';
+import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, turnSteps, west } from './helpers';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -136,4 +136,61 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   expect(room.schemaVersion).toBe(11);
   const disk = room.entities.find((entity: { id: string }) => entity.id === 'photo-floppy-1-blank').mechanism.disk;
   expect(disk).toMatchObject({ kind: 'photo', photo: { image: 'img-moire-7-a', code: 'trame-a' }, writeProtected: true });
+});
+
+test('photo et miroir : la photo réfléchie atteint le lecteur caché, deux miroirs allument le capteur', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const gpuErrors: string[] = [];
+  page.on('console', message => {
+    if (message.type() === 'error' && /WebGLProgram|shader|GL_INVALID/i.test(message.text())) gpuErrors.push(message.text());
+  });
+  await page.goto('./#/lab?scene=photo-mirror');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await canvas.focus();
+  const at = await stationFrame(page, [0, 0.8]);
+  // Photo of the cyan plate, east of the robot.
+  await face(page, east);
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photo-code', 'cyan-mirror');
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
+  // The mirror, north: on its first detent it sends the photo back; the lever sets it.
+  await face(page, await headingTo(page, ...at(0.5, 0.2)));
+  await expect(page.locator('[data-status]')).toContainText('Levier du miroir');
+  await turnSteps(page, 1);
+  await aim(page, 0, 0.03);
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*mirror$/);
+  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-mirror.png` });
+  // Two mirrors: the projector-sensitive sensor lights up.
+  await page.goto('./#/lab?scene=photo-double-mirror');
+  await canvas.focus();
+  const second = await stationFrame(page, [0, 0.6]);
+  await page.keyboard.press('KeyQ');
+  await expect(canvas).toHaveAttribute('data-view-transition', 'done');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-photos', /[1-9]/);
+  await page.keyboard.press('KeyQ');
+  await face(page, await headingTo(page, ...second(0.5, 0)));
+  await expect(page.locator('[data-status]')).toContainText('Levier du miroir B');
+  await turnSteps(page, 1);
+  await aim(page, 0, 0.03);
+  await page.keyboard.press('p');
+  await expect(canvas).toHaveAttribute('data-projections', /^direct;[a-z0-9-]*mirror-a;[a-z0-9-]*mirror-a>[a-z0-9-]*mirror-b$/);
+  await expect(page.locator('[data-trace]')).toContainText('sensor · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-double-mirror.png` });
+  expect(gpuErrors).toEqual([]);
+});
+
+test('Studio : un capteur de lumière propose « voit le projecteur du robot »', async ({ page }) => {
+  await page.goto('./?page=studio&scene=photo-double-mirror');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'photo-double-mirror-1-sensor');
+  const option = page.locator('[data-panel="right"] input[data-field="projector"]');
+  await expect(option).toBeChecked();
+  await expect(page.locator('[data-panel="right"] input[data-field="robotLamp"]')).not.toBeChecked();
 });

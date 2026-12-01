@@ -48,3 +48,52 @@ export const photoRecursiveRoom = () => {
       mechanism: { type: 'decal', facing: '+x', content: 'texture', texture: 'img-share-4-b', frame: 'none', clue: true, reveal: 'always', match: { image: 'img-share-4-a', snap: true } } },
   ] as Entity[] };
 };
+
+const part = (id: string, label: string, position: Entity['position'], size: Entity['size'], color: string, solid: boolean, mechanism?: Entity['mechanism']) =>
+  ({ id, label, position, size, color, solid, ...(mechanism ? { mechanism } : {}) }) as Entity;
+
+/** Eye height of R-01 at rest: mirrors and targets of the photo scenes stand on its axis. */
+const EYE = 0.34;
+
+/**
+ * O2 — Photo through a mirror: the reader stands behind a partition, out of the robot's sight.
+ * Photograph the cyan plate (east), then set the mirror (north) with its lever: the projected
+ * photo, reflected, lands on the reader and opens the door. Its outline is the mirror's.
+ */
+export const photoMirrorRoom = () => {
+  const room = { ...createClosedRoom('photo-mirror-lab', 'Photo et miroir', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] as Entity['position'], lighting: dim };
+  // Mirror (0, -1) sends the light from the robot (heading north) towards the reader.
+  const out = Math.atan2(-1.25, -0.6 - -1.0);
+  const angle = Number(Math.atan2(Math.sin(out), Math.cos(out) + 1).toFixed(4));
+  return { ...room, entities: [...room.entities,
+    part('clue', 'Plaque cyan à photographier', [1.3, EYE, 0.8], [0.08, 0.5, 0.45], '#49ceca', true, { type: 'photo-clue', code: 'cyan-mirror' }),
+    // The partition hides the reader from the robot, well clear of the reflected path.
+    part('partition', 'Cloison', [-0.7, 0.5, 0.35], [0.1, 1, 0.9], '#536a76', true),
+    part('reader', 'Lecteur photo derrière la cloison', [-1.25, EYE, -0.6], [0.11, 0.6, 0.9], '#e7a25d', true, { type: 'photo-reader', code: 'cyan-mirror' }),
+    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.45, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    part('stand', 'Pied du miroir', [0, 0.04, -1.05], [0.3, 0.08, 0.2], '#3d4a52', true),
+    // The middle detent sends the photo onto the reader; the lever starts on the first one.
+    part('lever', 'Levier du miroir', [0.5, 0.3, 0.2], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [-1.0, angle, 0.3] }),
+    part('door', 'Porte du lecteur', [1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+  ], links: [{ from: 'lever', to: 'mirror' }, { from: 'reader', to: 'door' }] };
+};
+
+/**
+ * O2 — Two mirrors in a row: the robot projects north; mirror A turns the light east, mirror B
+ * (on its lever) turns it south onto a light sensor that sees the projector. The picture arrives
+ * the right way round again (two reflections).
+ */
+export const photoDoubleMirrorRoom = () => {
+  const room = { ...createClosedRoom('photo-double-mirror-lab', 'Deux miroirs', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.6] as Entity['position'], lighting: dim };
+  // Large mirrors and short legs: a few degrees of aim still reach the sensor (docs/27 § 20).
+  return { ...room, entities: [...room.entities,
+    part('mirror-a', 'Miroir A (fixe)', [0, EYE, -1.0], [0.65, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    part('mirror-b', 'Miroir B (levier)', [1.0, EYE, -1.0], [0.8, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    // Mirror A is fixed at 45° (a transmission with no input gives its phase).
+    part('mount-a', 'Monture du miroir A (45°)', [-0.45, 0.05, -1.0], [0.1, 0.1, 0.1], '#3d4a52', false, { type: 'gear', axis: 'y', ratio: 1, phase: 0.7854 }),
+    part('lever', 'Levier du miroir B', [0.5, 0.3, 0.0], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [-1.4, -0.7854, 0] }),
+    part('sensor', 'Capteur du projecteur', [1.0, EYE, 0.4], [0.3, 0.2, 0.06], '#f2b632', false, { type: 'light-sensor', robotLamp: false, projector: true }),
+    part('indicator', 'Voyant du capteur', [1.0, 0.62, 0.4], [0.12, 0.12, 0.12], '#a6f0c4', false, { type: 'lamp' }),
+    part('door', 'Porte du capteur', [-1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+  ], links: [{ from: 'mount-a', to: 'mirror-a' }, { from: 'lever', to: 'mirror-b' }, { from: 'sensor', to: 'indicator' }, { from: 'sensor', to: 'door' }] };
+};
