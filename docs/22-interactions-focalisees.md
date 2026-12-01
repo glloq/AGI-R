@@ -1,6 +1,6 @@
 # Interactions focalisées — étude et implémentation
 
-Statut : **implémenté et testé** (lots I1 à I5), le 2026-12-01. Décision : [ADR 0019](adr/0019-panneaux-d-interaction-focalises.md). L’étude d’origine suit ; les écarts décidés pendant l’implémentation sont listés ci-dessous.
+Statut : **implémenté et testé** (lots I1 à I5), le 2026-12-01. Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md). L’étude d’origine suit ; les écarts décidés pendant l’implémentation sont listés ci-dessous.
 
 Question posée : remplacer la logique actuelle, où E déclenche une action unique, par un **panneau focalisé sur l’objet avec lequel on interagit**. Par exemple, le terminal affiche son écran et une zone de texte, et la manivelle affiche un cadran pour choisir son angle.
 

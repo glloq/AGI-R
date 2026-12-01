@@ -1,9 +1,8 @@
 import { createPiece, pieceMount } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import type { Entity } from '../content/room';
-import type { Face } from '../content/surface-materials';
 import { describeError } from '../content/validation-messages';
-import { aimEntity, placeOn, surfaceHit, type SurfaceHit } from '../runtime/placement';
+import { aimEntity, placeOn, surfaceHit } from '../runtime/placement';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
@@ -15,26 +14,15 @@ type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
 type Vec3 = [number, number, number];
 
-/** What a drop at the cursor would do: a new entity, a prefab, or a material on one face. */
+/** What a drop at the cursor would do: a new entity or a prefab. */
 type Proposal =
   | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string }
-  | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string }
-  | { kind: 'material'; target: Entity; face: Face; material: string; valid: boolean; reason?: string };
-
-/** The face of a box as a thin box, for the material preview. */
-function faceBox(entity: Entity, hit: SurfaceHit) {
-  const axis = hit.normal.findIndex(value => value !== 0);
-  const size = [...entity.size] as Vec3;
-  const position = [...entity.position] as Vec3;
-  size[axis] = 0.02;
-  position[axis] = entity.position[axis]! + hit.normal[axis]! * entity.size[axis]! / 2;
-  return { position, size };
-}
+  | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
 
 /**
  * Studio tools working in the 3D view: drop catalogue elements on the surface under the cursor
- * (green or red preview), paint a material on one face, aim a spot or projector at a point,
- * and move the robot start. Every change goes through the editor (schema, undo).
+ * (green or red preview), aim a spot or projector at a point, and move the robot start.
+ * Materials are settings of the selection (inspector), not catalogue drops. Every change goes through the editor (schema, undo).
  */
 export function mountStudioTools(stage: HTMLElement, editor: Editor, session: () => Session) {
   let tool: 'aim' | 'spawn' | 'link' | undefined;
@@ -54,13 +42,6 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const room = editor.document;
     const hit = hitAt(x, y);
     if (!room || !hit) return undefined;
-    if (choice.startsWith('material:')) {
-      const material = choice.slice(9);
-      const target = hit.entity;
-      const reason = target.model ? 'Cet objet garde son modèle du kit : choisissez un mur, un sol ou un bloc.'
-        : target.mechanism ? 'Un mécanisme garde son apparence du kit.' : undefined;
-      return { kind: 'material', target, face: hit.face, material, valid: !reason, reason };
-    }
     if (choice.startsWith('prefab:')) {
       const floor = hit.normal[1] > 0.5;
       const at: Vec3 = [snap(hit.point[0], editor.grid), Number(hit.point[1].toFixed(3)), snap(hit.point[2], editor.grid)];
@@ -80,14 +61,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const edit = session().edit;
     if (!proposal) return edit.ghost();
     if (proposal.kind === 'entity') edit.ghost({ position: proposal.entity.position, size: proposal.entity.size }, proposal.valid);
-    else if (proposal.kind === 'prefab') edit.ghost({ position: [proposal.at[0], proposal.at[1] + 0.15, proposal.at[2]], size: [0.3, 0.3, 0.3] }, proposal.valid);
-    else {
-      const target = proposal.target;
-      const normal: Vec3 = [0, 0, 0];
-      const axis = { top: 1, bottom: 1, east: 0, west: 0, north: 2, south: 2 }[proposal.face];
-      normal[axis] = proposal.face === 'top' || proposal.face === 'east' || proposal.face === 'south' ? 1 : -1;
-      edit.ghost(faceBox(target, { entity: target, point: [0, 0, 0], normal, face: proposal.face }), proposal.valid);
-    }
+    else edit.ghost({ position: [proposal.at[0], proposal.at[1] + 0.15, proposal.at[2]], size: [0.3, 0.3, 0.3] }, proposal.valid);
   }
 
   function apply(proposal: Proposal) {
@@ -98,20 +72,14 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return false;
     }
     if (proposal.kind === 'entity') return editor.commit({ ...room, entities: [...room.entities, proposal.entity] }, proposal.entity.id);
-    if (proposal.kind === 'prefab') {
-      try {
-        const inserted = insertPrefab(room, proposal.key, proposal.at);
-        const added = inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id)).map(entity => entity.id);
-        return editor.commit(inferParents(inserted, added));
-      } catch (error) {
-        editor.report(describeError(error));
-        return false;
-      }
+    try {
+      const inserted = insertPrefab(room, proposal.key, proposal.at);
+      const added = inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id)).map(entity => entity.id);
+      return editor.commit(inferParents(inserted, added));
+    } catch (error) {
+      editor.report(describeError(error));
+      return false;
     }
-    const { target, face, material } = proposal;
-    const surface = target.surface ?? { material: 'concrete', tint: target.color };
-    const next: Entity = { ...target, surface: { ...surface, faces: { ...surface.faces, [face]: { material } } } };
-    return editor.commit({ ...room, entities: room.entities.map(item => item.id === target.id ? next : item) }, target.id);
   }
 
   // Pointer tools: the next click in the view aims the selection or moves the robot start. The
@@ -173,6 +141,24 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       session().edit.ghost();
       const proposal = propose(choice, x, y);
       return proposal ? apply(proposal) : false;
+    },
+    /**
+     * Catalogue click: adds the element at the screen point, or at the nearest free place
+     * around it (rings of 40 px) when that point is taken; the reason is told when none fits.
+     */
+    add(choice: string, x: number, y: number) {
+      if (!editor.editing) return false;
+      session().edit.ghost();
+      const first = propose(choice, x, y);
+      if (first?.valid) return apply(first);
+      for (const radius of [40, 80, 120, 160]) {
+        for (let step = 0; step < 8; step++) {
+          const angle = step * Math.PI / 4;
+          const proposal = propose(choice, x + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+          if (proposal?.valid) return apply(proposal);
+        }
+      }
+      return first ? apply(first) : false;
     },
     clear() {
       if (editor.editing) session().edit.ghost();

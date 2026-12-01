@@ -127,18 +127,31 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .sandbox-editor .studio-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .sandbox-editor input, .sandbox-editor select { max-width: 100%; min-width: 0; }
 .sandbox-editor .hint { font-size: 0.85rem; }
-.sandbox-editor [hidden] { display: none; }
+/* !important: « label.inline » (display: flex) is more specific and showed hidden fields. */
+.sandbox-editor [hidden] { display: none !important; }
 
 /* AGI-R Studio: catalogue | 3D view | inspector, tests below. */
 main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-top { margin-bottom: 10px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .studio-actions [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
-.studio-toggles { display: inline-flex; gap: 4px; }
-.studio-toggles [aria-pressed="false"] { opacity: .55; }
-.studio-new { position: relative; }
-.studio-new summary { cursor: pointer; padding: 7px 9px; border: 1px solid #49616d; border-radius: 5px; background: #253743; list-style: none; }
-.studio-new form { position: absolute; z-index: 5; display: grid; gap: 6px; min-width: 220px; margin-top: 4px; padding: 10px; background: #172832; border: 1px solid #557583; border-radius: 6px; }
+/* Header, left to right: brand, scene name (and reset), Charger, Exporter, Nouvelle scène,
+   Éditer / Tester, Éclairage, Aide, Réglages. */
+.studio-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.studio-brand { margin: 0; font-weight: 800; letter-spacing: .04em; color: var(--accent); white-space: nowrap; }
+.studio-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 12rem; }
+.studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-actions { margin-left: auto; align-items: center; }
+/* Panel buttons on the edges of the view: left (catalogue and tree), right (inspector), bottom (tests). */
+.studio-center { position: relative; }
+.studio-edge { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; background: #22343e; border: 1px solid #49616d; color: var(--muted); }
+.studio-edge[aria-pressed="true"] { color: #132129; background: #d7a464; border-color: #d7a464; }
+.studio-edge-left, .studio-edge-right { top: 50%; width: 22px; height: 64px; transform: translateY(-50%); }
+.studio-edge-left { left: -4px; border-radius: 0 8px 8px 0; }
+.studio-edge-right { right: -4px; border-radius: 8px 0 0 8px; }
+.studio-edge-bottom { left: 50%; bottom: -2px; transform: translateX(-50%); display: inline-flex; gap: 6px; height: 26px; padding: 0 12px; border-radius: 8px 8px 0 0; font-size: .8rem; }
+.studio-edge .icon { width: 16px; height: 16px; }
+.studio-modal .studio-dimensions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .studio-body { --left: 260px; --right: 320px; display: grid; grid-template-columns: var(--left) 6px minmax(0, 1fr) 6px var(--right); gap: 0; align-items: start; }
 .studio-shell[data-hide-left] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 6px var(--right); }
 .studio-shell[data-hide-right] .studio-body { grid-template-columns: var(--left) 6px minmax(0, 1fr) 0 0; }
@@ -205,14 +218,25 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .image-picker.image-picker-large button { display: grid; gap: 2px; padding: 3px; min-height: 0; place-items: stretch; }
 .image-picker.image-picker-large img, .image-picker-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; display: block; background: #12171b; }
 .image-picker-caption { font-size: .68rem; line-height: 1.1; text-align: center; }
-/* Editor view bar, over the 3D view (top left). */
-.editor-camera { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
-  max-width: calc(100% - 16px); padding: 6px 8px; border-radius: 6px; background: rgba(12, 17, 21, .82); font-size: .76rem; }
+/* Editor navigation, over the 3D view (bottom right): cube turning with the camera, orbit
+   arrows, zoom and height sliders with their icons. */
+.editor-camera { --cube-half: 26px; position: absolute; right: 8px; bottom: 8px; z-index: 3; display: grid; justify-items: center; gap: 6px;
+  width: 132px; padding: 8px 6px; border-radius: 8px; background: rgba(12, 17, 21, .82); font-size: .72rem; }
 .editor-camera[hidden] { display: none; }
-.editor-camera-presets { display: flex; gap: 3px; }
-.editor-camera button { padding: 3px 8px; font-size: .76rem; }
-.editor-camera label { display: flex; align-items: center; gap: 4px; }
-.editor-camera input[type="range"] { width: 84px; }
+.view-cube-wrap { width: 76px; height: 76px; perspective: 260px; display: grid; place-items: center; cursor: grab; touch-action: none; }
+.view-cube-wrap:active { cursor: grabbing; }
+.view-cube { position: relative; width: calc(2 * var(--cube-half)); height: calc(2 * var(--cube-half)); transform-style: preserve-3d; }
+.view-cube-face { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 1px solid #6f8794; border-radius: 3px;
+  background: rgba(54, 74, 86, .94); color: #e8eef2; font-size: .66rem; font-weight: 600; backface-visibility: hidden; cursor: pointer; }
+.view-cube-face:hover, .view-cube-face:focus-visible { background: #d7a464; color: #132129; }
+.view-cube-face[data-view="plan"] { background: rgba(70, 98, 112, .96); }
+.view-cube-bottom { transform: rotateX(-90deg) translateZ(var(--cube-half)); background: rgba(30, 40, 46, .95); }
+.view-orbit { display: grid; grid-template-columns: repeat(3, 32px); gap: 3px; }
+.editor-camera button:not(.view-cube-face) { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; }
+.view-slider { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; gap: 2px; width: 100%; color: var(--muted); }
+.view-slider-end { display: grid; place-items: center; }
+.view-slider-end .icon { width: 14px; height: 14px; }
+.editor-camera input[type="range"] { width: 100%; min-width: 0; }
 .object-settings .settings-tiles { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
 .object-settings .settings-tiles canvas, .object-settings .settings-swatch { width: 60px; height: 45px; }
 .object-settings section { margin-bottom: 8px; }
@@ -235,7 +259,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
 .studio-shell[data-mode="play"] .studio-center .stage { height: clamp(360px, calc(100vh - 86px), 1400px); }
 .studio-top { align-items: center; }
-.studio-title .mode { margin: 0; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }
 .studio-scene { display: flex !important; align-items: center; gap: 6px; }
 .studio-scene[hidden] { display: none !important; }
@@ -267,10 +290,10 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
   border: 2px solid #e6b77f; border-right-color: transparent; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
 @keyframes boot-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #boot > div::before { animation: none; } }
-/* Editor tool modes, over the view (top left). */
-.editor-tools { position: absolute; left: 8px; top: 8px; z-index: 3; display: flex; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
+/* Editor tool modes, over the view (top right, from top to bottom). */
+.editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
 .editor-tools[hidden] { display: none; }
-.editor-tools button { padding: 4px 10px; font-size: .8rem; }
+.editor-tools button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
 .editor-tools button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* Left panel tabs and the scene tree (CAD-like, collapsed by default). */
 .studio-left-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
@@ -475,3 +498,35 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 }
 .step-preview .step-dial { width: 150px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Left panel: the selection list above the catalogue and the tree (choosing on the left,
+   settings on the right). */
+.studio-pick { display: grid; gap: 4px; margin-bottom: 8px; }
+.studio-pick select { width: 100%; }
+.scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
+.scene-tree-eye[data-hidden='true'] { color: #7a8790; }
+
+/* « Plan d’étage » : the 2D plan on the left, the plan and selection settings on the right. */
+.floor-plan { width: min(1080px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); }
+.floor-plan-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.floor-plan canvas { width: 100%; height: auto; border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+.floor-plan canvas[data-plan-tool='select'] { cursor: pointer; }
+.floor-plan-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin-bottom: 8px; }
+.floor-plan-tools [aria-pressed='true'] { background: #d7a464; color: #10181d; }
+.floor-plan-side { display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
+.floor-plan-side fieldset { display: grid; gap: 6px; }
+.floor-plan-finish { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
+.floor-plan-problems { color: #f08a7e; margin: 0; padding-left: 18px; font-size: .85rem; }
+.floor-plan [hidden] { display: none !important; }
+@media (max-width: 800px) { .floor-plan-layout { grid-template-columns: 1fr; } }
+
+/* Icons (apps/icons.ts): beside a label, or alone in a square button. */
+.icon { display: block; flex: none; }
+button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
+.icon-button { display: inline-grid !important; place-items: center; width: 34px; height: 32px; padding: 0 !important; }
+/* In edit mode the tools sit top right: the optional metrics move top left. */
+.studio-shell[data-mode="edit"] [data-hud] { right: auto; left: 14px; }
+/* « Nouvelle scène » : the room models as a grid of four small pictures. */
+.studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
+.studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

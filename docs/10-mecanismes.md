@@ -77,7 +77,7 @@ Exemple de la campagne : le fusible de maintenance de la salle des relais traver
 
 ## Panneaux d’interaction et lecture
 
-E agit directement sur une commande à action unique : interrupteur, bouton, module, socle, bloc ou sortie. Il ouvre le **panneau de l’objet** dans trois cas ([étude et implémentation](22-interactions-focalisees.md), [ADR 0019](adr/0019-panneaux-d-interaction-focalises.md)) :
+E agit directement sur une commande à action unique : interrupteur, bouton, module, socle, bloc ou sortie. Il ouvre le **panneau de l’objet** dans trois cas ([étude et implémentation](22-interactions-focalisees.md), [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md)) :
 - un réglage : cadran de la manivelle, crans du levier ;
 - un écran : terminal à réponse, console AGI-R avec ses boutons et le choix de la disquette ;
 - quelque chose à lire.

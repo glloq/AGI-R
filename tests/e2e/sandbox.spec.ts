@@ -344,7 +344,7 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   // No site header above the Studio: the page starts with the Studio itself.
   await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
-  await expect(page.locator('.mode')).toHaveText('AGI-R Studio');
+  await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
   // The 2D plan opens the room being played and brings it back into the 3D editor.
   await openTests(page);
   await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
@@ -606,7 +606,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
   // « materials » is a station of a presentation room: its ids are scoped.
-  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
+  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
@@ -634,16 +634,17 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await page.keyboard.press('r');
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
-  await panel.getByLabel(/^Élément/).selectOption('block');
-  await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+  // Adding is the catalogue's job (left): a click adds the element at the centre of the view.
+  const search = page.getByLabel('Rechercher', { exact: true });
+  await page.locator('[data-catalog-item="block"]').click();
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
   await editCanvas.focus();
   await page.keyboard.press('Control+z');
-  await expect(panel.getByLabel(/^Entité/).locator('option[value="block-1"]')).toHaveCount(0);
+  await expect(page.locator('[data-edit-entity]').locator('option[value="block-1"]')).toHaveCount(0);
   // Three pieces and a wire, undone and redone, all from the 3D editor.
-  for (const kind of ['switch', 'door', 'lamp']) {
-    await panel.getByLabel(/^Élément/).selectOption(kind);
-    await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+  for (const [kind, name] of [['switch', 'Interrupteur'], ['door', 'Porte verticale'], ['lamp', 'Voyant']] as const) {
+    await search.fill(name);
+    await page.locator(`[data-catalog-item="${kind}"]`).click();
     await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
   }
   await panel.getByLabel(/^Source/).selectOption('switch-1');
@@ -655,11 +656,11 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(wires).not.toContainText('switch-1 → door-1 / in');
   await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
   await expect(wires).toContainText('switch-1 → door-1 / in');
-  await page.getByRole('button', { name: 'Jouer' }).click();
+  await page.getByRole('button', { name: 'Tester' }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
+  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
@@ -837,17 +838,21 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
       await page.clock.runFor(600);
     }
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
-    await page.keyboard.press('e');
+    let state = `avant : ${await page.locator('[data-status]').textContent()}`;
+    // The photo is taken in real time (the clock runs, R-01 stands still), then the clock pauses
+    // again: on the CI browser, advancing the paused clock across the capture frame never returned.
     // Slow runners draw a frame every few hundred milliseconds: the photo may take a while.
-    // The status line says why when it does not come (not in the robot view, capture refused).
-    let state = '';
+    await page.clock.resume();
+    await page.keyboard.press('e');
     await expect.poll(async () => {
-      await page.clock.runFor(100);
       state = `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')}`;
       return Number(await canvas.getAttribute('data-photos'));
-    }, { timeout: 20_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
+    }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
       throw new Error(`${(error as Error).message}\n${shooting} · état : ${state}`);
     });
+    // 3 s ahead of the page's clock: still in the future when the call lands, even on a slow
+    // runner (R-01 stands still meanwhile).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 3000));
     const clues = await clueContrast(page);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);

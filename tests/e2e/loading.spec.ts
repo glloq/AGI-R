@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { settings, selectStation, turnSteps } from './helpers';
+import { chooseScene, settings, selectStation, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -182,7 +182,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   const heading = page.getByRole('heading', { level: 1 });
   const canvas = page.locator('canvas[data-robot-model]');
   const open = async ([key, title]: [string, string]) => {
-    await page.getByLabel('Scène', { exact: true }).selectOption(key);
+    await chooseScene(page, key);
     await expect(heading).toHaveText(title);
     await expect(canvas).toHaveCount(1);
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);

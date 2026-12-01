@@ -3,11 +3,14 @@ import { sceneTreeMarkup } from './scene-tree';
 import { catalogMarkup } from './studio-catalog';
 import { visualSecretMarkup } from './visual-secret-dialog';
 import { lightingPanelMarkup } from './lighting-panel';
+import { floorPlanMarkup } from './floor-plan-dialog';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
+import { icon } from './icons';
 
 /**
- * AGI-R Studio layout: one 3D view in the middle, the catalogue on the left, the inspector on
- * the right and the test tools below. Side panels resize with their splitters and hide from the
+ * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
+ * selection, the scene tree) and adding (the catalogue). Right: the inspector, which only sets
+ * the selection or the room (docs/20-agir-studio.md, « Responsabilités des panneaux »). Side panels resize with their splitters and hide from the
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
  * browser (a convenience: nothing breaks without storage).
  */
@@ -16,33 +19,49 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
   host.innerHTML = `
     <section class="workspace studio-shell" data-studio>
       <div class="toolbar studio-top">
-        <div class="studio-title"><p class="mode">AGI-R Studio</p><h1></h1></div>
+        <p class="studio-brand">AGI-R Lab</p>
+        <div class="studio-title"><h1></h1>
+          <button type="button" class="icon-button" data-reset aria-label="Réinitialiser la scène" title="Recommencer la scène depuis le début">${icon('reset')}</button></div>
         <div class="studio-actions">
-          <span class="studio-scene"><label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select></span>
-          <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-          <button type="button" data-reset title="Recommencer la salle depuis le début">Réinitialiser la scène</button>
-          <button type="button" data-edit-mode aria-pressed="false">Éditer</button>
-          <details class="studio-new" data-new-room>
-            <summary>Nouvelle salle</summary>
-            <form data-new-room-form>
-              <label>Modèle de salle <select name="template">${templates}</select></label>
-              <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
-              <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
-              <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
-              <button type="submit">Créer et éditer</button>
-            </form>
-          </details>
-          <span class="studio-toggles" role="group" aria-label="Panneaux">
-            <button type="button" data-toggle-panel="left" data-edit-only aria-pressed="true">Catalogue</button>
-            <button type="button" data-toggle-panel="right" data-edit-only aria-pressed="true">Inspecteur</button>
-            <button type="button" data-toggle-panel="tests" aria-pressed="false">Tests</button>
-          </span>
-          <button type="button" data-open-lighting title="Ambiance et toutes les lumières de la salle, avec leurs ombres">Éclairage</button>
-          <button type="button" data-open-help>Aide</button>
-          <button type="button" data-open-settings>Réglages</button>
+          <button type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle">${icon('folder')}<span>Charger</span></button>
+          <button type="button" data-open-export title="Télécharger la salle en cours">${icon('download')}<span>Exporter</span></button>
+          <button type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
+          <button type="button" data-open-lighting title="Ambiance et toutes les lumières de la salle, avec leurs ombres">${icon('bulb')}<span>Éclairage</span></button>
+          <button type="button" class="icon-button" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
+          <button type="button" class="icon-button" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>
       </div>
+      <dialog class="studio-modal" data-load aria-label="Charger une scène">
+        <h2>Charger une scène</h2>
+        <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
+        <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
+        <p><button type="button" data-load-file>Ouvrir un fichier de salle (JSON)…</button></p>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
+      <dialog class="studio-modal" data-export aria-label="Exporter la scène">
+        <h2>Exporter la scène</h2>
+        <p class="hint">La salle telle qu’elle est (éditée ou non), validée par le schéma.</p>
+        <p class="actions"><button type="button" data-export-json>Salle JSON</button>
+          <button type="button" data-export-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Salle avec ses images (un fichier)</button></p>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
+      <dialog class="studio-modal" data-new-room aria-label="Nouvelle scène">
+        <h2>Nouvelle scène</h2>
+        <form data-new-room-form>
+          <label>Modèle de salle <select name="template">${templates}</select></label>
+          <div class="studio-dimensions">
+            <label>Largeur (m) <input name="width" type="number" min="2" max="12" step="0.1" value="6" required></label>
+            <label>Profondeur (m) <input name="depth" type="number" min="2" max="12" step="0.1" value="6" required></label>
+            <label>Hauteur (m) <input name="height" type="number" min="2" max="4" step="0.1" value="2.5" required></label>
+          </div>
+          <p class="actions"><button type="submit">Créer et éditer</button>
+            <button type="button" data-open-floor-plan title="Pièces, murs et portes sur un plan 2D, textures par pièce, toutes dimensions">Plan d’étage…</button>
+            <button type="button" data-new-room-close>Fermer</button></p>
+        </form>
+      </dialog>
 ${lightingPanelMarkup}
+${floorPlanMarkup}
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>
@@ -75,6 +94,7 @@ ${lightingPanelMarkup}
       ${visualSecretMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
+          <label class="studio-pick" title="Choisir l’objet à régler dans l’inspecteur (aussi : clic dans la vue ou dans l’arborescence)">Entité <select data-edit-entity></select></label>
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
@@ -84,6 +104,9 @@ ${lightingPanelMarkup}
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
+          <button type="button" class="studio-edge studio-edge-left" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue" title="Catalogue et arborescence">${icon('panelLeft')}</button>
+          <button type="button" class="studio-edge studio-edge-right" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur" title="Inspecteur">${icon('panelRight')}</button>
+          <button type="button" class="studio-edge studio-edge-bottom" data-toggle-panel="tests" aria-pressed="false" aria-label="Tests" title="Outils de test : simulation pas à pas, rejeu, trace, fichiers">${icon('flask')}<span>Tests</span></button>
           <div class="stage">
             <span class="robot-aim" aria-hidden="true">+</span>
             <output data-hud>Initialisation WebGL 2…</output>
@@ -98,7 +121,6 @@ ${lightingPanelMarkup}
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
             <button type="button" data-tool-spawn>Placer le départ du robot</button>
-            <button type="button" data-open-visual-secret title="Deux images : la photo de A projetée sur B révèle un code">Secret visuel…</button>
           </div>
           ${inspector}
         </aside>
@@ -161,7 +183,7 @@ ${lightingPanelMarkup}
       host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = !tree;
     };
   }
-  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
+  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
   const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;

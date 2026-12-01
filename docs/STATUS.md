@@ -34,7 +34,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 ## Interactions focalisées : panneau par objet (I1–I5, 2026-12-01)
 
-Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0019](adr/0019-panneaux-d-interaction-focalises.md).
+Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md).
 
 - **Règle** : E agit directement sur une commande à action unique. Il ouvre le panneau de l’objet pour un réglage (manivelle, levier), un écran (terminal, console) ou quelque chose à lire. Le panneau est un `<dialog>` non modal ancré dans la vue, en DOM et SVG générés depuis les données. La vue reste visible, la simulation continue, la conduite est suspendue. Échap, E ou Fermer le referment, ainsi que la sortie de portée. Il n’existe pas de raccourci Maj+E.
 - **Runtime** : `World.affordance(id)` est une description pure, sans DOM (`src/runtime/affordance.ts`). Deux nouvelles actions passent par le tick : `set-step` (indice entier de cran) et `console` (`power-on`, `power-off`, `eject`, `insert` avec la disquette choisie). Le monde revérifie la portée, l’occlusion et les bornes, et refuse de façon atomique. `interact` garde son effet : anciens rejeux et tests de campagne inchangés.
@@ -107,6 +107,70 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 ## CI : tests en temps réel sur runner lent (2026-12-01)
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
+
+## Studio : en-tête simplifié, panneaux par les bords, icônes et cube de navigation (2026-12-01)
+
+Guide : [docs/20, « Organisation de l’interface »](20-agir-studio.md#organisation-de-linterface).
+
+- **En-tête** : AGI-R Lab, nom de la scène (↺ pour recommencer), Charger, Exporter, Nouvelle scène, Éditer / Tester, Éclairage, Aide (?), Réglages (⚙). Les listes de scènes et de stations, le formulaire de nouvelle salle et les exports passent dans des fenêtres.
+- **Panneaux** : boutons au bord gauche (catalogue et arborescence) et au bord droit (inspecteur) de la vue, onglet « Tests » en bas.
+- **Outils et navigation** : outils en icônes, en colonne en haut à droite. En bas à droite, le cube de navigation suit la caméra : un clic sur une face aligne la vue, glisser tourne autour. Des flèches tournent de 45° et inclinent ; vue d’ensemble et robot ; curseurs de distance et de hauteur avec icônes. La distance maximale en édition passe de 18 à 60 m (grands plans d’étage).
+- **Tests** :
+  - e2e mis à jour : Nouvelle scène, Tester, Charger (aide `chooseScene`), plan d’étage rouvert depuis le panneau de la salle ;
+  - e2e « caméra d’édition » : le cube suit la vue du dessus, la flèche tourne de 45°.
+
+## Plan d’étage : pièces, murs et portes en 2D, structure verrouillée en 3D (2026-12-01)
+
+Décision : [ADR 0019](adr/0019-plan-d-etage.md).
+
+- **Modèle** : `floorPlan` dans le document de salle (facultatif, version 1), avec les pièces (rectangles de 1 à 100 m), les portes, la hauteur et l’épaisseur des murs. Les finitions du sol, du plafond et des murs sont réglées par pièce.
+- **Génération** (`src/content/floor-plan.ts`, pure) :
+  - murs partagés entre pièces voisines ;
+  - ouvertures de porte avec linteau ;
+  - chaque face de mur prend la texture de la pièce qu’elle regarde ;
+  - jonctions en L, T et + sans recouvrement ;
+  - validation en mots, et 110 éléments de structure au plus.
+- **Studio** :
+  - fenêtre « Plan d’étage… » : tracer, porte, choisir et déplacer, finitions, modèles « Pièce simple » et « Étage de bureau » ;
+  - « Créer la salle » ou « Appliquer à la salle en cours » (le contenu reste) ;
+  - structure verrouillée dans l’éditeur 3D, apparence réglable ;
+  - œil par objet et « Masquer les plafonds » dans l’arborescence.
+- **Correction** : une salle créée dans le Studio (modèle ou plan) garde son propre message en jeu. Elle n’affiche plus l’objectif de la scène précédente.
+- **Mesures** (rendu logiciel, mode jeu) :
+  - pièce simple : 18,7 images/s, 14 appels de rendu ;
+  - étage de bureau (8 pièces, 57 éléments de structure) : 13,4 images/s, 19 appels de rendu, 1 226 triangles ;
+  - pas encore qualifié sur matériel ancien.
+- **Tests** :
+  - `tests/floor-plan.test.ts` (pièces de 3 × 2 à 80 × 60 m fermées, aucun recouvrement, croix, portes franchissables sous linteau, textures par côté, refus, reconstruction qui garde le contenu, verrou) ;
+  - e2e « plan d’étage » (modèle, création, verrou, plafonds masqués, pièce et porte tracées, application).
+- **Limites** :
+  - murs droits à angle droit seulement ;
+  - un seul niveau ;
+  - les portes du plan sont des ouvertures (une porte mécanique s’ajoute du catalogue) ;
+  - pas de lumières générées.
+
+## Studio : catalogue pour ajouter, inspecteur pour régler (2026-12-01)
+
+Audit et règles : [docs/20, « Responsabilités des panneaux »](20-agir-studio.md#responsabilités-des-panneaux).
+
+- **Gauche, choisir et ajouter** :
+  - la liste « Entité » ;
+  - le catalogue, sans matériaux ni textures ;
+  - l’arborescence ;
+  - « Générer » (secret visuel).
+- **Ajout depuis le catalogue** : un clic pose l’élément au centre de la vue, ou à la place libre la plus proche. Le bouton « Ajouter au centre de la vue » de l’inspecteur est retiré.
+- **Droite, régler** : l’inspecteur ne montre que les sections qui s’appliquent à la sélection (`src/content/inspector-profile.ts`) :
+  - matériau texturé avec rugosité, émission et métal pour les murs, sols, plafonds et blocs ;
+  - couleur seulement, avec la raison, pour les meubles du kit et les mécanismes ;
+  - contenu seulement pour les marquages ;
+  - rien d’apparence pour les lumières ;
+  - signaux seulement pour ce qui a une entrée ou une sortie.
+- **Matériau sur une seule face** : choisir un matériau pour une face d’un objet qui n’en a pas encore donne du béton teinté de sa couleur aux autres faces. C’est la règle de l’ancien glisser-déposer.
+- **Défaut corrigé** : la case « Plateau et pieds » s’affichait pour tous les objets.
+- **Tests** :
+  - `tests/inspector-profile.test.ts` ;
+  - e2e « panneaux séparés » ;
+  - e2e mis à jour : matériau du sol choisi dans l’inspecteur, ajout par le catalogue.
 
 ## Soleils d’ambiance à 120° et soleil à ombre orientable (2026-12-01)
 

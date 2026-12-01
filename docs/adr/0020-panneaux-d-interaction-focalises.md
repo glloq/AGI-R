@@ -1,4 +1,4 @@
-# ADR 0019 — Panneaux d’interaction focalisés
+# ADR 0020 — Panneaux d’interaction focalisés
 
 Date : 2026-12-01. Statut : accepté. Étude et lots : [Interactions focalisées](../22-interactions-focalisees.md).
 

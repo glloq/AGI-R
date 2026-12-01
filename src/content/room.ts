@@ -293,6 +293,31 @@ export function migrateRoom(input: unknown): unknown {
   return toV6(dropCodedTrames({ ...document, entities }));
 }
 
+/** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
+const planFinish = z.strictObject({ material: surfaceId, tint: z.optional(color) });
+
+/**
+ * Floor plan (ADR 0019): the rooms of a level as rectangles on the ground (x, z of the north-west
+ * corner, width along X, depth along Z, in metres) and the doors between them. The walls, floors,
+ * ceilings and lintels of the room document are generated from it (`floor-plan.ts`) and keep
+ * `structure`: the 3D editor does not move them, the plan does. Optional, no migration.
+ */
+export const floorPlanSchema = z.strictObject({
+  version: z.literal(1),
+  height: z._default(num(2, 8), 2.6),
+  wall: z._default(num(0.05, 0.5), 0.15),
+  rooms: z.array(z.strictObject({
+    id, label: text(1, 40),
+    x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
+    floor: planFinish, ceiling: planFinish, walls: planFinish,
+  })).check(z.minLength(1), z.maxLength(32)),
+  doors: z.array(z.strictObject({
+    id, x: coordinate, z: coordinate,
+    width: z._default(num(0.5, 4), 0.9), height: z._default(num(1, 7.5), 2.1),
+  })).check(z.maxLength(64)),
+});
+export type FloorPlan = z.output<typeof floorPlanSchema>;
+
 /** Current document schema (v6), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
@@ -396,8 +421,11 @@ export const roomDocumentSchema = z.strictObject({
       text: z.optional(text(1, 600)),
       artwork: z.optional(z.enum(artworkIds)),
     }).check(z.refine(value => value.text !== undefined || value.artwork !== undefined, 'Texte ou image requis.'))),
+    /** Generated from the floor plan: wall, floor, ceiling or lintel (moved by the plan only). */
+    structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel'])),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(150)),
+  floorPlan: z.optional(floorPlanSchema),
   links: z.array(z.strictObject({
     from: id, to: id, input: z._default(id, 'in'), factor: z.optional(num(-16, 16)),
   })).check(z.maxLength(150)),

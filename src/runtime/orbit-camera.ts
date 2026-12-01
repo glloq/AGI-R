@@ -33,7 +33,7 @@ export const ORBIT_LIMITS = {
  * Editor camera: free around the focus, outside the room if needed (walls and ceiling between the
  * camera and the focus are cut away by the view), from a grazing view to a plan view.
  */
-export const EDITOR_LIMITS = { ...ORBIT_LIMITS, minPitch: -0.1, maxPitch: 1.55, minDistance: 0.4, maxDistance: 18 } as const;
+export const EDITOR_LIMITS = { ...ORBIT_LIMITS, minPitch: -0.1, maxPitch: 1.55, minDistance: 0.4, maxDistance: 60 } as const;
 
 /** Just behind and above the robot: about 0.85 m back, camera 0.55 m above the floor. */
 export const defaultOrbit = (): Orbit => ({ yaw: 0, pitch: 0.25, distance: 0.85, tilt: 0 });

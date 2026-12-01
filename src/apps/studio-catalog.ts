@@ -1,11 +1,12 @@
 import { pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
-import { surfaceMaterials } from '../content/surface-materials';
 
 /**
- * Universal catalogue of AGI-R Studio. Every element uses the same drag-and-drop placement; its
- * category only decides where it may land (see pieceMount). Only elements the engine really
- * supports are listed: missing families are tracked in docs/20-agir-studio.md, not faked here.
+ * Universal catalogue of AGI-R Studio: what can be added to the room, nothing else. Every element
+ * uses the same drag-and-drop placement; its category only decides where it may land (see
+ * pieceMount). Materials and textures are settings of the selection: they are chosen in the
+ * inspector (docs/20-agir-studio.md, « Responsabilités des panneaux »). Only elements the engine
+ * really supports are listed: missing families are tracked in docs/20, not faked here.
  */
 const categories: readonly { id: string; label: string; match: (value: string) => boolean }[] = [
   { id: 'construction', label: 'Construction', match: value => ['block', 'surfaced-block', 'partition', 'ramp', 'stairs', 'bank', 'bump', 'jump-step', 'kit:pillar', 'kit:platform-plate', 'kit:platform-block', 'kit:girder', 'kit:pipe-vertical', 'kit:pipe-horizontal'].includes(value) },
@@ -25,7 +26,7 @@ const categories: readonly { id: string; label: string; match: (value: string) =
 
 export interface CatalogEntry { readonly value: string; readonly label: string; readonly category: string }
 
-/** Every catalogue entry: palette pieces, kit decor, prefabs and materials. */
+/** Every catalogue entry: palette pieces, kit decor and prefabs. */
 export function catalogEntries(): CatalogEntry[] {
   const entries: CatalogEntry[] = [];
   for (const [value, label] of pieceOptions()) {
@@ -33,25 +34,25 @@ export function catalogEntries(): CatalogEntry[] {
     if (category) entries.push({ value, label: label.replace(/^Décor · /, ''), category: category.label });
   }
   for (const [key, prefab] of Object.entries(prefabLibrary)) entries.push({ value: `prefab:${key}`, label: prefab.label, category: 'Prefabs' });
-  for (const [id, material] of Object.entries(surfaceMaterials)) entries.push({ value: `material:${id}`, label: material.label, category: 'Matériaux' });
   return entries;
 }
 
 export const catalogMarkup = `
   <h2>Catalogue</h2>
-  <label>Rechercher <input type="search" data-catalog-search placeholder="table, porte, béton…"></label>
-  <p class="hint" data-catalog-hint>Glissez un élément dans la vue 3D (mode Édition). Vert : placement valide ; rouge : collision ou surface interdite.</p>
-  <div class="catalog-groups" data-catalog-groups></div>`;
+  <label>Rechercher <input type="search" data-catalog-search placeholder="table, porte, lampe…"></label>
+  <p class="hint" data-catalog-hint>Glissez un élément dans la vue 3D (mode Édition), ou cliquez-le pour l’ajouter au centre de la vue. Vert : placement valide ; rouge : collision ou surface interdite. Les matériaux se choisissent dans l’inspecteur, sur l’objet sélectionné.</p>
+  <div class="catalog-groups" data-catalog-groups></div>
+  <h3>Générer</h3>
+  <button type="button" data-open-visual-secret title="Deux images : la photo de A projetée sur B révèle un code">Secret visuel…</button>`;
 
 /**
  * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click adds
- * it at the centre of the view. `textures` adds imported textures to the materials.
+ * it at the centre of the view.
  */
 export function mountCatalog(root: HTMLElement, actions: {
   dragStart(value: string): void;
   dragEnd(): void;
   add(value: string): void;
-  textures(): Promise<readonly { id: string; label: string }[]>;
 }) {
   const groups = root.querySelector<HTMLElement>('[data-catalog-groups]')!;
   const search = root.querySelector<HTMLInputElement>('[data-catalog-search]')!;
@@ -70,16 +71,6 @@ export function mountCatalog(root: HTMLElement, actions: {
       if (known) show(value, known);
     }
     await renderThumbnails(values, show, controller.signal);
-    // Bundled images and imported textures: their own picture.
-    const { pictureImage } = await import('../loading/pictures');
-    for (const value of values.filter(item => item.startsWith('material:tex-') || item.startsWith('material:img-'))) {
-      const image = await pictureImage(value.slice(9)).catch(() => undefined);
-      if (!image || controller.signal.aborted) continue;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 96;
-      canvas.getContext('2d')?.drawImage(image, 0, 0, 96, 96);
-      show(value, canvas.toDataURL('image/png'));
-    }
   }
 
   function show(value: string, url: string) {
@@ -87,11 +78,10 @@ export function mountCatalog(root: HTMLElement, actions: {
     for (const image of groups.querySelectorAll<HTMLImageElement>(`[data-catalog-item="${CSS.escape(value)}"] img`)) image.src = url;
   }
 
-  async function render() {
+  function render() {
     const entries = catalogEntries();
-    for (const texture of await actions.textures()) entries.push({ value: `material:${texture.id}`, label: `${texture.id.startsWith('img-') ? 'Image' : 'Texture'} · ${texture.label}`, category: 'Matériaux' });
     const query = normalise(search.value.trim());
-    const order = [...categories.map(item => item.label).filter(label => label !== 'Décor'), 'Décor', 'Prefabs', 'Matériaux'];
+    const order = [...categories.map(item => item.label).filter(label => label !== 'Décor'), 'Décor', 'Prefabs'];
     groups.replaceChildren(...order.flatMap(category => {
       const items = entries.filter(entry => entry.category === category && (!query || normalise(`${entry.label} ${category}`).includes(query)));
       if (!items.length) return [];
@@ -106,7 +96,7 @@ export function mountCatalog(root: HTMLElement, actions: {
         button.type = 'button';
         button.draggable = true;
         button.dataset.catalogItem = item.value;
-        button.title = item.value.startsWith('material:') ? `${item.label} : glisser sur une face (mur, sol, plafond, bloc)` : `${item.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
+        button.title = `${item.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
         // The picture is the main cue; the caption keeps the element findable and accessible.
         const image = document.createElement('img');
         image.alt = '';
@@ -136,7 +126,7 @@ export function mountCatalog(root: HTMLElement, actions: {
     }));
     void loadPictures(entries.map(entry => entry.value));
   }
-  search.oninput = () => void render();
-  void render();
-  return { refresh: () => void render(), dispose: () => controller.abort() };
+  search.oninput = () => render();
+  render();
+  return { refresh: () => render(), dispose: () => controller.abort() };
 }

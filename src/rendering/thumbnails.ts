@@ -3,23 +3,13 @@ import { createPiece } from '../content/pieces';
 import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { roomSchema, type Room } from '../content/room';
-import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { KitLibrary } from './kit/scene';
-import { paintSurface } from './surfaces/procedural';
 
 const SIZE = 96;
 /** Rendered pictures, kept for the visit (each is a few kilobytes). */
 const cache = new Map<string, string>();
 
 const empty: Room = roomSchema.parse({ schemaVersion: 6, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
-
-function materialPicture(id: ProceduralMaterialId) {
-  const source = paintSurface(id, 128);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SIZE;
-  canvas.getContext('2d')?.drawImage(source, 0, 0, SIZE, SIZE);
-  return canvas.toDataURL('image/png');
-}
 
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {
@@ -46,14 +36,7 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
  */
 export async function renderThumbnails(values: readonly string[], ready: (value: string, url: string) => void, signal: AbortSignal) {
   const missing = values.filter(value => !cache.has(value));
-  for (const value of missing.filter(item => item.startsWith('material:'))) {
-    const id = value.slice(9);
-    if (!Object.hasOwn(surfaceMaterials, id)) continue;
-    const url = materialPicture(id as ProceduralMaterialId);
-    cache.set(value, url);
-    ready(value, url);
-  }
-  const models = missing.filter(value => !value.startsWith('material:'));
+  const models = missing;
   if (!models.length) return;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIZE;

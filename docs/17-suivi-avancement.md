@@ -98,7 +98,12 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 5. **Playtests humains** 🧑 (P6, P9), sur la campagne complétée, puis corrections.
 
 **Si la bêta s’ouvre aux créateurs** (SB‑02, phases S2–S6 du guide du Studio)
-6. Plan 2D dans le Studio et retrait de l’outil séparé (S3).
+6. 🟡 **Plan 2D dans le Studio** (S3) : le plan d’étage est livré ([ADR 0019](adr/0019-plan-d-etage.md)). On y trace les pièces, les portes et les textures par pièce, en créant une salle ou en reconstruisant celle en cours, et la structure est verrouillée en 3D. Reste à faire :
+   - retirer l’outil 2D séparé (« Plan 2D et fichiers ») après avoir porté ses derniers usages ;
+   - plusieurs niveaux reliés par escaliers ;
+   - murs non orthogonaux ;
+   - une porte mécanique posée dans une ouverture en un clic ;
+   - qualifier sur matériel un étage de bureau éclairé.
 7. Règles d’actions générales « quand… alors… » (P4).
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).
 9. Éléments manquants du catalogue, à trier pour la bêta : pistons, relais, lentilles, verre, lumière directionnelle par salle, zones et trajectoires libres. Les sons sont livrés : sons synthétisés par type de mécanisme, avec un réglage « Sons » ([ADR 0015](adr/0015-sons-synthetises.md)) ; restent le volume et les ambiances par salle.

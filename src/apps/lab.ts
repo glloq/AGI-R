@@ -7,6 +7,8 @@ import { studioLayout } from './studio-shell';
 import { mountCatalog } from './studio-catalog';
 import { mountStudioTools } from './studio-tools';
 import { mountObjectPanel } from './object-panel';
+import { mountFloorPlan } from './floor-plan-dialog';
+import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
 import { mountSceneTree } from './scene-tree';
 import { mountVisualSecret } from './visual-secret-dialog';
 import { inferParents } from '../content/hierarchy';
@@ -275,6 +277,8 @@ export function mount(host: HTMLElement) {
     }
   }
   /** Editor rebuilds keep the camera; play mode restarts objectives and the trace. */
+  /** The room created in the Studio being edited and played (not one of the scenes). */
+  let authored: { id: string; guide: string } | undefined;
   function rebuild(room: Room, editable: boolean) {
     const orbit = active ? session.orbit : undefined;
     if (active) session.dispose();
@@ -295,8 +299,12 @@ export function mount(host: HTMLElement) {
       step.disabled = !paused;
       trace.textContent = '';
       replayResult.textContent = '';
-      const selected = findLabScene(scene.value);
-      if (selected) describe(selected);
+      // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
+      if (authored?.id === room.id) showToast(authored.guide);
+      else {
+        const selected = findLabScene(scene.value);
+        if (selected) describe(selected);
+      }
     }
   }
   const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
@@ -335,7 +343,7 @@ export function mount(host: HTMLElement) {
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void settings.focusLight(part));
   // Right panel: settings of the selection adapted to its type, or of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor);
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open() });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
@@ -347,9 +355,8 @@ export function mount(host: HTMLElement) {
         return;
       }
       const rect = stage.getBoundingClientRect();
-      tools.drop(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+      tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
-    textures: async () => (await import('../loading/pictures')).listPictures(),
   });
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;
@@ -365,6 +372,7 @@ export function mount(host: HTMLElement) {
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
+    host.querySelector<HTMLDialogElement>('[data-load]')!.close();
     const selected = roomFile.files?.[0];
     roomFile.value = '';
     if (!selected) return;
@@ -420,7 +428,8 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   };
-  const textures = mountTextures(host, () => catalog.refresh());
+  // An imported texture joins the material choices of the inspector at once.
+  const textures = mountTextures(host, () => void editor.refreshTextures());
   // Blender exchanges and the game-wide kit pack, applied to the room at once.
   mountStudioKit(host, {
     room: () => (active ? editor.document ?? session.world.room : undefined),
@@ -458,10 +467,10 @@ export function mount(host: HTMLElement) {
   // Room models are chosen by picture: a 3D thumbnail of each model, rendered when the form opens.
   const templatePicker = imagePicker(newRoom.querySelector<HTMLSelectElement>('select[name="template"]')!, () => undefined, undefined, true);
   templatePicker.refresh();
-  const newRoomDetails = host.querySelector<HTMLDetailsElement>('[data-new-room]')!;
+  const newRoomDialog = host.querySelector<HTMLDialogElement>('[data-new-room]')!;
   let templatePictures = false;
-  newRoomDetails.addEventListener('toggle', () => {
-    if (!newRoomDetails.open || templatePictures) return;
+  host.querySelector<HTMLButtonElement>('[data-open-new]')!.addEventListener('click', () => {
+    if (templatePictures) return;
     templatePictures = true;
     void import('../rendering/thumbnails').then(({ renderThumbnails }) => renderThumbnails(
       Object.keys(roomTemplates).map(id => `template:${id}`), (value, url) => templatePicker.setPicture(value.slice(9), url), new AbortController().signal));
@@ -473,9 +482,10 @@ export function mount(host: HTMLElement) {
       const room = buildTemplate(String(values.get('template')) as TemplateId, {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       });
-      host.querySelector<HTMLDetailsElement>('[data-new-room]')!.open = false;
+      newRoomDialog.close();
       title.textContent = room.title;
       guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
+      authored = { id: room.id, guide: `${room.title} : salle créée dans le Studio.` };
       await editor.edit(room);
       syncMode();
     } catch (error) {
@@ -483,8 +493,44 @@ export function mount(host: HTMLElement) {
     }
   };
 
+  // « Plan d’étage… » : rooms, walls and doors on a 2D plan; a new room, or the structure of the
+  // room being edited rebuilt (its content stays).
+  const floorPlan = mountFloorPlan(host, {
+    current: () => (editor.editing ? editor.document : undefined),
+    build: floorPlanRoom,
+    create: async room => {
+      title.textContent = room.title;
+      guide.textContent = 'Plan d’étage : glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Jouer ».';
+      authored = { id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` };
+      await editor.edit(room);
+      syncMode();
+    },
+    apply: plan => {
+      const room = editor.document;
+      if (!room) return false;
+      try {
+        const done = editor.commitPlan(applyFloorPlan(room, plan));
+        if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
+        return done;
+      } catch (error) {
+        editor.report(describeError(error));
+        return false;
+      }
+    },
+  });
+  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
+    newRoomDialog.close();
+    floorPlan.open();
+  };
+  host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
+  // Header « Charger » and « Exporter »: the same file actions as the Files panel.
+  host.querySelector<HTMLButtonElement>('[data-load-file]')!.onclick = () => host.querySelector<HTMLInputElement>('[data-room-file]')!.click();
+  host.querySelector<HTMLButtonElement>('[data-export-json]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-export]')!.click();
+  host.querySelector<HTMLButtonElement>('[data-export-bundle]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.click();
+
   scene.onchange = async () => {
     currentStation = undefined;
+    authored = undefined;
     fillStations(findLabScene(scene.value));
     if (await reset()) history.replaceState(history.state, '', link.href);
   };
