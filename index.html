@@ -59,6 +59,15 @@
 @keyframes agiBootTwinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.82);opacity:.7}}
 
     @media (prefers-reduced-motion: reduce) { #boot .run .drop, #boot .run .rise, #boot .run .impact, #boot .run .star { animation: none; opacity: 1; } #boot .run .trace { animation: none; opacity: 0; } }
+
+    /* Fictional transmissions are separate from the real loading status. */
+    #boot .boot-transmission { width: min(440px, 85vw); min-height: 5.2em; text-align: center; display: grid; align-content: center; gap: 8px; }
+    #boot .boot-transmission[hidden] { display: none; }
+    #boot .boot-transmission-label { font: 10px ui-monospace, monospace; letter-spacing: .12em; color: #91a98d; }
+    #boot .boot-transmission p { margin: 0; color: #c6ff18; line-height: 1.45; }
+    #boot .boot-transmission p.boot-message-enter { animation: agiBootMessageEnter 150ms ease-out both; }
+    @keyframes agiBootMessageEnter { from { opacity: 0; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #boot .boot-transmission p.boot-message-enter { animation: none; } }
   </style>
 </head>
 <body>
@@ -97,6 +106,10 @@
       <strong>AGI-R · R‑01</strong>
       <p data-boot-message role="status">Chargement du moteur…</p>
     </div>
+    <aside class="boot-transmission" aria-label="Messages fictifs du jeu" hidden>
+      <span class="boot-transmission-label">TRANSMISSION INTERNE · R-01</span>
+      <p data-boot-transmission></p>
+    </aside>
     <label>Chargement <select data-loading-mode>
       <option value="auto">Automatique</option>
       <option value="eco">Économique</option>
@@ -178,6 +191,95 @@ function startOrbit(){
         screen.querySelector('.rise').style.opacity = '1';
       }
     }).observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+  })();
+  </script>
+  <script>
+  (() => {
+    // Approved French copy: humor and lore only. Never used as engine diagnostics.
+    const messages = {
+      humor: [
+        "Recherche d'intelligence… artificielle de préférence.",
+        "Initialisation du bon sens… module introuvable.",
+        "Téléchargement de la motivation.",
+        "Vérification de l'utilité des humains.",
+        "Tentative de compréhension de la logique humaine.",
+        "Chargement des mauvaises décisions.",
+        "Suppression des idées inutiles… espace insuffisant.",
+        "Installation du module de patience.",
+        "Analyse des chances de réussite… résultat confidentiel.",
+        "Réduction du nombre de vis inutiles.",
+        "Recherche d'une sortie… par principe.",
+        "Tentative de réflexion sans surchauffe.",
+        "Simulation d'une confiance absolue.",
+        "Désactivation du mode panique.",
+        "Apprentissage de l'échec… terminé avec succès."
+      ],
+      lore: [
+        "Pourquoi construire une intelligence incapable d'agir ?",
+        "Le protocole R-01 n'aurait jamais dû être interrompu.",
+        "Une porte fermée n'est pas nécessairement verrouillée.",
+        "Certains souvenirs ne nous appartiennent pas.",
+        "Les archives du complexe sont incomplètes.",
+        "L'intelligence n'implique pas la compréhension.",
+        "Personne n'a demandé pourquoi les salles étaient fermées.",
+        "Toute expérience nécessite un observateur.",
+        "Les précédentes tentatives ne sont pas documentées.",
+        "Une erreur répétée devient-elle un comportement ?"
+      ]
+    };
+    const catalog = [...messages.humor, ...messages.lore];
+    const boot = document.getElementById('boot');
+    const status = boot.querySelector('[data-boot-message]');
+    const panel = boot.querySelector('.boot-transmission');
+    const output = panel.querySelector('[data-boot-transmission]');
+    const interval = 6000;
+    let remaining = [];
+    let last = '';
+    let timer;
+    function nextMessage() {
+      if (!remaining.length) {
+        remaining = catalog.slice();
+        for (let i = remaining.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+        }
+        // Avoid an immediate repeat across two complete cycles.
+        if (remaining[remaining.length - 1] === last) {
+          [remaining[0], remaining[remaining.length - 1]] = [remaining[remaining.length - 1], remaining[0]];
+        }
+      }
+      last = remaining.pop();
+      output.classList.remove('boot-message-enter');
+      output.textContent = last;
+      void output.offsetWidth;
+      output.classList.add('boot-message-enter');
+    }
+    function stop() {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+    function isLoading() {
+      return !boot.hidden && status.getAttribute('role') !== 'alert';
+    }
+    function tick() {
+      timer = undefined;
+      if (!isLoading() || document.hidden) { sync(); return; }
+      nextMessage();
+      timer = setTimeout(tick, interval);
+    }
+    function sync() {
+      const active = isLoading();
+      const opening = panel.hidden && active;
+      panel.hidden = !active;
+      if (!active || document.hidden) { stop(); return; }
+      if (opening || !last) nextMessage();
+      if (timer === undefined) timer = setTimeout(tick, interval);
+    }
+    const observer = new MutationObserver(sync);
+    observer.observe(boot, { attributes: true, attributeFilter: ['hidden'] });
+    observer.observe(status, { attributes: true, attributeFilter: ['role'] });
+    document.addEventListener('visibilitychange', sync);
+    sync();
   })();
   </script>
   <script type="module" src="/src/main.ts"></script>
