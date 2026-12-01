@@ -85,7 +85,9 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 - Le panneau Fichiers du Studio 3D exporte la salle affichée en GLB pour Blender (faces peintes avec UV et images, pack actif compris) et le pack de kit. Il importe aussi un pack de kit : celui-ci est validé, activé pour tout le jeu et appliqué aussitôt à la salle, qui est reconstruite en édition et redémarrée en jeu. « Revenir au kit procédural » le désactive. Un pack refusé laisse le pack actif en place.
 - `followActiveKit` relit le pack actif à la demande (`reload`). L’ancien pack est libéré après la reconstruction de la salle.
-- Test : e2e « panneau Fichiers : exporte la salle et le pack de kit en GLB… ». L’import d’un GLB de salle reste dans le plan 2D.
+- **GLB de salle remodelé** : « Importer le GLB de la salle » le valide contre la salle affichée (une racine `agirId` par entité). Il habille ensuite la salle en jeu et en édition ; une entité ajoutée après l’import est dessinée avec le kit. Le GLB est retiré quand la salle change ou avec « Retirer le GLB importé ». L’export renvoie le GLB importé tel quel. Le canvas expose `data-room-model` (nombre de racines).
+- `tools/blender/roundtrip.py` accepte toute salle : il vérifie des identifiants uniques et remodèle la porte de la salle de référence, sinon la première racine qui a un maillage.
+- Test : e2e « panneau Fichiers : exporte la salle et le pack de kit en GLB… », avec aller-retour Blender réel (cale bpy 5.3) de la salle « Portes et commandes ». Seul le plan 2D reste dans l’outil séparé.
 
 ## Blocs qui tombent et couches de débogage (2026-12-01)
 

@@ -21,6 +21,7 @@ import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { mountSandboxEditor, sandboxEditorMarkup } from './sandbox-editor';
 import type { Room } from '../content/room';
+import type { RoomModel } from '../rendering/glb';
 
 export function mount(host: HTMLElement) {
   const params = (name: string) => new URLSearchParams(location.search).get(name)
@@ -96,6 +97,14 @@ export function mount(host: HTMLElement) {
   // Assigned once the first scene chunk is loaded; `active` guards every use before that.
   let session!: ReturnType<typeof startSession>;
   let generation = 0;
+  /** Room GLB imported from Blender for the room shown (visuals only: logic stays in the JSON). */
+  let roomModel: { roomId: string; model: RoomModel } | undefined;
+  // The view clones the model's nodes: disposed once no session uses it (after the next start).
+  const dropModel = () => {
+    const dropped = roomModel?.model;
+    roomModel = undefined;
+    if (dropped) queueMicrotask(() => dropped.dispose());
+  };
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
   const checks = mountSandboxChecks(host, key => {
@@ -242,7 +251,10 @@ export function mount(host: HTMLElement) {
     try {
       if (active) session.dispose();
       active = false;
-      session = startSession(stage, room);
+      // A GLB imported for this room keeps dressing it; another room drops it.
+      const parsedId = (room as { id?: unknown }).id;
+      if (roomModel && roomModel.roomId !== parsedId) dropModel();
+      session = startSession(stage, room, roomModel?.model);
       active = true;
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
@@ -263,7 +275,9 @@ export function mount(host: HTMLElement) {
     const orbit = active ? session.orbit : undefined;
     if (active) session.dispose();
     active = false;
-    session = startSession(stage, room, undefined, undefined, undefined, { editable });
+    if (roomModel && roomModel.roomId !== room.id) dropModel();
+    // Entities added since the import have no GLB root: the view draws them with the kit.
+    session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
     active = true;
     session.setDebug(debugLayers());
     const pack = activeKit();
@@ -398,6 +412,27 @@ export function mount(host: HTMLElement) {
   mountStudioKit(host, {
     room: () => (active ? editor.document ?? session.world.room : undefined),
     pack: () => activeKit(),
+    model: () => roomModel?.model,
+    importModel: async bytes => {
+      if (!active) return undefined;
+      const room = editor.document ?? session.world.room;
+      const { importRoomModel } = await import('../rendering/glb');
+      const model = await importRoomModel(bytes, room);
+      const previous = roomModel?.model;
+      roomModel = { roomId: room.id, model };
+      if (editor.document) rebuild(editor.document, true);
+      else await reset();
+      previous?.dispose();
+      return model.nodes.size;
+    },
+    removeModel: async () => {
+      if (!roomModel) return;
+      const previous = roomModel.model;
+      roomModel = undefined;
+      if (editor.document) rebuild(editor.document, true);
+      else await reset();
+      previous.dispose();
+    },
     activated: async () => {
       const previous = await activeKit.reload();
       if (editor.document) rebuild(editor.document, true);
@@ -481,6 +516,7 @@ export function mount(host: HTMLElement) {
     mounted = false;
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
+    roomModel?.model.dispose();
     tools.dispose();
     textures.dispose();
     settings.dispose();

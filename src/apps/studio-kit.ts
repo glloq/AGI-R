@@ -1,12 +1,16 @@
 import type { Room } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import type { KitPack } from '../rendering/kit/pack';
+import type { RoomModel } from '../rendering/glb';
 import { download } from './layout';
 
 export const studioKitMarkup = `
       <fieldset class="studio-kit" data-studio-kit>
         <legend>Kit low poly et Blender</legend>
         <button type="button" data-room-glb title="Une racine par entité (agirId), faces peintes avec leurs UV et leurs images">Exporter la salle GLB (Blender)</button>
+        <label for="studio-model-file">Importer le GLB de la salle (remodelé dans Blender)</label>
+        <input id="studio-model-file" type="file" accept=".glb">
+        <button type="button" data-model-remove hidden>Retirer le GLB importé</button>
         <button type="button" data-kit-pack-export title="Chaque asset du kit à sa taille de référence, à remodeler dans Blender">Exporter le pack de kit GLB</button>
         <label for="studio-kit-file">Importer et activer un pack de kit GLB</label>
         <input id="studio-kit-file" type="file" accept=".glb">
@@ -25,21 +29,41 @@ export function mountStudioKit(host: HTMLElement, context: {
   pack(): KitPack | undefined;
   /** Reads the active pack again and redraws the room with it. */
   activated(): Promise<void>;
+  /** Room GLB imported for the room shown, exported back as it is. */
+  model(): RoomModel | undefined;
+  /** Validates a room GLB against the room (one agirId root per entity) and dresses the room with it. */
+  importModel(bytes: ArrayBuffer): Promise<number | undefined>;
+  removeModel(): Promise<void>;
 }) {
   const status = host.querySelector<HTMLElement>('[data-studio-kit-status]')!;
   const file = host.querySelector<HTMLInputElement>('#studio-kit-file')!;
+  const modelFile = host.querySelector<HTMLInputElement>('#studio-model-file')!;
+  const removeModel = host.querySelector<HTMLButtonElement>('[data-model-remove]')!;
   const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-studio-kit] button')];
   const busy = async (task: () => Promise<string | undefined>) => {
-    for (const control of [file, ...buttons]) control.disabled = true;
+    for (const control of [file, modelFile, ...buttons]) control.disabled = true;
     try {
       const message = await task();
       if (message) status.textContent = message;
     } catch (error) {
       status.textContent = describeError(error);
     } finally {
-      for (const control of [file, ...buttons]) control.disabled = false;
+      for (const control of [file, modelFile, ...buttons]) control.disabled = false;
+      removeModel.hidden = !context.model();
     }
   };
+  modelFile.onchange = () => busy(async () => {
+    const selected = modelFile.files?.[0];
+    modelFile.value = '';
+    if (!selected) return undefined;
+    if (selected.size > 25 * 1024 * 1024) throw new Error('Le GLB dépasse 25 Mio.');
+    const roots = await context.importModel(await selected.arrayBuffer());
+    return roots === undefined ? undefined : `GLB de salle importé · ${roots} racines identifiées · liaisons et collisions inchangées (JSON).`;
+  });
+  removeModel.onclick = () => busy(async () => {
+    await context.removeModel();
+    return 'GLB retiré : la salle reprend le kit.';
+  });
   const showActive = async () => {
     const { readActiveKitPack } = await import('../loading/kit-store');
     const stored = await readActiveKitPack();
@@ -54,7 +78,7 @@ export function mountStudioKit(host: HTMLElement, context: {
     const room = context.room();
     if (!room) return undefined;
     const { exportRoomModel } = await import('../rendering/glb-export');
-    const bytes = await exportRoomModel(room, undefined, context.pack(), id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)));
+    const bytes = await exportRoomModel(room, context.model(), context.pack(), id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)));
     download(`${room.id}.glb`, bytes, 'model/gltf-binary');
     return `Salle exportée en GLB · ${room.entities.length} racines (agirId).`;
   });

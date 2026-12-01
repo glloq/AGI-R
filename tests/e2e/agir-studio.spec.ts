@@ -611,8 +611,25 @@ test('panneau Fichiers : exporte la salle et le pack de kit en GLB, active un pa
   const status = page.locator('[data-studio-kit-status]');
   const room = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter la salle GLB (Blender)' }).click();
-  expect((await room).suggestedFilename()).toBe('presentation-doors.glb');
+  const roomDownload = await room;
+  expect(roomDownload.suggestedFilename()).toBe('presentation-doors.glb');
   await expect(status).toContainText('Salle exportée en GLB');
+  // The room GLB, remodelled in Blender when available, dresses the room again.
+  let roomGlb = (await roomDownload.path())!;
+  const blender = process.env.AGI_R_BLENDER;
+  if (blender) {
+    const { execFileSync } = await import('node:child_process');
+    const edited = test.info().outputPath('presentation-doors-blender.glb');
+    execFileSync(blender, ['--background', '--python-exit-code', '1', '--python', 'tools/blender/roundtrip.py', '--', roomGlb, edited], { timeout: 60_000 });
+    roomGlb = edited;
+  }
+  const { readFileSync: readRoom } = await import('node:fs');
+  await page.getByLabel('Importer le GLB de la salle').setInputFiles({ name: 'salle.glb', mimeType: 'model/gltf-binary', buffer: readRoom(roomGlb) });
+  await expect(status).toContainText('racines identifiées');
+  await expect(canvas).toHaveAttribute('data-room-model', /^[1-9]\d*$/);
+  await page.getByRole('button', { name: 'Retirer le GLB importé' }).click();
+  await expect(status).toContainText('GLB retiré');
+  await expect(page.locator('canvas[data-robot-model]')).not.toHaveAttribute('data-room-model', /.*/);
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter le pack de kit GLB' }).click();
   const download = await pending;

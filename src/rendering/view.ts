@@ -158,6 +158,8 @@ export class View {
     this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
     this.interior = roomInterior(world.room);
     this.renderer = new T.WebGLRenderer({ canvas, context });
+    // Diagnostic: roots of a room GLB imported from Blender dressing this room.
+    if (model) this.renderer.domElement.dataset.roomModel = String(model.nodes.size);
     this.renderer.info.autoReset = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
