@@ -867,7 +867,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(11);
+  expect(room.schemaVersion).toBe(12);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });

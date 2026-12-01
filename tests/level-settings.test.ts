@@ -13,15 +13,17 @@ const floppy = (disk: Record<string, unknown>) => ({
   mechanism: { type: 'item', disk: { label: 'Module', ...disk } },
 });
 
-describe('réglages de niveau (schéma v11)', () => {
-  it('migre une salle v10 sans rien changer d’autre que la version', () => {
-    const v10 = { ...fixture, schemaVersion: 10 };
-    expect(ROOM_SCHEMA_VERSION).toBe(11);
-    expect(migrateRoom(v10)).toEqual({ ...v10, schemaVersion: 11 });
-    const parsed = roomSchema.parse(v10);
-    expect(parsed.settings).toBeUndefined();
-    // Same content at the current version: same fingerprint, no settings materialised.
-    expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: 11 })));
+describe('réglages de niveau (schéma v11+)', () => {
+  it('migre une salle v10 ou v11 sans rien changer d’autre que la version', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(12);
+    for (const version of [10, 11]) {
+      const old = { ...fixture, schemaVersion: version };
+      expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
+      const parsed = roomSchema.parse(old);
+      expect(parsed.settings).toBeUndefined();
+      // Same content at the current version: same fingerprint, no settings materialised.
+      expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: ROOM_SCHEMA_VERSION })));
+    }
   });
 
   it('toutes les salles de la campagne restent valides et sans réglages', () => {

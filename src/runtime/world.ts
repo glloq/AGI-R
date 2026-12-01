@@ -18,6 +18,7 @@ import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
+import { normalizeAnswer } from '../content/answers';
 import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
 
 /**
@@ -32,6 +33,10 @@ export type WorldOptions = {
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+/** Result of a terminal answer (`ghost`: a decoy code, Ghost Protocol). */
+export type AnswerResult = 'accepted' | 'incorrect' | 'unavailable' | 'ghost';
+/** Default reaction to a decoy code when neither the terminal nor the level gives one. */
+export const GHOST_MESSAGE = 'Code d’une ancienne installation du complexe : il n’ouvre plus rien ici. Les indices de cette salle mènent au bon code.';
 /** Explicit console operations of the focus panel (E alone chains them, see `useConsole`). */
 export type ConsoleOp = 'power-on' | 'power-off' | 'eject' | 'insert';
 
@@ -930,14 +935,27 @@ export class World {
     return this.commitOutput(target.id, true);
   }
 
-  submitAnswer(id: string, answer: string): 'accepted' | 'incorrect' | 'unavailable' {
+  /**
+   * `ghost`: a decoy code of a former installation (Ghost Protocol, enabled by the level): the
+   * terminal answers with its message and nothing changes (docs/29-ghost-protocol.md).
+   */
+  submitAnswer(id: string, answer: string): AnswerResult {
     const entity = this.reachable(id);
     if (entity?.mechanism?.type !== 'terminal') return 'unavailable';
-    const normalize = (text: string) => text.trim().normalize('NFC').toLowerCase();
-    if (answer.length > 80 || !entity.mechanism.answers.some(value => normalize(value) === normalize(answer))) {
-      return 'incorrect';
+    if (answer.length > 80) return 'incorrect';
+    const given = normalizeAnswer(answer);
+    if (entity.mechanism.answers.some(value => normalizeAnswer(value) === given)) {
+      return this.commitOutput(id, true) ? 'accepted' : 'unavailable';
     }
-    return this.commitOutput(id, true) ? 'accepted' : 'unavailable';
+    const ghost = this.room.settings?.ghostProtocol?.enabled ? entity.mechanism.ghost : undefined;
+    return ghost?.answers.some(value => normalizeAnswer(value) === given) ? 'ghost' : 'incorrect';
+  }
+
+  /** Reaction of a terminal to a decoy code: its own message, the level's, or a generic one. */
+  ghostMessage(id: string): string {
+    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const own = mechanism?.type === 'terminal' ? mechanism.ghost?.message : undefined;
+    return own ?? this.room.settings?.ghostProtocol?.message ?? GHOST_MESSAGE;
   }
 
   interact(entity: string): boolean {

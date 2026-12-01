@@ -4,6 +4,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMateria
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema } from './level-settings';
+import { normalizeAnswer } from './answers';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -36,6 +37,15 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('terminal'), prompt: text(1, 240),
     answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 12),
     hint: z.optional(text(1, 240)),
+    /**
+     * Ghost Protocol (v12, docs/29-ghost-protocol.md): codes of a former, fictional installation.
+     * When the level enables it, such a code gets `message` (or the level's) instead of « incorrect »,
+     * and changes nothing in the room.
+     */
+    ghost: z.optional(z.strictObject({
+      answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 4),
+      message: z.optional(text(1, 240)),
+    })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
   z.strictObject({ type: z.literal('angle-select') }),
@@ -253,7 +263,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 11;
+export const ROOM_SCHEMA_VERSION = 12;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -306,6 +316,11 @@ function toV11(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 11 };
 }
 
+/** v11 → v12 only adds the optional Ghost Protocol (`settings.ghostProtocol`, `terminal.ghost`). */
+function toV12(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 12 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -318,17 +333,19 @@ function toV11(document: Record<string, unknown>) {
  * v8 → v9 adds pillars, lights per room, ambience and self-opening doors to floor plans.
  * v9 → v10 adds the `photo` floppy (photo memory).
  * v10 → v11 adds the level `settings` (capabilities from the start, by floppy or forbidden).
+ * v11 → v12 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 10) return toV11(document);
-  if (document.schemaVersion === 9) return toV11(toV10(document));
-  if (document.schemaVersion === 8) return toV11(toV10(toV9(document)));
-  if (document.schemaVersion === 7) return toV11(toV10(toV9(toV8(document))));
-  if (document.schemaVersion === 6) return toV11(toV10(toV9(toV8(toV7(document)))));
-  if (document.schemaVersion === 5) return toV11(toV10(toV9(toV8(toV7(toV6(document))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))));
+  if (document.schemaVersion === 11) return toV12(document);
+  if (document.schemaVersion === 10) return toV12(toV11(document));
+  if (document.schemaVersion === 9) return toV12(toV11(toV10(document)));
+  if (document.schemaVersion === 8) return toV12(toV11(toV10(toV9(document))));
+  if (document.schemaVersion === 7) return toV12(toV11(toV10(toV9(toV8(document)))));
+  if (document.schemaVersion === 6) return toV12(toV11(toV10(toV9(toV8(toV7(document))))));
+  if (document.schemaVersion === 5) return toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -339,7 +356,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))));
+  return toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -439,7 +456,14 @@ export const roomDocumentSchema = z.strictObject({
    * `disk` (after its floppy is installed) or `off` (forbidden here). Absent: engine behaviour
    * before v11 (docs/28-parametres-niveau.md).
    */
-  settings: z.optional(z.strictObject({ capabilities: z.optional(capabilitySourcesSchema) })),
+  settings: z.optional(z.strictObject({
+    capabilities: z.optional(capabilitySourcesSchema),
+    /**
+     * Ghost Protocol (v12): the only switch of the decoy codes of this level's terminals; `message`
+     * is their default reaction (a terminal's own message comes first). Absent: off.
+     */
+    ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
+  })),
   /** Optional robot battery: attempts end when it is empty (limited exploration). */
   battery: z.optional(z.strictObject({
     capacity: num(1, 100000),
@@ -535,6 +559,16 @@ export const roomDocumentSchema = z.strictObject({
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
   }
+  // Ghost Protocol: decoys never match a real answer, nor each other, once normalised.
+  room.entities.forEach((entity, index) => {
+    const terminal = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;
+    if (!terminal?.ghost) return;
+    const real = new Set(terminal.answers.map(normalizeAnswer));
+    const decoys = terminal.ghost.answers.map(normalizeAnswer);
+    if (new Set(decoys).size !== decoys.length || decoys.some(decoy => !decoy || real.has(decoy))) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'ghost', 'answers'], message: 'Codes leurres distincts entre eux et des vraies réponses.' });
+    }
+  });
   const inputs = new Set<string>();
   room.links.forEach(({ from, to, input: name, factor }, index) => {
     const source = entities.get(from)?.mechanism?.type;

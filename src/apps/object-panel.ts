@@ -263,12 +263,24 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const prompt = el('textarea', { rows: 2, value: mechanism.prompt });
     const answers = el('textarea', { rows: 3, value: mechanism.answers.join('\n') });
     const hint = el('input', { maxLength: 240, value: mechanism.hint ?? '' });
+    // Ghost Protocol (docs/29): decoy codes of a former installation, active when the level enables it.
+    const decoys = el('textarea', { rows: 2, value: mechanism.ghost?.answers.join('\n') ?? '' });
+    const decoyMessage = el('input', { maxLength: 240, value: mechanism.ghost?.message ?? '' });
     const apply = el('button', { type: 'button' }, 'Appliquer au terminal');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
-      ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
-      answers: answers.value.split('\n').map(line => line.trim()).filter(Boolean), hint: hint.value.trim() || undefined,
-    } }));
-    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint), apply);
+    const lines = (area: HTMLTextAreaElement) => area.value.split('\n').map(line => line.trim()).filter(Boolean);
+    apply.onclick = () => update(entity.id, item => {
+      const ghostAnswers = lines(decoys);
+      return { ...item, mechanism: {
+        ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
+        answers: lines(answers), hint: hint.value.trim() || undefined,
+        ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined,
+      } };
+    });
+    const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint),
+      el('h4', {}, 'Ghost Protocol : anciens codes'),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive (archives) : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (bouton « Niveau »).'}`),
+      field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage), apply);
   }
 
   /**
@@ -393,8 +405,35 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     battery.onchange = batteryChange;
     capacity.onchange = batteryChange;
     section.append(el('h4', {}, 'Batterie'), el('label', { className: 'inline' }, battery, ' Exploration à batterie limitée'), field('Capacité', capacity));
-    section.append(capabilitiesBlock(room));
+    section.append(capabilitiesBlock(room), ghostBlock(room));
     return section;
+  }
+
+  /** Ghost Protocol of the level (docs/29): one switch, a default message, the terminals that use it. */
+  function ghostBlock(room: Room) {
+    const block = el('div', { className: 'level-ghost' });
+    block.dataset.levelGhost = '';
+    const current = room.settings?.ghostProtocol;
+    const enabled = el('input', { type: 'checkbox', checked: current?.enabled ?? false });
+    const message = el('input', { maxLength: 240, value: current?.message ?? '', placeholder: 'Message par défaut des anciens codes' });
+    const terminals = room.entities.filter(entity => entity.mechanism?.type === 'terminal' && entity.mechanism.ghost);
+    const commit = () => {
+      const latest = editor.document!;
+      const ghostProtocol = enabled.checked || message.value.trim()
+        ? { enabled: enabled.checked, message: message.value.trim() || undefined } : undefined;
+      const settings = { ...latest.settings, ghostProtocol };
+      const empty = Object.values(settings).every(entry => entry === undefined);
+      editor.commit({ ...latest, settings: empty ? undefined : settings });
+    };
+    enabled.onchange = commit;
+    message.onchange = commit;
+    block.append(el('h4', {}, 'Ghost Protocol'),
+      el('p', { className: 'hint' }, 'Anciens codes d’archives fictives reconnus par les terminaux : une réaction humoristique, jamais une solution ni une sanction.'),
+      el('label', { className: 'inline' }, enabled, ' Activer pour ce niveau'), field('Message par défaut', message),
+      el('p', { className: 'hint' }, terminals.length
+        ? `Terminaux configurés : ${terminals.map(entity => entity.label).join(', ')}.`
+        : 'Aucun terminal n’a d’ancien code : réglez-les dans l’inspecteur d’un terminal.'));
+    return block;
   }
 
   /**
