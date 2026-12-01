@@ -1,6 +1,6 @@
 # Instructions permanentes pour les agents (Codex)
 
-Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance. Pour tout chantier Lab/Sandbox, lire également docs/15-sandbox-objectives.md ; respecter les lots SB, leurs dépendances, les scènes de qualification et le contrat de chargement docs/14-adaptive-loading.md.
+Lire README.md et docs/01-vision.md à docs/09-codex.md avant les changements structurants. docs/08-roadmap.md définit l'ordre des lots ; docs/03-performance.md est le contrat de performance. Pour tout chantier Lab/Sandbox, lire également docs/15-sandbox-objectives.md ; respecter les lots SB, leurs dépendances, les scènes de qualification et le contrat de chargement docs/14-adaptive-loading.md. Pour tout chantier optique ou photographique (miroirs, lentilles, filtres, disquette photo, capteurs de projection), suivre les lots O0–O7 de docs/27-moteur-optique-faisabilite.md et ses règles : aucun pixel GPU dans la logique, plafond de projections par salle identique dans tous les profils.
 
 ## Règles impératives
 - Rendu normal 20 FPS, plafond 30 FPS pour tous les profils, y compris Studio/Lab en prévisualisation jouable. Ne pas confondre simulation et rendu ; pas de rendu supplémentaire à chaque requestAnimationFrame.
