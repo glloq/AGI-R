@@ -24,7 +24,7 @@ export const floorPlanMarkup = `
           <button type="button" data-plan-tool="room" aria-pressed="true" title="Glisser sur le plan pour tracer une pièce">Pièce</button>
           <button type="button" data-plan-tool="door" aria-pressed="false" title="Cliquer sur un mur entre deux pièces : l’ouverture du type et de la largeur choisis">Ouverture</button>
           <label>Type <select data-plan-opening-kind>${kindOptions}</select></label>
-          <label>Largeur (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
+          <label>Largeur d’ouverture (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
           <button type="button" data-plan-tool="select" aria-pressed="false" title="Cliquer une pièce, un mur ou une ouverture ; glisser pour déplacer (un mur emporte ses ouvertures, une ouverture glisse le long de son mur)">Choisir</button>
           <label>Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
           <label>Modèle <select data-plan-preset><option value="">Choisir…</option><option value="single">Pièce simple 6 × 5 m</option><option value="office">Étage de bureau (couloir et 7 pièces)</option></select></label>
