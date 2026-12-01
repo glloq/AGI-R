@@ -78,7 +78,8 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 - **Tests** : `tests/room-bundle.test.ts` (textures utilisées, base64 au-delà de 32 Kio, emballage, refus d’un fichier altéré) et e2e « exporte la salle avec ses images… » (secret visuel, export, retrait des textures, réimport, `data-imported-textures=2`, fichier altéré refusé).
 - **GLB de salle** : les faces peintes gardent leurs UV et leurs images ; l’export attend désormais le chargement des textures importées au lieu d’exporter le motif « texture absente », et une face peinte l’emporte sur l’ancien enduit de mur, comme dans le jeu (e2e : `TEXCOORD_0` présent, image importée de 64 px dans le GLB).
 - **Mémoire des textures** : estimation des octets résidents (`texture-memory.ts` : 4 octets par texel, +1/3 avec mipmaps, textures partagées comptées une fois, cartes d’ombre), dans les mesures exportées (`textureMemory`) et sur le canvas (`data-texture-bytes`). Un e2e vérifie le budget de 128 Mio dans quatre salles. Mesures en Chromium logiciel, profil par défaut : vitrine 21,1 Mio, « Lumières et marquages » 12,6 Mio, « Photo et secrets visuels » 11,3 Mio, « Hauteurs » 11,1 Mio. Ces valeurs sont des estimations, pas une mesure de la mémoire vidéo.
-- **Reste d’E7** : endurance de 50 transitions avec textures, qualification matérielle.
+- **Endurance** : e2e « 50 changements de salle » entre cinq salles de présentation texturées (matériaux procéduraux, images livrées, robot GLB), après un tour d’échauffement, mesure après ramasse-miettes (CDP). Résultat en Chromium logiciel : estimation des textures identique (12,2 Mo), 4 canvas avant et après, tas JavaScript de 9,6 à 11,2 Mo (+1,5 Mo, environ 30 Ko par changement ; seuil du test 16 Mo). La légère croissance est à surveiller sur une série plus longue. La mémoire vidéo réelle n’est pas mesurée.
+- **Reste d’E7** : qualification matérielle.
 
 ## Blocs qui tombent et couches de débogage (2026-12-01)
 

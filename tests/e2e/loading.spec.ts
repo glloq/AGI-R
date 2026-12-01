@@ -170,3 +170,39 @@ test('annule le téléchargement du robot quand la scène suivante utilise le mo
     release();
   }
 });
+
+test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {
+  test.setTimeout(300_000);
+  const rooms: [string, string][] = [
+    ['lumieres', 'Lumières et marquages'], ['photo', 'Photo et secrets visuels'], ['hauteurs', 'Hauteurs et passerelles'],
+    ['plateformes', 'Plateformes, ascenseurs et mezzanine'], ['portes', 'Portes et commandes'],
+  ];
+  const heading = page.getByRole('heading', { level: 1 });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const open = async ([key, title]: [string, string]) => {
+    await page.getByLabel('Scène', { exact: true }).selectOption(key);
+    await expect(heading).toHaveText(title);
+    await expect(canvas).toHaveCount(1);
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  };
+  const cdp = await page.context().newCDPSession(page);
+  const measure = async () => {
+    await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
+    await cdp.send('HeapProfiler.collectGarbage');
+    const { usedSize } = await cdp.send('Runtime.getHeapUsage');
+    return { heap: usedSize, textures: Number(await canvas.getAttribute('data-texture-bytes')), canvases: await page.locator('canvas').count() };
+  };
+  await page.goto('./?page=studio&scene=portes');
+  await expect(heading).toHaveText('Portes et commandes');
+  // Warm-up: every room once (code chunks, kit, pictures and the robot GLB are cached after it).
+  for (const room of rooms) await open(room);
+  const before = await measure();
+  for (let transition = 0; transition < 50; transition++) await open(rooms[transition % rooms.length]!);
+  const after = await measure();
+  console.log('endurance', JSON.stringify({ before, after }));
+  test.info().annotations.push({ type: 'endurance', description: JSON.stringify({ before, after }) });
+  expect(after.canvases).toBe(before.canvases);
+  expect(after.textures).toBe(before.textures);
+  // Growth after garbage collection stays under 16 Mio (heap noise, caches of a few kilobytes).
+  expect(after.heap - before.heap).toBeLessThan(16 * 1024 * 1024);
+});

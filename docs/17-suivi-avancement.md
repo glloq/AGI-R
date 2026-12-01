@@ -15,8 +15,8 @@ Mis à jour le 2026-11-30 (salles de présentation fermées par famille, aucun m
 | P4 Mécanismes | ✅ | 41 types de mécanismes (dont le marquage peint et la console AGI-R), disquettes avec ports typés, table de traits exhaustive, ascenseurs (bouton, cycle, auto), lampes commandables, capteurs de lumière | Règles d’actions générales |
 | P5 Optique | 🟡 🔬 | Rayons, miroirs, filtres, photo projetée par un vrai projecteur (focale fixe, débordement, ombre), secrets visuels par images (photo de A projetée sur B, partage et moiré, calage géométrique), ombres-indices par spot garanties dans tous les profils | B04 |
 | P6 Salles et sauvegarde | ✅ | Campagne de 6 salles, sauvegarde v2 avec instantanés complets, essais de batterie, reprise, objets transportés entre salles, carnet du robot | Playtest humain |
-| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Endurance avec textures (E7) |
-| P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 transitions sans croissance | Série B01–B06 sur matériel réel |
+| P7 AGI-R Studio | 🟡 | Studio 2D avec plan, inspecteur, prefabs, kit, packs ; Studio de 11 scènes chargées à la demande, dont 7 salles de présentation fermées qui regroupent 31 stations par famille, rejeu vérifiable, édition dans la vue 3D, rotation, matériaux, textures et marquages, salle exportée avec ses images en un fichier | Qualification matérielle (E7) |
+| P8 Benchmarks et Pages | 🟡 🔬 | CI, Pages, B07, endurance de 50 changements de salle (e2e, textures et canvas stables) | Série B01–B06 sur matériel réel |
 | P9 Contenu | 🟡 | Campagne « Complexe R‑01 » terminée au clavier en e2e ; salle de démo à taille humaine (bureau 2,50 m, porte, planche, table) | Playtests humains, difficulté, nouvelles salles utilisant rampes, lumières et batterie |
 
 ## 2. Sandbox (lots SB)
@@ -70,7 +70,7 @@ Objectif : construire, habiller et tester une pièce entière dans la Sandbox, s
 ### E7 — Échanges, Blender et qualification
 - ✅ Salle et textures importées qu’elle utilise dans un seul fichier versionné, validé avant tout enregistrement, réimporté avec les mêmes identifiants.
 - ✅ L’export GLB inclut les UV et les textures des surfaces, textures importées comprises ; le pack de textures est séparé. Aller-retour Blender testé avec une texture modifiée.
-- ✅ Mesure de la mémoire des textures (octets estimés, `data-texture-bytes`), budget de moins de 128 Mio vérifié en e2e. Reste : endurance de 50 transitions avec textures.
+- ✅ Mesure de la mémoire des textures (octets estimés, `data-texture-bytes`), budget de moins de 128 Mio vérifié en e2e. Endurance de 50 changements de salle texturée testée en e2e (textures et canvas stables, +1,5 Mo de tas après ramasse-miettes).
 - Qualification matérielle B01–B06 sur anciens PC : tant qu’elle n’est pas faite, tout reste **NON QUALIFIÉ**.
 
 ## 4. Dettes techniques suivies
