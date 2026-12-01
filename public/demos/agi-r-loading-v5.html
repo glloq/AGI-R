@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGI-R — prototype de chargement</title>
+<style>
+:root{color-scheme:dark;--neon:#c6ff18;--green:#73e638;--bg:#060b09;--muted:#91a98d}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);font:14px system-ui,sans-serif;color:#d9e7d2}
+button{font:inherit;cursor:pointer;color:var(--neon);background:#101b12;border:1px solid #536a34;border-radius:6px;padding:10px 15px}
+button:hover{background:#1b2c19}
+button:focus-visible{outline:2px solid var(--neon);outline-offset:3px}
+#launch{text-align:center;padding:24px}
+#launch h1{letter-spacing:.14em}
+#launch p{color:var(--muted)}
+#loading{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:24px;border:0;background:#070e09;color:inherit;overflow:hidden}
+#loading[open]{display:grid;place-items:center}
+#loading::backdrop{background:#070e09}
+.panel{width:min(440px,100%);text-align:center}
+.screen{position:relative;overflow:hidden;border:1px solid #354c27;border-radius:32px;background:radial-gradient(ellipse at 42% 42%,#103918 0%,#07190c 50%,#030d07 100%);box-shadow:0 0 0 5px #101b11,0 0 0 6px #263322,inset 0 0 30px #000;aspect-ratio:4/3;display:grid;place-items:center}
+.screen::before{content:"";position:absolute;inset:10% 7%;border-radius:50%;background:radial-gradient(circle at 30% 18%,#ffffff1c 0 18%,transparent 30%),radial-gradient(circle at 50% 50%,#6aff1228 0 30%,transparent 72%);mix-blend-mode:screen;pointer-events:none}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 0 3px,#0003 3px 4px);opacity:.45}
+.logo{width:93%;height:93%;overflow:visible;color:var(--neon)}
+ .logo path{fill:currentColor}
+.logo .trace{fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:butt;opacity:0}
+.logo .reveal-stroke{fill:none;stroke:white;stroke-width:20;stroke-linecap:butt;stroke-linejoin:round}
+.logo .star-orbit{opacity:0}
+.logo .drop,.logo .rise,.logo .impact{transform-box:view-box;transform-origin:160px 103px}
+.logo .drop,.logo .rise{opacity:0}
+.logo .rise{transform-origin:160px 115px}
+.logo .star{transform-box:fill-box;transform-origin:center}
+/* The temporary trace fades during the revolution; the two logo accents stay. */
+.run .trace{animation:traceFade .65s linear both}
+.run .drop{animation:drop .36s .66s both}
+.run .rise{animation:rise .48s 1.02s both}
+.run .impact{animation:impact .48s 1.02s both}
+.run .star{animation:twinkle 1.8s 1.6s ease-in-out infinite}
+@keyframes traceFade{0%,16%{opacity:1}42%{opacity:.42}82%,100%{opacity:0}}
+@keyframes drop{
+  0%{transform:translateY(-150px) scale(.96,1.05);opacity:0;animation-timing-function:cubic-bezier(.45,0,.9,.55)}
+  12%{opacity:1}
+  72%{transform:translateY(3px) scale(1.05,.94);opacity:1;animation-timing-function:ease-out}
+  88%{transform:translateY(-3px) scale(.99,1.02);opacity:1;animation-timing-function:ease-in}
+  100%{transform:none;opacity:1}
+}
+/* At 46%, R reaches AGI. A brief shared impulse, then a firm stop. */
+@keyframes rise{
+  0%{transform:translateY(155px) scale(.98,1.04);opacity:0;animation-timing-function:cubic-bezier(.22,.6,.45,1)}
+  8%{opacity:1}
+  46%{transform:translateY(-12px);opacity:1;animation-timing-function:ease-out}
+  56%{transform:translateY(-15px) scale(1.045,.95);opacity:1;animation-timing-function:cubic-bezier(.25,.7,.5,1)}
+  82%,100%{transform:none;opacity:1}
+}
+@keyframes impact{
+  0%,46%{transform:none}
+  56%{transform:translateY(-5px) scale(1.035,.96);animation-timing-function:ease-out}
+  69%{transform:translateY(-7px) scale(.99,1.015);animation-timing-function:ease-in}
+  85%{transform:translateY(1px) scale(1.015,.98);animation-timing-function:ease-out}
+  100%{transform:none}
+}
+@keyframes twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.82);opacity:.7}}
+.status{margin-top:32px;display:flex;justify-content:space-between;align-items:center;font:12px ui-monospace,monospace;letter-spacing:.08em;color:#a6d68d}
+.track{margin-top:10px;height:7px;background:#1a2a19;border-radius:10px;overflow:hidden}
+.bar{height:100%;width:100%;transform:scaleX(0);transform-origin:left;background:var(--neon);transition:transform .15s linear}
+.caption{font-size:11px;letter-spacing:.12em;color:#809b79;margin:18px 0 0}
+.controls{margin-top:25px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:12px}
+@media(prefers-reduced-motion:reduce){
+  .run .drop,.run .rise,.run .impact,.run .star{animation:none;opacity:1}
+  .run .trace{animation:none;opacity:0}
+  .bar{transition:none}
+}
+</style>
+</head>
+<body>
+<main id="launch"><h1>AGI-R</h1><p>Prototype autonome du modal de chargement</p><button id="open">Démarrer la démonstration</button></main>
+<dialog id="loading" aria-label="Chargement AGI-R">
+<div class="panel">
+<div class="screen" id="screen">
+<svg class="logo" viewBox="0 0 320 240" role="img" aria-label="Logo AGI-R">
+  <defs>
+    <mask id="orbitReveal" maskUnits="userSpaceOnUse" maskContentUnits="userSpaceOnUse" x="0" y="0" width="320" height="240" style="mask-type:luminance">
+      <rect width="320" height="240" fill="black"/>
+      <path id="orbitMaskStroke" class="reveal-stroke"/>
+    </mask>
+  </defs>
+  <!-- The actual visible trace is the one and only geometry used for motion. -->
+  <path id="orbitTrace" class="trace" d="M257.5567 123.4502 A139 63 -29 0 1 62.4433 116.5498 A139 63 -29 0 1 257.5567 123.4502"/>
+  <g id="orbitArcs" mask="url(#orbitReveal)"></g>
+  <g id="orbitStar" class="star-orbit">
+    <path class="star" d="M0 -29 Q2 -4 25 0 Q2 4 0 29 Q-3 4 -25 0 Q-3 -4 0 -29Z"/>
+  </g>
+
+  <g class="drop">
+    <g class="impact">
+      <g transform="translate(104 54) skewX(-17)">
+        <path fill-rule="evenodd" d="M0 49 18 0H35L51 49H36L33 39H15L11 49ZM19 28H30L25 12Z"/>
+        <path d="M60 0H104V12H71V37H90V29H80V19H104V49H60Q55 49 55 42V7Q55 0 60 0Z"/>
+        <path d="M116 0H131V49H116Z"/>
+      </g>
+    </g>
+  </g>
+
+  <g class="rise">
+    <g transform="translate(127 115) skewX(-17)">
+      <path fill-rule="evenodd" d="M0 0H61Q78 0 78 19V28Q78 43 60 47L87 77H62L36 48H21V77H0ZM21 15V33H53Q58 33 58 27V21Q58 15 53 15Z"/>
+    </g>
+  </g>
+</svg>
+</div>
+<div class="status"><span id="status" role="status">INITIALISATION</span><span id="percent" aria-hidden="true">0 %</span></div>
+<div class="track" id="progress" role="progressbar" aria-label="Chargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="bar" id="bar"></div></div>
+<p class="caption">AGI-R / SYSTÈME EMBARQUÉ</p>
+<div class="controls"><button id="replay">Rejouer</button><button id="close">Fermer</button></div>
+<p class="hint">Séquence : orbite rapide et traînée dissipée → chute AGI → impact bref du R.</p>
+</div>
+</dialog>
+<script>
+const modal=document.querySelector('#loading');
+const screen=document.querySelector('#screen');
+const bar=document.querySelector('#bar');
+const progress=document.querySelector('#progress');
+const percent=document.querySelector('#percent');
+const status=document.querySelector('#status');
+let timer, orbitFrame;
+const trace=document.querySelector('#orbitTrace');
+const route=trace;
+const reveal=document.querySelector('#orbitMaskStroke');
+const star=document.querySelector('#orbitStar');
+const arcs=document.querySelector('#orbitArcs');
+const orbitLength=route.getTotalLength();
+const ORBIT_MS=650;
+// Copy the exact same geometry into the reveal mask; no second hand-drawn curve.
+reveal.setAttribute('d',trace.getAttribute('d'));
+// Build the two tapered accents directly from samples of the motion path.
+function makeAccent(start,end,maxWidth){
+  const left=[],right=[],count=64;
+  for(let i=0;i<=count;i++){
+    const t=i/count, d=(start+(end-start)*t)*orbitLength;
+    const p=route.getPointAtLength(d);
+    const before=route.getPointAtLength(Math.max(0,d-.25));
+    const after=route.getPointAtLength(Math.min(orbitLength,d+.25));
+    const dx=after.x-before.x,dy=after.y-before.y,l=Math.hypot(dx,dy)||1;
+    const w=maxWidth*.5*Math.pow(Math.sin(Math.PI*t),.75);
+    left.push([p.x-dy/l*w,p.y+dx/l*w]);
+    right.push([p.x+dy/l*w,p.y-dx/l*w]);
+  }
+  const shape=document.createElementNS('http://www.w3.org/2000/svg','path');
+  shape.setAttribute('d','M'+left.concat(right.reverse()).map(p=>p.map(v=>v.toFixed(2)).join(' ')).join(' L')+' Z');
+  arcs.appendChild(shape);
+}
+makeAccent(.19,.51,12);
+makeAccent(.68,.995,12);
+
+function renderOrbit(fraction){
+  const distance=orbitLength*fraction;
+  const point=route.getPointAtLength(distance);
+  trace.style.strokeDashoffset=String(orbitLength-distance);
+  reveal.style.strokeDashoffset=String(orbitLength-distance);
+  star.setAttribute('transform',`translate(${point.x} ${point.y})`);
+  star.style.opacity='1';
+  arcs.style.opacity=fraction===0?'0':'1';
+}
+function startOrbit(){
+  cancelAnimationFrame(orbitFrame);
+  for(const path of [trace,reveal]) path.style.strokeDasharray=`${orbitLength} ${orbitLength}`;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){renderOrbit(1);return;}
+  renderOrbit(0);
+  const begin=performance.now();
+  function frame(now){
+    const t=Math.min(1,Math.max(0,(now-begin)/ORBIT_MS));
+    // Vitesse constante ; la même distance pilote le tracé et la position.
+    const f=t;
+    renderOrbit(f);
+    if(t<1)orbitFrame=requestAnimationFrame(frame);
+  }
+  orbitFrame=requestAnimationFrame(frame);
+}
+
+function setProgress(p,label){
+  p=Math.max(0,Math.min(100,p));
+  bar.style.transform=`scaleX(${p/100})`;
+  percent.textContent=`${Math.round(p)} %`;
+  progress.setAttribute('aria-valuenow',Math.round(p));
+  if(label && label!==status.textContent) status.textContent=label;
+}
+
+function startLoading(){
+  clearInterval(timer);
+  if(!modal.open) modal.showModal();
+  screen.classList.remove('run');
+  void screen.offsetWidth;
+  screen.classList.add('run');
+  startOrbit();
+  setProgress(0,'INITIALISATION');
+}
+
+function finishLoading(){
+  setProgress(100,'SYSTÈME PRÊT');
+}
+
+function demo(){
+  startLoading();
+  const start=performance.now();
+  timer=setInterval(()=>{
+    const p=Math.min(100,(performance.now()-start)/55);
+    setProgress(
+      p,
+      p<20?'INITIALISATION':
+      p<50?'CHARGEMENT DES MODULES':
+      p<80?'RESSOURCES DU NIVEAU':'VÉRIFICATION'
+    );
+    if(p>=100){
+      clearInterval(timer);
+      finishLoading();
+    }
+  },120);
+}
+
+modal.addEventListener('close',()=>{clearInterval(timer);cancelAnimationFrame(orbitFrame);screen.classList.remove('run')});
+document.querySelector('#open').onclick=demo;
+document.querySelector('#replay').onclick=demo;
+document.querySelector('#close').onclick=()=>modal.close();
+demo();
+// Intégration réelle : appeler startLoading(), puis setProgress(pourcentage, étape), finishLoading(), puis modal.close() quand le moteur est prêt.
+</script>
+</body>
+</html>
