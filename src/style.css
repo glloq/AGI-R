@@ -515,19 +515,39 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
 .scene-tree-eye[data-hidden='true'] { color: #7a8790; }
 
-/* « Plan d’étage » : the 2D plan on the left, the plan and selection settings on the right. */
-.floor-plan { width: min(1080px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); }
-.floor-plan-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
-.floor-plan canvas { width: 100%; height: auto; border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
-.floor-plan canvas[data-plan-tool='select'] { cursor: pointer; }
-.floor-plan-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; margin-bottom: 8px; }
-.floor-plan-tools [aria-pressed='true'] { background: #d7a464; color: #10181d; }
-.floor-plan-side { display: grid; gap: 8px; max-height: 70vh; overflow: auto; }
-.floor-plan-side fieldset { display: grid; gap: 6px; }
-.floor-plan-finish { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
-.floor-plan-problems { color: #f08a7e; margin: 0; padding-left: 18px; font-size: .85rem; }
+/* « Plan » (docs/24): two modes in the header, the pen's opening bar, the plan with a context bar
+   next to the selection, and the plan settings in the footer. */
+.floor-plan { width: min(1120px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 10px 14px; overflow: hidden; }
+.floor-plan-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+.floor-plan-head h2 { margin: 0 8px 0 0; font-size: 1.05rem; }
+.floor-plan-modes { display: inline-flex; gap: 3px; }
+.floor-plan-modes [aria-pressed='true'], .floor-plan-penbar [aria-pressed='true'] { background: #d7a464; border-color: #d7a464; color: #10181d; font-weight: 700; }
+.floor-plan-head [data-plan-close] { margin-left: auto; font-size: 1.2rem; }
+.floor-plan-penbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; font-size: .8rem; }
+.floor-plan-penbar button { padding: 3px 8px; font-size: .78rem; }
+.floor-plan .floor-plan-inline { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.floor-plan .floor-plan-inline input[type='number'] { width: 4.5rem; }
+.floor-plan-stage { position: relative; }
+/* The plan takes the height left by the header, the pen bar and the footer (no scrolling). */
+.floor-plan canvas { width: 100%; height: clamp(260px, calc(100vh - 230px), 720px); border: 1px solid #2c3f4a; border-radius: 6px; touch-action: none; cursor: crosshair; display: block; }
+.floor-plan canvas[data-plan-tool='hand'] { cursor: grab; }
+.floor-plan-context { position: absolute; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: min(34rem, 100%);
+  padding: 6px 8px; border: 1px solid #557583; border-radius: 6px; background: rgba(16, 26, 32, .96); box-shadow: 0 4px 14px rgba(0, 0, 0, .4); font-size: .8rem; }
+.floor-plan-context label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
+.floor-plan-context input[type='number'] { width: 4.2rem; }
+.floor-plan-context input:not([type]) { width: 9rem; }
+.floor-plan-more { order: 10; }
+.floor-plan-more[open] { flex-basis: 100%; }
+.floor-plan output[data-plan-summary] { position: static; inset: auto; padding: 0; background: none; color: var(--muted); }
+.floor-plan-more summary { cursor: pointer; color: var(--accent); }
+.floor-plan-more label { display: flex; gap: 6px; margin: 4px 0; }
+.floor-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; font-size: .82rem; }
+.floor-plan-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+/* Messages over the top of the plan: they never move it (a click lands where it is aimed). */
+.floor-plan-problems { position: absolute; z-index: 1; top: 6px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); margin: 0;
+  padding: 0; list-style: none; color: #ffd4cf; font-size: .82rem; pointer-events: none; }
+.floor-plan-problems li { margin: 0 0 3px; padding: 3px 10px; border-radius: 4px; background: rgba(80, 22, 18, .9); }
 .floor-plan [hidden] { display: none !important; }
-@media (max-width: 800px) { .floor-plan-layout { grid-template-columns: 1fr; } }
 
 /* Icons (apps/icons.ts): beside a label, or alone in a square button. */
 .icon { display: block; flex: none; }
@@ -545,10 +565,4 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .scene-tree-filter { display: grid; gap: 3px; margin: 6px 0; font-size: .8rem; }
 .scene-tree-filter[hidden] { display: none; }
 
-/* Plan: one line of tools (labels beside their fields), a side panel that never overflows. */
-.floor-plan .floor-plan-tools label { display: inline-flex; align-items: center; gap: 4px; margin: 0; }
-.floor-plan .floor-plan-tools input[type="number"] { width: 4.5rem; }
-.floor-plan-side { min-width: 0; }
-.floor-plan-side .studio-dimensions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.floor-plan-side input, .floor-plan-side select { width: 100%; min-width: 0; box-sizing: border-box; }
-.floor-plan-side label { margin: 4px 0; }
+

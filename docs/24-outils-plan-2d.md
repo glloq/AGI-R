@@ -165,8 +165,8 @@ Le cœur du stylo est une fonction pure `interpretStroke(plan, départ, arrivée
 
 | Lot | Contenu | Critères |
 |---|---|---|
-| PL-2a | Découpage en modules ; deux modes Stylo/Main à la place de Pièce/Ouverture/Choisir ; zoom, déplacement de la vue, Tout voir ; Annuler/Rétablir ; P, V, Échap, Suppr | Tests purs de la vue, de l’historique et de `interpretStroke` (pièce dans le vide, ouverture au clic) ; e2e existants adaptés |
-| PL-2b | Stylo : pièce collée à un mur, cloison qui divise, ouverture dont la largeur suit le geste, fantôme d’ouverture, touches 1 à 5. Main : poignées, aimantation, suppression d’un mur qui fusionne. Barre contextuelle | Tests de toutes les branches de `interpretStroke` et des opérations ; e2e « dessiner un petit étage au stylo » |
+| PL-2a | ✅ Livré : découpage en modules (`plan/view.ts`, `plan/history.ts`, `plan/render.ts`, `content/floor-plan-ops.ts`) ; deux modes Stylo/Main ; zoom, déplacement de la vue, Tout voir ; Annuler/Rétablir ; P, V, F, Échap, Suppr, 1 à 5 | Tests purs de la vue, de l’historique et de `interpretStroke` (pièce dans le vide, ouverture au clic) ; e2e existants adaptés |
+| PL-2b | 🟡 Livré : pièce collée à un mur, cloison qui divise, ouverture au clic ou de la largeur du geste, ouverture qui suit le pointeur, suppression d’un mur qui réunit, barre contextuelle. Reste à faire : poignées, aimantation aux autres pièces | Tests de toutes les branches de `interpretStroke` et des opérations ; e2e « dessiner un petit étage au stylo » |
 | PL-2c | Cotes en direct et saisie au clavier pendant un geste, guides, problèmes sur le plan, budget | e2e (cote saisie, problème cliqué) |
 | PL-2d | Plusieurs éléments à la fois, dupliquer, copier/coller, « Appliquer ce thème à… » | Tests des opérations ; e2e |
 | PL-3, PL-5, PL-6 | Ajout d’une partie à une pièce (L, T, U), niveaux, liaisons verticales : de nouveaux gestes du stylo, pas de nouveaux boutons | Voir docs/23 |

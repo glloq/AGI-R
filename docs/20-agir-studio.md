@@ -79,8 +79,19 @@ Ce qui a changé :
 
 « Plan » (en-tête), « Plan d’étage… » (dans « Nouvelle scène ») ou le panneau de la salle en édition ouvrent une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
 
-- **Pièce** : glisser pour tracer un rectangle (1 à 100 m de côté). L’aperçu est vert s’il ne chevauche rien. La nouvelle pièce reprend les finitions de la pièce choisie.
-- **Ouverture** : choisir le **type** et la **largeur** dans la barre, puis cliquer un mur entre deux pièces. L’ouverture se cale sur la grille.
+Deux modes seulement ([étude](24-outils-plan-2d.md)) ; ce qui se règle apparaît dans une **barre contextuelle** à côté de la sélection.
+
+- **Stylo** (<kbd>P</kbd>) : c’est le geste qui décide (`content/floor-plan-ops.ts`, `interpretStroke`).
+
+  | Geste | Résultat |
+  |---|---|
+  | Glisser dans le vide | Une pièce (1 à 100 m de côté), calée sur la grille |
+  | Glisser en partant d’un mur vers l’extérieur | Une pièce collée à ce mur (mur partagé) |
+  | Tracer d’un mur à l’autre à travers une pièce | Une cloison : la pièce est divisée en deux |
+  | Clic sur un mur entre deux pièces | Une ouverture du type et de la largeur choisis dans la barre du stylo |
+  | Glisser le long d’un mur | Une ouverture aussi large que le geste |
+
+  Avant le clic, l’ouverture suit le pointeur sur les murs. Pendant un geste, l’aperçu est vert s’il est possible, rouge sinon, avec la raison écrite à côté. Les touches <kbd>1</kbd> à <kbd>5</kbd> changent le type d’ouverture :
 
   | Type | Largeur × hauteur par défaut | En 3D |
   |---|---|---|
@@ -90,18 +101,25 @@ Ce qui a changé :
   | Arche | 2 m, jusqu’au plafond | sans linteau |
   | Passage bas | 0,6 × 0,55 m | le robot (38 cm) passe dessous |
 
-- **Choisir** :
-  - cliquer une pièce, un **mur** ou une ouverture ;
+- **Main** (<kbd>V</kbd>) :
+  - clic sur une pièce, un mur ou une ouverture ;
   - glisser une pièce : ses ouvertures la suivent ;
-  - glisser un mur : les pièces des deux côtés s’agrandissent ou rétrécissent ensemble (1 m au moins), et ses ouvertures restent dessus. Un mur droit se déplace d’un bout à l’autre : déplacer le mur nord du couloir déplace aussi le fond des quatre bureaux ;
-  - glisser une ouverture : elle glisse le long de son mur sans le quitter ;
-  - <kbd>Suppr</kbd> retire la sélection.
-- **Panneau de droite** :
-  - pour une pièce : nom, **thème** (Bureau, Couloir, Salle de réunion, Pause et cuisine, Local technique, Laboratoire, Réserve, Salon : finitions du sol, du plafond et des murs prêtes à l’emploi, modifiables ensuite), position, dimensions et finitions ;
-  - pour une ouverture : type, largeur et hauteur ;
-  - pour un mur : sa position, à saisir au centimètre.
+  - glisser un mur : les pièces des deux côtés suivent (1 m au moins), et ses ouvertures restent dessus. Un mur droit se déplace d’un bout à l’autre ;
+  - glisser une ouverture : elle glisse le long de son mur ;
+  - <kbd>Suppr</kbd> supprime la sélection. Supprimer un mur réunit ses deux pièces quand elles forment un rectangle.
+- **Barre contextuelle** :
+  - pièce : nom, thème, « Plus… » (matériau et teinte du sol, du plafond et des murs), supprimer ;
+  - ouverture : type, largeur, hauteur, supprimer ;
+  - mur : position au centimètre, supprimer (réunit les pièces).
+
+  Les thèmes sont Bureau, Couloir, Salle de réunion, Pause et cuisine, Local technique, Laboratoire, Réserve et Salon.
+- **Navigation** :
+  - molette : zoomer autour du pointeur ;
+  - clic droit, clic du milieu ou <kbd>Espace</kbd> + glisser : déplacer la vue ;
+  - <kbd>F</kbd> ou « Tout voir » : cadrer tout le plan.
+- **Annuler / Rétablir** : <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd>, un geste par pas. <kbd>Échap</kbd> annule le geste en cours, puis la sélection.
 - **Battants de porte** : un battant (`plan-door-<ouverture>`) se relie dans l’éditeur à un interrupteur ou un terminal (Signaux). Ses réglages et ses liaisons sont conservés quand le plan est réappliqué. Si l’ouverture redevient un passage, les liaisons qui le visaient sont retirées.
-- **Réglages du plan** : nom de la salle, hauteur sous plafond (2 à 8 m), épaisseur des murs.
+- **Réglages du plan** (pied de la fenêtre) : nom de la salle, hauteur sous plafond (2 à 8 m), épaisseur des murs, grille.
 - **Modèles** : « Pièce simple 6 × 5 m » et « Étage de bureau » (couloir de 16 m, quatre bureaux, salle de réunion, salle de pause, réserve, sept portes).
 - **Contrôle** : les problèmes s’affichent en clair (chevauchement, porte vers l’extérieur ou dans un angle…), avec le nombre d’éléments de structure sur 110.
 - **Créer la salle** construit une nouvelle salle et l’ouvre en édition. **Appliquer à la salle en cours** reconstruit murs, sols et plafonds en gardant le contenu (Ctrl+Z pour revenir).

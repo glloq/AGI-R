@@ -880,7 +880,7 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   await expect(plan).toHaveAttribute('data-plan-doors', '7');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  await expect(dialog.locator('[data-plan-summary]')).toContainText('éléments de structure');
+  await expect(dialog.locator('[data-plan-summary]')).toContainText('/110 éléments');
   if (process.env.AGI_R_SAVE_PHOTOS) await dialog.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-dialog.png` });
   await dialog.getByRole('button', { name: 'Créer la salle' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Étage de bureau');
@@ -927,30 +927,50 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   // The plan spans x −10..10 and z −7..7 around its centre: the corridor ends at x = 8.
   const scale = Math.min(box.width / 20, box.height / 14);
   const at = (x: number, z: number) => ({ x: box.x + box.width / 2 + x * scale, y: box.y + box.height / 2 + z * scale });
-  await page.mouse.move(at(8, -1).x, at(8, -1).y);
-  await page.mouse.down();
-  await page.mouse.move(at(10, 1).x, at(10, 1).y, { steps: 6 });
-  await page.mouse.up();
+  const stroke = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(at(...from).x, at(...from).y);
+    await page.mouse.down();
+    await page.mouse.move(at(...to).x, at(...to).y, { steps: 6 });
+    await page.mouse.up();
+  };
+  // An existing plan opens with the hand; the pen draws a room from the corridor's east wall
+  // outward: it is set against that wall.
+  await expect(dialog.getByRole('button', { name: 'Main' })).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Stylo' }).click();
+  await stroke([8, -1], [10, 1]);
   await expect(plan).toHaveAttribute('data-plan-rooms', '9');
-  // A sliding door 1.2 m wide: type and width chosen before clicking the wall.
-  await dialog.getByRole('button', { name: 'Ouverture', exact: true }).click();
-  await dialog.locator('[data-plan-opening-kind]').selectOption('sliding');
+  // A sliding door 1.2 m wide: chosen in the pen bar, then a click on the wall.
+  await dialog.locator('[data-opening-kind="sliding"]').click();
   await expect(dialog.locator('[data-plan-opening-width]')).toHaveValue('1.2');
   await page.mouse.click(at(8, 0).x, at(8, 0).y);
   await expect(plan).toHaveAttribute('data-plan-doors', '8');
+  await expect(plan).toHaveAttribute('data-plan-selection', 'door:porte-8');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
-  // The new room gets the « Local technique » theme.
-  await dialog.getByRole('button', { name: 'Choisir', exact: true }).click();
+  // A stroke across the meeting room (x = −6) splits it; the hand then removes that wall and the
+  // two halves merge again.
+  await stroke([-6, 1.05], [-6, 4.95]);
+  await expect(plan).toHaveAttribute('data-plan-rooms', '10');
+  await dialog.getByRole('button', { name: 'Main' }).click();
+  await page.mouse.click(at(-6, 3).x, at(-6, 3).y);
+  await expect(plan).toHaveAttribute('data-plan-selection', 'wall:z:-6');
+  await page.keyboard.press('Delete');
+  await expect(plan).toHaveAttribute('data-plan-rooms', '9');
+  // The new room gets the « Local technique » theme from its context bar.
   await page.mouse.click(at(9.5, 0.5).x, at(9.5, 0.5).y);
   await expect(plan).toHaveAttribute('data-plan-selection', 'room:piece-9');
   await dialog.locator('[data-plan-theme]').selectOption('technical');
   // The wall between the offices 1 and 2 (x = −4) dragged 0.5 m east: both offices follow.
-  await page.mouse.move(at(-4, -3).x, at(-4, -3).y);
-  await page.mouse.down();
-  await page.mouse.move(at(-3.5, -3).x, at(-3.5, -3).y, { steps: 5 });
-  await page.mouse.up();
+  await stroke([-4, -3], [-3.5, -3]);
   await expect(plan).toHaveAttribute('data-plan-selection', 'wall:z:-3.5');
   await expect(plan).toHaveAttribute('data-plan-valid', 'true');
+  // Undo and redo, one gesture at a time.
+  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Rétablir', exact: true }).click();
+  // The wheel zooms around the pointer.
+  const zoom = Number(await plan.getAttribute('data-plan-scale'));
+  await page.mouse.move(at(0, 0).x, at(0, 0).y);
+  await page.mouse.wheel(0, -200);
+  await expect.poll(async () => Number(await plan.getAttribute('data-plan-scale'))).toBeGreaterThan(zoom);
   await dialog.getByRole('button', { name: 'Appliquer à la salle en cours' }).click();
   await expect(dialog).toBeHidden();
   const rebuilt = await downloadRoom(page);

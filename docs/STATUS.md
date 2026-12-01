@@ -108,6 +108,32 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Plan 2D : deux modes, Stylo et Main (PL-2a, PL-2b en partie, 2026-12-01)
+
+Étude : [docs/24](24-outils-plan-2d.md).
+
+- **Stylo** (`interpretStroke`, pur) : le geste décide.
+  - Glisser dans le vide trace une pièce ; depuis un mur, une pièce collée à ce mur.
+  - D’un mur à l’autre à travers une pièce, une cloison la divise (`splitRoom`).
+  - Un clic sur un mur pose une ouverture du type courant ; glisser le long d’un mur donne une ouverture aussi large que le geste.
+  - Les refus sont dits en clair (chevauchement, trop petit, extérieur, angle).
+  - L’ouverture suit le pointeur avant le clic.
+- **Main** : choisir et glisser une pièce, un mur ou une ouverture. Suppr supprime ; supprimer un mur réunit ses deux pièces quand elles forment un rectangle (`mergeRooms`).
+- **Barre contextuelle** à côté de la sélection (nom, thème, finitions, type, largeur, position) ; le panneau latéral de la fenêtre est retiré. Les réglages du plan sont dans le pied de la fenêtre.
+- **Navigation et historique** :
+  - zoom à la molette autour du pointeur, déplacement au clic droit ou à Espace, « Tout voir » (F) ;
+  - Annuler et Rétablir, un geste par pas ;
+  - raccourcis P, V, 1 à 5, Suppr, Échap.
+- **Mise en page stable** : le plan occupe la hauteur libre et ne bouge jamais sous le pointeur. Les messages sont posés par-dessus, et la barre du stylo garde sa place, même invisible.
+- **Modules** :
+  - `apps/plan/view.ts`, `history.ts`, `render.ts` ;
+  - `content/floor-plan-ops.ts` ;
+  - `apps/floor-plan-dialog.ts` réduit à l’assemblage.
+- **Tests** :
+  - `tests/plan-editor.test.ts` (vue, zoom, historique, chaque geste du stylo et ses refus, diviser, fusionner) ;
+  - e2e « plan d’étage » refait : pièce collée au stylo, porte coulissante, cloison puis mur supprimé, thème, mur glissé, annuler et rétablir, zoom.
+- **Reste à faire** : poignées, aimantation aux bords voisins, cotes saisies pendant un geste (PL-2c), sélection multiple et copier/coller (PL-2d).
+
 ## Plan 2D : étude des outils d’édition (2026-12-01)
 
 Étude : [docs/24](24-outils-plan-2d.md). Elle couvre :
