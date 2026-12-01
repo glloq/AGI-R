@@ -455,6 +455,11 @@ export function startSession(
       } else if (entity) queue.push({ type: 'interact', entity: entity.id });
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
+    if (key === ' ') {
+      // Space hops (and never scrolls the page while playing).
+      event.preventDefault();
+      if (!event.repeat && !firstPerson) queue.push({ type: 'jump' });
+    }
     if (key === 'b' && !event.repeat) binoculars = !binoculars;
     if (key === 'n' && !event.repeat && !options.editable) {
       pressed.clear();

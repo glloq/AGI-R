@@ -15,6 +15,12 @@ const pieces = {
   ramp: { label: 'Rampe', solid: false, shape: 'ramp', slope: '-z', size: [0.8, 0.3, 1.4], y: 0.15 },
   // 0.6 m up over 1.2 m: ten 6 cm risers, twice as steep as a ramp.
   stairs: { label: 'Escalier', solid: false, shape: 'stairs', slope: '-z', size: [0.8, 0.6, 1.2], y: 0.3 },
+  // A ramp rising sideways: driven along, one track runs lower than the other.
+  bank: { label: 'Dévers', solid: false, shape: 'ramp', slope: '+x', size: [1.4, 0.3, 2], y: 0.15 },
+  // 5 cm board, narrower than the robot: under one track at a time (suspension).
+  bump: { label: 'Latte (bosse de 5 cm)', solid: true, size: [0.3, 0.05, 0.24], y: 0.025 },
+  // 12 cm: above a step (7 cm), reached with a hop (Space).
+  'jump-step': { label: 'Marche haute (saut)', solid: true, size: [1, 0.12, 0.6], y: 0.06 },
   lift: { label: 'Ascenseur', solid: true, size: [0.8, 0.06, 0.8], y: 0.03,
     mechanism: { type: 'elevator', mode: 'auto', travel: 0.8, speed: 0.4, dwell: 2 } },
   'ceiling-light': { label: 'Plafonnier', solid: false, size: [0.8, 0.08, 0.4], y: 2.3,

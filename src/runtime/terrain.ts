@@ -6,6 +6,10 @@ type Locate = (entity: Entity) => Vec3;
 /** Highest ledge R-01 climbs without a ramp (tracks over a threshold), in metres. */
 export const STEP_HEIGHT = 0.07;
 export const GRAVITY = 9.81;
+/** Height of R-01's hop (Space): with a step, it gets onto a ledge of 15 cm at most. */
+export const JUMP_HEIGHT = 0.08;
+/** Take-off speed (m/s) for that height under GRAVITY. */
+export const JUMP_SPEED = Math.sqrt(2 * GRAVITY * JUMP_HEIGHT);
 /** Reference floor of every room: authored floors have their top at y = 0. */
 export const BASE_FLOOR = 0;
 

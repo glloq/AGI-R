@@ -1,7 +1,7 @@
 /** The game controls, shown in the « Aide » window of every page. */
 export const controlsHelp = `
   <h3>Conduire et regarder</h3>
-  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd> : zoom · <kbd>B</kbd> : jumelles.</p>
+  <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd> : zoom · <kbd>B</kbd> : jumelles · <kbd>Espace</kbd> : petit saut (8 cm, avec la marche : un rebord de 15 cm).</p>
   <h3>Agir</h3>
   <p><kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> : lampe · <kbd>N</kbd> : carnet.</p>
   <h3>Vue du robot et photo</h3>

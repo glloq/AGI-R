@@ -4,9 +4,9 @@ import type { Entity } from '../content/room';
  * Sound cues of the engine, chosen by mechanism type (never by room): what the robot touches
  * answers with a short synthesized sound. Pure: the session decides when, the player how.
  */
-export type Cue = 'click' | 'door-open' | 'door-close' | 'unlock' | 'success' | 'error' | 'thud' | 'insert' | 'lift' | 'detect' | 'shutter' | 'lamp';
+export type Cue = 'click' | 'door-open' | 'door-close' | 'unlock' | 'success' | 'error' | 'thud' | 'insert' | 'lift' | 'detect' | 'shutter' | 'lamp' | 'hop';
 
-export const CUES: readonly Cue[] = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp'];
+export const CUES: readonly Cue[] = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'];
 
 type Signal = boolean | number;
 
@@ -49,6 +49,7 @@ export function cueForAction(action: { type: string; entity?: string }, result: 
   if (action.type === 'answer') return result === 'accepted' ? undefined : result === 'incorrect' ? 'error' : undefined;
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'push-block') return 'thud';
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'item') return 'insert';
+  if (action.type === 'jump') return result ? 'hop' : undefined;
   if (action.type === 'grip') return result === 'blocked' || result === 'empty' ? 'error' : 'click';
   return undefined;
 }

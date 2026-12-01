@@ -59,4 +59,6 @@ export type WorldAction =
   | { readonly type: 'answer'; readonly entity: string; readonly text: string }
   /** Neck up or down by one step (refused if the head would hit something). */
   | { readonly type: 'head'; readonly direction: -1 | 1 }
-  | { readonly type: 'lamp' };
+  | { readonly type: 'lamp' }
+  /** A small hop (Space), only from the ground and with room above the head. */
+  | { readonly type: 'jump' };

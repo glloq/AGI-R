@@ -85,6 +85,27 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Chenilles suspendues, petit saut et terrain accidenté (2026-12-01)
+
+Décision : [ADR 0017](adr/0017-suspension-chenilles-et-saut.md).
+
+- **Suspension** :
+  - Le sol est échantillonné sous l’avant et l’arrière de chaque chenille. Chaque chenille prend sa hauteur et sa pente.
+  - Le châssis reste presque droit : 30 % du roulis, au plus 7° environ, et 45 % du tangage, au plus 10° environ.
+  - Des ressorts amortis font monter une chenille sur une bosse et enfoncer le châssis à l’atterrissage, sans différence de comportement entre 20 et 30 images par seconde.
+  - Le R-01 low poly a des chenilles séparées avec un bras de suspension, sous un châssis séparé ; le modèle détaillé prend la pose moyenne.
+  - Le canvas expose `data-suspension` (hauteur des chenilles gauche et droite, roulis et tangage du châssis).
+- **Saut** : sur la touche Espace, l’action rejouable `jump` fait sauter de 8 cm, seulement depuis le sol et avec de la place au-dessus de la tête. Avec la marche, le robot monte sur un rebord de 15 cm au plus. Le saut a son son et figure dans l’aide. La gravité est intégrée exactement sur le tick.
+- **Salle « Terrain accidenté »** (`?page=studio&scene=accidente`) : dévers de 4 m, bosse (montée, palier, descente), lattes de 5 cm sous une chenille à la fois, escalier vers une plateforme à 0,6 m et rampe de retour, marche jaune de 12 cm à franchir en sautant. Deux zones servent d’objectifs : la plateforme et la marche haute.
+- **Catalogue** : « Dévers », « Latte (bosse de 5 cm) » et « Marche haute (saut) » rejoignent la rampe, l’escalier et les plateformes dans « Construction ».
+- **Tests** :
+  - `tests/jump.test.ts` (hauteur, pas de second saut en l’air, poutre basse, rebord de 12 cm oui et de 20 cm non, instantané en l’air) ;
+  - `tests/suspension.test.ts` (sol plat, dévers, montée et descente, en l’air, ressort à 20 et à 30 images par seconde) ;
+  - `tests/suspension-rig.test.ts` (chenilles pendantes en l’air, châssis enfoncé à l’atterrissage puis stabilisé) ;
+  - `tests/rough-terrain.test.ts` (escalier et rampe, marche franchie seulement en sautant, lattes, dévers) ;
+  - e2e « terrain accidenté » (chenille basse dans le dévers, roulis limité, saut à la barre Espace).
+- **Limites** : la suspension est visuelle et la logique garde un seul sol. Les objets portés n’en ont pas. La lampe du robot ne suit pas l’assiette du châssis.
+
 ## Ombres et éclairage : créneaux, lampe du robot, panneau « Éclairage » et salle à une lampe (2026-12-01)
 
 Décision : [ADR 0016](adr/0016-ombres-par-creneaux.md).

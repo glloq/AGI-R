@@ -895,3 +895,42 @@ test('sons : l’interrupteur et la porte se font entendre, plus rien une fois l
   // The choice is remembered by the browser.
   expect(await page.evaluate(() => localStorage.getItem('agi-r-sound'))).toBe('off');
 });
+
+test('terrain accidenté : chenille basse dans le dévers, châssis presque droit, saut à la barre espace', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 300_000 : 120_000);
+  await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  await page.goto('./?page=studio&scene=accidente');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const suspension = async () => (await canvas.getAttribute('data-suspension'))!.split(',').map(Number) as [number, number, number, number];
+  // Flat floor: both tracks at rest.
+  await page.clock.runFor(600);
+  const [left0, right0] = await suspension();
+  expect(Math.abs(left0 - right0)).toBeLessThan(0.005);
+  // Along the cross slope (rising east), facing north: the left track runs lower.
+  await goTo(page, -3.55, 1.2);
+  await goTo(page, -3.55, -1.0);
+  await goTo(page, -2.7, -1.0);
+  await face(page, 0, true);
+  await page.clock.runFor(800);
+  const [left, right, roll] = await suspension();
+  expect(right - left).toBeGreaterThan(0.05);
+  expect(roll).toBeGreaterThan(0);
+  expect(roll).toBeLessThan(0.12);
+  // Back on the floor: Space hops 8 cm.
+  await goTo(page, -2.0, 2.6);
+  await page.keyboard.press('Space');
+  let highest = 0;
+  for (let i = 0; i < 10; i++) {
+    await page.clock.runFor(33);
+    highest = Math.max(highest, Number((await canvas.getAttribute('data-robot-position'))!.split(',')[1]));
+  }
+  expect(highest).toBeGreaterThan(0.05);
+  await page.clock.runFor(600);
+  await expect(canvas).toHaveAttribute('data-robot-position', /^[-\d.]+,0\.000,/);
+});

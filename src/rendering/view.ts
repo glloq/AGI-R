@@ -19,6 +19,7 @@ import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
+import { SuspensionRig } from './suspension-rig';
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
@@ -67,6 +68,10 @@ export class View {
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private readonly lowPoly = new LowPolyRobot();
+  /** Suspension of the drawn robot (tracks and chassis springs). */
+  private readonly suspension = new SuspensionRig();
+  /** Holds the detailed GLB robot: it takes the chassis pose whole (its tracks are in its mesh). */
+  private readonly visualPose = new T.Group();
   private visual?: RobotVisual;
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
@@ -236,7 +241,7 @@ export class View {
     this.lamp.shadow.camera.far = 4;
     this.lamp.shadow.bias = -0.0008;
     this.lamp.shadow.normalBias = 0.02;
-    this.robot.add(this.placeholder, this.lamp, this.lamp.target);
+    this.robot.add(this.placeholder, this.lamp, this.lamp.target, this.visualPose);
     // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
     // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
     this.noCachedShadow(this.robot);
@@ -266,7 +271,7 @@ export class View {
       if (this.disposed) return;
       this.visual = new RobotVisual(template);
       this.lease.adopt(this.visual.group);
-      this.robot.add(this.visual.group);
+      this.visualPose.add(this.visual.group);
       this.noCachedShadow(this.visual.group);
       this.placeholder.visible = false;
       this.changes++;
@@ -362,10 +367,16 @@ export class View {
       this.beam.visible = world.beams.length > 0;
     }
     this.robot.position.set(...world.player);
-    // Heading, then tilt so the tracks follow a ramp (identity on flat ground).
+    // Heading only: the suspension (rig) gives each track its height and slope and keeps the
+    // chassis nearly level (low poly model); the detailed model takes the chassis pose whole.
     this.heading.setFromAxisAngle(this.up, world.heading);
-    this.tilt.setFromUnitVectors(this.up, this.normal.set(...world.groundNormal));
-    this.robot.quaternion.multiplyQuaternions(this.tilt, this.heading);
+    this.robot.quaternion.copy(this.heading);
+    const pose = this.suspension.update(world);
+    this.lowPoly.setPose(pose);
+    this.visualPose.position.y = (pose.left.lift + pose.right.lift) / 2;
+    this.visualPose.rotation.set((pose.left.pitch + pose.right.pitch) / 2, 0, pose.chassis.roll);
+    if (this.suspension.moving) this.changes++;
+    this.renderer.domElement.dataset.suspension = [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(',');
     this.lamp.intensity = lamp ? 6 : 0;
     // The lamp is on the head: it follows the neck height (same offset as the game logic).
     this.lamp.position.y = ROBOT_LAMP.offset[1] + world.body.head;

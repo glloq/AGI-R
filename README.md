@@ -27,6 +27,7 @@ Chaque salle est **fermée** (plafond, murs jusqu’au plafond, portes encadrée
 - **Lumières et marquages** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=lumieres) : lampes, ombre-indice et capteur de lumière, marquages révélés par une lampe.
 - **Hauteurs et passerelles** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=hauteurs) : trois niveaux sous 4 m, escaliers, mezzanine suspendue, passerelle, ascenseurs cyclique et automatique, chute, blocs qui tombent, s’empilent et montent en ascenseur.
 - **Plateformes, ascenseurs et mezzanine** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=plateformes) : rampes, plateforme, passage bas, trois ascenseurs et mezzanine.
+- **Terrain accidenté** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=accidente) : dévers, bosse, lattes, escalier et plateforme, marche de 12 cm à sauter (Espace) ; chaque chenille suit son sol, le châssis reste presque droit.
 - **Une seule lampe** — [la salle](https://glloq.github.io/AGI-R/?page=studio&scene=lampe) : salle noire, un interrupteur allume la lampe du centre et ses ombres ; la lampe du robot porte les siennes.
 - **Robot et échelle** — [Exploration à batterie limitée](https://glloq.github.io/AGI-R/?page=studio&scene=battery) · [Bureau à taille humaine](https://glloq.github.io/AGI-R/?page=studio&scene=demo) · [Galerie du kit low poly](https://glloq.github.io/AGI-R/?page=studio&scene=kit).
 

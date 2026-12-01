@@ -31,6 +31,7 @@ Chaque lien ouvre la salle fermée d’une famille ; le menu « Station » place
 | Lumières et marquages | `?page=studio&scene=lumieres` | Plafonnier, projecteur et ombre-indice, capteur éclairé par la lampe du robot (F) ; marquages révélés par une lampe, code du plafond |
 | Hauteurs et passerelles | `?page=studio&scene=hauteurs` | Escaliers (marches de 6 cm), mezzanine sur piliers (passer dessous), passerelle à 2,4 m, ascenseurs cyclique et automatique, chute au coin sans garde-corps, bloc poussé qui tombe sur la plaque, caisse montée par l’ascenseur cyclique jusqu’à la plaque du sommet |
 | Plateformes, ascenseurs et mezzanine | `?page=studio&scene=plateformes` | Rampe et plateforme, passage bas tête baissée (é), ascenseurs à appel, cyclique et automatique |
+| Terrain accidenté | `?page=studio&scene=accidente` | Dévers : la chenille côté bas descend, le châssis reste presque droit ; bosse et lattes : une chenille à la fois ; marche de 12 cm franchie seulement avec Espace ; rebond à l’atterrissage |
 | Une seule lampe | `?page=studio&scene=lampe` | Salle noire au départ ; l’interrupteur allume la lampe centrale ; les ombres tombent tout autour dans chaque profil ; la lampe du robot (F) porte des ombres en normal |
 | Robot et échelle | `scene=battery`, `scene=demo`, `scene=kit` | Batterie limitée, bureau à taille humaine (passer sous la table), galerie du kit |
 

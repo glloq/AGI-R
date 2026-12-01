@@ -13,7 +13,8 @@ import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../co
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { HEAD, RobotBody } from './robot-body';
-import { GRAVITY, groundAt, groundNormal, rampTop, STEP_HEIGHT } from './terrain';
+import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, JUMP_SPEED, rampTop, STEP_HEIGHT } from './terrain';
+import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
 
@@ -312,6 +313,7 @@ export class World {
       this.changes++;
       return true;
     }
+    if (action.type === 'jump') return this.jump();
     if (action.type === 'interact') return this.interact(action.entity);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
@@ -481,17 +483,34 @@ export class World {
       rampTop(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius) <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
+  /**
+   * A small hop: only standing on the ground, and only with room above the head for the whole
+   * rise (a low beam refuses it). Gravity does the rest (settle); the speed is in the snapshot.
+   */
+  private jump() {
+    if (this.fall !== 0) return false;
+    const [x, floor, z] = this.player;
+    const ground = groundAt(this.bodies, entity => this.position(entity), x, z, robotDimensions.radius, floor);
+    if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_HEIGHT)) return false;
+    this.fall = JUMP_SPEED;
+    this.moving = true;
+    this.changes++;
+    return true;
+  }
+
   /** Vertical motion after a horizontal move: climb a step or slope, stick to it, or fall. */
   private settle(seconds: number) {
     const floor = this.player[1];
     const ground = groundAt(this.bodies, entity => this.position(entity), this.player[0], this.player[2], robotDimensions.radius, floor);
     let next: number;
-    if (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT)) {
+    // Rising (a hop) never lands: the climb is over when gravity has turned the speed down.
+    if (this.fall <= 0 && (ground >= floor - 1e-9 || (this.fall === 0 && floor - ground <= STEP_HEIGHT))) {
       next = ground;
       this.fall = 0;
     } else {
+      // Exact over the tick (constant gravity): a hop reaches its height whatever the tick length.
+      next = Math.max(ground, floor + this.fall * seconds - GRAVITY * seconds * seconds / 2);
       this.fall -= GRAVITY * seconds;
-      next = Math.max(ground, floor + this.fall * seconds);
       if (next === ground) this.fall = 0;
     }
     if (next !== floor) {
@@ -524,6 +543,16 @@ export class World {
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.robotLamp && this.body.lamp &&
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head), point, blocked)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+  }
+
+  /** In the air: rising from a hop or falling (the tracks hang at full travel). */
+  get airborne() {
+    return this.fall !== 0;
+  }
+
+  /** Ground under the front and rear of each track (the visual suspension follows it). */
+  trackSamples() {
+    return sampleTracks(this.bodies, entity => this.position(entity), this.player as [number, number, number], this.heading);
   }
 
   /** Ground normal under the robot (tilts the visual on ramps). */

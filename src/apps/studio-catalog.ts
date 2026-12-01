@@ -8,7 +8,7 @@ import { surfaceMaterials } from '../content/surface-materials';
  * supports are listed: missing families are tracked in docs/20-agir-studio.md, not faked here.
  */
 const categories: readonly { id: string; label: string; match: (value: string) => boolean }[] = [
-  { id: 'construction', label: 'Construction', match: value => ['block', 'surfaced-block', 'partition', 'ramp', 'stairs', 'kit:pillar', 'kit:platform-plate', 'kit:platform-block', 'kit:girder', 'kit:pipe-vertical', 'kit:pipe-horizontal'].includes(value) },
+  { id: 'construction', label: 'Construction', match: value => ['block', 'surfaced-block', 'partition', 'ramp', 'stairs', 'bank', 'bump', 'jump-step', 'kit:pillar', 'kit:platform-plate', 'kit:platform-block', 'kit:girder', 'kit:pipe-vertical', 'kit:pipe-horizontal'].includes(value) },
   { id: 'furniture', label: 'Mobilier', match: value => ['kit:table', 'kit:chair', 'kit:shelf', 'kit:workbench', 'kit:locker', 'kit:server-rack', 'kit:monitor', 'kit:desk-lamp', 'kit:sofa', 'kit:bookcase', 'kit:filing-cabinet', 'kit:whiteboard', 'kit:desk', 'kit:office-chair', 'kit:armchair', 'kit:coffee-table', 'kit:rug', 'kit:tv-stand', 'kit:coat-rack', 'kit:corkboard', 'kit:storage-rack'].includes(value) },
   { id: 'kitchen', label: 'Cuisine et pause', match: value => ['kit:fridge', 'kit:kitchen-counter', 'kit:coffee-machine', 'kit:microwave', 'kit:vending-machine', 'kit:water-cooler'].includes(value) },
   { id: 'equipment', label: 'Équipement', match: value => ['kit:microscope', 'kit:beaker-rack', 'kit:computer-tower', 'kit:printer', 'kit:drill-press', 'kit:conveyor', 'kit:optical-table', 'kit:lens-mount', 'kit:generator', 'kit:tank'].includes(value) },
