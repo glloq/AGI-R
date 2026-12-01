@@ -9,6 +9,8 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   // Same reason: real-time scenarios take several times longer there than on a workstation.
   timeout: process.env.CI ? 60_000 : 30_000,
+  // A scene reload (chunk, session, first frame) takes several seconds there: assertions wait 10 s.
+  expect: { timeout: process.env.CI ? 10_000 : 5_000 },
   use: {
     baseURL: 'http://127.0.0.1:4173/AGI-R/',
     // A screenshot of each failed test (uploaded by the CI with the page snapshot).

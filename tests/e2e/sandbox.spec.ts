@@ -807,6 +807,11 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
+  // CI only: the photo is sometimes never taken (the simulation stops). The page errors and the
+  // boot message go into the failure message to tell a throwing draw from a lost context.
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
   await page.goto('./?page=sandbox&scene=materials');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
@@ -847,8 +852,9 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     await expect.poll(async () => {
       state = `${await page.locator('[data-status]').textContent()} · photos ${await canvas.getAttribute('data-photos')} · tics ${await canvas.getAttribute('data-simulation-ticks')}`;
       return Number(await canvas.getAttribute('data-photos'));
-    }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
-      throw new Error(`${(error as Error).message}\n${shooting} · état : ${state}`);
+    }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(async (error: unknown) => {
+      const boot = await page.locator('[data-boot-message]').textContent({ timeout: 2000 }).catch(() => '');
+      throw new Error(`${(error as Error).message}\n${shooting} · état : ${state} · démarrage : ${boot} · erreurs : ${pageErrors.join(' | ') || 'aucune'}`);
     });
     // 3 s ahead of the page's clock: still in the future when the call lands, even on a slow
     // runner (R-01 stands still meanwhile).
