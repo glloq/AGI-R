@@ -85,6 +85,29 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Studio : catalogue pour ajouter, inspecteur pour régler (2026-12-01)
+
+Audit et règles : [docs/20, « Responsabilités des panneaux »](20-agir-studio.md#responsabilités-des-panneaux).
+
+- **Gauche, choisir et ajouter** :
+  - la liste « Entité » ;
+  - le catalogue, sans matériaux ni textures ;
+  - l’arborescence ;
+  - « Générer » (secret visuel).
+- **Ajout depuis le catalogue** : un clic pose l’élément au centre de la vue, ou à la place libre la plus proche. Le bouton « Ajouter au centre de la vue » de l’inspecteur est retiré.
+- **Droite, régler** : l’inspecteur ne montre que les sections qui s’appliquent à la sélection (`src/content/inspector-profile.ts`) :
+  - matériau texturé avec rugosité, émission et métal pour les murs, sols, plafonds et blocs ;
+  - couleur seulement, avec la raison, pour les meubles du kit et les mécanismes ;
+  - contenu seulement pour les marquages ;
+  - rien d’apparence pour les lumières ;
+  - signaux seulement pour ce qui a une entrée ou une sortie.
+- **Matériau sur une seule face** : choisir un matériau pour une face d’un objet qui n’en a pas encore donne du béton teinté de sa couleur aux autres faces. C’est la règle de l’ancien glisser-déposer.
+- **Défaut corrigé** : la case « Plateau et pieds » s’affichait pour tous les objets.
+- **Tests** :
+  - `tests/inspector-profile.test.ts` ;
+  - e2e « panneaux séparés » ;
+  - e2e mis à jour : matériau du sol choisi dans l’inspecteur, ajout par le catalogue.
+
 ## Soleils d’ambiance à 120° et soleil à ombre orientable (2026-12-01)
 
 Décision : [ADR 0018](adr/0018-soleils-d-ambiance-en-sonde.md).

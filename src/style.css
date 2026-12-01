@@ -127,7 +127,8 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .sandbox-editor .studio-dimensions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .sandbox-editor input, .sandbox-editor select { max-width: 100%; min-width: 0; }
 .sandbox-editor .hint { font-size: 0.85rem; }
-.sandbox-editor [hidden] { display: none; }
+/* !important: « label.inline » (display: flex) is more specific and showed hidden fields. */
+.sandbox-editor [hidden] { display: none !important; }
 
 /* AGI-R Studio: catalogue | 3D view | inspector, tests below. */
 main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
@@ -316,3 +317,8 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
    scene tree is outlined. */
 .light-part { border-left: 2px solid transparent; padding-left: 6px; margin-left: -8px; }
 .light-part[data-focused='true'] { border-left-color: var(--accent, #4cd9ff); }
+
+/* Left panel: the selection list above the catalogue and the tree (choosing on the left,
+   settings on the right). */
+.studio-pick { display: grid; gap: 4px; margin-bottom: 8px; }
+.studio-pick select { width: 100%; }

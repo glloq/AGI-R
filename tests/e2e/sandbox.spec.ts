@@ -606,7 +606,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
   // « materials » is a station of a presentation room: its ids are scoped.
-  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
+  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
   await page.getByRole('button', { name: 'Centrer la vue' }).click();
   await editCanvas.scrollIntoViewIfNeeded();
@@ -634,16 +634,17 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await page.keyboard.press('r');
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
-  await panel.getByLabel(/^Élément/).selectOption('block');
-  await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+  // Adding is the catalogue's job (left): a click adds the element at the centre of the view.
+  const search = page.getByLabel('Rechercher', { exact: true });
+  await page.locator('[data-catalog-item="block"]').click();
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
   await editCanvas.focus();
   await page.keyboard.press('Control+z');
-  await expect(panel.getByLabel(/^Entité/).locator('option[value="block-1"]')).toHaveCount(0);
+  await expect(page.locator('[data-edit-entity]').locator('option[value="block-1"]')).toHaveCount(0);
   // Three pieces and a wire, undone and redone, all from the 3D editor.
-  for (const kind of ['switch', 'door', 'lamp']) {
-    await panel.getByLabel(/^Élément/).selectOption(kind);
-    await page.getByRole('button', { name: 'Ajouter au centre de la vue' }).click();
+  for (const [kind, name] of [['switch', 'Interrupteur'], ['door', 'Porte verticale'], ['lamp', 'Voyant']] as const) {
+    await search.fill(name);
+    await page.locator(`[data-catalog-item="${kind}"]`).click();
     await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
   }
   await panel.getByLabel(/^Source/).selectOption('switch-1');
@@ -659,7 +660,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await panel.getByLabel(/^Entité/).selectOption('materials-1-crate');
+  await page.locator('[data-edit-entity]').selectOption('materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
   await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');

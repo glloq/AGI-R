@@ -6,6 +6,7 @@ import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/decal';
 import { paintSurface } from '../rendering/surfaces/procedural';
 import { imagePicker } from './image-picker';
+import { inspectorProfile } from '../content/inspector-profile';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -26,7 +27,7 @@ const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', 
 export const entityFieldsMarkup = `
   <label class="inline" data-colliders-label hidden><input data-colliders type="checkbox"> Plateau et pieds : le robot passe dessous</label>
   <fieldset class="entity-surface" data-surface-fields>
-    <legend>Matériau des faces</legend>
+    <legend>Matériau (texture, teinte, rugosité, émission, métal)</legend>
     <label>Faces <select data-surface-face></select></label>
     <label>Matériau <select data-surface-material></select></label>
     <div class="studio-dimensions">
@@ -146,7 +147,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       metalness.value = surface?.metalness !== undefined ? String(surface.metalness) : '';
     } else {
       const override = surface?.faces?.[target];
-      fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Aucun (choisir d’abord « Toutes les faces »)');
+      fillMaterials(override?.material ?? '', surface ? 'Comme les autres faces' : 'Couleur unie (kit)');
       const effective = entity ? faceSurface(entity, target) : undefined;
       tint.value = override?.tint ?? effective?.tint ?? '#ffffff';
       scale.value = override?.scale !== undefined ? String(override.scale) : '';
@@ -211,7 +212,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
       colliders.checked = Boolean(next?.colliders);
-      surfaceFields.hidden = !next || isDecal || next.shape === 'ramp' || next.shape === 'stairs';
+      surfaceFields.hidden = !next || !inspectorProfile(next).material;
       for (const element of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-surface-fields] :is(input,select)')) element.disabled = !next;
       showSurface();
       texture.replaceChildren(...textures().map(choice => new Option(choice.label, choice.id)));
@@ -252,7 +253,11 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         if (!faceName) {
           if (!material.value) delete next.surface;
           else next.surface = { ...next.surface, material: material.value, tint: chosenTint, scale: chosenScale, ...finish };
-        } else if (next.surface) {
+        } else if (!next.surface) {
+          // A first material on one face: the other faces keep the body colour as plain concrete
+          // (same rule as before materials moved from the catalogue to the inspector).
+          if (material.value) next.surface = { material: 'concrete', tint: next.color, faces: { [faceName]: { material: material.value, tint: chosenTint, scale: chosenScale, ...finish } } };
+        } else {
           const facesNow = { ...next.surface.faces };
           if (!material.value) delete facesNow[faceName];
           else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale, ...finish };

@@ -347,9 +347,8 @@ export function mount(host: HTMLElement) {
         return;
       }
       const rect = stage.getBoundingClientRect();
-      tools.drop(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
+      tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
     },
-    textures: async () => (await import('../loading/pictures')).listPictures(),
   });
   stage.addEventListener('dragover', event => {
     if (!dragged || !editor.editing) return;
@@ -420,7 +419,8 @@ export function mount(host: HTMLElement) {
       editStatus.textContent = describeError(error);
     }
   };
-  const textures = mountTextures(host, () => catalog.refresh());
+  // An imported texture joins the material choices of the inspector at once.
+  const textures = mountTextures(host, () => void editor.refreshTextures());
   // Blender exchanges and the game-wide kit pack, applied to the room at once.
   mountStudioKit(host, {
     room: () => (active ? editor.document ?? session.world.room : undefined),

@@ -1,7 +1,7 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { rotateEntity, tiltEntity } from '../content/room-edit';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
-import { createPiece, pieceOptions } from '../content/pieces';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
@@ -30,14 +30,14 @@ export const sandboxEditorMarkup = `
         </select></label>
       </div>
       <form data-edit-form>
-        <label>Entité <select data-edit-entity></select></label>
         <div class="object-settings" data-object-settings></div>
         <details class="edit-group" open data-appearance><summary>Apparence</summary>
-        <p class="hint">Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
-        <label>Couleur <input data-edit-color type="color"></label>
+        <p class="hint" data-face-hint>Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
+        <label data-color-label>Couleur <input data-edit-color type="color"></label>
+        <p class="hint" data-material-refusal hidden></p>
         ${entityFieldsMarkup}
         </details>
-        <details class="edit-group" open><summary>Position et forme</summary>
+        <details class="edit-group" open data-transform><summary>Position et forme</summary>
         <label>Nom <input data-edit-label maxlength="80"></label>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
@@ -49,6 +49,7 @@ export const sandboxEditorMarkup = `
         </div>
         <button type="submit">Appliquer à l’entité</button>
         </details>
+        <div data-selection-actions>
         <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
           <option value="">Choisir…</option>
           <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
@@ -70,8 +71,9 @@ export const sandboxEditorMarkup = `
           <button type="button" data-edit-isolate title="N’afficher que la sélection (I)">Isoler</button>
           <button type="button" data-edit-show-all>Tout afficher</button>
         </div>
+        </div>
       </form>
-      <fieldset class="sandbox-links">
+      <fieldset class="sandbox-links" data-signal-fields>
         <legend>Signaux</legend>
         <label>Source <select data-edit-from></select></label>
         <label>Destination <select data-edit-to></select></label>
@@ -79,10 +81,6 @@ export const sandboxEditorMarkup = `
         <label>Connexion existante <select data-edit-links></select></label>
         <button type="button" data-edit-unlink>Déconnecter</button>
       </fieldset>
-      <div class="actions">
-        <label>Élément <select data-edit-piece></select></label>
-        <button type="button" data-edit-add>Ajouter au centre de la vue</button>
-      </div>
       <details class="edit-help"><summary>Aide de l’édition</summary>
         <p class="hint">Cliquez un objet pour le choisir (<kbd>Maj</kbd>+clic : plusieurs), puis glissez-le pour le déplacer sur la grille.
         <kbd>R</kbd> quart de tour · <kbd>Suppr</kbd> supprimer · <kbd>Échap</kbd> désélectionner · flèches : déplacer d’un pas · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> hauteur · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>.
@@ -109,7 +107,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft);
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
-  const selection = q<HTMLSelectElement>('[data-edit-entity]');
+  // Choosing what to edit is on the left (with the catalogue and the tree), settings on the right.
+  const selection = root.querySelector<HTMLSelectElement>('[data-edit-entity]')!;
   const label = q<HTMLInputElement>('[data-edit-label]');
   const positions = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-position]')];
   const sizes = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-size]')];
@@ -118,19 +117,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const message = q<HTMLElement>('[data-edit-message]');
   const undoButton = q<HTMLButtonElement>('[data-edit-undo]');
   const redoButton = q<HTMLButtonElement>('[data-edit-redo]');
-  const piece = q<HTMLSelectElement>('[data-edit-piece]');
   const sources = q<HTMLSelectElement>('[data-edit-from]');
   const destinations = q<HTMLSelectElement>('[data-edit-to]');
   const existing = q<HTMLSelectElement>('[data-edit-links]');
   const unlink = q<HTMLButtonElement>('[data-edit-unlink]');
-  for (const [value, text] of pieceOptions()) piece.add(new Option(text, value));
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
   /** Shows the material of one face of the selection and outlines it in the view. */
   function chooseFace(face: Face | undefined) {
     const current = entity();
-    const shown = current && face && !current.model && current.mechanism?.type !== 'decal' ? face : '';
+    const shown = current && face && inspectorProfile(current).material ? face : '';
     fields.selectFace(shown);
     highlightFace();
   }
@@ -260,6 +257,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     sizes.forEach((field, i) => { field.value = current ? String(current.size[i]) : ''; });
     color.value = current?.color ?? '#000000';
     fields.load(current);
+    showSections(current);
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
       if (!control.closest('[data-object-settings]')) control.disabled = !current;
@@ -269,6 +267,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     showLinks();
     stage.querySelector('canvas')?.setAttribute('data-edit-selection', current?.id ?? '');
     stage.querySelector('canvas')?.setAttribute('data-edit-group', String(group().length));
+  }
+
+  /**
+   * Only the sections that apply to the selection (inspector-profile.ts): a material for walls,
+   * floors, ceilings and blocks, a colour for kit models and mechanisms, the marking of a decal,
+   * the wiring of what has signals. Nothing selected: the room panel and the room's wiring.
+   */
+  function showSections(current: Entity | undefined) {
+    const profile = current ? inspectorProfile(current) : undefined;
+    const appearance = q<HTMLElement>('[data-appearance]');
+    q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
+    q<HTMLElement>('[data-face-hint]').hidden = !profile?.material;
+    const refusal = q<HTMLElement>('[data-material-refusal]');
+    const reason = current && !profile?.material && !profile?.marking ? materialRefusal(current) : undefined;
+    refusal.hidden = !reason;
+    refusal.textContent = reason ? `Pas de matériau texturé : ${reason}` : '';
+    appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking && q<HTMLElement>('[data-colliders-label]').hidden);
+    q<HTMLElement>('[data-transform]').hidden = !current;
+    q<HTMLElement>('[data-selection-actions]').hidden = !current;
+    panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
   }
 
   /** Same wiring rules as the Studio: typed ports, one link per input. */
@@ -801,16 +819,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     session.edit.focus([x, y + current.size[1] / 2 + 0.12, z]);
     session.orbit = { yaw: session.orbit.yaw, pitch: 0.65, distance: Math.min(3, Math.max(1, 1.8 * span + 0.6)), tilt: 0 };
   };
-  q<HTMLButtonElement>('[data-edit-add]').onclick = () => {
-    if (!draft) return;
-    const [x, , z] = roomCentre(draft);
-    try {
-      const created = createPiece(draft, piece.value, snap(x, 0.05), snap(z, 0.05));
-      commit({ ...draft, entities: [...draft.entities, created] }, created.id);
-    } catch (error) {
-      message.textContent = describeError(error);
-    }
-  };
   q<HTMLButtonElement>('[data-edit-link]').onclick = () => {
     const [to, input] = destinations.value.split('/');
     if (draft && sources.value && to && input) commit({ ...draft, links: [...draft.links, { from: sources.value, to, input }] });
@@ -836,6 +844,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */
     commit(candidate: unknown, id?: string) { return commit(candidate, id ?? selected); },
     select(id: string | undefined) { select(id); },
+    /** Reloads the imported textures offered as materials (after an import or a deletion). */
+    async refreshTextures() {
+      const { listPictures } = await import('../loading/pictures');
+      textures = await listPictures();
+      if (editing()) fields.load(entity());
+    },
     /** Adds or removes an entity from the multiple selection (Shift+click in a list). */
     toggle(id: string) { toggleInSelection(id); },
     /** Ids of the multiple selection, the active one first. */

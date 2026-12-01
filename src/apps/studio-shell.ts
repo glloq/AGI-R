@@ -6,8 +6,9 @@ import { lightingPanelMarkup } from './lighting-panel';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
 
 /**
- * AGI-R Studio layout: one 3D view in the middle, the catalogue on the left, the inspector on
- * the right and the test tools below. Side panels resize with their splitters and hide from the
+ * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
+ * selection, the scene tree) and adding (the catalogue). Right: the inspector, which only sets
+ * the selection or the room (docs/20-agir-studio.md, « Responsabilités des panneaux »). Side panels resize with their splitters and hide from the
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
  * browser (a convenience: nothing breaks without storage).
  */
@@ -75,6 +76,7 @@ ${lightingPanelMarkup}
       ${visualSecretMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
+          <label class="studio-pick" title="Choisir l’objet à régler dans l’inspecteur (aussi : clic dans la vue ou dans l’arborescence)">Entité <select data-edit-entity></select></label>
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
@@ -98,7 +100,6 @@ ${lightingPanelMarkup}
             <button type="button" data-tool-aim>Viser une cible</button>
             <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
             <button type="button" data-tool-spawn>Placer le départ du robot</button>
-            <button type="button" data-open-visual-secret title="Deux images : la photo de A projetée sur B révèle un code">Secret visuel…</button>
           </div>
           ${inspector}
         </aside>

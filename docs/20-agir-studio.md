@@ -18,11 +18,39 @@ Tous les boutons sont dans l’en-tête : scène, Réinitialiser, Éditer/Jouer,
 - **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages.
 - **Pas d’en-tête de site** : la page (GitHub Pages compris) commence directement par la barre du Studio (titre, Scène, Station, boutons).
 - **En jeu**, seule la vue du jeu reste, sur toute la largeur ; l’objectif de la scène apparaît quelques secondes en bandeau (il reste dans « Aide »). Le catalogue et l’inspecteur n’existent qu’en édition.
-- **En édition**, le catalogue (images) est à gauche, la vue au centre avec sa barre de vue, l’inspecteur à droite ; leurs largeurs se règlent et ils se masquent depuis l’en-tête.
+- **En édition**, le panneau de gauche sert à choisir et à ajouter, la vue est au centre avec sa barre de vue, et l’inspecteur à droite sert à régler. Les largeurs des deux panneaux se règlent, et ils se masquent depuis l’en-tête. Voir « Responsabilités des panneaux ».
 - **Tests** (simulation pas à pas, rejeu, trace, signaux en direct, fichiers, textures, plan 2D) s’ouvre sous la vue, en jeu comme en édition, fermé par défaut.
 - **Aide** (commandes, objectif) et **Réglages** (profil, chargement, modèle du robot) sont des fenêtres modales ; le chargement s’affiche lui aussi en fenêtre modale au-dessus de la page.
 
 Le **plan 2D** n’est plus un onglet séparé : « Plan 2D et fichiers » (panneau Tests) ouvre la salle en cours dans le plan 2D (GLB, packs Blender) et « Revenir au Studio 3D » la rapporte dans l’éditeur 3D. Les deux outils travaillent sur le même monde.
+
+## Responsabilités des panneaux
+
+Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
+
+| Panneau | Rôle | Contenu |
+|---|---|---|
+| Gauche | **Choisir et ajouter** | Liste « Entité » (choisir l’objet à régler, comme un clic dans la vue) ; onglets Catalogue (ajouter : glisser dans la vue, ou cliquer pour poser au centre ou à la place libre la plus proche) et Arborescence (choisir, lier, Lumière globale) ; « Générer » (secret visuel) |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Outils de la vue (viser, relier, départ), annuler/rétablir, grille, puis seulement les sections qui s’appliquent à l’objet |
+
+Ce qui a changé :
+
+- **Matériaux et textures importées** : ils ne sont plus dans le catalogue, qui ne contient que des éléments à ajouter. Le matériau se règle sur la sélection, dans l’inspecteur, à la face cliquée ou sur toutes les faces, avec texture en vignettes, teinte, motif, rotation, rugosité, émission et métal. Une texture importée rejoint aussitôt les choix de l’inspecteur.
+- **Ajout** : la liste « Élément / Ajouter au centre de la vue » a quitté l’inspecteur. Un clic dans le catalogue fait la même chose, avec la recherche et les vignettes. Si le centre est occupé, l’élément est posé à la place libre la plus proche.
+- **Choix de l’objet** : la liste « Entité » est passée à gauche, avec le catalogue et l’arborescence.
+- **Inspecteur adapté à l’objet** (`content/inspector-profile.ts`, pur et testé) :
+
+| Objet | Apparence | Signaux |
+|---|---|---|
+| Mur, sol, plafond, bloc, plaque | Matériau texturé par face (le champ Couleur disparaît une fois le matériau posé) | non |
+| Meuble ou décor du kit | Couleur seulement ; l’inspecteur explique que le modèle du kit est gardé (un matériau le remplacerait par une boîte) | non |
+| Mécanisme (interrupteur, porte, levier…) | Couleur seulement | oui |
+| Rampe, escalier | Couleur (les marches du kit restent) | non |
+| Marquage, affiche, document | Contenu du marquage seulement | selon le type |
+| Lampe, spot | Aucune : la section Éclairage règle couleur et intensité | non |
+| Rien | Salle et câblage de la salle ; pas de champs d’objet | oui |
+
+- **Défaut corrigé** : la case « Plateau et pieds : le robot passe dessous » s’affichait pour tous les objets. Une règle CSS plus spécifique annulait l’attribut `hidden`.
 
 ## Modèles de salle
 
@@ -30,7 +58,7 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bure
 
 ## Catalogue et placement
 
-Catégories actuelles : Construction, Mobilier, Cuisine et pause, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor, Prefabs, Matériaux, et les textures importées. Chaque élément est présenté par une vignette rendue avec le kit du jeu.
+Catégories actuelles : Construction, Mobilier, Cuisine et pause, Équipement, Objets, Mécanismes, Électricité et signaux, Optique, Éclairage, Affichage (affiches, tableaux, photos, plans, documents), Énigmes, Gameplay, Décor et Prefabs. Chaque élément est présenté par une vignette rendue avec le kit du jeu. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 
@@ -40,10 +68,9 @@ Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en 
 | Mur | grille de ventilation, clavier, panneau, ventilateur, échelle, vanne | collé à la paroi, quart de tour pour faire face à la pièce |
 | Plafond | plafonnier, chemin de câbles, poutrelle | sous une face tournée vers le bas |
 | Partout | interrupteur, voyant, marquage, spot, capteur de lumière | suit la face visée ; un marquage prend son orientation |
-| Matériau | matériaux et textures importées | appliqué uniquement à la face visée (murs, sol, plafond, blocs) ; refusé sur un modèle du kit |
 | Prefab | assemblages câblés | posé sur une face horizontale |
 
-L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite, et le motif s’affiche. Un clic sur un élément du catalogue le pose au centre de la vue.
+L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d’un solide ou de surface interdite. Un clic sur un élément du catalogue le pose au centre de la vue, ou à la place libre la plus proche (anneaux de 40 px autour du centre).
 
 ## Apparence d’une face
 
@@ -51,7 +78,7 @@ Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section
 
 ## Panneau droit contextuel
 
-Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotation, la liste des entités, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
+Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotation, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
 
 | Type sélectionné | Section |
 |---|---|
@@ -66,7 +93,7 @@ Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotatio
 | Miroir, projecteur, filtre | Optique |
 | Portes logiques, minuteries, séquences | Logique |
 
-Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite « Position, forme et apparence » (nom, position, dimensions, couleur, matériaux par face, marquage), l’alignement, les signaux, puis l’ajout rapide et l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
+Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite l’apparence (seulement ce qui s’applique à l’objet), « Position et forme », l’alignement et les actions sur la sélection, les signaux (seulement pour ce qui a une entrée ou une sortie), puis l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
 
 ## Arborescence et liaisons (assemblage)
 
@@ -98,7 +125,7 @@ Dans le panneau de la salle (aucun objet sélectionné), « Style de salle » pr
 
 La fenêtre montre A, B et A × B (ce que verra le robot). « Nouveau tirage » change le bruit et « Télécharger A et B (PNG) » enregistre les images. « Ajouter à la salle » range les images comme textures importées et pose la station autour du départ du robot. L’image A se trouve 2 m devant, l’écran B 1,8 m à droite (`match` vers A, calage actif), et le terminal avec la porte à gauche. On peut ensuite tout déplacer.
 
-En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Il reste à le taper au terminal. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence » et dans le catalogue des matériaux.
+En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Il reste à le taper au terminal. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence ».
 
 ## Outils de la vue et transformations sur trois axes
 
