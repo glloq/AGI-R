@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { east, west, face, approachPrompt, goTo, robotPosition, setProfile, openTests, selectStation, stationFrame } from './helpers';
+import { east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, openTests, selectStation, stationFrame } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -756,7 +756,7 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   await expect(page.locator('[data-trace]')).toContainText('under-light · actif');
 });
 
-/** Luminance spread (p95 − p5, 0..1) of the photo pixels inside each clue frame it reports. */
+/** WCAG contrast ratio of the photo pixels inside each clue frame it reports: mark against background. */
 async function clueContrast(page: import('@playwright/test').Page) {
   return page.evaluate(async () => {
     const canvas = document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]')!;
@@ -784,12 +784,17 @@ async function clueContrast(page: import('@playwright/test').Page) {
       }
       luminance.sort((a, b) => a - b);
       const at = (q: number) => luminance[Math.min(luminance.length - 1, Math.floor(luminance.length * q))]!;
-      return { id, pixels: luminance.length, spread: Number((at(0.95) - at(0.05)).toFixed(3)) };
+      // The mark against its background, as a WCAG contrast ratio (L1 + 0.05) / (L2 + 0.05): the
+      // brightest (or darkest) 2 % against the median. Thin glyphs cover little of their frame, and
+      // a dark room keeps luminances low: a ratio reads « 42 » in orange on black as it looks.
+      const ratio = (high: number, low: number) => (high + 0.05) / (low + 0.05);
+      const contrast = Math.max(ratio(at(0.98), at(0.5)), ratio(at(0.5), at(0.02)));
+      return { id, pixels: luminance.length, contrast: Number(contrast.toFixed(2)) };
     });
   });
 }
 
-test('lisibilité mesurée : les indices révélés par une lampe restent contrastés sur la photo, en économique comme en normal', async ({ page }) => {
+test('lisibilité mesurée : œil, flèche au sol et code au plafond restent contrastés sur la photo, en économique comme en normal', async ({ page }) => {
   test.setTimeout(process.env.CI ? 300_000 : 120_000);
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
@@ -811,10 +816,18 @@ test('lisibilité mesurée : les indices révélés par une lampe restent contra
   await expect(trace).toContainText('lamp-mark · actif');
   await page.keyboard.press('f');
   await page.clock.runFor(300);
-  /** Robot view, photo, then the contrast of every clue frame the photo reports. */
-  const photograph = async () => {
+  /** Robot view (gaze raised by dragging `lookUp` pixels), photo, then the contrast of every clue frame. */
+  const photograph = async (lookUp = 0) => {
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(600);
+    if (lookUp) {
+      const box = (await canvas.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - lookUp, { steps: 8 });
+      await page.mouse.up();
+      await page.clock.runFor(600);
+    }
     const photos = Number(await canvas.getAttribute('data-photos') ?? 0);
     await page.keyboard.press('e');
     await expect.poll(async () => {
@@ -827,25 +840,36 @@ test('lisibilité mesurée : les indices révélés par une lampe restent contra
     return clues;
   };
   const measured: Record<string, Record<string, number>> = { eco: {}, normal: {} };
-  // Eye: 0.9 m from the north wall, in the lamp beam. Arrow: 1.1 m ahead on the floor.
-  const shots = [{ clue: 'uv-mark', place: at(0, -0.5) }, { clue: 'lamp-mark', place: at(0, 0.55) }] as const;
+  // Eye: 0.9 m from the north wall, in the lamp beam. Arrow: 1.1 m ahead on the floor. Ceiling
+  // code: 2.4 m up, 1.15 m ahead, the gaze raised by about 1.07 rad (0.007 rad per pixel dragged).
+  const shots = [
+    { clue: 'uv-mark', place: at(0, -0.5), towards: at(0, -2.5), lookUp: 0 },
+    { clue: 'lamp-mark', place: at(0, 0.55), towards: at(0, -0.6), lookUp: 0 },
+    { clue: 'ceiling-code', place: at(0.9, 0.6), towards: at(1.2, 1.7), lookUp: 155 },
+  ] as const;
   for (const profile of ['eco', 'normal'] as const) {
     await setProfile(page, profile);
     await canvas.focus();
-    for (const { clue, place } of shots) {
+    for (const { clue, place, towards, lookUp } of shots) {
       await goTo(page, ...place);
-      await face(page, 0, true);
-      const found = (await photograph()).find(item => item.id.endsWith(clue));
+      await faceTowards(page, ...towards);
+      const found = (await photograph(lookUp)).find(item => item.id.endsWith(clue));
+      if (process.env.AGI_R_SAVE_PHOTOS) {
+        const data = await page.locator('img.robot-thumbnail').getAttribute('src');
+        const { writeFileSync } = await import('node:fs');
+        writeFileSync(`${process.env.AGI_R_SAVE_PHOTOS}/${profile}-${clue}.jpg`, Buffer.from(data!.split(',')[1]!, 'base64'));
+        console.log('box', profile, clue, await canvas.getAttribute('data-photo-clues'));
+      }
       expect(found, `${profile} : ${clue} est dans la photo`).toBeDefined();
       expect(found!.pixels, `${profile} : ${clue}`).toBeGreaterThan(100);
-      measured[profile]![clue] = found!.spread;
+      measured[profile]![clue] = found!.contrast;
     }
   }
   console.log('clue-contrast', JSON.stringify(measured));
   for (const { clue } of shots) {
-    // Measured about 0.78 (eye) in both profiles, Chromium software rendering: the floor is half of it.
-    for (const profile of ['eco', 'normal'] as const) expect(measured[profile]![clue], `${profile} : contraste de ${clue}`).toBeGreaterThan(0.25);
-    // The economy profile never takes a clue away (AGENTS): its contrast stays close to normal.
-    expect(measured.normal![clue]! - measured.eco![clue]!, clue).toBeLessThan(0.15);
+    // WCAG asks 3:1 for large text and graphics: every clue must reach it in both profiles.
+    for (const profile of ['eco', 'normal'] as const) expect(measured[profile]![clue], `${profile} : contraste de ${clue}`).toBeGreaterThan(3);
+    // The economy profile never takes a clue away (AGENTS): at least 80 % of the normal contrast.
+    expect(measured.eco![clue]!, clue).toBeGreaterThan(measured.normal![clue]! * 0.8);
   }
 });

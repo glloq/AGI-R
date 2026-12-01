@@ -88,13 +88,15 @@ La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur
 ## Lisibilité des indices mesurée sur capture (P5, E5, 2026-12-01)
 
 - La photo du robot (`capturePhoto`) indique, pour chaque indice qu’elle montre, son cadre dans la photo : les coins de sa boîte, projetés. Le canvas l’expose dans `data-photo-clues`. La photo elle-même est une capture de l’image rendue.
-- E2e « lisibilité mesurée », dans la station « Matériaux et marquages ». Le plafonnier allumé révèle la flèche au sol et la lampe du robot révèle l’œil du mur nord. En économique puis en normal, le robot passe en vue robot et photographie chaque indice. Dans le cadre de l’indice, réduit d’un dixième de chaque côté, le test mesure l’écart de luminance relative entre les centiles 5 et 95. Mesures en Chromium SwiftShader :
-  - œil : 0,83 en économique et 0,80 en normal ;
-  - flèche : 0,62 en économique et 0,48 en normal.
+- E2e « lisibilité mesurée », dans la station « Matériaux et marquages ». Le plafonnier allumé révèle la flèche au sol et la lampe du robot révèle l’œil du mur nord. En économique puis en normal, le robot passe en vue robot et photographie chaque indice. Pour le code au plafond, il lève le regard d’environ 1,07 rad en glissant la souris. Dans le cadre de l’indice, réduit d’un dixième de chaque côté, le test calcule le rapport de contraste WCAG entre le marquage (les 2 % les plus clairs ou les plus sombres) et le fond (la médiane). Mesures en Chromium SwiftShader :
+  - œil : 13,6:1 en économique et 13,1:1 en normal ;
+  - flèche : 10,5:1 en économique et 8,9:1 en normal ;
+  - code « 42 » : 5,9:1 en économique et 6,0:1 en normal.
 
-  Seuils : plus de 0,25 dans chaque profil, et une perte de moins de 0,15 du normal à l’économique, puisque le profil économique ne doit jamais retirer un indice.
+  Seuils : 3:1 au moins, le seuil WCAG pour les grands caractères et les graphismes, et en économique au moins 80 % du contraste mesuré en normal.
+- Méthode : un écart de luminance linéaire entre centiles donnait 0,24 pour le code au plafond, alors que les chiffres orange sur noir se lisent parfaitement : la photo a été vérifiée. Les chiffres couvrent peu du cadre, et la salle sombre garde des luminances basses. Le rapport WCAG mesure ce que l’œil voit. `AGI_R_SAVE_PHOTOS=<dossier>` enregistre les photos du test pour les inspecter.
 - La flèche au sol devient un indice (`clue: true`) : jamais fusionnée ni remplacée, légèrement émissive, et notée dans le carnet quand elle est photographiée. C’en était un pour le joueur, sans en avoir la garantie.
-- Limites : rendu logiciel seulement. Restent à mesurer le code au plafond (tête levée) et l’ombre-indice.
+- Limites : rendu logiciel seulement. L’ombre-indice, qui est une ombre et non un marquage, reste à mesurer.
 
 ## Campagne : le « Puits des niveaux » (P9, 2026-12-01)
 
