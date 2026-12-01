@@ -298,6 +298,8 @@ export function startSession(
   function suspend() {
     pressed.clear();
     queue.length = 0;
+    // A photo whose action was dropped never becomes the last photo.
+    photo.dropPending();
     world.stopDrive();
     cancelAnimationFrame(frame);
     clock.pause();
@@ -406,7 +408,7 @@ export function startSession(
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
-      if (action.type === 'photo') photo.settle(result === true);
+      if (action.type === 'photo') photo.settle(action.content, result === true);
       // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
       const disk = projector.activeDisk;
       if (action.type === 'memorize' && result === true && disk) {
@@ -849,6 +851,7 @@ export function startSession(
     notebook,
     toggleNotebook: () => notes.toggle(),
     dispose() {
+      photo.dropPending();
       robotHud.dispose();
       chargeGauge.remove();
       interactButton.remove();

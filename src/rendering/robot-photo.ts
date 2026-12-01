@@ -187,9 +187,19 @@ export class RobotPhoto {
   /** Photos taken and not yet accepted by World, in order. */
   private readonly pending: { canvas: HTMLCanvasElement; content: PhotoContent }[] = [];
 
-  /** World accepted (or refused) the oldest photo taken: it becomes the last photo, or is dropped. */
-  settle(accepted: boolean) {
-    const taken = this.pending.shift();
+  /** Forgets the photos whose action will never reach World (a session ends or drops its queue). */
+  dropPending() {
+    this.pending.length = 0;
+  }
+
+  /**
+   * World accepted (or refused) the photo of this content (the very object `capture` returned):
+   * it becomes the last photo, or is dropped. Matched by identity, never by order.
+   */
+  settle(content: PhotoContent, accepted: boolean) {
+    const index = this.pending.findIndex(taken => taken.content === content);
+    if (index < 0) return;
+    const [taken] = this.pending.splice(index, 1);
     if (!taken || !accepted) return;
     const previous = this.lastPhoto;
     this.lastPhoto = {

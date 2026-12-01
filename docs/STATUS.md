@@ -62,6 +62,14 @@ Plan, faisabilité et critères : [docs/27](27-moteur-optique-faisabilite.md). G
   - un élément caché derrière un autre plus proche ne reçoit plus la lumière.
 - Documenté, non corrigé : aucune lumière entre une lentille et son image réelle (ADR 0029).
 
+Contre-vérification des corrections. Deux régressions trouvées, corrigées et testées :
+- les anciennes sauvegardes étaient refusées : une salle qui déclare un objet venu d'ailleurs le compte absent si l'instantané ne le montre pas ;
+- une optique derrière un séparateur ne recevait plus la projection : un séparateur ne cache rien.
+
+Deux points mineurs aussi :
+- une photo en attente est appariée par identité et oubliée quand la file d'actions est vidée ;
+- dans le rendu, l'image d'un élément traverse encore les éléments placés après lui, alors que la logique l'arrête. Les miroirs, lentilles, prismes et filtres ne portent plus d'ombre pour les lampes de la salle. C'est documenté.
+
 ## Interactions focalisées : panneau par objet (I1–I5, 2026-12-01)
 
 Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md).

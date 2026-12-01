@@ -391,7 +391,8 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
     found.sort((a, b) => a.distance - b.distance);
     found.forEach((candidate, index) => {
       const centre = slidePoint(source, candidate.optic.centre);
-      const hidden = centre !== undefined && found.slice(0, index).some(nearer => insidePolygon(centre, nearer.outline));
+      // A splitter lets its straight share through: it hides nothing.
+      const hidden = centre !== undefined && found.slice(0, index).some(nearer => nearer.optic.kind !== 'splitter' && insidePolygon(centre, nearer.outline));
       if (!hidden) frontier.push(candidate);
     });
   };

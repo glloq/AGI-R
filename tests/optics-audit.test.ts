@@ -104,3 +104,30 @@ it('séparateur au-delà du plafond de branches : la part non tracée n’est pa
   const ends = result.segments.filter(segment => segment.end[2] < -0.5);
   expect(ends.every(segment => segment.intensity > 0)).toBe(true);
 });
+
+it('une sauvegarde antérieure à la disquette voyageuse se restaure : la disquette est ailleurs', async () => {
+  const { campaignRooms, campaignManifest } = await import('../src/content/campaign');
+  const { Journey } = await import('../src/runtime/journey');
+  const source = new Journey(campaignRooms, campaignManifest);
+  const old = JSON.parse(JSON.stringify(source.checkpoint()));
+  // As written before the other rooms declared the floppy: not in their `away` list.
+  for (const record of old.worlds) record.snapshot.away = (record.snapshot.away ?? []).filter((id: string) => id !== 'photo-floppy');
+  const restored = new Journey(campaignRooms, campaignManifest);
+  expect(restored.restore(old)).toBe(true);
+  const present = restored.checkpoint().worlds.filter(record => !record.snapshot.away?.includes('photo-floppy'));
+  expect(present.map(record => record.room)).toEqual(['reference']);
+});
+
+it('une optique derrière un séparateur reçoit encore la projection (le séparateur ne cache rien)', async () => {
+  const { opticalScene } = await import('../src/runtime/optics/elements');
+  const { photoProjections, projectorFrame } = await import('../src/runtime/optics/photo-path');
+  const entities = [
+    part('split', [0, 0.5, -1], { type: 'splitter', axis: 'y', reflect: 0.5 }, [0.4, 0.4, 0.02]),
+    part('m', [0, 0.5, -2], { type: 'mirror', axis: 'y' }, [0.4, 0.4, 0.02]),
+  ];
+  const { elements } = opticalScene(entities, id => (id === 'split' ? Math.PI / 4 : 0.3), entity => entity.position);
+  const scene = { optics: elements.filter(element => element.kind !== 'receiver' && element.kind !== 'blocker' && element.kind !== 'aperture') as never, bodies: entities, position: (entity: { position: readonly number[] }) => entity.position as [number, number, number], clear: () => true };
+  const via = photoProjections(scene as never, projectorFrame([0, 0.5, 1], [0, 0, -1], [0, 1, 0], 1.5, 4 / 3)).map(item => item.via.join('>'));
+  expect(via).toContain('m');
+  expect(via).toContain('split');
+});

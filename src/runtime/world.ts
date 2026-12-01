@@ -323,7 +323,15 @@ export class World {
         !sameKeys(this.sequences.map(({ id }) => id), Object.keys(state.sequences)) ||
         !state.inventory.every(of('item'))) return false;
     // Snapshots made before travelling objects existed: those objects start where the room says.
-    const away = state.away ?? this.initialAway();
+    // A snapshot made before the room declared an object that starts elsewhere (`home: false`,
+    // e.g. the campaign's photo floppy) does not list it: it is elsewhere, unless the snapshot
+    // shows it here (carried, in an active socket or in a console).
+    const placed = (id: string) => state.inventory.includes(id) ||
+      Object.values(state.consoles).some(console => console.disk === id) ||
+      this.room.entities.some(socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === id && state.outputs[socket.id] === true);
+    const away = state.away
+      ? [...state.away, ...this.initialAway().filter(id => !state.away!.includes(id) && !placed(id))]
+      : this.initialAway();
     const travelling = (id: string) => {
       const mechanism = entities.get(id)?.mechanism;
       return mechanism?.type === 'item' && mechanism.carry !== undefined && !state.inventory.includes(id);

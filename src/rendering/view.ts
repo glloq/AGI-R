@@ -521,7 +521,8 @@ export class View {
           if (type === 'splitter') node.castShadow = false;
           else {
             node.layers.set(OPTIC_LAYER);
-            node.castShadow = true;
+            // An author's explicit « no shadow » is kept (the straight light then shows through).
+            node.castShadow = entity.castShadow !== false;
           }
         });
       }
