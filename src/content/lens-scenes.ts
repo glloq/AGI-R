@@ -175,3 +175,36 @@ export const opticalPrismRoom = () => room('optical-prism-lab', 'Prisme', [0.6, 
   { from: 'red', to: 'both', input: 'a' }, { from: 'blue', to: 'both', input: 'b' },
   { from: 'both', to: 'indicator' }, { from: 'both', to: 'door' },
 ]);
+
+/**
+ * O6 — Optical bench: on the table, a laser shoots east through a lens riding a carriage on a
+ * graduated rail (crank, four detents), then a gimbal mirror (two levers: turn and tilt) sends it
+ * up to a receiver on a shelf that wants a concentrated beam. Two carriage detents focus it.
+ */
+export const opticalBenchRoom = () => {
+  const beam = 0.95;
+  const yaw = -2.19;
+  const tilt = 0.518;
+  return room('optical-bench-lab', 'Banc optique', [0, 0, 1.5], [
+    { ...part('table', 'Table optique', [0, 0.4, 0], [1.4, 0.8, 0.9], '#2c343a', true), model: 'optical-table' } as Entity,
+    { ...part('rail', 'Rail gradué', [-0.2, 0.82, 0], [1.2, 0.04, 0.1], '#6c7a83', false), model: 'optical-rail' } as Entity,
+    part('laser', 'Émetteur laser', [-0.75, beam, 0], [0.16, 0.1, 0.1], '#b87944', false, { type: 'projector', radians: 1.5708, range: 5, controlled: true }),
+    part('laser-switch', 'Interrupteur du laser', [-0.65, 0.3, 0.75], [0.16, 0.12, 0.1], '#e1a555', false, { type: 'switch', initial: false }),
+    { ...part('carriage', 'Chariot de la lentille', [-0.5, 0.88, 0], [0.14, 0.08, 0.14], '#3a8fd8', false, { type: 'slider', travel: [0.6, 0, 0], radians: 4.7124, blocksLight: false }), model: 'optical-carriage' } as Entity,
+    { ...part('lens', 'Lentille montée (f = 0,8 m)', [-0.5, beam, 0], [0.2, 0.2, 0.03], '#9fd6e8', false, { type: 'lens', axis: 'y', focal: 0.8, form: 'spherical', power: 'horizontal', transmission: 0.95 }), mount: 'carriage' } as Entity,
+    // The lens faces the beam (a transmission with no input gives its phase).
+    part('lens-mount', 'Monture de la lentille (90°)', [-0.5, 0.05, 0.6], [0.08, 0.08, 0.08], '#486572', false, { type: 'gear', axis: 'y', ratio: 1, phase: 1.5708 }),
+    part('crank', 'Manivelle du chariot', [-0.25, 0.3, 0.8], [0.16, 0.16, 0.16], '#e1a555', false, { type: 'crank', axis: 'z', stops: 4 }),
+    part('mirror', 'Miroir à cardan', [0.4, beam, 0], [0.22, 0.22, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y', gimbal: true }),
+    part('yaw', 'Levier du cardan (tourner)', [0.3, 0.3, 0.8], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [-2.6, yaw, -1.8] }),
+    part('tilt', 'Levier du cardan (incliner)', [0.75, 0.3, 0.8], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [0, tilt] }),
+    part('shelf', 'Étagère', [0.4, 1.2, -0.45], [0.4, 0.04, 0.2], '#536a76', true),
+    receiver('receiver', 'Détecteur sur l’étagère (× 8)', [0.4, 1.3, -0.357], 8),
+    lamp('indicator', [0.6, 1.3, -0.4]),
+    door(-1.2),
+  ], [
+    { from: 'laser-switch', to: 'laser' }, { from: 'crank', to: 'carriage' }, { from: 'lens-mount', to: 'lens' },
+    { from: 'yaw', to: 'mirror' }, { from: 'tilt', to: 'mirror', input: 'tilt' },
+    { from: 'receiver', to: 'indicator' }, { from: 'receiver', to: 'door' },
+  ]);
+};

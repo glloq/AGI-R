@@ -42,6 +42,7 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   'photo-matrix': { steps: [['matrix', true], ['door', true]], manual: 'Vérifier que la matrice s’éteint dès que le diaphragme s’ouvre.' },
   'beam-splitter': { steps: [['receiver-a', true], ['receiver-b', true], ['door', true]], manual: 'Voir les deux faisceaux à la fois, chacun moins lumineux.' },
   'optical-prism': { steps: [['red', true], ['blue', true], ['door', true]], manual: 'Voir l’éventail rouge, vert, bleu après le prisme.' },
+  'optical-bench': { steps: [['receiver', true], ['door', true]], manual: 'Voir la lentille glisser avec le chariot et le miroir à cardan suivre ses deux leviers.' },
   'photo-recursive': { steps: [['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Photographier la projection de A sur B, projeter cette photo sur l’écran C : elle doit s’y caler (data-projection-snap) et le chiffre rester lisible en exposition fixe.' },
   focus: { steps: [['crank-window', true], ['lever-threshold', true], ['terminal', true], ['console', true]], manual: 'Régler chaque commande depuis son panneau (clavier, souris, tactile), vérifier la lisibilité du cadran, de la console et de la consigne en profil économique.' },
   kit: { steps: [['switch', true], ['lamp', true]], manual: 'Vérifier que chaque asset reste lisible, sans trou ni face inversée, en profils économique et normal.' },

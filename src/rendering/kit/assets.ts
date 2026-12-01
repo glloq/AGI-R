@@ -271,6 +271,20 @@ const lens: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
   else body.prism([0, 0, 0], 2, -0.12 * d, 0.12 * d, 0.5 * r, 12, mix(pane, darkSteel, 0.15));
 };
 
+/** Optical rail (lot O6): a steel bar with graduations every tenth of its length. */
+const opticalRail: Builder = ({ body }, { size: [w, h, d] }) => {
+  body.box([0, -0.25 * h, 0], [w, 0.5 * h, d], darkSteel);
+  body.box([0, 0.25 * h, 0], [w, 0.5 * h, 0.4 * d], steel);
+  for (let i = 0; i <= 10; i++) body.box([(-0.5 + i / 10) * w * 0.96, 0.45 * h, 0.35 * d], [0.005 * w, 0.1 * h, 0.25 * d], i % 5 ? white : hazard);
+};
+
+/** Rail carriage (lot O6): a block riding the rail, with a clamp on top. */
+const opticalCarriage: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  body.box([0, -0.2 * h, 0], [w, 0.6 * h, d], c.dark);
+  body.box([0, 0.3 * h, 0], [0.5 * w, 0.4 * h, 0.5 * d], c.base);
+};
+
 /** Beam splitter (lot O5): a thin half-silvered pane in a frame. */
 const beamSplitter: Builder = ({ body }, { size: [w, h, d], color }) => {
   const bar = 0.08 * Math.min(w, h);
@@ -1421,7 +1435,7 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
-  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism,
+  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism, 'optical-rail': opticalRail, 'optical-carriage': opticalCarriage,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,

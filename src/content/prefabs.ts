@@ -183,6 +183,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
       if (copy.parent) copy.parent = scoped(copy.parent);
+      if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.mechanism?.type === 'decal' && copy.mechanism.light) copy.mechanism.light = scoped(copy.mechanism.light);
       if (copy.mechanism?.type === 'ai-console') copy.mechanism.accepts = copy.mechanism.accepts.map(scoped);
       entities.push(copy);

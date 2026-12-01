@@ -142,3 +142,44 @@ it('les branches restent bornées : jamais plus de 8 par source', async () => {
   expect(result.ends.length).toBeLessThanOrEqual(OPTICAL_LIMITS.branches);
   expect(result.segments.length).toBeLessThan(60);
 });
+
+it('banc optique : chariot au bon cran, cardan tourné et incliné, le détecteur en hauteur s’allume', async () => {
+  const { opticalBenchRoom } = await import('../src/content/lens-scenes');
+  const world = new World(opticalBenchRoom());
+  const reach = (x: number, z: number) => world.player.splice(0, 3, x, 0, z);
+  reach(-0.65, 1.1);
+  expect(world.interact('laser-switch')).toBe(true);
+  reach(0.5, 1.15);
+  expect(world.apply({ type: 'set-step', entity: 'yaw', index: 1 })).toBe(true);
+  expect(world.apply({ type: 'set-step', entity: 'tilt', index: 1 })).toBe(true);
+  // The lens moves with its carriage: 0,2 m per crank detent.
+  reach(-0.25, 1.15);
+  const focused: boolean[] = [];
+  for (let index = 0; index < 4; index++) {
+    expect(world.apply({ type: 'set-step', entity: 'crank', index }) || index === 0).toBe(true);
+    const lens = world.room.entities.find(entity => entity.id === 'lens')!;
+    expect(world.position(lens)[0]).toBeCloseTo(-0.5 + 0.2 * index, 4);
+    focused.push(world.active('receiver'));
+  }
+  // Two detents focus the beam enough (tolerant, docs/27 § 20), the first two do not.
+  expect(focused).toEqual([false, false, true, true]);
+  expect(world.active('door')).toBe(true);
+  // Without the tilt, the beam stays on the table.
+  reach(0.5, 1.15);
+  expect(world.apply({ type: 'set-step', entity: 'tilt', index: 0 })).toBe(true);
+  expect(world.active('receiver')).toBe(false);
+});
+
+it('la pince saisit une lentille, la tourne et la repose : l’optique suit', async () => {
+  const { createClosedRoom } = await import('../src/content/room-builder');
+  const base = createClosedRoom('grip-lens', 'Pince et lentille', { width: 4, depth: 4, height: 2.4 });
+  const room = { ...base, spawn: [0, 0, 0.5], entities: [...base.entities,
+    { id: 'lens', label: 'Lentille', position: [0, 0.11, 0.1], size: [0.18, 0.18, 0.03], color: '#9fd6e8', solid: false, grippable: true,
+      mechanism: { type: 'lens', axis: 'y', focal: 0.5, form: 'spherical', power: 'horizontal', transmission: 1 } },
+  ] };
+  const world = new World(room);
+  expect(world.apply({ type: 'grip' })).toBe('picked');
+  expect(world.apply({ type: 'rotate-grip', direction: 1 })).toBe(true);
+  expect(world.apply({ type: 'grip' })).toBe('placed');
+  expect(world.angle('lens')).not.toBe(0);
+});

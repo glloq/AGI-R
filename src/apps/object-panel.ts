@@ -21,7 +21,7 @@ const fieldNames: Record<string, string> = {
   projector: 'Voit le projecteur du robot (direct ou par miroirs)',
   focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
   curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
-  diameter: 'Ouverture (m)', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
+  diameter: 'Ouverture (m)', gimbal: 'Cardan : entrée « tilt » pour incliner', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
 };
 /**
  * Optional fields of the schema shown even when absent, with the value they stand for: an author
@@ -29,7 +29,7 @@ const fieldNames: Record<string, string> = {
  */
 export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
   'light-sensor': { projector: false },
-  mirror: { curvature: 0, reflectance: 0.9 },
+  mirror: { curvature: 0, reflectance: 0.9, gimbal: false },
   receiver: { threshold: 0 },
 };
 /** Closed choices of the schema, shown as lists rather than free text. */

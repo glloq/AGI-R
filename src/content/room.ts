@@ -172,7 +172,9 @@ const mechanisms = z.discriminatedUnion('type', [
    * absent plane; `reflectance`, share of the light sent back. Optics are analytic: the mesh never
    * changes the result.
    */
-  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']), curvature: z.optional(num(-20, 20)), reflectance: z.optional(num(0.05, 1)) }),
+  z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']), curvature: z.optional(num(-20, 20)), reflectance: z.optional(num(0.05, 1)),
+    /** Gimbal (lot O6): the angle of input `tilt` pitches the mirror around its horizontal axis. */
+    gimbal: z.optional(z.boolean()) }),
   /**
    * Thin lens (v11, lot O3) in the plane of its box (width × height), turning around `axis` with
    * its angle signal like a mirror. `focal` in metres, positive converging, negative diverging;
@@ -261,7 +263,8 @@ export const ports: Record<MechanismType, Ports> = {
   lever: { output: 'angle', interactive: true },
   gear: { inputs: { in: 'angle' }, output: 'angle' },
   crank: { output: 'angle', interactive: true },
-  mirror: { inputs: { in: 'angle' } },
+  /** `tilt` (v11): second axis of a gimbal mirror (pitch around its horizontal axis). */
+  mirror: { inputs: { in: 'angle', tilt: 'angle' } },
   lens: { inputs: { in: 'angle' } },
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
@@ -554,6 +557,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     parent: z.optional(id),
     /**
+     * Optical bench (v11, lot O6): the entity rides the slider `mount` (a carriage on its rail)
+     * and moves with its travel. Not solid, never a slider itself, one level only.
+     */
+    mount: z.optional(id),
+    /**
      * Materials of the box faces, sized in metres (`scale` = metres per texture repeat). `uv`
      * places the texture (content/uv.ts): repeated in metres, or one picture filling the face,
      * with offset, stretch, angle and mirror.
@@ -618,10 +626,12 @@ export const roomDocumentSchema = z.strictObject({
     }
     inputs.add(key);
   });
-  const opticalControls = room.entities.filter(({ mechanism, solid }) =>
+  const opticalControls = room.entities.filter(({ id: controlId, mechanism, solid }) =>
     mechanism?.type === 'mirror' || mechanism?.type === 'lens' || mechanism?.type === 'aperture' || mechanism?.type === 'splitter' || mechanism?.type === 'prism' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
-    (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
+    (mechanism?.type === 'slider' && solid && mechanism.blocksLight) ||
+    // A carriage moves the optics mounted on it.
+    room.entities.some(other => other.mount === controlId),
   );
   const opticalDependencies = room.entities.flatMap(({ id, mechanism }) =>
     mechanism?.type === 'receiver' ? opticalControls.map(control => ({ from: control.id, to: id })) : [],
@@ -636,7 +646,7 @@ export const roomDocumentSchema = z.strictObject({
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
-  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders }, index) => {
+  room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
     if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
     }
@@ -719,10 +729,18 @@ export const roomDocumentSchema = z.strictObject({
     if (model && !kitAssetFits(model, mechanism?.type)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });
     }
-    if (grippable && (solid || Math.max(...size) > 0.24 ||
-        (mechanism && (mechanism.type !== 'mirror' || mechanism.axis !== 'y')))) {
+    // Optical parts the gripper may hold (lot O6): turning around Y, or with no axis (a filter).
+    const holdable = !mechanism || mechanism.type === 'optical-filter' ||
+      (['mirror', 'lens', 'splitter', 'prism', 'aperture'].includes(mechanism.type) && 'axis' in mechanism && mechanism.axis === 'y');
+    if (grippable && (solid || Math.max(...size) > 0.24 || !holdable)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'grippable'],
-        message: 'La pince accepte les accessoires non solides et les miroirs Y de 24 cm maximum.' });
+        message: 'La pince accepte les accessoires non solides de 24 cm maximum : objets, miroirs, lentilles, séparateurs, prismes et diaphragmes d’axe Y, filtres.' });
+    }
+    if (mount !== undefined) {
+      const carrier = entities.get(mount);
+      if (carrier?.mechanism?.type !== 'slider' || !mechanism || solid || mechanism.type === 'slider' || carrier.mount !== undefined || grippable) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mount'], message: 'Un mécanisme monté sur un chariot suit une coulisse ; il n’est ni solide, ni saisissable, ni lui-même une coulisse.' });
+      }
     }
     if ((mechanism?.type === 'plate' || mechanism?.type === 'weight-plate') && solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Une plaque doit laisser le robot entrer.' });

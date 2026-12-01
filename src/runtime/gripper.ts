@@ -48,12 +48,12 @@ export class Gripper {
   }
 
   angle(id: string, heading: number) {
-    const followsChassis = this.held?.id === id && this.held.mechanism?.type === 'mirror';
+    const followsChassis = this.held?.id === id && turnable(this.held);
     return (this.angles.get(id) ?? 0) + (followsChassis ? heading - this.pickupHeading : 0);
   }
 
   rotate(direction: -1 | 1) {
-    if (this.held?.mechanism?.type !== 'mirror') return false;
+    if (!this.held || !turnable(this.held)) return false;
     const id = this.held.id;
     this.angles.set(id, ((this.angles.get(id) ?? 0) + direction * turnStep) % (2 * Math.PI));
     return true;
@@ -62,7 +62,7 @@ export class Gripper {
   place(position: Position, heading: number) {
     const entity = this.held!;
     const previousAngle = this.angles.get(entity.id);
-    if (entity.mechanism?.type === 'mirror') this.angles.set(entity.id, this.angle(entity.id, heading));
+    if (turnable(entity)) this.angles.set(entity.id, this.angle(entity.id, heading));
     const previous = this.placements.get(entity.id);
     this.placements.set(entity.id, position);
     this.held = undefined;
@@ -74,4 +74,13 @@ export class Gripper {
       this.held = entity;
     };
   }
+}
+
+/**
+ * Held parts that turn with the gripper (by steps) and keep their angle once put down: mirrors and
+ * the optical parts turning around Y (lot O6: lenses, splitters, prisms, diaphragms).
+ */
+function turnable(entity: Entity) {
+  const type = entity.mechanism?.type;
+  return type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism' || type === 'aperture';
 }

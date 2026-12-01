@@ -385,6 +385,15 @@ export class View {
           object.rotation[mechanism.axis] = angle;
           this.shadowsDirty ||= castsShadow(entity);
         }
+        // A gimbal mirror also pitches around its horizontal axis (lot O6, same frame as the optics).
+        if (mechanism.type === 'mirror' && mechanism.gimbal && mechanism.axis === 'y') {
+          const tilt = -Number(world.inputValue(entity.id, 'tilt') ?? 0);
+          if (object.rotation.order !== 'YXZ' || object.rotation.x !== tilt) {
+            object.rotation.order = 'YXZ';
+            object.rotation.x = tilt;
+            this.shadowsDirty ||= castsShadow(entity);
+          }
+        }
       }
       if (item.indicator) {
         const lit = world.active(entity.id);

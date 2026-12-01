@@ -584,14 +584,30 @@ export class World {
       const value = direct.get(id);
       const offset = this.gripper.angle(id, this.heading);
       return offset ? Number(value ?? 0) + offset : value;
-    }, entity => this.position(entity, direct), this.gripper.held);
+    }, entity => this.position(entity, direct), this.gripper.held, (id, port) => this.inputValue(id, port, direct));
     this.optics = traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
+  /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`), scaled by its link. */
+  inputValue(id: string, port: string, values: ReadonlyMap<string, Signal> = this.signals): Signal | undefined {
+    const link = this.room.links.find(item => item.to === id && item.input === port);
+    if (!link) return undefined;
+    const value = values.get(link.from);
+    return typeof value === 'number' ? value * (link.factor ?? 1) : value;
+  }
+
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
+    // Optical bench: an entity mounted on a carriage moves with its slider.
+    if (entity.mount !== undefined && !this.gripper.position(entity, this.player, this.heading)) {
+      const carrier = this.room.entities.find(item => item.id === entity.mount);
+      if (carrier) {
+        const moved = this.position(carrier, values);
+        return [entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]];
+      }
+    }
     const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;

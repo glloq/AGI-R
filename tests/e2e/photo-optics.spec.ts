@@ -286,3 +286,21 @@ test('séparateur et prisme : deux détecteurs à la fois, les couleurs du laser
     if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/${scene}.png` });
   }
 });
+
+test('banc optique : cardan sur deux axes et chariot de lentille sur le rail', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await page.goto('./#/lab?scene=optical-bench');
+  await canvas.focus();
+  const at = await stationFrame(page, [0, 1.5]);
+  await approachPrompt(page, await headingTo(page, ...at(-0.65, 0.75)), 'E · Interrupteur du laser');
+  await page.keyboard.press('e');
+  await approachPrompt(page, await headingTo(page, ...at(0.3, 0.8)), 'E · Levier du cardan (tourner)');
+  await turnSteps(page, 1);
+  await approachPrompt(page, await headingTo(page, ...at(0.75, 0.8)), 'E · Levier du cardan (incliner)');
+  await turnSteps(page, 1);
+  await approachPrompt(page, await headingTo(page, ...at(-0.25, 0.8)), 'E · Manivelle du chariot');
+  await turnSteps(page, 2);
+  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/optical-bench.png` });
+});

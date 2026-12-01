@@ -90,11 +90,22 @@ export function sourceDirection(radians: number, elevation = 0): Vec3 {
  * signal (mirror angle, filter or projector command), `position` its current centre and `held`
  * the object in the gripper, which neither blocks nor reflects light.
  */
+/** A gimbal mirror's plane: turned by `yaw` around Y, then pitched by `tilt` (face up when positive). */
+export function gimbalFrame(yaw: number, tilt: number): MirrorFrame {
+  const base = mirrorFrame('y', yaw);
+  const c = Math.cos(tilt);
+  const s = Math.sin(tilt);
+  const mix = (a: ReadVec3, b: ReadVec3, ka: number, kb: number): Vec3 => [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb];
+  return { normal: mix(base.normal, base.vertical, c, s), horizontal: base.horizontal, vertical: mix(base.vertical, base.normal, c, -s) };
+}
+
 export function opticalScene(
   entities: readonly Entity[],
   signal: (id: string) => Signal,
   position: (entity: Entity) => ReadVec3,
   held?: Entity,
+  /** Value at a named input of an entity (a gimbal mirror's `tilt`), if linked. */
+  input: (id: string, port: string) => Signal = () => undefined,
 ) {
   const elements: OpticalElement[] = [];
   const sources: OpticalSource[] = [];
@@ -110,7 +121,9 @@ export function opticalScene(
     const centre = [...position(entity)] as Vec3;
     if (mechanism?.type === 'mirror') {
       const curvature = Math.abs(mechanism.curvature ?? 0) >= 0.05 ? mechanism.curvature! : 0;
-      elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), curvature, reflectance: mechanism.reflectance ?? 0.9 });
+      const angle = Number(signal(entity.id) ?? 0);
+      const frame = mechanism.gimbal && mechanism.axis === 'y' ? gimbalFrame(angle, Number(input(entity.id, 'tilt') ?? 0)) : mirrorFrame(mechanism.axis, angle);
+      elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame, curvature, reflectance: mechanism.reflectance ?? 0.9 });
     } else if (mechanism?.type === 'lens') {
       const cylindrical = mechanism.form === 'cylindrical';
       const focal: [number, number] = [
