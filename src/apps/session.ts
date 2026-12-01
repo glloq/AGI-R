@@ -61,7 +61,10 @@ export function startSession(
       return stored ? [[id, stored.content] as const] : [];
     })),
     slot: photo.selected,
-  });
+  }, new Map(world.photoDisks.flatMap(({ id }) => {
+    const authored = world.authoredPhoto(id);
+    return authored ? [[id, authored] as const] : [];
+  })));
   // Floppies recorded by the room author: their picture loads like any image of the room.
   for (const { id } of world.photoDisks) {
     const authored = world.authoredPhoto(id);
@@ -402,6 +405,8 @@ export function startSession(
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
+      // The photo taken becomes the last one only if World accepted it (battery, order of actions).
+      if (action.type === 'photo') photo.settle(result === true);
       // World recorded or undid a photo (logic): the pixels follow, and the campaign saves them.
       const disk = projector.activeDisk;
       if (action.type === 'memorize' && result === true && disk) {

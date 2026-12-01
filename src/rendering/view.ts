@@ -508,17 +508,21 @@ export class View {
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
     this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
-    // Lens and filter meshes live on their own layer (seen by the view and the projector's shadow only).
+    // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
       const type = entity.mechanism?.type;
-      if (type !== 'lens' && type !== 'optical-filter' && type !== 'prism' && type !== 'splitter') continue;
+      if (type !== 'lens' && type !== 'optical-filter' && type !== 'prism' && type !== 'splitter' && type !== 'mirror') continue;
       const object = this.scene.getObjectByName(entity.id);
       if (object && !object.userData.opticLayer) {
         object.userData.opticLayer = true;
-        // A splitter lets the straight light through: it casts no shadow at all.
+        // A splitter lets the straight light through: it casts no shadow at all. The others stop
+        // the projector's straight light (their image carries it on), whether solid or not.
         object.traverse(node => {
           if (type === 'splitter') node.castShadow = false;
-          else node.layers.set(OPTIC_LAYER);
+          else {
+            node.layers.set(OPTIC_LAYER);
+            node.castShadow = true;
+          }
         });
       }
     }

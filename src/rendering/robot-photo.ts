@@ -144,11 +144,11 @@ export class RobotPhoto {
    * with automatic exposure unless `exposure` is fixed. The new picture is kept beside the
    * previous one (undo). `content` is what the geometry found in the frame.
    */
-  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, content: Omit<PhotoContent, 'aspect' | 'exposure'>) {
-    if (gl.isContextLost()) return false;
+  capture(gl: WebGLRenderingContext | WebGL2RenderingContext, content: Omit<PhotoContent, 'aspect' | 'exposure'>): PhotoContent | undefined {
+    if (gl.isContextLost()) return undefined;
     const width = gl.drawingBufferWidth;
     const height = gl.drawingBufferHeight;
-    if (!width || !height) return false;
+    if (!width || !height) return undefined;
     const pixels = new Uint8Array(width * height * 4);
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
     const source = document.createElement('canvas');
@@ -157,7 +157,7 @@ export class RobotPhoto {
     const raw = source.getContext('2d');
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    if (!raw || !context) return false;
+    if (!raw || !context) return undefined;
     const frame = raw.createImageData(width, height);
     const stride = width * 4;
     let hasColor = false;
@@ -166,7 +166,7 @@ export class RobotPhoto {
       frame.data.set(scanline, (height - row - 1) * stride);
       if (!hasColor) hasColor = scanline.some((channel, index) => index % 4 !== 3 && channel > 0);
     }
-    if (!hasColor) return false;
+    if (!hasColor) return undefined;
     raw.putImageData(frame, 0, 0);
     // Only the outlined photo frame is kept (centred 4:3 part of the view).
     const crop = photoFrame(width, height);
@@ -178,15 +178,26 @@ export class RobotPhoto {
       const exposed = context.getImageData(0, 0, canvas.width, canvas.height);
       if (autoLevels(exposed.data)) context.putImageData(exposed, 0, 0);
     }
+    // Kept aside until World accepts the photo (a refused action leaves the last photo as it was).
+    const taken = { canvas, content: { ...content, aspect: canvas.width / canvas.height, exposure: this.exposure } };
+    this.pending.push(taken);
+    return taken.content;
+  }
+
+  /** Photos taken and not yet accepted by World, in order. */
+  private readonly pending: { canvas: HTMLCanvasElement; content: PhotoContent }[] = [];
+
+  /** World accepted (or refused) the oldest photo taken: it becomes the last photo, or is dropped. */
+  settle(accepted: boolean) {
+    const taken = this.pending.shift();
+    if (!taken || !accepted) return;
     const previous = this.lastPhoto;
     this.lastPhoto = {
-      canvas, revision: this.revision + 1,
-      content: { ...content, aspect: canvas.width / canvas.height, exposure: this.exposure },
+      canvas: taken.canvas, revision: this.revision + 1, content: taken.content,
       ...(previous ? { previous: { canvas: previous.canvas, content: previous.content, revision: previous.revision } } : {}),
     };
     // A new photo is the one projected.
     this.selected = 'last';
-    return true;
   }
 }
 

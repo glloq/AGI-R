@@ -193,16 +193,21 @@ export function traceOptics(elements: readonly OpticalElement[], sources: readon
           intensity *= element.transmission;
         } else if (element.kind === 'splitter') {
           // Two branches share the light: the reflected one waits its turn (bounded).
+          // Beyond the branch cap the reflected share is not traced, and not taken away either.
           if (branches < OPTICAL_LIMITS.branches && reflections < OPTICAL_LIMITS.reflections) {
             branches++;
             queue.push(next({ direction: reflect(direction, hit.normal!), intensity: intensity * element.reflect, reflections: reflections + 1 }));
+            intensity *= 1 - element.reflect;
           }
-          intensity *= 1 - element.reflect;
         } else if (element.kind === 'prism') {
           // Turned around the prism's up axis; with dispersion a white beam splits by colour.
-          const axis = element.frame.vertical;
+          // Towards its base whatever side the light comes from: a reversed beam turns the other way.
+          const axis = dot(direction, element.frame.normal) <= 0 ? element.frame.vertical : scale(element.frame.vertical, -1);
           const parts = element.dispersion > 0 ? ([[0, -1], [1, 0], [2, 1]] as const).filter(([channel]) => rgb[channel] > 0.001) : [];
-          if (parts.length > 1 && branches + parts.length - 1 <= OPTICAL_LIMITS.branches) {
+          if (parts.length === 1) {
+            // A single colour (after a filter) turns by its own angle, as within a white beam.
+            direction = rotate(direction, axis, element.deviation + parts[0]![1] * element.dispersion);
+          } else if (parts.length > 1 && branches + parts.length - 1 <= OPTICAL_LIMITS.branches) {
             branches += parts.length - 1;
             for (const [channel, spreadSign] of parts.slice(1)) {
               const colour: [number, number, number] = [0, 0, 0];

@@ -62,6 +62,8 @@ export class World {
   private readonly facingSensors: Entity[];
   private readonly lights: Entity[];
   private readonly lightSensors: Entity[];
+  /** Solid bodies that can move or be carried (they change what a projection reaches). */
+  private readonly movingBodies: Entity[];
   private readonly matrices: Entity[];
   private readonly decals: Entity[];
   /** Collision boxes (props split into their colliders); logic still uses `room.entities`. */
@@ -122,6 +124,7 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -441,7 +444,10 @@ export class World {
   get projections(): readonly VirtualProjector[] {
     if (!this.projector.on || !this.projector.projected) return [];
     const frame = this.projectorFrame;
-    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}|${this.apertures.map(aperture => `${aperture.entity.id}:${aperture.opening}`).join(';')}`;
+    // Everything the projections depend on: the head, the optics, and every body that can move
+    // (doors, sliders, blocks, lifts, held objects): a stale cache would differ from a restore.
+    const moving = this.movingBodies.map(entity => this.position(entity).join(',')).join(';');
+    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}|${this.apertures.map(aperture => `${aperture.entity.id}:${aperture.opening}`).join(';')}|${moving}`;
     if (this.projectionCache?.key !== key) this.projectionCache = { key, projectors: photoProjections(this.photoScene, frame) };
     return this.projectionCache.projectors;
   }

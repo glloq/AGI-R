@@ -157,7 +157,7 @@ export function bend(element: PhotoOptic, direction: ReadVec3, offset: readonly 
   const { horizontal, vertical, normal } = element.frame;
   // The straight light goes through a filter and a splitter (its reflected part is an image).
   if (element.kind === 'filter' || element.kind === 'splitter') return normalize(direction);
-  if (element.kind === 'prism') return turn(direction, vertical, element.deviation);
+  if (element.kind === 'prism') return turn(direction, dot(direction, normal) <= 0 ? vertical : scale(vertical, -1), element.deviation);
   if (element.kind === 'lens') {
     const along = Math.abs(dot(direction, normal));
     return normalize(add(add(direction, horizontal, -along * offset[0] / element.focal[0]), vertical, -along * offset[1] / element.focal[1]));
@@ -190,8 +190,9 @@ const FAR_IMAGE = 50;
  */
 export function throughElement(source: ProjectorFrame, element: PhotoOptic, distance = 1.5): { frame: ProjectorFrame; mirrored: boolean; gain: number } | undefined {
   if (element.kind === 'prism') {
-    // A prism turns the whole projection around its up axis, about its centre (no dispersion).
-    const axis = element.frame.vertical;
+    // A prism turns the whole projection around its up axis, about its centre (no dispersion),
+    // towards its base whatever side the light comes from (like the laser).
+    const axis = dot(source.forward, element.frame.normal) <= 0 ? element.frame.vertical : scale(element.frame.vertical, -1);
     const offset = sub(source.origin, element.centre);
     const origin = add(element.centre, turn(offset, axis, element.deviation), Math.hypot(...offset));
     const frame = { ...source, origin, forward: turn(source.forward, axis, element.deviation), up: turn(source.up, axis, element.deviation), right: turn(source.right, axis, element.deviation) };
@@ -366,6 +367,7 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
   const expand = (source: VirtualProjector) => {
     const window = source.clip ?? SLIDE;
     const last = source.via[source.via.length - 1];
+    const found: Candidate[] = [];
     for (const optic of scene.optics) {
       if (optic.entity.id === last) continue;
       // In front of the previous element only (its plane cuts the virtual projector's light).
@@ -382,8 +384,16 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
       // Elements near the centre of the picture first, whatever the depth: the chain the player
       // aimed at wins over an element caught at the edge of the light.
       const centroid = outline.reduce((sum, [u, v]) => [sum[0] + u / outline.length, sum[1] + v / outline.length], [0, 0]);
-      frontier.push({ source, optic, outline, score: Math.hypot(centroid[0], centroid[1]), distance: dot(sub(optic.centre, source.origin), source.forward) });
+      found.push({ source, optic, outline, score: Math.hypot(centroid[0], centroid[1]), distance: dot(sub(optic.centre, source.origin), source.forward) });
     }
+    // An element hidden behind a nearer one (its centre inside the nearer outline) gets no light
+    // from this source: the nearer element takes it first.
+    found.sort((a, b) => a.distance - b.distance);
+    found.forEach((candidate, index) => {
+      const centre = slidePoint(source, candidate.optic.centre);
+      const hidden = centre !== undefined && found.slice(0, index).some(nearer => insidePolygon(centre, nearer.outline));
+      if (!hidden) frontier.push(candidate);
+    });
   };
   expand(projectors[0]!);
   while (frontier.length && projectors.length <= PHOTO_LIMITS.reflections) {
@@ -414,13 +424,13 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
   return projectors;
 }
 
-/** Whether the segment crosses a filter's pane (its light then belongs to the filtered image). */
-function crossesPane(filter: Filter, from: ReadVec3, to: ReadVec3) {
+/** Whether the segment crosses an element inside its outline (its light then belongs to that element's image). */
+function crossesPane(optic: PhotoOptic, from: ReadVec3, to: ReadVec3) {
   const toward = sub(to, from);
   const length = Math.hypot(...toward);
-  const crossing = planeCrossing(filter, from, scale(toward, 1 / (length || 1)));
-  return crossing !== undefined && crossing.distance > 1e-6 && crossing.distance < length - 1e-6 &&
-    Math.abs(crossing.offset[0]) <= filter.plate[0] / 2 && Math.abs(crossing.offset[1]) <= filter.plate[1] / 2;
+  if (length < 1e-9) return false;
+  const hit = opticHit(optic, from, scale(toward, 1 / length));
+  return hit !== undefined && hit.distance > 1e-6 && hit.distance < length - 1e-6;
 }
 
 /**
@@ -449,7 +459,9 @@ export function lights(scene: PhotoScene, projector: VirtualProjector, point: Re
   const from = projector.plane ? crossing(projector, point) : projector.origin;
   if (!scene.clear(from, point, [...ignore, ...projector.via])) return undefined;
   if (apertureBlock(scene, from, point)) return undefined;
-  // A filter crossed by the straight light (not one of this projection's own) takes it.
-  if (scene.optics.some(optic => optic.kind === 'filter' && !projector.via.includes(optic.entity.id) && crossesPane(optic, from, point))) return undefined;
+  // An element crossed by this light (not one of its own) takes it: a mirror sends it back, a
+  // lens or a prism bends it, a filter colours it (each is its own projection). A splitter lets
+  // its straight share through.
+  if (scene.optics.some(optic => optic.kind !== 'splitter' && !projector.via.includes(optic.entity.id) && crossesPane(optic, from, point))) return undefined;
   return { slide, distance, rgb: projector.tint ?? [1, 1, 1] as Rgb };
 }

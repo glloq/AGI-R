@@ -107,7 +107,7 @@ export function mount(host: HTMLElement) {
         const picture = new Image();
         picture.src = legacy.data.image;
         await picture.decode().then(() => {
-          const content = { ...(legacy.data.code ? { code: legacy.data.code } : {}), images: legacy.data.images, throwRatio: legacy.data.throwRatio, aspect: picture.naturalWidth / picture.naturalHeight };
+          const content = { ...(legacy.data.code ? { code: legacy.data.code } : {}), images: legacy.data.images, throwRatio: legacy.data.throwRatio, aspect: Math.min(4, Math.max(0.25, picture.naturalWidth / Math.max(1, picture.naturalHeight))) };
           photo.setDisk(legacy.disk, picture, content, 1);
           const stored = photo.disk(legacy.disk);
           if (stored) keepDiskPhoto({ key: legacy.disk, ...stored });

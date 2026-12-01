@@ -177,6 +177,14 @@ export class RobotProjector {
 
   /** Applies a change; false when nothing could change (no photo to project, empty slot…). */
   change(change: ProjectorChange) {
+    // All or nothing: a refused part leaves the projector as it was.
+    const saved = this.state;
+    const done = this.apply(change);
+    if (!done) this.restore(saved);
+    return done;
+  }
+
+  private apply(change: ProjectorChange) {
     const before = JSON.stringify(this.state);
     if (change.disk !== undefined) {
       if (!this.access.carried().includes(change.disk)) return false;
@@ -227,12 +235,17 @@ export class RobotProjector {
    * the session takes its initial snapshot, so replays start with them. `disks` maps floppy
    * entities of this room to their photo.
    */
-  adopt(slots: { last?: PhotoContent; disks?: ReadonlyMap<string, PhotoContent>; slot?: PhotoSlotName }) {
-    if (slots.last && photoContentSchema.safeParse(slots.last).success) this.last = { revision: 1, content: slots.last };
-    for (const [disk, content] of slots.disks ?? []) {
-      if (photoContentSchema.safeParse(content).success) this.disks.set(disk, { revision: (this.disks.get(disk)?.revision ?? 0) + 1, content });
+  adopt(slots: { last?: PhotoContent; disks?: ReadonlyMap<string, PhotoContent>; slot?: PhotoSlotName }, authored: ReadonlyMap<string, PhotoContent> = new Map()) {
+    // The robot's pictures are the authority: no picture, no logical photo (a reload keeps the
+    // floppies' pictures, not the camera's last photo), so logic and view never disagree.
+    this.last = slots.last && photoContentSchema.safeParse(slots.last).success ? { revision: 1, content: slots.last } : undefined;
+    for (const disk of new Set([...this.disks.keys(), ...authored.keys(), ...(slots.disks?.keys() ?? [])])) {
+      const content = slots.disks?.get(disk) ?? authored.get(disk);
+      if (content && photoContentSchema.safeParse(content).success) this.disks.set(disk, { revision: slots.disks?.has(disk) ? 1 : 0, content });
+      else this.disks.delete(disk);
     }
     if (slots.slot) this.slot = slots.slot;
+    this.settle();
     const projected = this.projected;
     if (projected) this.throwRatio = clampThrow(projected.throwRatio);
   }

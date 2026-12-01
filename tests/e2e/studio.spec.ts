@@ -167,7 +167,7 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   for await (const chunk of stream) chunks.push(chunk);
   const schema = JSON.parse(Buffer.concat(chunks).toString());
   expect(schema.properties.links).toBeDefined();
-  expect(schema.properties.schemaVersion.const).toBe(10);
+  expect(schema.properties.schemaVersion.const).toBe(11);
 });
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {

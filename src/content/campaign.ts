@@ -20,7 +20,20 @@ const merge = <T extends Overlay>(room: T, overlay: Overlay) => ({
  * already qualified in the Sandbox (the « Puits des niveaux » adds stairs, a mezzanine and a fall). Pure data, assembled once; the engine knows no room id.
  * Every room is closed (ceiling, walls up to it, lintels over the doors): see close-room.ts.
  */
+/**
+ * The photo floppy starts in the workshop and travels with the robot: every other room declares
+ * it away (`home: false`), so it stays in the robot's hands there, readable and recordable.
+ */
+const travellingFloppy = <T extends { spawn: unknown; entities: unknown[] }>(room: T) => {
+  const [x, , z] = room.spawn as [number, number, number];
+  return { ...room, entities: [...room.entities, {
+    id: 'photo-floppy', label: 'Disquette photo', position: [x, 0.01, z], size: [0.12, 0.02, 0.12], color: '#d83a3a', solid: false,
+    mechanism: { type: 'item', carry: { key: 'photo-floppy', home: false }, disk: { kind: 'photo', label: 'PHOTO' } },
+  }] };
+};
+
 export const campaignRooms: unknown[] = [
-  merge(reference, landingOverlay), merge(annex, annexOverlay), relay, optics, vault, levelsRoom(), core,
+  merge(reference, landingOverlay),
+  ...[merge(annex, annexOverlay), relay, optics, vault, levelsRoom(), core].map(room => travellingFloppy(room as typeof room & { spawn: unknown })),
 ].map(closeRoom);
 export const campaignManifest: unknown = manifest;

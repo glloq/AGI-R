@@ -78,9 +78,10 @@ export class Gripper {
 
 /**
  * Held parts that turn with the gripper (by steps) and keep their angle once put down: mirrors and
- * the optical parts turning around Y (lot O6: lenses, splitters, prisms, diaphragms).
+ * the optical parts turning around Y (lot O6: lenses, splitters, prisms). A diaphragm's angle
+ * input is its opening: carried, it never turns.
  */
 function turnable(entity: Entity) {
   const type = entity.mechanism?.type;
-  return type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism' || type === 'aperture';
+  return type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism';
 }

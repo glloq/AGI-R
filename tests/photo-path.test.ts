@@ -148,3 +148,28 @@ it('combinaison : photo, miroir puis filtre rouge jusqu’au capteur rouge', asy
   expect(world.active('sensor')).toBe(true);
   expect(world.active('door')).toBe(true);
 });
+
+it('un élément caché derrière un miroir plus proche ne reçoit pas la lumière de la même source', () => {
+  const near = entity('near', [0, 0.5, -1.5], [0.6, 0.6, 0.02], { type: 'mirror', axis: 'y' });
+  const far = entity('far', [0, 0.5, -2.5], [0.4, 0.4, 0.02], { type: 'mirror', axis: 'y' });
+  const room = scene([near, far], { near: 0.3, far: 0 });
+  expect(photoProjections(room, frame).map(item => item.via.join('>'))).not.toContain('far');
+});
+
+it('salle « Photo : miroirs » : la chaîne A → B n’est pas détournée vers le miroir de la station voisine', async () => {
+  const { presentationRoom } = await import('../src/content/presentation-maps');
+  const { World } = await import('../src/runtime/world');
+  const room = await presentationRoom('photoMirrors', 'photo-double-mirror');
+  for (const heading of [0, 0.03, -0.03]) {
+    const world = new World(room);
+    world.apply({ type: 'photo', content: { images: [], throwRatio: 0.96, aspect: 4 / 3 } });
+    world.player.splice(0, 3, world.player[0] + 0.5, 0, world.player[2] - 0.6);
+    world.apply({ type: 'set-step', entity: 'photo-double-mirror-1-lever', index: 1 });
+    world.player.splice(0, 3, ...room.spawn);
+    world.apply({ type: 'projector', on: true });
+    world.heading = heading;
+    world.step(0, 0, 1 / 30);
+    expect(world.projections.map(item => item.via.join('>'))).toEqual(['', 'photo-double-mirror-1-mirror-a', 'photo-double-mirror-1-mirror-a>photo-double-mirror-1-mirror-b']);
+    expect(world.active('photo-double-mirror-1-sensor')).toBe(true);
+  }
+});

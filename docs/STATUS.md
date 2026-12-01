@@ -47,6 +47,21 @@ Plan, faisabilité et critères : [docs/27](27-moteur-optique-faisabilite.md). G
 | O6 Banc optique | Implémenté et testé | Champ `mount` (optique portée par un chariot-coulisse, crans de manivelle ou de levier), miroir à cardan (`gimbal`, entrée `tilt`), pince étendue aux lentilles, séparateurs, prismes, diaphragmes et filtres ([ADR 0032](adr/0032-banc-optique-montage-et-cardan.md)). Assets `optical-rail`, `optical-carriage`. Scène `optical-bench` (laser, lentille sur chariot, cardan, détecteur exigeant en hauteur). Tests : `tests/lens-scenes.test.ts` (banc, pince et lentille) ; e2e « banc optique ». Limites : pas de socket « support » ; `mount` en JSON dans le Studio. |
 | O7 Intégration et qualification | Implémenté et testé, **NON QUALIFIÉ matériel** | Couche de débogage « Optique » du Lab : cônes des projections, axes et foyers, raison de fin de chaque rayon en clair (`data-optic-reasons`). Scène combinée `optical-combination` (photo, miroir, filtre rouge, capteur rouge). [Guide auteur](28-guide-enigmes-optiques.md). Mesure logicielle (Chromium 156, SwiftShader, 1280 × 720, robot tournant en continu, donc ombres des projecteurs recalculées à chaque image) sur `optical-combination` : sans projection 39 appels, 11–12 FPS ; avec 3 projections 63 appels, 9–10 FPS. Ce rendu logiciel ne qualifie aucun matériel : B04 reste à mesurer sur HD 520 et HD 4400 (docs/03). Non fait : reflet planaire (« photographier une image vue dans un miroir »), écran translucide, socket support, affichage de la photo d'une disquette sur la console. |
 
+**Audit indépendant avant fusion (2026-12-01).** Onze points relevés sur la branche, tous traités :
+- Corrigés, chacun avec un test de non-régression (`tests/optics-audit.test.ts`, `tests/photo-path.test.ts`) :
+  - cache des projections périmé quand un corps bouge ;
+  - lumière directe qui traversait les miroirs, lentilles et prismes, dans la logique et dans le rendu ;
+  - diaphragme tourné par la pince ;
+  - photo logique sans pixels après un rechargement (le monde adopte les images du robot, ou le contenu d'auteur) ;
+  - changement du projecteur appliqué à moitié ;
+  - photo acceptée par la logique avant ses pixels (photos en attente jusqu'à l'action) ;
+  - prisme : couleur seule et faisceau inversé ;
+  - séparateur au plafond de branches ;
+  - disquette photo de la campagne déclarée dans toutes les salles ;
+  - proportions d'une ancienne photo bornées ;
+  - un élément caché derrière un autre plus proche ne reçoit plus la lumière.
+- Documenté, non corrigé : aucune lumière entre une lentille et son image réelle (ADR 0029).
+
 ## Interactions focalisées : panneau par objet (I1–I5, 2026-12-01)
 
 Étude, écarts et lots : [Interactions focalisées](22-interactions-focalisees.md). Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md).

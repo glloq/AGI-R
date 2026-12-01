@@ -22,3 +22,7 @@ Date : 2026-12-01. Statut : accepté. Lot O5 de [docs/27](../27-moteur-optique-f
 
 - Les projections photo restent plafonnées à 3, ce qui limite les combinaisons séparateur, miroir et lentille d'une même photo.
 - Le modèle du prisme est à déviation constante : elle ne dépend pas de l'incidence.
+- Le prisme dévie toujours vers sa base, quel que soit le côté d'où vient la lumière.
+- Une couleur seule (après un filtre) tourne de son propre angle, comme dans un faisceau blanc.
+- Au-delà du plafond, la part réfléchie d'un séparateur n'est ni tracée ni retirée.
+- Tourner un prisme d'axe Y ne change pas sa déviation.

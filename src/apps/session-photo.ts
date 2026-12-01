@@ -36,7 +36,8 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
     images: [...images, ...carried].slice(0, 16).map(image => ({ ...image, rect: [...image.rect] as [number, number, number, number] })),
     throwRatio: shotThrow,
   };
-  if (!photo.capture(gl, content)) return undefined;
+  const taken = photo.capture(gl, content);
+  if (!taken) return undefined;
   // The notebook keeps the text of the clues the photo shows (revealed markings, panels).
   const clues = photographedClues(world, eye, project);
   // Where each clue lies in the photo (0..1, its box corners projected): readability checks
@@ -51,5 +52,5 @@ export function capturePhoto(world: World, gl: WebGLRenderingContext | WebGL2Ren
     const clamp = (value: number) => Math.min(1, Math.max(0, value));
     return [{ id: clue.id, box: [clamp(Math.min(...us)), clamp(Math.min(...vs)), clamp(Math.max(...us)), clamp(Math.max(...vs))] as const }];
   });
-  return { images, shotThrow, clues, boxes, content: photo.lastContent! };
+  return { images, shotThrow, clues, boxes, content: taken };
 }
