@@ -129,3 +129,69 @@ Classés par gain attendu sur le temps de chargement. Les gains en millisecondes
 4. P4, P5, P6, P7.
 
 **Non fait dans cet audit.** Aucune mesure sur matériel réel (HD 4400, HD 520) ; aucune mesure avec `KHR_parallel_shader_compile` disponible ; le Player (`#/play`) partage le même chemin de session (P1, P3, P4 s'y appliquent) mais n'a pas été mesuré séparément.
+
+## 5. Moteur en régime établi : où part le temps d'une image
+
+Complément du même jour : une fois la scène chargée, qu'est-ce qui coûte quand le robot bouge, et que peut-on rendre plus économe ?
+
+### 5.1 Méthode
+
+Build de `main` avec une seule modification de mesure, hors dépôt : la `View` est exposée sur `window` pour changer un réglage en direct. Le robot tourne en continu (la scène est redessinée à chaque image) ; on compte les images réellement dessinées pendant 6 s, après 1,5 s de mise en route. Rendu logiciel (SwiftShader, 1234 × 632 px de canevas). SwiftShader rastérise sur le CPU : le **débit en images** reflète le coût par pixel (lumières, ombres, résolution), qui est aussi le facteur limitant des GPU intégrés anciens. Les **rapports** entre variantes sont indicatifs, pas les valeurs absolues. Plafond du profil : 20 img/s (30 en « fluide »).
+
+### 5.2 Constats
+
+**Le JavaScript du moteur n'est pas le problème.** Sur 10 s de déplacement dans la vitrine, la simulation (conduite, collisions, interactions), la préparation des objets et les appels à Three.js prennent ~0,3 s de thread principal (3 %). Aucune croissance du tas, aucun appel WebGL bloquant (`readPixels`, `getError`…) dans la boucle. 45 appels de dessin, 20 changements de programme et ~2 Ko de tampons envoyés par image. Le coût est presque entièrement **côté pixels**.
+
+Vitrine (`showcase`), profil « normal » sauf indication :
+
+| Variante | img/s | Écart |
+|---|---:|---:|
+| Référence (normal, échelle 1, PCF de Three r187) | 12 – 13,5 | — |
+| Profil « eco » (échelle 0,65, ombres 512) | 20 (plafond) | ≥ +50 % |
+| Profil « fluide » (6 lumières, 3 ombres, 30 img/s visées) | 9 | −30 % |
+| Ombres `BasicShadowMap` (un échantillon, bords durs) | 20 (plafond) | ≥ +48 % |
+| Ombres PCF réduites à **un échantillon matériel** (patch de `shadowmap_pars_fragment`) | 17 | **+38 %** |
+| Sans l'ombre du soleil | 18,5 | +37 % |
+| Sans les 2 lampes ponctuelles de la salle | 14,7 | +9 % |
+| Sans tone mapping | 14 | +4 % |
+| Sans ombres de contact (24 quads transparents) | 13,7 | +1 % |
+| Matériaux `MeshStandardMaterial` remplacés par `MeshLambertMaterial` | 13,7 | +1 % (à remesurer sur GPU réel) |
+
+Projecteur photo allumé (tête en rotation) :
+
+| Variante | img/s | Passes d'ombre par image |
+|---|---:|---:|
+| Vitrine, projecteur éteint | 12 – 12,7 | 0 |
+| Vitrine, projecteur allumé | 7,3 – 8,5 | 2,1 |
+| … ombres recalculées **par lumière** (seul le projecteur, qui bouge) | 8,5 | 1,2 |
+| … PCF à un échantillon | 10 | — |
+| … projecteur + lampe frontale | 5,7 | 3,2 |
+| … projecteur + lampe, ombres Basic | 10,2 | 3,4 |
+| `photo-mirror`, projecteur éteint → allumé | 14,3 → 6,8 | 0 → 2,6 |
+
+### 5.3 Améliorations proposées (moteur)
+
+Par gain attendu. Aucune ne touche la logique : les ombres, projections et photos lues par les mécanismes restent calculées sans pixels (docs/27). Chaque changement visuel passe par les tests de lisibilité des indices (ombres fonctionnelles, projections, secrets visuels) avant d'être retenu.
+
+**M1 — Filtrage des ombres moins coûteux.** Three r187 fait, pour chaque lumière à ombre et chaque pixel, 5 lectures `sampler2DShadow` placées sur un disque de Vogel tourné par un bruit (une racine, un sinus et un cosinus par lecture). C'est le premier poste mesuré. Proposition : patcher `getShadow` comme on patche déjà la boucle des spots (`projection-clip.ts`) pour n'en garder **qu'une lecture matérielle filtrée** (le filtrage linéaire d'un `sampler2DShadow` donne déjà un PCF 2 × 2 gratuit) : +38 % mesuré sur la vitrine, +18 % projecteur allumé, bords encore adoucis. Au minimum en « eco » ; en « normal » si la lisibilité des ombres fonctionnelles est conservée. `BasicShadowMap` (bords durs, aliasing) seulement en dernier recours.
+
+**M2 — Profil graphique initial selon la machine.** Le profil graphique démarre toujours en « normal », même quand la détection du chargement a déjà conclu à une machine modeste (`data-loading-mode="eco"` dans tous nos essais). Or « eco » tient le plafond de 20 img/s là où « normal » en fait 12 à 13. Proposition, conforme à docs/14 (« démarrer conservateur et accélérer si mesures favorables ») : démarrer en « eco » quand la machine est classée modeste ou que les premières images dépassent le budget, monter en « normal » après quelques secondes de marge, mémoriser le choix dans le profil local. Le choix manuel garde la priorité.
+
+**M3 — Résolution adaptative en « normal ».** La plus grosse économie de pixels est l'échelle interne (0,65 en « eco »). docs/14 § 5 autorise une adaptation de la résolution en « normal » et « qualité ». Proposition : un régulateur à hystérésis (comme `LoadingGovernor`) qui baisse l'échelle par paliers (1 → 0,85 → 0,7) quand le temps de rendu dépasse le budget pendant plusieurs images, et la remonte au repos ; désactivé pendant les mesures de qualification. Jamais en dessous du seuil de lisibilité des indices (à fixer avec le test de lisibilité, zoom et jumelles compris).
+
+**M4 — Ombres invalidées par lumière, pas globalement.** Aujourd'hui `shadowsDirty` met à jour **toutes** les cartes d'ombre (soleil 1024², lampes de la salle, projecteurs) dès qu'une seule lumière bouge. Quand la tête tourne avec le projecteur allumé, le soleil et les lampes fixes sont redessinés à chaque image pour rien. Three.js le permet déjà : `light.shadow.autoUpdate = false` et `light.shadow.needsUpdate = true` sur les seules lumières concernées (mouvement de la lumière, ou d'un objet dans son champ). Mesuré : 2,1 → 1,2 passes par image, +6 % en rendu logiciel ; le gain est plus fort sur GPU où chaque passe d'ombre re-dessine la salle.
+
+**M5 — Ombre du projecteur et de la lampe en mouvement.** Tant que la tête bouge, l'ombre du projecteur (et de la lampe) est recalculée à chaque image. Proposition : carte plus petite pendant le mouvement (256 en « eco ») et carte normale dès l'arrêt, ou mise à jour une image sur deux pendant le mouvement. Purement visuel. Les spots d'images dans les miroirs (2 et 3) suivent la même règle.
+
+**M6 — Renommer et borner le profil « fluide ».** Le profil appelé « fluide » est le plus lourd (6 lumières dynamiques, 3 ombres, 30 img/s visées) : 9 img/s mesurés contre 13 en « normal ». Le nom trompe l'utilisateur d'un PC modeste qui cherche justement la fluidité. Proposition : l'appeler « Qualité » comme docs/03, et ne l'activer automatiquement jamais.
+
+**M7 — Petites économies.** Ressources des 3 spots de projection (3 canevas 512², 3 textures, 3 cartes d'ombre) créées seulement au premier usage du projecteur ; marquage du calque optique une seule fois à la création de l'objet (point P7) ; tone mapping et ombres de contact : gains mesurés négligeables (≤ 4 %), à garder.
+
+**À ne pas faire à l'aveugle.** Remplacer les matériaux PBR par Lambert n'apporte rien en rendu logiciel (le coût est dans les ombres). Le gain réel sur GPU intégré est inconnu : à mesurer en B01/B02 sur HD 4400 / HD 520 avant toute décision, car cela change l'apparence de tous les contenus.
+
+### 5.4 Ordre recommandé (avec la partie chargement)
+
+1. P1 + P2 (chargement) et M1 + M4 (rendu) : changements localisés, gains mesurés, testables en CI.
+2. M2 + M3 : régulation automatique du profil et de la résolution, avec test de lisibilité des indices.
+3. P3 (renderer persistant), puis M5, M6, M7, P4 à P7.
+4. Qualification sur matériel réel (B01, B02, B04) pour M1 à M5 : les gains ci-dessus sont des mesures en rendu logiciel.
