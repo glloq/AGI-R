@@ -86,7 +86,7 @@ export class World {
   private signals = new Map<string, Signal>();
   private optics!: OpticalResult;
   /** Mirrors and lenses of the current optical state (photo projections go through them). */
-  private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' }>[] = [];
+  private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' | 'splitter' | 'prism' }>[] = [];
   private apertures: Extract<OpticalElement, { kind: 'aperture' }>[] = [];
   /** Photo projections of the current state, computed on demand and cached (see `projections`). */
   private projectionCache?: { key: string; projectors: VirtualProjector[] };
@@ -586,7 +586,7 @@ export class World {
       return offset ? Number(value ?? 0) + offset : value;
     }, entity => this.position(entity, direct), this.gripper.held);
     this.optics = traceOptics(scene.elements, scene.sources);
-    this.photoOptics = scene.elements.filter(element => element.kind === 'mirror' || element.kind === 'lens' || element.kind === 'filter') as typeof this.photoOptics;
+    this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }

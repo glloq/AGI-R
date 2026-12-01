@@ -21,7 +21,7 @@ const fieldNames: Record<string, string> = {
   projector: 'Voit le projecteur du robot (direct ou par miroirs)',
   focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
   curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
-  diameter: 'Ouverture (m)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
+  diameter: 'Ouverture (m)', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
 };
 /**
  * Optional fields of the schema shown even when absent, with the value they stand for: an author
@@ -43,7 +43,7 @@ const families: Record<string, string> = {
   switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
   slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
   plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
-  'photo-reader': 'Capteur', 'photo-matrix': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', aperture: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
+  'photo-reader': 'Capteur', 'photo-matrix': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', aperture: 'Optique', splitter: 'Optique', prism: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
   lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
   'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
   'boolean-select': 'Logique', 'angle-select': 'Logique',

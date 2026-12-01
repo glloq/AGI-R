@@ -271,6 +271,19 @@ const lens: Builder = ({ body }, { size: [w, h, d], color, mechanism }) => {
   else body.prism([0, 0, 0], 2, -0.12 * d, 0.12 * d, 0.5 * r, 12, mix(pane, darkSteel, 0.15));
 };
 
+/** Beam splitter (lot O5): a thin half-silvered pane in a frame. */
+const beamSplitter: Builder = ({ body }, { size: [w, h, d], color }) => {
+  const bar = 0.08 * Math.min(w, h);
+  frame(body, [w, h, d], 2, bar, darkSteel);
+  body.box([0, 0, 0], [w - 2 * bar, h - 2 * bar, 0.3 * d], mix(glass, rgb(color), 0.4));
+};
+
+/** Prism (lot O5): a triangular glass bar standing on a small base. */
+const prism: Builder = ({ body }, { size: [w, h, d], color }) => {
+  body.box([0, -0.45 * h, 0], [w, 0.1 * h, d], darkSteel);
+  body.prism([0, 0, 0], 1, -0.4 * h, 0.5 * h, 0.5 * Math.min(w, d), 3, mix(glass, rgb(color), 0.25));
+};
+
 /** Diaphragm or mask (lot O4): a dark plate around a square-ish opening (the size at rest). */
 const diaphragm: Builder = ({ body }, { size: [w, h, d], mechanism }) => {
   const opening = mechanism?.type === 'aperture' ? Math.min(mechanism.diameter, 0.9 * Math.min(w, h)) : 0.5 * Math.min(w, h);
@@ -1408,7 +1421,7 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
-  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray,
+  lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
   'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,

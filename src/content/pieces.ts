@@ -73,6 +73,8 @@ const pieces = {
   'mirror-convex': { label: 'Miroir convexe', solid: false, size: [0.5, 0.5, 0.06], y: 0.5, mechanism: { type: 'mirror', axis: 'y', curvature: -1.6 } },
   'lens-convex': { label: 'Lentille convergente', solid: false, size: [0.3, 0.3, 0.05], y: 0.4, mechanism: { type: 'lens', axis: 'y', focal: 0.5, form: 'spherical', power: 'horizontal', transmission: 0.95 } },
   'lens-concave': { label: 'Lentille divergente', solid: false, size: [0.3, 0.3, 0.05], y: 0.4, mechanism: { type: 'lens', axis: 'y', focal: -0.5, form: 'spherical', power: 'horizontal', transmission: 0.95 } },
+  'beam-splitter': { label: 'Séparateur de faisceau', solid: false, size: [0.3, 0.3, 0.03], y: 0.4, mechanism: { type: 'splitter', axis: 'y', reflect: 0.5 } },
+  prism: { label: 'Prisme', solid: false, size: [0.2, 0.25, 0.2], y: 0.4, mechanism: { type: 'prism', axis: 'x', deviation: 0.35, dispersion: 0.1 } },
   diaphragm: { label: 'Diaphragme', solid: false, size: [0.4, 0.4, 0.03], y: 0.4, mechanism: { type: 'aperture', axis: 'y', diameter: 0.25, shape: 'circle' } },
   'photo-matrix': { label: 'Matrice photosensible', solid: false, size: [0.6, 0.6, 0.04], y: 0.5, mechanism: { type: 'photo-matrix', facing: '+z', columns: 3, rows: 3, pattern: '010111010' } },
   'lens-cylinder': { label: 'Lentille cylindrique', solid: false, size: [0.3, 0.3, 0.05], y: 0.4, mechanism: { type: 'lens', axis: 'y', focal: 0.6, form: 'cylindrical', power: 'horizontal', transmission: 0.95 } },

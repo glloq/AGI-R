@@ -16,6 +16,10 @@ export type OpticalElement =
   | { readonly kind: 'lens'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly focal: readonly [horizontal: number, vertical: number]; readonly round: boolean; readonly transmission: number }
   /** Colour filter; `frame` is the plane of its box's thinnest side (photo projections cross it). */
   | { readonly kind: 'filter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly transmit: Rgb; readonly frame: MirrorFrame; readonly plate: readonly [number, number] }
+  /** Semi-reflecting plane: `reflect` goes back like a mirror, the rest goes through (lot O5). */
+  | { readonly kind: 'splitter'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly reflect: number }
+  /** Prism: turns the light around its up axis; `dispersion` spreads a laser's colours (lot O5). */
+  | { readonly kind: 'prism'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly deviation: number; readonly dispersion: number }
   /** Opaque plate with one opening (diameter now, circle or square) at its centre. */
   | { readonly kind: 'aperture'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly frame: MirrorFrame; readonly opening: number; readonly round: boolean }
   | { readonly kind: 'receiver'; readonly entity: Entity; readonly centre: Vec3; readonly size: ReadVec3; readonly spectrum?: SpectrumName; readonly threshold?: number }
@@ -50,7 +54,7 @@ export function mirrorFrame(axis: Axis, angle: number): MirrorFrame {
  * Where a ray from `start` along unit `direction` crosses the mirror rectangle, if it does: its
  * distance and the mirror normal. The rectangle is the entity box width × height in the plane.
  */
-export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'aperture' }>, epsilon = 1e-4) {
+export function mirrorHit(start: ReadVec3, direction: ReadVec3, element: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'aperture' | 'splitter' | 'prism' }>, epsilon = 1e-4) {
   const { normal, horizontal, vertical } = element.frame;
   const denominator = dot(direction, normal);
   if (Math.abs(denominator) < epsilon) return undefined;
@@ -119,6 +123,10 @@ export function opticalScene(
       if (mechanism.controlled && signal(entity.id) !== true) continue;
       const plane = thinPlane(entity.size);
       elements.push({ kind: 'filter', entity, centre, size: entity.size, transmit: mechanism.rgb ?? SPECTRA[mechanism.spectrum], frame: plane.frame, plate: plane.plate });
+    } else if (mechanism?.type === 'splitter') {
+      elements.push({ kind: 'splitter', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), reflect: mechanism.reflect });
+    } else if (mechanism?.type === 'prism') {
+      elements.push({ kind: 'prism', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), deviation: mechanism.deviation, dispersion: mechanism.dispersion });
     } else if (mechanism?.type === 'aperture') {
       const value = signal(entity.id);
       // Linked to an angle: open at π/2, a tenth at 0; otherwise fully open.

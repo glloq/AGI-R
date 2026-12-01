@@ -66,7 +66,7 @@ it('une lentille cylindrique ne concentre que sur un axe', () => {
 
 function photoScene(entities: Entity[]): PhotoScene {
   const { elements } = opticalScene(entities, () => 0, entity => entity.position);
-  return { optics: elements.filter(element => element.kind === 'mirror' || element.kind === 'lens') as never, bodies: entities, position: entity => (entity as Entity).position, clear: () => true };
+  return { optics: elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as never, bodies: entities, position: entity => (entity as Entity).position, clear: () => true };
 }
 const projector = projectorFrame([0, 0.5, 1], [0, 0, -1], [0, 1, 0], 1.5, 4 / 3);
 
@@ -103,4 +103,18 @@ it('la photo à travers une lentille cylindrique : étirée sur un seul axe', ()
   const height = 1 / (image!.aspect * image!.throwRatio);
   expect(image!.throwRatio).toBeLessThan(1.5);
   expect(height).toBeCloseTo(1 / ((4 / 3) * 1.5), 2);
+});
+
+it('la photo à travers un prisme : toute la projection tourne autour du prisme, sans dispersion', () => {
+  const prism = part('prism', [0, 0.5, 0], [0.4, 0.4, 0.2], { type: 'prism', axis: 'y', deviation: 0.3, dispersion: 0.1 } as Entity['mechanism']);
+  const [, turned] = photoProjections(photoScene([prism]), projector);
+  expect(turned!.via).toEqual(['prism']);
+  expect(turned!.forward[0]).toBeCloseTo(-Math.sin(0.3), 6);
+  expect(turned!.mirrored).toBe(false);
+  expect(turned!.tint).toBeUndefined();
+  // A splitter: an image like a mirror's, with its share of the light.
+  const splitter = part('split', [0, 0.5, 0], [0.4, 0.4, 0.02], { type: 'splitter', axis: 'y', reflect: 0.3 } as Entity['mechanism']);
+  const [, back] = photoProjections(photoScene([splitter]), projector);
+  expect(back!.mirrored).toBe(true);
+  expect(back!.intensity).toBeCloseTo(0.3, 9);
 });

@@ -8,8 +8,10 @@ type Mirror = Extract<OpticalElement, { kind: 'mirror' }>;
 type Lens = Extract<OpticalElement, { kind: 'lens' }>;
 type Filter = Extract<OpticalElement, { kind: 'filter' }>;
 type Aperture = Extract<OpticalElement, { kind: 'aperture' }>;
-/** What a photo projection can go through or be sent back by: mirrors (plane or curved), lenses, filters. */
-export type PhotoOptic = Mirror | Lens | Filter;
+type Splitter = Extract<OpticalElement, { kind: 'splitter' }>;
+type Prism = Extract<OpticalElement, { kind: 'prism' }>;
+/** What a photo projection can go through or be sent back by: mirrors, lenses, filters, splitters, prisms. */
+export type PhotoOptic = Mirror | Lens | Filter | Splitter | Prism;
 
 /** A point of the slide: `u` across (−½ left … ½ right), `v` up (−½ bottom … ½ top). */
 export type SlidePoint = readonly [u: number, v: number];
@@ -142,7 +144,7 @@ export function mirrorCorners(element: PhotoOptic): Vec3[] {
 /** Focal of an element per in-plane axis (Infinity: none): lens, or curved mirror (radius / 2). */
 function focalOf(element: PhotoOptic): readonly [number, number] {
   if (element.kind === 'lens') return element.focal;
-  if (element.kind === 'filter') return [Infinity, Infinity];
+  if (element.kind !== 'mirror') return [Infinity, Infinity];
   return element.curvature ? [element.curvature / 2, element.curvature / 2] : [Infinity, Infinity];
 }
 
@@ -153,7 +155,9 @@ function focalOf(element: PhotoOptic): readonly [number, number] {
  */
 export function bend(element: PhotoOptic, direction: ReadVec3, offset: readonly [number, number]): Vec3 {
   const { horizontal, vertical, normal } = element.frame;
-  if (element.kind === 'filter') return normalize(direction);
+  // The straight light goes through a filter and a splitter (its reflected part is an image).
+  if (element.kind === 'filter' || element.kind === 'splitter') return normalize(direction);
+  if (element.kind === 'prism') return turn(direction, vertical, element.deviation);
   if (element.kind === 'lens') {
     const along = Math.abs(dot(direction, normal));
     return normalize(add(add(direction, horizontal, -along * offset[0] / element.focal[0]), vertical, -along * offset[1] / element.focal[1]));
@@ -185,7 +189,15 @@ const FAR_IMAGE = 50;
  * `distance` beyond the lens (exact there, approximate elsewhere, docs/27 § 4.2).
  */
 export function throughElement(source: ProjectorFrame, element: PhotoOptic, distance = 1.5): { frame: ProjectorFrame; mirrored: boolean; gain: number } | undefined {
-  const reflected = element.kind === 'mirror' ? reflectFrame(source, element) : source;
+  if (element.kind === 'prism') {
+    // A prism turns the whole projection around its up axis, about its centre (no dispersion).
+    const axis = element.frame.vertical;
+    const offset = sub(source.origin, element.centre);
+    const origin = add(element.centre, turn(offset, axis, element.deviation), Math.hypot(...offset));
+    const frame = { ...source, origin, forward: turn(source.forward, axis, element.deviation), up: turn(source.up, axis, element.deviation), right: turn(source.right, axis, element.deviation) };
+    return { frame, mirrored: dot(cross(frame.forward, frame.up), frame.right) < 0, gain: 1 };
+  }
+  const reflected = element.kind === 'mirror' || element.kind === 'splitter' ? reflectFrame(source, element) : source;
   const [fh, fv] = focalOf(element);
   if (!Number.isFinite(fh) && !Number.isFinite(fv)) return { frame: reflected, mirrored: dot(cross(reflected.forward, reflected.up), reflected.right) < 0, gain: 1 };
   // Rays of the (reflected) source through the slide centre and two nearby points.
@@ -234,8 +246,17 @@ export function throughElement(source: ProjectorFrame, element: PhotoOptic, dist
   return { frame, mirrored, gain };
 }
 
+/** `direction` turned by `angle` around the unit `axis` (Rodrigues). */
+function turn(direction: ReadVec3, axis: ReadVec3, angle: number): Vec3 {
+  const c = Math.cos(angle);
+  const sn = Math.sin(angle);
+  const k = dot(axis, direction) * (1 - c);
+  const across = cross(axis, direction);
+  return normalize([direction[0] * c + across[0] * sn + axis[0] * k, direction[1] * c + across[1] * sn + axis[1] * k, direction[2] * c + across[2] * sn + axis[2] * k]);
+}
+
 /** The image of a projector in a mirror: reflected frame, swapped handedness. */
-export function reflectFrame(frame: ProjectorFrame, mirror: Mirror): ProjectorFrame {
+export function reflectFrame(frame: ProjectorFrame, mirror: Mirror | Splitter): ProjectorFrame {
   const n = mirror.frame.normal;
   const forward = reflect(frame.forward, n);
   const up = reflect(frame.up, n);
@@ -374,10 +395,12 @@ export function photoProjections(scene: PhotoScene, frame: ProjectorFrame): Virt
     const through = throughElement(source, optic, Math.max(0.2, beyond));
     if (!through) continue;
     const n = optic.frame.normal;
-    // A mirror lights the side the light comes from; a lens or a filter, the side it goes to.
-    const side = (Math.sign(dot(n, sub(source.origin, optic.centre))) || 1) * (optic.kind === 'mirror' ? 1 : -1);
+    // A mirror (or a splitter's reflection) lights the side the light comes from; anything the
+    // light goes through, the other side.
+    const sendsBack = optic.kind === 'mirror' || optic.kind === 'splitter';
+    const side = (Math.sign(dot(n, sub(source.origin, optic.centre))) || 1) * (sendsBack ? 1 : -1);
     const normal = scale(n, side);
-    const share = optic.kind === 'lens' ? optic.transmission : optic.kind === 'mirror' ? optic.reflectance : 1;
+    const share = optic.kind === 'lens' ? optic.transmission : optic.kind === 'mirror' ? optic.reflectance : optic.kind === 'splitter' ? optic.reflect : 1;
     const tint = optic.kind === 'filter' ? multiply(source.tint ?? [1, 1, 1], optic.transmit) : source.tint;
     const projector: VirtualProjector = {
       ...through.frame, via: [...source.via, optic.entity.id], mirrored: through.mirrored, clip: outline,

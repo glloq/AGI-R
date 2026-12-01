@@ -269,3 +269,20 @@ test('filtre partiel, diaphragme et matrice photosensible', async ({ page }) => 
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-matrix.png` });
   expect(gpuErrors).toEqual([]);
 });
+
+test('séparateur et prisme : deux détecteurs à la fois, les couleurs du laser séparées', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const canvas = page.locator('canvas[data-robot-model]');
+  for (const scene of ['beam-splitter', 'optical-prism']) {
+    await page.goto(`./#/lab?scene=${scene}`);
+    await canvas.focus();
+    const at = await stationFrame(page, [0.6, 1.2]);
+    await face(page, await headingTo(page, ...at(0.35, 1.3)));
+    await expect(page.locator('[data-status]')).toContainText('Interrupteur du laser');
+    await page.keyboard.press('e');
+    await approachPrompt(page, await headingTo(page, ...at(0.6, 0.6)), /E · Levier du (séparateur|prisme)/);
+    await turnSteps(page, 1);
+    await expect(page.locator('[data-trace]')).toContainText('door · actif');
+    if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/${scene}.png` });
+  }
+});

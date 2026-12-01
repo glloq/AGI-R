@@ -20,7 +20,7 @@ import { elevatorRoom } from './elevator-lab';
 import { cipherRoom, filterRoom, gripRoom, moireRoom, photoRoom, transmissionRoom } from './lab-prefab-scenes';
 import { lightingRoom } from './lighting-lab';
 import { photoFilterRoom, photoMaskRoom, photoMatrixRoom } from './mask-scenes';
-import { lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom } from './lens-scenes';
+import { beamSplitterRoom, lensCombinationRoom, lensConvergentRoom, lensCylinderRoom, lensDivergentRoom, mirrorConcaveRoom, mirrorConvexRoom, opticalPrismRoom } from './lens-scenes';
 import { photoDoubleMirrorRoom, photoFloppyRoom, photoMirrorRoom, photoRecursiveRoom } from './photo-optics-scenes';
 import { materialsRoom } from './materials-lab';
 import { terrainRoom } from './terrain-lab';
@@ -124,6 +124,14 @@ export const presentationSpecs = {
       { key: 'mirror-concave', label: 'Miroir concave', door: 'door', source: mirrorConcaveRoom, guide: 'Laser [E], levier : le foyer du miroir concave tombe sur le détecteur.' },
       { key: 'mirror-convex', label: 'Miroir convexe', door: 'door', source: mirrorConvexRoom, guide: 'Laser [E], levier : le miroir bombé renvoie le rayon loin sur le côté.' },
       { key: 'lens-combination', label: 'Deux lentilles', door: 'door', source: lensCombinationRoom, guide: 'Laser [E], levier : la seconde lentille rend le faisceau parallèle.' },
+    ],
+  },
+  branches: {
+    id: 'presentation-branches', title: 'Optique : séparateur et prisme', style: 'night-watch', margin: 0.25,
+    lighting: { ambient: 0.8, ambientColor: '#c8d8ff', ground: '#2a3138', sun: true, key: { intensity: 0.8, color: '#d8e4ff', azimuth: 0, elevation: 50 }, contact: true },
+    stations: [
+      { key: 'beam-splitter', label: 'Séparateur de faisceau', door: 'door', source: beamSplitterRoom, guide: 'Laser [E], levier à 45° : la moitié tout droit, l’autre moitié à l’est.' },
+      { key: 'optical-prism', label: 'Prisme', door: 'door', source: opticalPrismRoom, guide: 'Laser [E], levier : le prisme debout étale les couleurs, rouge et bleu.' },
     ],
   },
   lights: {

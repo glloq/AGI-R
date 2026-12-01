@@ -133,3 +133,45 @@ export const lensCombinationRoom = () => room('lens-combination-lab', 'Deux lent
   lamp('indicator', [0, 0.65, -1.6]),
   door(-1.2),
 ], [{ from: 'laser-switch', to: 'laser' }, { from: 'lever', to: 'second' }, { from: 'receiver', to: 'indicator' }, { from: 'receiver', to: 'door' }]);
+
+/**
+ * O5 — Beam splitter: turned to 45° with its lever, it sends half of the laser east to receiver
+ * B and lets the other half through to receiver A: both at once open the door.
+ */
+export const beamSplitterRoom = () => room('beam-splitter-lab', 'Séparateur de faisceau', [0.6, 0, 1.2], [
+  ...laser(0, 1.3),
+  part('splitter', 'Séparateur (moitié réfléchie)', [0, HEIGHT, 0], [0.3, 0.3, 0.03], '#bfe3f0', false, { type: 'splitter', axis: 'y', reflect: 0.5 }),
+  lever('lever', 'Levier du séparateur', [0.6, 0.3, 0.6], [0, 0.7854]),
+  receiver('receiver-a', 'Détecteur A (tout droit)', [0, HEIGHT, -1.2]),
+  receiver('receiver-b', 'Détecteur B (réfléchi)', [1.2, HEIGHT, 0]),
+  part('both', 'ET', [-1.6, 0.05, 1.6], [0.1, 0.1, 0.1], '#486572', false, { type: 'and' }),
+  lamp('indicator', [-1.2, 0.65, -1.7]),
+  door(-1.2),
+], [
+  { from: 'laser-switch', to: 'laser' }, { from: 'lever', to: 'splitter' },
+  { from: 'receiver-a', to: 'both', input: 'a' }, { from: 'receiver-b', to: 'both', input: 'b' },
+  { from: 'both', to: 'indicator' }, { from: 'both', to: 'door' },
+]);
+
+/** Where a colour of the prism lands, 1,4 m past it (turned by `angle` around the vertical). */
+const prismSpot = (angle: number): Entity['position'] => [Number((-1.4 * Math.sin(angle)).toFixed(3)), HEIGHT, Number((-1.4 * Math.cos(angle)).toFixed(3))];
+
+/**
+ * O5 — Prism: it turns the laser and spreads its colours (red less, blue more). Set upright with
+ * its lever, the fan of colours is horizontal: the red and blue receivers light up together.
+ */
+export const opticalPrismRoom = () => room('optical-prism-lab', 'Prisme', [0.6, 0, 1.2], [
+  ...laser(0, 1.3),
+  part('prism', 'Prisme (déviation 0,35 rad, dispersion 0,12)', [0, HEIGHT, 0], [0.2, 0.25, 0.2], '#bfe3f0', false, { type: 'prism', axis: 'x', deviation: 0.35, dispersion: 0.12 }),
+  lever('lever', 'Levier du prisme', [0.6, 0.3, 0.6], [-0.5, 0]),
+  receiver('red', 'Détecteur rouge', prismSpot(0.23), undefined),
+  receiver('blue', 'Détecteur bleu', prismSpot(0.47), undefined),
+  part('both', 'ET', [-1.6, 0.05, 1.6], [0.1, 0.1, 0.1], '#486572', false, { type: 'and' }),
+  lamp('indicator', [1.2, 0.65, -1.7]),
+  door(1.2),
+].map(entity => entity.id === 'red' || entity.id === 'blue'
+  ? { ...entity, size: [0.08, 0.08, 0.08], mechanism: { type: 'receiver', spectrum: entity.id } } as Entity : entity), [
+  { from: 'laser-switch', to: 'laser' }, { from: 'lever', to: 'prism' },
+  { from: 'red', to: 'both', input: 'a' }, { from: 'blue', to: 'both', input: 'b' },
+  { from: 'both', to: 'indicator' }, { from: 'both', to: 'door' },
+]);

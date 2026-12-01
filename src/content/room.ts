@@ -122,6 +122,17 @@ const mechanisms = z.discriminatedUnion('type', [
     rgb: z.optional(z.tuple([num(0, 1), num(0, 1), num(0, 1)])),
   }),
   /**
+   * Beam splitter (v11, lot O5): a semi-reflecting plane like a mirror turned around `axis` by its
+   * angle input; `reflect` of the light goes back like a mirror, the rest goes through.
+   */
+  z.strictObject({ type: z.literal('splitter'), axis: z.enum(['x', 'y', 'z']), reflect: z._default(num(0.05, 0.95), 0.5) }),
+  /**
+   * Prism (v11, lot O5) in the plane of its box, turned around `axis` by its angle input: it turns
+   * the light by `deviation` (radians) around its up axis; `dispersion` spreads a laser's colours
+   * (red turned less, blue more). A projected photo is only turned (no dispersion of a photo).
+   */
+  z.strictObject({ type: z.literal('prism'), axis: z.enum(['x', 'y', 'z']), deviation: num(-1.5, 1.5), dispersion: z._default(num(0, 0.5), 0) }),
+  /**
    * Diaphragm or mask (v11, lot O4): an opaque plate in the plane of its box (turned around
    * `axis` like a mirror at rest) with one opening at its centre, `diameter` across (circle or
    * square). With a linked angle input, the opening follows it: fully open at π/2, a tenth at 0.
@@ -256,6 +267,8 @@ export const ports: Record<MechanismType, Ports> = {
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
   aperture: { inputs: { in: 'angle' } },
+  splitter: { inputs: { in: 'angle' } },
+  prism: { inputs: { in: 'angle' } },
   'photo-matrix': { output: 'boolean' },
   decal: { output: 'boolean' },
   item: { interactive: true },
@@ -606,7 +619,7 @@ export const roomDocumentSchema = z.strictObject({
     inputs.add(key);
   });
   const opticalControls = room.entities.filter(({ mechanism, solid }) =>
-    mechanism?.type === 'mirror' || mechanism?.type === 'lens' || mechanism?.type === 'aperture' ||
+    mechanism?.type === 'mirror' || mechanism?.type === 'lens' || mechanism?.type === 'aperture' || mechanism?.type === 'splitter' || mechanism?.type === 'prism' ||
     ((mechanism?.type === 'projector' || mechanism?.type === 'optical-filter') && mechanism.controlled) ||
     (mechanism?.type === 'slider' && solid && mechanism.blocksLight),
   );
