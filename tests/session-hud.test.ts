@@ -21,3 +21,13 @@ it('angle de projection et compteur de mesures', () => {
   expect(metricsLine({ fps: 19.96, calls: 42, software: false }, true)).toBe('0 FPS · 42 appels · au repos');
   expect(metricsLine({ calls: 3 }, false)).toBe('… FPS · 3 appels');
 });
+
+it('annonce la cible choisie parmi plusieurs et les choses seulement lues', async () => {
+  const { focusRoom } = await import('../src/content/focus-lab');
+  const world = new World(focusRoom());
+  const targets = world.interactables();
+  expect(statusLine(world, base)).toBe(`Cible 1/${targets.length} (Tab) · E · Manivelle à huit crans`);
+  expect(statusLine(world, { ...base, targets, target: targets[1] })).toBe(`Cible 2/${targets.length} (Tab) · E · Levier à trois crans`);
+  const plaque = targets.find(entity => entity.id === 'plaque')!;
+  expect(statusLine(world, { ...base, targets, target: plaque })).toContain('E · Lire · Plaque gravée');
+});

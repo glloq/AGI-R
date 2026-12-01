@@ -3,7 +3,7 @@ export const controlsHelp = `
   <h3>Conduire et regarder</h3>
   <p><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou flèches : avancer, pivoter, reculer dans l’axe du robot (combinez pour braquer) · glisser : tourner ou incliner la vue · molette : distance · <kbd>+</kbd>/<kbd>−</kbd> : zoom · <kbd>B</kbd> : jumelles · <kbd>Espace</kbd> : petit saut (8 cm, avec la marche : un rebord de 15 cm).</p>
   <h3>Agir</h3>
-  <p><kbd>E</kbd> : interagir · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> : lampe · <kbd>N</kbd> : carnet.</p>
+  <p><kbd>E</kbd> : interagir ou ouvrir le panneau de l’objet (manivelle, levier, terminal, console, lecture) · clic sur un objet proche : même effet · <kbd>Tab</kbd> : cible suivante · <kbd>Échap</kbd> : refermer le panneau · <kbd>G</kbd> : saisir ou poser · <kbd>R</kbd>/<kbd>T</kbd> : tourner l’objet tenu · <kbd>F</kbd> : lampe · <kbd>N</kbd> : carnet.</p>
   <h3>Vue du robot et photo</h3>
   <p><kbd>A</kbd> : vue du robot (cadre photo, <kbd>E</kbd> photographie) · <kbd>P</kbd> : projeter la photo · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> : angle de projection · <kbd>&amp;</kbd>/<kbd>é</kbd> : monter ou baisser la tête · <kbd>&quot;</kbd>/<kbd>'</kbd> : tourner la tête.</p>
   <p class="hint">Touches lues par position : sur un clavier QWERTY, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> conduit, <kbd>Q</kbd> change de vue et <kbd>1</kbd>–<kbd>4</kbd> règlent la tête.</p>`;

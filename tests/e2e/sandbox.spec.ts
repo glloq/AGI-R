@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame } from './helpers';
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -51,7 +51,7 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Manivelle et miroir');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
   await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
 });
@@ -127,10 +127,10 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await expect(lamp).toContainText('inactif');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Manivelle gauche');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(sum).toContainText('0.79 rad');
   await approachPrompt(page, east, 'Manivelle droite');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(sum).toContainText('1.57 rad');
   await expect(lamp.getByRole('cell').last()).toHaveText('actif');
   await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
@@ -253,10 +253,10 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
   const trace = page.locator('[data-trace]');
   await expect(status).toContainText('Levier à trois crans');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(trace).toContainText('transmission-1-gear · 0.20 rad');
   await expect(trace).toContainText('transmission-1-door · actif');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(trace).toContainText('transmission-1-door · inactif');
 });
 
@@ -367,7 +367,7 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
   await canvas.focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await openTests(page);
   const checks = page.locator('[data-objectives]');
   await checks.locator('summary').click();
@@ -382,7 +382,7 @@ test('valide une scène par les signaux et l’observation puis exporte la couve
   await page.getByLabel('Rechercher une scène').fill('');
 
   await canvas.focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
   await page.getByLabel('Contrôle visuel confirmé').check();
   await expect(checks.locator('[data-check-count]')).toHaveText(`1/${sceneCount} scènes validées`);
@@ -722,15 +722,23 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   await goTo(page, ...at(-0.6, -1.25));
   await face(page, 0, true);
   await expect(status).toContainText('E · Console AGI-R');
+  // E opens the console panel: its screen, power and the floppies carried, by name.
   await page.keyboard.press('e');
+  const panel = page.getByRole('dialog', { name: 'Console AGI-R' });
+  await expect(panel.getByRole('button', { name: 'Insérer « Accès porte »' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Allumer' }).click();
   await page.clock.runFor(500);
   await expect(canvas).toHaveAttribute('data-console-screens', /^boot/);
   await page.clock.runFor(2000);
   await expect(canvas).toHaveAttribute('data-console-screens', /^face\|friendly/);
-  await page.keyboard.press('e');
+  await panel.getByRole('button', { name: 'Insérer « Accès porte »' }).click();
   await page.clock.runFor(1500);
   await expect(trace).toContainText('console · actif');
   await expect(canvas).toHaveAttribute('data-console-screens', /^disk\|happy\|Accès porte/);
+  await expect(panel).toContainText('Niche déverrouillée.');
+  await expect(panel.getByRole('button', { name: 'Éjecter « Accès porte »' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 });
 
 test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine à 1,2 m', async ({ page }) => {

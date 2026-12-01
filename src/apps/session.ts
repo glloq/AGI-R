@@ -3,9 +3,11 @@ import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
 import { clampThrow, firstPhotoSurface, photoFrame, PROJECTOR_THROW, robotSight } from '../runtime/photo-sight';
 import { RobotPhoto } from '../rendering/robot-photo';
-import { diskNote, Notebook, photoNote, terminalNotes } from '../runtime/notebook';
+import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
 import { mountNotebookDialog } from './notebook-dialog';
-import { openTerminal } from './terminal';
+import { mountInteractionFocus } from './interaction-focus';
+import { rayBox } from '../runtime/editor-pick';
+import type { Entity } from '../content/room';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
@@ -63,7 +65,7 @@ export function startSession(
   let orbit: Orbit = defaultOrbit();
   let zoom = 28;
   let binoculars = false;
-  let drag: { x: number; y: number; pan?: boolean } | undefined;
+  let drag: { x: number; y: number; pan?: boolean; startX: number; startY: number } | undefined;
   let firstPerson = false;
   let headYaw = 0;
   let viewYaw = 0;
@@ -169,7 +171,78 @@ export function startSession(
   const notes = mountNotebookDialog(host, canvas, notebook, id => options.roomTitle?.(id) ?? (id === world.room.id ? world.room.title : id));
   canvas.tabIndex = 0;
   let gripNotice = '';
-  let terminal: HTMLDialogElement | undefined;
+  /**
+   * Target chosen with Tab or a click (World.interactables), kept while the same things are in
+   * reach; undefined (or anything new coming into reach): the first one, controls first.
+   */
+  let chosenTarget: string | undefined;
+  let chosenAmong = '';
+  /** Orbit before the camera framed a focused object (restored when the panel closes). */
+  let framedFrom: Orbit | undefined;
+  const interactButton = document.createElement('button');
+  interactButton.type = 'button';
+  interactButton.className = 'interact-button';
+  interactButton.dataset.interact = '';
+  interactButton.hidden = true;
+  host.append(interactButton);
+  function targets() {
+    const list = world.interactables();
+    if (chosenTarget && list.map(entity => entity.id).join() !== chosenAmong) chosenTarget = undefined;
+    return { list, target: list.find(entity => entity.id === chosenTarget) ?? list[0] };
+  }
+  function choose(list: readonly Entity[], entity: Entity) {
+    chosenTarget = entity.id;
+    chosenAmong = list.map(item => item.id).join();
+  }
+  /** What E does on a control with a single action (and the « Actionner » button of a panel). */
+  function direct(entity: Entity) {
+    if (entity.mechanism?.type === 'exit') {
+      if (world.canExit(entity)) onExit?.(entity.id);
+    } else queue.push({ type: 'interact', entity: entity.id });
+  }
+  const focusPanel = mountInteractionFocus(host, canvas, {
+    world,
+    emit: action => queue.push(action),
+    answer: action => {
+      applied.push(action);
+      const result = world.apply(action);
+      const entity = entityById.get(action.entity);
+      if (sounds.play(cueForAction(action, result, entity))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      return result;
+    },
+    direct,
+    seen: (entity, seen) => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); },
+    noteReading: entity => {
+      const entry = readingNote(world.room.id, entity);
+      return entry ? notebook.add(entry) : false;
+    },
+    opened: () => {
+      pressed.clear();
+      world.stopDrive();
+    },
+    frame: entity => {
+      // Play only: the editor owns the orbit focus.
+      if (options.editable) return;
+      if (entity) {
+        framedFrom ??= orbit;
+        const point = world.position(entity);
+        focus = [point[0], point[1], point[2]];
+        view.setFocus(focus);
+        // From the robot's side, high enough to look over its head at the control.
+        orbit = { ...orbit, yaw: orbit.yaw + world.heading, pitch: Math.max(orbit.pitch, 0.8), distance: 0.8 };
+      } else if (framedFrom) {
+        focus = undefined;
+        view.setFocus(undefined);
+        orbit = framedFrom;
+        framedFrom = undefined;
+      }
+      drawnSignature = undefined;
+    },
+  });
+  interactButton.onclick = () => {
+    const { target } = targets();
+    if (target && readyToSimulate() && !paused && !firstPerson) focusPanel.activate(target);
+  };
   function suspend() {
     pressed.clear();
     queue.length = 0;
@@ -246,13 +319,14 @@ export function startSession(
     }
     const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
     simulateTick(world, { drive, actions }, (action, result) => {
+      focusPanel.result(action, result);
       if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
       if (action.type === 'grip') {
         gripNotice = result === 'blocked' ? ' · Pince : emplacement bloqué'
           : result === 'empty' ? ' · Pince : aucun objet à portée devant le robot'
             : result === 'placed' ? ' · Objet posé' : '';
       } else if (action.type === 'rotate-grip' && result) gripNotice = '';
-      else if (action.type === 'interact' && result) {
+      else if ((action.type === 'interact' || (action.type === 'console' && action.op === 'insert')) && result) {
         // A floppy just inserted into a console has been read: its text goes to the notebook.
         const disk = world.consoles.state[action.entity]?.disk;
         const floppy = disk ? world.room.entities.find(item => item.id === disk) : undefined;
@@ -316,6 +390,7 @@ export function startSession(
         reportBoot(host, { state: 'ready' });
         if (!awaitingRestore) prepareRobot();
         view.warmShaders();
+        focusPanel.preload();
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
@@ -373,8 +448,16 @@ export function startSession(
           Object.assign(frameOutline.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.width}px`, height: `${box.height}px` });
         }
       }
-      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting, projectionThrow, gripNotice });
+      const { list, target } = targets();
+      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting, projectionThrow, gripNotice, target, targets: list });
       if (status.textContent !== statusMessage) status.textContent = statusMessage;
+      expose('target', target?.id ?? '');
+      expose('targets', String(list.length));
+      // Touch and mouse: the same action as E, on the target the HUD names.
+      const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open ? `E · ${target.label}` : '';
+      if (interactButton.textContent !== button) interactButton.textContent = button;
+      interactButton.hidden = !button;
+      focusPanel.refresh();
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
         canvas.dataset.loadingMode = governor?.economy ? 'eco' : 'fast';
@@ -408,10 +491,31 @@ export function startSession(
     }
     if (movement.has(key)) {
       event.preventDefault();
+      // Driving away from the canvas leaves the focus panel.
+      if (focusPanel.open) focusPanel.close();
       pressed.add(key);
     }
     if (!readyToSimulate() || paused) return;
-    if (key === 'escape') { binoculars = false; firstPerson = false; }
+    // Tab: next target in reach (Maj+Tab: previous). Only with several targets, so the page keeps
+    // its usual Tab order otherwise.
+    if (key === 'tab' && !firstPerson) {
+      const { list, target } = targets();
+      if (list.length > 1 && target) {
+        event.preventDefault();
+        const index = list.indexOf(target);
+        choose(list, list[(index + (event.shiftKey ? -1 : 1) + list.length) % list.length]!);
+        if (focusPanel.open) focusPanel.close();
+      }
+    }
+    if (key === 'escape') {
+      // Échap from the view closes an open panel first (e.g. after its focused button went away).
+      if (focusPanel.open) {
+        focusPanel.close();
+        return;
+      }
+      binoculars = false;
+      firstPerson = false;
+    }
     if (key === 'a' && !event.repeat) {
       firstPerson = !firstPerson;
       viewYaw = smoothYaw = 0;
@@ -440,19 +544,12 @@ export function startSession(
         capturePending = true;
         return;
       }
-      const entity = world.nearestInteractable();
-      if (entity?.mechanism?.type === 'exit') {
-        if (world.canExit(entity)) onExit?.(entity.id);
-      } else if (entity?.mechanism?.type === 'terminal') {
-        pressed.clear();
-        world.stopDrive();
-        terminal = openTerminal(host, canvas, world, entity, action => {
-          applied.push(action);
-          const result = world.apply(action);
-          if (sounds.play(cueForAction(action, result, entity))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
-          return result;
-        }, seen => { for (const entry of terminalNotes(world.room.id, entity, seen)) notebook.add(entry); });
-      } else if (entity) queue.push({ type: 'interact', entity: entity.id });
+      // E opens the target's panel (or acts at once on a single-action control); E again closes it.
+      if (focusPanel.open) focusPanel.close();
+      else {
+        const { target } = targets();
+        if (target) focusPanel.activate(target);
+      }
     }
     if (key === 'f' && !event.repeat) queue.push({ type: 'lamp' });
     if (key === ' ') {
@@ -473,7 +570,7 @@ export function startSession(
     const pan = editorCamera() && (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey));
     if (event.button !== 0 && !pan) return;
     event.preventDefault();
-    drag = { x: event.clientX, y: event.clientY, pan };
+    drag = { x: event.clientX, y: event.clientY, pan, startX: event.clientX, startY: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   }, { signal });
   canvas.addEventListener('pointermove', event => {
@@ -488,7 +585,25 @@ export function startSession(
       viewYaw = clamp(viewYaw - dx * 0.007, -1.4, 1.4);
       pitch = clamp(pitch - dy * 0.007, -1.25, 1.25);
     } else turnOrbit({ yaw: -dx * 0.007, pitch: dy * 0.006 });
-    drag = { x: event.clientX, y: event.clientY, pan: drag.pan };
+    drag = { ...drag, x: event.clientX, y: event.clientY };
+  }, { signal });
+  canvas.addEventListener('pointerup', event => {
+    // A click (no drag) on something in reach chooses it and opens its panel (play only).
+    const click = drag && !drag.pan && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6;
+    if (!click || editorCamera() || firstPerson || !readyToSimulate() || paused) return;
+    const { origin, direction } = view.ray(event.clientX, event.clientY);
+    let hit: { entity: Entity; distance: number } | undefined;
+    const list = world.interactables();
+    for (const entity of list) {
+      // A little margin: small controls stay easy to hit with a finger.
+      const size = entity.size.map(value => Math.max(value, 0.12)) as [number, number, number];
+      const distance = rayBox(origin as [number, number, number], direction as [number, number, number], world.position(entity), size);
+      if (distance !== undefined && (!hit || distance < hit.distance)) hit = { entity, distance };
+    }
+    if (!hit) return;
+    choose(list, hit.entity);
+    // Clicking the object whose panel is open keeps it open (E toggles, a click does not).
+    if (focusPanel.entity?.id !== hit.entity.id) focusPanel.activate(hit.entity);
   }, { signal });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; }, { signal });
   canvas.addEventListener('contextmenu', event => {
@@ -576,6 +691,7 @@ export function startSession(
     setPaused(value: boolean) {
       if (paused === value) return;
       paused = value;
+      if (value) focusPanel.close();
       clock.resetSimulation();
       pressed.clear();
     },
@@ -602,7 +718,8 @@ export function startSession(
     toggleNotebook: () => notes.toggle(),
     dispose() {
       thumbnail.remove();
-      terminal?.remove();
+      interactButton.remove();
+      focusPanel.dispose();
       notes.dispose();
       unsubscribe();
       controller.abort();

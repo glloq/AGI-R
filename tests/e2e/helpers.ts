@@ -289,3 +289,20 @@ export async function entityCount(page: Page, id: string) {
   await treeSearch(page, '');
   return count;
 }
+
+/**
+ * Focus panel of a crank or lever (docs/22): E opens it with the step control focused, the arrows
+ * move `steps` steps (negative: back), Échap closes it and gives the keyboard back to the view.
+ * `clock`: the page clock is paused, run it so the queued actions reach a tick.
+ */
+export async function turnSteps(page: Page, steps: number, clock = false) {
+  await page.keyboard.press('e');
+  const panel = page.locator('dialog.focus-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole('slider')).toBeFocused();
+  for (let step = 0; step < Math.abs(steps); step++) await page.keyboard.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft');
+  if (clock) await page.clock.runFor(100);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
+}

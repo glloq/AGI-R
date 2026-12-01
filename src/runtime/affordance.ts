@@ -1,0 +1,120 @@
+import type { Entity, Mechanism } from '../content/room';
+import type { ConsoleState } from './consoles';
+
+type Axis = 'x' | 'y' | 'z';
+type Decal = Extract<Mechanism, { type: 'decal' }>;
+
+/** Reading range of an entity that is only read (a poster, a plaque): sight, not the gripper's reach. */
+export const INSPECT_RANGE = 2.5;
+
+/** A floppy as a console panel lists it. */
+export interface DiskInfo {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+}
+
+/**
+ * What the player can do with an entity, described by the world for the focus panels (never
+ * DOM, never a way to change the world: panels send typed actions back through the tick).
+ * - `direct`: one action, E does it (no panel unless the entity can also be read);
+ * - `dial`: a crank, `stops` evenly spaced steps around `axis`, `index` the current one;
+ * - `detents`: a lever, its declared angles (radians, increasing), `index` the current one;
+ * - `answer`: a terminal question;
+ * - `console`: an AGI-R console, its power, slot and the floppies the robot carries;
+ * - `read`: nothing to do but read (see {@link reading}).
+ */
+export type Affordance =
+  | { readonly kind: 'direct' }
+  | { readonly kind: 'dial'; readonly axis: Axis; readonly stops: number; readonly index: number }
+  | { readonly kind: 'detents'; readonly axis: Axis; readonly angles: readonly number[]; readonly index: number }
+  | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean }
+  | {
+    readonly kind: 'console'; readonly power: boolean; readonly disk?: DiskInfo & { readonly text?: string; readonly accepted: boolean };
+    readonly carried: readonly DiskInfo[]; readonly handsFull: boolean;
+  }
+  | { readonly kind: 'read' };
+
+/** What a reading view shows: a title, sharp text, a procedural picture or the painted marking itself. */
+export interface Reading {
+  readonly title: string;
+  readonly text?: string;
+  readonly artwork?: string;
+  /** A painted marking: the panel paints it again at full resolution, never a capture of the frame. */
+  readonly decal?: Decal;
+}
+
+/** Whether an entity has something to read: its `inspect` field, or a marking declared as a clue. */
+export function inspectable(entity: Entity) {
+  return entity.inspect !== undefined || (entity.mechanism?.type === 'decal' && entity.mechanism.clue);
+}
+
+export function reading(entity: Entity): Reading | undefined {
+  if (!inspectable(entity)) return undefined;
+  const decal = entity.mechanism?.type === 'decal' ? entity.mechanism : undefined;
+  return {
+    title: entity.inspect?.title ?? entity.label,
+    text: entity.inspect?.text,
+    artwork: entity.inspect?.artwork,
+    decal,
+  };
+}
+
+/** Index of a crank step for its output angle (any number of turns). */
+export function crankIndex(angle: number, stops: number) {
+  return ((Math.round(angle * stops / (2 * Math.PI)) % stops) + stops) % stops;
+}
+
+/** Index of the lever detent closest to its output angle. */
+export function detentIndex(angle: number, detents: readonly number[]) {
+  let best = 0;
+  detents.forEach((value, index) => { if (Math.abs(value - angle) < Math.abs(detents[best]! - angle)) best = index; });
+  return best;
+}
+
+export function diskInfo(entity: Entity | undefined): DiskInfo | undefined {
+  const mechanism = entity?.mechanism;
+  return entity && mechanism?.type === 'item' && mechanism.disk ? { id: entity.id, label: mechanism.disk.label, kind: mechanism.disk.kind } : undefined;
+}
+
+/** The affordance of one mechanism from the state the world exposes. */
+export function describe(entity: Entity, state: {
+  readonly output: unknown;
+  readonly solved: boolean;
+  readonly console?: Readonly<ConsoleState>;
+  readonly accepted?: boolean;
+  readonly carried: readonly Entity[];
+  readonly handsFull: boolean;
+  readonly entity: (id: string) => Entity | undefined;
+}): Affordance {
+  const mechanism = entity.mechanism;
+  const angle = typeof state.output === 'number' ? state.output : 0;
+  switch (mechanism?.type) {
+    case 'crank':
+      return { kind: 'dial', axis: mechanism.axis, stops: mechanism.stops, index: crankIndex(angle, mechanism.stops) };
+    case 'lever':
+      return { kind: 'detents', axis: mechanism.axis, angles: mechanism.detents, index: detentIndex(angle, mechanism.detents) };
+    case 'terminal':
+      return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved };
+    case 'ai-console': {
+      const inside = state.console?.disk ? state.entity(state.console.disk) : undefined;
+      const info = diskInfo(inside);
+      const content = inside?.mechanism?.type === 'item' ? inside.mechanism.disk : undefined;
+      return {
+        kind: 'console', power: state.console?.power ?? false,
+        disk: info ? { ...info, text: content?.kind === 'corrupt' ? 'Données corrompues.' : content?.text, accepted: state.accepted ?? false } : undefined,
+        carried: state.carried.flatMap(item => diskInfo(item) ?? []), handsFull: state.handsFull,
+      };
+    }
+    case undefined:
+    case 'decal':
+      return { kind: 'read' };
+    default:
+      return { kind: 'direct' };
+  }
+}
+
+/** Stable key of an affordance: a panel is redrawn only when it changes. */
+export function affordanceKey(affordance: Affordance | undefined) {
+  return JSON.stringify(affordance ?? null);
+}

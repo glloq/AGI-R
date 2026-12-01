@@ -1,6 +1,6 @@
 // Optique, photo et projection.
 import { expect, test } from '@playwright/test';
-import { aim, east, west, face, approachPrompt, setProfile, selectStation } from './helpers';
+import { aim, east, west, face, approachPrompt, setProfile, selectStation, turnSteps } from './helpers';
 
 test('vise le détecteur avec un miroir même en profil économique', async ({ page }) => {
   await page.goto('./#/lab');
@@ -8,10 +8,10 @@ test('vise le détecteur avec un miroir même en profil économique', async ({ p
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('receiver · inactif');
 });
 
@@ -24,7 +24,7 @@ test('lève l’obturateur pour activer le détecteur', async ({ page }) => {
   await expect(trace).toContainText('power · actif');
   await expect(trace).not.toContainText('receiver · actif');
   await approachPrompt(page, east, 'Manivelle de l’obturateur');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(trace).toContainText('receiver · actif');
 });
 
@@ -67,10 +67,10 @@ test('incline le miroir et éclaire le détecteur en hauteur en profil économiq
   await setProfile(page, 'eco');
   await expect(page.locator('[data-status]')).toContainText('Manivelle d’inclinaison');
   await page.locator('canvas[data-robot-model]').focus();
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   const trace = page.locator('[data-trace]');
   await expect(trace).toContainText('receiver · actif');
-  await page.keyboard.press('e');
+  await turnSteps(page, 1);
   await expect(trace).toContainText('receiver · inactif');
 });
 

@@ -243,7 +243,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 5;
+export const ROOM_SCHEMA_VERSION = 6;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -259,7 +259,12 @@ function dropCodedTrames(document: Record<string, unknown>) {
     void _moire;
     return { ...(entity as object), mechanism: rest };
   }) : document.entities;
-  return { ...document, schemaVersion: 5, entities };
+  return { ...document, schemaVersion: 6, entities };
+}
+
+/** v5 → v6 only adds the optional `inspect` reading view of entities. */
+function toV6(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 6 };
 }
 
 /**
@@ -268,11 +273,13 @@ function dropCodedTrames(document: Record<string, unknown>) {
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
  * v2 → v3 → v4 only add optional fields (v4: quarter-turn yaw, surfaces, painted markings).
  * v4 → v5 removes the code-generated trames of photo readers (visual secrets are now images).
+ * v5 → v6 adds the optional `inspect` field (reading view of an entity).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return dropCodedTrames(document);
+  if (document.schemaVersion === 5) return toV6(document);
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV6(dropCodedTrames(document));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -283,7 +290,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return dropCodedTrames({ ...document, entities });
+  return toV6(dropCodedTrames({ ...document, entities }));
 }
 
 /** A finish of the floor plan: material and tint of one side of a room (floor, ceiling, walls). */
@@ -321,7 +328,7 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
-/** Current document schema (v5), without migration: used for exports and JSON Schema. */
+/** Current document schema (v6), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -415,6 +422,15 @@ export const roomDocumentSchema = z.strictObject({
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
     castShadow: z.optional(z.boolean()),
+    /**
+     * Reading view (« Inspecter », v6): a short text and/or a procedural picture shown sharp in a
+     * panel, whatever the graphics profile. Only reachable when the robot sees the entity.
+     */
+    inspect: z.optional(z.strictObject({
+      title: z.optional(text(1, 40)),
+      text: z.optional(text(1, 600)),
+      artwork: z.optional(z.enum(artworkIds)),
+    }).check(z.refine(value => value.text !== undefined || value.artwork !== undefined, 'Texte ou image requis.'))),
     /** Generated from the floor plan: wall, floor, ceiling or lintel (moved by the plan only). */
     structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel', 'door'])),
     mechanism: z.optional(mechanisms),

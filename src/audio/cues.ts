@@ -45,7 +45,10 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
 }
 
 /** The cue of a player action's result, when the signal alone does not say it. */
-export function cueForAction(action: { type: string; entity?: string }, result: unknown, entity: Entity | undefined): Cue | undefined {
+export function cueForAction(action: { type: string; entity?: string; op?: string }, result: unknown, entity: Entity | undefined): Cue | undefined {
+  // Focus panels: a refused step or console operation says so; a floppy slides in or out.
+  if (action.type === 'set-step') return result ? undefined : 'error';
+  if (action.type === 'console') return !result ? 'error' : action.op === 'insert' || action.op === 'eject' ? 'insert' : 'click';
   if (action.type === 'answer') return result === 'accepted' ? undefined : result === 'incorrect' ? 'error' : undefined;
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'push-block') return 'thud';
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'item') return 'insert';

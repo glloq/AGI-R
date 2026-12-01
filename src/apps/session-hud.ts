@@ -1,3 +1,5 @@
+import type { Entity } from '../content/room';
+import { ports } from '../content/room';
 import type { World } from '../runtime/world';
 
 /** What the status line needs besides the world: view mode, photo and projector state. */
@@ -11,6 +13,22 @@ export interface StatusState {
   readonly projectionThrow: number;
   /** Last gripper refusal, shown until the next grip action. */
   readonly gripNotice: string;
+  /**
+   * Target chosen by the player (Tab or a click) among `targets` (World.interactables): the HUD
+   * says which one E uses. Absent: the nearest one.
+   */
+  readonly target?: Entity;
+  readonly targets?: readonly Entity[];
+}
+
+/** « E · Manivelle », « E · Lire · Plaque » for something only read, and « Cible 2/3 (Tab) · » with several targets. */
+export function targetPrompt(world: World, target: Entity | undefined, targets: readonly Entity[]) {
+  if (!target) return '';
+  if (target.mechanism?.type === 'exit' && !world.canExit(target)) return `${target.label} · verrouillé`;
+  const read = !target.mechanism || !ports[target.mechanism.type].interactive;
+  const index = targets.findIndex(entity => entity.id === target.id);
+  const choice = targets.length > 1 ? `Cible ${index + 1}/${targets.length} (Tab) · ` : '';
+  return `${choice}E · ${read ? 'Lire · ' : ''}${target.label}`;
 }
 
 /** Projection angle in degrees for a throw ratio. */
@@ -21,11 +39,11 @@ export const projectionAngle = (projectionThrow: number) => Math.round(2 * Math.
  * holds, the photo and projector state, the battery. Rebuilt every frame, written only on change.
  */
 export function statusLine(world: World, state: StatusState) {
-  const target = world.nearestInteractable();
+  const targets = state.targets ?? world.interactables();
+  const target = state.target ?? targets[0];
   const cargo = world.carriedCount > 1 ? ` · ${world.carriedCount} modules transportés`
     : world.carriedCount === 1 ? ' · Module transporté' : '';
-  const locked = target?.mechanism?.type === 'exit' && !world.canExit(target);
-  const prompt = (target ? (locked ? `${target.label} · verrouillé` : `E · ${target.label}`) : '') + cargo;
+  const prompt = targetPrompt(world, target, targets) + cargo;
   const message = state.firstPerson
     ? `Vue du robot · E · Photographier le cadre${state.captureFailed ? ' · Capture indisponible, réessayez' : state.photos ? ' · Photo disponible · P · Projeter' : ''}`
     : prompt + (state.projecting ? ` · Projecteur actif · angle ${projectionAngle(state.projectionThrow)}° (Page↑ / Page↓)` : '');

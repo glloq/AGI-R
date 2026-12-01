@@ -98,7 +98,7 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
 5. **Playtests humains** 🧑 (P6, P9), sur la campagne complétée, puis corrections.
 
 **Si la bêta s’ouvre aux créateurs** (SB‑02, phases S2–S6 du guide du Studio)
-6. 🟡 **Plan 2D dans le Studio** (S3) : le plan d’étage est livré ([ADR 0019](adr/0019-plan-d-etage.md)), avec le bouton « Plan » dans l’en-tête. On y trace les pièces, les portes et les textures par pièce, en créant une salle ou en reconstruisant celle en cours, et la structure est verrouillée en 3D. L’audit et la conception de la suite sont dans [docs/22](22-plan-etage-et-niveaux.md) ([ADR 0020](adr/0020-niveaux-et-ouvertures.md), proposé) :
+6. 🟡 **Plan 2D dans le Studio** (S3) : le plan d’étage est livré ([ADR 0019](adr/0019-plan-d-etage.md)), avec le bouton « Plan » dans l’en-tête. On y trace les pièces, les portes et les textures par pièce, en créant une salle ou en reconstruisant celle en cours, et la structure est verrouillée en 3D. L’audit et la conception de la suite sont dans [docs/23](23-plan-etage-et-niveaux.md) ([ADR 0021](adr/0021-niveaux-et-ouvertures.md), proposé) :
    - PL-1 : modèle v2 et arborescence Niveau → Pièce ;
    - PL-2 : confort d’édition 2D ;
    - PL-3 : pièces composées ;

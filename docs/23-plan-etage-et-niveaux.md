@@ -1,6 +1,6 @@
 # Plan d’étage et niveaux — audit et conception
 
-Date : 2026-12-01. Statut : audit fait, conception proposée ([ADR 0020](adr/0020-niveaux-et-ouvertures.md)), lots PL-1 à PL-8 à réaliser dans l’ordre. Référence actuelle : [ADR 0019](adr/0019-plan-d-etage.md).
+Date : 2026-12-01. Statut : audit fait, conception proposée ([ADR 0021](adr/0021-niveaux-et-ouvertures.md)), lots PL-1 à PL-8 à réaliser dans l’ordre. Référence actuelle : [ADR 0019](adr/0019-plan-d-etage.md).
 
 Objectif : créer et modifier simplement des salles faites de pièces de toutes tailles et formes, sur plusieurs niveaux, avec des portes et des ouvertures de différents types. Tout se fait dans une seule fenêtre « Plan », ouverte par un bouton de l’en-tête. L’arborescence de la salle reflète ce découpage : niveau, pièce, contenu.
 

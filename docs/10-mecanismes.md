@@ -33,9 +33,9 @@
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |
-| `lever` | | Angle choisi parmi des crans croissants `detents`. E avance d’un cran puis inverse le parcours aux butées |
+| `lever` | | Angle choisi parmi des crans croissants `detents`. E ouvre son panneau : le joueur choisit un cran (flèches, glisser, clic). L’action `interact` (anciens rejeux) avance d’un cran et inverse le parcours aux butées |
 | `gear` | `in` angulaire | Angle de sortie égal à l’entrée multipliée par `ratio`, puis décalée de `phase` |
-| `crank` | | Angle avec `stops` crans sur un tour |
+| `crank` | | Angle avec `stops` crans sur un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
 | `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
 | `angle-sum` | `a`, `b` | Somme des angles |
 | `threshold` | `in` | Actif si l’angle atteint `radians` |
@@ -75,12 +75,29 @@ Un objet peut suivre le robot d’une salle à l’autre grâce au champ `carry:
 
 Exemple de la campagne : le fusible de maintenance de la salle des relais traverse la baie optique et la chambre forte dans le sac. Il alimente ensuite le boîtier de maintenance du cœur du complexe. Ce bonus ne bloque pas le chemin principal.
 
+## Panneaux d’interaction et lecture
+
+E agit directement sur une commande à action unique : interrupteur, bouton, module, socle, bloc ou sortie. Il ouvre le **panneau de l’objet** dans trois cas ([étude et implémentation](22-interactions-focalisees.md), [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md)) :
+- un réglage : cadran de la manivelle, crans du levier ;
+- un écran : terminal à réponse, console AGI-R avec ses boutons et le choix de la disquette ;
+- quelque chose à lire.
+
+Le panneau agit par des actions de monde typées (`set-step`, `console`), rejouables et validées par le monde. Tab change de cible, un clic sur un objet à portée l’ouvre, et Échap ou E referment le panneau.
+
+**Lecture (schéma v6)** : toute entité peut porter une fiche `inspect` : `title` facultatif (40 caractères), `text` (600 caractères) et/ou `artwork` (œuvre procédurale). Le joueur la lit nette avec E jusqu’à 2,5 m, si l’entité est visible et non occultée. Les marquages `clue` sont lisibles sans fiche : le panneau repeint leur texte, document, symbole, œuvre ou image à pleine résolution. Le bouton « Noter dans le carnet » y ajoute une note de lecture.
+
+```json
+{ "id": "plaque", "label": "Plaque gravée", "position": [-1.9, 0.35, 1.3], "size": [0.3, 0.2, 0.04], "color": "#b9b2a3", "solid": true,
+  "inspect": { "title": "Plaque gravée", "text": "Levier : cran haut. Manivelle : trois crans." } }
+```
+
 ## Carnet du robot
 
 Le carnet (touche **N**, bouton « Carnet » du Player) garde ce que le joueur a rencontré. Le moteur ne le remplit qu’avec du texte tiré des données de la salle, jamais avec une solution que le joueur n’a pas vue :
 
 - la question d’un terminal, dès qu’on l’ouvre, puis son indice une fois déplié, puis la réponse acceptée ;
 - le texte d’une disquette lue à une console ;
+- ce qui a été lu dans un panneau, avec « Noter dans le carnet » ;
 - le texte d’un indice photographié en vue robot : texte, document ou nom d’un symbole peint (`clue`) et révélé, à au moins 3 % de la largeur du cadre, ou une plaque photo. La sélection se fait par la géométrie, jamais par les pixels.
 
 Une note par élément vu (même clé : mise à jour sans doublon), 60 notes au plus, classées par salle. Dans le Player, le carnet est enregistré avec la visite (`notes`, absent des anciennes sauvegardes). Dans le Lab et le Studio, chaque session a son propre carnet.

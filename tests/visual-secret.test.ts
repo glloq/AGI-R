@@ -82,7 +82,7 @@ it('valide les images des salles et migre les trames codÃ©es des lecteurs (v4 â†
     }],
   };
   const migrated = roomSchema.parse(legacy);
-  expect(migrated.schemaVersion).toBe(5);
+  expect(migrated.schemaVersion).toBe(6);
   expect(migrated.entities.find(entity => entity.id === 'reader')?.mechanism).toEqual({ type: 'photo-reader', code: 'panel' });
   expect((migrateRoom(legacy) as { entities: unknown[] }).entities).toHaveLength(legacy.entities.length);
 });

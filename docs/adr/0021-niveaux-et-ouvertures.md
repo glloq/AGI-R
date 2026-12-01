@@ -1,6 +1,6 @@
-# ADR 0020 — Niveaux, pièces composées et ouvertures typées dans le plan d’étage
+# ADR 0021 — Niveaux, pièces composées et ouvertures typées dans le plan d’étage
 
-Date : 2026-12-01. Statut : proposé. Prolonge l’[ADR 0019](0019-plan-d-etage.md). Conception détaillée : [docs/22](../22-plan-etage-et-niveaux.md).
+Date : 2026-12-01. Statut : proposé. Prolonge l’[ADR 0019](0019-plan-d-etage.md). Conception détaillée : [docs/23](../23-plan-etage-et-niveaux.md).
 
 ## Contexte
 
@@ -21,5 +21,5 @@ Le plan d’étage v1 ne connaît qu’un niveau, des pièces rectangulaires et 
 
 - Le schéma de salle accueille des champs facultatifs de plus, avec la migration de v1 vers v2.
 - La génération reste pure et testée, et le budget est contrôlé par niveau.
-- Les lots PL-1 à PL-8 sont décrits dans docs/22. Chaque lot se termine par des tests de génération, des e2e d’édition et, pour PL-5 et PL-6, une mesure de performance.
+- Les lots PL-1 à PL-8 sont décrits dans docs/23. Chaque lot se termine par des tests de génération, des e2e d’édition et, pour PL-5 et PL-6, une mesure de performance.
 - Ce qui attend le moteur : murs en biais (S6) et verre (baies et murs vitrés).

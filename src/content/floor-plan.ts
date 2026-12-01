@@ -1,4 +1,4 @@
-import { floorPlanSchema, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -292,7 +292,7 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   return roomSchema.parse({
-    schemaVersion: 5, id, title, spawn: startOf(plan),
+    schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(plan),
     lighting: { ambient: 0.9, ambientColor: '#eef2f8', ground: '#5a5450', sun: false, fill: { intensity: 0.35, color: '#e4ecff', azimuth: 15, elevation: 35 }, contact: true },
     entities: floorPlanEntities(plan), links: [], floorPlan: plan,
   });
