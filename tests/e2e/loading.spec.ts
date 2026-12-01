@@ -148,7 +148,7 @@ test('démarrage V5 : plein écran animé au premier chargement, carte compacte 
     await expect(page.locator('#boot')).toHaveClass(/boot--compact/);
     // Later load (another scene): compact card over the view, no transmission before 1.5 s.
     await chooseScene(page, 'optique');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rayons, miroirs et filtres');
     await expect(boot).toBeHidden();
     const shows = await page.evaluate(() => (window as unknown as { bootShows: { compact: boolean; wide: boolean; transmission: boolean }[] }).bootShows);
     expect(shows[0]).toMatchObject({ compact: false, wide: true });

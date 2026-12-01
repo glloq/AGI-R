@@ -20,14 +20,14 @@ Dans un worktree propre de la branche, `npm ci` puis :
 | `npm test` | 77 fichiers, 462 tests, tous passés |
 | `npm run build` | OK ; `dist/index.html` 13,43 Kio (5,15 Kio gzip) |
 | `npx playwright test tests/e2e/loading.spec.ts` | 10/10 passés (Chromium local via `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`) |
-| `npx playwright test` (suite complète) | voir § 1.1 |
+| `npx playwright test` (suite complète) | 106/106 (§ 1.1) |
 
 Non mesuré : coût réel sur ancien PC (scénario B07), temps de boot avant/après avec
 `tools/benchmark-loading.mjs`. L'animation n'est donc **pas qualifiée matériel**.
 
 ### 1.1 Suite e2e complète
 
-_En cours au moment du commit (suite lancée sur la branche, 106 tests) ; résultat à reporter ici._
+Branche `feat/loading-animation-v5` telle quelle : **106 passés (22,0 min)**, Chromium local avec SwiftShader.
 
 ## 2. Revue du chargement V5 — à corriger avant fusion
 
@@ -98,4 +98,4 @@ travail par frame ajouté, surcoût JS du chunk de boot ≤ 4 Kio gzip pour U0+U
 3. **Capacités** — **chaque type de capacité est activable dès le début du jeu ou via une disquette**. Modèle retenu et ses conséquences (installation par console, sauvegarde, exception mémoire photo) : [doc 28 § 3 bis](28-parametres-niveau.md).
 4. **G1** — docs **renumérotées** 28 et 29.
 
-Prochaine étape : U0 (intégration de l'animation avec carte compacte et fond limité au `#boot`), U1 en parallèle.
+Avancement : U0 et U1 réalisés le 2026-12-01 (voir [STATUS](STATUS.md), sections « Animation de démarrage V5 — intégrée » et « Réglages de niveau — LS-1 »). Suivant : U2 (bouton « Niveau ») puis U3a (lampe et saut).

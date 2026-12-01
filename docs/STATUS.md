@@ -872,12 +872,32 @@ Le lot SB‑01 est entamé. Le Sandbox possède une recherche et des catégories
 
 Un essai Chromium supplémentaire a enchaîné 20 changements de scène avec le panneau d’objectifs monté. Il a relevé un seul canvas de jeu à chaque contrôle, un seul téléchargement du GLB du R-01 et aucune erreur JavaScript.
 
-## Animation de démarrage V5 — branche feat/loading-animation-v5
+## Animation de démarrage V5 — intégrée (2026-12-01)
+
+Branche `feat/loading-animation-v5` fusionnée sur `claude/nifty-gauss-vc0k6m`, puis corrigée selon la [proposition](27-proposition-studio-chargement-ghost.md) et les décisions du concepteur.
 
 - Référence esthétique approuvée : `public/demos/agi-r-loading-v5.html` ; séquence de 1,50 s, orbite de 650 ms, traînée dissipée, collision courte.
-- Intégration dans le HTML initial du modal `#boot` ; événements du moteur et contrôle de chargement préservés, pas de délai artificiel ni de pourcentage fictif en jeu, pas de nouvelle dépendance.
-- Validation : V5 autonome approuvée visuellement par le concepteur ; intégration à qualifier avec lint, typecheck, build, tests navigateur et scénario B07 sur matériel cible. Aucun résultat de performance matérielle revendiqué.
+- **Plein écran animé au premier démarrage du document seulement** ; ensuite, chaque chargement (scène du Lab, essai du Studio, salle du Player, perte de contexte) affiche une **carte compacte** (`#boot.boot--compact`, logo fixe réduit) au-dessus de la vue assombrie. Transmissions : immédiates en plein écran, après 1,5 s de chargement en carte compacte ; jamais d'attente ajoutée.
+- Fond `#070e09` limité au `#boot` ; le fond des pages est inchangé (pas de couleur de jeu décidée). Les anciennes règles `#boot` de `style.css` (dont `max-width: 1200px`, qui laissait une bande découverte en plein écran sur les écrans larges) sont retirées.
+- Code : SVG et CSS restent dans `index.html` (peints avant tout import) ; le JavaScript inline est remplacé par `src/loading/boot-screen.ts` (orbite, démarrage des animations CSS dans la même frame, rotation des transmissions, carte compacte), appelé par `showBoot` de `main.ts`. Catalogue versionné `src/content/boot-transmissions.json` (25 textes, identifiants stables), schéma `src/loading/transmission-schema.ts` hors du chunk initial.
+- Poids du démarrage (build Vite, gzip, HTML + CSS + JS initiaux) : `main` a2bc44f 11,81 Kio ; branche d'origine 16,2 Kio ; intégration 15,63 Kio (+3,8 Kio). Mesure de taille uniquement, pas de temps de boot.
+- Tests : `tests/boot-transmissions.test.ts` (catalogue, tirage sans remise, pas de répétition entre cycles) ; e2e `loading.spec.ts` « démarrage V5 » (plein écran puis carte compacte au changement de scène, aucune transmission avant 1,5 s, logo stabilisé) et « mouvement réduit ».
+- Non fait : mesure du temps de boot avant/après (`tools/benchmark-loading.mjs`), scénario B07 sur matériel cible. Aucune qualification matérielle revendiquée.
 
-- Transmissions de chargement : 25 textes approuvés (15 humour, 10 lore), tirage sans remise, rotation 6 s, arrêt sur fin/erreur/onglet masqué. Catalogue vérifié statiquement (25 entrées distinctes) ; test navigateur et CI à confirmer.
+- **TR-01, proposé (non implémenté)** : transmissions secrètes conditionnelles, archives consultables, persistance, actions déterministes et édition Studio. Spécification : [chargement adaptatif](14-adaptive-loading.md), [Studio](20-agir-studio.md).
 
-- **TR-01, proposé (non implémenté)** : transmissions secrètes conditionnelles, archives consultables, persistance, actions déterministes et édition Studio. Spécification et critères de qualification : [chargement adaptatif](14-adaptive-loading.md), [Studio](20-agir-studio.md). Aucun changement du code ni des 25 messages d'ambiance à ce stade.
+## Réglages de niveau — LS-1 (2026-12-01)
+
+Contrat de données seul, sans effet en jeu (les gardes arrivent avec LS-3a). Spécification : [28-parametres-niveau.md](28-parametres-niveau.md) § 3 bis.
+
+- Schéma de salle **v11** (migration identité depuis v10) : `settings.capabilities` facultatif, une source par capacité (`lamp`, `jump`, `camera`, `projector`, `zoom`, `gripper`, `photoMemory`, `notebook`) parmi `start` / `disk` / `off` ; `disk.grants` permis seulement sur une disquette `capability` (sans lui, elle reste décorative comme avant).
+- Manifeste de campagne : bloc `capabilities` facultatif (`campaignManifestSchema`, exporté par `runtime/journey.ts`).
+- `src/content/level-settings.ts` : résolveur pur (niveau > campagne > défaut moteur ; `photoMemory` par défaut en `disk`, satisfait par la disquette photo portée comme aujourd'hui), résultat gelé. Ni DOM ni rendu ; zod absent du chunk initial.
+- Toutes les salles de la campagne se valident sans réglages. Le changement de version modifie l'empreinte `roomFingerprint` de toutes les salles, comme chaque montée de version précédente ; aucune donnée sauvegardée ne la compare.
+- Tests : `tests/level-settings.test.ts` (11 tests : migration, sources, clés inconnues, `grants`, manifeste, résolution) ; e2e Studio mis à jour pour la v11.
+
+Prochaines tâches : LS-2 (bouton « Niveau » reprenant la section salle de l'inspecteur), LS-3a (lampe et saut : gardes `World.perform`, installation par console, ensemble acquis et sauvegarde v3).
+
+### Vérifications du 2026-12-01
+
+`npm ci` ; `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 79 fichiers, 477 tests passés ; `npm run build` OK ; e2e « démarrage V5 » et « mouvement réduit » passés (Chromium local, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`). Branche d'origine `feat/loading-animation-v5` : suite e2e complète 106/106. Suite e2e complète de cette branche : en cours au moment de ce commit, résultat à reporter.
