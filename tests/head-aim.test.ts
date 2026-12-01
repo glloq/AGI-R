@@ -41,8 +41,9 @@ it('l’action « aim » tourne la tête, la lampe suit, l’instantané la gard
   expect(restored.body.aim).toEqual([1.571, 0.2, -0.3]);
   // Older snapshots without an aim: the rest aim.
   const old = world.snapshot();
-  const { aim: _aim, ...body } = old.body;
-  expect(World.restore(room, { ...old, body })?.body.aim).toEqual(REST_AIM);
+  const body: Partial<typeof old.body> = { ...old.body };
+  delete body.aim;
+  expect(World.restore(room, { ...old, body: body as typeof old.body })?.body.aim).toEqual(REST_AIM);
   // An aim beyond the limits is refused on restore.
   expect(World.restore(room, { ...old, body: { ...old.body, aim: [3, 0, 0] } })).toBeUndefined();
 });
