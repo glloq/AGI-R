@@ -108,6 +108,19 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Plan 2D : étude des outils d’édition (2026-12-01)
+
+Étude : [docs/24](24-outils-plan-2d.md). Elle couvre :
+- l’état de la fenêtre et les problèmes d’usage relevés ;
+- les principes : opérations pures, aperçu avant validation, plan toujours valide, aimantation, tout au clavier, rendu sur événement ;
+- la disposition, la navigation (zoom, déplacement, Tout voir) et la sélection (tronçon ou mur entier, multiple, rectangle) ;
+- chaque outil : Choisir, poignées, Pièce, Diviser et Fusionner, Ouverture avec fantôme, Mur, Liaison verticale, Mesurer, pipette et pinceau ;
+- les cotes et guides, l’historique et le brouillon, les niveaux ;
+- l’architecture en modules (vue, rendu, outils, historique, opérations pures) ;
+- les lots PL-2a à PL-2d.
+
+Libellé corrigé : « Largeur d’ouverture (m) » dans la barre du plan, distinct de la largeur d’une nouvelle salle.
+
 ## Plan : types d’ouverture, thèmes de pièce, murs déplaçables avec leurs ouvertures (2026-12-01)
 
 Conception : [docs/23](23-plan-etage-et-niveaux.md). Champs facultatifs du plan v1, sans migration.

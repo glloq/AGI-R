@@ -108,6 +108,8 @@ Règles :
 
 ## 5. Fenêtre « Plan » : outils et capacités
 
+Étude détaillée des outils (navigation, sélection, outils, cotes, historique, architecture et lots PL-2a à PL-2d) : [docs/24](24-outils-plan-2d.md).
+
 Ouverte par le bouton **Plan** de l’en-tête : en création si rien n’est édité, en modification sinon. Elle occupe presque tout l’écran.
 
 | Zone | Contenu |

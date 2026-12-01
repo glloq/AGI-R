@@ -108,6 +108,8 @@ La pré-bêta est livrée ([guide](11-beta.md)). Cette section ordonne les « Re
    - PL-7 : murs ;
    - PL-8 : bâtiments en plusieurs salles et retrait de l’ancien outil 2D.
 
+   Étude des outils d’édition 2D : [docs/24](24-outils-plan-2d.md). PL-2 y est découpé en PL-2a (modules, zoom, annuler), PL-2b (fantôme d’ouverture, aimantation, poignées), PL-2c (cotes, guides, problèmes sur le plan) et PL-2d (sélection multiple, copier/coller, pinceau de finitions).
+
    Murs en biais et verre : en attente du moteur (S6, verre).
 7. Règles d’actions générales « quand… alors… » (P4).
 8. Référentiel local et pivots (S2) ; composants ajoutables (S5) ; OBB puis rotation libre (S6).
