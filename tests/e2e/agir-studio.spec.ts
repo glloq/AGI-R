@@ -67,6 +67,8 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.6 } });
   await expect(canvas).not.toHaveAttribute('data-studio-tool', 'aim');
+  // The robot start is a setting of the room: nothing selected, room panel.
+  await page.locator('[data-edit-entity]').selectOption('');
   await page.getByRole('button', { name: 'Placer le départ du robot' }).click();
   await canvas.click({ position: { x: box.width * 0.35, y: box.height * 0.7 } });
   const after = await downloadRoom(page);
@@ -812,7 +814,19 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   const material = right.locator('[data-surface-fields]');
   const color = right.locator('[data-color-label]');
   const signals = right.locator('[data-signal-fields]');
-  // Nothing selected: the room panel and its wiring, no object fields.
+  // Grid and rotation steps are sliders beside the view tools, not in the inspector.
+  const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
+  await expect(right.getByRole('button', { name: 'Viser une cible' })).toHaveCount(0);
+  await expect(right.getByLabel('Grille')).toHaveCount(0);
+  await tools.getByRole('slider', { name: 'Grille' }).fill('6');
+  await expect(tools.locator('[data-snap-label]')).toHaveText('1 m');
+  await tools.getByRole('slider', { name: 'Grille' }).fill('4');
+  // Finer turns are shown but not reproduced yet: the slider comes back to 90° and says why.
+  await tools.getByRole('slider', { name: 'Rotation' }).fill('1');
+  await expect(tools.locator('[data-turn-label]')).toHaveText('90°');
+  await expect(right.locator('[data-edit-message]')).toContainText('collisions orientées');
+  // Nothing selected: the room panel (robot start, structure) and its wiring, no object fields.
+  await expect(right.getByRole('button', { name: 'Placer le départ du robot' })).toBeVisible();
   await expect(right.locator('[data-transform]')).toBeHidden();
   await expect(signals).toBeVisible();
   // A wall: textured material (roughness, emission, metal), no wiring.

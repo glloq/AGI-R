@@ -91,6 +91,10 @@ Guide : [docs/20, « Organisation de l’interface »](20-agir-studio.md#organis
 
 - **En-tête** : AGI-R Lab, nom de la scène (↺ pour recommencer), Charger, Exporter, Nouvelle scène, Éditer / Tester, Éclairage, Aide (?), Réglages (⚙). Les listes de scènes et de stations, le formulaire de nouvelle salle et les exports passent dans des fenêtres.
 - **Panneaux** : boutons au bord gauche (catalogue et arborescence) et au bord droit (inspecteur) de la vue, onglet « Tests » en bas.
+- **Inspecteur allégé** :
+  - « Viser une cible », « Relier dans la vue » et « Placer le départ du robot » quittent le haut de l’inspecteur pour la section où ils s’appliquent (spot ou projecteur, Signaux, salle) ;
+  - grille et rotation deviennent deux curseurs verticaux à gauche des outils de la vue ;
+  - la rotation ne garde que le quart de tour et dit pourquoi.
 - **Outils et navigation** : outils en icônes, en colonne en haut à droite. En bas à droite, le cube de navigation suit la caméra : un clic sur une face aligne la vue, glisser tourne autour. Des flèches tournent de 45° et inclinent ; vue d’ensemble et robot ; curseurs de distance et de hauteur avec icônes. La distance maximale en édition passe de 18 à 60 m (grands plans d’étage).
 - **Tests** :
   - e2e mis à jour : Nouvelle scène, Tester, Charger (aide `chooseScene`), plan d’étage rouvert depuis le panneau de la salle ;

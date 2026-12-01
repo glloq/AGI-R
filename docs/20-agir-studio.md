@@ -28,7 +28,13 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
 
 - **Panneaux** : un bouton au bord gauche de la vue ouvre ou ferme le panneau de gauche (catalogue et arborescence). Un bouton au bord droit fait de même pour l’inspecteur, et l’onglet « Tests » en bas de la vue ouvre les outils de test. Les largeurs se règlent avec les séparateurs, et le choix est retenu par le navigateur.
-- **Outils de la vue** (en haut à droite, en colonne) : Sélection (pointeur), Déplacer (flèches), Tourner (anneau), Vue (main). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran.
+- **Outils de la vue** (en haut à droite, en colonne) : Sélection (pointeur), Déplacer (flèches), Tourner (anneau), Vue (main). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran. À leur gauche, deux curseurs verticaux :
+  - « Grille » règle le pas des déplacements et des poses : libre, 1 cm, 5 cm, 10 cm, 25 cm (par défaut), 50 cm ou 1 m ;
+  - « Rotation » montre les pas de 1° à 90°. Seul le quart de tour est reproduit par le moteur (collisions alignées) : le curseur revient à 90° et explique pourquoi.
+- **Outils qui visent dans la vue**, placés là où ils s’appliquent :
+  - « Viser une cible » dans la section d’un spot ou d’un projecteur ;
+  - « Relier dans la vue » dans la section Signaux ;
+  - « Placer le départ du robot » dans le panneau de la salle (rien de sélectionné).
 - **Navigation** (en bas à droite) :
   - un cube suit l’orientation de la caméra. Un clic sur une face donne la vue de ce côté : Dessus, Sud (« Face »), Est, Nord, Ouest. Glisser le cube fait tourner la vue autour du point regardé ;
   - des flèches tournent la vue de 45° à gauche ou à droite et l’inclinent vers le haut ou vers l’horizon ;
@@ -47,7 +53,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 | Panneau | Rôle | Contenu |
 |---|---|---|
 | Gauche | **Choisir et ajouter** | Liste « Entité » (choisir l’objet à régler, comme un clic dans la vue) ; onglets Catalogue (ajouter : glisser dans la vue, ou cliquer pour poser au centre ou à la place libre la plus proche) et Arborescence (choisir, lier, Lumière globale) ; « Générer » (secret visuel) |
-| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Outils de la vue (viser, relier, départ), annuler/rétablir, grille, puis seulement les sections qui s’appliquent à l’objet |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Annuler/rétablir, puis seulement les sections qui s’appliquent à l’objet (viser une cible avec un spot ou un projecteur, relier dans la vue avec les signaux, départ du robot avec la salle). Grille et rotation sont des curseurs dans la vue |
 
 Ce qui a changé :
 
@@ -108,7 +114,7 @@ Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section
 
 ## Panneau droit contextuel
 
-Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, grille et rotation, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
+Le panneau droit regroupe, de haut en bas : Annuler/Rétablir, puis les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) :
 
 | Type sélectionné | Section |
 |---|---|

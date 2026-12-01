@@ -17,19 +17,15 @@ import type { startSession } from './session';
 type Session = ReturnType<typeof startSession>;
 type Vec3 = [number, number, number];
 
+/** Grid steps of the slider (m; 0 = free), and rotation steps (degrees; only 90° is reproduced). */
+const SNAPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
+const TURNS = [1, 5, 15, 45, 90] as const;
+
 export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
       <div class="actions edit-quick">
         <button type="button" data-edit-undo>Annuler</button>
         <button type="button" data-edit-redo>Rétablir</button>
-        <label>Grille <select data-edit-snap>
-          <option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.5">50 cm</option><option value="0.1">10 cm</option>
-          <option value="0.05">5 cm</option><option value="0.01">1 cm</option><option value="0">Libre</option>
-        </select></label>
-        <label>Rotation <select data-edit-turn title="Le moteur ne reproduit que les quarts de tour (collisions AABB exactes) : les autres pas attendent les collisions orientées.">
-          <option value="90">90°</option><option disabled>45° · collisions orientées requises</option><option disabled>15° · collisions orientées requises</option>
-          <option disabled>5° · collisions orientées requises</option><option disabled>1° · collisions orientées requises</option>
-        </select></label>
       </div>
       <form data-edit-form>
         <div class="object-settings" data-object-settings></div>
@@ -78,6 +74,7 @@ export const sandboxEditorMarkup = `
       </form>
       <fieldset class="sandbox-links" data-signal-fields>
         <legend>Signaux</legend>
+        <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         <label>Source <select data-edit-from></select></label>
         <label>Destination <select data-edit-to></select></label>
         <button type="button" data-edit-link>Relier les signaux</button>
@@ -116,7 +113,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const positions = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-position]')];
   const sizes = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-size]')];
   const color = q<HTMLInputElement>('[data-edit-color]');
-  const gridStep = q<HTMLSelectElement>('[data-edit-snap]');
+  // Grid step: a vertical slider beside the tool modes, over the view (toolBar, below).
+  const gridStep = { get value() { return String(SNAPS[Number(toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!.value)] ?? 0.25); } };
   const message = q<HTMLElement>('[data-edit-message]');
   const undoButton = q<HTMLButtonElement>('[data-edit-undo]');
   const redoButton = q<HTMLButtonElement>('[data-edit-redo]');
@@ -169,11 +167,49 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('role', 'toolbar');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
+    <div class="editor-steps">
+      <label class="editor-step" title="Pas de la grille : déplacements, flèches et poses depuis le catalogue">
+        <span data-snap-label>25 cm</span>
+        <input type="range" data-edit-snap aria-label="Grille" min="0" max="${SNAPS.length - 1}" step="1" value="${SNAPS.indexOf(0.25)}">
+        <span class="editor-step-name" aria-hidden="true">Grille</span>
+      </label>
+      <label class="editor-step" title="Pas de rotation : le moteur ne reproduit que les quarts de tour (collisions alignées) ; les pas plus fins attendent les collisions orientées">
+        <span data-turn-label>90°</span>
+        <input type="range" data-edit-turn aria-label="Rotation" min="0" max="${TURNS.length - 1}" step="1" value="${TURNS.length - 1}">
+        <span class="editor-step-name" aria-hidden="true">Rotation</span>
+      </label>
+    </div>
+    <div class="editor-modes">
     <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
     <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau, quart de tour autour de cet axe (Maj : sens inverse)">${icon('rotate')}</button>
-    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, sans rien choisir">${icon('hand')}</button>`;
+    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, sans rien choisir">${icon('hand')}</button>
+    </div>`;
   stage.append(toolBar);
+  const snapSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!;
+  const turnSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-turn]')!;
+  const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
+  const showSnap = () => {
+    const name = stepName(SNAPS[snapSlider.valueAsNumber]!);
+    toolBar.querySelector('[data-snap-label]')!.textContent = name;
+    snapSlider.setAttribute('aria-valuetext', name);
+  };
+  snapSlider.oninput = showSnap;
+  showSnap();
+  const showTurn = () => {
+    const degrees = TURNS[turnSlider.valueAsNumber]!;
+    toolBar.querySelector('[data-turn-label]')!.textContent = `${degrees}°`;
+    turnSlider.setAttribute('aria-valuetext', `${degrees}°`);
+  };
+  turnSlider.oninput = showTurn;
+  // Finer turns need oriented collisions: the slider shows them, then comes back to 90°.
+  turnSlider.onchange = () => {
+    if (TURNS[turnSlider.valueAsNumber] !== 90) {
+      message.textContent = `Rotation de ${TURNS[turnSlider.valueAsNumber]}° : pas encore reproduite par le moteur (collisions orientées requises). Les quarts de tour restent le pas.`;
+    }
+    turnSlider.value = String(TURNS.length - 1);
+    showTurn();
+  };
   function setTool(next: typeof tool) {
     tool = next;
     for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));

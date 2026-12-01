@@ -43,7 +43,7 @@ const families: Record<string, string> = {
  * Every change goes through the editor: schema validation and one undo step.
  */
 /** `openPlan`: opens « Plan d’étage… » on the room being edited (walls, floors and ceilings). */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: () => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: () => void; arm?: (tool: 'aim' | 'spawn') => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -292,6 +292,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       };
       section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
     }
+    // Where R-01 starts: the next click on a floor in the view.
+    if (actions.arm) {
+      const spawn = el('button', { type: 'button', title: 'Cliquer ensuite un sol dans la vue' }, 'Placer le départ du robot');
+      spawn.onclick = () => actions.arm!('spawn');
+      section.append(el('h4', {}, 'Départ du robot'), spawn);
+    }
     // Structure: the floor plan rebuilds walls, floors and ceilings (they do not move in 3D).
     if (actions.openPlan) {
       const plan = el('button', { type: 'button', title: 'Pièces, murs et portes sur un plan 2D ; reconstruit la structure en gardant le contenu' }, 'Plan d’étage…');
@@ -398,6 +404,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
       else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
       else if (mechanism) body.append(genericSection(entity, mechanism));
+      // What points somewhere is aimed in the view: the next click gives the target.
+      if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
+        const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');
+        aim.onclick = () => actions.arm!('aim');
+        body.append(aim);
+      }
       else body.append(el('p', { className: 'hint' }, 'Objet de décor : forme, matériaux et collisions se règlent ci-dessus.'));
       body.append(jsonSection(entity));
     }

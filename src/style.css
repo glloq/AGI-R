@@ -290,8 +290,14 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
   border: 2px solid #e6b77f; border-right-color: transparent; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
 @keyframes boot-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #boot > div::before { animation: none; } }
-/* Editor tool modes, over the view (top right, from top to bottom). */
-.editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
+/* Editor tool modes, over the view (top right, from top to bottom), with the grid and rotation
+   steps as vertical sliders on their left. */
+.editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
+.editor-modes { display: flex; flex-direction: column; gap: 3px; }
+.editor-steps { display: flex; gap: 4px; }
+.editor-step { display: grid; justify-items: center; align-content: start; gap: 2px; width: 40px; font-size: .66rem; color: var(--muted); cursor: pointer; }
+.editor-step span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.editor-step input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 104px; margin: 0; }
 .editor-tools[hidden] { display: none; }
 .editor-tools button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
 .editor-tools button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -371,3 +377,4 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.editor-step-name { font-size: .6rem; color: #8fa2ad; }

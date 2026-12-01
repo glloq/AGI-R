@@ -312,18 +312,14 @@ export function mount(host: HTMLElement) {
     rebuild,
   });
   const tools = mountStudioTools(stage, editor, () => session);
-  const sceneTools = host.querySelector<HTMLElement>('[data-scene-tools]')!;
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   // Play: only the game view and the header; edit: catalogue, view and inspector.
   const syncMode = () => {
-    sceneTools.hidden = !editor.editing;
     shell.dataset.mode = editor.editing ? 'edit' : 'play';
     if (editor.editing) toast.hidden = true;
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
-  host.querySelector<HTMLButtonElement>('[data-tool-aim]')!.onclick = () => tools.arm('aim');
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
-  host.querySelector<HTMLButtonElement>('[data-tool-spawn]')!.onclick = () => tools.arm('spawn');
   mountVisualSecret(host, editor, host.querySelector<HTMLButtonElement>('[data-open-visual-secret]')!, () => void textures.refresh());
   // « Éclairage » : the ambience and every light of the room, editable at once (floating panel).
   const lightingPanel = mountLightingPanel(host, editor, host.querySelector<HTMLButtonElement>('[data-open-lighting]')!, {
@@ -343,7 +339,7 @@ export function mount(host: HTMLElement) {
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void settings.focusLight(part));
   // Right panel: settings of the selection adapted to its type, or of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open() });
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open(), arm: kind => tools.arm(kind) });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {

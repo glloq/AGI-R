@@ -117,11 +117,6 @@ ${floorPlanMarkup}
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
-          <div class="actions studio-scene-tools" data-scene-tools hidden>
-            <button type="button" data-tool-aim>Viser une cible</button>
-            <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-            <button type="button" data-tool-spawn>Placer le départ du robot</button>
-          </div>
           ${inspector}
         </aside>
       </div>
