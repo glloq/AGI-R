@@ -123,6 +123,15 @@ Implémentation : SVG et CSS intégrés dans `index.html`, script JavaScript nat
 
 La démonstration autonome conserve sa progression simulée et ses boutons de rejeu pour la validation esthétique uniquement. Le jeu ne simule aucun pourcentage : il conserve ses états réels et pourra afficher une jauge déterminée lorsque les mesures de progression sont disponibles.
 
+### Transmissions internes — humour et lore
+
+Le modal affiche une transmission fictive distincte du statut technique réel, sous le logo et les messages du moteur. Le catalogue français comprend les 15 textes humoristiques et les 10 textes de lore approuvés par le concepteur ; ni conseils de jeu ni dialogues ajoutés à ce lot.
+
+- Premier message immédiat, puis changement toutes les 6 secondes, fondu d'entrée de 150 ms (désactivé avec `prefers-reduced-motion`).
+- Mélange sans remise des 25 textes, nouveau mélange après épuisement, sans répétition immédiate entre deux cycles. Catalogue local intégré au shell initial, sans requête réseau.
+- Arrêt du minuteur si le moteur est prêt, si une erreur est affichée ou si l'onglet est masqué ; reprise lors d'un chargement visible. L'erreur technique reste prioritaire.
+- Aucune attente supplémentaire pour lire les textes, aucune modification de l'animation V5, aucune influence sur la progression réelle. Les transmissions ne constituent ni un diagnostic ni une preuve d'état du moteur.
+
 ### Progression et diagnostic
 
 Les étapes peuvent avancer en parallèle et ne doivent pas afficher un ordre fictif. Les labels sont un mapping des états réels :
