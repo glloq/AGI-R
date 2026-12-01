@@ -42,7 +42,8 @@ const families: Record<string, string> = {
  * validated JSON — and, with nothing selected, the room itself (size, ambient light, battery).
  * Every change goes through the editor: schema validation and one undo step.
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor) {
+/** `openPlan`: opens « Plan d’étage… » on the room being edited (walls, floors and ceilings). */
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: () => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -291,6 +292,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
       };
       section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
     }
+    // Structure: the floor plan rebuilds walls, floors and ceilings (they do not move in 3D).
+    if (actions.openPlan) {
+      const plan = el('button', { type: 'button', title: 'Pièces, murs et portes sur un plan 2D ; reconstruit la structure en gardant le contenu' }, 'Plan d’étage…');
+      plan.onclick = () => actions.openPlan!();
+      section.append(el('h4', {}, 'Structure'), el('p', { className: 'hint' }, room.floorPlan
+        ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s), ${room.floorPlan.doors.length} porte(s). Murs, sols et plafonds se modifient dans le plan.`
+        : 'Construire ou reconstruire la salle avec un plan d’étage (pièces, murs, portes).'), plan);
+    }
     // Style: floor, walls, ceiling, light and lamp colours in one undoable step (logic untouched).
     const style = el('select', {});
     for (const [id, preset] of Object.entries(roomStyles)) style.add(new Option(preset.label, id));
@@ -368,7 +377,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     if (entity) lightPart = undefined;
-    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { lighting: room.lighting, battery: room.battery, size: roomSize(room) })}` : '';
+    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { lighting: room.lighting, battery: room.battery, size: roomSize(room), plan: room.floorPlan })}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
     if (!force && container.contains(document.activeElement) && shown.split('|')[0] === key.split('|')[0]) return;

@@ -343,7 +343,7 @@ export function mount(host: HTMLElement) {
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
   }, part => void settings.focusLight(part));
   // Right panel: settings of the selection adapted to its type, or of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor);
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open() });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
@@ -372,6 +372,7 @@ export function mount(host: HTMLElement) {
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
+    host.querySelector<HTMLDialogElement>('[data-load]')!.close();
     const selected = roomFile.files?.[0];
     roomFile.value = '';
     if (!selected) return;
@@ -466,10 +467,10 @@ export function mount(host: HTMLElement) {
   // Room models are chosen by picture: a 3D thumbnail of each model, rendered when the form opens.
   const templatePicker = imagePicker(newRoom.querySelector<HTMLSelectElement>('select[name="template"]')!, () => undefined, undefined, true);
   templatePicker.refresh();
-  const newRoomDetails = host.querySelector<HTMLDetailsElement>('[data-new-room]')!;
+  const newRoomDialog = host.querySelector<HTMLDialogElement>('[data-new-room]')!;
   let templatePictures = false;
-  newRoomDetails.addEventListener('toggle', () => {
-    if (!newRoomDetails.open || templatePictures) return;
+  host.querySelector<HTMLButtonElement>('[data-open-new]')!.addEventListener('click', () => {
+    if (templatePictures) return;
     templatePictures = true;
     void import('../rendering/thumbnails').then(({ renderThumbnails }) => renderThumbnails(
       Object.keys(roomTemplates).map(id => `template:${id}`), (value, url) => templatePicker.setPicture(value.slice(9), url), new AbortController().signal));
@@ -481,7 +482,7 @@ export function mount(host: HTMLElement) {
       const room = buildTemplate(String(values.get('template')) as TemplateId, {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       });
-      host.querySelector<HTMLDetailsElement>('[data-new-room]')!.open = false;
+      newRoomDialog.close();
       title.textContent = room.title;
       guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
       authored = { id: room.id, guide: `${room.title} : salle créée dans le Studio.` };
@@ -517,7 +518,15 @@ export function mount(host: HTMLElement) {
       }
     },
   });
-  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => floorPlan.open();
+  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
+    newRoomDialog.close();
+    floorPlan.open();
+  };
+  host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
+  // Header « Charger » and « Exporter »: the same file actions as the Files panel.
+  host.querySelector<HTMLButtonElement>('[data-load-file]')!.onclick = () => host.querySelector<HTMLInputElement>('[data-room-file]')!.click();
+  host.querySelector<HTMLButtonElement>('[data-export-json]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-export]')!.click();
+  host.querySelector<HTMLButtonElement>('[data-export-bundle]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.click();
 
   scene.onchange = async () => {
     currentStation = undefined;

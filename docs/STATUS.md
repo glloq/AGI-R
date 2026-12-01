@@ -85,6 +85,17 @@ Décision : [ADR 0014](adr/0014-salle-avec-images-et-blocs-portes.md).
 
 La CI de `main` échouait par intermittence : 2 échecs et 6 tests instables sur `b5acb89`, alors que le même code passait sur `b7dcba0`. En cause, l’aide `face` des e2e, qui tournait le robot avec une limite de 3,5 s d’horloge murale. Sur le runner GitHub, le rendu logiciel perd des ticks et le robot tourne plus lentement en temps réel. La limite est désormais exprimée en temps simulé : 4 s de ticks (`data-simulation-ticks`), avec une borne murale de 25 s. Le délai par test passe à 60 s en CI et reste à 30 s en local. Aucun test n’est désactivé. Localement : 89/89 en 16,5 min, puis les 8 tests touchés repassent.
 
+## Studio : en-tête simplifié, panneaux par les bords, icônes et cube de navigation (2026-12-01)
+
+Guide : [docs/20, « Organisation de l’interface »](20-agir-studio.md#organisation-de-linterface).
+
+- **En-tête** : AGI-R Lab, nom de la scène (↺ pour recommencer), Charger, Exporter, Nouvelle scène, Éditer / Tester, Éclairage, Aide (?), Réglages (⚙). Les listes de scènes et de stations, le formulaire de nouvelle salle et les exports passent dans des fenêtres.
+- **Panneaux** : boutons au bord gauche (catalogue et arborescence) et au bord droit (inspecteur) de la vue, onglet « Tests » en bas.
+- **Outils et navigation** : outils en icônes, en colonne en haut à droite. En bas à droite, le cube de navigation suit la caméra : un clic sur une face aligne la vue, glisser tourne autour. Des flèches tournent de 45° et inclinent ; vue d’ensemble et robot ; curseurs de distance et de hauteur avec icônes. La distance maximale en édition passe de 18 à 60 m (grands plans d’étage).
+- **Tests** :
+  - e2e mis à jour : Nouvelle scène, Tester, Charger (aide `chooseScene`), plan d’étage rouvert depuis le panneau de la salle ;
+  - e2e « caméra d’édition » : le cube suit la vue du dessus, la flèche tourne de 45°.
+
 ## Plan d’étage : pièces, murs et portes en 2D, structure verrouillée en 3D (2026-12-01)
 
 Décision : [ADR 0019](adr/0019-plan-d-etage.md).

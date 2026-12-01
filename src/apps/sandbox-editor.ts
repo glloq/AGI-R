@@ -1,6 +1,7 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { structureChange } from '../content/floor-plan';
+import { icon } from './icons';
 import { rotateEntity, tiltEntity } from '../content/room-edit';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
@@ -168,10 +169,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('role', 'toolbar');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <button type="button" data-tool-mode="select" title="Clic : choisir un objet ou une face">Sélection</button>
-    <button type="button" data-tool-mode="move" title="Flèches X (rouge), Y (vert), Z (bleu) : déplacer sur un axe ; glisser l’objet : le déplacer au sol">Déplacer</button>
-    <button type="button" data-tool-mode="rotate" title="Clic sur un anneau : quart de tour autour de cet axe (Maj : sens inverse)">Tourner</button>
-    <button type="button" data-tool-mode="view" title="Glisser : tourner la vue, sans rien choisir">Vue</button>`;
+    <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
+    <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
+    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau, quart de tour autour de cet axe (Maj : sens inverse)">${icon('rotate')}</button>
+    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, sans rien choisir">${icon('hand')}</button>`;
   stage.append(toolBar);
   function setTool(next: typeof tool) {
     tool = next;
@@ -428,7 +429,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     locked.clear();
     extra.clear();
     panel.hidden = false;
-    toggle.textContent = 'Jouer';
+    toggle.innerHTML = `${icon('play')}<span>Tester</span>`;
     toggle.setAttribute('aria-pressed', 'true');
     // Overview of the whole room; the view bar switches to plan, front or robot views.
     const overview = cameraPreset(room, 'three-quarter');
@@ -454,7 +455,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toolBar.hidden = true;
     axisDrag = undefined;
     for (const listener of listeners) listener();
-    toggle.textContent = 'Éditer';
+    toggle.innerHTML = `${icon('edit')}<span>Éditer</span>`;
     toggle.setAttribute('aria-pressed', 'false');
     if (play && room) {
       host.rebuild(room, false);

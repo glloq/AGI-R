@@ -23,7 +23,7 @@ Les salles du Studio partaient de modèles fermés de 2 à 12 m, avec six boîte
    - porte hors d’un mur, vers l’extérieur, dans un angle (au moins une épaisseur de mur de dégagement), plus haute que les murs, ou qui en chevauche une autre ;
    - plus de 110 éléments de structure, pour garder de la place au contenu dans les 150 entités d’une salle.
 5. **Structure verrouillée** : les entités générées portent `structure` (wall, floor, ceiling, lintel). L’éditeur 3D refuse toute modification qui les déplace, les redimensionne, les tourne ou les supprime (`structureChange`, vérifiée à chaque validation). Il ne leur montre ni poignées ni glisser, et désactive leurs champs de position. Leur apparence reste réglable dans l’inspecteur. Seul « Plan d’étage… » reconstruit la structure, en une étape d’annulation, en gardant tout le contenu de la salle.
-6. **Fenêtre « Plan d’étage… »** (en-tête du Studio) :
+6. **Fenêtre « Plan d’étage… »** (dans « Nouvelle scène » et dans le panneau de la salle) :
    - tracer une pièce en glissant ;
    - cliquer un mur pour y mettre une porte ;
    - choisir, déplacer ou supprimer une pièce ou une porte ;

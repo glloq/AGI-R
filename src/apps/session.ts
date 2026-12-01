@@ -541,6 +541,7 @@ export function startSession(
     set orbit(value: Orbit) {
       orbit = value;
       drawnSignature = undefined;
+      expose('orbitYaw', orbit.yaw.toFixed(3));
     },
     /** Edit mode hooks (E1): in-place visual changes, selection, camera focus and picking. */
     edit: {

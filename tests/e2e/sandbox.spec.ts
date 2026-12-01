@@ -656,7 +656,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(wires).not.toContainText('switch-1 → door-1 / in');
   await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
   await expect(wires).toContainText('switch-1 → door-1 / in');
-  await page.getByRole('button', { name: 'Jouer' }).click();
+  await page.getByRole('button', { name: 'Tester' }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
   await page.getByRole('button', { name: 'Éditer' }).click();

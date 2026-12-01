@@ -13,7 +13,7 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByLabel('Largeur (m)').fill('4');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
@@ -53,7 +53,7 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
@@ -72,7 +72,7 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   const after = await downloadRoom(page);
   expect(after.entities.find((entity: { id: string }) => entity.id === 'spot').mechanism.yaw).not.toBeCloseTo(yaw, 3);
   expect(after.spawn).not.toEqual(before.spawn);
-  await page.getByRole('button', { name: 'Jouer' }).click();
+  await page.getByRole('button', { name: 'Tester' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
   await expect.poll(async () => (await canvas.getAttribute('data-robot-position'))!.split(',').map(Number).slice(0, 1)[0])
     .toBeCloseTo(after.spawn[0], 1);
@@ -106,7 +106,7 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
@@ -138,7 +138,7 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Salle vide');
@@ -205,7 +205,7 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   // Every room model has a 3D thumbnail; clicking it selects the model.
   await expect(page.locator('.image-picker-large img')).toHaveCount(8, { timeout: 30_000 });
   await page.locator('.image-picker-large button[data-value="office"]').click();
@@ -226,7 +226,7 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
 test('aligne la sélection : poser sur la surface dessous et coller à la paroi', async ({ page }) => {
   await page.goto('./?page=studio');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('office');
   await page.getByLabel('Largeur (m)').fill('5');
   await page.getByLabel('Profondeur (m)').fill('5');
@@ -251,7 +251,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('optics-lab');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
@@ -289,8 +289,15 @@ test('caméra d’édition : vues prédéfinies, curseurs, déplacement au clic 
   await expect(bar).toBeVisible();
   // Overview from outside: the near walls are cut away instead of blocking the camera.
   await expect.poll(async () => Number(await canvas.getAttribute('data-edit-cutaway'))).toBeGreaterThan(0);
-  await bar.getByRole('button', { name: 'Dessus' }).click();
+  await bar.getByRole('button', { name: 'Dessus', exact: true }).click();
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeGreaterThan(5);
+  // The navigation cube turns with the camera: from above, its top face is towards the viewer.
+  await expect(bar.locator('[data-view-cube]')).toHaveAttribute('style', /rotateX\(-1\.5/);
+  // The orbit arrows turn the view by 45° around the point looked at.
+  const yaw = async () => Number(await canvas.getAttribute('data-orbit-yaw'));
+  const yawBefore = await yaw();
+  await bar.getByRole('button', { name: 'Tourner la vue à droite' }).click();
+  await expect.poll(yaw).toBeCloseTo(yawBefore - Math.PI / 4, 1);
   // The distance slider brings the camera closer.
   await bar.getByLabel('Distance').fill('3');
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeCloseTo(3, 1);
@@ -320,7 +327,7 @@ test('caméra d’édition : vues prédéfinies, curseurs, déplacement au clic 
   const moved = await anchor();
   expect(moved[1] - dragged[1]).toBeGreaterThan(20);
   // Play: back to the third-person camera behind R-01.
-  await page.getByRole('button', { name: 'Jouer' }).click();
+  await page.getByRole('button', { name: 'Tester' }).click();
   await expect(bar).toBeHidden();
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(1.2);
 });
@@ -376,7 +383,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // An empty room: in front view the north wall fills the middle of the view.
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
@@ -482,7 +489,7 @@ test('secret visuel : génère les deux images, les télécharge et ajoute la st
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
@@ -516,7 +523,7 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
@@ -557,7 +564,7 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
@@ -791,7 +798,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await page.locator('[data-new-room] summary').click();
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   const left = page.locator('[data-panel="left"]');
@@ -842,6 +849,8 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // « Nouvelle scène » → « Plan d’étage… ».
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
   await page.getByRole('button', { name: 'Plan d’étage…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Plan d’étage' });
   const plan = dialog.locator('canvas[data-plan-canvas]');
@@ -876,8 +885,10 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
     await page.waitForTimeout(1000);
     await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-3d.png` });
   }
-  // Back in the plan: a new room drawn east of the corridor, a door to it, applied to this room.
-  await page.getByRole('button', { name: 'Plan d’étage…' }).click();
+  // Back in the plan from the room panel (nothing selected): a new room drawn east of the
+  // corridor, a door to it, applied to this room.
+  await page.locator('[data-edit-entity]').selectOption('');
+  await page.locator('[data-object-settings]').getByRole('button', { name: 'Plan d’étage…' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   const box = (await plan.boundingBox())!;
   // The plan spans x −10..10 and z −7..7 around its centre: the corridor ends at x = 8.

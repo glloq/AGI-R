@@ -231,8 +231,16 @@ export async function openTests(page: Page) {
 export async function selectStation(page: Page, key: string) {
   const target = resolveLabScene(key);
   if (!target) throw new Error(`Scène inconnue : ${key}`);
-  await page.getByLabel('Scène', { exact: true }).selectOption(target.scene.key);
-  if (target.station) await page.getByLabel('Station', { exact: true }).selectOption(target.station);
+  await chooseScene(page, target.scene.key, target.station);
+}
+
+/** « Charger » (header): picks a scene, and a station of it, then closes the dialog. */
+export async function chooseScene(page: Page, scene: string, station?: string) {
+  const dialog = page.getByRole('dialog', { name: 'Charger une scène' });
+  if (!await dialog.isVisible()) await page.getByRole('button', { name: 'Charger', exact: true }).click();
+  await dialog.getByLabel('Scène', { exact: true }).selectOption(scene);
+  if (station) await dialog.getByLabel('Station', { exact: true }).selectOption(station);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
 }
 
 /**

@@ -13,14 +13,30 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 
 ## Organisation de l’interface
 
-Tous les boutons sont dans l’en-tête : scène, Réinitialiser, Éditer/Jouer, Nouvelle salle, Catalogue, Inspecteur, Tests, Aide, Réglages.
+**En-tête**, de gauche à droite :
 
-- **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages.
-- **Pas d’en-tête de site** : la page (GitHub Pages compris) commence directement par la barre du Studio (titre, Scène, Station, boutons).
-- **En jeu**, seule la vue du jeu reste, sur toute la largeur ; l’objectif de la scène apparaît quelques secondes en bandeau (il reste dans « Aide »). Le catalogue et l’inspecteur n’existent qu’en édition.
-- **En édition**, le panneau de gauche sert à choisir et à ajouter, la vue est au centre avec sa barre de vue, et l’inspecteur à droite sert à régler. Les largeurs des deux panneaux se règlent, et ils se masquent depuis l’en-tête. Voir « Responsabilités des panneaux ».
-- **Tests** (simulation pas à pas, rejeu, trace, signaux en direct, fichiers, textures, plan 2D) s’ouvre sous la vue, en jeu comme en édition, fermé par défaut.
-- **Aide** (commandes, objectif) et **Réglages** (profil, chargement, modèle du robot) sont des fenêtres modales ; le chargement s’affiche lui aussi en fenêtre modale au-dessus de la page.
+| Élément | Rôle |
+|---|---|
+| AGI-R Lab | Nom de l’outil |
+| Nom de la scène, ↺ | Scène chargée ; ↺ la recommence depuis le début (« Réinitialiser la scène ») |
+| Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON |
+| Exporter | Fenêtre : salle JSON, ou salle avec ses images en un seul fichier |
+| Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
+| Éclairage | Panneau flottant de toutes les lumières |
+| ? | Aide (commandes, objectif) |
+| ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
+
+- **Panneaux** : un bouton au bord gauche de la vue ouvre ou ferme le panneau de gauche (catalogue et arborescence). Un bouton au bord droit fait de même pour l’inspecteur, et l’onglet « Tests » en bas de la vue ouvre les outils de test. Les largeurs se règlent avec les séparateurs, et le choix est retenu par le navigateur.
+- **Outils de la vue** (en haut à droite, en colonne) : Sélection (pointeur), Déplacer (flèches), Tourner (anneau), Vue (main). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran.
+- **Navigation** (en bas à droite) :
+  - un cube suit l’orientation de la caméra. Un clic sur une face donne la vue de ce côté : Dessus, Sud (« Face »), Est, Nord, Ouest. Glisser le cube fait tourner la vue autour du point regardé ;
+  - des flèches tournent la vue de 45° à gauche ou à droite et l’inclinent vers le haut ou vers l’horizon ;
+  - deux boutons donnent la vue d’ensemble (¾) et la vue autour du départ du robot ;
+  - deux curseurs avec icônes règlent la distance (zoom, jusqu’à 60 m pour les grands plans d’étage) et la hauteur du point regardé.
+- **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages. En édition, il passe en haut à gauche.
+- **En jeu**, seule la vue du jeu reste, sur toute la largeur. L’objectif de la scène apparaît quelques secondes en bandeau. Une salle créée dans le Studio garde son propre message.
+- **Icônes** : SVG en ligne (`apps/icons.ts`), sans police ni fichier à charger. Elles prennent la couleur du bouton.
 
 Le **plan 2D** n’est plus un onglet séparé : « Plan 2D et fichiers » (panneau Tests) ouvre la salle en cours dans le plan 2D (GLB, packs Blender) et « Revenir au Studio 3D » la rapporte dans l’éditeur 3D. Les deux outils travaillent sur le même monde.
 
@@ -54,7 +70,7 @@ Ce qui a changé :
 
 ## Plan d’étage
 
-« Plan d’étage… » (en-tête) ouvre une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
+« Plan d’étage… » (dans « Nouvelle scène », ou dans le panneau de la salle en édition) ouvre une fenêtre avec un plan 2D sur une grille de 10 cm à 1 m. Décision : [ADR 0019](adr/0019-plan-d-etage.md).
 
 - **Pièce** : glisser pour tracer un rectangle (1 à 100 m de côté). L’aperçu est vert s’il ne chevauche rien. La nouvelle pièce reprend les finitions de la pièce choisie.
 - **Porte** : cliquer un mur entre deux pièces. La porte se cale sur la grille, avec 0,9 m de large et 2,1 m de haut par défaut.
