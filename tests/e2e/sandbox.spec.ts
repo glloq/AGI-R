@@ -842,7 +842,9 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     }, { timeout: 30_000, message: 'photo prise' }).toBeGreaterThan(photos).catch(error => {
       throw new Error(`${(error as Error).message}\n${shooting} · état : ${state}`);
     });
-    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 50));
+    // 3 s ahead of the page's clock: still in the future when the call lands, even on a slow
+    // runner (R-01 stands still meanwhile).
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 3000));
     const clues = await clueContrast(page);
     await page.keyboard.press('KeyQ');
     await page.clock.runFor(300);
