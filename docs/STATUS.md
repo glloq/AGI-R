@@ -117,7 +117,7 @@ Autres changements :
 - les commits qui ne touchent que `docs/` ou des `.md` ne lancent pas la CI ;
 - en CI, les assertions attendent 10 s au lieu de 5, car le rechargement d’une scène prend plusieurs secondes sur un runner lent.
 
-Ce dernier réglage a été mesuré sur `e34f93b` : 102/102 tests passés sans aucune relance, en 21 min sur un seul runner, contre 37 min et 4 à 5 tests instables auparavant. La durée avec six shards reste à mesurer sur la première exécution.
+Ce dernier réglage a été mesuré sur `e34f93b` : 102/102 tests passés sans aucune relance, en 21 min sur un seul runner, contre 37 min et 4 à 5 tests instables auparavant. Première exécution avec six shards (`f7b36d2`) : 9 min 32 s au total, contre 21 à 37 min avant. Le job `checks` prend 52 s. Les shards e2e prennent 1,3, 1,6, 3,5, 4,9, 6,7 et 8,7 min de tests, avec 2 tests instables passés à la relance. Le plus long est celui qui reçoit les parcours de la campagne (`player.spec.ts`) : on rééquilibrera s’il dépasse 10 min.
 
 ## CI : tests en temps réel sur runner lent (2026-12-01)
 
