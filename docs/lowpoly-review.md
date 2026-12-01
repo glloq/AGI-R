@@ -1,0 +1,5 @@
+# Revue low-poly du kit
+
+Base ede5101, 97 assets natifs. Candidate sans redessiner les silhouettes : triangles entièrement recouverts par une autre primitive convexe du même Mesher supprimés, surfaces de même orientation coplanaires préservées. Indexation exacte des attributs Float32 sur les géométries du kit ; BatchBuffer parcourt les indices. Aucune modification du registre, des collisions, des mécanismes ou de la palette. Le comparateur autonome `docs/lowpoly-review.html` exécute les mêmes constructeurs et le même algorithme, sans serveur ; projections Canvas, rotation synchronisée, filaire, filtres, notes, export/import JSON.
+
+Mesures aux dimensions de référence (mêmes axes que le précédent inventaire) : 11144 → 8955 triangles ; 1203552 → 672678 octets de buffers par modèles isolés (hypothèse couleurs présentes et indices 16 bits). Le batching statique développe les indices, donc ce n'est pas une mesure de la mémoire GPU en salle. Pas de modification des GLB ou des robots. Réduction supplémentaire des détails plats et cylindres à étudier après la revue visuelle. Tests de gameplay, ombres et performances nécessaires avant fusion.

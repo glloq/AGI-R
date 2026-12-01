@@ -1,0 +1,17 @@
+name: Low-poly review HTML
+on:
+  push:
+    branches: [lowpoly-mesh-review]
+    paths: ['docs/lowpoly-review.html', '.github/workflows/lowpoly-review.yml']
+permissions:
+  contents: read
+jobs:
+  artifact:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AGI-R-lowpoly-review
+          path: docs/lowpoly-review.html
+          if-no-files-found: error

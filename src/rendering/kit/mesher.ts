@@ -33,6 +33,7 @@ export class Mesher {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
+  private readonly primitives: [number, number][] = [];
 
   get triangles() {
     return this.positions.length / 9;
@@ -57,11 +58,13 @@ export class Mesher {
 
   /** Convex hexahedron from eight corners ordered by index x + 2y + 4z. */
   hexahedron(corners: readonly Vec3[], color: RGB) {
+    const start = this.positions.length;
     const inside = corners.reduce<Vec3>((sum, p) => [sum[0] + p[0] / 8, sum[1] + p[1] / 8, sum[2] + p[2] / 8], [0, 0, 0]);
     for (const [a, b, c, d] of hexFaces) {
       this.triangle(corners[a]!, corners[b]!, corners[c]!, color, inside);
       this.triangle(corners[a]!, corners[c]!, corners[d]!, color, inside);
     }
+    this.primitives.push([start, this.positions.length]);
   }
 
   /** Axis-aligned box. */
@@ -102,6 +105,7 @@ export class Mesher {
    */
   prism(center: Vec3, axis: Axis, start: number, end: number, radius: number, segments: number, color: RGB,
     radiusEnd = radius, phase = Math.PI / segments) {
+    const first = this.positions.length;
     const u = ((axis + 1) % 3) as Axis;
     const v = ((axis + 2) % 3) as Axis;
     const ring = (along: number, r: number) => Array.from({ length: segments }, (_, i) => {
@@ -127,14 +131,100 @@ export class Mesher {
       if (radius > 0) this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
       if (radiusEnd > 0) this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
     }
+    this.primitives.push([first, this.positions.length]);
   }
 
-  geometry(withColor = true) {
+  /**
+   * Remove triangles wholly covered by another closed convex primitive in this material.
+   * Coplanar outward-facing surfaces are deliberately retained (colour/marking may differ).
+   * Never compare body and indicator geometry; each Mesher owns one material.
+   * Run once, after construction. Partial coverage is not clipped.
+   */
+  removeHiddenFaces() {
+    const eps = 1e-8;
+    const solids = this.primitives.map(([start, end]) => {
+      const planes: { n: Vec3; d: number }[] = [];
+      const min: Vec3 = [Infinity, Infinity, Infinity];
+      const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+      const center: Vec3 = [0, 0, 0];
+      const count = (end - start) / 3;
+      for (let j = start; j < end; j += 3) {
+        for (let axis = 0; axis < 3; axis++) {
+          const p = this.positions[j + axis]!;
+          min[axis] = Math.min(min[axis]!, p);
+          max[axis] = Math.max(max[axis]!, p);
+          center[axis] = center[axis]! + p / count;
+        }
+      }
+      for (let j = start; j < end; j += 9) {
+        const n = this.normals.slice(j, j + 3) as Vec3;
+        const d = dot(n, this.positions.slice(j, j + 3) as Vec3);
+        if (!planes.some(p => Math.abs(p.d - d) < eps && dot(p.n, n) > 1 - eps)) planes.push({ n, d });
+      }
+      const valid = planes.length >= 4 && min.every((v, i) => max[i]! - v > eps)
+        && planes.every(p => dot(p.n, center) < p.d - eps)
+        // Reject non-convex or malformed primitives rather than assuming a solid.
+        && planes.every(p => {
+          for (let j = start; j < end; j += 3) {
+            if (dot(p.n, this.positions.slice(j, j + 3) as Vec3) > p.d + eps) return false;
+          }
+          return true;
+        });
+      return { start, end, planes, min, max, valid };
+    });
+    let write = 0;
+    for (const from of solids) for (let j = from.start; j < from.end; j += 9) {
+      const vertices = [0, 3, 6].map(offset => this.positions.slice(j + offset, j + offset + 3) as Vec3);
+      const n = this.normals.slice(j, j + 3) as Vec3;
+      const hidden = solids.some(to => to !== from && to.valid
+        && vertices.every(p => p.every((v, i) => v >= to.min[i]! - eps && v <= to.max[i]! + eps))
+        && to.planes.every(p => vertices.every(v => {
+          const gap = p.d - dot(p.n, v);
+          return gap >= -eps && (gap > eps || dot(p.n, n) <= eps);
+        })));
+      if (hidden) continue;
+      for (let i = 0; i < 9; i++) {
+        this.positions[write + i] = this.positions[j + i]!;
+        this.normals[write + i] = this.normals[j + i]!;
+        this.colors[write + i] = this.colors[j + i]!;
+      }
+      write += 9;
+    }
+    const removed = (this.positions.length - write) / 9;
+    this.positions.length = this.normals.length = this.colors.length = write;
+    this.primitives.length = 0;
+    return removed;
+  }
+
+  geometry(withColor = true, indexed = false) {
     if (!this.positions.length) return undefined;
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
-    if (withColor) geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    // Share vertices only when all rendered attributes are identical in Float32 precision.
+    // Flat normals and colour boundaries remain intact.
+    if (indexed) {
+      const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
+      const known = new Map<string, number>();
+      for (let i = 0; i < this.positions.length; i += 3) {
+        const p = this.positions.slice(i, i + 3), n = this.normals.slice(i, i + 3);
+        const c = withColor ? this.colors.slice(i, i + 3) : [];
+        const key = [...p, ...n, ...c].map(Math.fround).join(',');
+        let index = known.get(key);
+        if (index === undefined) {
+          index = positions.length / 3;
+          known.set(key, index);
+          positions.push(...p); normals.push(...n); colors.push(...c);
+        }
+        indices.push(index);
+      }
+      geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+      if (withColor) geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+      geometry.setIndex(indices);
+    } else {
+      geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
+      geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
+      if (withColor) geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
+    }
     geometry.computeBoundingBox();
     geometry.computeBoundingSphere();
     return geometry;

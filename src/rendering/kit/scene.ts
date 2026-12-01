@@ -54,7 +54,9 @@ class BatchBuffer {
       for (let q = 0; q < turn; q++) [x, z] = [z, -x];
       return [x, y, z];
     };
-    for (let i = 0; i < position.count; i++) {
+    const index = geometry.getIndex();
+    for (let j = 0; j < (index?.count ?? position.count); j++) {
+      const i = index ? index.getX(j) : j;
       const [px, py, pz] = rotate(position.getX(i), position.getY(i), position.getZ(i));
       const [nx, ny, nz] = rotate(normal.getX(i), normal.getY(i), normal.getZ(i));
       this.positions.push(px + offset[0]!, py + offset[1]!, pz + offset[2]!);
@@ -101,7 +103,7 @@ export const FINISHES: Record<KitFinish, { roughness: number; metalness: number 
 };
 
 function geometryOf(mesher: Mesher) {
-  return mesher.geometry(true);
+  return mesher.geometry(true, true);
 }
 
 /**
@@ -189,9 +191,9 @@ export class KitLibrary {
     const emissive = clue;
     let parts: Parts;
     if (emissive && light.triangles) {
-      parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
+      parts = { body: geometryOf(body), light: light.geometry(false, true), whole: false };
     } else if (emissive) {
-      parts = { light: body.geometry(false), whole: true };
+      parts = { light: body.geometry(false, true), whole: true };
     } else {
       // Non-functional highlights (lens, glass) simply join the body.
       const merged = new BatchBuffer();
