@@ -34,7 +34,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 ## Réglages niveau : modal à onglets, chargement et Browser Protocol par niveau (2026-12-02)
 
-Base `cffdd00`, branche `claude/serene-carson-6qmlpi`. Conception et décisions du concepteur : [docs/33](33-modal-reglages-niveau.md) ; décision : [ADR 0038](adr/0038-reglages-niveau-en-modal.md). **Implémenté et testé, non qualifié matériel.**
+Base `cffdd00`, branche `claude/serene-carson-6qmlpi`, fusionnée avec `main` `272a5fd` (outils d'édition chargés à la demande : le modal est monté par `lab-editing.ts`). Conception et décisions du concepteur : [docs/33](33-modal-reglages-niveau.md) ; décision : [ADR 0038](adr/0038-reglages-niveau-en-modal.md). **Implémenté et testé, non qualifié matériel.**
 
 - **Modal « Réglages niveau »** (bouton de l'en-tête, édition seulement), au moins ¾ de la page : Général (titre, identifiant, taille, plan, style, résumé), Ambiance (une seule implémentation de l'ambiance, vue en édition, ombres par profil, « Sources lumineuses… »), Robot (capacités avec état au départ et disquettes qui les accordent, batterie et ses cinq consommations), Ghost Protocol (activation, message, terminaux, essai d'un code), Browser Protocol, Chargement, Vérification. Ctrl+Z / Ctrl+Y dans le modal, « Aperçu dans la vue », « Tester le niveau », « Exporter… ». Le bouton « Éclairage » quitte l'en-tête ; l'inspecteur sans sélection montre un résumé.
 - **Vérification** (`content/level-checks.ts`, pure) : départ du robot dans un objet solide (erreur) ; capacités par disquette sans disquette ou console, disquette décorative, capacité interdite attendue par un mécanisme, salle sombre sans lampe, Ghost sans terminal ou en sommeil, chargement vide (avertissements).
@@ -43,7 +43,7 @@ Base `cffdd00`, branche `claude/serene-carson-6qmlpi`. Conception et décisions 
 - **Browser Protocol en écriture seule** : journaux fictifs dans la console (styles d'une liste fermée) et cookies `agi-r-…` limités au chemin du jeu, à l'entrée ou sur un signal ; rien en édition ni en Benchmark ; module chargé seulement par les niveaux qui le déclarent.
 - Scène Lab : « Archives fictives : journaux du navigateur » (`browser-logs`).
 
-Tailles de build (Vite, gzip), base `cffdd00` → branche : JavaScript de démarrage 4,46 → 4,63 Kio ; CSS de démarrage inchangé (8,39 Kio) ; Lab 63,81 → 62,79 Kio ; session 80,03 → 80,33 Kio ; modal 8,97 Kio JS + 1,23 Kio CSS à la demande ; Browser Protocol 0,86 Kio pour les niveaux qui le déclarent. Temps de démarrage et coût sur matériel non mesurés.
+Tailles de build (Vite, gzip), `main` `272a5fd` → branche fusionnée : JavaScript de démarrage 4,47 → 4,65 Kio ; CSS de démarrage inchangé (8,39 Kio) ; Lab au jeu 17,53 → 17,58 Kio ; outils d'édition (chargés à « Éditer ») 52,92 → 52,13 Kio ; session 71,97 → 72,30 Kio ; modal 8,93 Kio JS + 1,23 Kio CSS à son ouverture ; Browser Protocol 0,86 Kio pour les niveaux qui le déclarent. Temps de démarrage et coût sur matériel non mesurés.
 
 Commandes : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 90 fichiers, 579 tests passés ; `npm run build` OK ; e2e : E2E_RESULT.
 
