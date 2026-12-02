@@ -29,7 +29,7 @@ Conséquence pour tout le chantier : **les optimisations qui comptent agissent s
 |---|---|---|
 | Cinq lectures de carte d'ombre par pixel et par lumière à ombre | +32 à +48 % d'images en Normal une fois ramené à une lecture | **Fait (L06)**. |
 | Résolution fixe quelle que soit la machine | +8 à +25 % en Normal, +60 à +86 % en Qualité avec la résolution adaptative | **Fait (L14)**, option du joueur. |
-| Lumières éteintes par le joueur calculées au coût plein (Three.js compte les lumières visibles, pas leur intensité) | NON MESURÉ | Non traité (LO-2 de docs/38). |
+| Lumières sans effet sur un pixel (éteintes, hors de portée, hors du cône) calculées au coût plein | Saut dans le shader essayé en passes alternées : +13 % sur B02 Normal, −10 % sur B06 Qualité, le reste dans le bruit (13 %) | **Écarté sur mesure** ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md)) ; à remesurer sur matériel (B3 de docs/38). |
 | Reflets d'environnement | 5,7 contre 13,7 img/s dans la même salle (mesure antérieure, docs/32) | Déjà réservés au profil Qualité. |
 | Passes hors écran | 0 en Éco ; 0,2 à 6,3 par seconde en Normal ; 4 à 7,5 en Qualité | Les cartes d'ombre sont déjà en cache et invalidées par lumière ; rien à ajouter. |
 | Triangles et appels | ≤ 5 900 triangles, ≤ 80 appels (budgets Normal : 75 000 et 100) | Aucun travail justifié ; voir [06](06-audit-geometrie.md). |
@@ -43,7 +43,7 @@ Conséquence pour tout le chantier : **les optimisations qui comptent agissent s
 | Tas JavaScript en fin de passe | 14 à 20 Mio | — |
 | Tampons de géométrie par scène | ≤ 0,6 Mo | — |
 | Mémoire graphique réelle | NON MESURÉ | — |
-| Fuite sur 50 allers-retours | NON MESURÉ (le bail des ressources partagées est testé : `tests/lease.test.ts` ; B05 enchaîne cinq salles) | 0 croissance |
+| Fuite sur 50 allers-retours (Lab, Démo ↔ Hauteurs) | **Mesuré** ([11 § 6](11-benchmarks.md)) : +4 tampons par aller-retour, **corrigé** ; après correction tampons, textures, programmes, cibles et tableaux de sommets plats | 0 croissance |
 
 La mémoire est un ordre de grandeur sous les budgets. La compression de textures (KTX2) et de géométrie (Meshopt, quantification) n'apporterait rien de mesurable et coûterait un décodeur dans le paquet : **écartées** tant que les textures restent sous 64 Mio.
 
@@ -59,8 +59,8 @@ Point ouvert relevé par l'audit structurel : le Player construit la session de 
 | Plus longue tâche | 0,44 à 0,60 s | 0,48 à 0,73 s | 1,77 à 1,84 s |
 
 - Le préchauffage progressif (ADR 0035), le rendu partagé de la visite (ADR 0036) et le plan selon les besoins du niveau (ADR 0037) sont en place et tiennent : cinq salles ne lient que 38 programmes.
-- B06 en Éco lie 59 programmes contre 23 dans les deux autres profils : **anomalie relevée, cause non établie**. Une double compilation due au profil appliqué après la création de la session a été envisagée ; la lecture du code ne la confirme pas (`setProfile` est appelé dans le même tour que `startSession`, avant la première compilation). Reste à instrumenter : quelles variantes de programmes sont créées en Éco dans `showcase`, où le budget n'allume qu'une des lampes de la salle et la fait suivre le robot. À instruire avant toute conclusion, car ce coût de chargement toucherait d'abord les machines les plus lentes.
-- La tâche de 1,8 s du profil Qualité est à instruire (hypothèse : environnement de reflets).
+- B06 en Éco liait 59 programmes contre 23 dans les deux autres profils : **anomalie instruite, levée** ([11 § 7](11-benchmarks.md)). Le préchauffage compile un matériau par image peinte ; le protocole court lisait le compteur avant sa fin, et l'Éco, le plus rapide, était le plus avancé. Recensés jusqu'à la fin du préchauffage, les totaux sont proches (83 / 84 / 90). Le recensement a en revanche montré 28 liaisons inutiles par salle (matériaux sans éclairage rejoués pour chaque jeu de lumières) : **corrigé**, 55 / 56 / 62 programmes, préchauffage terminé 1,5 s plus tôt en rendu logiciel.
+- La tâche de 1,8 s du profil Qualité : l'hypothèse de l'environnement de reflets est **réfutée** (construction mesurée à 33–43 ms). Cause non instruite ; hypothèse suivante : compilation synchrone des programmes à carte d'environnement à la première image.
 - Le changement de filtrage d'ombre ne lie aucun programme ; le changement de profil en lie, une fois, sur action explicite.
 
 ## 6. Éclairage et ombres
@@ -72,7 +72,8 @@ L'audit complet est docs/38 ; les décisions du concepteur sont dans l'ADR 0045.
 | LO-1 (A1) | Ombres à une lecture | **Implémenté et testé**, non qualifié matériel |
 | C4 (ADR 0045 § 2) | Ombre de la lampe du robot dans le noir, tous profils | **Implémenté et testé**, coût en Éco NON MESURÉ |
 | ADR 0045 § 1 | Pire cas avec les trois projections vérifié par niveau | **Implémenté et testé** (compilateur de niveau, 78 salles dans le contrat) |
-| LO-2 | Lumières éteintes sans coût | Documenté uniquement |
+| LO-2 (B2) | Alignement de la logique et de l'image, test de parité d'éclairage | Documenté uniquement |
+| B3 (LO-9) | Saut des lumières sans effet dans le shader | **Essayé, écarté sur mesure** (ADR 0049) |
 | LO-3 (D2) | Langage lumineux réglable par niveau | Documenté uniquement |
 | LO-8 (B5, B6) | Lumières fixes cuites par pièce | Documenté uniquement ; c'est le plus gros gain restant côté pixels |
 

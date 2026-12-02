@@ -14,9 +14,14 @@
 | D8 | Résolution adaptative en option du joueur, désactivée par défaut | docs/03 : facultative, jamais imposée | [ADR 0048](../adr/0048-resolution-adaptative.md) |
 | D9 | Garder l'index de `World` sans gain de temps mesuré | Plus simple que le code remplacé, allocations −10 %, états identiques | [11 § 4](11-benchmarks.md) |
 | D10 | Frontières de couches vérifiées par `npm test` | Empêche le retour des dépendances croisées | `tests/architecture.test.ts` |
-| D11 | Pas de gestionnaire central de ressources | Ni fuite ni pression mémoire mesurées | [14](14-contrat-ressources.md) |
+| D11 | Pas de gestionnaire central de ressources | Pas de pression mémoire ; la seule fuite mesurée sur 50 allers-retours a été trouvée et corrigée sans lui (D16) | [14](14-contrat-ressources.md) |
 | D12 | Ne pas découper `session.ts`, `world.ts`, `view.ts` dans ce chantier | Refonte sans gain mesurable et à fort risque de régression ; la cible et l'ordre sont documentés | [01 § 10](01-audit-structurel.md) |
 | D13 | Pas de BSP, PVS, portails, LOD, instanciation, KTX2, Meshopt | Salles ≤ 5 900 triangles, ≤ 80 appels, textures ≤ 31 Mio | [03](03-techniques-historiques.md), [06](06-audit-geometrie.md) |
+| D14 | Diagnostic « Pourquoi ? » : le graphe relu à l'envers, raisons tirées des tests de la simulation, phrases dans les applications | Aucun second moteur, aucun coût en jeu ; le Player ne le contient pas | [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [18](18-diagnostic-pourquoi.md) |
+| D15 | Ne pas garder le saut des lumières sans effet (B3) | Passes alternées : +13 % dans une salle, −10 % dans une autre, bruit de 13 % ; aucune optimisation sans gain mesuré | [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md) |
+| D16 | Corriger la fuite des chenilles du robot bas-polygone ; libérer la géométrie des fils avant d'en remplacer les attributs | +4 tampons par aller-retour mesurés, 0 après ; règle ajoutée au contrat des ressources | [11 § 6](11-benchmarks.md), [14](14-contrat-ressources.md) |
+| D17 | Préchauffer les jeux de lumières à venir pour les seuls matériaux éclairés | 28 programmes de moins à lier par salle (83 → 55 en Éco), aucun de moins disponible : les autres ne changent pas de programme avec les lumières | [11 § 7](11-benchmarks.md), `rendering/lit-material.ts` |
+| D18 | Toute comparaison de rendu sous 15 % se fait en passes alternées, machine au repos | Deux passes du même paquet s'écartent jusqu'à 13 % dans ce conteneur | [11 § 5](11-benchmarks.md) |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -28,17 +33,19 @@
 | V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
 | V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |
 | V6 | Projecteur indépendant à disquette (§ 13) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond global de 3 | [07 § 3](07-audit-optique.md) |
-| V7 | Objectifs d'énigme dans les données du niveau et diagnostic « pourquoi » (§ 15) | `explain(id)` pur sur le graphe de signaux, sans second moteur | [08 § 5](08-audit-mecanismes-physique.md) |
+| V7 | Objectifs d'énigme dans les données du niveau (§ 15) | `room.objectives` facultatif, suivi par événements ; change le schéma, donc attend votre accord. Le diagnostic « pourquoi », lui, est fait (D14) : il n'ajoute aucune donnée | [08 § 5.2 A, B](08-audit-mecanismes-physique.md) |
 
 ## 3. Limites restantes
 
 - **Aucune qualification matérielle.** Toutes les mesures de rendu viennent d'un Chromium sans tête en rendu logiciel. Firefox n'a pas été exécuté.
 - **Mémoire graphique réelle** non mesurable ; seule l'estimation des textures existe.
-- **Lumières éteintes au coût plein**, pas de lumière cuite : le plus gros gain restant côté pixels (LO-2, LO-8).
+- **Lumières sans effet au coût plein** : le saut dans le shader (B3) a été essayé et écarté sur mesure en rendu logiciel (ADR 0049) ; il reste à mesurer sur matériel. **Pas de lumière cuite** (LO-8) : le plus gros gain structurel restant côté pixels, non commencé.
 - **Les trois fichiers concentrés** (`session.ts` 1 070 lignes, `world.ts` 1 450, `view.ts` 1 360) ne sont pas découpés.
 - **`View` embarque les outils d'édition** dans le Player (gizmo, coupe des murs).
 - **Capteurs réévalués à chaque tick**, `getObjectByName` par optique et par image, diagnostics de la session recalculés par passe : relevés, non traités, coût sous le seuil de mesure.
-- **Anomalies à instruire** : 59 programmes liés pour B06 en Éco (23 ailleurs) ; tâche de 1,8 s au chargement en Qualité.
+- **Anomalie à instruire** : tâche de 1,8 à 2,0 s au chargement en Qualité ; l'environnement de reflets est hors de cause (33–43 ms mesurés). L'autre anomalie (59 programmes en Éco sur B06) est levée : artefact du protocole court ([11 § 7](11-benchmarks.md)).
+- **Allers-retours de salles** mesurés dans le Lab en essai, sur une paire de salles ; ni le Player, ni le mode édition, ni un test de la suite.
+- **Diagnostic « Pourquoi ? »** : pas de raison détaillée pour les lecteurs photo, les matrices et les plaques de poids ([18](18-diagnostic-pourquoi.md)).
 - **Régulateur de résolution** réglé sans matériel réel.
 - **Onglet du Lab** : pas de section « Harmonisation graphique », pas de comparaison de profils dans la vue.
 
@@ -54,23 +61,23 @@
 | L05 | Géométrie et assets | **Audit seul** | [06](06-audit-geometrie.md) |
 | L06 | Éclairage et ombres | **Partiel** : une lecture, ombre de la lampe dans le noir ; lumières fixes non faites | ADR 0046 |
 | L07 | Matériaux | **Audit seul** | [02 § 2](02-etat-des-fonctionnalites.md) |
-| L08 | Mémoire et compression | **Audit seul ; compression écartée sur mesure** | [04 § 4](04-audit-cpu-gpu-memoire.md) |
-| L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; anomalies relevées | [04 § 5](04-audit-cpu-gpu-memoire.md) |
+| L08 | Mémoire et compression | **Partiel** : 50 allers-retours mesurés, une fuite corrigée et testée ; compression écartée sur mesure | [11 § 6](11-benchmarks.md), [04 § 4](04-audit-cpu-gpu-memoire.md) |
+| L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; préchauffage réduit d'un tiers, mesuré et testé ; tâche longue en Qualité non instruite | [11 § 7](11-benchmarks.md), [04 § 5](04-audit-cpu-gpu-memoire.md) |
 | L10 | Physique et mécanismes | **Partiel** : index, déterminisme prouvé | [11 § 4](11-benchmarks.md) |
 | L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
-| L12 | Validation des énigmes | **Audit seul** ; dépendances des sorties dans le manifeste | [08 § 5](08-audit-mecanismes-physique.md) |
+| L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » implémenté et testé (graphe, lasers, capteurs de lumière) ; objectifs dans les données non faits | [18](18-diagnostic-pourquoi.md), ADR 0050 |
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative implémentée et testée | [13](13-contrat-ordonnanceur.md) |
-| L15 | Gestion centrale des ressources | **Contrat seul** | [14](14-contrat-ressources.md) |
+| L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : trois règles ajoutées, outil de mesure des allers-retours | [14](14-contrat-ressources.md) |
 | L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; audit des interfaces non appliqué | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
 | L17 | Qualification | **Non commencé** (aucun matériel) | — |
 
 ## 5. Feuille de route proposée
 
 1. **Qualifier L06 et L14 sur matériel** (HD 4400, HD 520 ; Chromium et Firefox ; protocole complet) et trancher V1, V2.
-2. **LO-2 puis LO-8** : lumières éteintes sans coût, puis lumières fixes cuites par pièce, en s'appuyant sur le manifeste.
-3. **Instruire les deux anomalies de chargement** (programmes en Éco sur B06, tâche de 1,8 s en Qualité).
-4. **Test navigateur de 50 allers-retours** et captures par profil des scènes d'indice.
-5. **V7 puis V6** : diagnostic « pourquoi » et objectifs dans les données, puis projecteur à disquette.
+2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
+3. **Instruire la tâche longue du chargement en Qualité** (compilation des programmes à carte d'environnement à la première image ?) : instrumenter `getProgramParameter` et la première image, par profil.
+4. **Allers-retours dans le Player et en édition**, version courte dans la suite navigateur ; captures par profil des scènes d'indice.
+5. **V7 puis V6** : objectifs dans les données (le diagnostic « Pourquoi ? » est fait), puis projecteur à disquette ; raisons détaillées des lecteurs photo, matrices et plaques de poids.
 6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
 7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.

@@ -6,12 +6,14 @@
 |---|---|---|
 | `npm run typecheck` | TypeScript strict | réussi |
 | `npm run lint` | ESLint | réussi |
-| `npm test` | tests unitaires et d'intégration, dont les frontières de couches | 102 fichiers, 706 réussis, 2 ignorés (Blender absent) |
+| `npm test` | tests unitaires et d'intégration, dont les frontières de couches | 104 fichiers, 722 réussis, 2 ignorés (Blender absent) |
 | `npm run build` | paquets de production | réussi |
 | `npm run test:e2e` | navigateur (Chromium ; rendu logiciel dans ce conteneur) | voir [README](README.md), « Tests » |
 | `npm run audit:imports` | graphe d'imports, rapport | 0 cycle, 0 frontière franchie |
 | `npm run bench:sim` | coût et déterminisme de la simulation | 312 empreintes identiques à la référence |
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
+| `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | 50 allers-retours : aucune croissance ([11 § 6](11-benchmarks.md)) |
+| `node tools/engine-audit/warmup-census.mjs` | programmes liés jusqu'à la fin du préchauffage, par profil et par jeu de lumières | 55 / 56 / 62, aucune source liée deux fois ([11 § 7](11-benchmarks.md)) |
 
 ## Tests ajoutés par ce chantier
 
@@ -23,6 +25,12 @@
 | `tests/resolution-governor.test.ts` | régulateur sur horloge simulée : inaction, descente, plancher, saccade isolée, essais de remontée espacés, retour à 100 %, cible 30 img/s |
 | `tests/architecture.test.ts` | aucune couche n'importe une couche supérieure ; three seulement dans `rendering/` et `apps/` ; aucun cycle |
 | `tests/e2e/engine-settings.spec.ts` | onglet du Lab ; bascule du filtrage **sans aucun programme lié** ; retour à l'image d'origine ; scène d'indice d'ombre, lampes allumées : l'image change (0,01 % des pixels) sans qu'aucun pixel bouge de plus d'un dixième de l'échelle ; ombre de la lampe selon la politique en Éco ; lampe à ombre en Éco dans une salle sombre ; export v20 |
+| `tests/explain.test.ts` | diagnostic « Pourquoi ? » : arbre, attentes par type de nœud, causes, boucle par une mémoire, entrée non reliée, lasers, capteur de lumière, texte des lignes, monde inchangé |
+| `tests/lighting.test.ts` (complété) | `illumination` rend la première raison d'échec ; raisons d'un capteur réel cohérentes avec son état |
+| `tests/e2e/why.spec.ts` | Lab : fenêtre « Pourquoi ? » en essai, avant et après l'appui sur l'interrupteur ; bloc de l'inspecteur au départ du niveau ; une cause sélectionne son objet |
+| `tests/robot-lowpoly.test.ts` (complété) | libérer le robot bas-polygone libère ses deux `InstancedMesh` (tampons des matrices d'instances) |
+| `tests/lit-material.test.ts` | quels matériaux changent de programme avec les lumières : la même liste que Three.js |
+| `tests/e2e/warmup.spec.ts` | Vitrine : le préchauffage se termine, lie plus de 40 programmes et **aucune source deux fois** |
 | `tools/engine-audit/sim-bench.test.ts` | hors `npm test` : mêmes entrées, même état final dans chaque salle et chaque mode |
 
 ## Garanties existantes dont dépend ce chantier
@@ -37,7 +45,7 @@
 
 ## Manques, par priorité
 
-1. **50 allers-retours en navigateur** avec relevé du tas et du nombre de programmes : NON FAIT.
+1. **50 allers-retours en navigateur** : fait par outil ([11 § 6](11-benchmarks.md)), une fuite trouvée et corrigée. Reste : le Player, le mode édition, d'autres paires de salles ; et décider si une version courte (5 allers-retours) entre dans la suite navigateur.
 2. **Comparaisons visuelles par profil** sur des scènes de référence (marquage révélé, projection) : une seule comparaison automatique existe (filtrage, sur la scène d'indice d'ombre). Un outil de capture par profil reste à écrire.
 3. **Lisibilité des indices d'ombre avec une lecture** : comparée en vue d'ensemble seulement ; la vue rapprochée du robot et un écran réel restent à faire. Leçon de ce chantier : la vue d'édition sous « lumière de travail » ne dessine aucune ombre, une comparaison d'images y est vide de sens (première version du test, corrigée).
 4. **Firefox** : aucune exécution automatique.

@@ -62,7 +62,65 @@ En Qualité, le plancher de 50 % ne suffit pas à atteindre 30 img/s en rendu lo
 
 Le temps ne bouge pas au-delà du bruit (±8 % d'une passe à l'autre). Le changement est gardé parce qu'il est plus simple que ce qu'il remplace (un index existant au lieu de neuf parcours) et qu'il réduit les allocations ; il n'est **pas** présenté comme un gain de temps.
 
-## 5. Ce qui reste à mesurer
+## 5. Saut des lumières sans effet (B3) — mesuré, écarté (ADR 0049)
+
+Deux paquets du même arbre, l'un sans le saut, l'autre avec ; quatre passes alternées **sans · avec · sans · avec**, machine au repos, protocole court, 1280 × 720. **NON QUALIFIÉ.** Données : `data/render-bench-saut-lumieres-ab.json`.
+
+| Scénario | Profil | Sans (2 passes) | Avec (2 passes) | Écart des moyennes | Écart entre deux passes identiques |
+|---|---|---:|---:|---:|---:|
+| B01 | Normal | 16,00 · 18,20 | 17,56 · 17,77 | +3 % | 13 % (sans) |
+| B02 | Normal | 14,60 · 15,13 | 16,90 · 16,70 | +13 % | 4 % |
+| B04 | Normal | 12,86 · 12,72 | 13,27 · 12,36 | 0 % | 7 % (avec) |
+| B06 | Normal | 14,00 · 14,80 | 13,47 · 13,78 | −5 % | 6 % |
+| B01 | Qualité | 7,15 · 7,60 | 7,40 · 7,27 | −1 % | 6 % |
+| B02 | Qualité | 7,48 · 7,14 | 7,27 · 7,36 | 0 % | 5 % |
+| B04 | Qualité | 6,10 · 6,24 | 5,91 · 6,11 | −3 % | 3 % |
+| B06 | Qualité | 7,70 · 7,71 | 7,05 · 6,82 | −10 % | 3 % |
+
+Un seul scénario gagne au-delà du bruit (B02 Normal), un autre perd autant (B06 Qualité), six ne bougent pas. Le changement réécrit un morceau de shader de Three.js, à reporter à chaque montée de version : **retiré du code**. Il reste une hypothèse pour le matériel réel, où une branche dynamique ne coûte pas la même chose qu'en rendu logiciel (NON MESURÉ).
+
+**Leçon de protocole.** Deux passes du même paquet s'écartent jusqu'à 13 % dans ce conteneur. Une comparaison avant/après à une passe de chaque côté ne prouve donc rien sous 15 % : il faut des passes alternées, machine au repos (une première comparaison, faite pendant que la vérification de types et les tests tournaient, a été jetée). Conséquence sur le § 3 : le gain de la résolution adaptative en B06 Normal (+8 %) est **dans le bruit** ; ceux de B02 et B04 Normal (+20 %, +25 %) et de Qualité (+60 à +86 %) restent au-delà.
+
+## 6. Cinquante allers-retours de salles — fuite trouvée et corrigée
+
+`node tools/engine-audit/room-cycles.mjs 50` : Lab, profil Normal, Démo ↔ Hauteurs, 50 allers-retours ; chaque création et destruction d'objet WebGL de la page est comptée, le tas est lu après ramasse-miettes forcé. **NON QUALIFIÉ** pour les octets, les comptes sont exacts. Données : `data/room-cycles-50.json` (passe d'après correction). La passe d'avant n'a pas été gardée en fichier — la suivante l'a écrasée ; sa colonne vient de la sortie de l'outil. Pour la rejouer : retirer la libération des patins dans `LowPolyRobot.dispose()`.
+
+| Objets vivants | Départ | 5ᵉ retour | 50ᵉ retour, **avant** correction | 50ᵉ retour, **après** |
+|---|---:|---:|---:|---:|
+| Tampons | 117 | 117 | 317 (+4 par aller-retour) | **117** |
+| Textures | 12 | 12 | 12 | 12 |
+| Programmes | 21 | 22 | 22 | 22 |
+| Cibles de rendu | 3 | 3 | 3 | 3 |
+| Tableaux de sommets | 40 | 36 | 36 | 36 |
+| Contextes WebGL | 1 | 1 | 1 | 1 |
+| Octets de textures estimés | 16 090 451 | 16 090 451 | 16 090 451 | 16 090 451 |
+| Tas JavaScript | 8,8 Mio | 10,7 Mio | — | 12,0 Mio (stable depuis le 25ᵉ) |
+
+**Cause.** Les patins des chenilles du robot bas-polygone sont deux `InstancedMesh` ; Three.js ne libère le tampon des matrices d'instances qu'à l'appel de `dispose()` **sur le maillage lui-même**, que `LowPolyRobot.dispose()` ne faisait pas : deux tampons de 1 024 octets par session, soit quatre par aller-retour. Corrigé (`rendering/robot-lowpoly.ts`), vérifié par `tests/robot-lowpoly.test.ts`. La fuite était petite (4 Kio par aller-retour) : elle n'aurait gêné personne avant des milliers de salles, mais elle montre que l'outil voit une fuite de deux tampons.
+
+Même défaut de forme en édition : `View.setLinks` remplaçait les attributs de la géométrie des fils sans la libérer. Corrigé (`geometry.dispose()` avant remplacement) ; **non mesuré**, l'outil ne joue que le mode essai.
+
+**Compteur non concluant.** Les objets « shader » croissent de 54 par aller-retour. Three.js ne supprime un shader qu'à la première utilisation de son programme ; un programme lié par le préchauffage et jamais dessiné garde ses deux shaders jusqu'à ce que le ramasse-miettes du navigateur détruise le programme, ce qu'une page ne peut pas observer. Les programmes vivants, eux, sont plats (22).
+
+## 7. Préchauffage des shaders — recensement, 28 liaisons inutiles retirées
+
+`node tools/engine-audit/warmup-census.mjs showcase` : programmes liés par la scène « Vitrine » jusqu'à la fin du préchauffage progressif (ADR 0035), par profil, groupés par nombre de lumières. Les comptes ne dépendent pas du matériel ; les temps sont **NON QUALIFIÉS**. Données : `data/warmup-census-showcase-avant.json` et `data/warmup-census-showcase.json`.
+
+| Profil | Programmes liés avant → après | Sources distinctes avant → après | Dernière liaison avant → après |
+|---|---:|---:|---:|
+| Éco | 83 → **55** | 67 → 55 | 7 646 → 6 092 ms |
+| Normal | 84 → **56** | 72 → 56 | 7 930 → 6 207 ms |
+| Qualité | 90 → **62** | 78 → 62 | 9 740 → 8 050 ms |
+
+**Ce que le recensement a montré.** Le préchauffage rejouait *tous* les matériaux pour chaque jeu de lumières à venir (lampe allumée ou non × 0 à n projecteurs photo). Or seuls les matériaux éclairés changent de programme quand les lumières changent ; pour un matériau sans éclairage (`MeshBasicMaterial`, lignes, sprites), Three.js fabriquait une nouvelle clé de cache — elle contient les comptes de lumières — et liait un programme **au code identique**, qui ne servirait jamais : 28 par salle, dont 12 à 16 de source strictement identique à un programme déjà lié. `View.warmSteps` ne passe plus que les matériaux éclairés (`rendering/lit-material.ts`, la même règle que `materialNeedsLights` de Three.js). Un matériau non éclairé masqué au départ garde son programme : `precompile` compile toute la scène, maillages masqués compris, sous le jeu de lumières courant.
+
+Vérifié par `tests/lit-material.test.ts` et `tests/e2e/warmup.spec.ts` (aucune source liée deux fois dans la Vitrine). Gain : un tiers de liaisons en moins et un préchauffage terminé 1,5 s plus tôt en rendu logiciel ; l'effet sur une vraie carte, où la liaison coûte davantage qu'ici, est **NON MESURÉ**.
+
+**Anomalie de l'audit levée.** [04 § 5](04-audit-cpu-gpu-memoire.md) relevait « 59 programmes liés en Éco contre 23 dans les deux autres profils sur B06 ». Ce n'était pas un écart entre profils : le préchauffage compile un matériau par image peinte, et le protocole court lisait le compteur avant sa fin. L'Éco, qui peint le plus d'images par seconde, était simplement le plus avancé. À la fin du préchauffage, les totaux sont ceux du tableau.
+
+**Environnement de reflets (Qualité).** Sa construction (PMREM) est maintenant chronométrée : 33 à 43 ms (`data/render-bench-environnement.json`). Elle n'explique donc **pas** la tâche longue de 1,8 à 2,0 s relevée au chargement en Qualité (0,5 à 0,8 s en Normal). Cause **non instruite** ; hypothèse suivante : compilation synchrone des programmes à carte d'environnement à la première image.
+
+## 8. Ce qui reste à mesurer
 
 | Mesure | État |
 |---|---|
@@ -70,5 +128,9 @@ Le temps ne bouge pas au-delà du bruit (±8 % d'une passe à l'autre). Le chang
 | Intel HD 4400 / HD 520, 1080p, protocole complet | NON MESURÉ — condition de qualification de L06 et L14 |
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ (B02, scène « Une seule lampe », exigé par l'ADR 0045) |
-| 50 allers-retours de salles en navigateur, mémoire graphique | NON MESURÉ |
+| Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
+| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 : Lab en essai, Démo ↔ Hauteurs seulement) |
+| Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
+| Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
+| Tâche longue du chargement en Qualité | cause non instruite (§ 7) |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

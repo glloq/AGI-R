@@ -19,9 +19,16 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L14 | Résolution adaptative facultative, régulateur à essais espacés | Normal : +8 à +25 % ; Qualité : +60 à +86 % | Implémenté et testé, non qualifié |
 | L03 | Compilateur de niveau (manifeste versionné, invalidation) | aucun gain de temps visé ; 78 salles vérifiées contre docs/03 | Implémenté et testé |
 | L16 | Onglet « Moteur & performances » du Lab, schéma v20 | — | Implémenté et testé (unitaire et navigateur) |
+| L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers et des capteurs de lumière | aucun coût en jeu (calculé à la demande) | Implémenté et testé (unitaire et navigateur) |
+| L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
+| L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
 | L10 | Recherches par index dans `World` | temps inchangé ; allocations −10 % ; 312 états identiques | Implémenté et testé |
 | L02 | Frontières de couches vérifiées par `npm test` | — | Implémenté et testé |
-| L00, L01 | Audits, outils de mesure, références | — | Fait |
+| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage), références | — | Fait |
+
+**Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
+
+**Anomalies de l'audit** : « 59 programmes en Éco sur B06 » est levée (artefact du protocole court, [11 § 7](11-benchmarks.md)) ; la tâche de 1,8 s au chargement en Qualité reste ouverte, l'environnement de reflets étant mis hors de cause (33–43 ms).
 
 État de tous les lots, décisions à valider et feuille de route : [17](17-decisions-limites-feuille-de-route.md).
 
@@ -45,11 +52,12 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [15-reglages-moteur-lab.md](15-reglages-moteur-lab.md) | Onglet « Moteur & performances » |
 | [16-plan-de-tests.md](16-plan-de-tests.md) | Commandes, tests ajoutés, manques |
 | [17-decisions-limites-feuille-de-route.md](17-decisions-limites-feuille-de-route.md) | Décisions prises, décisions à valider, limites, état des lots, feuille de route |
-| [data/](data/) | Graphe d'imports, bancs de simulation et de rendu (JSON) |
+| [18-diagnostic-pourquoi.md](18-diagnostic-pourquoi.md) | Diagnostic « Pourquoi ? » : règles, emplacements dans le Lab, limites |
+| [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.
 
-Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md).
+Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md).
 
 ## Tests au dernier passage
 
@@ -57,9 +65,9 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 |---|---|
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
-| `npm test` | 102 fichiers, 706 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi (103 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB — 147,43 kB gzip ; `session` 221,68 kB — 78,17 kB gzip ; `play` 36,89 kB — 10,75 kB gzip) |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. **Nouvelle passe complète après ces corrections, sur le code de `a6db493` (seule la documentation a changé depuis) : 138 réussis, 0 échec, en 8,2 min.** |
+| `npm test` | 104 fichiers, 722 tests réussis, 2 ignorés (Blender absent) |
+| `npm run build` | réussi (105 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB ; `session` 222,43 kB ; `play` 36,89 kB, inchangé : le Player ne contient pas le diagnostic ; `why-dialog` 6,50 kB, chargé à la demande par le Lab) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. Passe complète après ces corrections, sur le code de `a6db493` : 138 réussis, 0 échec, en 8,2 min. **Dernière passe complète, avec le diagnostic « Pourquoi ? », la correction de fuite et le préchauffage réduit : 140 réussis, 0 échec, en 8,6 min.** |
 | `npm run bench:sim` | 312 empreintes d'état final identiques à la référence |
 
 ## Risques ouverts
@@ -67,4 +75,5 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 - Le bord net des ombres change l'aspect du profil par défaut : mesuré à 0,01 % des pixels sur la scène d'indice d'ombre en vue d'ensemble, à valider à l'œil en vue rapprochée et sur matériel.
 - Le correctif de shader dépend du texte de Three.js r187 : une mise à jour de Three.js peut le faire échouer, bruyamment, au premier test.
 - La résolution adaptative n'a jamais été observée sur un écran réel.
+- La règle « matériau éclairé » du préchauffage reprend une liste interne de Three.js r187 (`materialNeedsLights`) : un nouveau type de matériau éclairé y échapperait et serait compilé à son premier usage (un à-coup, pas une erreur d'image) ; `tests/e2e/warmup.spec.ts` ne le verrait pas, `tests/lit-material.test.ts` fixe la liste.
 - Aucun des gains n'est qualifié ; ils peuvent être plus faibles ou plus forts sur une carte graphique intégrée.
