@@ -32,7 +32,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
-## Inspecteur contextuel, lots INS-1, INS-2, INS-4 et INS-5 (2026-12-02)
+## Inspecteur contextuel, lots INS-1 à INS-6 (2026-12-02)
 
 Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
 
@@ -74,7 +74,17 @@ Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du c
   - Le test du mur est corrigé comme ci-dessus.
   - Deux scénarios de jeu en temps réel ont échoué sous charge : « secret visuel moire » et « filtre partiel, diaphragme et matrice photosensible ». Relancés, puis comparés au commit de base `018087a` dans les mêmes conditions (3 workers), « moire » passe 9/9 sur la base comme sur la branche, et « filtre partiel » 4/4 sur la base. Ce sont des échecs de timing sous charge, qui existent indépendamment de l'éditeur.
   - Le nouveau scénario INS-5 passe.
-- **Prochaines tâches** : INS-3 (couleur et teinte fusionnées, placement Motif répété / Image ajustée exclusif), INS-6 (connexions dans les fiches au-delà des portes, rapport des liaisons d'angle).
+
+**INS-3 et INS-6 (même jour), plan de l'inspecteur terminé (docs/34 § 8)** :
+- **INS-3** :
+  - une seule couleur à l'écran : celle du corps sans matériau, « Couleur du matériau » (teinte) avec un matériau ;
+  - placement « Motif répété » (taille, rotation) ou « Image ajustée à la face » (`uv.mode = 'fit'`), exclusifs ; les champs ignorés par le moteur en mode ajusté sont masqués.
+- **INS-6** :
+  - ligne de câblage dans les fiches : « S'allume quand », « Monte quand », « Se met en place quand », « Suit l'angle de » ;
+  - rapport des liaisons d'angle (`factor`, −16 à 16, 0 refusé, 1 non enregistré) éditable aux deux bouts dans Connexions.
+- **Tailles** (gzip -9) : module d'édition 56,3 → 56,9 Kio, CSS 8,71 → 8,77 Kio, démarrage 4,67 Kio (inchangé).
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 125/126. L'échec est « mémorise les impulsions A, C, B », un scénario de conduite au clavier qui a dépassé son temps sous charge ; relancé seul, il passe 3/3. Les nouveaux scénarios INS-3 et INS-6 passent, ainsi que les anciens scénarios de matériaux du Lab et de l'atelier.
+- **Hors lots, à décider** : sélection multiple dans l'inspecteur, cube de faces cliquable, angle libre dans Place et taille, mesure du temps de construction du panneau.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
