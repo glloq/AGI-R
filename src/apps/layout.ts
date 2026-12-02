@@ -38,6 +38,26 @@ export function soundEnabled(on?: boolean): boolean {
 const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
 
+const adaptiveKey = 'agi-r-adaptive-resolution';
+let adaptive: boolean | undefined;
+
+/**
+ * Adaptive resolution (docs/engine/13): on a machine that does not hold the frame rate, the 3D
+ * view is drawn with fewer pixels instead of fewer images. Off unless the player asks for it
+ * (docs/03: optional, never imposed); a level may forbid it (`settings.engine`).
+ */
+export function adaptiveResolution(on?: boolean): boolean {
+  if (on !== undefined) {
+    adaptive = on;
+    try { localStorage.setItem(adaptiveKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (adaptive === undefined) {
+    try { adaptive = localStorage.getItem(adaptiveKey) === 'on'; } catch { adaptive = false; }
+  }
+  return adaptive;
+}
+
 /**
  * « Animations réduites » (docs/36): R-01 keeps its success and failure reactions only (no
  * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
@@ -88,6 +108,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
         <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
+        <label class="inline"><input type="checkbox" data-adaptive-resolution> Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)</label>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="stage">
@@ -111,6 +132,9 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
   motion.checked = reducedAnimations();
   motion.onchange = () => reducedAnimations(motion.checked);
+  const resolution = host.querySelector<HTMLInputElement>('[data-adaptive-resolution]')!;
+  resolution.checked = adaptiveResolution();
+  resolution.onchange = () => adaptiveResolution(resolution.checked);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

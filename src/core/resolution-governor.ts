@@ -1,0 +1,120 @@
+/**
+ * Adaptive render resolution (docs/engine/13-contrat-ordonnanceur.md, docs/32 M3). Pure: fed with
+ * the interval between two consecutive drawn frames, it answers the share of the profile's
+ * resolution to draw at. It never touches the simulation, the frame rate target, the lights or
+ * anything a puzzle reads: only the number of pixels of the 3D view (the interface stays native).
+ *
+ * The rate is capped at its target, so a rate that holds says nothing about the room left. The
+ * governor therefore lowers on evidence (the rate stayed under the target for `lowerAfter`) and
+ * raises on trial: after `raiseAfter` at the target it tries one step up; a trial that fails goes
+ * back down and doubles the wait before the next one (up to `raiseMax`). A machine that cannot
+ * hold a step is thus asked less and less often, and the picture does not pump.
+ */
+export interface GovernorOptions {
+  /** Lowest share of the profile's resolution (per axis). */
+  readonly min: number;
+  /** Change per decision (per axis). */
+  readonly step: number;
+  /** The rate is « under » below this share of the target. */
+  readonly tolerance: number;
+  /** Milliseconds under the target before lowering. */
+  readonly lowerAfter: number;
+  /** Milliseconds at the target before the first trial up; doubled after each failed trial. */
+  readonly raiseAfter: number;
+  readonly raiseMax: number;
+  /** Milliseconds ignored after a change: the first frames at a new size pay its buffers. */
+  readonly settle: number;
+}
+
+export const GOVERNOR_DEFAULTS: GovernorOptions = {
+  min: 0.5, step: 0.125, tolerance: 0.9, lowerAfter: 1500, raiseAfter: 8000, raiseMax: 120_000, settle: 750,
+};
+
+/** Milliseconds between two frames beyond which the view was stopped, not slow. */
+const PAUSE = 1500;
+
+export class ResolutionGovernor {
+  private current = 1;
+  private under = 0;
+  private held = 0;
+  private settling = 0;
+  private wait: number;
+  /** A trial up is being judged: failing it sends the factor back down and doubles the wait. */
+  private trial = false;
+  private readonly options: GovernorOptions;
+  /** Changes since the start (diagnostic). */
+  changes = 0;
+
+  constructor(options: Partial<GovernorOptions> = {}) {
+    this.options = { ...GOVERNOR_DEFAULTS, ...options };
+    this.wait = this.options.raiseAfter;
+  }
+
+  /** Share of the profile's resolution to draw at, between `min` and 1. */
+  get factor() {
+    return this.current;
+  }
+
+  /** Back to the full resolution (new room, new profile, option switched off). */
+  reset() {
+    this.current = 1;
+    this.under = this.held = this.settling = 0;
+    this.wait = this.options.raiseAfter;
+    this.trial = false;
+  }
+
+  /** The view was idle or paused: what was being timed no longer describes a steady rate. */
+  interrupt() {
+    this.under = 0;
+    this.held = 0;
+  }
+
+  /**
+   * One drawn frame, `interval` milliseconds after the previous drawn one, for a target of
+   * `rate` images per second. Returns the factor to use from the next frame on.
+   */
+  sample(interval: number, rate: number): number {
+    const { min, step, tolerance, lowerAfter, raiseMax } = this.options;
+    const period = 1000 / rate;
+    // A pause (tab hidden, room load) is not a rate: start over. A frame of half a second is one.
+    if (!(interval > 0) || interval > PAUSE) {
+      this.interrupt();
+      return this.current;
+    }
+    if (this.settling > 0) {
+      this.settling -= interval;
+      return this.current;
+    }
+    if (interval > period / tolerance) {
+      this.under += interval;
+      this.held = 0;
+      // A trial that fails is undone at once: the step below was holding.
+      if (this.under >= (this.trial ? lowerAfter / 2 : lowerAfter) && this.current > min) {
+        if (this.trial) this.wait = Math.min(raiseMax, this.wait * 2);
+        this.change(Math.max(min, this.current - step));
+      }
+      return this.current;
+    }
+    this.under = Math.max(0, this.under - interval);
+    this.held += interval;
+    if (this.trial && this.held >= lowerAfter * 2) {
+      // The trial held: the next one waits the base delay again.
+      this.trial = false;
+      this.wait = this.options.raiseAfter;
+    }
+    if (this.current < 1 && this.held >= this.wait) {
+      this.change(Math.min(1, this.current + step));
+      this.trial = true;
+    }
+    return this.current;
+  }
+
+  private change(next: number) {
+    if (next === this.current) return;
+    this.current = next;
+    this.trial = false;
+    this.under = this.held = 0;
+    this.settling = this.options.settle;
+    this.changes++;
+  }
+}

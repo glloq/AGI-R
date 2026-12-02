@@ -3,7 +3,9 @@
 // second, intervals, CPU work, draw calls (all passes), shader programs linked, WebGL contexts,
 // long tasks, draw calls spent in off-screen passes (shadow maps), textures and heap.
 //
-//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full]
+//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full] [--adaptive]
+//
+// `--adaptive` measures the adaptive resolution (`?adaptive=1`); without it the resolution is fixed.
 //
 // Headless Chromium rasterises on the CPU (SwiftShader): the figures compare two revisions on one
 // machine and give ratios, they never qualify hardware (docs/03 : « NON QUALIFIÉ »).
@@ -22,6 +24,7 @@ const profiles = option('profiles', 'eco,normal,fluid').split(',');
 const scenarios = option('scenarios', 'B01,B02,B03,B04,B05,B06').split(',');
 const protocol = option('protocol', 'short');
 const port = Number(option('port', 4179));
+const adaptive = args.includes('--adaptive');
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
@@ -40,6 +43,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
 });
 const rows = [];
+let environment;
 try {
   for (const profile of profiles) {
     for (const scenario of scenarios) {
@@ -88,7 +92,7 @@ try {
             }).observe({ type: 'longtask', buffered: true });
           } catch { /* longtask not supported */ }
         });
-        await page.goto(`${base}#/benchmark`);
+        await page.goto(`${base}${adaptive ? '?adaptive=1' : ''}#/benchmark`);
         await page.waitForFunction(() => document.querySelector('#boot')?.hidden === true, null, { timeout: 180_000 });
         // The page's controls may sit in a folded menu: set them as a change of their value.
         await page.evaluate(values => {
@@ -123,11 +127,12 @@ try {
             programsLinked: delta.programs, contexts: after.contexts, longTasks: delta.longTasks, longTaskMs: Math.round(delta.longTaskMs),
             longestTaskMs: Math.round(delta.longestTask), offscreenDrawsPerSecond: Number((delta.offscreenDraws / seconds).toFixed(1)),
             offscreenPassesPerSecond: Number((delta.offscreenPasses / seconds).toFixed(1)), textureUploads: delta.textureUploads,
+            adaptiveResolution: report.adaptiveResolution ?? false, renderScaleEnd: report.renderScaleEnd ?? 1, shadowFilter: canvas.shadowFilter ?? null,
             shadowLights: canvas.shadowLights ?? null, lightsCulled: canvas.lightsCulled ?? null, gpuMemory: canvas.gpuMemory ?? null,
           });
           console.log(`${scenario} ${profile.padEnd(6)} ${String(run.fps).padStart(6)} img/s · p95 ${run.intervalP95} ms · CPU p50 ${run.cpuP50} ms · ${run.callsMax} appels · ${delta.programs} programmes · passes hors écran ${rows.at(-1).offscreenPassesPerSecond}/s`);
         }
-        var environment = { browser: report.browser, gpu: report.gpu, software: report.software, cores: report.cores, memoryGiB: report.memoryGiB, devicePixelRatio: report.devicePixelRatio };
+        environment = { browser: report.browser, gpu: report.gpu, software: report.software, cores: report.cores, memoryGiB: report.memoryGiB, devicePixelRatio: report.devicePixelRatio };
       } finally {
         await context.close();
       }
@@ -142,7 +147,7 @@ const commit = (() => { try { return execSync('git rev-parse --short HEAD').toSt
 mkdirSync('docs/engine/data', { recursive: true });
 const file = `docs/engine/data/render-bench${label === 'courant' ? '' : `-${label}`}.json`;
 writeFileSync(file, JSON.stringify({
-  label, date: new Date().toISOString(), commit, protocol, viewport: '1280x720', qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
+  label, date: new Date().toISOString(), commit, protocol, adaptive, viewport: '1280x720', qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
   environment, rows,
 }, null, 1) + '\n');
 console.log(`→ ${file}`);

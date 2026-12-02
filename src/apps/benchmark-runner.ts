@@ -25,6 +25,8 @@ const sleep = (ms: number, signal: AbortSignal) => new Promise<void>(resolve => 
   const timer = setTimeout(resolve, ms);
   signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
 });
+/** Measures the adaptive resolution instead of a fixed one; written in the report. */
+const ADAPTIVE = new URLSearchParams(location.search).get('adaptive') === '1';
 const heap = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? null;
 
 /**
@@ -61,6 +63,8 @@ export function mountBenchmarkRunner(host: HTMLElement, stage: HTMLElement, prof
       autopilot: tick => pilot.at(tick),
       onFrame: sink,
       onGpu: gpu,
+      // A fixed resolution unless the address asks to measure the governor (`?adaptive=1`).
+      adaptive: ADAPTIVE,
     });
     session.setProfile(profile());
   }
@@ -148,6 +152,7 @@ export function mountBenchmarkRunner(host: HTMLElement, stage: HTMLElement, prof
         summary.gpuP95?.toFixed(1) ?? 'N/A', String(summary.pauses), String(summary.callsMax), gate.met ? 'atteints' : 'non atteints'];
       for (const text of cells) row.insertCell().textContent = text;
     }
+    const renderScaleEnd = Number(stage.querySelector('canvas')?.dataset.renderScale ?? 1);
     session?.dispose();
     session = undefined;
     if (!runs.length) return;
@@ -157,7 +162,7 @@ export function mountBenchmarkRunner(host: HTMLElement, stage: HTMLElement, prof
       date: new Date().toISOString(), commit: __AGI_R_COMMIT__, browser: navigator.userAgent,
       cores: navigator.hardwareConcurrency ?? null,
       memoryGiB: (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? null,
-      devicePixelRatio, ...environment,
+      devicePixelRatio, ...environment, adaptiveResolution: ADAPTIVE, renderScaleEnd,
       qualification: 'NON QUALIFIÉ', runs,
     };
     jsonButton.disabled = csvButton.disabled = false;

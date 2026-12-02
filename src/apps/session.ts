@@ -1,4 +1,6 @@
 import { levelNeeds } from '../content/level-needs';
+import { adaptiveResolutionAllowed } from '../content/engine-settings';
+import { ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
@@ -34,7 +36,7 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
-import { reducedAnimations, soundEnabled } from './layout';
+import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { idleDelay } from '../content/level-settings';
 
@@ -67,6 +69,11 @@ export function startSession(
     /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
     onFrame?: (sample: { frame: number; time: number; cpu: number; calls: number; triangles: number }) => void;
     onGpu?: (frame: number, ms: number) => void;
+    /**
+     * Adaptive resolution: undefined follows the player's setting, false never lowers it (the
+     * benchmark measures a fixed resolution, docs/03), true forces it on (measurement of the governor).
+     */
+    adaptive?: boolean;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -205,6 +212,10 @@ export function startSession(
   /** Continuous rendering for benchmarks; otherwise frames are submitted only when the image changes. */
   const continuous = options.continuous ?? false;
   let drawnSignature: string | undefined;
+  /** Share of the profile's resolution drawn now (1 unless the adaptive resolution lowered it). */
+  const resolution = new ResolutionGovernor();
+  const adaptiveAllowed = adaptiveResolutionAllowed(world.room.settings?.engine);
+  const adaptiveOn = () => adaptiveAllowed && !options.editable && (options.adaptive ?? adaptiveResolution());
   let idle = false;
   let skippedFrames = 0;
   let latest: ReturnType<typeof readMetrics> | undefined;
@@ -618,7 +629,7 @@ export function startSession(
       if (draw) {
         gpuTimer?.begin();
         try {
-          view.draw(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look());
+          view.draw(world, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
           gpuTimer?.end(drawnFrames);
         } catch (error) {
           unavailable = true;
@@ -627,7 +638,10 @@ export function startSession(
           return;
         }
         drawnSignature = signature;
-        if (idle) metrics.interrupt();
+        if (idle) {
+          metrics.interrupt();
+          resolution.interrupt();
+        }
         idle = false;
       } else {
         idle = true;
@@ -713,6 +727,14 @@ export function startSession(
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       if (draw) {
+        // Adaptive resolution: judged on the interval between two drawn frames, applied to the next.
+        if (!adaptiveOn()) {
+          if (resolution.factor !== 1) resolution.reset();
+        } else if (previousRenderAt !== undefined && firstPlayableMs !== undefined) {
+          const factor = resolution.factor;
+          if (resolution.sample(interval, rate) !== factor) drawnSignature = undefined;
+        }
+        if (canvas.dataset.renderScale !== String(resolution.factor)) canvas.dataset.renderScale = String(resolution.factor);
         previousRenderAt = time;
         metrics.record(time, renderMs);
         if (options.onFrame) {
@@ -983,6 +1005,8 @@ export function startSession(
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
+      /** Live engine settings of the level (shadow filter, head lamp shadow). */
+      engine: (settings: Parameters<View['setEngineSettings']>[0]) => view.setEngineSettings(settings),
       lightingView: (mode: EditLight) => view.setEditLight(mode),
       focus(point?: [number, number, number]) {
         focus = point;
@@ -1025,6 +1049,7 @@ export function startSession(
       view.setShadowQuality(profile === 'eco' ? 512 : 1024);
       view.setLightProfile(profile === 'eco' || profile === 'fluid' ? profile : 'normal');
       drawnSignature = undefined;
+      resolution.reset();
       metrics.reset();
       started = performance.now();
       baselineLost = clock.lostTicks;

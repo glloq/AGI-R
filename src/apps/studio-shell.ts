@@ -1,7 +1,7 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { controlsHelp, reducedAnimations, showMetrics, soundEnabled } from './layout';
+import { adaptiveResolution, controlsHelp, reducedAnimations, showMetrics, soundEnabled } from './layout';
 import { icon } from './icons';
 
 /**
@@ -97,6 +97,7 @@ ${floorPlanMarkup}
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
         <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
+        <label class="inline"><input type="checkbox" data-adaptive-resolution> Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)</label>
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -196,6 +197,9 @@ ${floorPlanMarkup}
   const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
   motion.checked = reducedAnimations();
   motion.onchange = () => reducedAnimations(motion.checked);
+  const resolution = host.querySelector<HTMLInputElement>('[data-adaptive-resolution]')!;
+  resolution.checked = adaptiveResolution();
+  resolution.onchange = () => adaptiveResolution(resolution.checked);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }
