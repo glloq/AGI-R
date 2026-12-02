@@ -777,7 +777,7 @@ export const roomDocumentSchema = z.strictObject({
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism, standing upright, not ramps or
      * stairs: their collisions are cut into a few axis-aligned slices that follow the turned
-     * footprint (`runtime/collision-bodies.ts`).
+     * footprint (`content/collision-bodies.ts`).
      */
     angle: z.optional(num(-45, 45)),
     /**

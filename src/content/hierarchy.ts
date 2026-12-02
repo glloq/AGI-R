@@ -1,4 +1,4 @@
-import { collisionBodies } from '../runtime/collision-bodies';
+import { collisionBodies } from './collision-bodies';
 import type { Entity, Room } from './room';
 import { freelyTurnable, orientationMatrix, rotateEntity, tiltEntity, turnEntity } from './room-edit';
 

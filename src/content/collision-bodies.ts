@@ -1,4 +1,4 @@
-import type { Entity } from '../content/room';
+import type { Entity } from './room';
 
 type Vec3 = Entity['position'];
 type Point = readonly [number, number];

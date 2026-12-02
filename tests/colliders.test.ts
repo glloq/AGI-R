@@ -3,7 +3,7 @@ import { kitColliders } from '../src/content/asset-kit';
 import { roomSchema, type Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { rotateEntity } from '../src/content/room-edit';
-import { collisionBodies } from '../src/runtime/collision-bodies';
+import { collisionBodies } from '../src/content/collision-bodies';
 import { World } from '../src/runtime/world';
 
 const table = (overrides: Partial<Entity> = {}): Entity => ({

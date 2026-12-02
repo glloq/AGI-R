@@ -1,5 +1,5 @@
 import { Gripper, gripHeight } from './gripper';
-import { collisionBodies } from './collision-bodies';
+import { collisionBodies } from '../content/collision-bodies';
 import { Consoles } from './consoles';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';

@@ -515,7 +515,7 @@ export class View {
       const view = this.screenView(world, entity);
       if (view && screen.update(view)) this.changes++;
     }
-    if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
+    if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
     if (this.lastOptics !== world.opticalResult) {
       this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
@@ -534,7 +534,7 @@ export class View {
     this.visualPose.position.y = (pose.left.lift + pose.right.lift) / 2;
     this.visualPose.rotation.set((pose.left.pitch + pose.right.pitch) / 2, 0, pose.chassis.roll);
     if (this.suspension.moving) this.changes++;
-    this.renderer.domElement.dataset.suspension = [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(',');
+    this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
     // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
     this.placeLamp(world.body.aim, world.body.head);
@@ -613,7 +613,7 @@ export class View {
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot && !this.visual;
     if (this.visual) this.visual.group.visible = !hideRobot;
-    this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
+    this.expose('viewMode', look.firstPerson ? 'robot' : 'orbit');
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
       const type = entity.mechanism?.type;
@@ -636,12 +636,12 @@ export class View {
     const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
     // The projector casts shadows: refresh its maps (only theirs) when it moves or switches.
     if (moved) for (const spot of this.projection.lights) this.dirtyLights.add(spot);
-    this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
-    this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
-    this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
-    this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
+    this.expose('projection', lit ? 'visible' : 'off');
+    this.expose('projectionMode', lit ? this.projection.mode : 'off');
+    this.expose('projectionWidth', lit ? this.projection.footprint.toFixed(2) : '0');
+    this.expose('projectionSnap', lit ? this.projection.snapped ?? '' : '');
     // The projector and its images in mirrors (lot O2), as drawn: « direct », then mirror paths.
-    this.renderer.domElement.dataset.projections = lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '';
+    this.expose('projections', lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '');
     if (look.firstPerson) {
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
@@ -682,14 +682,14 @@ export class View {
       if (this.editable) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       if (this.gizmo.visible) this.gizmo.scale.setScalar(this.camera.position.distanceTo(this.gizmo.position) * GIZMO_SCALE);
-      this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
+      this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
       // Eased glide from the pose before the switch to the pose of the new view.
       const eased = progress * progress * (3 - 2 * progress);
       this.camera.position.lerpVectors(this.transition.position, this.camera.position.clone(), eased);
       this.camera.quaternion.slerpQuaternions(this.transition.quaternion, this.camera.quaternion.clone(), eased);
-      this.renderer.domElement.dataset.viewTransition = progress < 1 ? (this.transition.toRobot ? 'to-robot' : 'to-orbit') : 'done';
+      this.expose('viewTransition', progress < 1 ? (this.transition.toRobot ? 'to-robot' : 'to-orbit') : 'done');
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
@@ -1303,6 +1303,12 @@ export class View {
       }
     }
     if (live()) this.renderer.domElement.dataset.shaderWarmup = 'done';
+  }
+
+  /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  private expose(key: string, value: string) {
+    const data = this.renderer.domElement.dataset;
+    if (data[key] !== value) data[key] = value;
   }
 
   /** Every light of the scene that has a shadow (lit or not, casting or not). */

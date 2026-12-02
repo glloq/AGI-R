@@ -5,7 +5,7 @@ import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
-import { worldBox } from '../runtime/collision-bodies';
+import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
