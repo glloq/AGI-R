@@ -97,6 +97,9 @@ export const mechanismFields: MechanismFields = {
   sequence: { steps: { kind: 'sequence', label: 'Ordre attendu des entrées', options: [['a', 'A'], ['b', 'B'], ['c', 'C']], min: 2, max: 16 } },
   counter: { presses: { kind: 'number', label: 'Nombre d’appuis', min: 2, max: 32, step: 1, integer: true } },
   'timed-button': { seconds: custom('Bouton temporisé') },
+  selector: { axis, labels: custom('Positions du sélecteur') },
+  'step-button': { count: custom('Crans du bouton'), labels: custom('Crans du bouton') },
+  keypad: { digits: { kind: 'number', label: 'Chiffres au plus', min: 1, max: 6, step: 1, integer: true, help: 'Le clavier envoie le nombre tapé puis validé (0 avant).' } },
   projector: {
     radians: degrees('Direction', -401, 401, { help: 'Autour de la verticale ; « Viser une cible » la règle d’un clic dans la vue.' }),
     elevation: degrees('Inclinaison', -90, 90, { optional: true, fallback: 0 }),

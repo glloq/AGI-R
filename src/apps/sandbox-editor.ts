@@ -429,7 +429,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         if (numbers.length) {
           const group = document.createElement('optgroup');
           group.label = 'Quand un levier, une manivelle ou un nombre est au cran…';
-          for (const item of numbers) group.append(new Option(`${item.label} au cran…`, `step:${item.id}`));
+          for (const item of numbers) group.append(new Option(`${item.label} ${item.mechanism?.type === 'keypad' || item.mechanism?.type === 'sum' ? 'vaut…' : 'au cran…'}`, `step:${item.id}`));
           choose.append(group);
         }
         choose.disabled = !input.candidates.length && !numbers.length;

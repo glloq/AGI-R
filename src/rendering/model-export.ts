@@ -3,7 +3,7 @@ import { readGlbJson, rootNodes, writeGlbJson } from '../content/glb-json';
 import type { ModelManifest } from '../content/model-manifest';
 
 /**
- * The GLB to open in Blender (docs/36 § 6): the original bytes with the AGI-R settings written
+ * The GLB to open in Blender (docs/37 § 6): the original bytes with the AGI-R settings written
  * into the extras, which Blender keeps as custom properties when « Custom Properties » is checked
  * on export. The first root node carries the whole manifest as a JSON string (`agirModel`); each
  * moving part carries its stable id (`agirPart`), role, axis and travel. Nothing else changes.

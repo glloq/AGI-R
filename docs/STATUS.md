@@ -1,6 +1,149 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Modèles importés de Blender », « Signaux en crans et nombres », « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
+
+Base `d46a8a6`, branche `claude/magical-johnson-wfz100`, fusionnée avec `main` `cd5d950` (humeurs de R-01 en v17, commandes à crans en v18). Guide : [docs/37](37-modeles-importes.md) ; décision : [ADR 0044](adr/0044-modeles-importes.md). **Implémenté et testé (dont allers-retours dans Blender 5.3 réel), non qualifié matériel.**
+
+- **P3a, objet simple.** Charger › « Modèles importés » › **Importer un modèle 3D…** ouvre l’importateur :
+  - aperçu dessiné à la demande, budgets mesurés, nœuds et rôles, choix de l’usage ;
+  - enregistrement dans IndexedDB (`agi-r-assets` v3, magasin `models`, identifiant `mdl-` + SHA-256) ;
+  - le modèle apparaît dans la famille **Mes modèles** du catalogue avec sa vignette ;
+  - un usage (décor, objet, interrupteur, porte, coulisse, levier, manivelle) donne une entité normale du moteur à la taille réelle ; les `COL_` deviennent ses `colliders` ;
+  - schéma de salle **v19** : `importedModel` (migration v18 → v19 sans autre changement ; v17 et v18 viennent de `main`) ;
+  - le Studio, le Sandbox, « Jouer ici » et le Player chargent les modèles après la première image, et le kit dessine l’entité tant que son modèle manque ;
+  - la salle avec ses images (paquet v2) emporte ses modèles ; le GLB de salle les exporte ajustés.
+- **P3b, pièces mobiles.** Mécanisme `articulated` à entrées `in` (oui/non) et `value` (nombre). Les nœuds `PIVOT_` tournent et les `SLIDE_` glissent selon leur axe, leur course, leur entrée et leur durée, avec un curseur d’essai dans l’importateur. Aucun effet logique : la collision reste la boîte.
+- **P3c, clips.** Chaque animation du GLB se lit en `in` (aller-retour), `value` (part selon le cran) ou `loop`. Son temps dérive du temps de simulation, jamais d’une horloge libre.
+- **P3d, réimport.** « Remplacer… » montre le diff :
+  - pièces retrouvées par `agirPart`, puis par nom ; nouvelles pièces et nouveaux clips ; écart de taille ;
+  - les références cassées bloquent tant qu’elles ne sont pas reliées à un autre nœud ou retirées ;
+  - les objets posés et les réglages de l’auteur sont inchangés ;
+  - « Version précédente » annule un remplacement ;
+  - « Exporter GLB » écrit les réglages dans les extras (bloc JSON réécrit, bloc binaire intact).
+
+  L’addon `tools/blender/agir_addon.py` ajoute un panneau AGI-R : rôles, vérification des budgets, export.
+- **Corrigé au passage.** Le diaphragme du pack de kit avait 216 sommets NaN : son exemple n’a pas de `diameter`. Blender refusait le pack à l’import (`studio.spec.ts`, aller-retour du pack). Le défaut était déjà présent sur `d46a8a6` ; un test de non-régression est dans `tests/kit-pack.test.ts`.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 664 tests passent, 2 sont ignorés sans Blender. Avec `AGI_R_BLENDER` (cale `bpy` 5.3, `tools/blender/bpy_shim.py`), `tests/imported-models.test.ts` passe 15/15, dont l’addon et l’aller-retour d’un modèle réglé dont la charnière est renommée.
+  - Fixtures générées par Blender : `tests/fixtures/models/{borne,coffre}.glb` (`tools/blender/make_model_fixtures.py`).
+  - E2e complet avec Blender (Chromium SwiftShader, 3 workers) : 128/130. Les deux échecs, l’attente codée `schemaVersion` et le NaN du pack ci-dessus, sont corrigés. Après correction, `studio.spec.ts` et `imported-models.spec.ts` passent 17/17.
+  - **Après fusion avec `main` `cd5d950`** (schéma v19) : typecheck, lint, `npm test` 683 tests (2 ignorés sans Blender), 15/15 avec Blender ; e2e complet avec Blender, 3 workers : **134/134** en 8,4 min.
+  - Nouveaux e2e (`tests/e2e/imported-models.spec.ts`, 3 scénarios) : import et pose ; coffre piloté en jeu par un interrupteur (couvercle ouvert, clip en boucle) ; remplacement avec références cassées résolues et retour à la version précédente.
+- **Limites.**
+  - Pas de collision pour une pièce mobile, ni de `COL_` sur un objet à mécanisme (AABB seulement).
+  - `INT_`, `SOCKET_`, `ANCHOR_` et LOD sont signalés et ignorés.
+  - La couleur de l’inspecteur ne teinte pas un modèle importé.
+  - Un seul niveau d’annulation par modèle.
+  - Budgets (8 000 triangles, 24 maillages) non mesurés sur anciens PC.
+- **Prochaines tâches.**
+  - Ancres et sockets (`SOCKET_` relié au socle du moteur).
+  - Proxy de collision des pièces mobiles, après les OBB.
+  - Mesure B01–B06 avec une salle de modèles importés.
+
+## Commandes à plusieurs crans, lot SN-3 (2026-12-02)
+
+Branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `56fe2d1` (humeurs de R-01, schéma v17). Conception : [docs/35](35-signaux-crans-et-nombres.md) § 8. **Implémenté et testé, non qualifié matériel.**
+
+- **Schéma v18.** La v17 de `main` porte les humeurs de R-01 ; la migration v17 → v18 ne change que la version.
+  - **Sélecteur rotatif** (`selector`, modèle « Vanne ») : 2 à 12 positions nommées. Son panneau `choices` se règle par clic ou flèches.
+  - **Bouton à crans** (`step-button`) : E passe au cran suivant, puis revient au premier.
+  - **Clavier à chiffres** (`keypad`, modèle « Clavier mural ») : panneau `keypad` avec les touches 0 à 9, ⌫ et Valider, ou le clavier physique ; action `enter-number`, refusée hors de portée ou au-delà de `digits` chiffres.
+- **Inspecteur** :
+  - noms des positions du sélecteur ;
+  - nombre de crans et noms facultatifs du bouton ;
+  - nombre de chiffres du clavier ;
+  - « vaut… » dans les connexions (clavier, somme).
+- **Catalogue** : les trois commandes sont dans « Mécanismes ».
+- **Scène Lab « Crans et codes »** (`crans`) : sélecteur → voyant ; bouton + levier = 5 → porte ; clavier 417 → coffre ; objectifs vérifiables déclarés.
+- **Défaut corrigé (existait avant ces lots)** : après « Garder » sur une disquette photo, « Progression sauvegardée » restait affiché pendant l'encodage PNG de la photo. Un rechargement à ce moment perdait la photo (8/9 sous charge sur `700f988` comme sur la branche). La notice affiche désormais « Sauvegarde de la photo… » jusqu'à l'écriture : 12/12 sous la même charge.
+- **Tests** : la version de schéma attendue n'est plus écrite en dur. Les tests unitaires utilisent `ROOM_SCHEMA_VERSION` ; les tests e2e la lisent dans la source (`tests/e2e/helpers.ts`).
+- **Tailles** (gzip -9) : module d'édition 58,2 → 58,9 Kio, CSS 8,74 → 8,88 Kio (panneaux), démarrage 4,67 Kio (inchangé).
+- **Vérification** (arbre fusionné) : `npm run typecheck`, `npm run lint`, `npm test` (97 fichiers, 669 tests, dont 5 pour SN-3) et `npm run build` passent.
+- **E2e** (3 workers) : 130/131. L'échec est « secret visuel cipher », qui a dépassé son temps pendant la conduite au clavier. Relancé : 5/6 dans un premier passage, puis 12/12 sur la branche comme sur `700f988` (avant SN-1) dans les mêmes conditions : un aléa de charge rare. Le nouveau scénario SN-3 (sélecteur par son nom, code au clavier, refus d'un code trop long) passe.
+
+## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
+
+Base `700f988`, branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `707620c`. Conception et décisions du concepteur (Q1–Q6 acceptées) : [docs/35](35-signaux-crans-et-nombres.md) ; décision : [ADR 0042](adr/0042-signaux-crans-et-nombres.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Schéma v16.**
+  - Deux types de signal : oui/non et nombre. Un levier ou une manivelle envoie son cran (1 à N).
+  - Les pièces qui bougent déclarent leurs `positions` : régulières ou une valeur par cran, en degrés ou en pourcentage. Sans commande, elles se tiennent à la position du cran 1.
+  - Nouveaux mécanismes : `compare` (égal, au moins, au plus, entre, l'un de), `sum`, `number-select`, `to-number`. La transmission devient « × et + ».
+  - Disparaissent : le seuil et la fenêtre d'angle, la somme et le sélecteur d'angle, le rapport `factor` des liaisons, `slider.radians` et `gear.phase`.
+- **Migration v15 → v16 exacte ou refusée** (`content/signal-migration.ts`). Une référence enregistrée avec le moteur à angles avant tout changement (commit `94b1918`, 35 salles, 472 positions des commandes) est rejouée par `tests/signal-equivalence.test.ts`. Les états de tous les mécanismes, les places des portes et coulisses, les orientations des pièces optiques, les inclinaisons des cardans, les ouvertures des diaphragmes et les détecteurs éclairés sont **identiques**.
+- **Instantanés v2** : un instantané v1 (angles) est converti au cran le plus proche (testé).
+- **Panneau du joueur** : inchangé.
+- **Trace des signaux** (diagnostic) : en crans, degrés et pourcentages.
+- **Inspecteur (SN-2)** :
+  - fiche « Positions » (régulières ou une valeur par cran, « Suivre les crans du levier ») ;
+  - fiche « Comparateur », avec la phrase « Actif quand « Levier » est au cran 3 » ;
+  - « *Levier* au cran… » dans les connexions d'une entrée oui/non, qui ajoute et relie un comparateur ;
+  - lignes « Tourne selon le cran de » ;
+  - catalogue complété (Comparateur, Somme, Sélecteur de nombre, Oui/non en nombre) ;
+  - le rapport des liaisons est retiré.
+- **Scènes TypeScript** réécrites au format v16 avec `positionsOfDetents` ; les scènes JSON et les salles de campagne passent par la migration.
+- **Tailles** (gzip -9, après fusion) : module d'édition 56,9 → 58,2 Kio, CSS 8,77 → 8,74 Kio, démarrage 4,67 Kio, page du Lab 11,2 Kio (inchangés). Coût en jeu non mesuré sur matériel.
+- **Vérification** (arbre fusionné avec `main`) : `npm run typecheck`, `npm run lint`, `npm test` (95 fichiers, 650 tests, dont 36 d'équivalence, 7 de signaux en nombres et le test de refus d'une salle intraduisible) et `npm run build` passent.
+- **E2e** (Chromium 1243, SwiftShader, 3 workers) :
+  - avant la fusion : 127/127 ;
+  - après la fusion : 126/127. L'échec est « termine la campagne au clavier jusqu'au message final », dont la limite locale de 6 min a été dépassée sous la charge de 3 workers. Relancé seul, il passe 2/2 en 4,6 et 4,9 min ; la CI lui accorde 15 min.
+  - Nouveaux scénarios : SN-2 (positions, comparateur, « au cran… »).
+- **Reste** : SN-3 (sélecteur rotatif, bouton à N positions, clavier à chiffres), nombre d'appuis du compteur en sortie, compte de tours de la manivelle (option), docs/22 et docs/27 encore rédigés en angles.
+
+## Inspecteur contextuel, lots INS-1 à INS-6 (2026-12-02)
+
+Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Squelette unique** : nom et type en clair (`entityKind`), Apparence, Fonctionnement (ex-« Interactions »), Lecture (E) repliée et sur demande, Place et taille repliée avec la taille sur sa ligne de titre. Une section sans rien pour l'objet n'apparaît pas (mur, sol, décor du kit : pas de Fonctionnement). Raison d'absence de matériau et aide des faces en info-bulle ; ligne « Mode édition », « Décor fixe » et message « … ou en JSON » retirés. Finition (rugosité, émission, métal) repliée.
+- **Connexions de la sélection seulement**, par nom (`content/connections.ts`, pur) : entrées avec leur source ou « commandée par », sortie avec ses destinations et « Relier la sortie à » (ports compatibles et libres), × par liaison, un nom choisit l'objet. Sans sélection : « Câblage de la salle » replié. État replié retenu par le navigateur (`localStorage`, facultatif).
+- **Un seul éditeur d'affichage** : le contenu est dans Apparence (vignettes visibles dès la première sélection, ce qui corrige un défaut), visibilité et indice dans Fonctionnement. Le doublon « Affichage » d'`object-panel.ts` est retiré.
+- **Application immédiate** : terminal, console, disquette, crans du levier et lecture s'appliquent seuls ; aucun bouton « Appliquer » dans l'éditeur du Lab.
+- **Capacités rendues éditables** : couleur d'un texte ou d'un symbole peint, style du document (Note ou Panneau), disquette emportée d'une salle à l'autre, console allumée au départ.
+- **Défaut corrigé** : modifier l'apparence d'un affichage effaçait son écran de superposition (`match`).
+- **Mesures** (relevé navigateur de 44 objets, hauteur de l'inspecteur à 294 px de large) : interrupteur 1 392 → 646 px, terminal 1 924 → 842, affiche 2 913 → 1 014, sol 1 652 → 568, décor du kit 1 015 → 279. Tableau complet dans docs/34 § 8. Temps de construction du panneau non mesuré.
+- **Tailles de build** (gzip -9, base `018087a` → branche) : module d'édition chargé à « Éditer » 50,9 → 51,8 Kio ; CSS 8,40 → 8,52 Kio ; démarrage et page du Lab inchangés. Aucun effet sur le rendu, le runtime ni le schéma (v14).
+- **Vérification** : `npm run typecheck`, `npm run lint`, `npm test` (91 fichiers, 595 tests, dont les nouveaux tests du profil d'inspecteur et des connexions) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, `--workers=3`) : **121/121 passés**. Les scénarios touchés sont réécrits sur la nouvelle interface : liaison par « Relier la sortie à », câblage de la salle, lecture repliée, finition repliée, Place et taille repliée, sans bouton « Appliquer ».
+
+**INS-2 (même jour)** : descripteurs des champs de mécanisme (`content/mechanism-fields.ts`). Chaque clé de chaque mécanisme a un libellé français, une unité, une conversion (degrés, %) et un groupe (principal ou réglages fins), ou bien le nom de la section qui la règle. La couverture est vérifiée par le type TypeScript et par `tests/mechanism-fields.test.ts`, qui compare au schéma zod et aux valeurs des scènes livrées.
+- **Champs devenus éditables** : ordre d'une séquence, ouverture d'une coulisse, grille d'une matrice photosensible, écran de superposition d'un affichage, réaction de la console à une disquette, type, luminaire et orientation d'une lumière, transmission par canal d'un filtre, spectres absents (« Toutes les couleurs »).
+- **Défaut corrigé** : un bouton du panneau (séquence, matrice) ne redessinait pas le panneau tant qu'il gardait le focus.
+- **Tailles** (gzip -9) : module d'édition 51,8 → 55,1 Kio, CSS 8,52 → 8,61 Kio ; démarrage et jeu inchangés.
+- **Vérification** : typecheck, lint, `npm test` (92 fichiers, 601 tests) et build passent. E2e à 3 workers : 121/122. L'échec est « filtre partiel, diaphragme et matrice photosensible », un scénario de conduite en temps réel qui ne touche pas l'éditeur ; relancé seul, il passe 2/2. Le nouveau scénario INS-2 (compteur, degrés d'une coulisse, séquence, lentille cylindrique, matrice) passe.
+
+**INS-4 (même jour), schéma v15** ([ADR 0041](adr/0041-texte-des-affichages-v15.md)) : texte d'affichage sur 4 lignes de 40 caractères et `textStyle` facultatif (police système, gras, alignement, taille, plaque de fond).
+- **Migration v14 → v15** neutre : ne change que la version, avec une empreinte de rejeu identique (testé).
+- **Rendu** en 512 px pour un texte de plusieurs lignes.
+- **Inspecteur** : six styles prêts (Peint, Panneau, Danger, Étiquette, Plaque gravée, Écran), puis les réglages fins.
+- **Défaut corrigé** : la valeur d'un curseur flottait sur son libellé.
+- **Vérification** : `npm test` (93 fichiers, 604 tests), typecheck, lint et build passent. Rendu vérifié par capture (panneau, étiquette et écran sur deux lignes). E2e à 3 workers : 121/123.
+  - Échec 1 : un test de l'ancien atelier attendait `"schemaVersion": 14`. Il est corrigé en 15.
+  - Échec 2 : un test lisait la barre d'outils avant son chargement à la demande. Il attend désormais ses 5 boutons.
+  - Les deux passent ensuite 2/2. Le nouveau scénario INS-4 (texte sur deux lignes, style Étiquette, retour à Peint) passe.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 55,1 Kio, CSS 8,61 → 8,67 Kio, démarrage inchangé (4,67 Kio).
+
+**INS-5 (même jour)** : fiches spécialisées.
+- **Terminal** : réponses en liste (×, « + Ajouter ») et « Tester une réponse », qui donne le verdict du jeu avec `normalizeAnswer`, Ghost Protocol compris.
+- **Levier** : un cran choisi dans l'aperçu se règle au curseur, avec « + Cran après celui-ci » et « Retirer ce cran » (`moveDetent`, `addDetent` et `removeDetent` sont purs et testés).
+- **Portes** : « S'ouvre quand » et « Se déverrouille quand ».
+- **Mécanismes sans réglage** : une ligne d'usage chacun.
+- **Défaut corrigé** : « Lecture (E) » ne se réaffichait pas quand le panneau se remplissait après la sélection. En conséquence, un mur de salle fermée (bloc ordinaire, pas une structure du plan d'étage) propose désormais sa lecture, repliée, conformément à Q2. Le test d'INS-1 qui s'appuyait sur l'ancien défaut est corrigé.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 56,3 Kio, CSS 8,67 → 8,71 Kio.
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 121/124.
+  - Le test du mur est corrigé comme ci-dessus.
+  - Deux scénarios de jeu en temps réel ont échoué sous charge : « secret visuel moire » et « filtre partiel, diaphragme et matrice photosensible ». Relancés, puis comparés au commit de base `018087a` dans les mêmes conditions (3 workers), « moire » passe 9/9 sur la base comme sur la branche, et « filtre partiel » 4/4 sur la base. Ce sont des échecs de timing sous charge, qui existent indépendamment de l'éditeur.
+  - Le nouveau scénario INS-5 passe.
+
+**INS-3 et INS-6 (même jour), plan de l'inspecteur terminé (docs/34 § 8)** :
+- **INS-3** :
+  - une seule couleur à l'écran : celle du corps sans matériau, « Couleur du matériau » (teinte) avec un matériau ;
+  - placement « Motif répété » (taille, rotation) ou « Image ajustée à la face » (`uv.mode = 'fit'`), exclusifs ; les champs ignorés par le moteur en mode ajusté sont masqués.
+- **INS-6** :
+  - ligne de câblage dans les fiches : « S'allume quand », « Monte quand », « Se met en place quand », « Suit l'angle de » ;
+  - rapport des liaisons d'angle (`factor`, −16 à 16, 0 refusé, 1 non enregistré) éditable aux deux bouts dans Connexions.
+- **Tailles** (gzip -9) : module d'édition 56,3 → 56,9 Kio, CSS 8,71 → 8,77 Kio, démarrage 4,67 Kio (inchangé).
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 125/126. L'échec est « mémorise les impulsions A, C, B », un scénario de conduite au clavier qui a dépassé son temps sous charge ; relancé seul, il passe 3/3. Les nouveaux scénarios INS-3 et INS-6 passent, ainsi que les anciens scénarios de matériaux du Lab et de l'atelier.
+- **Hors lots, à décider** : sélection multiple dans l'inspecteur, cube de faces cliquable, angle libre dans Place et taille, mesure du temps de construction du panneau.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -11,7 +154,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 | P0 | Socle vérifié | Node 24, npm et lockfile, TypeScript strict. Horloge fixe 30 Hz, rendu 20/30 FPS simulé aux fréquences écran 60/75/120/144 Hz pendant 120 s par paire. Tests de pause, rattrapage borné, bus, validation de salle v1 et routage du build statique. Les schémas de campagne, prefab et sauvegarde attendent leurs usages. |
 | P1 | Partiel | Scène WebGL 2, message d’incompatibilité, géométrie et matériaux partagés, ombres recalculées après invalidation, diagnostic et exports JSON/CSV. Écran HTML de démarrage et reprise WebGL, premier rendu jouable avant le GLB facultatif du robot, modes de chargement indépendants du profil graphique et mesures locales de démarrage. Kit low poly à matériau unique, fusion du décor statique et du R‑01 par matériau, rendu à la demande au repos, ombre ajustée à la salle et fuite de renderers corrigée. Endurance de 50 changements de salle testée (textures et canvas stables, +1,5 Mo de tas). À compléter avec scénarios B01/B02 dédiés, gestionnaire d’assets et budgets contrôlés. |
 | P2 | Partiel, jouable | R-01 V4.1 de 38 cm à chenilles instanciées, vue embarquée, tête orientable et prise de photo, accélération et freinage partagés en marche avant, en marche arrière et en rotation, avec les mêmes commandes de chenilles dans les deux vues, avec robot provisoire en secours, salles du Lab de 6 × 6 m au maximum et murs de 2,40 m, orbite, collisions AABB, caméra avec test de segment, interaction contextuelle avec occlusion, panneaux d’interaction focalisés (cadran, crans, terminal, console, lecture) et choix de cible (Tab, clic), zoom et lampe. Test de déplacement équivalent sous les deux cadences. Pince à un emplacement, accessoires non solides de 24 cm maximum, pose au sol avec contrôle des obstacles. La pince ne persiste pas après rechargement. À compléter avec la reconfiguration des commandes et le scénario B03. |
-| P3 | Partiel, aller-retour Blender vérifié (salle, pack de kit, modèles importés, Blender 5.3) | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. **Modèles importés** (P3a–P3d, [docs/36](36-modeles-importes.md)) : objets nouveaux au catalogue « Mes modèles », pièces `PIVOT_`/`SLIDE_` et clips pilotés par signal, collisions `COL_`, réimport non destructif avec mapping et annulation, addon Blender. Restent : ancres et sockets, LOD, collision des pièces mobiles, qualification matérielle. |
+| P3 | Partiel, aller-retour Blender vérifié (salle, pack de kit, modèles importés, Blender 5.3) | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. **Modèles importés** (P3a–P3d, [docs/37](37-modeles-importes.md)) : objets nouveaux au catalogue « Mes modèles », pièces `PIVOT_`/`SLIDE_` et clips pilotés par signal, collisions `COL_`, réimport non destructif avec mapping et annulation, addon Blender. Restent : ancres et sockets, LOD, collision des pièces mobiles, qualification matérielle. |
 | P4 | Partiel, base de composition éprouvée | Ports nommés et typés, graphe multiétape, ET/OU/XOR/NON, seuil, somme et fenêtre angulaires, bouton temporisé, compteur et plaque. Anciennes liaisons v1 compatibles. Les commandes qui refermeraient une porte sur le robot sont différées ou refusées selon la source. Rétroaction via mémoire booléenne cadencée avec mise à jour simultanée. Séquences configurables sur fronts montants, verrouillage en sortie et reset. Sélecteurs booléen et angulaire, coulisse proportionnelle, minuterie pilotée, bascule à réinitialisation prioritaire et capteur d’orientation avec test d’occlusion, blocs poussables et plaques calculant une masse logique. Les blocs se déplacent sur un plan horizontal fixe. La gravité et la persistance de leur position restent à faire. Levier à crans et transmission angulaire inversable avec phase. Les règles d’actions générales restent à faire. |
 | P5 | Partiel, optique jouable | Scène « Réflexion et détecteur » avec rayons 3D, projecteurs inclinables, miroirs X/Y/Z et quatre réflexions maximum, détecteur et voyant. Collisions du rayon avec les obstacles fixes et tests sans GPU. Projecteur commandable et coulisse solide occultante sur option. Les portes classiques restent transparentes au rayon. Filtres RGB combinables, détecteurs à spectre configurable et projection visuelle de la dernière photo sur une face de collider. Sa largeur vaut la distance au point visé divisée par 1,5, sans être limitée par la surface : voir le projecteur à focale fixe ci-dessous ([ADR 0007](adr/0007-projecteur-photo.md)). Le rapport largeur/hauteur de la photo est préservé. La photo ordinaire utilise une projection en perspective, un mélange lumineux additif et des bords adoucis. La luminosité baisse avec la distance et l’incidence. Les trames gardent un mélange alpha pour préserver leurs cellules sombres. La projection vise une seule face de collider à la fois, avec une portée de 6 m. Lecteur et plaque à code configurable pour les énigmes photographiques. La photo n’est pas enregistrée dans IndexedDB. Ombres fonctionnelles. Secrets visuels par images : la photo de A projetée sur l’écran B révèle un code (partage aléatoire ou moiré, calage géométrique, [ADR 0010](adr/0010-secrets-visuels-par-images.md)). Le miroir mobile peut être saisi, tourné par pas de 15° et reposé pour rediriger le rayon. La réflexion reprend après la pose. Combinaison libre d’images et qualification B04 à faire. |
 | P6 | Implémenté et testé | Transport local de quatre modules uniques, réceptacles réversibles et liaison aller-retour jouable dans Player. **Objets transportés entre salles** (`carry`, sac du robot, aucune perte ni doublon, y compris au redémarrage d’une salle) et **carnet du robot** (N : questions, indices, disquettes, photos), enregistrés avec la visite. Campagne de six salles avec un bonus transporté de la salle des relais au cœur. Sauvegarde IndexedDB v2 avec instantanés complets, migration des points de reprise v1, rejet atomique des données incompatibles. Terminal à réponses et indice configurable. Playtest humain à faire. |
@@ -32,45 +175,17 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
-## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
+## Humeurs de R‑01 : petites animations de présentation (2026-12-02)
 
-Base `d46a8a6`, branche `claude/magical-johnson-wfz100`. Guide : [docs/36](36-modeles-importes.md) ; décision : [ADR 0043](adr/0043-modeles-importes.md). **Implémenté et testé (dont allers-retours dans Blender 5.3 réel), non qualifié matériel.**
+Décision : [ADR 0043](adr/0043-humeurs-du-robot.md). Catalogue, décisions du concepteur et état détaillé : [docs/36](36-animations-robot.md).
 
-- **P3a, objet simple.** Charger › « Modèles importés » › **Importer un modèle 3D…** ouvre l’importateur :
-  - aperçu dessiné à la demande, budgets mesurés, nœuds et rôles, choix de l’usage ;
-  - enregistrement dans IndexedDB (`agi-r-assets` v3, magasin `models`, identifiant `mdl-` + SHA-256) ;
-  - le modèle apparaît dans la famille **Mes modèles** du catalogue avec sa vignette ;
-  - un usage (décor, objet, interrupteur, porte, coulisse, levier, manivelle) donne une entité normale du moteur à la taille réelle ; les `COL_` deviennent ses `colliders` ;
-  - schéma de salle **v17** : `importedModel` (migration v16 → v17 sans autre changement) ;
-  - le Studio, le Sandbox, « Jouer ici » et le Player chargent les modèles après la première image, et le kit dessine l’entité tant que son modèle manque ;
-  - la salle avec ses images (paquet v2) emporte ses modèles ; le GLB de salle les exporte ajustés.
-- **P3b, pièces mobiles.** Mécanisme `articulated` à entrées `in` (oui/non) et `value` (nombre). Les nœuds `PIVOT_` tournent et les `SLIDE_` glissent selon leur axe, leur course, leur entrée et leur durée, avec un curseur d’essai dans l’importateur. Aucun effet logique : la collision reste la boîte.
-- **P3c, clips.** Chaque animation du GLB se lit en `in` (aller-retour), `value` (part selon le cran) ou `loop`. Son temps dérive du temps de simulation, jamais d’une horloge libre.
-- **P3d, réimport.** « Remplacer… » montre le diff :
-  - pièces retrouvées par `agirPart`, puis par nom ; nouvelles pièces et nouveaux clips ; écart de taille ;
-  - les références cassées bloquent tant qu’elles ne sont pas reliées à un autre nœud ou retirées ;
-  - les objets posés et les réglages de l’auteur sont inchangés ;
-  - « Version précédente » annule un remplacement ;
-  - « Exporter GLB » écrit les réglages dans les extras (bloc JSON réécrit, bloc binaire intact).
-
-  L’addon `tools/blender/agir_addon.py` ajoute un panneau AGI-R : rôles, vérification des budgets, export.
-- **Corrigé au passage.** Le diaphragme du pack de kit avait 216 sommets NaN : son exemple n’a pas de `diameter`. Blender refusait le pack à l’import (`studio.spec.ts`, aller-retour du pack). Le défaut était déjà présent sur `d46a8a6` ; un test de non-régression est dans `tests/kit-pack.test.ts`.
-- **Vérification.**
-  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
-  - `npm test` : 664 tests passent, 2 sont ignorés sans Blender. Avec `AGI_R_BLENDER` (cale `bpy` 5.3, `tools/blender/bpy_shim.py`), `tests/imported-models.test.ts` passe 15/15, dont l’addon et l’aller-retour d’un modèle réglé dont la charnière est renommée.
-  - Fixtures générées par Blender : `tests/fixtures/models/{borne,coffre}.glb` (`tools/blender/make_model_fixtures.py`).
-  - E2e complet avec Blender (Chromium SwiftShader, 3 workers) : 128/130. Les deux échecs, l’attente codée `schemaVersion` 16 et le NaN du pack ci-dessus, sont corrigés. Après correction, `studio.spec.ts` et `imported-models.spec.ts` passent 17/17.
-  - Nouveaux e2e (`tests/e2e/imported-models.spec.ts`, 3 scénarios) : import et pose ; coffre piloté en jeu par un interrupteur (couvercle ouvert, clip en boucle) ; remplacement avec références cassées résolues et retour à la version précédente.
-- **Limites.**
-  - Pas de collision pour une pièce mobile, ni de `COL_` sur un objet à mécanisme (AABB seulement).
-  - `INT_`, `SOCKET_`, `ANCHOR_` et LOD sont signalés et ignorés.
-  - La couleur de l’inspecteur ne teinte pas un modèle importé.
-  - Un seul niveau d’annulation par modèle.
-  - Budgets (8 000 triangles, 24 maillages) non mesurés sur anciens PC.
-- **Prochaines tâches.**
-  - Ancres et sockets (`SOCKET_` relié au socle du moteur).
-  - Proxy de collision des pièces mobiles, après les OBB.
-  - Mesure B01–B06 avec une salle de modèles importés.
+- **Module pur** `runtime/robot-mood.ts` : attente (coup d’œil, regard vers le joueur, soupir, chenille qui tapote, somnolence, sommeil, réveil en sursaut), vertige au bord d’un vide de plus de 30 cm après le délai d’inactivité, chute et étourdissement, petit « oui », bonne réponse, petite danse à la sortie déverrouillée, petit « non », mauvaise réponse, étonnement, panne et remise en marche.
+- **Modèle low poly seulement, axes existants** : châssis, chenilles, cou, tête. Ni yeux, ni bras, ni GLB détaillé. Présentation seulement : monde, rejeu et sauvegarde inchangés (`World.dropAhead` lit le sol sans rien modifier).
+- **Réglage du niveau** (schéma **v17**, migration v16 → v17) : `settings.idleReactions` dans l’onglet Robot des réglages, sous les capacités. **Réglage du joueur** : « Animations réduites » dans Réglages (garde réussite, échec et panne).
+- **Rendu** : une pose tenue (au bord, endormi) ne dessine aucune image ; une animation dessine à la cadence de rendu habituelle pendant sa durée.
+- **Scène Lab** « Humeurs de R‑01 » (`?page=sandbox&scene=humeurs`) : départ au bord d’une caisse de 50 cm, délai de 10 s, terminal, porte retardée et sortie.
+- **Vérification** (arbre fusionné avec `main`, schéma v17) : `npm run typecheck`, `npm run lint`, `npx vitest run` (96 fichiers, 664 tests) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, 3 workers, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`) : 129/130, dont les 3 scénarios de `tests/e2e/robot-mood.spec.ts`. L’échec est « secret visuel cipher », un scénario de conduite qui a dépassé sa limite locale de 30 s sous la charge de 3 workers ; relancé seul, il passe 4/4 (cipher et moire, deux fois).
+- **Limites** : non qualifié matériel (coût par image et images par minute d’attente non mesurés) ; restent B1 à B3, T2, T5 à T10, R4, R5, E3 à E5, S2 à S4 et N1 du catalogue.
 
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
 

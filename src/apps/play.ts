@@ -51,10 +51,22 @@ export function mount(host: HTMLElement) {
   let revision = 0;
   /** Floppy pictures not yet written (PNG Blobs by `photoBlobKey`). */
   const pictures = new Map<string, Blob>();
+  /**
+   * Floppy photos still being encoded: « Progression sauvegardée » waits for them, so a reload
+   * right after « Garder » never loses the picture the notice promised.
+   */
+  let encoding = 0;
   /** Saves a floppy photo once its PNG is ready (the checkpoint never names a missing picture). */
   function keepDiskPhoto(record: DiskRecord) {
+    encoding++;
+    // The former « Progression sauvegardée » no longer holds until the photo is written.
+    notice.textContent = 'Sauvegarde de la photo…';
     record.canvas.toBlob(blob => {
-      if (!blob) return;
+      encoding--;
+      if (!blob) {
+        save();
+        return;
+      }
       const saved = { disk: record.key, revision: record.revision, width: record.canvas.width, height: record.canvas.height, content: record.content };
       if (!journey.keepDiskPhoto(saved)) return;
       pictures.set(photoBlobKey(saved), blob);
@@ -71,7 +83,7 @@ export function mount(host: HTMLElement) {
     const sent = new Map(pictures);
     void writeCheckpoint(database, checkpoint, sent).then(() => {
       for (const [key, blob] of sent) if (pictures.get(key) === blob) pictures.delete(key);
-      if (current === revision) notice.textContent = 'Progression sauvegardée.';
+      if (current === revision && !encoding && !pictures.size) notice.textContent = 'Progression sauvegardée.';
     }).catch(() => {
       if (current === revision) {
         queued = '';
@@ -155,7 +167,7 @@ export function mount(host: HTMLElement) {
   }
 
   const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
-  // Imported models of a room (docs/36): the kit draws them until they are loaded.
+  // Imported models of a room (docs/37): the kit draws them until they are loaded.
   const models = modelCache(lifecycle.signal);
   const dressModels = () => {
     const dressed = session;

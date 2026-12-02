@@ -16,7 +16,7 @@ const categories: readonly { id: string; label: string; match: (value: string) =
   { id: 'kitchen', label: 'Cuisine et pause', match: value => ['kit:fridge', 'kit:kitchen-counter', 'kit:coffee-machine', 'kit:microwave', 'kit:vending-machine', 'kit:water-cooler'].includes(value) },
   { id: 'equipment', label: 'Équipement', match: value => ['kit:microscope', 'kit:beaker-rack', 'kit:computer-tower', 'kit:printer', 'kit:drill-press', 'kit:conveyor', 'kit:optical-table', 'kit:lens-mount', 'kit:generator', 'kit:tank'].includes(value) },
   { id: 'objects', label: 'Objets', match: value => ['portable', 'floppy', 'photo-floppy', 'kit:cargo-crate', 'kit:toolbox', 'kit:barrel', 'kit:cable-reel', 'kit:pallet', 'kit:traffic-cone', 'kit:plant', 'kit:trash-bin', 'kit:clock', 'kit:cardboard-box', 'kit:stacked-boxes'].includes(value) },
-  { id: 'mechanisms', label: 'Mécanismes', match: value => ['switch', 'door', 'lift', 'lever', 'crank', 'gear', 'slider', 'timed-button', 'counter', 'push-block', 'plate', 'weight-plate'].includes(value) },
+  { id: 'mechanisms', label: 'Mécanismes', match: value => ['switch', 'door', 'lift', 'lever', 'crank', 'selector', 'step-button', 'keypad', 'gear', 'slider', 'timed-button', 'counter', 'push-block', 'plate', 'weight-plate'].includes(value) },
   { id: 'signals', label: 'Électricité et signaux', match: value => ['lamp', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(value) },
   { id: 'optics', label: 'Optique', match: value => ['portable-mirror', 'mirror', 'mirror-concave', 'mirror-convex', 'lens-convex', 'lens-concave', 'lens-cylinder', 'diaphragm', 'photo-matrix', 'beam-splitter', 'prism', 'optical-carriage', 'gimbal-mirror', 'portable-lens', 'light-sensor', 'laser', 'projector', 'receiver', 'optical-filter', 'facing-sensor'].includes(value) },
   { id: 'lighting', label: 'Éclairage', match: value => ['ceiling-light', 'spot-light'].includes(value) },
@@ -38,7 +38,7 @@ export const catalogFamilies: readonly { id: string; label: string; categories: 
   { id: 'light', label: 'Lumière et optique', categories: ['Éclairage', 'Optique'] },
   { id: 'displays', label: 'Affichage et indices', categories: ['Affichage', 'Énigmes'] },
   { id: 'prefabs', label: 'Assemblages', categories: ['Prefabs'] },
-  // Models imported from Blender (docs/36), stored in this browser.
+  // Models imported from Blender (docs/37), stored in this browser.
   { id: 'models', label: 'Mes modèles', categories: ['Modèles importés'] },
 ];
 

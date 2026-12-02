@@ -1,4 +1,4 @@
-"""Headless check of the AGI-R add-on (docs/36): roles, budget check and export.
+"""Headless check of the AGI-R add-on (docs/37): roles, budget check and export.
 
 Usage: blender --background --python tools/blender/test_addon.py -- <output.glb>
 """

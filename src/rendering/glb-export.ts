@@ -19,7 +19,7 @@ async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] =
  * Room GLB for Blender: one root per entity (agirId) holding its low-poly visual, never the
  * merged runtime batches. Indicator meshes keep `agirIndicator` so clues survive a round trip.
  * Painted faces keep their UVs and pictures; imported textures (`pictures`) are awaited first.
- * Entities drawn with an imported model (docs/36) export that model, fitted to their box.
+ * Entities drawn with an imported model (docs/37) export that model, fitted to their box.
  */
 export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack, pictures?: TextureSource, models?: ImportedModels) {
   if (model) return writeGlb(model.scene.children, model.animations);

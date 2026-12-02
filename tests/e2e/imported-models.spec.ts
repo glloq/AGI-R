@@ -1,4 +1,4 @@
-// Modèles importés de Blender (docs/36) : objet simple, pièces mobiles, clips, réimport.
+// Modèles importés de Blender (docs/37) : objet simple, pièces mobiles, clips, réimport.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { approachPrompt, openFiles } from './helpers';

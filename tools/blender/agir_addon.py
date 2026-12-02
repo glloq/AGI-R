@@ -1,4 +1,4 @@
-"""AGI-R — Blender add-on for imported models (docs/36).
+"""AGI-R — Blender add-on for imported models (docs/37).
 
 Install: Edit › Preferences › Add-ons › Install from Disk… and pick this file. The panel « AGI-R »
 appears in the 3D view sidebar (N). It writes the same custom properties the game reads

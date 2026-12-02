@@ -1,6 +1,6 @@
-# 0043 — Modèles importés : visuel seul, manifeste validé, mécanisme articulé déterministe
+# 0044 — Modèles importés : visuel seul, manifeste validé, mécanisme articulé déterministe
 
-Date : 2026-12-02. Conception et guide : [docs/36](../36-modeles-importes.md).
+Date : 2026-12-02. Conception et guide : [docs/37](../37-modeles-importes.md).
 
 ## Contexte
 
@@ -8,7 +8,7 @@ Le pipeline Blender (P3, [docs/05](../05-blender.md)) savait remodeler une salle
 
 ## Décision
 
-- **Un modèle importé est un visuel.** Les entités le désignent par `importedModel: 'mdl-…'` (schéma v17, migration v16 → v17 sans autre changement). Collision, interaction et signaux restent dans le JSON. Sans le modèle, le kit dessine l’entité.
+- **Un modèle importé est un visuel.** Les entités le désignent par `importedModel: 'mdl-…'` (schéma v19, migration v18 → v19 sans autre changement). Collision, interaction et signaux restent dans le JSON. Sans le modèle, le kit dessine l’entité.
 - **Manifeste de données validé** (`modelManifestSchema`, zod), jamais de code. Il contient :
   - la taille et le centre mesurés ;
   - l’usage ;
@@ -25,7 +25,7 @@ Le pipeline Blender (P3, [docs/05](../05-blender.md)) savait remodeler une salle
 
 ## Conséquences
 
-- Les salles v16 restent valides. Le paquet de salle passe en v2 (images et modèles) et lit toujours le v1.
+- Les salles v18 restent valides. Le paquet de salle passe en v2 (images et modèles) et lit toujours le v1.
 - Les collisions des pièces mobiles ne sont pas modélisées (AABB seulement). Les nœuds `INT_`, `SOCKET_`, `ANCHOR_` et les LOD sont signalés et ignorés.
 - Les fixtures sont générées par Blender (`tools/blender/make_model_fixtures.py`). L’addon et l’aller-retour sont vérifiés avec le module `bpy` 5.3 quand `AGI_R_BLENDER` est défini.
 - Rien n’est encore mesuré sur matériel ancien. Les budgets (8 000 triangles, 24 maillages) restent à confirmer par le protocole B01–B06.

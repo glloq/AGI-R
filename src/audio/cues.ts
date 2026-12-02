@@ -20,7 +20,7 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
   if (!type) return undefined;
   const on = typeof value === 'number' ? value !== 0 : value;
   switch (type) {
-    case 'switch': case 'timed-button': case 'lever': case 'crank': case 'gear':
+    case 'switch': case 'timed-button': case 'lever': case 'crank': case 'gear': case 'selector': case 'step-button': case 'keypad':
     case 'boolean-select': case 'number-select':
       return 'click';
     case 'door': case 'slider':
@@ -47,7 +47,7 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
 /** The cue of a player action's result, when the signal alone does not say it. */
 export function cueForAction(action: { type: string; entity?: string; op?: string }, result: unknown, entity: Entity | undefined): Cue | undefined {
   // Focus panels: a refused step or console operation says so; a floppy slides in or out.
-  if (action.type === 'set-step') return result ? undefined : 'error';
+  if (action.type === 'set-step' || action.type === 'enter-number') return result ? undefined : 'error';
   if (action.type === 'console') return !result ? 'error' : action.op === 'insert' || action.op === 'eject' ? 'insert' : 'click';
   if (action.type === 'answer') return result === 'incorrect' || result === 'ghost' ? 'error' : undefined;
   if (action.type === 'interact' && result && entity?.mechanism?.type === 'push-block') return 'thud';

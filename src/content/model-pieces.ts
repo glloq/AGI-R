@@ -2,7 +2,7 @@ import type { ModelManifest } from './model-manifest';
 import type { Entity, Room } from './room';
 
 /**
- * Imported models known to the editor (docs/36): filled by the Studio from the browser store, read
+ * Imported models known to the editor (docs/37): filled by the Studio from the browser store, read
  * synchronously by the catalogue and by `createPiece` (`model:<id>` entries).
  */
 const known = new Map<string, { readonly label: string; readonly manifest: ModelManifest; readonly picture?: string }>();
@@ -39,7 +39,7 @@ function prefixOf(label: string) {
 
 /**
  * A new entity for an imported model, at its real size, standing on the floor at (x, z). Its
- * role gives the engine mechanism; the model is only its visual (docs/36 § 3). The entity stays
+ * role gives the engine mechanism; the model is only its visual (docs/37 § 3). The entity stays
  * a normal entity: the inspector edits it, and without the model the kit draws it.
  */
 export function createModelPiece(room: Pick<Room, 'entities'>, id: string, manifest: ModelManifest, x = 0.6, z = -0.6): Entity {

@@ -13,7 +13,7 @@ export const modelsMarkup = `
       </fieldset>`;
 
 /**
- * « Modèles importés » (docs/36): the models of this browser, shown in the catalogue family
+ * « Modèles importés » (docs/37): the models of this browser, shown in the catalogue family
  * « Mes modèles ». Each can be set again, replaced by a new export from Blender (with the
  * changes shown and broken references resolved), put back to its previous version, exported
  * for Blender with its settings, or removed (rooms that use it then draw the kit).

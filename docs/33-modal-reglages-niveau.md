@@ -83,6 +83,7 @@ RM-1, RM-2 (sans manifeste de campagne), LD-1 et BP-1 sont implémentés et test
 - Général : pas de départ du robot (décision 5), pas d'objectifs de la scène (ils restent dans Tests › Validation technique).
 - Ambiance : pas de préréglages d'ambiance (le style de salle de l'onglet Général règle déjà la lumière).
 - Robot : l'état affiché est l'état au départ dans la salle seule (sans campagne ni capacités déjà acquises).
+- Robot (2026-12-02, schéma v17) : sous les capacités, « Réactions d'inactivité » (activées, délai de 10 à 120 s, 30 s par défaut) règle l'attente et le vertige du robot ([docs/36](36-animations-robot.md), [ADR 0043](adr/0043-humeurs-du-robot.md)).
 - Ghost Protocol : pas d'export des archives fictives (GP-3 restant).
 - Browser Protocol : déclencheurs `enter` et `signal` seulement.
 - Scène Lab de référence : « Archives fictives : journaux du navigateur » (`browser-logs`).

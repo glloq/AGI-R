@@ -100,7 +100,7 @@ export interface AnalysedModel {
 }
 
 /**
- * Parses a GLB and checks it against the budgets (docs/36 § 2): embedded data only, triangles,
+ * Parses a GLB and checks it against the budgets (docs/37 § 2): embedded data only, triangles,
  * meshes, textures, bones, clips, size. `COL_` nodes become collision boxes and leave the
  * visual; `INT_`, `SOCKET_`, `ANCHOR_` and `LOD1_`… nodes are reported and left out.
  * `base` (a stored manifest) wins over the embedded one: a reimport keeps the author's settings.
@@ -222,7 +222,7 @@ interface ClipState { clip: ModelClip; action: AnimationAction; duration: number
 /**
  * Moves the parts and clips of one instance. Every pose derives from the inputs and the
  * simulation time (`seconds`), so a replay draws the same frames; nothing here feeds back into
- * the logic (collisions keep the entity box, docs/36 § 4).
+ * the logic (collisions keep the entity box, docs/37 § 4).
  */
 export class ModelRig {
   private readonly parts: PartState[] = [];

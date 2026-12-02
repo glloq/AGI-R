@@ -1,7 +1,7 @@
 import './level-dialog.css';
 import { normalizeAnswer } from '../content/answers';
 import { levelIssues, type LevelIssue } from '../content/level-checks';
-import { capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, type CapabilityId, type CapabilitySource } from '../content/level-settings';
+import { capabilityIds, capabilityLabels, capabilityStatus, DEFAULT_CAPABILITY_SOURCES, IDLE_DELAY, type CapabilityId, type CapabilitySource } from '../content/level-settings';
 import { browserStyles, ports, type Room } from '../content/room';
 import { resizeRoom, roomSize } from '../content/room-edit';
 import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-styles';
@@ -314,7 +314,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     block.append(el('h3', {}, 'Capacités du robot'),
       hint('« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte. « Désactivée » l’interdit dans ce niveau sans retirer une capacité acquise.'),
-      table);
+      table, idleBlock(room));
     const battery = room.battery;
     const enabled = el('input', { type: 'checkbox', checked: Boolean(battery) });
     const numbers = {
@@ -347,6 +347,34 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
         field('Par seconde de lampe', numbers.lampPerSecond), field('Par action', numbers.perAction), field('Par seconde au repos', numbers.idlePerSecond)),
       hint(reach || 'Batterie vide : l’essai s’arrête et la salle se recommence.'));
     return [el('div', { className: 'level-columns' }, block, batteryBlock)];
+  }
+
+  /** Waiting reactions of R-01 (docs/34 § 5): one delay D, the whole ladder follows it. */
+  function idleBlock(room: Room) {
+    const reactions = room.settings?.idleReactions;
+    const enabled = el('input', { type: 'checkbox', checked: reactions?.enabled ?? true });
+    enabled.dataset.idleEnabled = '';
+    const delay = el('input', {
+      type: 'number', min: String(IDLE_DELAY.min), max: String(IDLE_DELAY.max), step: '5',
+      value: String(reactions?.delay ?? IDLE_DELAY.default), disabled: !(reactions?.enabled ?? true),
+    });
+    delay.dataset.idleDelay = '';
+    const change = () => {
+      delay.disabled = !enabled.checked;
+      const value = Math.round(delay.valueAsNumber);
+      if (!Number.isFinite(value) || value < IDLE_DELAY.min || value > IDLE_DELAY.max) return;
+      // The default (on, 30 s) is written as nothing: older levels stay unchanged.
+      const idleReactions = enabled.checked && value === IDLE_DELAY.default ? undefined : { enabled: enabled.checked, delay: value };
+      commit(withSettings(editor.document!, { idleReactions }));
+    };
+    enabled.onchange = change;
+    delay.onchange = change;
+    const d = reactions?.delay ?? IDLE_DELAY.default;
+    return el('div', { className: 'level-idle' },
+      el('h4', {}, 'Réactions d’inactivité'),
+      el('label', { className: 'inline' }, enabled, ' Le robot réagit quand le joueur ne touche à rien'),
+      field('Délai (s)', delay),
+      hint(`Sans touche ni souris pendant ${d} s : coup d’œil alentour, ou vertige face à un vide de plus de 30 cm. Puis regard vers le joueur (${Math.round(d * 1.5)} s), soupirs (${d * 2} s), somnolence (${d * 3} s) et sommeil (${d * 4} s). Présentation seulement : rien ne change dans le jeu.`));
   }
 
   function setCapability(id: CapabilityId, value: CapabilitySource | '') {

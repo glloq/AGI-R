@@ -34,7 +34,9 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
-import { soundEnabled } from './layout';
+import { reducedAnimations, soundEnabled } from './layout';
+import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
+import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
 
@@ -46,7 +48,7 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 function traceValue(entity: Entity | undefined, value: Signal) {
   if (typeof value !== 'number') return value ? 'actif' : 'inactif';
   const type = entity?.mechanism?.type;
-  if (type === 'lever' || type === 'crank') return `cran ${value}`;
+  if (type === 'lever' || type === 'crank' || type === 'selector' || type === 'step-button') return `cran ${value}`;
   if (type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism') return `${Number((value * 180 / Math.PI).toFixed(1))}°`;
   if (type === 'slider' || type === 'aperture') return `${Math.round(value * 100)} %`;
   return String(Number(value.toFixed(3)));
@@ -220,6 +222,15 @@ export function startSession(
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled());
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
+  // R-01's moods (docs/36): played only where a player watches the robot in third person; never
+  // in the editor nor for a benchmark. Presentation only: the world and the replay ignore them.
+  const seconds = () => performance.now() / 1000;
+  const moods = !options.editable && !options.autopilot && !(options.continuous ?? false);
+  const mood = new RobotMood({ idleDelay: idleDelay(world.room.settings), reduced: reducedAnimations() }, seconds());
+  let moodPose: MoodPose | undefined;
+  const react = (reaction: Reaction | undefined, towards?: number) => {
+    if (moods && reaction && !firstPerson) mood.react(reaction, seconds(), towards);
+  };
   // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
   // benchmark. Loaded on demand; events seen before the module arrives wait for it.
   type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
@@ -246,6 +257,19 @@ export function startSession(
   const unsubscribe = world.events.subscribe(({ entity, value }) => {
     browserEvent('signal', entity, value);
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+    const changed = entityById.get(entity);
+    const type = changed?.mechanism?.type;
+    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
+    else if (changed && type && STARTLING.has(type)) {
+      // A door, a light or a lift moving near the robot startles it; its head turns to look.
+      const [x, , z] = world.position(changed);
+      const dx = x - world.player[0];
+      const dz = z - world.player[2];
+      if (Math.hypot(dx, dz) < 2) {
+        const towards = Math.atan2(-dx, -dz) - world.heading;
+        react('surprise', Math.atan2(Math.sin(towards), Math.cos(towards)));
+      }
+    }
     trace.unshift(`${entity} · ${traceValue(entityById.get(entity), value)}`);
     trace.length = Math.min(trace.length, 12);
   });
@@ -331,6 +355,7 @@ export function startSession(
       const result = world.apply(action);
       const entity = entityById.get(action.entity);
       if (sounds.play(cueForAction(action, result, entity))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      react(reactionForAction(action, result, entity?.mechanism?.type));
       return result;
     },
     direct,
@@ -415,7 +440,7 @@ export function startSession(
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
-    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip } };
+    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: moodPose };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -490,7 +515,9 @@ export function startSession(
         const record = photo.undo(action.slot, disk ? world.photoDiskKey(disk) : undefined);
         if (record) options.onPhotoDisk?.(record);
       }
-      if (sounds.play(cueForAction(action, result, 'entity' in action ? entityById.get(action.entity) : undefined))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      const acted = 'entity' in action ? entityById.get(action.entity) : undefined;
+      if (sounds.play(cueForAction(action, result, acted))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      react(reactionForAction(action, result, acted?.mechanism?.type));
       // A refusal for want of a capability explains itself; any action that works clears it.
       const needs: CapabilityId | undefined = action.type === 'lamp' ? 'lamp' : action.type === 'jump' ? 'jump'
         : action.type === 'grip' || action.type === 'rotate-grip' ? 'gripper' : action.type === 'photo' ? 'camera'
@@ -538,6 +565,26 @@ export function startSession(
     return firstPlayableMs !== undefined && !unavailable && !awaitingRestore && !document.hidden;
   }
 
+  /**
+   * Moods follow the page clock. They play in third person only (in the robot view its body is
+   * hidden: no frame is spent on it), and pause with the game. Any input ends the waiting.
+   */
+  function updateMood() {
+    const now = seconds();
+    if (mood.settings.reduced !== reducedAnimations()) mood.settings = { ...mood.settings, reduced: reducedAnimations() };
+    if (!moods || firstPerson || paused || !readyToSimulate()) {
+      mood.input(now);
+      moodPose = undefined;
+      return;
+    }
+    // The edge is only looked for when the waiting moods may play (a few bodies, twice).
+    const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty });
+    // Lamp or projector on: the head and the neck follow the aim exactly (the beam starts there).
+    const pose = mood.pose(now, world.body.aim[0]);
+    moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
+  }
+
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
@@ -559,12 +606,13 @@ export function startSession(
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
+      updateMood();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
-        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1,
+        world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -675,6 +723,7 @@ export function startSession(
         drawnFrames++;
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
+      expose('robotMood', mood.current ?? 'none');
       expose('projectionThrow', projector.throwRatio.toFixed(2));
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
@@ -730,6 +779,10 @@ export function startSession(
   }
 
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
+  // Any key, click, wheel or mouse move counts as the player being there (docs/34 § 5).
+  for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
+    window.addEventListener(type, () => mood.input(seconds()), { signal, passive: true, capture: true });
+  }
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; }, { signal });
   window.addEventListener('keyup', event => {
     const key = controlKey(event);
@@ -962,7 +1015,7 @@ export function startSession(
     applyKitPack(pack: KitPack) {
       return view.applyKitPack(pack);
     },
-    /** Draws the room's imported models (docs/36), owned by the caller like a kit pack. */
+    /** Draws the room's imported models (docs/37), owned by the caller like a kit pack. */
     applyModels(models: ImportedModels) {
       return view.applyModels(models);
     },

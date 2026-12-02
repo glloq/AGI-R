@@ -1,6 +1,6 @@
-# 36 — Modèles importés de Blender (lots P3a à P3d)
+# 37 — Modèles importés de Blender (lots P3a à P3d)
 
-Date : 2026-12-02. Contrats en vigueur que ce document précise sans les remplacer : [05 Pipeline Blender](05-blender.md), [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md). Décision : [ADR 0043](adr/0043-modeles-importes.md).
+Date : 2026-12-02. Contrats en vigueur que ce document précise sans les remplacer : [05 Pipeline Blender](05-blender.md), [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md). Décision : [ADR 0044](adr/0044-modeles-importes.md).
 
 Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose dans ses salles comme un élément du catalogue. Le modèle ne change **que ce qui est dessiné** : la collision, l’interaction et les signaux restent dans le JSON de la salle. Un modèle absent, refusé ou en cours de chargement laisse la salle jouable, dessinée avec le kit.
 
@@ -42,7 +42,7 @@ Un auteur fabrique un objet dans Blender, l’importe dans AGI-R Lab et le pose 
 | Coulisse | `slider`, course = sa largeur, 50 % par cran |
 | Levier, manivelle | `lever` (3 crans), `crank` (8 crans), autour du centre de la boîte |
 
-**Objet articulé (P3b).** Usage « Modèle articulé » : mécanisme `articulated` (schéma v17) à deux entrées, **`in`** (oui/non) et **`value`** (nombre). Chaque pièce mobile déclare son mouvement (tourne ou glisse), son axe local, sa course, son entrée et sa durée :
+**Objet articulé (P3b).** Usage « Modèle articulé » : mécanisme `articulated` (schéma v19) à deux entrées, **`in`** (oui/non) et **`value`** (nombre). Chaque pièce mobile déclare son mouvement (tourne ou glisse), son axe local, sa course, son entrée et sa durée :
 - entrée `in` : la pièce va à sa course complète tant que l’entrée est active, en `seconds` ;
 - entrée `value` : le cran reçu donne une part de la course (`positions`, 0 % puis 100 % par cran par défaut ; une coulisse reste entre ses deux bouts, une rotation peut faire des tours).
 
@@ -102,7 +102,7 @@ L’addon n’est qu’une aide : le jeu revalide tout à l’import et n’exé
 
 ## 9. Vérification
 
-- `tests/imported-models.test.ts` : manifeste et budgets, rôles des nœuds, lissage, bloc JSON du GLB, analyse des fixtures Blender `tests/fixtures/models/{borne,coffre}.glb` (générées par `tools/blender/make_model_fixtures.py`), rig déterministe, ajustement à la boîte, chaque usage → entité valide, schéma v17, export avec extras relu, diff et fusion, chargement avec modèles absents ou refusés. Avec `AGI_R_BLENDER` : addon dans Blender réel, et aller-retour d’un modèle réglé dont la charnière est renommée.
+- `tests/imported-models.test.ts` : manifeste et budgets, rôles des nœuds, lissage, bloc JSON du GLB, analyse des fixtures Blender `tests/fixtures/models/{borne,coffre}.glb` (générées par `tools/blender/make_model_fixtures.py`), rig déterministe, ajustement à la boîte, chaque usage → entité valide, schéma v19, export avec extras relu, diff et fusion, chargement avec modèles absents ou refusés. Avec `AGI_R_BLENDER` : addon dans Blender réel, et aller-retour d’un modèle réglé dont la charnière est renommée.
 - `tests/room-bundle.test.ts` : paquet v2.
 - `tests/e2e/imported-models.spec.ts` :
   - P3a : import, catalogue, pose, inspecteur, jeu, export pour Blender, fichier refusé ;

@@ -87,7 +87,7 @@ function numberInput(value: number, label: string, step: number, min: number, ma
 }
 
 /**
- * The importer (docs/36 § 5): reads a GLB, shows its budgets and nodes, lets the author choose
+ * The importer (docs/37 § 5): reads a GLB, shows its budgets and nodes, lets the author choose
  * how the model is used, test each moving part and clip, and stores it in « Mes modèles ». In
  * `replace` mode it shows what changed against the stored version and refuses to apply while a
  * part or clip is left without its node (P3d). Resolves with the stored model, or undefined.

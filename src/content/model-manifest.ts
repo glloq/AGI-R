@@ -2,7 +2,7 @@ import * as z from 'zod/mini';
 import { positionAt, type Positions } from './positions';
 
 /**
- * Imported 3D models (lot P3, docs/36-modeles-importes.md): a GLB made in Blender plus its
+ * Imported 3D models (lot P3, docs/37-modeles-importes.md): a GLB made in Blender plus its
  * manifest. The manifest is pure data, validated at every frontier (import, storage, export);
  * it never contains code. The GLB only ever changes what is drawn: collisions, interaction and
  * signals stay in the room JSON, so a missing or refused model leaves the room playable.

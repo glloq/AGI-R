@@ -4,7 +4,7 @@ import { loadingSlot, nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
-import { REST_AIM } from '../runtime/robot-body';
+import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
@@ -32,6 +32,9 @@ import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { SuspensionRig } from './suspension-rig';
+import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
+
+const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
@@ -52,6 +55,8 @@ export interface RobotLook extends PhotoAim {
   charge?: number;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
+  /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
+  mood?: MoodPose;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
@@ -80,7 +85,7 @@ export class View {
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
   private readonly dynamic: {
     entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
-    /** Drawn with an imported model (docs/36): a kit pack never replaces it. */
+    /** Drawn with an imported model (docs/37): a kit pack never replaces it. */
     own?: boolean;
     /** Parts and clips of an articulated imported model. */
     rig?: ModelRig;
@@ -89,7 +94,7 @@ export class View {
   private staticMeshes: T.Mesh[] = [];
   /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
   private packed: { entity: Entity; object: T.Object3D; own?: boolean }[] = [];
-  /** Imported models of the room (docs/36), once loaded. */
+  /** Imported models of the room (docs/37), once loaded. */
   private models?: ImportedModels;
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
@@ -577,7 +582,11 @@ export class View {
     if (!this.visual) {
       this.lowPoly.crouch(look.charge ?? 0);
       this.lowPoly.holdObject(Boolean(world.heldObject));
-      this.lowPoly.pointHead(world.body.head, look.yaw, look.pitch, look.roll ?? 0);
+      // A mood adds to the aim, within the neck's travel and the head's limits.
+      const mood = look.mood ?? NEUTRAL_MOOD;
+      this.lowPoly.express(mood);
+      this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
+        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
     }
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
@@ -698,7 +707,7 @@ export class View {
   }
 
   /**
-   * Draws the entities that name an imported model with it (docs/36), after the first frame:
+   * Draws the entities that name an imported model with it (docs/37), after the first frame:
    * until then, and whenever a model is missing, the kit visual stays (the room stays playable).
    * Returns the number of entities now shown with an imported model.
    */
@@ -912,7 +921,7 @@ export class View {
     // Markings are always drawn by the runtime: an imported model can never hide a clue.
     const marking = entity.mechanism?.type === 'decal';
     const glb = marking ? undefined : this.model?.nodes.get(entity.id);
-    // An imported model (docs/36) comes next, then a kit pack: both behave like GLB nodes (no merging).
+    // An imported model (docs/37) comes next, then a kit pack: both behave like GLB nodes (no merging).
     const own = glb || marking ? undefined : this.models?.instantiate(entity);
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);

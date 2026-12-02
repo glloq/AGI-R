@@ -1,4 +1,4 @@
-/* Importer of « Mes modèles » (docs/36): preview and report on the left, settings on the right.
+/* Importer of « Mes modèles » (docs/37): preview and report on the left, settings on the right.
    Loaded with the dialog, not at the start. */
 .model-dialog { width: min(94vw, 1180px); max-height: 92vh; padding: 0; overflow: hidden; }
 .model-dialog[open] { display: block; }

@@ -68,7 +68,7 @@ export function mount(host: HTMLElement) {
   };
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
-  // Imported models (docs/36) of the room shown, applied once loaded (the kit draws them before).
+  // Imported models (docs/37) of the room shown, applied once loaded (the kit draws them before).
   const models = modelCache(kitLifetime.signal);
   const dressModels = () => {
     const dressed = session;

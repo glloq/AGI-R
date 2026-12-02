@@ -41,8 +41,8 @@ const logic: MechanismType[] = [
 
 export const kitAssets = {
   block: { label: 'Bloc brut', size: [0.4, 0.4, 0.4], category: 'structure', mechanisms: ['photo-clue', 'photo-reader', 'door', 'slider', 'push-block'], decor: true },
-  'switch-panel': { label: 'Boîtier interrupteur', size: [0.22, 0.12, 0.22], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button'] },
-  'push-button': { label: 'Bouton champignon', size: [0.18, 0.14, 0.18], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button'] },
+  'switch-panel': { label: 'Boîtier interrupteur', size: [0.22, 0.12, 0.22], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'] },
+  'push-button': { label: 'Bouton champignon', size: [0.18, 0.14, 0.18], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'] },
   'logic-unit': { label: 'Module logique', size: [0.15, 0.13, 0.15], category: 'mécanisme', mechanisms: logic },
   'signal-lamp': { label: 'Voyant à dôme', size: [0.2, 0.16, 0.2], category: 'mécanisme', mechanisms: ['lamp'] },
   'blast-door': { label: 'Porte industrielle', size: [1.4, 1, 0.15], category: 'structure', mechanisms: ['door', 'slider'] },
@@ -90,11 +90,11 @@ export const kitAssets = {
   ladder: { label: 'Échelle murale', size: [0.5, 2.2, 0.08], category: 'décor', mechanisms: [], decor: true },
   'desk-lamp': { label: 'Lampe de bureau', size: [0.2, 0.4, 0.2], category: 'décor', mechanisms: [], decor: true },
   monitor: { label: 'Écran', size: [0.5, 0.4, 0.2], category: 'décor', mechanisms: [], decor: true },
-  keypad: { label: 'Clavier mural', size: [0.2, 0.3, 0.05], category: 'décor', mechanisms: [], decor: true },
+  keypad: { label: 'Clavier mural', size: [0.2, 0.3, 0.05], category: 'décor', mechanisms: ['keypad'], decor: true },
   fan: { label: 'Ventilateur', size: [0.6, 0.6, 0.12], category: 'décor', mechanisms: [], decor: true },
   generator: { label: 'Générateur', size: [1, 0.8, 0.6], category: 'décor', mechanisms: [], decor: true },
   tank: { label: 'Citerne', size: [0.8, 1.6, 0.8], category: 'décor', mechanisms: [], decor: true },
-  valve: { label: 'Vanne', size: [0.4, 0.4, 0.15], category: 'décor', mechanisms: [], decor: true },
+  valve: { label: 'Vanne', size: [0.4, 0.4, 0.15], category: 'décor', mechanisms: ['selector'], decor: true },
   sign: { label: 'Panneau de signalisation', size: [0.6, 1.2, 0.08], category: 'décor', mechanisms: [], decor: true },
   'cable-tray': { label: 'Chemin de câbles', size: [2, 0.15, 0.3], category: 'décor', mechanisms: [], decor: true },
   pallet: { label: 'Palette', size: [1.2, 0.15, 0.8], category: 'décor', mechanisms: [], decor: true },
@@ -156,7 +156,7 @@ const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAss
 };
 
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
-  switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button',
+  switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button', 'step-button': 'push-button', selector: 'valve', keypad: 'keypad',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
   mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',

@@ -35,7 +35,7 @@ export function mountStudioKit(host: HTMLElement, context: {
   /** Validates a room GLB against the room (one agirId root per entity) and dresses the room with it. */
   importModel(bytes: ArrayBuffer): Promise<number | undefined>;
   removeModel(): Promise<void>;
-  /** Imported models loaded for the room (docs/36), exported fitted to their entities. */
+  /** Imported models loaded for the room (docs/37), exported fitted to their entities. */
   models?(): ImportedModels | undefined;
 }) {
   const status = host.querySelector<HTMLElement>('[data-studio-kit-status]')!;

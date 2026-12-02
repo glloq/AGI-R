@@ -3,7 +3,7 @@ import {
 } from 'three';
 
 /**
- * Preview of the importer (docs/36 § 5): one small WebGL context while the dialog is open, a
+ * Preview of the importer (docs/37 § 5): one small WebGL context while the dialog is open, a
  * frame drawn only when something changes (a setting, a test slider, a drag), never per
  * animation frame. The green box is the entity box the model will fill.
  */

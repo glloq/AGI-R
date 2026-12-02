@@ -1,6 +1,6 @@
 // Studio et pipeline Blender.
 import { expect, test } from '@playwright/test';
-import { east, west, approachPrompt } from './helpers';
+import { east, west, approachPrompt, ROOM_SCHEMA_VERSION } from './helpers';
 
 test('exporte et réimporte le GLB sans écraser les liaisons JSON', async ({ page }, testInfo) => {
   await page.goto('./?page=atelier');
@@ -169,7 +169,7 @@ test('importe une salle JSON validée et exporte le schéma pour l’éditeur', 
   for await (const chunk of stream) chunks.push(chunk);
   const schema = JSON.parse(Buffer.concat(chunks).toString());
   expect(schema.properties.links).toBeDefined();
-  expect(schema.properties.schemaVersion.const).toBe(17);
+  expect(schema.properties.schemaVersion.const).toBe(ROOM_SCHEMA_VERSION);
 });
 
 test('construit et joue une salle fermée depuis les formulaires du Studio', async ({ page }) => {
@@ -298,7 +298,7 @@ test('ajoute une rampe, un ascenseur et un plafonnier depuis le menu des éléme
   await expect(editor).toHaveValue(/"shape": "ramp"/);
   await expect(editor).toHaveValue(/"type": "elevator"/);
   await expect(editor).toHaveValue(/"style": "ceiling"/);
-  await expect(editor).toHaveValue(/"schemaVersion": 17/);
+  await expect(editor).toHaveValue(new RegExp(`"schemaVersion": ${ROOM_SCHEMA_VERSION}`));
 });
 
 test('habille la face intérieure d’un mur et tourne un bloc d’un quart de tour depuis l’inspecteur', async ({ page }) => {

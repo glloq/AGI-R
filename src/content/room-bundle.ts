@@ -11,7 +11,7 @@ export { modelIdsOf };
  * A room with the images it uses, in one JSON file (E7): what a creator sends to someone else.
  * Bundled images (`img-…`) ship with the game and are not copied; imported textures (`tex-…`)
  * travel as base64 bytes and are checked again (type, size, dimensions) when stored.
- * Version 2 (docs/36) adds the imported models the room names: GLB bytes and manifest, checked
+ * Version 2 (docs/37) adds the imported models the room names: GLB bytes and manifest, checked
  * again (header, size, manifest) here and fully (budgets) when they are drawn.
  */
 export const ROOM_BUNDLE_FORMAT = 'agi-r-room-bundle';

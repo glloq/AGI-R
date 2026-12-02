@@ -518,7 +518,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
             : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
               : mechanism.type === 'compare' ? (sourceEntity
-                ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank'].includes(sourceEntity.mechanism?.type ?? ''))}.`
+                ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank', 'selector', 'step-button'].includes(sourceEntity.mechanism?.type ?? ''))}.`
                 : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Connexions » ci-dessous.')
                 : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
                   : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
@@ -922,6 +922,60 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Comparateur'), field('Actif quand le nombre reçu est', mode), valueField, maxField, valuesField);
   }
 
+  /** Names of steps (selector, step button): one field each, removable, applied when left. */
+  function namesField(entity: Entity, names: readonly string[], save: (names: string[]) => void, min: number) {
+    const box = el('div', { className: 'answer-list' });
+    box.dataset.field = 'labels';
+    names.forEach((name, index) => {
+      const input = el('input', { value: name, maxLength: 16 });
+      input.setAttribute('aria-label', `Nom du cran ${index + 1}`);
+      input.onchange = () => save(names.map((item, i) => i === index ? input.value.trim() || item : item));
+      const remove = el('button', { type: 'button', disabled: names.length <= min, title: 'Retirer ce cran' }, '×');
+      remove.setAttribute('aria-label', `Retirer le cran ${index + 1}`);
+      remove.dataset.removeName = String(index);
+      remove.onclick = () => redraw(() => save(names.filter((_, i) => i !== index)), '[data-add-name]');
+      box.append(el('div', { className: 'answer-row' }, input, remove));
+    });
+    const add = el('button', { type: 'button', disabled: names.length >= 12 }, '+ Ajouter un cran');
+    add.dataset.addName = '';
+    add.onclick = () => redraw(() => save([...names, `Cran ${names.length + 1}`]), '[data-add-name]');
+    return el('div', { className: 'answers-field' }, box, add);
+  }
+  /** Rotary selector (v18): named positions; it sends the position's number (1, 2…). */
+  function selectorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'selector' }>) {
+    const axisField = mechanismField(entity, mechanism, 'axis', mechanismFields.selector.axis);
+    return el('section', {}, el('h3', {}, 'Sélecteur rotatif'),
+      el('p', { className: 'hint' }, `E ouvre ses ${mechanism.labels.length} positions ; il envoie le numéro de la position choisie.`),
+      ...(axisField ? [axisField] : []),
+      namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels }), 2));
+  }
+  /** Step button (v18): each press goes to the next step, back to 1 after the last. */
+  function stepButtonSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'step-button' }>) {
+    const count = el('input', { type: 'number', min: '2', max: '12', step: '1', value: String(mechanism.count) });
+    count.dataset.field = 'count';
+    count.onchange = () => {
+      const next = Math.round(count.valueAsNumber);
+      if (!(next >= 2 && next <= 12)) {
+        editor.report('Crans : de 2 à 12.');
+        return;
+      }
+      // Names follow the count: cut, or completed with « Cran n ».
+      const labels = mechanism.labels ? Array.from({ length: next }, (_, i) => mechanism.labels![i] ?? `Cran ${i + 1}`) : undefined;
+      withMechanism<typeof mechanism>(entity, { count: next, labels });
+      void render(true);
+    };
+    const named = checkbox('Nommer les crans', Boolean(mechanism.labels), on => withMechanism<typeof mechanism>(entity, {
+      labels: on ? Array.from({ length: mechanism.count }, (_, i) => `Cran ${i + 1}`) : undefined,
+    }));
+    const section = el('section', {}, el('h3', {}, 'Bouton à crans'),
+      el('p', { className: 'hint' }, 'Chaque appui (E) passe au cran suivant, puis revient au premier ; il envoie le numéro du cran.'),
+      field('Nombre de crans', count), named);
+    if (mechanism.labels) {
+      section.append(namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels, count: labels.length }), 2));
+    }
+    return section;
+  }
+
   const reading = actions.reading;
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
@@ -951,6 +1005,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
       else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
+      else if (mechanism?.type === 'step-button') section = stepButtonSection(entity, mechanism);
+      else if (mechanism?.type === 'selector') section = selectorSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);
       else if (mechanism?.type === 'ai-console') section = await consoleSection(entity, mechanism);
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);

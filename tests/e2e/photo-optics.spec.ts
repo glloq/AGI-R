@@ -1,6 +1,6 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
-import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, turnSteps, west } from './helpers';
+import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, turnSteps, west, ROOM_SCHEMA_VERSION } from './helpers';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -134,7 +134,7 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
-  expect(room.schemaVersion).toBe(17);
+  expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   const disk = room.entities.find((entity: { id: string }) => entity.id === 'photo-floppy-1-blank').mechanism.disk;
   expect(disk).toMatchObject({ kind: 'photo', photo: { image: 'img-moire-7-a', code: 'trame-a' }, writeProtected: true });
 });

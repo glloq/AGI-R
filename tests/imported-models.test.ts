@@ -224,12 +224,13 @@ test('P3a : chaque rôle donne une entité valide du moteur, au sol et à la tai
   expect(() => createPiece({ entities: [] }, `model:${ID}`)).toThrow(/inconnu/);
 });
 
-test('schéma v17 : migration exacte depuis v16, un modèle articulé désigne un modèle importé', () => {
-  const v16 = { schemaVersion: 16, id: 'ancienne', title: 'Ancienne', spawn: [0, 0, 0], entities: [{ id: 'b', label: 'B', position: [0, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#808080', solid: true }], links: [] };
-  expect(migrateRoom(v16)).toEqual({ ...v16, schemaVersion: 17 });
+test('schéma v19 : migration exacte depuis v18, un modèle articulé désigne un modèle importé', () => {
+  const v18 = { schemaVersion: 18, id: 'ancienne', title: 'Ancienne', spawn: [0, 0, 0], entities: [{ id: 'b', label: 'B', position: [0, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#808080', solid: true }], links: [] };
+  expect(ROOM_SCHEMA_VERSION).toBe(19);
+  expect(migrateRoom(v18)).toEqual({ ...v18, schemaVersion: 19 });
   const chest = { id: 'coffre', label: 'Coffre', position: [0, 0.2, 0], size: [0.6, 0.4, 0.4], color: '#808080', solid: true, mechanism: { type: 'articulated' } };
-  expect(roomSchema.safeParse({ ...v16, schemaVersion: 17, entities: [chest] }).success).toBe(false);
-  expect(roomSchema.safeParse({ ...v16, schemaVersion: 17, entities: [{ ...chest, importedModel: 'mdl-xyz' }] }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...v18, schemaVersion: 19, entities: [chest] }).success).toBe(false);
+  expect(roomSchema.safeParse({ ...v18, schemaVersion: 19, entities: [{ ...chest, importedModel: 'mdl-xyz' }] }).success).toBe(false);
   const parsed = room([{ ...chest, importedModel: ID }, { id: 'inter', label: 'Inter', position: [1, 0.2, 0], size: [0.2, 0.2, 0.2], color: '#808080', solid: false, mechanism: { type: 'switch', initial: false } },
     { id: 'levier', label: 'Levier', position: [2, 0.2, 0], size: [0.1, 0.4, 0.1], color: '#808080', solid: false, mechanism: { type: 'lever', axis: 'x', detents: [0, 0.5, 1] } }],
   [{ from: 'inter', to: 'coffre', input: 'in' }, { from: 'levier', to: 'coffre', input: 'value' }]);
@@ -317,7 +318,7 @@ test('chargement : un modèle absent ou refusé laisse le kit, les autres sont c
   }
 });
 
-/** Real Blender (AGI_R_BLENDER: `blender`, or a bpy shim, docs/36 § 8): skipped without it. */
+/** Real Blender (AGI_R_BLENDER: `blender`, or a bpy shim, docs/37 § 8): skipped without it. */
 const blender = process.env.AGI_R_BLENDER;
 async function runBlender(script: string, ...args: string[]) {
   const { execFileSync } = await import('node:child_process');

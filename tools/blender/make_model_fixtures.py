@@ -1,4 +1,4 @@
-"""Builds the imported-model fixtures (docs/36) with Blender's own glTF exporter.
+"""Builds the imported-model fixtures (docs/37) with Blender's own glTF exporter.
 
 Usage: blender --background --python tools/blender/make_model_fixtures.py -- <output dir>
 

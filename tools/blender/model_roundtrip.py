@@ -1,4 +1,4 @@
-"""Round-trips an imported model (docs/36) through Blender's glTF operators, as an artist would.
+"""Round-trips an imported model (docs/37) through Blender's glTF operators, as an artist would.
 
 Usage: blender --background --python tools/blender/model_roundtrip.py -- <input.glb> <output.glb>
 

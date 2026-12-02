@@ -79,3 +79,16 @@ export function capabilityRefusal(id: CapabilityId, status: CapabilityStatus): s
 export function resolveCapabilities(context: CapabilityContext): Readonly<Record<CapabilityId, boolean>> {
   return Object.freeze(Object.fromEntries(capabilityIds.map(id => [id, capabilityAvailable(id, context)])) as Record<CapabilityId, boolean>);
 }
+
+/**
+ * Seconds without any key or mouse input before R-01's waiting reactions (glances, sighs, sleep,
+ * vertigo at an edge: docs/36-animations-robot.md § 5). Set per level in « Réglages niveau ».
+ */
+export const IDLE_DELAY = { min: 10, max: 120, default: 30 } as const;
+
+/** Delay of the waiting reactions of a level, or null when the level turns them off. */
+export function idleDelay(settings: { readonly idleReactions?: { readonly enabled: boolean; readonly delay: number } } | undefined): number | null {
+  const reactions = settings?.idleReactions;
+  if (!reactions) return IDLE_DELAY.default;
+  return reactions.enabled ? reactions.delay : null;
+}
