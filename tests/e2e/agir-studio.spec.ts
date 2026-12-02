@@ -1034,10 +1034,13 @@ test('plan d’étage : étage de bureau en 2D, murs verrouillés en 3D, plafond
     await page.waitForTimeout(1000);
     await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plan-3d.png` });
   }
-  // Back in the plan from the room panel (nothing selected): a new room drawn east of the
-  // corridor, a door to it, applied to this room.
-  await selectEntity(page, '');
-  await page.locator('[data-object-settings]').getByRole('button', { name: 'Plan d’étage…' }).click();
+  // Back in the plan from the tab « Général » of « Réglages niveau »: a new room drawn east of
+  // the corridor, a door to it, applied to this room.
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Général' }).click();
+  await expect(level).toContainText(/Plan d’étage : \d+ pièce/);
+  await level.getByRole('button', { name: 'Ouvrir le plan d’étage…' }).click();
   await expect(plan).toHaveAttribute('data-plan-rooms', '8');
   const box = (await plan.boundingBox())!;
   // The plan spans x −10..10 and z −7..7 around its centre: the corridor ends at x = 8.
