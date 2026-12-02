@@ -134,16 +134,16 @@ Vérifié par `tests/lit-material.test.ts` et `tests/e2e/warmup.spec.ts` (aucune
 
 La page attend, à la présentation suivante, que le processus graphique ait filtré l'environnement. La lecture `ReadPixels` vient de la composition logicielle du mode sans tête ; sur une vraie carte l'attente prendra une autre forme et une autre durée (**NON MESURÉ**), mais le travail de filtrage, lui, existe partout.
 
-**Ce qui a été trouvé en le mesurant.** L'environnement est le même pour toutes les salles ; chaque vue le reconstruisait, et ne libérait que sa texture — ce qui, pour une cible de rendu, ne libère rien. `node tools/engine-audit/room-cycles.mjs <nom> --trips 6 --profile fluid`, Démo ↔ Hauteurs (l'outil relève maintenant les tâches longues de chaque aller-retour). Données : `data/room-cycles-qualite-avant.json`, `-qualite-apres.json`, `-normal-taches.json`.
+**Ce qui a été trouvé en le mesurant.** L'environnement est le même pour toutes les salles ; chaque vue le reconstruisait, et ne libérait que sa texture — ce qui, pour une cible de rendu, ne libère rien. `node tools/engine-audit/room-cycles.mjs <nom> --trips 6 --profile fluid`, Démo ↔ Hauteurs (l'outil relève maintenant les tâches longues de chaque aller-retour). Données : `data/room-cycles-qualite-avant.json`, `-qualite-apres.json`, `-normal-taches.json`, `-eco-taches.json`.
 
-| Par aller-retour (deux changements de salle) | Qualité avant | Qualité après | Normal |
-|---|---:|---:|---:|
-| Tâches longues, somme | 3 329 à 3 512 ms | **1 205 à 1 259 ms** | 952 à 1 057 ms |
-| Plus longue tâche | 1 649 à 1 811 ms | **681 à 763 ms** | 508 à 600 ms |
-| Cibles de rendu vivantes | +72 (39 → 471 en six) | **39, plat** | 3, plat |
-| Textures vivantes | +2 | **13, plat** | 12, plat |
-| Tampons vivants | +8 | **118, plat** | 117, plat |
-| Tableaux de sommets vivants | +6 | **36, plat** | 36, plat |
+| Par aller-retour (deux changements de salle) | Qualité avant | Qualité après | Normal | Éco |
+|---|---:|---:|---:|---:|
+| Tâches longues, somme | 3 329 à 3 512 ms | **1 205 à 1 259 ms** | 952 à 1 057 ms | 775 à 896 ms |
+| Plus longue tâche | 1 649 à 1 811 ms | **681 à 763 ms** | 508 à 600 ms | 409 à 503 ms |
+| Cibles de rendu vivantes | +72 (39 → 471 en six) | **39, plat** | 3, plat | 3, plat |
+| Textures vivantes | +2 | **13, plat** | 12, plat | 12, plat |
+| Tampons vivants | +8 | **118, plat** | 117, plat | 117, plat |
+| Tableaux de sommets vivants | +6 | **36, plat** | 36, plat | 36, plat |
 
 Chaque salle visitée en Qualité laissait sur la carte une texture cube de 256 px en demi-flottants avec ses six niveaux — 4,0 Mio, **calculé** (6 faces × 8 octets × 87 360 pixels), la mémoire graphique n'étant pas mesurable — soit environ 310 Mio pour qui enchaînerait les 78 salles livrées (extrapolation : le Player emploie la même vue, mais la fuite n'a été mesurée que dans le Lab). L'estimation des textures affichée par le moteur ne la comptait pas.
 
@@ -160,7 +160,7 @@ Chaque salle visitée en Qualité laissait sur la carte une texture cube de 256 
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ (B02, scène « Une seule lampe », exigé par l'ADR 0045) |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
-| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs, Normal et Qualité ; Éco non joué) |
+| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs, dans les trois profils) |
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |

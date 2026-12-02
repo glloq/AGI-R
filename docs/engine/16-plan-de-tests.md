@@ -12,7 +12,7 @@
 | `npm run audit:imports` | graphe d'imports, rapport | 0 cycle, 0 frontière franchie |
 | `npm run bench:sim` | coût et déterminisme de la simulation | 312 empreintes identiques à la référence |
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
-| `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
+| `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité et Éco, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
 | `node tools/engine-audit/load-trace.mjs` | composition des plus longues tâches d'un chargement, par profil | première salle en Qualité : 1,5 s d'attente du processus graphique ([11 § 8](11-benchmarks.md)) |
 | `node tools/engine-audit/warmup-census.mjs` | programmes liés jusqu'à la fin du préchauffage, par profil et par jeu de lumières | 55 / 56 / 62, aucune source liée deux fois ([11 § 7](11-benchmarks.md)) |
 
@@ -47,7 +47,7 @@
 
 ## Manques, par priorité
 
-1. **Allers-retours en navigateur** : faits par outil ([11 § 6 et § 8](11-benchmarks.md)), deux fuites trouvées et corrigées ; une version courte est dans la suite (`room-cycles.spec.ts`). Reste : le Player, le mode édition, le profil Éco, d'autres paires de salles.
+1. **Allers-retours en navigateur** : faits par outil ([11 § 6 et § 8](11-benchmarks.md)), deux fuites trouvées et corrigées ; une version courte est dans la suite (`room-cycles.spec.ts`). Reste : le Player, le mode édition, d'autres paires de salles.
 2. **Comparaisons visuelles par profil** sur des scènes de référence (marquage révélé, projection) : une seule comparaison automatique existe (filtrage, sur la scène d'indice d'ombre). Un outil de capture par profil reste à écrire.
 3. **Lisibilité des indices d'ombre avec une lecture** : comparée en vue d'ensemble seulement ; la vue rapprochée du robot et un écran réel restent à faire. Leçon de ce chantier : la vue d'édition sous « lumière de travail » ne dessine aucune ombre, une comparaison d'images y est vide de sens (première version du test, corrigée).
 4. **Firefox** : aucune exécution automatique.

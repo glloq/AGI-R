@@ -45,7 +45,7 @@
 - **`View` embarque les outils d'édition** dans le Player (gizmo, coupe des murs).
 - **Capteurs réévalués à chaque tick**, `getObjectByName` par optique et par image, diagnostics de la session recalculés par passe : relevés, non traités, coût sous le seuil de mesure.
 - **Les deux anomalies de chargement de l'audit sont instruites** : 59 programmes en Éco sur B06 (artefact du protocole court, [11 § 7](11-benchmarks.md)) ; tâche de 1,8 s en Qualité (environnement de reflets filtré par la carte, [11 § 8](11-benchmarks.md)). Reste : la première salle en Qualité d'une visite paie encore cette construction, jamais mesurée sur une vraie carte.
-- **Allers-retours de salles** mesurés dans le Lab en essai, sur une paire de salles, en Normal et en Qualité ; ni le Player, ni le mode édition, ni l'Éco.
+- **Allers-retours de salles** mesurés dans le Lab en essai, sur une paire de salles, dans les trois profils ; ni le Player, ni le mode édition.
 - **Diagnostic « Pourquoi ? »** : pas de raison détaillée pour les lecteurs photo, les matrices et les plaques de poids ([18](18-diagnostic-pourquoi.md)).
 - **Régulateur de résolution** réglé sans matériel réel.
 - **Onglet du Lab** : pas de section « Harmonisation graphique », pas de comparaison de profils dans la vue.
@@ -78,7 +78,7 @@
 1. **Qualifier L06 et L14 sur matériel** (HD 4400, HD 520 ; Chromium et Firefox ; protocole complet) et trancher V1, V2.
 2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
 3. **Première salle en Qualité** : mesurer la construction de l'environnement sur une vraie carte, puis décider entre le garder, le réduire à 128 px ou le livrer précalculé (les deux derniers changent l'image ou le poids du téléchargement).
-4. **Allers-retours dans le Player, en édition et en Éco** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
+4. **Allers-retours dans le Player et en édition** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
 5. **V7 puis V6** : objectifs dans les données (le diagnostic « Pourquoi ? » est fait), puis projecteur à disquette ; raisons détaillées des lecteurs photo, matrices et plaques de poids.
 6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
 7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.
