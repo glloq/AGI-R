@@ -32,7 +32,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
-## Inspecteur contextuel, lot INS-1 (2026-12-02)
+## Inspecteur contextuel, lots INS-1 et INS-2 (2026-12-02)
 
 Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
 
@@ -45,7 +45,13 @@ Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du c
 - **Mesures** (relevé navigateur de 44 objets, hauteur de l'inspecteur à 294 px de large) : interrupteur 1 392 → 646 px, terminal 1 924 → 842, affiche 2 913 → 1 014, sol 1 652 → 568, décor du kit 1 015 → 279. Tableau complet dans docs/34 § 8. Temps de construction du panneau non mesuré.
 - **Tailles de build** (gzip -9, base `018087a` → branche) : module d'édition chargé à « Éditer » 50,9 → 51,8 Kio ; CSS 8,40 → 8,52 Kio ; démarrage et page du Lab inchangés. Aucun effet sur le rendu, le runtime ni le schéma (v14).
 - **Vérification** : `npm run typecheck`, `npm run lint`, `npm test` (91 fichiers, 595 tests, dont les nouveaux tests du profil d'inspecteur et des connexions) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, `--workers=3`) : **121/121 passés**. Les scénarios touchés sont réécrits sur la nouvelle interface : liaison par « Relier la sortie à », câblage de la salle, lecture repliée, finition repliée, Place et taille repliée, sans bouton « Appliquer ».
-- **Prochaines tâches** : INS-2 (descripteurs de champs par mécanisme, libellés français, degrés, test de couverture du schéma), INS-4 (texte enrichi des panneaux, schéma v15), INS-3, INS-5, INS-6.
+
+**INS-2 (même jour)** : descripteurs des champs de mécanisme (`content/mechanism-fields.ts`). Chaque clé de chaque mécanisme a un libellé français, une unité, une conversion (degrés, %) et un groupe (principal ou réglages fins), ou bien le nom de la section qui la règle. La couverture est vérifiée par le type TypeScript et par `tests/mechanism-fields.test.ts`, qui compare au schéma zod et aux valeurs des scènes livrées.
+- **Champs devenus éditables** : ordre d'une séquence, ouverture d'une coulisse, grille d'une matrice photosensible, écran de superposition d'un affichage, réaction de la console à une disquette, type, luminaire et orientation d'une lumière, transmission par canal d'un filtre, spectres absents (« Toutes les couleurs »).
+- **Défaut corrigé** : un bouton du panneau (séquence, matrice) ne redessinait pas le panneau tant qu'il gardait le focus.
+- **Tailles** (gzip -9) : module d'édition 51,8 → 55,1 Kio, CSS 8,52 → 8,61 Kio ; démarrage et jeu inchangés.
+- **Vérification** : typecheck, lint, `npm test` (92 fichiers, 601 tests) et build passent. E2e à 3 workers : 121/122. L'échec est « filtre partiel, diaphragme et matrice photosensible », un scénario de conduite en temps réel qui ne touche pas l'éditeur ; relancé seul, il passe 2/2. Le nouveau scénario INS-2 (compteur, degrés d'une coulisse, séquence, lentille cylindrique, matrice) passe.
+- **Prochaines tâches** : INS-4 (texte enrichi des panneaux, schéma v15), INS-3, INS-5, INS-6.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
