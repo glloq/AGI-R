@@ -975,6 +975,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** A room rebuilt by the floor plan: may move its walls, floors and ceilings (one undo step). */
     commitPlan(candidate: unknown) { return commit(candidate, selected, true); },
     select(id: string | undefined) { select(id); },
+    /** Ctrl+Z / Ctrl+Y from a dialog that has the focus (level settings). */
+    undo() { travel(past, future); },
+    redo() { travel(future, past); },
     /** Reloads the imported textures offered as materials (after an import or a deletion). */
     async refreshTextures() {
       const { listPictures } = await import('../loading/pictures');

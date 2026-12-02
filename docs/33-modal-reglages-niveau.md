@@ -1,6 +1,6 @@
 # Modal « Réglages du niveau » — audit de l'UI et proposition
 
-Statut : PROPOSITION, rien n'est implémenté par ce document. Audit sur `cffdd00` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 8) ; implémentation : voir [STATUS](STATUS.md). Audit sur `cffdd00` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [30 Paramètres du niveau](30-parametres-niveau.md), [31 Ghost Protocol](31-ghost-protocol.md), [14 Chargement adaptatif](14-adaptive-loading.md) (§ 8 et TR-01), [20 AGI-R Studio](20-agir-studio.md).
 
 Demande du concepteur : réunir dans **un seul bouton « Réglages niveau »** tous les réglages propres au niveau, hors construction, placement et apparence des objets. Le bouton ouvre un modal d'au moins ¾ de la page, en onglets : Général, Ambiance, Robot, Ghost Protocol, Browser Protocol, Écran de chargement. C'est le niveau que l'on teste puis que l'on exporte.
@@ -76,6 +76,17 @@ Charger · Exporter · Nouvelle scène · Plan · Éditer · **Réglages niveau*
 - **Pied du modal** : nombre d'erreurs et d'avertissements (onglet « ✓ Vérification », § 3.7), « Tester le niveau » (ferme le modal et passe en jeu sur le document validé, même runtime), « Exporter » (JSON ou avec images) qui affiche d'abord les avertissements s'il y en a, sans bloquer.
 - Module chargé à la demande au premier clic (`import()`), sans Three.js : le plan 2D (`studio.ts`) pourra l'ouvrir plus tard. Aucun coût au démarrage ni par image.
 
+## 2 bis. Implémentation (2026-12-02)
+
+RM-1, RM-2 (sans manifeste de campagne), LD-1 et BP-1 sont implémentés et testés : [ADR 0037](adr/0037-reglages-niveau-en-modal.md), [STATUS](STATUS.md). Écarts avec la proposition ci-dessous :
+
+- Général : pas de départ du robot (décision 5), pas d'objectifs de la scène (ils restent dans Tests › Validation technique).
+- Ambiance : pas de préréglages d'ambiance (le style de salle de l'onglet Général règle déjà la lumière).
+- Robot : l'état affiché est l'état au départ dans la salle seule (sans campagne ni capacités déjà acquises).
+- Ghost Protocol : pas d'export des archives fictives (GP-3 restant).
+- Browser Protocol : déclencheurs `enter` et `signal` seulement.
+- Scène Lab de référence : « Archives fictives : journaux du navigateur » (`browser-logs`).
+
 ## 3. Contenu des onglets
 
 Légende : **E** existe déjà (déplacé), **UI** champ du schéma sans interface aujourd'hui, **N** nouveau champ de schéma (migration v14), **C** donnée calculée, non stockée.
@@ -88,12 +99,10 @@ Légende : **E** existe déjà (déplacé), **UI** champ du schéma sans interfa
 | Identifiant stable, en lecture seule, bouton copier | UI |
 | Taille (salle fermée) ou résumé du plan d'étage (pièces, portes) avec « Ouvrir le plan… » | E |
 | Style de salle | E |
-| Départ du robot : coordonnées X/Y/Z affichées, « Placer dans la vue » (ferme le modal et arme l'outil), « Utiliser la position actuelle du robot » | E + UI |
-| Orientation de départ du robot (quart de tour ou degrés) | N, facultatif ; aujourd'hui le robot part toujours dans la même direction |
 | Résumé : objets, mécanismes, liaisons, lumières, textures importées et leur poids | C |
 | Objectifs de la scène (si la scène du Lab en déclare) | C, lu depuis `sandbox-objectives` ; lecture seule |
 
-Pas de champ « description » ni « difficulté » tant qu'aucun écran ne les affiche (docs/30 § 2 : pas de nouveau champ sans usage).
+Pas de départ du robot dans cet onglet (décision du 2026-12-02) : le robot se place dans la scène comme un objet, en le sélectionnant (ligne Robot de l'arborescence). Pas de champ « description » ni « difficulté » tant qu'aucun écran ne les affiche (docs/30 § 2 : pas de nouveau champ sans usage).
 
 ### 3.2 Ambiance
 
@@ -119,7 +128,6 @@ Aucun bouton « couper toutes les ombres » : l'ombre du spot fonctionnel est un
 | Pour « Par disquette » : disquette(s) qui l'accordent dans la salle et console AGI-R qui l'accepte, avec « Sélectionner » ; avertissement si aucune | C (LS-4, docs/30 § 3 bis) |
 | Batterie : activée, capacité | E |
 | Batterie : consommation par mètre, par radian, par seconde de lampe, par action, au repos ; estimation « autonomie ≈ N mètres en ligne droite » | UI + C |
-| Lampe allumée au départ | N, facultatif, seulement si la lampe est `start` |
 
 Les préférences « modèle du robot » (low poly / détaillé) restent dans ⚙ Réglages : c'est un choix du joueur, pas du niveau.
 
@@ -159,7 +167,7 @@ Prolonger le Ghost Protocol hors du jeu : le complexe R-01 « parle » aussi dan
 - **Écriture seule** au premier lot : le jeu écrit, il ne lit jamais la console ni les cookies. Rien ne change le World, la sauvegarde, le rejeu ni l'empreinte de salle.
 - Données seulement : texte simple (`textContent` côté jeu, chaîne brute côté console), **styles choisis dans une liste fermée** (`terminal`, `warning`, `glitch`, `plain`). Pas de CSS libre : `%c` accepte `background:url(...)`, qui déclencherait une requête réseau depuis la console.
 - Aucune requête, aucun tiers, aucune collecte, aucun identifiant du joueur, aucune détection des outils de développement, aucune instruction adressée à un assistant (pas d'injection de prompt).
-- Cookies : préfixe `agi-r-`, `Path` = base du jeu (`/AGI-R/` en production, sinon tous les dépôts de `*.github.io` du même compte les recevraient), `SameSite=Strict`, `Secure` en HTTPS, durée bornée (session par défaut, 7 jours au plus), 4 cookies et 200 caractères au plus par niveau. Effacés par « Nouvelle partie » et par un bouton du Studio. Ce sont des cookies de jeu, sans suivi ; une ligne dans l'Aide le dit.
+- Cookies : préfixe `agi-r-`, `Path` = base du jeu (`/AGI-R/` en production, sinon tous les dépôts de `*.github.io` du même compte les recevraient), `SameSite=Strict`, `Secure` en HTTPS, durée bornée (session par défaut, 7 jours au plus), 4 cookies et 200 caractères au plus par niveau. Effacés par leur durée ou par le bouton « Effacer les cookies du jeu » du Studio (le Player n'a pas de « Nouvelle partie »). Ce sont des cookies de jeu, sans suivi ; une ligne dans l'Aide le dit.
 - Zéro coût : aucun travail par image ; émission sur événements explicites, module importé seulement si le niveau en déclare.
 
 ### 4.3 Données proposées (v14, facultatif)
@@ -182,7 +190,7 @@ Prolonger le Ghost Protocol hors du jeu : le complexe R-01 « parle » aussi dan
 }
 ```
 
-- Déclencheurs bornés : `enter` (salle prête et jouable), `signal` (sortie d'une entité de la salle qui passe à la valeur indiquée, observée par la session en fin de tick, une seule fois par tentative), `exit` (sortie de la salle par une route de campagne). Références d'entité validées par le schéma.
+- Déclencheurs bornés : `enter` (salle prête et jouable), `signal` (sortie booléenne d'une entité de la salle qui passe à la valeur indiquée, observée par la session, une seule fois par session). Références d'entité validées par le schéma. Le déclencheur `exit` (sortie par une route de campagne) n'est pas implémenté.
 - `level` : `log`, `info`, `warn` (pas `error`, pour ne pas se confondre avec les vraies erreurs ni faire échouer les tests e2e qui surveillent la console).
 - Un cookie qui contient un ancien code Ghost est le cas d'usage naturel : l'avertissement « valeur égale à une vraie réponse d'un terminal » est une **erreur** (même règle que l'intersection réel/leurre).
 
@@ -196,11 +204,12 @@ Lecture d'un cookie à l'entrée de salle (« modifier un cookie ouvre une trapp
 
 ## 5. Écran de chargement par niveau — proposition
 
-### 5.1 Contrainte technique
+### 5.1 Quand les messages du niveau s'affichent (décision du 2026-12-02)
 
-Au **premier démarrage**, le niveau n'est pas connu quand l'écran V5 s'affiche (le catalogue global est dans le chunk de démarrage). Le niveau est connu pour tous les **chargements suivants** (carte compacte) : changement de scène du Lab, « Tester » du Studio, transition de salle du Player. Les messages de niveau ne s'appliquent qu'à ces cas ; le premier démarrage garde le catalogue global.
+Les messages du niveau s'affichent **dès le premier chargement du niveau par le joueur**, y compris au premier démarrage du jeu. L'écran V5 apparaît avant que la salle soit connue (catalogue global dans le chunk de démarrage), mais la session connaît la salle dès la construction du World, avant le premier rendu : elle transmet alors les messages du niveau à l'écran de chargement (`BootUpdate.level`), qui remplace la rotation en cours.
 
-Rappel docs/14 : la carte compacte n'affiche une transmission qu'après 1,5 s, et un chargement rapide n'en montre aucune. **Un message de chargement ne peut donc jamais être indispensable** (TR-01 : tout fragment nécessaire doit être consultable ailleurs, sans attendre ni recharger).
+- Le premier message du niveau s'affiche **aussitôt**, sans le délai de 1,5 s de la carte compacte, à chaque chargement du niveau (premier démarrage, changement de scène, « Tester », transition de salle du Player). La carte étant peinte avant le travail lourd (ADR 0035), il est vu au moins une image.
+- Aucun délai n'est ajouté pour le lire : un chargement très court ne le montre que brièvement. **Un message de chargement ne peut donc jamais être indispensable** (TR-01 : tout fragment nécessaire doit être consultable ailleurs, sans attendre ni recharger).
 
 ### 5.2 Données proposées (v14, facultatif)
 
@@ -219,7 +228,7 @@ Rappel docs/14 : la carte compacte n'affiche une transmission qu'après 1,5 s, e
 }
 ```
 
-- `title` : remplace « Chargement » sur la carte compacte pour ce niveau (statut réel conservé en dessous, erreurs prioritaires).
+- `title` : remplace l'étiquette « TRANSMISSION INTERNE · R-01 » pendant le chargement de ce niveau (statut réel conservé au-dessus, erreurs prioritaires).
 - `mode` : `global` (défaut, comportement actuel), `mix` (messages du niveau en premier puis rotation globale), `level` (messages du niveau seulement).
 - 1 à 12 textes de 160 caractères au plus (même limite que le catalogue global), identifiants uniques, texte brut.
 - Aucun délai ajouté, aucune influence sur la progression, même minuteur (6 s, arrêt sur prêt, erreur, onglet masqué), `prefers-reduced-motion` respecté.
@@ -238,7 +247,6 @@ Tout reste dans le document Room, bloc `settings` (pas de fichier à part), abse
 | `settings.ghostProtocol` | v13 | existe |
 | `settings.browserProtocol` | v14 | BP-1 |
 | `settings.loading` | v14 | LD-1 |
-| `settings.robot.heading`, `settings.robot.lampOn` (si retenus) | v14 | RM-2 |
 
 Une seule migration v13 → v14 (identité, champs facultatifs), `room-json-schema.ts` et `room-bundle.ts` mis à jour, tests d'aller-retour.
 
@@ -247,17 +255,17 @@ Une seule migration v13 → v14 (identité, champs facultatifs), `room-json-sche
 | Lot | Contenu | Critères d'acceptation |
 |---|---|---|
 | **RM-1** Modal | Bouton « Réglages niveau », modal à onglets Général / Ambiance / Robot / Ghost Protocol, contenu **existant déplacé** (aucun nouveau champ). Titre et consommations de batterie éditables (champs déjà au schéma). Retrait du bouton Éclairage de la barre, ambiance retirée du panneau flottant et de l'inspecteur. Pied : Tester, Exporter. | Annuler/rétablir dans le modal ; brouillon ; e2e `capabilities.spec.ts` et `ghost-protocol.spec.ts` adaptés au modal ; nouveau e2e : ouvrir, changer d'onglet au clavier, modifier l'ambiance, annuler, tester, exporter ; aucun coût au démarrage du Lab (module à la demande, mesuré). |
-| **RM-2** Vérification | État effectif des capacités, avertissements LS-4, onglet ou pied « Vérification », aperçu de réaction Ghost. Orientation de départ et lampe au départ si le concepteur les retient (v14). | Tests unitaires de `validateLevelSettings` (pure) ; e2e « Sélectionner » depuis un avertissement. |
-| **LD-1** Chargement | `settings.loading`, carte compacte par niveau, onglet avec aperçu. | Catalogue global inchangé au premier démarrage ; aucun délai ajouté (mesuré) ; minuteurs arrêtés ; mouvement réduit ; e2e Lab changement de scène. |
+| **RM-2** Vérification | État effectif des capacités, avertissements LS-4, onglet ou pied « Vérification », aperçu de réaction Ghost. | Tests unitaires de `validateLevelSettings` (pure) ; e2e « Sélectionner » depuis un avertissement. |
+| **LD-1** Chargement | `settings.loading`, messages du niveau dès son premier chargement, onglet avec aperçu. | Catalogue global inchangé sans `settings.loading` ; aucun délai ajouté (mesuré) ; minuteurs arrêtés ; mouvement réduit ; e2e Lab changement de scène. |
 | **BP-1** Browser Protocol | `settings.browserProtocol` en écriture seule (console + cookies), onglet, effacement à la nouvelle partie. Scène Lab « Archives fictives : journaux du navigateur ». | Zéro requête ajoutée ; aucun cookie hors `Path` du jeu ; aucun `console.error` ; rejeu et sauvegarde identiques avec et sans le bloc ; erreur si une valeur égale une vraie réponse. |
 | **GP-3** fin | Export des archives fictives depuis l'onglet Ghost. | Docs/31 § 5. |
 
 Ordre conseillé : RM-1 (sans nouveau schéma, gain immédiat), RM-2, puis LD-1 et BP-1 (indépendants, une seule migration v14 commune si livrés ensemble).
 
-## 8. Décisions à prendre par le concepteur
+## 8. Décisions du concepteur (2026-12-02)
 
-1. Retirer le bouton « Éclairage » de la barre (sources lumineuses ouvertes depuis l'onglet Ambiance et l'arborescence) : proposé oui.
-2. Ajouter l'onglet « Vérification » en plus des six, ou seulement le compteur dans le pied : proposé onglet.
-3. Browser Protocol : écriture seule au premier lot (proposé), ou lecture des cookies modifiés par le joueur comme mécanique (voir § 4.5) ?
-4. Écran de chargement : le titre et les messages de niveau ne valent que pour les chargements après le premier démarrage (contrainte § 5.1) : acceptable ?
-5. Orientation de départ et lampe allumée au départ du robot : à ajouter (v14) ou non ?
+1. **Bouton « Éclairage » retiré de l'en-tête** : les sources lumineuses s'ouvrent depuis l'onglet Ambiance.
+2. **Onglet « Vérification »** (erreurs et avertissements) en plus des six.
+3. **Browser Protocol en écriture seule** au premier lot (§ 4.5 écarté pour l'instant).
+4. **Messages de chargement du niveau affichés dès le premier chargement du niveau par le joueur** (§ 5.1).
+5. **Pas d'ajout côté robot** : ni orientation ni lampe au départ ; le départ du robot ne figure pas dans l'onglet Général, le robot se place dans la scène comme un objet.

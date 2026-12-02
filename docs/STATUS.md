@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (section « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +31,23 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Réglages niveau : modal à onglets, chargement et Browser Protocol par niveau (2026-12-02)
+
+Base `cffdd00`, branche `claude/serene-carson-6qmlpi`. Conception et décisions du concepteur : [docs/33](33-modal-reglages-niveau.md) ; décision : [ADR 0037](adr/0037-reglages-niveau-en-modal.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Modal « Réglages niveau »** (bouton de l'en-tête, édition seulement), au moins ¾ de la page : Général (titre, identifiant, taille, plan, style, résumé), Ambiance (une seule implémentation de l'ambiance, vue en édition, ombres par profil, « Sources lumineuses… »), Robot (capacités avec état au départ et disquettes qui les accordent, batterie et ses cinq consommations), Ghost Protocol (activation, message, terminaux, essai d'un code), Browser Protocol, Chargement, Vérification. Ctrl+Z / Ctrl+Y dans le modal, « Aperçu dans la vue », « Tester le niveau », « Exporter… ». Le bouton « Éclairage » quitte l'en-tête ; l'inspecteur sans sélection montre un résumé.
+- **Vérification** (`content/level-checks.ts`, pure) : départ du robot dans un objet solide (erreur) ; capacités par disquette sans disquette ou console, disquette décorative, capacité interdite attendue par un mécanisme, salle sombre sans lampe, Ghost sans terminal ou en sommeil, chargement vide (avertissements).
+- **Schéma v14** (migration identité, empreinte des anciennes salles inchangée) : `settings.loading` et `settings.browserProtocol`.
+- **Chargement par niveau dès le premier chargement** : étiquette et premier message du niveau affichés aussitôt (aussi au premier démarrage du document), puis dans l'ordre de l'auteur ; aucune attente ajoutée.
+- **Browser Protocol en écriture seule** : journaux fictifs dans la console (styles d'une liste fermée) et cookies `agi-r-…` limités au chemin du jeu, à l'entrée ou sur un signal ; rien en édition ni en Benchmark ; module chargé seulement par les niveaux qui le déclarent.
+- Scène Lab : « Archives fictives : journaux du navigateur » (`browser-logs`).
+
+Tailles de build (Vite, gzip), base `cffdd00` → branche : JavaScript de démarrage 4,46 → 4,63 Kio ; CSS de démarrage inchangé (8,39 Kio) ; Lab 63,81 → 62,79 Kio ; session 80,03 → 80,33 Kio ; modal 8,97 Kio JS + 1,23 Kio CSS à la demande ; Browser Protocol 0,86 Kio pour les niveaux qui le déclarent. Temps de démarrage et coût sur matériel non mesurés.
+
+Commandes : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 90 fichiers, 579 tests passés ; `npm run build` OK ; e2e : E2E_RESULT.
+
+Limites : pas d'export des archives fictives (GP-3) ; la vérification ne lit pas le manifeste de campagne ; pas de déclencheur `exit` pour le Browser Protocol ; le Player n'a pas de « Nouvelle partie » qui effacerait les cookies du jeu (durée bornée à 7 jours, bouton du Studio).
 
 ## Audit du chargement de la scène de base (2026-12-01)
 

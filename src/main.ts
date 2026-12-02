@@ -30,7 +30,7 @@ function showBoot(update: BootUpdate) {
     bootMessage.textContent = update.text;
     loadingSelect.value = loadingMode();
   }
-  bootScreen.update(update.state);
+  bootScreen.update(update.state, update.state === 'loading' ? update.level : undefined);
 }
 app.addEventListener('agi-boot', event => showBoot((event as CustomEvent<BootUpdate>).detail));
 

@@ -27,8 +27,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
           <button type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
-          <button type="button" data-open-level data-edit-only title="Réglages du niveau : taille, départ, style, ambiance, batterie, capacités du robot">${icon('robot')}<span>Niveau</span></button>
-          <button type="button" data-open-lighting data-edit-only title="Ambiance et toutes les lumières de la salle, avec leurs ombres">${icon('bulb')}<span>Éclairage</span></button>
+          <button type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
           <button type="button" class="icon-button" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>

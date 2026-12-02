@@ -53,6 +53,14 @@ export function startSession(
   const loadingStarted = performance.now();
   reportBoot(host, { state: 'loading', text: 'Validation de la salle et préparation WebGL…' });
   const world = input instanceof World ? input : new World(input);
+  // The level's own loading screen, known from its first load (docs/33 § 5): before the first frame.
+  const levelScreen = world.room.settings?.loading;
+  if (levelScreen) {
+    reportBoot(host, {
+      state: 'loading', text: 'Validation de la salle et préparation WebGL…',
+      level: { title: levelScreen.title, mode: levelScreen.mode, texts: levelScreen.transmissions.map(item => item.text) },
+    });
+  }
   const projector = world.projector;
   // The robot brings its photos (logical contents) into the room before the initial snapshot:
   // its last photo and the photo of each floppy of this room it already knows.
@@ -195,7 +203,31 @@ export function startSession(
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled());
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
+  // Browser Protocol (docs/33 § 4): only for levels that declare it, never in the editor or a
+  // benchmark. Loaded on demand; events seen before the module arrives wait for it.
+  type Protocol = ReturnType<typeof import('./browser-protocol').createBrowserProtocol>;
+  let browserProtocol: Protocol | undefined;
+  const browserEvents: (['enter'] | ['signal', string, boolean | number])[] = [];
+  let declaredBrowser = !options.editable && !options.autopilot ? world.room.settings?.browserProtocol : undefined;
+  const browserEvent = (...event: ['enter'] | ['signal', string, boolean | number]) => {
+    if (browserProtocol) {
+      if (event[0] === 'enter') browserProtocol.enter();
+      else browserProtocol.signal(event[1], event[2]);
+    } else if (declaredBrowser) browserEvents.push(event);
+  };
+  if (declaredBrowser) {
+    const declared = declaredBrowser;
+    void import('./browser-protocol').then(({ createBrowserProtocol, gamePath }) => {
+      browserProtocol = createBrowserProtocol(declared, { path: gamePath(), secure: location.protocol === 'https:' });
+      for (const event of browserEvents.splice(0)) browserEvent(...event);
+    }, () => {
+      // Fiction only: a failed import never matters to the game.
+      declaredBrowser = undefined;
+      browserEvents.length = 0;
+    });
+  }
   const unsubscribe = world.events.subscribe(({ entity, value }) => {
+    browserEvent('signal', entity, value);
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
     trace.length = Math.min(trace.length, 12);
@@ -555,6 +587,7 @@ export function startSession(
         requestAnimationFrame(() => {
           if (signal.aborted) return;
           reportBoot(host, { state: 'ready' });
+          browserEvent('enter');
           if (!awaitingRestore) prepareRobot();
           if (!options.editable) view.warmShaders(warmPlan());
           focusPanel.preload();

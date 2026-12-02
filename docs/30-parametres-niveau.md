@@ -2,6 +2,7 @@
 
 Statut : IMPLÉMENTÉ en partie le 2026-12-01 (LS-1, LS-2, LS-3 ; voir STATUS et [ADR 0033](adr/0033-capacites-par-niveau-et-disquette.md)) ; LS-4 (diagnostics auteur), LS-6 et LS-7 restent à faire. Non qualifié matériel.
 Audit de main : a2bc44fb95433f564815282b668e716a3f0a51fd, 2026-12-01.
+Interface : depuis le 2026-12-02, ces réglages sont dans le modal « Réglages niveau » ([docs/33](33-modal-reglages-niveau.md)) ; LS-4 (diagnostics auteur) y est couvert en partie par l'onglet Vérification.
 Dépendance : ce socle doit précéder l'intégration de Ghost Protocol ([31-ghost-protocol.md](31-ghost-protocol.md)).
 Objectif : un seul document Room, un seul moteur, un panneau de configuration de niveau commun aux éditeurs existants. Ne pas créer de nouvel éditeur ni de deuxième format de salle.
 

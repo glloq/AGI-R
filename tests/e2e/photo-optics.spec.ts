@@ -133,7 +133,7 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
-  expect(room.schemaVersion).toBe(13);
+  expect(room.schemaVersion).toBe(14);
   const disk = room.entities.find((entity: { id: string }) => entity.id === 'photo-floppy-1-blank').mechanism.disk;
   expect(disk).toMatchObject({ kind: 'photo', photo: { image: 'img-moire-7-a', code: 'trame-a' }, writeProtected: true });
 });

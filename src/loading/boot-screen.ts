@@ -1,4 +1,4 @@
-import type { BootUpdate } from './browser';
+import type { BootUpdate, LevelLoading } from './browser';
 import { bootTransmissions, shuffleBag } from './transmissions';
 
 /** Duration of the star's revolution; the CSS animations of the letters follow it (index.html). */
@@ -8,7 +8,7 @@ export const TRANSMISSION_INTERVAL_MS = 6000;
 /** Compact card: transmissions only once a load lasts this long (never delays the game). */
 export const COMPACT_TRANSMISSION_DELAY_MS = 1500;
 
-export type BootScreen = { update(state: BootUpdate['state']): void };
+export type BootScreen = { update(state: BootUpdate['state'], level?: LevelLoading): void };
 
 /**
  * Boot screen of the document (`#boot` of index.html): the approved V5 logo is animated once, at
@@ -20,7 +20,7 @@ export function mountBootScreen(boot: HTMLElement): BootScreen {
   const transmissions = mountTransmissions(boot);
   let firstStart = true;
   return {
-    update(state) {
+    update(state, level) {
       // An error settles the logo at once (no endless twinkle next to the message).
       if (state === 'error') finishLogo();
       if (state === 'ready' && firstStart) {
@@ -28,7 +28,7 @@ export function mountBootScreen(boot: HTMLElement): BootScreen {
         finishLogo();
         boot.classList.add('boot--compact');
       }
-      transmissions(state);
+      transmissions(state, level);
     },
   };
 }
@@ -82,14 +82,34 @@ function animateLogo(screen: HTMLElement): () => void {
 }
 
 /**
+ * Order of the texts while a level is loading: the level's own texts in the author's order, then
+ * (`mix`) the game's shuffled transmissions, or (`level`) the level's texts again. Pure.
+ */
+export function levelSequence(level: LevelLoading, global: () => string): () => string {
+  let index = 0;
+  return () => {
+    if (!level.texts.length) return global();
+    if (index < level.texts.length) return level.texts[index++]!;
+    if (level.mode === 'mix') return global();
+    index = 1;
+    return level.texts[0]!;
+  };
+}
+
+/**
  * Rotation of the fictional transmissions: first text at once (full screen) or after
  * COMPACT_TRANSMISSION_DELAY_MS (compact card), then every 6 s. Stops when the engine is ready, on
  * an error (the error stays alone) and while the tab is hidden. Never touches the real status.
+ * A level with its own loading screen (docs/33 § 5) replaces the label and shows its first text at
+ * once, from its very first load, without ever delaying the game.
  */
-function mountTransmissions(boot: HTMLElement): (state: BootUpdate['state']) => void {
+function mountTransmissions(boot: HTMLElement): (state: BootUpdate['state'], level?: LevelLoading) => void {
   const panel = boot.querySelector<HTMLElement>('.boot-transmission')!;
   const output = panel.querySelector<HTMLElement>('[data-boot-transmission]')!;
-  const next = shuffleBag(bootTransmissions());
+  const label = panel.querySelector<HTMLElement>('.boot-transmission-label')!;
+  const defaultLabel = label.textContent ?? '';
+  const global = shuffleBag(bootTransmissions());
+  let next = global;
   let loading = false;
   let timer: number | undefined;
 
@@ -118,11 +138,27 @@ function mountTransmissions(boot: HTMLElement): (state: BootUpdate['state']) => 
     if (document.hidden) stop();
     else schedule();
   });
-  return state => {
+  return (state, level) => {
     const wasLoading = loading;
     loading = state === 'loading';
     if (loading) {
-      if (!wasLoading) panel.hidden = true;
+      if (!wasLoading) {
+        panel.hidden = true;
+        // A new load starts with the game's transmissions until a level declares its own.
+        next = global;
+        label.textContent = defaultLabel;
+        delete boot.dataset.levelLoading;
+      }
+      if (level) {
+        next = levelSequence(level, global);
+        label.textContent = level.title ?? defaultLabel;
+        boot.dataset.levelLoading = '';
+        if (level.texts.length && !document.hidden) {
+          stop();
+          tick();
+          return;
+        }
+      }
       schedule();
     } else {
       stop();

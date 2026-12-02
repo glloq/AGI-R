@@ -333,23 +333,43 @@ export function mount(host: HTMLElement) {
   });
   const tools = mountStudioTools(stage, editor, () => session);
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
-  // Play: only the game view and the header (without « Plan » and « Éclairage », which edit the
-  // room); edit: catalogue, view and inspector.
+  // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
+  // the room); edit: catalogue, view and inspector.
   const syncMode = () => {
     shell.dataset.mode = editor.editing ? 'edit' : 'play';
     if (editor.editing) toast.hidden = true;
-    else lightingPanel.close();
+    else {
+      lightingPanel.close();
+      levelDialog?.close();
+    }
   };
   new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
-  // « Éclairage » : the ambience and every light of the room, editable at once (floating panel).
-  const lightingPanel = mountLightingPanel(host, editor, host.querySelector<HTMLButtonElement>('[data-open-lighting]')!, {
+  // How the edit view is lit (tab « Ambiance » of the level settings), kept across rebuilds.
+  const editView = {
     get: () => editLight,
-    set: mode => {
+    set: (mode: EditLight) => {
       editLight = mode;
       if (active && editor.editing) session.edit.lightingView(mode);
     },
-  });
+  };
+  // Every light of the room, editable at once (floating panel opened from « Ambiance »).
+  const lightingPanel = mountLightingPanel(host, editor);
+  // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
+  let levelDialog: import('./level-dialog').LevelDialog | undefined;
+  let levelLoading: Promise<import('./level-dialog').LevelDialog> | undefined;
+  async function openLevel(tab?: import('./level-dialog').LevelTab, part?: import('./lighting-panel').LightPart) {
+    if (!editor.editing) await editor.edit();
+    levelLoading ??= import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
+      openPlan: () => floorPlan.open(),
+      openLights: () => void lightingPanel.open(),
+      test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
+      export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
+      view: editView,
+    }));
+    levelDialog = await levelLoading;
+    levelDialog.open(tab, part);
+  }
   // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
   const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
     const room = editor.document;
@@ -358,20 +378,14 @@ export function mount(host: HTMLElement) {
     const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
     if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
     else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  }, part => void settings.focusLight(part), () => {
+  }, part => void openLevel('ambience', part), () => {
     // The robot row: the next click on the floor in the view places its start.
     editor.select(undefined);
     tools.arm('spawn');
   });
-  // « Niveau » : nothing selected, the inspector shows the room's settings (shown if hidden).
-  host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => {
-    editor.select(undefined);
-    const inspector = host.querySelector<HTMLButtonElement>('[data-toggle-panel="right"]')!;
-    if (inspector.getAttribute('aria-pressed') !== 'true') inspector.click();
-    requestAnimationFrame(() => host.querySelector<HTMLElement>('[data-object-settings] section')?.scrollIntoView({ block: 'start' }));
-  };
-  // Right panel: settings of the selection adapted to its type, or of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openPlan: () => floorPlan.open(), arm: kind => tools.arm(kind) });
+  host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
+  // Right panel: settings of the selection adapted to its type, or a summary of the room.
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openLevel: () => void openLevel(), arm: kind => tools.arm(kind) });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {
@@ -610,6 +624,7 @@ export function mount(host: HTMLElement) {
     tools.dispose();
     textures.dispose();
     lightingPanel.dispose();
+    levelDialog?.dispose();
     settings.dispose();
     sceneTreePanel.dispose();
     catalog.dispose();

@@ -71,9 +71,10 @@ test('vise une cible avec le spot, place le départ du robot, puis joue la salle
   const box = (await canvas.boundingBox())!;
   await canvas.click({ position: { x: box.width * 0.5, y: box.height * 0.6 } });
   await expect(canvas).not.toHaveAttribute('data-studio-tool', 'aim');
-  // The robot start is a setting of the room: nothing selected, room panel.
-  await selectEntity(page, '');
-  await page.getByRole('button', { name: 'Placer le départ du robot' }).click();
+  // The robot is placed in the scene like an object: its row of the scene tree arms the start.
+  await page.getByRole('tab', { name: 'Arborescence' }).click();
+  await page.locator('[data-tree-item="robot"] > .scene-tree-row').click();
+  await expect(canvas).toHaveAttribute('data-studio-tool', 'spawn');
   await canvas.click({ position: { x: box.width * 0.35, y: box.height * 0.7 } });
   const after = await downloadRoom(page);
   expect(after.entities.find((entity: { id: string }) => entity.id === 'spot').mechanism.yaw).not.toBeCloseTo(yaw, 3);
@@ -126,10 +127,14 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   // The right panel adapts to the selection: artwork pictures for a display.
   const settings = page.locator('[data-object-settings]');
   await settings.locator('[data-tile="map"]').click();
-  // With nothing selected, the same panel holds the room settings.
+  // With nothing selected, the panel sums up the room and opens « Réglages niveau ».
   await selectEntity(page, '');
-  await settings.getByLabel('Largeur (m)').fill('8');
-  await settings.getByRole('button', { name: 'Redimensionner' }).click();
+  await settings.getByRole('button', { name: 'Réglages niveau…' }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Général' }).click();
+  await level.getByLabel('Largeur (m)').fill('8');
+  await level.getByRole('button', { name: 'Redimensionner' }).click();
+  await level.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   const painting = room.entities.find((entity: { id: string }) => entity.id === 'painting-1');
   expect(painting.mechanism.artwork).toBe('map');
@@ -340,10 +345,14 @@ test('panneau droit contextuel : interaction, lumière et ambiance de la salle',
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
   const settings = page.locator('[data-object-settings]');
-  // Room: ambient light at hand.
+  // Room: a summary, and its ambience one click away in « Réglages niveau ».
   await expect(settings.getByRole('heading', { name: /Salle/ }).first()).toBeVisible();
-  await settings.getByLabel('Lumière ambiante').fill('1.2');
-  await settings.getByLabel('Lumière ambiante').dispatchEvent('change');
+  await settings.getByRole('button', { name: 'Réglages niveau…' }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.getByLabel('Lumière ambiante').fill('1.2');
+  await level.getByLabel('Lumière ambiante').dispatchEvent('change');
+  await level.getByRole('button', { name: 'Fermer' }).click();
   // A switch, a door, an object to collect and its socket: their own sections, in plain words.
   await selectEntity(page, 'wall-switch');
   await expect(settings.getByRole('heading', { name: 'Interrupteur' })).toBeVisible();
@@ -517,8 +526,14 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
-  await page.locator('[data-object-settings]').getByLabel('Style de la salle').selectOption('boiler-room');
-  await page.getByRole('button', { name: 'Appliquer le style' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Général' }).click();
+  await level.getByLabel('Style de la salle').selectOption('boiler-room');
+  await level.getByRole('button', { name: 'Appliquer le style' }).click();
+  // The editor's message shows in the modal's footer too.
+  await expect(level.locator('.level-message')).toContainText('Style « Chaufferie » appliqué');
+  await level.getByRole('button', { name: 'Fermer' }).click();
   await expect(page.locator('[data-edit-message]')).toContainText('Style « Chaufferie » appliqué');
   const room = await downloadRoom(page);
   const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id);
@@ -759,16 +774,23 @@ test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale e
   await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
 });
 
-test('panneau Éclairage : toutes les lumières, ombres par profil, réglage immédiat et vue d’édition', async ({ page }) => {
+test('sources lumineuses : toutes les lumières, ombres par profil, réglage immédiat et vue d’édition', async ({ page }) => {
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  // « Éclairage » and « Plan » edit the room: they are in the header of the editor only.
-  await expect(page.getByRole('button', { name: 'Éclairage' })).toBeHidden();
+  // « Réglages niveau » and « Plan » edit the room: they are in the header of the editor only;
+  // « Éclairage » left the header (lights open from the tab « Ambiance »).
+  await expect(page.getByRole('button', { name: 'Réglages niveau', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeHidden();
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Éclairage' }).click();
-  const panel = page.getByRole('dialog', { name: 'Éclairage' });
+  await expect(page.locator('.studio-actions').getByRole('button', { name: 'Éclairage' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await expect(level.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale');
+  await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
+  await expect(level).toBeHidden();
+  const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
   await expect(panel).toBeVisible();
   // In edit mode: work light by default, the dark room stays readable.
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
@@ -780,19 +802,21 @@ test('panneau Éclairage : toutes les lumières, ombres par profil, réglage imm
   await intensity.fill('9');
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
   await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot');
-  await panel.getByLabel('Vue en édition').selectOption('lit');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
-  // The panel floats over the inspector: closed to reach the document export, then reopened.
-  await panel.getByRole('button', { name: 'Fermer l’éclairage' }).click();
+  await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();
   await expect(panel).toBeHidden();
+  // The edit view lighting is a tool of the tab « Ambiance ».
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await level.getByLabel('Vue en édition').selectOption('lit');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
+  await level.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   const lamp = room.entities.find((entity: { id: string }) => entity.id === 'centre-lamp');
   expect(lamp.mechanism).toMatchObject({ intensity: 9, shadows: false });
   // Ctrl+Z restores the shadow; the edit view keeps its lighting mode across rebuilds.
   await page.locator('canvas[data-robot-model]').focus();
   await page.keyboard.press('Control+z');
-  await page.getByRole('button', { name: 'Éclairage' }).click();
-  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await expect(level.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'lit');
 });
 
@@ -803,19 +827,24 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await expect(canvas).toHaveAttribute('data-fill-light', 'off');
   // Edit view lit like the game (no work light), so the fill shows.
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Éclairage' }).click();
-  const panel = page.getByRole('dialog', { name: 'Éclairage' });
-  await panel.getByLabel('Vue en édition').selectOption('lit');
-  await panel.getByRole('button', { name: 'Fermer l’éclairage' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.getByLabel('Vue en édition').selectOption('lit');
+  await level.getByRole('button', { name: 'Fermer' }).click();
   await page.getByRole('tab', { name: 'Arborescence' }).click();
   const tree = page.getByRole('tree', { name: 'Arborescence de la salle' });
   await expect(tree.locator('[data-tree-item="global-light"]')).toContainText('Lumière globale');
   await expect(tree.locator('[data-tree-item="light:fill"]')).toContainText('Sans ombre · éteint');
   await expect(tree.locator('[data-tree-item="light:sun"]')).toContainText('Soleil · éteint');
-  // The tree row opens the room panel at the fill section.
+  // The tree row opens « Réglages niveau » at the fill section of the tab « Ambiance ».
   await tree.locator('[data-tree-item="light:fill"] .scene-tree-row').click();
-  const fill = page.locator('[data-object-settings] [data-light-part="fill"]');
+  await expect(level.getByRole('tab', { name: 'Ambiance' })).toHaveAttribute('aria-selected', 'true');
+  const fill = level.locator('[data-light-part="fill"]');
   await expect(fill).toHaveAttribute('data-focused', 'true');
+  // « Aperçu dans la vue » : the settings move aside, the view shows the light being set.
+  await level.getByRole('button', { name: 'Aperçu dans la vue' }).click();
+  await expect(level.locator('[data-level-peek]')).toHaveAttribute('aria-pressed', 'true');
   await expect(fill.getByLabel('Intensité des soleils d’ambiance')).toBeDisabled();
   const shadows = await canvas.getAttribute('data-shadow-lights');
   await page.waitForTimeout(400);
@@ -836,13 +865,15 @@ test('lumière globale : trois soleils d’ambiance sans ombre, visibles dans l�
   await expect.poll(async () => (lit = await viewLuminance(page)), { timeout: 15_000 }).toBeGreaterThan(dark + 0.01);
   console.log('fill-luminance', dark.toFixed(3), lit.toFixed(3));
   // The shadow sun: chosen from the tree, switched on, then oriented.
+  await level.getByRole('button', { name: 'Fermer' }).click();
   await tree.locator('[data-tree-item="light:sun"] .scene-tree-row').click();
-  const sun = page.locator('[data-object-settings] [data-light-part="sun"]');
+  const sun = level.locator('[data-light-part="sun"]');
   await expect(sun).toHaveAttribute('data-focused', 'true');
   await sun.locator('input[data-field="sun"]').check();
   await sun.getByLabel('Direction du soleil (azimut)').fill('90');
   await sun.getByLabel('Direction du soleil (azimut)').dispatchEvent('change');
   await expect(tree.locator('[data-tree-item="light:sun"]')).not.toContainText('éteint');
+  await level.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   expect(room.lighting.fill).toEqual({ intensity: 1.5, color: '#dfe8ff', azimuth: 0, elevation: 35 });
   expect(room.lighting.sun).toBe(true);
@@ -867,7 +898,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(13);
+  expect(room.schemaVersion).toBe(14);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });

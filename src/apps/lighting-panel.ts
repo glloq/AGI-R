@@ -1,14 +1,13 @@
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
-import type { EditLight } from '../rendering/view';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type LightMechanism = Extract<Mechanism, { type: 'light' }>;
 
 export const lightingPanelMarkup = `
-      <dialog class="studio-floating" data-lighting aria-label="Éclairage">
-        <header><h2>Éclairage</h2><button type="button" data-lighting-close aria-label="Fermer l’éclairage">Fermer</button></header>
+      <dialog class="studio-floating" data-lighting aria-label="Sources lumineuses">
+        <header><h2>Sources lumineuses</h2><button type="button" data-lighting-close aria-label="Fermer les sources lumineuses">Fermer</button></header>
         <div data-lighting-body></div>
       </dialog>`;
 
@@ -38,8 +37,7 @@ export const LIGHT_PARTS: readonly { part: LightPart; label: string; kind: strin
  * The global light of the room, one section per part: ambience (sky and ground colours), fill
  * light (three faint suns 120° apart, no shadow, ADR 0018), the single shadow-casting sun with its
  * orientation, then contact shadows and reflections. Every control previews live (no rebuild) and
- * records one undo step when released. Shared by the room panel of the inspector and the
- * « Éclairage » panel.
+ * records one undo step when released. Tab « Ambiance » of the level settings (level-dialog.ts).
  */
 export function ambienceControls(room: Room, editor: Editor) {
   const light = room.lighting;
@@ -115,12 +113,13 @@ export function shadowSummary(room: Room) {
 }
 
 /**
- * « Éclairage » : the room ambience and every light of the room in one floating panel, each light
- * with its own controls (on at start, intensity, reach, colour, kind, shadow, beam). Every change
- * goes through the editor (validated, undoable) and shows at once in the 3D view; the summary
- * tells who casts a shadow in each graphics profile.
+ * « Sources lumineuses » : every light of the room in one floating panel, each with its own
+ * controls (on at start, intensity, reach, colour, kind, shadow, beam), opened from the tab
+ * « Ambiance » of the level settings (the ambience itself lives there, once). Every change goes
+ * through the editor (validated, undoable) and shows at once in the 3D view; the summary tells
+ * who casts a shadow in each graphics profile.
  */
-export function mountLightingPanel(host: HTMLElement, editor: Editor, open: HTMLButtonElement, view: { get(): EditLight; set(mode: EditLight): void }) {
+export function mountLightingPanel(host: HTMLElement, editor: Editor) {
   const dialog = host.querySelector<HTMLDialogElement>('[data-lighting]')!;
   const body = dialog.querySelector<HTMLElement>('[data-lighting-body]')!;
   let shown = '';
@@ -223,41 +222,29 @@ export function mountLightingPanel(host: HTMLElement, editor: Editor, open: HTML
       item.dataset.shadowProfile = profile;
       return item;
     }));
-    const mode = el('select', {},
-      el('option', { value: 'work' }, 'Lumière de travail (salle lisible)'),
-      el('option', { value: 'lit' }, 'Éclairage du jeu, toutes les lampes allumées'),
-      el('option', { value: 'start' }, 'Éclairage du jeu, comme au départ'));
-    mode.value = view.get();
-    mode.onchange = () => view.set(mode.value as EditLight);
     body.replaceChildren(
-      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans la salle. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z.`),
-      field('Vue en édition', mode),
+      el('p', { className: 'hint' }, `${lights.length} lumière(s) dans la salle. Chaque réglage s’applique aussitôt et s’annule avec Ctrl+Z. L’ambiance et la vue en édition sont dans « Réglages niveau ».`),
       el('h3', {}, 'Ombres portées par profil'), summary,
       el('h3', {}, 'Lumières de la salle'),
       ...(lights.length ? lights.map(entity => lightRow(entity, entity.mechanism as LightMechanism))
         : [el('p', { className: 'hint' }, 'Aucune lumière : ajoutez-en une depuis le catalogue (Éclairage).')]),
-      el('h3', {}, 'Ambiance de la salle'), ...ambienceControls(room, editor),
     );
   }
 
-  open.onclick = async () => {
-    if (dialog.open) {
-      dialog.close();
-      return;
-    }
-    // The panel edits the document: enter edit mode on the running room first.
-    if (!editor.editing) await editor.edit();
-    shown = '';
-    render();
-    dialog.show();
-  };
   dialog.querySelector<HTMLButtonElement>('[data-lighting-close]')!.onclick = () => {
     flush();
     dialog.close();
   };
   const unsubscribe = editor.onChange(() => { if (dialog.open) render(); });
   return {
-    /** Closes the panel (back to play: the header no longer shows « Éclairage »). */
+    /** Opens the panel (edit mode first: the panel edits the document). */
+    async open() {
+      if (!editor.editing) await editor.edit();
+      shown = '';
+      render();
+      if (!dialog.open) dialog.show();
+    },
+    /** Closes the panel (back to play: the lights are edited in edit mode only). */
     close() {
       if (!dialog.open) return;
       flush();
