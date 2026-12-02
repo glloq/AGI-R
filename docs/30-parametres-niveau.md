@@ -36,7 +36,8 @@ Proposition d'onglets :
 3. Robot : source de chaque capacité Début / Disquette / Interdite / héritée de la campagne (§ 3 bis ; héritage par défaut = comportement existant) ; batterie avec capacité et consommations existantes. Afficher état effectif et raison du blocage.
 4. Règles : visibilité du carnet, politique de redémarrage (à étudier, pas d'interdiction tant que le joueur peut se retrouver bloqué), résumé des sorties et signaux requis, indices existants. Ne pas dupliquer Journey ni SignalGraph ; les sorties et les conditions restent définies par mécanismes et liens. 
 5. Ghost Protocol : activation par niveau, message par défaut, état de publication des archives en outil auteur, liste des terminaux configurés et accès à leur inspecteur. Aucune réponse réelle/leurre globale.
-6. Validation : incompatibilités, avertissements, ressources prévues, test dans le moteur, lien vers les objets concernés. Données calculées, non stockées.
+6. Browser Protocol (proposition, non implémentée) : activation par niveau, transmissions d'indices ou de réponses vers les cookies du navigateur, déclencheurs par entrée ou signal, durée et nettoyage. Édition dans ce même modal, isolation stricte du mode Tester ; voir [Browser Protocol](browser-protocol.md).
+7. Validation : incompatibilités, avertissements, ressources prévues, test dans le moteur, lien vers les objets concernés. Données calculées, non stockées.
 
 Afficher seulement les options disponibles. Une fonctionnalité future (laser du robot, vitesse variable, portée paramétrable, particules, audio d'ambiance) ne doit pas être présentée comme déjà opérationnelle. Préférer une interface compacte aux onglets remplis de réglages sans moteur.
 
