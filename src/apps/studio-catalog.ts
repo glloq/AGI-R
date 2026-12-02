@@ -1,5 +1,6 @@
 import { pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
+import { knownModels } from '../content/model-pieces';
 export { catalogMarkup } from './studio-markup';
 
 /**
@@ -37,6 +38,8 @@ export const catalogFamilies: readonly { id: string; label: string; categories: 
   { id: 'light', label: 'Lumière et optique', categories: ['Éclairage', 'Optique'] },
   { id: 'displays', label: 'Affichage et indices', categories: ['Affichage', 'Énigmes'] },
   { id: 'prefabs', label: 'Assemblages', categories: ['Prefabs'] },
+  // Models imported from Blender (docs/36), stored in this browser.
+  { id: 'models', label: 'Mes modèles', categories: ['Modèles importés'] },
 ];
 
 export interface CatalogEntry { readonly value: string; readonly label: string; readonly category: string }
@@ -49,6 +52,7 @@ export function catalogEntries(): CatalogEntry[] {
     if (category) entries.push({ value, label: label.replace(/^Décor · /, ''), category: category.label });
   }
   for (const [key, prefab] of Object.entries(prefabLibrary)) entries.push({ value: `prefab:${key}`, label: prefab.label, category: 'Prefabs' });
+  for (const model of knownModels()) entries.push({ value: `model:${model.id}`, label: model.label, category: 'Modèles importés' });
   return entries;
 }
 
@@ -90,7 +94,8 @@ export function mountCatalog(root: HTMLElement, actions: {
       const known = pictureOf(value);
       if (known) show(value, known);
     }
-    await renderThumbnails(values, show, controller.signal);
+    // Imported models bring the picture rendered by the importer.
+    await renderThumbnails(values.filter(value => !value.startsWith('model:')), show, controller.signal);
   }
 
   function show(value: string, url: string) {
@@ -145,7 +150,7 @@ export function mountCatalog(root: HTMLElement, actions: {
         image.alt = '';
         image.width = image.height = 64;
         image.draggable = false;
-        const known = pictures.get(entry.value);
+        const known = pictures.get(entry.value) ?? (entry.value.startsWith('model:') ? knownModels().find(model => `model:${model.id}` === entry.value)?.picture : undefined);
         if (known) image.src = known;
         const caption = document.createElement('span');
         caption.textContent = entry.label;

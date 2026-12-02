@@ -953,7 +953,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').blur();
   await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(16);
+  expect(room.schemaVersion).toBe(17);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -1349,7 +1349,7 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await appearance.getByLabel('Alignement').selectOption('center');
   let room = await downloadRoom(page);
   let decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
-  expect(room.schemaVersion).toBe(16);
+  expect(room.schemaVersion).toBe(17);
   expect(decal.mechanism.text).toBe('CASIER 4\nCode : 4 1 7');
   expect(decal.mechanism.textStyle).toEqual({ font: 'mono', bold: false, align: 'center', size: 0.7, background: '#f4f1e8' });
   expect(decal.color).toBe('#1c1c1c');
@@ -1487,7 +1487,7 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   await positions.getByLabel('Cran 2 (°)').blur();
   room = await downloadRoom(page);
   const lens = room.entities.find((entity: { id: string }) => entity.id === 'lens-convergent-1-lens').mechanism;
-  expect(room.schemaVersion).toBe(16);
+  expect(room.schemaVersion).toBe(17);
   expect(lens.positions.table[1]).toBe(10);
   expect(lens.positions.table[0]).toBeCloseTo(-90, 2);
 });

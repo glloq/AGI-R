@@ -6,7 +6,7 @@ import { kitGalleryRoom } from '../src/content/kit-gallery';
 import { roomSchema } from '../src/content/room';
 import { importRoomModel } from '../src/rendering/glb';
 import { exportKitPack, exportRoomModel } from '../src/rendering/glb-export';
-import { parseKitPack } from '../src/rendering/kit/pack';
+import { buildKitPackScene, parseKitPack } from '../src/rendering/kit/pack';
 
 beforeAll(() => {
   // GLTFExporter reads its binary chunks through FileReader, absent from Node.
@@ -92,4 +92,17 @@ test('refuse un pack avec un asset inconnu, hors boîte ou sans racine', async (
   const empty = new Group();
   empty.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.1), new MeshStandardMaterial()));
   await expect(parseKitPack(await packOf(empty))).rejects.toThrow('Aucune racine');
+});
+
+test('le pack de kit n’exporte aucun sommet NaN (Blender refuse ses bornes d’accesseur)', () => {
+  const { scene, dispose } = buildKitPackScene();
+  try {
+    const broken: string[] = [];
+    for (const root of scene.children) root.traverse(node => {
+      if (node instanceof Mesh && [...node.geometry.getAttribute('position').array as Float32Array].some(Number.isNaN)) broken.push(root.name);
+    });
+    expect(broken).toEqual([]);
+  } finally {
+    dispose();
+  }
 });

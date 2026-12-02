@@ -2,6 +2,7 @@ import type { Room } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import type { KitPack } from '../rendering/kit/pack';
 import type { RoomModel } from '../rendering/glb';
+import type { ImportedModels } from '../rendering/imported-model';
 import { download } from './layout';
 
 export const studioKitMarkup = `
@@ -34,6 +35,8 @@ export function mountStudioKit(host: HTMLElement, context: {
   /** Validates a room GLB against the room (one agirId root per entity) and dresses the room with it. */
   importModel(bytes: ArrayBuffer): Promise<number | undefined>;
   removeModel(): Promise<void>;
+  /** Imported models loaded for the room (docs/36), exported fitted to their entities. */
+  models?(): ImportedModels | undefined;
 }) {
   const status = host.querySelector<HTMLElement>('[data-studio-kit-status]')!;
   const file = host.querySelector<HTMLInputElement>('#studio-kit-file')!;
@@ -78,7 +81,7 @@ export function mountStudioKit(host: HTMLElement, context: {
     const room = context.room();
     if (!room) return undefined;
     const { exportRoomModel } = await import('../rendering/glb-export');
-    const bytes = await exportRoomModel(room, context.model(), context.pack(), id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)));
+    const bytes = await exportRoomModel(room, context.model(), context.pack(), id => import('../loading/pictures').then(pictures => pictures.pictureImage(id)), context.models?.());
     download(`${room.id}.glb`, bytes, 'model/gltf-binary');
     return `Salle exportée en GLB · ${room.entities.length} racines (agirId).`;
   });

@@ -9,7 +9,7 @@ Chaque lot livre code, tests, exemple, documentation et rapport dans STATUS.md. 
 | P0 | ✅ | Bootstrap TS/Vite, modules, CI, schémas v1, Core, clock, event/command/registry | build et tests verts ; clock 20/30 simulée ; aucun couplage renderer/core ; pages accessibles en local |
 | P1 | 🟡 🔬 | Renderer WebGL2, diagnostics, assets, salle simple, budgets, ombres invalidables | B01/B02 fonctionnels, rendu capé et métriques réelles, échec WebGL explicite, dispose testé |
 | P2 | ✅ 🔬 | Robot, caméra, collisions cinématiques, interaction, zoom | B03, parcours clavier, murs/portes, caméra sans traversée, comportement équivalent à 20/30 FPS |
-| P3 | 🟡 | Blender GLB import/export, metadata, prefab et remplacement | fixture machine, réimport préserve IDs et règles, colliders/anchors/pivots, test Blender documenté |
+| P3 | 🟡 | Blender GLB import/export, metadata, prefab et remplacement ; modèles importés P3a–P3d ([docs/36](36-modeles-importes.md)) | fixture machine, réimport préserve IDs et règles, colliders/anchors/pivots, test Blender documenté |
 | P4 | ✅ | Composants et ports, règles/conditions/actions, signaux | manivelle→miroir, bouton→lampe, socket→porte, cycle refusé, états sauvegardables |
 | P5 | 🟡 🔬 | Optique fonctionnelle | B04, rayons/reflets, ombres, moiré, filtres, zoom et variantes graphiques sans perte de résolution d'énigme |
 | P6 | ✅ | RoomManager, portes, inventaire, carnet, terminal, IndexedDB | 2–3 salles, item différé, retour/chargement/reset, sauvegarde reload, hints et réponse locale |

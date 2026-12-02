@@ -1,0 +1,190 @@
+import * as z from 'zod/mini';
+import { positionAt, type Positions } from './positions';
+
+/**
+ * Imported 3D models (lot P3, docs/36-modeles-importes.md): a GLB made in Blender plus its
+ * manifest. The manifest is pure data, validated at every frontier (import, storage, export);
+ * it never contains code. The GLB only ever changes what is drawn: collisions, interaction and
+ * signals stay in the room JSON, so a missing or refused model leaves the room playable.
+ */
+
+/** Stable id of an imported model: `mdl-` and 16 hex digits (SHA-256 of the first import). */
+export const MODEL_ID = /^mdl-[0-9a-f]{16}$/;
+
+/** Budgets of one imported model: generous next to the kit, still bounded for old PCs (docs/03). */
+export const MODEL_LIMITS = {
+  bytes: 25 * 1024 * 1024,
+  triangles: 8000,
+  /** Meshes (draw calls) of one model. */
+  meshes: 24,
+  texture: 2048,
+  bones: 64,
+  parts: 8,
+  clips: 8,
+  /** Longest clip, in seconds. */
+  clipSeconds: 30,
+  colliders: 12,
+  /** Models kept in the browser. */
+  stored: 32,
+  /** Largest side and smallest side of a model at rest, in metres. */
+  maxSize: 10,
+  minSize: 0.01,
+} as const;
+
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
+const axis = z.enum(['x', 'y', 'z']);
+/** Node or clip names as GLTFLoader gives them (sanitised, no path characters). */
+const nodeName = z.string().check(z.minLength(1), z.maxLength(64), z.regex(/^[^\u0000-\u001f\u007f]+$/));
+const partId = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/));
+const positions = z.union([
+  z.strictObject({ start: num(-100000, 100000), step: num(-100000, 100000) }),
+  z.strictObject({ table: z.array(num(-100000, 100000)).check(z.minLength(1), z.maxLength(32)) }),
+]);
+
+/**
+ * How the model is used when added from the catalogue: a mechanism of the engine whose visual is
+ * the model (the whole model moves, turns or lights up), or `articulated` (P3b): parts and clips
+ * of the model follow two inputs, a yes/no `in` and a number `value`.
+ */
+export const modelRoles = ['decor', 'item', 'switch', 'door', 'slider', 'lever', 'crank', 'articulated'] as const;
+export type ModelRole = typeof modelRoles[number];
+export const modelRoleLabels: Record<ModelRole, string> = {
+  decor: 'Décor fixe', item: 'Objet à saisir', switch: 'Interrupteur (s’allume)', door: 'Porte qui monte',
+  slider: 'Coulisse', lever: 'Levier', crank: 'Manivelle', articulated: 'Modèle articulé (pièces et animations)',
+};
+
+/**
+ * A moving part (P3b): node `node` turns around (`turn`, degrees) or slides along (`slide`,
+ * metres) its own local `axis` by `travel`. With input `in` it goes to the full travel while the
+ * yes/no input is on, over `seconds`; with input `value` the number received picks a share of
+ * the travel by `positions` (percent, 0 % then 100 % per step by default).
+ */
+export const modelPartSchema = z.strictObject({
+  id: partId,
+  node: nodeName,
+  kind: z.enum(['turn', 'slide']),
+  axis,
+  travel: num(-3600, 3600),
+  input: z.enum(['in', 'value']),
+  seconds: z._default(num(0, 10), 0.4),
+  positions: z.optional(positions),
+});
+export type ModelPart = z.infer<typeof modelPartSchema>;
+
+/**
+ * An animation clip of the GLB (P3c). Its time is always derived from the simulation (never a
+ * free clock): `in` plays forward while the yes/no input is on and back while it is off; `value`
+ * goes to the share of the clip the number picks (percent by `positions`); `loop` repeats while
+ * the input is on and stops where it is.
+ */
+export const modelClipSchema = z.strictObject({
+  id: partId,
+  name: nodeName,
+  input: z.enum(['in', 'value', 'loop']),
+  positions: z.optional(positions),
+});
+export type ModelClip = z.infer<typeof modelClipSchema>;
+
+const fraction = num(0, 1);
+export const modelManifestSchema = z.strictObject({
+  version: z.literal(1),
+  label: text(1, 40),
+  /** Bounds of the visible meshes at rest (metres) and their centre in the model's space. */
+  size: z.tuple([num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize), num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize), num(MODEL_LIMITS.minSize, MODEL_LIMITS.maxSize)]),
+  center: z.tuple([num(-100, 100), num(-100, 100), num(-100, 100)]),
+  role: z._default(z.enum(modelRoles), 'decor'),
+  /** Collides as its box (true) or lets the robot through (false). Items are never solid. */
+  solid: z._default(z.boolean(), true),
+  /** Turning axis of a lever or crank (the whole model turns around its box centre). */
+  axis: z._default(axis, 'x'),
+  /** `COL_` boxes of the model, as fractions of its box (static decor only). */
+  colliders: z._default(z.array(z.strictObject({ min: z.tuple([fraction, fraction, fraction]), max: z.tuple([fraction, fraction, fraction]) })).check(z.maxLength(MODEL_LIMITS.colliders)), []),
+  parts: z._default(z.array(modelPartSchema).check(z.maxLength(MODEL_LIMITS.parts)), []),
+  clips: z._default(z.array(modelClipSchema).check(z.maxLength(MODEL_LIMITS.clips)), []),
+}).check(z.superRefine((manifest, context) => {
+  for (const [key, list] of [['parts', manifest.parts], ['clips', manifest.clips]] as const) {
+    const ids = list.map(item => item.id);
+    if (new Set(ids).size !== ids.length) context.addIssue({ code: 'custom', path: [key], message: 'Identifiants de pièces ou de clips en double.' });
+  }
+  const nodes = manifest.parts.map(part => part.node);
+  if (new Set(nodes).size !== nodes.length) context.addIssue({ code: 'custom', path: ['parts'], message: 'Un nœud ne peut être qu’une seule pièce mobile.' });
+  manifest.parts.forEach((part, index) => {
+    if (part.kind === 'slide' && Math.abs(part.travel) > 10) {
+      context.addIssue({ code: 'custom', path: ['parts', index, 'travel'], message: 'Une coulisse se déplace de 10 m au plus.' });
+    }
+  });
+  manifest.colliders.forEach(({ min, max }, index) => {
+    if (min.some((value, k) => value >= max[k]!)) context.addIssue({ code: 'custom', path: ['colliders', index], message: 'Boîte de collision vide.' });
+  });
+  if ((manifest.parts.length || manifest.clips.length) && manifest.role !== 'articulated') {
+    context.addIssue({ code: 'custom', path: ['role'], message: 'Des pièces mobiles ou des clips demandent le rôle « Modèle articulé ».' });
+  }
+}));
+export type ModelManifest = z.infer<typeof modelManifestSchema>;
+export type ModelManifestInput = z.input<typeof modelManifestSchema>;
+
+/** Node name prefixes of the Blender convention (docs/05): roles read from names when extras are absent. */
+export type NodeRole = 'mesh' | 'collider' | 'pivot' | 'slide' | 'ignored';
+export function nodeRole(name: string, extras: Record<string, unknown> = {}): NodeRole {
+  const role = extras.agirRole;
+  if (role === 'collider' || role === 'pivot' || role === 'slide' || role === 'mesh') return role;
+  if (/^COL_/i.test(name)) return 'collider';
+  if (/^PIVOT_/i.test(name)) return 'pivot';
+  if (/^SLIDE_/i.test(name)) return 'slide';
+  // Not supported yet: never silently treated as visible geometry (reported to the author).
+  if (/^(INT|SOCKET|ANCHOR|LOD[1-9])_/i.test(name)) return 'ignored';
+  return 'mesh';
+}
+
+/** A part id from a node name: `PIVOT_Couvercle.001` → `couvercle-001`. */
+export function partIdOf(name: string, taken: ReadonlySet<string> = new Set()) {
+  const base = name.replace(/^(PIVOT|SLIDE)_/i, '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(?=[0-9])/, 'p-').slice(0, 28) || 'piece';
+  let id = base;
+  for (let serial = 2; taken.has(id); serial++) id = `${base}-${serial}`;
+  return id;
+}
+
+type Signal = boolean | number | undefined;
+const DEFAULT_SHARE: Positions = { start: 0, step: 100 };
+
+/**
+ * Share of the travel a part is asked to reach (0 at rest, 1 at full travel) for the values on
+ * its inputs. Slides stay between their two ends; turns may go round (a needle, a wheel).
+ */
+export function partTarget(part: Pick<ModelPart, 'kind' | 'input' | 'positions'>, input: Signal, value: Signal) {
+  if (part.input === 'in') return input === true ? 1 : 0;
+  if (typeof value !== 'number') return 0;
+  const share = positionAt(part.positions ?? DEFAULT_SHARE, value) / 100;
+  return part.kind === 'slide' ? Math.min(1, Math.max(0, share)) : share;
+}
+
+/** Share of a clip asked by its `value` input (0..1), or the on/off target of `in` and `loop`. */
+export function clipTarget(clip: Pick<ModelClip, 'input' | 'positions'>, input: Signal, value: Signal) {
+  if (clip.input !== 'value') return input === true ? 1 : 0;
+  if (typeof value !== 'number') return 0;
+  return Math.min(1, Math.max(0, positionAt(clip.positions ?? DEFAULT_SHARE, value) / 100));
+}
+
+/**
+ * Deterministic easing toward a target: given where the motion started (`from`, at `since`
+ * seconds of simulation) and its duration, the share reached at `now`. Smoothstep, no clock.
+ */
+export function eased(from: number, to: number, since: number, now: number, seconds: number) {
+  if (seconds <= 0 || now >= since + seconds) return to;
+  const t = Math.max(0, (now - since) / seconds);
+  return from + (to - from) * t * t * (3 - 2 * t);
+}
+
+/** Readable label from a file name, like textures. */
+export function modelLabel(name: string) {
+  const base = name.replace(/^.*[\\/]/, '').replace(/\.glb$/i, '');
+  return base.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || 'Modèle';
+}
+
+/** `mdl-` and the first 16 hex digits of the SHA-256 of the bytes. */
+export async function modelIdOf(bytes: Uint8Array) {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>));
+  return `mdl-${[...digest.slice(0, 8)].map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}

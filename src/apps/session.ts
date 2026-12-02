@@ -24,6 +24,7 @@ import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
+import type { ImportedModels } from '../rendering/imported-model';
 import { View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusLine } from './session-hud';
@@ -960,6 +961,10 @@ export function startSession(
     /** Applies an artist kit pack to the running view (owned by the caller). */
     applyKitPack(pack: KitPack) {
       return view.applyKitPack(pack);
+    },
+    /** Draws the room's imported models (docs/36), owned by the caller like a kit pack. */
+    applyModels(models: ImportedModels) {
+      return view.applyModels(models);
     },
     setProfile(profile: string) {
       rate = profile === 'fluid' ? 30 : 20;

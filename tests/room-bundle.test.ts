@@ -47,7 +47,7 @@ describe('salle + images (E7)', () => {
 
   it('refuse un fichier altéré : format, image non utilisée, type inconnu, salle invalide', () => {
     const { bundle } = packRoomBundle(room(), [{ id: A, label: 'Sol', bytes: PNG }]);
-    expect(() => unpackRoomBundle({ ...bundle, version: 2 })).toThrow();
+    expect(() => unpackRoomBundle({ ...bundle, version: 3 })).toThrow();
     expect(() => unpackRoomBundle({ ...bundle, images: [{ id: 'tex-1111111111111111', label: 'X', data: toBase64(PNG) }] })).toThrow(/pas utilisée/);
     expect(() => unpackRoomBundle({ ...bundle, images: [{ id: A, label: 'Sol', data: toBase64(new Uint8Array([1, 2, 3, 4])) }] })).toThrow(/PNG, JPEG ou WebP/);
     expect(() => unpackRoomBundle({ ...bundle, room: { ...bundle.room as object, entities: 'non' } })).toThrow();

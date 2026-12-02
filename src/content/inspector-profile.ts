@@ -1,5 +1,6 @@
 import { kitAssets } from './asset-kit';
 import { ports, type Entity, type Mechanism } from './room';
+import { knownModel } from './model-pieces';
 
 /**
  * Why an entity cannot carry a textured material, or undefined when it can. A material turns the
@@ -11,6 +12,7 @@ export function materialRefusal(entity: Entity): string | undefined {
   if (entity.surface) return undefined;
   if (entity.mechanism?.type === 'decal') return 'Un affichage se règle par son contenu, pas par un matériau.';
   if (entity.shape === 'ramp' || entity.shape === 'stairs') return 'Une rampe ou un escalier garde ses marches du kit.';
+  if (entity.importedModel) return 'Un modèle importé garde ses matériaux de Blender : retouchez-les dans Blender, puis « Remplacer… ».';
   if (entity.model) return 'Cet objet garde son modèle du kit : réglez sa couleur.';
   if (entity.mechanism) return 'Un mécanisme garde son apparence du kit : réglez sa couleur.';
   return undefined;
@@ -19,7 +21,7 @@ export function materialRefusal(entity: Entity): string | undefined {
 /** Readable name of each mechanism type: the type line under the name in the inspector. */
 export const mechanismNames: Record<Mechanism['type'], string> = {
   switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
-  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Oui/non en nombre', lamp: 'Voyant',
+  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Oui/non en nombre', lamp: 'Voyant', articulated: 'Modèle articulé',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
   sum: 'Somme', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
@@ -40,6 +42,11 @@ const displayNames = { text: 'texte', symbol: 'symbole', texture: 'image', artwo
 /** What the selected entity is, in plain words (« Interrupteur », « Affichage · document », « Décor du kit · Table »). */
 export function entityKind(entity: Entity): string {
   const mechanism = entity.mechanism;
+  // An imported model (docs/36): its name, then the mechanism it plays.
+  if (entity.importedModel) {
+    const model = knownModel(entity.importedModel)?.label ?? 'absent de ce navigateur (dessiné avec le kit)';
+    return mechanism && mechanism.type !== 'articulated' ? `Modèle importé · ${model} · ${mechanismNames[mechanism.type]}` : `Modèle importé · ${model}`;
+  }
   if (mechanism?.type === 'decal') return `Affichage · ${displayNames[mechanism.content]}`;
   if (mechanism?.type === 'item' && mechanism.disk) return 'Disquette';
   if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';

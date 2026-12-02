@@ -7,6 +7,7 @@ import type { Room } from '../content/room';
 import { KitLibrary } from './kit/scene';
 import { buildKitPackScene, type KitPack } from './kit/pack';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
+import type { ImportedModels } from './imported-model';
 
 async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] = []) {
   const result = await new GLTFExporter().parseAsync(nodes, { binary: true, onlyVisible: false, animations });
@@ -18,8 +19,9 @@ async function writeGlb(nodes: Object3D[], animations: RoomModel['animations'] =
  * Room GLB for Blender: one root per entity (agirId) holding its low-poly visual, never the
  * merged runtime batches. Indicator meshes keep `agirIndicator` so clues survive a round trip.
  * Painted faces keep their UVs and pictures; imported textures (`pictures`) are awaited first.
+ * Entities drawn with an imported model (docs/36) export that model, fitted to their box.
  */
-export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack, pictures?: TextureSource) {
+export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitPack, pictures?: TextureSource, models?: ImportedModels) {
   if (model) return writeGlb(model.scene.children, model.animations);
   const source = new Group();
   const surfaces = new SurfaceLibrary(pictures);
@@ -38,11 +40,14 @@ export async function exportRoomModel(room: Room, model?: RoomModel, pack?: KitP
         created.push(geometry, material);
         node.add(new Mesh(geometry, material));
       } else {
-        node = pack?.instantiate(entity) ?? kit.instantiate(entity).object;
+        const own = entity.mechanism?.type === 'decal' ? undefined : models?.instantiate(entity);
+        own?.rig?.dispose();
+        node = own?.object ?? pack?.instantiate(entity) ?? kit.instantiate(entity).object;
       }
       node.name = entity.id;
       node.userData = {
         agirId: entity.id, agirRole: entity.solid ? 'solid' : 'mesh', agirVersion: 2, agirAsset: kitAssetFor(entity),
+        ...(entity.importedModel ? { agirModelId: entity.importedModel } : {}),
       };
       node.position.set(...entity.position);
       source.add(node);

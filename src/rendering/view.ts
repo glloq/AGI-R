@@ -28,6 +28,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
+import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { SuspensionRig } from './suspension-rig';
@@ -79,10 +80,17 @@ export class View {
   /** Entities that can move, rotate, vanish or light up; static props live in merged batches. */
   private readonly dynamic: {
     entity: World['room']['entities'][number]; object: T.Object3D; indicator?: Indicator; lit?: boolean; imported?: boolean;
+    /** Drawn with an imported model (docs/36): a kit pack never replaces it. */
+    own?: boolean;
+    /** Parts and clips of an articulated imported model. */
+    rig?: ModelRig;
   }[] = [];
   private statics: World['room']['entities'] = [];
   private staticMeshes: T.Mesh[] = [];
-  private packed: T.Object3D[] = [];
+  /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
+  private packed: { entity: Entity; object: T.Object3D; own?: boolean }[] = [];
+  /** Imported models of the room (docs/36), once loaded. */
+  private models?: ImportedModels;
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
@@ -441,6 +449,7 @@ export class View {
       this.renderer.setSize(width, height, false);
       this.camera.updateProjectionMatrix();
     }
+    let posed = false;
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -467,6 +476,16 @@ export class View {
           }
         }
       }
+      if (item.rig) {
+        // Parts and clips follow the inputs over simulation time (deterministic, visual only).
+        const value = world.inputValue(entity.id, 'value');
+        const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds);
+        if (moving) this.changes++;
+        if (changed) {
+          this.shadowsDirty ||= castsShadow(entity);
+          posed = true;
+        }
+      }
       if (item.indicator) {
         const lit = world.active(entity.id);
         if (lit !== item.lit) {
@@ -475,6 +494,8 @@ export class View {
         }
       }
     }
+    // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
+    if (posed || (this.renderer.domElement.dataset.modelParts === undefined && this.dynamic.some(item => item.rig))) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
     for (const { entity, screen } of this.screens.values()) {
       const view = this.screenView(world, entity);
       if (view && screen.update(view)) this.changes++;
@@ -661,30 +682,59 @@ export class View {
 
   /**
    * Swaps procedural kit visuals for an artist pack after the first frame. Imported room GLB
-   * nodes keep priority; static props in the pack leave the merged batches, which are rebuilt.
-   * Returns the number of entities now shown with the pack.
+   * nodes and imported models keep priority; static props in the pack leave the merged batches,
+   * which are rebuilt. Returns the number of entities now shown with the pack.
    */
   applyKitPack(pack: KitPack) {
     // Entities recreated later (edit mode) use the same pack.
     this.kitPack = pack;
+    const count = this.replaceVisuals(entity => {
+      if (!packable(entity) || (entity.importedModel && this.models?.manifest(entity.importedModel))) return undefined;
+      const instance = pack.instantiate(entity);
+      return instance && { object: instance };
+    }, false);
+    this.renderer.domElement.dataset.kitPack = String(count);
+    return count;
+  }
+
+  /**
+   * Draws the entities that name an imported model with it (docs/36), after the first frame:
+   * until then, and whenever a model is missing, the kit visual stays (the room stays playable).
+   * Returns the number of entities now shown with an imported model.
+   */
+  applyModels(models: ImportedModels) {
+    this.models = models;
+    const count = this.replaceVisuals(entity => entity.mechanism?.type === 'decal' ? undefined : models.instantiate(entity), true);
+    this.renderer.domElement.dataset.importedModels = String(this.dynamic.filter(item => item.own).length + this.packed.filter(item => item.own).length);
+    return count;
+  }
+
+  private replaceVisuals(make: (entity: Entity) => { object: T.Object3D; rig?: ModelRig } | undefined, own: boolean) {
     let count = 0;
+    const prepare = (entity: Entity, object: T.Object3D) => {
+      const replacement = this.lease.adopt(object);
+      replacement.traverse(node => {
+        if (!(node instanceof T.Mesh)) return;
+        node.castShadow = castsShadow(entity);
+        node.receiveShadow = true;
+      });
+      return replacement;
+    };
     for (const item of this.dynamic) {
-      if (item.imported || !packable(item.entity)) continue;
-      const instance = pack.instantiate(item.entity);
-      if (!instance) continue;
-      const replacement = this.lease.adopt(instance);
+      if (item.imported || (item.own && !own)) continue;
+      const made = make(item.entity);
+      if (!made) continue;
+      const replacement = prepare(item.entity, made.object);
       replacement.position.copy(item.object.position);
       replacement.rotation.copy(item.object.rotation);
       replacement.visible = item.object.visible;
-      replacement.traverse(node => {
-        if (!(node instanceof T.Mesh)) return;
-        node.castShadow = castsShadow(item.entity);
-        node.receiveShadow = true;
-      });
       item.object.removeFromParent();
+      item.rig?.dispose();
       const screen = this.screens.get(item.entity.id)?.screen;
       if (screen) replacement.add(screen.mesh);
       item.object = replacement;
+      item.own = own;
+      item.rig = made.rig;
       if (item.indicator) {
         const glow = glbIndicator(replacement, item.entity.color);
         this.imported.push(glow);
@@ -694,21 +744,32 @@ export class View {
       this.scene.add(replacement);
       count++;
     }
+    // Props already drawn by a pack may still get their imported model.
+    const packed: typeof this.packed = [];
+    for (const item of this.packed) {
+      const made = own && !item.own ? make(item.entity) : undefined;
+      if (!made) {
+        packed.push(item);
+        continue;
+      }
+      item.object.removeFromParent();
+      const replacement = prepare(item.entity, made.object);
+      replacement.position.set(...item.entity.position);
+      this.scene.add(replacement);
+      packed.push({ entity: item.entity, object: replacement, own });
+      count++;
+    }
+    this.packed = packed;
     const kept = [];
     for (const entity of this.statics) {
-      const instance = packable(entity) ? pack.instantiate(entity) : undefined;
-      if (!instance) {
+      const made = make(entity);
+      if (!made) {
         kept.push(entity);
         continue;
       }
-      const replacement = this.lease.adopt(instance);
+      const replacement = prepare(entity, made.object);
       replacement.position.set(...entity.position);
-      replacement.traverse(node => {
-        if (!(node instanceof T.Mesh)) return;
-        node.castShadow = castsShadow(entity);
-        node.receiveShadow = true;
-      });
-      this.packed.push(replacement);
+      this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
       count++;
     }
@@ -719,8 +780,8 @@ export class View {
       for (const mesh of this.staticMeshes) this.scene.add(mesh);
     }
     this.shadowsDirty = true;
+    this.contactDirty = true;
     this.changes++;
-    this.renderer.domElement.dataset.kitPack = String(count);
     return count;
   }
 
@@ -851,9 +912,10 @@ export class View {
     // Markings are always drawn by the runtime: an imported model can never hide a clue.
     const marking = entity.mechanism?.type === 'decal';
     const glb = marking ? undefined : this.model?.nodes.get(entity.id);
-    // Artist replacements from a kit pack behave like imported GLB nodes (no merging).
-    const instance = glb || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
-    const packed = instance && this.lease.adopt(instance);
+    // An imported model (docs/36) comes next, then a kit pack: both behave like GLB nodes (no merging).
+    const own = glb || marking ? undefined : this.models?.instantiate(entity);
+    const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
+    const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
     if (!source && isStatic(entity) && !this.editable) return false;
     if (entity.mechanism?.type === 'zone') {
@@ -897,7 +959,7 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined });
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}) });
     this.scene.add(object);
     return true;
   }
@@ -918,6 +980,7 @@ export class View {
     const [item] = this.dynamic.splice(index, 1);
     this.contactDirty = true;
     item!.object.removeFromParent();
+    item!.rig?.dispose();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
@@ -1223,6 +1286,7 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
+    for (const item of this.dynamic) item.rig?.dispose();
     this.roomLights.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();

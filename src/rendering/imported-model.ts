@@ -1,0 +1,439 @@
+import {
+  AnimationMixer, Box3, Group, Mesh, Quaternion, SkinnedMesh, Texture, Vector3,
+  type AnimationAction, type AnimationClip, type Bone, type Object3D,
+} from 'three';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { localSize, visualQuarterTurns } from '../content/room-edit';
+import type { Entity } from '../content/room';
+import {
+  clipTarget, eased, MODEL_LIMITS, modelLabel, modelManifestSchema, nodeRole, partIdOf, partTarget,
+  type ModelClip, type ModelManifest, type ModelManifestInput, type ModelPart, type NodeRole,
+} from '../content/model-manifest';
+import { disposeModel, validateGlb } from './glb-core';
+
+type Vec3 = [number, number, number];
+type Signal = boolean | number | undefined;
+
+/** A node of the model as the importer shows it (tree with detected roles). */
+export interface ModelNode {
+  readonly name: string;
+  readonly depth: number;
+  readonly role: NodeRole;
+  readonly triangles: number;
+  /** Part id written on the node (`agirPart` extras) by an earlier export, if any. */
+  readonly partId?: string;
+}
+
+export interface ModelReport {
+  readonly errors: string[];
+  readonly warnings: string[];
+  readonly nodes: ModelNode[];
+  readonly triangles: number;
+  readonly meshes: number;
+  readonly texture: number;
+  readonly bones: number;
+  readonly clips: { name: string; duration: number }[];
+}
+
+/** Parts of a manifest whose node is missing from the model (P3d), with the nodes left free. */
+export interface PartMatch {
+  readonly broken: Pick<ModelPart, 'id' | 'node'>[];
+  readonly brokenClips: Pick<ModelClip, 'id' | 'name'>[];
+}
+
+function triangles(object: Object3D) {
+  let count = 0;
+  object.traverse(node => {
+    if (!(node instanceof Mesh)) return;
+    const geometry = node.geometry;
+    count += (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
+  });
+  return Math.round(count);
+}
+
+/** The node of a part: the one carrying its id (`agirPart`), otherwise the one with its name. */
+export function findPartNode(scene: Object3D, part: Pick<ModelPart, 'id' | 'node'>): Object3D | undefined {
+  let byId: Object3D | undefined;
+  let byName: Object3D | undefined;
+  scene.traverse(node => {
+    if (node.userData.agirPart === part.id) byId ??= node;
+    if (node.name === part.node) byName ??= node;
+  });
+  return byId ?? byName;
+}
+
+/** The manifest written by an earlier export (root node extras `agirModel`, a JSON string). */
+function embeddedManifest(scene: Object3D): unknown {
+  for (const node of scene.children) {
+    const value: unknown = node.userData.agirModel;
+    if (typeof value !== 'string') continue;
+    try {
+      return JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Checks parts and clips of a manifest against a model: what can no longer be found. A broken
+ * reference blocks the import until it is mapped to another node or removed (docs/05).
+ */
+export function matchParts(scene: Object3D, animations: readonly AnimationClip[], manifest: { parts: readonly Pick<ModelPart, 'id' | 'node'>[]; clips: readonly Pick<ModelClip, 'id' | 'name'>[] }): PartMatch {
+  return {
+    broken: manifest.parts.filter(part => !findPartNode(scene, part)),
+    brokenClips: manifest.clips.filter(clip => !animations.some(animation => animation.name === clip.name)),
+  };
+}
+
+/** A parsed and checked model: its scene (colliders and ignored nodes removed), clips and report. */
+export interface AnalysedModel {
+  readonly scene: Group;
+  readonly animations: AnimationClip[];
+  readonly report: ModelReport;
+  /** Suggested manifest: the embedded one, the one given, or one built from the node names. */
+  readonly manifest: ModelManifestInput;
+  readonly match: PartMatch;
+  dispose(): void;
+}
+
+/**
+ * Parses a GLB and checks it against the budgets (docs/36 § 2): embedded data only, triangles,
+ * meshes, textures, bones, clips, size. `COL_` nodes become collision boxes and leave the
+ * visual; `INT_`, `SOCKET_`, `ANCHOR_` and `LOD1_`… nodes are reported and left out.
+ * `base` (a stored manifest) wins over the embedded one: a reimport keeps the author's settings.
+ */
+export async function analyseModel(bytes: ArrayBuffer, fileName: string, base?: ModelManifest): Promise<AnalysedModel> {
+  validateGlb(bytes);
+  const gltf = await new GLTFLoader().parseAsync(bytes, '');
+  const scene = new Group();
+  scene.add(...gltf.scene.children);
+  const animations = gltf.animations;
+  try {
+    const errors: string[] = [];
+    const warnings: string[] = [];
+    const nodes: ModelNode[] = [];
+    const colliders: Object3D[] = [];
+    const ignored: Object3D[] = [];
+    const visit = (node: Object3D, depth: number) => {
+      const role = nodeRole(node.name, node.userData);
+      const partId = typeof node.userData.agirPart === 'string' ? node.userData.agirPart : undefined;
+      nodes.push({ name: node.name || '(sans nom)', depth, role, triangles: triangles(node), ...(partId ? { partId } : {}) });
+      if (role === 'collider') colliders.push(node);
+      else if (role === 'ignored') ignored.push(node);
+      else for (const child of node.children) visit(child, depth + 1);
+    };
+    for (const child of scene.children) visit(child, 0);
+    scene.updateMatrixWorld(true);
+    // Collision boxes in the model's space, measured before they leave the visual.
+    const colliderBoxes = colliders.map(node => new Box3().setFromObject(node));
+    for (const node of [...colliders, ...ignored]) {
+      node.removeFromParent();
+      disposeModel(node);
+    }
+    if (ignored.length) {
+      warnings.push(`${ignored.length} nœud(s) INT_, SOCKET_, ANCHOR_ ou LOD non pris en charge, laissés de côté : reliez un interrupteur ou un socle du jeu à la place.`);
+    }
+    let meshes = 0;
+    let texture = 0;
+    const bones = new Set<Bone>();
+    scene.traverse(node => {
+      if (!(node instanceof Mesh)) return;
+      meshes += Array.isArray(node.material) ? node.material.length : 1;
+      if (node instanceof SkinnedMesh) for (const bone of node.skeleton.bones) bones.add(bone);
+      for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+        for (const value of Object.values(material)) {
+          if (value instanceof Texture) texture = Math.max(texture, value.image?.width ?? 0, value.image?.height ?? 0);
+        }
+      }
+    });
+    const count = triangles(scene);
+    if (!count) errors.push('Le modèle ne contient aucune géométrie visible.');
+    if (count > MODEL_LIMITS.triangles) errors.push(`${count} triangles : ${MODEL_LIMITS.triangles} au plus (anciens PC).`);
+    if (meshes > MODEL_LIMITS.meshes) errors.push(`${meshes} maillages ou matériaux : ${MODEL_LIMITS.meshes} au plus (appels de rendu). Fusionnez les objets qui ne bougent pas.`);
+    if (texture > MODEL_LIMITS.texture) errors.push(`Texture de ${texture} px : ${MODEL_LIMITS.texture} px au plus.`);
+    if (bones.size > MODEL_LIMITS.bones) errors.push(`${bones.size} os : ${MODEL_LIMITS.bones} au plus.`);
+    if (animations.length > MODEL_LIMITS.clips) errors.push(`${animations.length} clips : ${MODEL_LIMITS.clips} au plus.`);
+    for (const clip of animations) {
+      if (clip.duration > MODEL_LIMITS.clipSeconds) errors.push(`Clip « ${clip.name} » de ${clip.duration.toFixed(1)} s : ${MODEL_LIMITS.clipSeconds} s au plus.`);
+    }
+    const bounds = new Box3().setFromObject(scene);
+    const size = bounds.isEmpty() ? [0, 0, 0] : bounds.getSize(new Vector3()).toArray();
+    const center = bounds.isEmpty() ? [0, 0, 0] : bounds.getCenter(new Vector3()).toArray();
+    if (count && size.some(value => value > MODEL_LIMITS.maxSize)) errors.push(`Modèle de ${size.map(value => value.toFixed(2)).join(' × ')} m : ${MODEL_LIMITS.maxSize} m au plus par côté (1 unité = 1 m).`);
+    const fitted = size.map(value => Math.max(MODEL_LIMITS.minSize, value)) as Vec3;
+    // Thin models (a sheet, a sign) keep a 1 cm box: never an empty collision box.
+    if (count && size.some(value => value < MODEL_LIMITS.minSize)) warnings.push('Une dimension fait moins de 1 cm : la boîte du modèle est portée à 1 cm.');
+    const low = center.map((value, k) => value - fitted[k]! / 2);
+    const fraction = (value: number, k: number) => Math.min(1, Math.max(0, (value - low[k]!) / fitted[k]!));
+    const boxes = colliderBoxes.filter(box => !box.isEmpty()).slice(0, MODEL_LIMITS.colliders).map(box => ({
+      min: box.min.toArray().map(fraction) as Vec3, max: box.max.toArray().map(fraction) as Vec3,
+    })).filter(box => box.min.every((value, k) => value < box.max[k]!));
+    if (colliderBoxes.length > MODEL_LIMITS.colliders) warnings.push(`${colliderBoxes.length} boîtes COL_ : seules les ${MODEL_LIMITS.colliders} premières sont gardées.`);
+
+    // Moving parts suggested from PIVOT_ and SLIDE_ nodes (extras agirAxis, agirTravel).
+    const taken = new Set<string>();
+    const suggestedParts: ModelPart[] = [];
+    scene.traverse(node => {
+      const role = nodeRole(node.name, node.userData);
+      if (role !== 'pivot' && role !== 'slide') return;
+      const id = typeof node.userData.agirPart === 'string' ? node.userData.agirPart : partIdOf(node.name, taken);
+      taken.add(id);
+      const axis = ['x', 'y', 'z'].includes(node.userData.agirAxis) ? node.userData.agirAxis as 'x' | 'y' | 'z' : role === 'pivot' ? 'x' : 'y';
+      const travel = typeof node.userData.agirTravel === 'number' ? node.userData.agirTravel : role === 'pivot' ? 90 : 0.2;
+      suggestedParts.push({ id, node: node.name, kind: role === 'pivot' ? 'turn' : 'slide', axis, travel, input: 'in', seconds: 0.4 });
+    });
+    const clipIds = new Set<string>();
+    const suggestedClips: ModelClip[] = animations.map(clip => {
+      const id = partIdOf(clip.name || 'clip', clipIds);
+      clipIds.add(id);
+      return { id, name: clip.name, input: 'in' };
+    });
+    const embedded = embeddedManifest(scene);
+    const parsedEmbedded = embedded === undefined ? undefined : modelManifestSchema.safeParse(embedded);
+    if (parsedEmbedded && !parsedEmbedded.success) warnings.push('Réglages AGI-R du fichier illisibles : réglages proposés d’après les noms des nœuds.');
+    const previous = base ?? (parsedEmbedded?.success ? parsedEmbedded.data : undefined);
+    const articulated = suggestedParts.length > 0 || suggestedClips.length > 0;
+    const manifest: ModelManifestInput = previous
+      ? { ...previous, size: fitted, center: center as Vec3, colliders: boxes.length ? boxes : previous.colliders }
+      : {
+          version: 1, label: modelLabel(fileName), size: fitted, center: center as Vec3,
+          role: articulated ? 'articulated' : 'decor', solid: true, axis: 'x', colliders: boxes,
+          parts: suggestedParts.slice(0, MODEL_LIMITS.parts), clips: suggestedClips.slice(0, MODEL_LIMITS.clips),
+        };
+    if (suggestedParts.length > MODEL_LIMITS.parts) warnings.push(`${suggestedParts.length} pièces mobiles : ${MODEL_LIMITS.parts} au plus, les suivantes restent fixes.`);
+    const match = matchParts(scene, animations, { parts: manifest.parts ?? [], clips: manifest.clips ?? [] });
+    const report: ModelReport = {
+      errors, warnings, nodes, triangles: count, meshes, texture, bones: bones.size,
+      clips: animations.map(clip => ({ name: clip.name, duration: clip.duration })),
+    };
+    return { scene, animations, report, manifest, match, dispose: () => disposeModel(scene) };
+  } catch (error) {
+    disposeModel(scene);
+    throw error;
+  }
+}
+
+interface PartState { node: Object3D; part: ModelPart; rest: Quaternion; restPosition: Vector3; axis: Vector3; from: number; to: number; since: number; share: number }
+interface ClipState { clip: ModelClip; action: AnimationAction; duration: number; from: number; to: number; since: number; share: number; loopBase: number; loopSince?: number }
+
+/**
+ * Moves the parts and clips of one instance. Every pose derives from the inputs and the
+ * simulation time (`seconds`), so a replay draws the same frames; nothing here feeds back into
+ * the logic (collisions keep the entity box, docs/36 § 4).
+ */
+export class ModelRig {
+  private readonly parts: PartState[] = [];
+  private readonly clips: ClipState[] = [];
+  private readonly mixer?: AnimationMixer;
+
+  constructor(root: Object3D, manifest: Pick<ModelManifest, 'parts' | 'clips'>, animations: readonly AnimationClip[]) {
+    for (const part of manifest.parts) {
+      const node = findPartNode(root, part);
+      if (!node) continue;
+      const axis = new Vector3(part.axis === 'x' ? 1 : 0, part.axis === 'y' ? 1 : 0, part.axis === 'z' ? 1 : 0);
+      this.parts.push({ node, part, rest: node.quaternion.clone(), restPosition: node.position.clone(), axis, from: 0, to: 0, since: 0, share: 0 });
+    }
+    const used = manifest.clips.map(clip => ({ clip, source: animations.find(animation => animation.name === clip.name) }))
+      .filter((item): item is { clip: ModelClip; source: AnimationClip } => item.source !== undefined);
+    if (used.length) {
+      this.mixer = new AnimationMixer(root);
+      for (const { clip, source } of used) {
+        const action = this.mixer.clipAction(source);
+        action.play();
+        action.paused = true;
+        action.time = 0;
+        this.clips.push({ clip, action, duration: source.duration, from: 0, to: 0, since: 0, share: 0, loopBase: 0 });
+      }
+      this.mixer.update(0);
+    }
+  }
+
+  get empty() {
+    return !this.parts.length && !this.clips.length;
+  }
+
+  /** Shares of every part and clip (diagnostic: `couvercle=1.00 tourne=0.37`). */
+  describe() {
+    return [...this.parts.map(state => [state.part.id, state.share] as const), ...this.clips.map(state => [state.clip.id, state.share] as const)]
+      .map(([id, share]) => `${id}=${share.toFixed(2)}`).join(' ');
+  }
+
+  /** Puts part or clip `id` at a share of its travel at once (importer test sliders). */
+  pose(id: string, share: number) {
+    for (const state of this.parts) if (state.part.id === id) this.place(state, share);
+    for (const state of this.clips) {
+      if (state.clip.id !== id) continue;
+      state.share = share;
+      state.action.time = share * state.duration;
+    }
+    this.mixer?.update(0);
+  }
+
+  private place(state: PartState, share: number) {
+    state.share = share;
+    const amount = state.part.travel * share;
+    if (state.part.kind === 'turn') {
+      state.node.quaternion.copy(state.rest).multiply(new Quaternion().setFromAxisAngle(state.axis, amount * Math.PI / 180));
+    } else {
+      // Along the node's own axis, expressed in its parent's space.
+      state.node.position.copy(state.restPosition).addScaledVector(state.axis.clone().applyQuaternion(state.rest), amount);
+    }
+  }
+
+  /**
+   * Follows the inputs at `seconds` of simulation. `changed`: the pose differs from the last
+   * frame (shadows to redraw); `moving`: it will still change (the view asks for another frame).
+   */
+  update(input: Signal, value: Signal, seconds: number) {
+    let moving = false;
+    let changed = false;
+    for (const state of this.parts) {
+      const target = partTarget(state.part, input, value);
+      if (target !== state.to) {
+        state.from = state.share;
+        state.to = target;
+        state.since = seconds;
+      }
+      const share = eased(state.from, state.to, state.since, seconds, state.part.seconds);
+      if (share !== state.share) {
+        this.place(state, share);
+        changed = true;
+      }
+      if (share !== state.to) moving = true;
+    }
+    for (const state of this.clips) {
+      let share: number;
+      if (state.clip.input === 'loop') {
+        // Repeats while on, from where it stopped; holds still while off.
+        if (input === true) {
+          state.loopSince ??= seconds;
+          share = ((state.loopBase + seconds - state.loopSince) / Math.max(1e-6, state.duration)) % 1;
+          moving = true;
+        } else {
+          if (state.loopSince !== undefined) state.loopBase += seconds - state.loopSince;
+          state.loopSince = undefined;
+          share = state.share;
+        }
+      } else {
+        const target = clipTarget(state.clip, input, value);
+        if (target !== state.to) {
+          state.from = state.share;
+          state.to = target;
+          state.since = seconds;
+        }
+        // At the clip's own speed: a full play takes its duration.
+        const span = Math.abs(state.to - state.from) * state.duration;
+        share = span ? state.from + (state.to - state.from) * Math.min(1, (seconds - state.since) / span) : state.to;
+        if (share !== state.to) moving = true;
+      }
+      if (share !== state.share) {
+        state.share = share;
+        state.action.time = share * state.duration;
+        changed = true;
+      }
+    }
+    if (changed) this.mixer?.update(0);
+    return { changed, moving };
+  }
+
+  dispose() {
+    this.mixer?.stopAllAction();
+    if (this.mixer) this.mixer.uncacheRoot(this.mixer.getRoot());
+  }
+}
+
+interface Template { readonly scene: Object3D; readonly manifest: ModelManifest; readonly animations: AnimationClip[]; readonly skinned: boolean }
+
+/**
+ * The imported models a room uses, loaded once per visit: each entity that names one
+ * (`importedModel`) gets a fitted copy (shared geometry and materials) and, for an articulated
+ * model, its own rig. Like the kit pack, it never blocks the first frame.
+ */
+export class ImportedModels {
+  private readonly templates = new Map<string, Template>();
+
+  get ids() {
+    return [...this.templates.keys()];
+  }
+
+  /** Adds a checked model (`analyseModel` without errors). The library owns it from now on. */
+  add(id: string, model: AnalysedModel, manifest: ModelManifest) {
+    let skinned = false;
+    model.scene.traverse(node => { if (node instanceof SkinnedMesh) skinned = true; });
+    const previous = this.templates.get(id);
+    if (previous) disposeModel(previous.scene);
+    this.templates.set(id, { scene: model.scene, manifest, animations: model.animations, skinned });
+  }
+
+  manifest(id: string) {
+    return this.templates.get(id)?.manifest;
+  }
+
+  /** Takes over the templates of another library (which ends empty). */
+  adopt(other: ImportedModels) {
+    for (const [id, template] of other.templates) {
+      const previous = this.templates.get(id);
+      if (previous) disposeModel(previous.scene);
+      this.templates.set(id, template);
+    }
+    other.templates.clear();
+  }
+
+  /** A fitted copy for this entity (its box, quarter turns and tilt), or undefined to keep the kit. */
+  instantiate(entity: Entity): { object: Object3D; rig?: ModelRig } | undefined {
+    const id = entity.importedModel;
+    const template = id ? this.templates.get(id) : undefined;
+    if (!template) return undefined;
+    const { manifest } = template;
+    const wrapper = new Group();
+    wrapper.name = entity.id;
+    const copy = template.skinned ? cloneSkinned(template.scene) : template.scene.clone(true);
+    const quarters = visualQuarterTurns(entity);
+    const size = quarters || entity.tilt ? localSize(entity) : entity.size;
+    const scale = size.map((value, k) => value / manifest.size[k]!) as Vec3;
+    copy.scale.set(...scale);
+    // The model's box centre sits on the entity centre.
+    copy.position.set(...manifest.center.map((value, k) => -value * scale[k]!) as Vec3);
+    wrapper.add(copy);
+    wrapper.rotation.y = quarters * Math.PI / 2;
+    if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
+    const rig = entity.mechanism?.type === 'articulated' ? new ModelRig(copy, manifest, template.animations) : undefined;
+    return { object: wrapper, ...(rig && !rig.empty ? { rig } : {}) };
+  }
+
+  dispose() {
+    for (const template of this.templates.values()) disposeModel(template.scene);
+    this.templates.clear();
+  }
+}
+
+/**
+ * Loads the stored models a room names (validated again, like a kit pack). A missing or refused
+ * model is reported in `missing` and its entities keep the kit visual: the room stays playable.
+ */
+export async function loadImportedModels(ids: readonly string[], read: (id: string) => Promise<{ bytes: Blob; manifest: ModelManifest; label: string } | undefined>) {
+  const library = new ImportedModels();
+  const missing: string[] = [];
+  for (const id of new Set(ids)) {
+    const stored = await read(id);
+    if (!stored) {
+      missing.push(id);
+      continue;
+    }
+    try {
+      const model = await analyseModel(await stored.bytes.arrayBuffer(), stored.label, stored.manifest);
+      if (model.report.errors.length) {
+        model.dispose();
+        missing.push(id);
+        continue;
+      }
+      library.add(id, model, stored.manifest);
+    } catch {
+      missing.push(id);
+    }
+  }
+  return { library, missing };
+}

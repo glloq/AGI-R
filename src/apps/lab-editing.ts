@@ -204,6 +204,8 @@ export function mountLabEditing(lab: LabEditingHost) {
     editor,
     edit,
     syncMode,
+    /** The catalogue lists the imported models again (« Mes modèles »). */
+    refreshCatalog: () => catalog.refresh(),
     dispose() {
       modeWatch.disconnect();
       drag.abort();

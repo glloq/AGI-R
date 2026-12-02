@@ -300,7 +300,9 @@ const prism: Builder = ({ body }, { size: [w, h, d], color }) => {
 
 /** Diaphragm or mask (lot O4): a dark plate around a square-ish opening (the size at rest). */
 const diaphragm: Builder = ({ body }, { size: [w, h, d], mechanism }) => {
-  const opening = mechanism?.type === 'aperture' ? Math.min(mechanism.diameter, 0.9 * Math.min(w, h)) : 0.5 * Math.min(w, h);
+  // The kit pack samples a bare `{ type: 'aperture' }` (no diameter): never a NaN opening.
+  const diameter = mechanism?.type === 'aperture' && Number.isFinite(mechanism.diameter) ? mechanism.diameter : undefined;
+  const opening = diameter !== undefined ? Math.min(diameter, 0.9 * Math.min(w, h)) : 0.5 * Math.min(w, h);
   const side = (Math.min(w, h) - opening) / 2;
   // Four bars around the opening (the hole lets the projector's light through).
   body.box([0, (h - (h - opening) / 2) / 2, 0], [w, (h - opening) / 2, d], darkSteel);

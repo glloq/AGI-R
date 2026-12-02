@@ -6,6 +6,7 @@ import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema } from './level-settings';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
+import { MODEL_ID } from './model-manifest';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -65,6 +66,12 @@ const mechanisms = z.discriminatedUnion('type', [
   /** v16: on → 1, off → 0 (to add switches up, or compare them). */
   z.strictObject({ type: z.literal('to-number') }),
   z.strictObject({ type: z.literal('lamp') }),
+  /**
+   * Articulated imported model (v17, P3b/P3c, docs/36): the parts and clips of its model follow a
+   * yes/no input `in` and a number input `value`, as its manifest says. Visual only: the entity
+   * box stays its collision and the logic never reads the pose.
+   */
+  z.strictObject({ type: z.literal('articulated') }),
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
   /** Active while a photo of the matching `photo-clue` is projected on it (code check, no pixels). */
   z.strictObject({ type: z.literal('photo-reader'), code: id }),
@@ -326,6 +333,7 @@ export const ports: Record<MechanismType, Ports> = {
   'photo-clue': {},
   'photo-reader': { inputs: { angle: 'number' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
+  articulated: { inputs: { in: 'boolean', value: 'number' } },
   lever: { output: 'number', interactive: true },
   gear: { inputs: { in: 'number' }, output: 'number' },
   crank: { output: 'number', interactive: true },
@@ -394,7 +402,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 16;
+export const ROOM_SCHEMA_VERSION = 17;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -484,6 +492,11 @@ function toV16(document: Record<string, unknown>) {
   return toNumberSignals(document);
 }
 
+/** v16 → v17 only adds imported models (`importedModel`) and the `articulated` mechanism (P3, docs/36). */
+function toV17(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 17 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -501,22 +514,24 @@ function toV16(document: Record<string, unknown>) {
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
  * v14 → v15 adds multi-line display texts and their style.
  * v15 → v16 turns angle signals into numbers (docs/35).
+ * v16 → v17 adds imported models and the articulated mechanism (docs/36).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 15) return toV16(document);
-  if (document.schemaVersion === 14) return toV16(toV15(document));
-  if (document.schemaVersion === 13) return toV16(toV15(toV14(document)));
-  if (document.schemaVersion === 12) return toV16(toV15(toV14(toV13(document))));
-  if (document.schemaVersion === 11) return toV16(toV15(toV14(toV13(toV12(document)))));
-  if (document.schemaVersion === 10) return toV16(toV15(toV14(toV13(toV12(toV11(document))))));
-  if (document.schemaVersion === 9) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))));
-  if (document.schemaVersion === 8) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))));
-  if (document.schemaVersion === 7) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))));
-  if (document.schemaVersion === 6) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))));
-  if (document.schemaVersion === 5) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))));
+  if (document.schemaVersion === 16) return toV17(document);
+  if (document.schemaVersion === 15) return toV17(toV16(document));
+  if (document.schemaVersion === 14) return toV17(toV16(toV15(document)));
+  if (document.schemaVersion === 13) return toV17(toV16(toV15(toV14(document))));
+  if (document.schemaVersion === 12) return toV17(toV16(toV15(toV14(toV13(document)))));
+  if (document.schemaVersion === 11) return toV17(toV16(toV15(toV14(toV13(toV12(document))))));
+  if (document.schemaVersion === 10) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(document)))))));
+  if (document.schemaVersion === 9) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document))))))));
+  if (document.schemaVersion === 8) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))))));
+  if (document.schemaVersion === 7) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))))));
+  if (document.schemaVersion === 6) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))))));
+  if (document.schemaVersion === 5) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -527,7 +542,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))));
+  return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -752,6 +767,11 @@ export const roomDocumentSchema = z.strictObject({
     grippable: z.optional(z.literal(true)),
     finish: z.optional(z.literal('industrial-wall')),
     model: z.optional(z.enum(kitAssetIds)),
+    /**
+     * Imported model drawn instead of the kit (v17, docs/36): the id of a model stored with the
+     * importer. Visual only; when it is missing, the kit visual (`model`) is drawn.
+     */
+    importedModel: z.optional(z.string().check(z.regex(MODEL_ID))),
     castShadow: z.optional(z.boolean()),
     /**
      * Reading view (« Inspecter », v6): a short text and/or a procedural picture shown sharp in a
@@ -919,6 +939,9 @@ export const roomDocumentSchema = z.strictObject({
     }
     if (mechanism?.type === 'elevator' && !solid) {
       context.addIssue({ code: 'custom', path: ['entities', index], message: 'Un ascenseur doit être une plateforme solide.' });
+    }
+    if (mechanism?.type === 'articulated' && room.entities[index]!.importedModel === undefined) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'importedModel'], message: 'Un modèle articulé désigne un modèle importé.' });
     }
     if (model && !kitAssetFits(model, mechanism?.type)) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'model'], message: 'Modèle du kit incompatible avec ce mécanisme.' });

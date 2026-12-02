@@ -1,5 +1,7 @@
 # Pipeline Blender / GLB
 
+État au 2026-12-02 : GLB de salle, packs de kit et de textures, et **modèles importés** (objets nouveaux, pièces mobiles, clips, collisions `COL_`, réimport non destructif, addon) — voir [docs/36](36-modeles-importes.md) et [ADR 0043](adr/0043-modeles-importes.md). Restent : ancres, sockets, LOD, collision des pièces mobiles.
+
 GLB (glTF 2.0) format runtime, .blend source facultative hors bundle. 1 unité = 1 mètre, runtime Y-up et radians ; Blender Z-up converti par export glTF, ne pas réappliquer la conversion. Préserver hiérarchie, transforms locaux, pivots, UV, matériaux PBR compatibles, textures, alpha, rigging et clips d'animation. Éviter échelles non uniformes sur colliders/rigs, documenter application des transforms. L'import ne doit pas exécuter de scripts.
 
 ## Contrat d'asset

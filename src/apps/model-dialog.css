@@ -1,0 +1,31 @@
+/* Importer of « Mes modèles » (docs/36): preview and report on the left, settings on the right.
+   Loaded with the dialog, not at the start. */
+.model-dialog { width: min(94vw, 1180px); max-height: 92vh; padding: 0; overflow: hidden; }
+.model-dialog[open] { display: block; }
+.model-dialog [hidden] { display: none !important; }
+.model-dialog-check { display: flex !important; align-items: center; gap: 8px; }
+.model-dialog-form { display: grid; grid-template-rows: auto 1fr auto; max-height: 92vh; }
+.model-dialog-form > header, .model-dialog-form > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; }
+.model-dialog-form > header { border-bottom: 1px solid var(--line); }
+.model-dialog-form > header h2 { margin: 0; font-size: 1.1rem; }
+.model-dialog-form > footer { border-top: 1px solid var(--line); justify-content: flex-end; }
+.model-dialog-form > footer p { margin: 0 auto 0 0; color: var(--muted); font-size: .9rem; }
+.model-dialog-body { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 18px; padding: 12px 18px; overflow: auto; }
+@media (max-width: 860px) { .model-dialog-body { grid-template-columns: 1fr; } }
+.model-dialog-view canvas { width: 100%; height: 250px; border: 1px solid var(--line); border-radius: 6px; cursor: grab; }
+.model-dialog-view label, .model-dialog-settings > label { display: grid; gap: 2px; margin: 6px 0; }
+.model-dialog-hint { color: var(--muted); font-size: .85rem; margin: 4px 0; }
+.model-dialog-errors { color: #ff9b8f; padding-left: 1.1rem; }
+.model-dialog-warnings { color: #f3cf7a; padding-left: 1.1rem; }
+.model-dialog-nodes { list-style: none; padding: 0; font: .82rem/1.45 ui-monospace, monospace; white-space: pre; max-height: 180px; overflow: auto; }
+.model-dialog-nodes [data-role="collider"] { color: #5ee07a; }
+.model-dialog-nodes [data-role="pivot"], .model-dialog-nodes [data-role="slide"] { color: var(--accent); }
+.model-dialog-nodes [data-role="ignored"] { color: #f3cf7a; }
+.model-dialog-settings fieldset { border: 1px solid var(--line); border-radius: 6px; margin: 10px 0; padding: 4px 10px 10px; }
+.model-dialog-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.model-dialog-row strong { flex: 1 1 100%; font-weight: 600; }
+.model-dialog-row input[type="number"] { width: 5.5rem; }
+.model-dialog-row input[type="range"] { flex: 1 1 8rem; }
+.model-dialog-diff { border: 1px solid #f3cf7a66; border-radius: 6px; padding: 4px 12px 10px; margin-bottom: 10px; }
+.model-dialog-diff h3 { font-size: .95rem; margin: 6px 0; }
+.model-dialog-broken { display: grid; gap: 2px; margin: 6px 0; color: #ff9b8f; }

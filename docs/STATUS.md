@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Signaux en crans et nombres », « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (sections « Modèles importés de Blender », « Signaux en crans et nombres », « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -11,7 +11,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 | P0 | Socle vérifié | Node 24, npm et lockfile, TypeScript strict. Horloge fixe 30 Hz, rendu 20/30 FPS simulé aux fréquences écran 60/75/120/144 Hz pendant 120 s par paire. Tests de pause, rattrapage borné, bus, validation de salle v1 et routage du build statique. Les schémas de campagne, prefab et sauvegarde attendent leurs usages. |
 | P1 | Partiel | Scène WebGL 2, message d’incompatibilité, géométrie et matériaux partagés, ombres recalculées après invalidation, diagnostic et exports JSON/CSV. Écran HTML de démarrage et reprise WebGL, premier rendu jouable avant le GLB facultatif du robot, modes de chargement indépendants du profil graphique et mesures locales de démarrage. Kit low poly à matériau unique, fusion du décor statique et du R‑01 par matériau, rendu à la demande au repos, ombre ajustée à la salle et fuite de renderers corrigée. Endurance de 50 changements de salle testée (textures et canvas stables, +1,5 Mo de tas). À compléter avec scénarios B01/B02 dédiés, gestionnaire d’assets et budgets contrôlés. |
 | P2 | Partiel, jouable | R-01 V4.1 de 38 cm à chenilles instanciées, vue embarquée, tête orientable et prise de photo, accélération et freinage partagés en marche avant, en marche arrière et en rotation, avec les mêmes commandes de chenilles dans les deux vues, avec robot provisoire en secours, salles du Lab de 6 × 6 m au maximum et murs de 2,40 m, orbite, collisions AABB, caméra avec test de segment, interaction contextuelle avec occlusion, panneaux d’interaction focalisés (cadran, crans, terminal, console, lecture) et choix de cible (Tab, clic), zoom et lampe. Test de déplacement équivalent sous les deux cadences. Pince à un emplacement, accessoires non solides de 24 cm maximum, pose au sol avec contrôle des obstacles. La pince ne persiste pas après rechargement. À compléter avec la reconfiguration des commandes et le scénario B03. |
-| P3 | Partiel, aller-retour Blender vérifié (salle et pack de kit, Blender 5.3) | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. Proxys, anchors, pivots de jeu, animation en runtime, mapping manuel et annulation restent à qualifier ou à implémenter. |
+| P3 | Partiel, aller-retour Blender vérifié (salle, pack de kit, modèles importés, Blender 5.3) | Studio exporte un GLB et son JSON séparé, puis accepte le remplacement du rendu par `agirId`. Le test automatisé ouvre le GLB dans Blender, modifie l’échelle du maillage de porte, réexporte et réimporte la scène dans Studio. Les collisions et liaisons restent dans le JSON. **Modèles importés** (P3a–P3d, [docs/36](36-modeles-importes.md)) : objets nouveaux au catalogue « Mes modèles », pièces `PIVOT_`/`SLIDE_` et clips pilotés par signal, collisions `COL_`, réimport non destructif avec mapping et annulation, addon Blender. Restent : ancres et sockets, LOD, collision des pièces mobiles, qualification matérielle. |
 | P4 | Partiel, base de composition éprouvée | Ports nommés et typés, graphe multiétape, ET/OU/XOR/NON, seuil, somme et fenêtre angulaires, bouton temporisé, compteur et plaque. Anciennes liaisons v1 compatibles. Les commandes qui refermeraient une porte sur le robot sont différées ou refusées selon la source. Rétroaction via mémoire booléenne cadencée avec mise à jour simultanée. Séquences configurables sur fronts montants, verrouillage en sortie et reset. Sélecteurs booléen et angulaire, coulisse proportionnelle, minuterie pilotée, bascule à réinitialisation prioritaire et capteur d’orientation avec test d’occlusion, blocs poussables et plaques calculant une masse logique. Les blocs se déplacent sur un plan horizontal fixe. La gravité et la persistance de leur position restent à faire. Levier à crans et transmission angulaire inversable avec phase. Les règles d’actions générales restent à faire. |
 | P5 | Partiel, optique jouable | Scène « Réflexion et détecteur » avec rayons 3D, projecteurs inclinables, miroirs X/Y/Z et quatre réflexions maximum, détecteur et voyant. Collisions du rayon avec les obstacles fixes et tests sans GPU. Projecteur commandable et coulisse solide occultante sur option. Les portes classiques restent transparentes au rayon. Filtres RGB combinables, détecteurs à spectre configurable et projection visuelle de la dernière photo sur une face de collider. Sa largeur vaut la distance au point visé divisée par 1,5, sans être limitée par la surface : voir le projecteur à focale fixe ci-dessous ([ADR 0007](adr/0007-projecteur-photo.md)). Le rapport largeur/hauteur de la photo est préservé. La photo ordinaire utilise une projection en perspective, un mélange lumineux additif et des bords adoucis. La luminosité baisse avec la distance et l’incidence. Les trames gardent un mélange alpha pour préserver leurs cellules sombres. La projection vise une seule face de collider à la fois, avec une portée de 6 m. Lecteur et plaque à code configurable pour les énigmes photographiques. La photo n’est pas enregistrée dans IndexedDB. Ombres fonctionnelles. Secrets visuels par images : la photo de A projetée sur l’écran B révèle un code (partage aléatoire ou moiré, calage géométrique, [ADR 0010](adr/0010-secrets-visuels-par-images.md)). Le miroir mobile peut être saisi, tourné par pas de 15° et reposé pour rediriger le rayon. La réflexion reprend après la pose. Combinaison libre d’images et qualification B04 à faire. |
 | P6 | Implémenté et testé | Transport local de quatre modules uniques, réceptacles réversibles et liaison aller-retour jouable dans Player. **Objets transportés entre salles** (`carry`, sac du robot, aucune perte ni doublon, y compris au redémarrage d’une salle) et **carnet du robot** (N : questions, indices, disquettes, photos), enregistrés avec la visite. Campagne de six salles avec un bonus transporté de la salle des relais au cœur. Sauvegarde IndexedDB v2 avec instantanés complets, migration des points de reprise v1, rejet atomique des données incompatibles. Terminal à réponses et indice configurable. Playtest humain à faire. |
@@ -31,6 +31,46 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
+
+Base `d46a8a6`, branche `claude/magical-johnson-wfz100`. Guide : [docs/36](36-modeles-importes.md) ; décision : [ADR 0043](adr/0043-modeles-importes.md). **Implémenté et testé (dont allers-retours dans Blender 5.3 réel), non qualifié matériel.**
+
+- **P3a, objet simple.** Charger › « Modèles importés » › **Importer un modèle 3D…** ouvre l’importateur :
+  - aperçu dessiné à la demande, budgets mesurés, nœuds et rôles, choix de l’usage ;
+  - enregistrement dans IndexedDB (`agi-r-assets` v3, magasin `models`, identifiant `mdl-` + SHA-256) ;
+  - le modèle apparaît dans la famille **Mes modèles** du catalogue avec sa vignette ;
+  - un usage (décor, objet, interrupteur, porte, coulisse, levier, manivelle) donne une entité normale du moteur à la taille réelle ; les `COL_` deviennent ses `colliders` ;
+  - schéma de salle **v17** : `importedModel` (migration v16 → v17 sans autre changement) ;
+  - le Studio, le Sandbox, « Jouer ici » et le Player chargent les modèles après la première image, et le kit dessine l’entité tant que son modèle manque ;
+  - la salle avec ses images (paquet v2) emporte ses modèles ; le GLB de salle les exporte ajustés.
+- **P3b, pièces mobiles.** Mécanisme `articulated` à entrées `in` (oui/non) et `value` (nombre). Les nœuds `PIVOT_` tournent et les `SLIDE_` glissent selon leur axe, leur course, leur entrée et leur durée, avec un curseur d’essai dans l’importateur. Aucun effet logique : la collision reste la boîte.
+- **P3c, clips.** Chaque animation du GLB se lit en `in` (aller-retour), `value` (part selon le cran) ou `loop`. Son temps dérive du temps de simulation, jamais d’une horloge libre.
+- **P3d, réimport.** « Remplacer… » montre le diff :
+  - pièces retrouvées par `agirPart`, puis par nom ; nouvelles pièces et nouveaux clips ; écart de taille ;
+  - les références cassées bloquent tant qu’elles ne sont pas reliées à un autre nœud ou retirées ;
+  - les objets posés et les réglages de l’auteur sont inchangés ;
+  - « Version précédente » annule un remplacement ;
+  - « Exporter GLB » écrit les réglages dans les extras (bloc JSON réécrit, bloc binaire intact).
+
+  L’addon `tools/blender/agir_addon.py` ajoute un panneau AGI-R : rôles, vérification des budgets, export.
+- **Corrigé au passage.** Le diaphragme du pack de kit avait 216 sommets NaN : son exemple n’a pas de `diameter`. Blender refusait le pack à l’import (`studio.spec.ts`, aller-retour du pack). Le défaut était déjà présent sur `d46a8a6` ; un test de non-régression est dans `tests/kit-pack.test.ts`.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 664 tests passent, 2 sont ignorés sans Blender. Avec `AGI_R_BLENDER` (cale `bpy` 5.3, `tools/blender/bpy_shim.py`), `tests/imported-models.test.ts` passe 15/15, dont l’addon et l’aller-retour d’un modèle réglé dont la charnière est renommée.
+  - Fixtures générées par Blender : `tests/fixtures/models/{borne,coffre}.glb` (`tools/blender/make_model_fixtures.py`).
+  - E2e complet avec Blender (Chromium SwiftShader, 3 workers) : 128/130. Les deux échecs, l’attente codée `schemaVersion` 16 et le NaN du pack ci-dessus, sont corrigés. Après correction, `studio.spec.ts` et `imported-models.spec.ts` passent 17/17.
+  - Nouveaux e2e (`tests/e2e/imported-models.spec.ts`, 3 scénarios) : import et pose ; coffre piloté en jeu par un interrupteur (couvercle ouvert, clip en boucle) ; remplacement avec références cassées résolues et retour à la version précédente.
+- **Limites.**
+  - Pas de collision pour une pièce mobile, ni de `COL_` sur un objet à mécanisme (AABB seulement).
+  - `INT_`, `SOCKET_`, `ANCHOR_` et LOD sont signalés et ignorés.
+  - La couleur de l’inspecteur ne teinte pas un modèle importé.
+  - Un seul niveau d’annulation par modèle.
+  - Budgets (8 000 triangles, 24 maillages) non mesurés sur anciens PC.
+- **Prochaines tâches.**
+  - Ancres et sockets (`SOCKET_` relié au socle du moteur).
+  - Proxy de collision des pièces mobiles, après les OBB.
+  - Mesure B01–B06 avec une salle de modèles importés.
 
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
 

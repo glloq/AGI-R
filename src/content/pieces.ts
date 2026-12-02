@@ -1,5 +1,6 @@
 import { kitAssets, kitColliders, kitColors, type KitAssetId } from './asset-kit';
 import type { Entity, Room } from './room';
+import { createModelPiece, knownModel } from './model-pieces';
 
 /**
  * Element palette shared by the Studio plan and the Sandbox 3D editor: same defaults, same ids,
@@ -115,6 +116,12 @@ function freeId(room: Pick<Room, 'entities'>, prefix: string) {
  * at its usual height. The caller validates the room it is added to.
  */
 export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.6, z = -0.6): Entity {
+  if (choice.startsWith('model:')) {
+    // An imported model (« Mes modèles », docs/36), known once the Studio has listed it.
+    const model = knownModel(choice.slice(6));
+    if (!model) throw new Error('Modèle importé inconnu : importez-le d’abord (Charger › Modèles importés).');
+    return createModelPiece(room, choice.slice(6), model.manifest, x, z);
+  }
   if (choice.startsWith('kit:')) {
     const asset = choice.slice(4) as KitAssetId;
     const info = kitAssets[asset];

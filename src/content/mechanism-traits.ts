@@ -28,6 +28,7 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'number-select': {},
   'to-number': {},
   lamp: { showsState: true },
+  articulated: {},
   'photo-clue': {},
   'photo-reader': { showsState: true, initial: off },
   item: {},

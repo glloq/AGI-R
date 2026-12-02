@@ -5,6 +5,7 @@ import type { KitPack } from '../rendering/kit/pack';
 import { layout } from './layout';
 import { startSession } from './session';
 import { readStudioDraft } from './studio-draft';
+import { modelCache } from './active-models';
 
 export function mount(host: HTMLElement) {
   const stage = layout(host, 'Essai de salle', 'Test Studio', `
@@ -20,6 +21,8 @@ export function mount(host: HTMLElement) {
   let model: RoomModel | undefined;
   let kit: KitPack | undefined;
   let disposed = false;
+  const lifetime = new AbortController();
+  const models = modelCache(lifetime.signal);
   profile.onchange = () => session?.setProfile(profile.value);
   stage.addEventListener('diagnostic', () => { trace.textContent = session?.trace.join('\n') ?? ''; });
 
@@ -37,7 +40,8 @@ export function mount(host: HTMLElement) {
       }
       model = imported;
       kit = pack || undefined;
-      session = startSession(stage, room, model, undefined, undefined, { kit });
+      const started = session = startSession(stage, room, model, undefined, undefined, { kit });
+      models.dress(started, room, () => session === started);
       title.textContent = room.title;
       session.setProfile(profile.value);
     } catch (error) {
@@ -54,6 +58,7 @@ export function mount(host: HTMLElement) {
   return () => {
     disposed = true;
     session?.dispose();
+    lifetime.abort();
     session = undefined;
     model?.dispose();
     model = undefined;

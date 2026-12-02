@@ -2,14 +2,20 @@ import * as z from 'zod/mini';
 import { roomSchema, type Room } from './room';
 import { TEXTURE_ID } from './surface-materials';
 import { MAX_TEXTURE_BYTES, MAX_TEXTURES, sniffImage } from './texture-import';
+import { MODEL_ID, MODEL_LIMITS, modelManifestSchema, type ModelManifest } from './model-manifest';
+import { readGlbJson } from './glb-json';
+import { modelIdsOf } from './model-pieces';
+export { modelIdsOf };
 
 /**
  * A room with the images it uses, in one JSON file (E7): what a creator sends to someone else.
  * Bundled images (`img-…`) ship with the game and are not copied; imported textures (`tex-…`)
  * travel as base64 bytes and are checked again (type, size, dimensions) when stored.
+ * Version 2 (docs/36) adds the imported models the room names: GLB bytes and manifest, checked
+ * again (header, size, manifest) here and fully (budgets) when they are drawn.
  */
 export const ROOM_BUNDLE_FORMAT = 'agi-r-room-bundle';
-export const ROOM_BUNDLE_VERSION = 1;
+export const ROOM_BUNDLE_VERSION = 2;
 /** Largest bundle read (base64 grows images by a third). */
 export const MAX_BUNDLE_BYTES = 48 * 1024 * 1024;
 
@@ -19,11 +25,20 @@ const imageSchema = z.strictObject({
   data: z.string().check(z.maxLength(Math.ceil(MAX_TEXTURE_BYTES / 3) * 4 + 4)),
 });
 
+const modelSchema = z.strictObject({
+  id: z.string().check(z.regex(MODEL_ID)),
+  label: z.string().check(z.minLength(1), z.maxLength(40)),
+  manifest: z.unknown(),
+  data: z.string().check(z.maxLength(Math.ceil(MODEL_LIMITS.bytes / 3) * 4 + 4)),
+});
+
 export const roomBundleSchema = z.strictObject({
   format: z.literal(ROOM_BUNDLE_FORMAT),
-  version: z.literal(ROOM_BUNDLE_VERSION),
+  /** 1: images only (still read); 2: images and imported models. */
+  version: z.union([z.literal(1), z.literal(ROOM_BUNDLE_VERSION)]),
   room: z.unknown(),
   images: z.array(imageSchema).check(z.maxLength(MAX_TEXTURES)),
+  models: z.optional(z.array(modelSchema).check(z.maxLength(MODEL_LIMITS.stored))),
 });
 
 export type RoomBundle = z.infer<typeof roomBundleSchema>;
@@ -57,14 +72,24 @@ export function fromBase64(text: string) {
 }
 
 /** Builds a bundle; `missing` lists the textures the room uses but the browser no longer has. */
-export function packRoomBundle(room: Room, images: readonly { id: string; label: string; bytes: Uint8Array }[]) {
+export function packRoomBundle(
+  room: Room, images: readonly { id: string; label: string; bytes: Uint8Array }[],
+  models: readonly { id: string; label: string; bytes: Uint8Array; manifest: ModelManifest }[] = [],
+) {
   const used = new Set(textureIdsOf(room));
   const kept = images.filter(image => used.has(image.id));
+  const usedModels = new Set(modelIdsOf(room));
+  const keptModels = models.filter(model => usedModels.has(model.id));
   const bundle: RoomBundle = {
     format: ROOM_BUNDLE_FORMAT, version: ROOM_BUNDLE_VERSION, room,
     images: kept.map(image => ({ id: image.id, label: image.label, data: toBase64(image.bytes) })),
+    models: keptModels.map(model => ({ id: model.id, label: model.label, manifest: model.manifest, data: toBase64(model.bytes) })),
   };
-  return { bundle, missing: [...used].filter(id => !kept.some(image => image.id === id)) };
+  return {
+    bundle,
+    missing: [...used].filter(id => !kept.some(image => image.id === id)),
+    missingModels: [...usedModels].filter(id => !keptModels.some(model => model.id === id)),
+  };
 }
 
 /**
@@ -82,7 +107,19 @@ export function unpackRoomBundle(input: unknown) {
     if (!sniffImage(bytes)) throw new Error(`Image ${image.label} : PNG, JPEG ou WebP attendu.`);
     return { id: image.id, label: image.label, bytes };
   });
-  return { room, images, missing: [...used].filter(id => !images.some(image => image.id === id)) };
+  const usedModels = new Set(modelIdsOf(room));
+  const models = (bundle.models ?? []).map(model => {
+    if (!usedModels.has(model.id)) throw new Error(`Modèle ${model.id} joint mais pas utilisé par la salle.`);
+    const bytes = fromBase64(model.data);
+    if (bytes.byteLength > MODEL_LIMITS.bytes) throw new Error(`Modèle ${model.label} : plus de 25 Mio.`);
+    readGlbJson(bytes);
+    return { id: model.id, label: model.label, bytes, manifest: modelManifestSchema.parse(model.manifest) };
+  });
+  return {
+    room, images, models,
+    missing: [...used].filter(id => !images.some(image => image.id === id)),
+    missingModels: [...usedModels].filter(id => !models.some(model => model.id === id)),
+  };
 }
 
 /** Whether parsed JSON looks like a bundle (rather than a plain room). */

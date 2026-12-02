@@ -5,10 +5,12 @@ import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
+import { modelsMarkup, mountModels } from './studio-models';
 import { roomSchema } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
+import { modelCache } from './active-models';
 import { sandboxEditorMarkup } from './studio-markup';
 import type { LabEditing } from './lab-editing';
 import type { Room } from '../content/room';
@@ -23,7 +25,7 @@ export function mount(host: HTMLElement) {
   const initial = requested.scene;
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
-  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup, export: studioKitMarkup });
+  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup + modelsMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
@@ -66,6 +68,12 @@ export function mount(host: HTMLElement) {
   };
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
+  // Imported models (docs/36) of the room shown, applied once loaded (the kit draws them before).
+  const models = modelCache(kitLifetime.signal);
+  const dressModels = () => {
+    const dressed = session;
+    models.dress(dressed, editing?.editor.document ?? dressed.world.room, () => active && session === dressed);
+  };
   const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
   const editStatus = host.querySelector('[data-edit-status]')!;
   let active = false;
@@ -144,6 +152,7 @@ export function mount(host: HTMLElement) {
       active = true;
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
+      dressModels();
       session.setProfile(profile.value);
       trace.textContent = '';
       describe(selected, station);
@@ -168,6 +177,7 @@ export function mount(host: HTMLElement) {
     if (editable) session.edit.lightingView(editLight);
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
+    dressModels();
     session.setProfile(profile.value);
     session.setPaused(editable);
     if (orbit) session.orbit = orbit;
@@ -190,7 +200,7 @@ export function mount(host: HTMLElement) {
   let editingLoad: Promise<LabEditing> | undefined;
   function ensureEditing() {
     editingLoad ??= import('./lab-editing').then(({ mountLabEditing }) => {
-      editing = mountLabEditing({
+      const tools = editing = mountLabEditing({
         host, stage,
         session: () => session,
         active: () => active,
@@ -198,8 +208,10 @@ export function mount(host: HTMLElement) {
         editLight: { get: () => editLight, set: mode => { editLight = mode; } },
         authored: room => { authored = room; },
       });
-      if (!mounted) editing.dispose();
-      return editing;
+      // An imported model dropped from the catalogue is loaded and drawn at once.
+      tools.editor.onChange(() => { if (active) dressModels(); });
+      if (!mounted) tools.dispose();
+      return tools;
     });
     return editingLoad;
   }
@@ -239,8 +251,17 @@ export function mount(host: HTMLElement) {
         }
         for (const image of bundle.images) await storeTexture(new Blob([image.bytes]), image.label, image.id);
         await textures.refresh();
+        // Imported models travel with the room (bundle v2): stored under their ids, checked again when drawn.
+        if (bundle.models.length) {
+          const { storeModel } = await import('../loading/model-store');
+          for (const model of bundle.models) {
+            await storeModel({ id: model.id, label: model.label, manifest: model.manifest, bytes: new Blob([model.bytes as Uint8Array<ArrayBuffer>], { type: 'model/gltf-binary' }) });
+          }
+          models.reset()?.dispose();
+          await modelPanel.refresh();
+        }
         room = bundle.room;
-        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}`;
+        note = ` · ${bundle.images.length} image(s) importée(s)${bundle.missing.length ? ` · ${bundle.missing.length} absente(s) : motif « texture absente »` : ''}${bundle.models.length ? ` · ${bundle.models.length} modèle(s) importé(s)` : ''}${bundle.missingModels.length ? ` · ${bundle.missingModels.length} modèle(s) absent(s) : dessinés avec le kit` : ''}`;
       } else {
         if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
         room = roomSchema.parse(parsed);
@@ -260,25 +281,48 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
     try {
-      const [{ packRoomBundle, textureIdsOf }, { readTexture }] = await Promise.all([import('../content/room-bundle'), import('../loading/texture-store')]);
+      const [{ packRoomBundle, textureIdsOf, modelIdsOf }, { readTexture }, { readModel }] = await Promise.all([
+        import('../content/room-bundle'), import('../loading/texture-store'), import('../loading/model-store'),
+      ]);
       const images = [];
       for (const id of textureIdsOf(room)) {
         const stored = await readTexture(id);
         if (stored) images.push({ id, label: stored.label, bytes: new Uint8Array(await stored.bytes.arrayBuffer()) });
       }
-      const { bundle, missing } = packRoomBundle(room, images);
+      const stored = [];
+      for (const id of modelIdsOf(room)) {
+        const model = await readModel(id);
+        if (model) stored.push({ id, label: model.label, manifest: model.manifest, bytes: new Uint8Array(await model.bytes.arrayBuffer()) });
+      }
+      const { bundle, missing, missingModels } = packRoomBundle(room, images, stored);
       download(`${room.id}-avec-images.json`, JSON.stringify(bundle), 'application/json');
-      editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${missing.length ? ` · ${missing.length} absente(s) de ce navigateur` : ''}.`;
+      editStatus.textContent = `Salle exportée avec ${bundle.images.length} image(s)${bundle.models?.length ? ` et ${bundle.models.length} modèle(s)` : ''}${missing.length ? ` · ${missing.length} image(s) absente(s) de ce navigateur` : ''}${missingModels.length ? ` · ${missingModels.length} modèle(s) absent(s)` : ''}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
     }
   };
+  // Imported models (« Mes modèles »): a new one is loaded for the room, a changed one redraws it.
+  const modelPanel = mountModels(host, {
+    added: async id => {
+      const loaded = await models.ensure([id]);
+      if (loaded && active) session.applyModels(loaded.library);
+    },
+    changed: async () => {
+      const previous = models.reset();
+      if (editing?.editor.document) rebuild(editing.editor.document, true);
+      else await reset();
+      // The views drawn with the previous library are gone: its templates can go too.
+      previous?.dispose();
+    },
+    listed: () => editing?.refreshCatalog(),
+  });
   // An imported texture joins the material choices of the inspector at once.
   const textures = mountTextures(host, () => void editing?.editor.refreshTextures());
   // Blender exchanges and the game-wide kit pack, applied to the room at once.
   mountStudioKit(host, {
     room: () => (active ? editing?.editor.document ?? session.world.room : undefined),
     pack: () => activeKit(),
+    models: () => models.current,
     model: () => roomModel?.model,
     importModel: async bytes => {
       if (!active) return undefined;
@@ -353,6 +397,7 @@ export function mount(host: HTMLElement) {
     kitLifetime.abort();
     roomModel?.model.dispose();
     textures.dispose();
+    modelPanel.dispose();
     editing?.dispose();
     if (active) session.dispose();
   };

@@ -7,6 +7,7 @@ import { Journey } from '../runtime/journey';
 import { layout } from './layout';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
+import { modelCache } from './active-models';
 
 export function mount(host: HTMLElement) {
   const journey = new Journey(campaignRooms, campaignManifest);
@@ -121,6 +122,7 @@ export function mount(host: HTMLElement) {
     try {
       session = startSession(stage, journey.active, undefined, transition, photo, notebookOptions);
       session.setProfile(profile.value);
+      dressModels();
       title.textContent = journey.active.room.title;
       describe();
     } catch (error) {
@@ -140,6 +142,7 @@ export function mount(host: HTMLElement) {
       session = replacement;
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
+      dressModels();
       session.setProfile(profile.value);
       title.textContent = next.room.title;
       stage.querySelector('canvas')?.focus();
@@ -152,6 +155,12 @@ export function mount(host: HTMLElement) {
   }
 
   const activeKit = followActiveKit(stage, lifecycle.signal, pack => session?.applyKitPack(pack));
+  // Imported models of a room (docs/36): the kit draws them until they are loaded.
+  const models = modelCache(lifecycle.signal);
+  const dressModels = () => {
+    const dressed = session;
+    if (dressed) models.dress(dressed, dressed.world.room, () => session === dressed);
+  };
   restart.onclick = () => {
     if (!session) return;
     const before = journey.checkpoint();
@@ -169,6 +178,7 @@ export function mount(host: HTMLElement) {
     session.setProfile(profile.value);
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
+    dressModels();
     stage.querySelector('canvas')?.focus();
     describe();
     save();

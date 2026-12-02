@@ -20,7 +20,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | AGI-R Lab | Nom de l’outil |
 | **Bloc fichier** (encadré) | Tout ce qui concerne le fichier de la salle, juste après « AGI-R Lab » : |
 | · Nom de la scène, ↶ ↷ | Scène ou fichier ouvert ; en édition, Annuler et Rétablir à côté du nom (<kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>). Le bouton « Réinitialiser la scène » est retiré : recharger la page relance la scène |
-| · Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images), « Plan 2D et fichiers », textures importées |
+| · Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images et modèles), « Plan 2D et fichiers », textures importées, **modèles importés** (importateur, réglages, remplacement, version précédente, export pour Blender, [docs/36](36-modeles-importes.md)) |
 | · Exporter | Fenêtre : salle JSON, salle avec ses images en un seul fichier, kit low poly et échanges Blender (GLB de la salle, pack de kit) |
 | · Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
 | · Statut | Une ligne sous le bloc après une ouverture ou un export (erreur de schéma, images importées) |
@@ -152,7 +152,7 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bure
 
 ## Catalogue et placement
 
-Le catalogue est rangé en **sept familles**, choisies par des pastilles au-dessus des vignettes. Chaque famille montre ses catégories en petits titres :
+Le catalogue est rangé en **huit familles**, choisies par des pastilles au-dessus des vignettes. Chaque famille montre ses catégories en petits titres :
 
 | Famille | Catégories |
 |---|---|
@@ -163,6 +163,7 @@ Le catalogue est rangé en **sept familles**, choisies par des pastilles au-dess
 | Lumière et optique | éclairage, optique |
 | Affichage et indices | affiches, tableaux, photos, plans, documents, marquages |
 | Assemblages | prefabs câblés |
+| Mes modèles | modèles importés de Blender, avec la vignette de l’importateur ([docs/36](36-modeles-importes.md)) |
 
 La recherche porte sur toutes les familles à la fois. Chaque élément a une vignette rendue avec le kit du jeu. Il n’y a ni titre ni texte d’aide : l’info-bulle d’un élément rappelle qu’on le glisse ou qu’on le clique. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
 
