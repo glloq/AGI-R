@@ -15,7 +15,7 @@ const floppy = (disk: Record<string, unknown>) => ({
 
 describe('réglages de niveau (schéma v12+)', () => {
   it('migre une salle v10, v11 ou v12 sans rien changer d’autre que la version', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(16);
+    expect(ROOM_SCHEMA_VERSION).toBe(17);
     for (const version of [10, 11, 12]) {
       const old = { ...fixture, schemaVersion: version };
       expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });

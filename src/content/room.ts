@@ -148,6 +148,15 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('sequence'), steps: list(z.enum(sequencePorts), 2, 16) }),
   z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
+  /**
+   * v17 (docs/35, SN-3): multi-step controls that send a number. A rotary selector has named
+   * positions (its panel shows the names); a step button goes to its next step at each press and
+   * back to 1 after the last; a keypad sends the number typed and confirmed (0 before).
+   */
+  z.strictObject({ type: z.literal('selector'), axis: z.enum(['x', 'y', 'z']), labels: list(text(1, 16), 2, 12) }),
+  z.strictObject({ type: z.literal('step-button'), count: int(2, 12), labels: z.optional(list(text(1, 16), 2, 12)) })
+    .check(z.refine(item => item.labels === undefined || item.labels.length === item.count, 'Bouton à crans : un nom par cran.')),
+  z.strictObject({ type: z.literal('keypad'), digits: int(1, 6) }),
   z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
   /**
    * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
@@ -363,6 +372,9 @@ export const ports: Record<MechanismType, Ports> = {
   'facing-sensor': { output: 'boolean' },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
+  selector: { output: 'number', interactive: true },
+  'step-button': { output: 'number', interactive: true },
+  keypad: { output: 'number', interactive: true },
 };
 
 export function signalOrder(
@@ -394,7 +406,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 16;
+export const ROOM_SCHEMA_VERSION = 17;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -484,6 +496,11 @@ function toV16(document: Record<string, unknown>) {
   return toNumberSignals(document);
 }
 
+/** v16 → v17 only adds the rotary selector, the step button and the keypad (docs/35, SN-3). */
+function toV17(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 17 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -501,22 +518,24 @@ function toV16(document: Record<string, unknown>) {
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
  * v14 → v15 adds multi-line display texts and their style.
  * v15 → v16 turns angle signals into numbers (docs/35).
+ * v16 → v17 adds multi-step controls (selector, step button, keypad).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 15) return toV16(document);
-  if (document.schemaVersion === 14) return toV16(toV15(document));
-  if (document.schemaVersion === 13) return toV16(toV15(toV14(document)));
-  if (document.schemaVersion === 12) return toV16(toV15(toV14(toV13(document))));
-  if (document.schemaVersion === 11) return toV16(toV15(toV14(toV13(toV12(document)))));
-  if (document.schemaVersion === 10) return toV16(toV15(toV14(toV13(toV12(toV11(document))))));
-  if (document.schemaVersion === 9) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))));
-  if (document.schemaVersion === 8) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))));
-  if (document.schemaVersion === 7) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))));
-  if (document.schemaVersion === 6) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))));
-  if (document.schemaVersion === 5) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))));
+  if (document.schemaVersion === 16) return toV17(document);
+  if (document.schemaVersion === 15) return toV17(toV16(document));
+  if (document.schemaVersion === 14) return toV17(toV16(toV15(document)));
+  if (document.schemaVersion === 13) return toV17(toV16(toV15(toV14(document))));
+  if (document.schemaVersion === 12) return toV17(toV16(toV15(toV14(toV13(document)))));
+  if (document.schemaVersion === 11) return toV17(toV16(toV15(toV14(toV13(toV12(document))))));
+  if (document.schemaVersion === 10) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(document)))))));
+  if (document.schemaVersion === 9) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document))))))));
+  if (document.schemaVersion === 8) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))))));
+  if (document.schemaVersion === 7) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))))));
+  if (document.schemaVersion === 6) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))))));
+  if (document.schemaVersion === 5) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -527,7 +546,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))));
+  return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */

@@ -25,7 +25,7 @@ export const mechanismNames: Record<Mechanism['type'], string> = {
   sum: 'Somme', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
   'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser',
   'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur',
-  'timed-button': 'Bouton temporisé', projector: 'Projecteur de rayon', receiver: 'Détecteur de rayon',
+  'timed-button': 'Bouton temporisé', selector: 'Sélecteur rotatif', 'step-button': 'Bouton à crans', keypad: 'Clavier à chiffres', projector: 'Projecteur de rayon', receiver: 'Détecteur de rayon',
   'optical-filter': 'Filtre optique', splitter: 'Séparateur de faisceau', prism: 'Prisme', aperture: 'Diaphragme',
   'photo-matrix': 'Matrice photosensible', crank: 'Manivelle', lever: 'Levier',
   gear: 'Transmission (× et +)', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',

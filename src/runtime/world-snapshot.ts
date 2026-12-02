@@ -63,6 +63,8 @@ export type WorldAction =
   | { readonly type: 'interact'; readonly entity: string }
   /** Focus panel: go to step `index` of a crank or lever detent (validated by World). */
   | { readonly type: 'set-step'; readonly entity: string; readonly index: number }
+  /** Keypad panel (v17): the number typed and confirmed (an integer of at most `digits` digits). */
+  | { readonly type: 'enter-number'; readonly entity: string; readonly value: number }
   /** Focus panel: one explicit operation of an AGI-R console (`item`: the floppy to insert). */
   | { readonly type: 'console'; readonly entity: string; readonly op: 'power-on' | 'power-off' | 'eject' | 'insert'; readonly item?: string }
   | { readonly type: 'grip' }

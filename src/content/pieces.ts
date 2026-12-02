@@ -56,6 +56,10 @@ const pieces = {
   gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, offset: 0 } },
   slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
   'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
+  // Multi-step controls (v17, docs/35): they send a number.
+  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.3, 0.3, 0.12], y: 0.6, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
+  'step-button': { label: 'Bouton à crans', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
+  keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.9, mechanism: { type: 'keypad', digits: 3 } },
   counter: { label: 'Compteur', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
   plate: { label: 'Plaque au sol', solid: false, size: [0.6, 0.03, 0.6], y: 0.015, mechanism: { type: 'plate' } },
@@ -155,7 +159,7 @@ export function pieceOptions(): [value: string, label: string][] {
 /** Where a palette entry is placed by drag and drop (see runtime/placement). */
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
-  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter',
+  if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard'].includes(choice)) return 'wall';

@@ -1,6 +1,6 @@
 // Panneaux d'interaction focalisés (docs/22).
 import { expect, test, type Page } from '@playwright/test';
-import { face, goTo, untilPlayable } from './helpers';
+import { face, faceTowards, goTo, untilPlayable } from './helpers';
 
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name });
 
@@ -204,4 +204,49 @@ test('terminal, console et lecture : réponse, choix de la disquette, lecture ne
   await page.clock.runFor(100);
   await page.keyboard.up('s');
   await expect(note).toHaveCount(0);
+});
+
+test('crans et codes : sélecteur choisi par son nom, code tapé au clavier (SN-3)', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-02T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-12-02T12:00:01Z'));
+  await page.goto('./?page=sandbox&scene=crans');
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    await page.clock.runFor(100);
+    return canvas.getAttribute('data-robot-position');
+  }).toMatch(/,/);
+  await canvas.focus();
+  const trace = page.locator('[data-trace]');
+  /** The trace is written at the render cadence: the paused clock runs while waiting. */
+  const traced = (text: string) => expect.poll(async () => {
+    await page.clock.runFor(100);
+    return trace.textContent();
+  }).toContain(text);
+  // The rotary selector: its panel names its positions; « Rapide » lights the lamp.
+  await goTo(page, -2, 0.95);
+  await faceTowards(page, -2, 0.4, 'Sélecteur de vitesse');
+  await page.keyboard.press('e');
+  const selector = panel(page, 'Sélecteur de vitesse');
+  await expect(selector.getByRole('radio')).toHaveText(['1. Arrêt', '2. Lent', '3. Rapide']);
+  await selector.getByRole('radio', { name: '3. Rapide' }).click();
+  await page.clock.runFor(200);
+  await expect(selector.getByRole('radio', { name: '3. Rapide' })).toHaveAttribute('aria-checked', 'true');
+  await traced('selector · cran 3');
+  await traced('fast-lamp · actif');
+  await page.keyboard.press('Escape');
+  await expect(selector).toHaveCount(0);
+  // The keypad: digits typed on the keyboard, a code too long refused, then Enter confirms.
+  await goTo(page, 2, 0.35);
+  await faceTowards(page, 2, -0.2, 'Clavier du coffre');
+  await page.keyboard.press('e');
+  const keypad = panel(page, 'Clavier du coffre');
+  await expect(keypad.locator('.focus-keypad-display')).toHaveText('—');
+  for (const key of ['4', '1', '7', '9']) await page.keyboard.press(key);
+  await expect(keypad.locator('.focus-keypad-display')).toHaveText('417');
+  await expect(keypad).toContainText('3 chiffre(s) au plus.');
+  await page.keyboard.press('Enter');
+  await page.clock.runFor(200);
+  await expect(keypad).toContainText('Nombre envoyé : 417');
+  await traced('safe · actif');
 });

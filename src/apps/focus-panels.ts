@@ -117,6 +117,129 @@ function stepPanel(affordance: Extract<Affordance, { kind: 'dial' | 'detents' }>
   };
 }
 
+/**
+ * Rotary selector (v17, docs/35): its named positions as a group of buttons; a click, or the
+ * arrows, goes straight to a position (set-step, validated by the world).
+ */
+function choicesPanel(affordance: Extract<Affordance, { kind: 'choices' }>, context: PanelContext): Panel {
+  const status = statusLine();
+  const group = el('div', { className: 'focus-choice-list' });
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', `Position de ${context.entity.label}`);
+  let shown = affordance.index;
+  const buttons = affordance.labels.map((label, index) => {
+    const button = el('button', { type: 'button' }, `${index + 1}. ${label}`);
+    button.setAttribute('role', 'radio');
+    button.dataset.choice = String(index);
+    button.onclick = () => choose(index);
+    return button;
+  });
+  const choose = (index: number) => {
+    if (index < 0 || index >= buttons.length) return;
+    status.textContent = '';
+    context.emit({ type: 'set-step', entity: context.entity.id, index });
+  };
+  const show = (index: number) => {
+    shown = index;
+    buttons.forEach((button, i) => {
+      button.setAttribute('aria-checked', String(i === index));
+      button.tabIndex = i === index ? 0 : -1;
+    });
+  };
+  group.addEventListener('keydown', event => {
+    const step = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    choose(shown + step);
+  });
+  group.append(...buttons);
+  show(shown);
+  return {
+    element: el('div', { className: 'focus-control' }, group, el('p', { className: 'hint' }, 'Clic ou flèches pour choisir une position'), status),
+    update(next) {
+      if (next.kind !== 'choices') return;
+      const focused = group.contains(document.activeElement);
+      show(next.index);
+      if (focused) buttons[next.index]?.focus();
+    },
+    result(action, result) {
+      if (action.type === 'set-step' && !result) status.textContent = 'Position refusée : le mécanisme est bloqué.';
+    },
+    focus: () => buttons[shown]?.focus(),
+  };
+}
+
+/** Keypad (v17): digits typed (buttons or keyboard), then « Valider » sends the number to the world. */
+function keypadPanel(affordance: Extract<Affordance, { kind: 'keypad' }>, context: PanelContext): Panel {
+  const status = statusLine();
+  let typed = '';
+  const display = el('output', { className: 'focus-keypad-display' }, '');
+  display.setAttribute('aria-live', 'polite');
+  const sent = el('p', { className: 'hint' }, `Nombre envoyé : ${affordance.value}`);
+  const showTyped = () => { display.textContent = typed || '—'; };
+  const press = (digit: string) => {
+    if (typed.length >= affordance.digits) {
+      status.textContent = `${affordance.digits} chiffre(s) au plus.`;
+      return;
+    }
+    status.textContent = '';
+    typed = typed === '0' ? digit : typed + digit;
+    showTyped();
+  };
+  const erase = () => {
+    typed = typed.slice(0, -1);
+    status.textContent = '';
+    showTyped();
+  };
+  const confirm = () => {
+    if (!typed) {
+      status.textContent = 'Tapez un nombre, puis validez.';
+      return;
+    }
+    context.emit({ type: 'enter-number', entity: context.entity.id, value: Number(typed) });
+  };
+  const keys = el('div', { className: 'focus-keypad-keys' });
+  for (const digit of ['7', '8', '9', '4', '5', '6', '1', '2', '3']) {
+    const button = el('button', { type: 'button' }, digit);
+    button.dataset.digit = digit;
+    button.onclick = () => press(digit);
+    keys.append(button);
+  }
+  const eraseButton = el('button', { type: 'button', title: 'Effacer le dernier chiffre' }, '⌫');
+  eraseButton.setAttribute('aria-label', 'Effacer');
+  eraseButton.onclick = erase;
+  const zero = el('button', { type: 'button' }, '0');
+  zero.dataset.digit = '0';
+  zero.onclick = () => press('0');
+  const ok = el('button', { type: 'button', className: 'focus-keypad-ok' }, 'Valider');
+  ok.onclick = confirm;
+  keys.append(eraseButton, zero, ok);
+  const element = el('div', { className: 'focus-control' }, display, keys, sent, status);
+  element.addEventListener('keydown', event => {
+    if (/^[0-9]$/.test(event.key)) press(event.key);
+    else if (event.key === 'Backspace') erase();
+    else if (event.key === 'Enter') confirm();
+    else return;
+    event.preventDefault();
+  });
+  showTyped();
+  return {
+    element,
+    update(next) {
+      if (next.kind === 'keypad') sent.textContent = `Nombre envoyé : ${next.value}`;
+    },
+    result(action, result) {
+      if (action.type !== 'enter-number') return;
+      status.textContent = result ? `Envoyé : ${action.value}.` : 'Refusé.';
+      if (result) {
+        typed = '';
+        showTyped();
+      }
+    },
+    focus: () => ok.focus(),
+  };
+}
+
 function answerPanel(affordance: Extract<Affordance, { kind: 'answer' }>, context: PanelContext): Panel {
   const form = el('form', { className: 'focus-terminal' });
   form.innerHTML = `
@@ -231,6 +354,8 @@ export function buildPanel(affordance: Affordance, reading: Reading | undefined,
   let control: Panel | undefined;
   if (affordance.kind === 'dial' || affordance.kind === 'detents') control = stepPanel(affordance, context);
   else if (affordance.kind === 'answer') control = answerPanel(affordance, context);
+  else if (affordance.kind === 'choices') control = choicesPanel(affordance, context);
+  else if (affordance.kind === 'keypad') control = keypadPanel(affordance, context);
   else if (affordance.kind === 'console') control = consolePanel(affordance, context);
   else if (affordance.kind === 'direct') {
     const button = el('button', { type: 'button', className: 'focus-direct' }, 'Actionner');

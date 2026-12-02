@@ -2,6 +2,8 @@
 
 Statut : **implémenté et testé** (lots I1 à I5), le 2026-12-01. Décision : [ADR 0020](adr/0020-panneaux-d-interaction-focalises.md). L’étude d’origine suit ; les écarts décidés pendant l’implémentation sont listés ci-dessous.
 
+> **Depuis le schéma v16** ([docs/35](35-signaux-crans-et-nombres.md)), un levier ou une manivelle envoie son **cran** (1 à N), et non plus un angle ; les angles de ce document décrivent le dessin du cadran et des crans, pas le signal. **v17** ajoute deux panneaux : le **sélecteur rotatif** (`choices` : ses positions nommées, clic ou flèches) et le **clavier à chiffres** (`keypad` : touches 0 à 9, ⌫, Valider, ou le clavier physique ; action `enter-number`). Le **bouton à crans** reste une action directe (E passe au cran suivant).
+
 Question posée : remplacer la logique actuelle, où E déclenche une action unique, par un **panneau focalisé sur l’objet avec lequel on interagit**. Par exemple, le terminal affiche son écran et une zone de texte, et la manivelle affiche un cadran pour choisir son angle.
 
 ## État d’implémentation

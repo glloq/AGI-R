@@ -45,7 +45,7 @@ const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arro
 function traceValue(entity: Entity | undefined, value: Signal) {
   if (typeof value !== 'number') return value ? 'actif' : 'inactif';
   const type = entity?.mechanism?.type;
-  if (type === 'lever' || type === 'crank') return `cran ${value}`;
+  if (type === 'lever' || type === 'crank' || type === 'selector' || type === 'step-button') return `cran ${value}`;
   if (type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism') return `${Number((value * 180 / Math.PI).toFixed(1))}°`;
   if (type === 'slider' || type === 'aperture') return `${Math.round(value * 100)} %`;
   return String(Number(value.toFixed(3)));

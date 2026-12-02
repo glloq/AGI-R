@@ -451,6 +451,7 @@ export class World {
     }
     if (action.type === 'interact') return this.interact(action.entity);
     if (action.type === 'set-step') return this.setStep(action.entity, action.index);
+    if (action.type === 'enter-number') return this.enterNumber(action.entity, action.value);
     if (action.type === 'console') return this.operateConsole(action.entity, action.op, action.item);
     if (action.type === 'answer') return this.submitAnswer(action.entity, action.text);
     if (action.type === 'grip') return this.toggleGrip();
@@ -603,6 +604,8 @@ export class World {
     const step = typeof value === 'number' ? Math.round(value) : 1;
     if (mechanism?.type === 'lever') return offset + mechanism.detents[Math.min(mechanism.detents.length - 1, Math.max(0, step - 1))]!;
     if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / mechanism.stops;
+    // A selector turns its knob 30° per position.
+    if (mechanism?.type === 'selector') return offset + (step - 1) * Math.PI / 6;
     if (mechanism?.type === 'gear') {
       const input = this.inputValue(id, 'in');
       const turn = typeof input === 'number' ? positionAt(mechanism.positions ?? defaultPositions.turn, input)
@@ -1265,6 +1268,11 @@ export class World {
       if (typeof prior !== 'number') return false;
       return this.commitOutput(id, (Math.round(prior) % stops) + 1);
     },
+    // v17: E moves a selector or a step button to its next step, back to 1 after the last.
+    selector: ({ id }, { labels }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % labels.length) + 1),
+    'step-button': ({ id }, { count }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % count) + 1),
+    // A keypad is typed on in its panel (`enter-number`); E alone does nothing.
+    keypad: () => false,
   };
 
   private activate(id: string): boolean {
@@ -1287,6 +1295,11 @@ export class World {
       if (index >= mechanism.stops || this.outputs.get(id) === index + 1) return false;
       return this.commitOutput(id, index + 1);
     }
+    if (mechanism?.type === 'selector' || mechanism?.type === 'step-button') {
+      const count = mechanism.type === 'selector' ? mechanism.labels.length : mechanism.count;
+      if (index >= count || this.outputs.get(id) === index + 1) return false;
+      return this.commitOutput(id, index + 1);
+    }
     if (mechanism?.type === 'lever') {
       if (index >= mechanism.detents.length || this.outputs.get(id) === index + 1 || !this.commitOutput(id, index + 1)) return false;
       // The next E goes on from this detent (towards the far end first).
@@ -1294,6 +1307,17 @@ export class World {
       return true;
     }
     return false;
+  }
+
+  /**
+   * A number typed on a keypad and confirmed (v17): an integer from 0 with at most `digits`
+   * digits, within reach. Refused otherwise; the same number again changes nothing.
+   */
+  private enterNumber(id: string, value: number): boolean {
+    const mechanism = this.reachable(id)?.mechanism;
+    if (mechanism?.type !== 'keypad' || !Number.isInteger(value) || value < 0 || value >= 10 ** mechanism.digits) return false;
+    if (this.outputs.get(id) === value) return true;
+    return this.commitOutput(id, value);
   }
 
   /** E on an AGI-R console: power it on; when on, eject the floppy inside, else insert the first carried one, else power off. */

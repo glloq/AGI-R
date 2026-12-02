@@ -153,5 +153,14 @@ Toutes les propositions sont acceptées.
 - **Retraits** : le rapport des liaisons d'angle (INS-6) et les champs en degrés de la fenêtre, du seuil et de la phase.
 - **Catalogue** (famille « Électricité et signaux ») : Comparateur, Somme, Sélecteur de nombre, Oui/non en nombre.
 
-**Reste** : SN-3 (nouvelles commandes à plusieurs crans : sélecteur rotatif, bouton à N positions, clavier à chiffres), le nombre d'appuis du compteur comme sortie (option prévue en § 3), le compte de tours de la manivelle (Q2, en option), et la mise à jour des autres documents qui parlent encore d'angles (docs/22, docs/27).
+**SN-3 (même jour, schéma v17).** Trois commandes qui envoient un nombre :
+- **Sélecteur rotatif** (`selector`, modèle « Vanne ») : 2 à 12 positions nommées. E passe à la suivante. Son panneau `choices` montre les noms (clic ou flèches, `set-step`). Son volant tourne de 30° par position.
+- **Bouton à crans** (`step-button`, bouton champignon) : 2 à 12 crans, éventuellement nommés. Chaque appui passe au suivant, puis revient à 1.
+- **Clavier à chiffres** (`keypad`, modèle « Clavier mural ») : 1 à 6 chiffres. Son panneau a les touches 0 à 9, ⌫ et Valider, et accepte aussi le clavier physique. Il envoie le nombre validé (action `enter-number`, refusée hors de portée, si le nombre n'est pas entier ou s'il a trop de chiffres) ; il vaut 0 au départ.
+- **Migration v16 → v17** : seule la version change.
+- **Inspecteur** : noms des positions (ajout et retrait) du sélecteur ; nombre de crans et noms facultatifs du bouton ; nombre de chiffres du clavier. Dans les connexions, le clavier et la somme proposent « vaut… », le sélecteur et le bouton « au cran… ». Les trois commandes sont dans la famille « Mécanismes » du catalogue.
+- **Scène Lab « Crans et codes »** (`crans`) : sélecteur sur « Rapide » → voyant ; bouton à crans + levier = 5 → porte ; clavier 417 → coffre (la plaque porte le code).
+- **docs/22 et docs/27** renvoient au modèle en crans.
+
+**Reste** : le nombre d'appuis du compteur comme sortie (option prévue en § 3) et le compte de tours de la manivelle (Q2, en option).
 

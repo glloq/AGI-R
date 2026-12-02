@@ -48,6 +48,10 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   sequence: { showsState: true, initial: off },
   counter: { showsState: true, initial: off },
   'timed-button': { showsState: true, initial: off },
+  /** v17 (docs/35): multi-step controls; a selector and a step button start on step 1, a keypad on 0. */
+  selector: { rotates: true, initial: () => 1 },
+  'step-button': { initial: () => 1 },
+  keypad: { initial: () => 0 },
   projector: {},
   receiver: { showsState: true },
   'optical-filter': {},
