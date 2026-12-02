@@ -8,6 +8,7 @@ import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
+import { needsLights } from './lit-material';
 import { lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 
@@ -926,9 +927,13 @@ export class View {
     const reflections = this.profile === 'fluid' ? lighting?.reflections ?? DEFAULT_REFLECTIONS : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
+      // Built once per view; its time is exposed because it is the longest task of a « Qualité »
+      // load in software rendering (docs/engine/04 § 5).
+      const started = performance.now();
       const generator = new T.PMREMGenerator(this.renderer);
       this.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
       generator.dispose();
+      this.expose('environmentMs', (performance.now() - started).toFixed(0));
     }
     this.scene.environment = reflections > 0 ? this.environment ?? null : null;
     this.scene.environmentIntensity = reflections;
@@ -1176,6 +1181,8 @@ export class View {
         }
       }
     }
+    // Replaced attributes keep their GPU buffers until the geometry is disposed (as for the beams).
+    this.wires.geometry.dispose();
     this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     this.wires.visible = segments.length > 0;
@@ -1272,12 +1279,16 @@ export class View {
         sets.push([withLamp, count]);
       }
     }
-    // One mesh per material (and per kind of mesh: instancing changes the program).
+    // One mesh per material (and per kind of mesh: instancing changes the program). Lit
+    // materials only: Three.js gives an unlit material a new program for another set of lights
+    // only if it is compiled under it, never when the lights change in play. Warming them linked
+    // 12 to 16 programs of 83 to 90 that no frame would ever use (docs/engine/11 § 7).
     const meshes = new Map<string, T.Mesh>();
     this.scene.traverse(object => {
       const mesh = object as T.Mesh;
       if (!mesh.isMesh) return;
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!needsLights(material)) continue;
         const key = `${material.uuid}|${(mesh as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(mesh as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}`;
         if (!meshes.has(key)) meshes.set(key, mesh);
       }

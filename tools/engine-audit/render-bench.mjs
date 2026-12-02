@@ -3,9 +3,10 @@
 // second, intervals, CPU work, draw calls (all passes), shader programs linked, WebGL contexts,
 // long tasks, draw calls spent in off-screen passes (shadow maps), textures and heap.
 //
-//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full] [--adaptive]
+//   npm run build && node tools/engine-audit/render-bench.mjs [label] [--profiles eco,normal] [--scenarios B01,B06] [--protocol short|full] [--adaptive] [--programs]
 //
 // `--adaptive` measures the adaptive resolution (`?adaptive=1`); without it the resolution is fixed.
+// `--programs` adds a census of the shader programs linked (light counts, sources linked twice).
 //
 // Headless Chromium rasterises on the CPU (SwiftShader): the figures compare two revisions on one
 // machine and give ratios, they never qualify hardware (docs/03 : « NON QUALIFIÉ »).
@@ -25,6 +26,7 @@ const scenarios = option('scenarios', 'B01,B02,B03,B04,B05,B06').split(',');
 const protocol = option('protocol', 'short');
 const port = Number(option('port', 4179));
 const adaptive = args.includes('--adaptive');
+const census = args.includes('--programs');
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' });
@@ -43,6 +45,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info'],
 });
 const rows = [];
+const censusRows = [];
 let environment;
 try {
   for (const profile of profiles) {
@@ -55,7 +58,27 @@ try {
           Object.defineProperty(window, '__renderBench', { value: stats });
           const gl = WebGL2RenderingContext.prototype;
           const link = gl.linkProgram;
-          gl.linkProgram = function (...rest) { stats.programs++; return link.apply(this, rest); };
+          // Census of the linked programs (`--programs`): material type, light counts and a hash of
+          // the sources, to tell a new variant (other light counts) from the same shader linked again.
+          const census = [];
+          Object.defineProperty(window, '__programCensus', { value: census });
+          const hash = text => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
+          gl.linkProgram = function (...rest) {
+            stats.programs++;
+            try {
+              const sources = (this.getAttachedShaders(rest[0]) ?? []).map(shader => this.getShaderSource(shader) ?? '');
+              const all = sources.join('\n');
+              const count = pattern => Number(pattern.exec(all)?.[1] ?? 0);
+              census.push({
+                ms: Math.round(performance.now()),
+                type: /#define SHADER_TYPE (\w+)/.exec(all)?.[1] ?? '?', name: /#define SHADER_NAME (\S*)/.exec(all)?.[1] ?? '',
+                lights: [count(/pointLights\[ (\d+) \]/), count(/spotLights\[ (\d+) \]/), count(/directionalLights\[ (\d+) \]/), count(/sunLights\[ (\d+) \]/)].join('/'),
+                shadows: [count(/pointShadowMap\[ (\d+) \]/), count(/spotShadowMap\[ (\d+) \]/), count(/directionalShadowMap\[ (\d+) \]/), count(/sunShadowMap\[ (\d+) \]/)].join('/'),
+                hash: hash(all),
+              });
+            } catch { /* census only */ }
+            return link.apply(this, rest);
+          };
           // Draw calls while a framebuffer other than the canvas is bound: shadow maps, PMREM.
           let offscreen = false;
           const bind = gl.bindFramebuffer;
@@ -82,6 +105,13 @@ try {
             if (/webgl/.test(type)) stats.contexts++;
             return getContext.call(this, type, ...rest);
           };
+          // The view's diagnostic attributes, kept while a session runs: the canvas is gone when a
+          // scenario ends.
+          Object.defineProperty(window, '__canvasData', { value: {}, writable: true });
+          setInterval(() => {
+            const canvas = document.querySelector('canvas[data-robot-model]');
+            if (canvas?.dataset.shadowFilter) window.__canvasData = { ...canvas.dataset };
+          }, 500);
           try {
             new PerformanceObserver(list => {
               for (const entry of list.getEntries()) {
@@ -110,10 +140,23 @@ try {
         const after = await page.evaluate(() => ({ ...window.__renderBench }));
         const [download] = await Promise.all([page.waitForEvent('download'), page.evaluate(() => document.querySelector('[data-bench-json]').click())]);
         const report = JSON.parse(readFileSync(await download.path(), 'utf8'));
-        const canvas = await page.evaluate(() => {
-          const element = document.querySelector('canvas[data-robot-model]');
-          return element ? { ...element.dataset } : {};
-        });
+        const canvas = await page.evaluate(() => ({ ...window.__canvasData }));
+        if (census) {
+          const list = await page.evaluate(() => [...window.__programCensus]);
+          const groups = new Map();
+          for (const item of list) {
+            const key = `lumières ${item.lights} · ombres ${item.shadows}`;
+            const group = groups.get(key) ?? { programs: 0, first: item.ms, last: item.ms, types: new Map() };
+            group.programs++;
+            group.last = item.ms;
+            group.types.set(item.type, (group.types.get(item.type) ?? 0) + 1);
+            groups.set(key, group);
+          }
+          const distinct = new Set(list.map(item => item.hash)).size;
+          console.log(`${scenario} ${profile} : ${list.length} programmes liés depuis l'ouverture de la page, ${distinct} sources distinctes (point/spot/dir/soleil)`);
+          for (const [key, group] of groups) console.log(`  ${key} : ${group.programs} (de ${group.first} à ${group.last} ms) · ${[...group.types].map(([type, n]) => `${type} ${n}`).join(', ')}`);
+          censusRows.push({ scenario, profile, linked: list.length, distinct, groups: [...groups].map(([key, group]) => ({ key, programs: group.programs, firstMs: group.first, lastMs: group.last, types: Object.fromEntries(group.types) })) });
+        }
         const delta = Object.fromEntries(Object.keys(after).map(key => [key, key === 'longestTask' ? after[key] : after[key] - before[key]]));
         for (const run of report.runs) {
           rows.push({
@@ -128,7 +171,7 @@ try {
             longestTaskMs: Math.round(delta.longestTask), offscreenDrawsPerSecond: Number((delta.offscreenDraws / seconds).toFixed(1)),
             offscreenPassesPerSecond: Number((delta.offscreenPasses / seconds).toFixed(1)), textureUploads: delta.textureUploads,
             adaptiveResolution: report.adaptiveResolution ?? false, renderScaleEnd: report.renderScaleEnd ?? 1, shadowFilter: canvas.shadowFilter ?? null,
-            shadowLights: canvas.shadowLights ?? null, lightsCulled: canvas.lightsCulled ?? null, gpuMemory: canvas.gpuMemory ?? null,
+            environmentMs: canvas.environmentMs === undefined ? null : Number(canvas.environmentMs), shadowLights: canvas.shadowLights ?? null, lightsCulled: canvas.lightsCulled ?? null, gpuMemory: canvas.gpuMemory ?? null,
           });
           console.log(`${scenario} ${profile.padEnd(6)} ${String(run.fps).padStart(6)} img/s · p95 ${run.intervalP95} ms · CPU p50 ${run.cpuP50} ms · ${run.callsMax} appels · ${delta.programs} programmes · passes hors écran ${rows.at(-1).offscreenPassesPerSecond}/s`);
         }
@@ -148,6 +191,6 @@ mkdirSync('docs/engine/data', { recursive: true });
 const file = `docs/engine/data/render-bench${label === 'courant' ? '' : `-${label}`}.json`;
 writeFileSync(file, JSON.stringify({
   label, date: new Date().toISOString(), commit, protocol, adaptive, viewport: '1280x720', qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
-  environment, rows,
+  environment, rows, ...(census ? { programCensus: censusRows } : {}),
 }, null, 1) + '\n');
 console.log(`→ ${file}`);
