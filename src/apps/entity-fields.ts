@@ -9,7 +9,7 @@ import { paintMarking } from '../rendering/surfaces/marking';
 import { paintSurface } from '../rendering/surfaces/procedural';
 import { imagePicker } from './image-picker';
 import { inspectorProfile } from '../content/inspector-profile';
-export { entityFieldsMarkup } from './studio-markup';
+export { collidersMarkup, displayBehaviourMarkup, entityFieldsMarkup } from './studio-markup';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -35,6 +35,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const emission = q<HTMLInputElement>('[data-surface-emission]');
   const metalness = q<HTMLInputElement>('[data-surface-metalness]');
   const decalFields = q<HTMLFieldSetElement>('[data-decal-fields]');
+  /** Game settings of a display (reveal, clue): in « Fonctionnement », applied like the rest. */
+  const decalBehaviour = q<HTMLFieldSetElement>('[data-decal-behaviour]');
+  const docStyle = q<HTMLSelectElement>('[data-decal-style]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
@@ -207,6 +210,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-frame-label]').hidden = kind !== 'artwork';
     q<HTMLLabelElement>('[data-decal-title-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
+    q<HTMLLabelElement>('[data-decal-style-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
     refreshPickers();
   }
@@ -223,6 +227,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   };
   surfaceFields.addEventListener('change', instant);
   decalFields.addEventListener('change', instant);
+  decalBehaviour.addEventListener('change', instant);
   colliders.addEventListener('change', instant);
   material.onchange = () => {
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
@@ -245,7 +250,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       entity = next;
       const mechanism = next?.mechanism;
       const isDecal = mechanism?.type === 'decal';
-      decalFields.hidden = !isDecal;
+      decalFields.hidden = decalBehaviour.hidden = !isDecal;
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
       colliders.checked = Boolean(next?.colliders);
@@ -268,6 +273,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         frame.value = mechanism.frame;
         docTitle.value = mechanism.document?.title ?? 'Note';
         docLines.value = mechanism.document?.lines.join('\n') ?? '';
+        docStyle.value = mechanism.document?.style ?? 'note';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
       }
@@ -309,14 +315,18 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       }
       if (next.mechanism?.type === 'decal') {
         const kind = content.value as 'text' | 'symbol' | 'texture' | 'artwork' | 'document';
+        // Fields this panel does not show (the superimposition screen `match`) are kept.
         next.mechanism = {
-          type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
+          ...next.mechanism, type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
           text: kind === 'text' ? text.value : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
           frame: kind === 'artwork' ? frame.value as 'none' : 'none',
-          document: kind === 'document' ? { title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) } : undefined,
+          document: kind === 'document' ? {
+            title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)),
+            ...(docStyle.value === 'panel' ? { style: 'panel' as const } : {}),
+          } : undefined,
           clue: clue.checked,
           reveal: reveal.value as 'always' | 'robot-lamp' | 'light',
           light: reveal.value === 'light' ? light.value || undefined : undefined,

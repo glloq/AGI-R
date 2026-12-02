@@ -101,7 +101,9 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openLevel: () => void openLevel(), arm: kind => tools.arm(kind) });
+  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
+    openLevel: () => void openLevel(), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+  });
   // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
   let dragged: string | undefined;
   const catalog = mountCatalog(host, {

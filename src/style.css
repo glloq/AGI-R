@@ -406,6 +406,15 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .inspector-name { display: grid; gap: 4px; margin-bottom: 8px; font-weight: 700; }
 .inspector-name[hidden] { display: none; }
 .inspector-name input { font-size: 1rem; font-weight: 600; }
+.inspector-kind { margin: -4px 0 6px; color: var(--muted); font-size: .85rem; }
+.sandbox-editor summary .summary-detail { font-weight: 400; color: var(--muted); font-size: .82rem; }
+.sandbox-editor details.finish-group > summary, .sandbox-editor details.settings-advanced > summary { font-weight: 400; font-size: .88rem; }
+/* Connections of the selection (docs/34 § 5.5): one line per link, the other end by name. */
+.connection-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 4px; }
+.connection-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: .85rem; }
+.connection-row > label { grid-column: 1 / -1; }
+.connection-row button { padding: 1px 6px; min-height: 0; }
+.connection-row .connection-target { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0; }
 .finish-sliders label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; }
 .finish-sliders label input[type="range"] { grid-column: 1 / -1; grid-row: 2; width: 100%; }
 .finish-sliders output { position: static; padding: 0; background: none; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }

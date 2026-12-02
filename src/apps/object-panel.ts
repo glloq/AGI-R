@@ -1,7 +1,8 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
-import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
+import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
+import { grabEligible, inspectorProfile } from '../content/inspector-profile';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 
@@ -48,14 +49,15 @@ const families: Record<string, string> = {
 };
 
 /**
- * Right panel of AGI-R Studio: the settings of the selected object, adapted to its type —
- * displays (artwork and frame pictures, documents), lights (live preview), AGI-R consoles (face
- * pictures), floppies, terminals, interactions and sensors (typed fields), any mechanism as
- * validated JSON — and, with nothing selected, a summary of the room.
- * Every change goes through the editor: schema validation and one undo step.
+ * « Fonctionnement » of the right panel (docs/34): the game settings of the selected object,
+ * adapted to its type — lights (live preview), AGI-R consoles (face pictures), floppies,
+ * terminals, doors, actuators and sensors (typed fields) — and, with nothing selected, a summary
+ * of the room. Its reading view (E) goes to `reading`. A display's content is an appearance
+ * (entity-fields.ts). Every change applies at once through the editor: schema validation and one
+ * undo step; there is no « Apply » button.
+ * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-/** `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33). */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; arm?: (tool: 'aim' | 'spawn') => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -114,37 +116,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return grid;
   }
 
-  async function displaySection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
-    const { paintArtwork, paintDocument } = await import('../rendering/surfaces/artworks');
-    const section = el('section', {}, el('h3', {}, 'Affichage'));
-    section.append(el('p', { className: 'hint' }, 'Choisissez une œuvre ou un document : l’objet change dans la vue.'));
-    section.append(tiles(artworkIds, mechanism.content === 'artwork' ? mechanism.artwork : undefined,
-      value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value],
-      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), content: 'artwork', artwork: value as Artwork } }))));
-    section.append(el('h4', {}, 'Cadre'));
-    section.append(tiles(frameStyles, mechanism.frame, value => paintArtwork(mechanism.artwork ?? 'landscape', [1.4, 1], value, 56),
-      value => ({ none: 'Sans', thin: 'Fin', wood: 'Bois', metal: 'Métal', paper: 'Papier' })[value],
-      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), frame: value } }))));
-    section.append(el('h4', {}, 'Document'));
-    const title = el('input', { maxLength: 40, value: mechanism.document?.title ?? 'Note' });
-    const lines = el('textarea', { rows: 6, value: mechanism.document?.lines.join('\n') ?? '' });
-    const preview = el('div', { className: 'settings-preview' });
-    const refresh = () => preview.replaceChildren(paintDocument({ title: title.value || 'Note', lines: lines.value.split('\n') }, [0.21, 0.297], 160));
-    title.oninput = refresh;
-    lines.oninput = refresh;
-    refresh();
-    const apply = el('button', { type: 'button' }, 'Afficher ce document');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
-      ...(item.mechanism as typeof mechanism), content: 'document',
-      document: { title: title.value.trim() || 'Note', lines: lines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) },
-    } }));
-    section.append(field('Titre', title), field('Lignes (une par ligne, 12 au plus)', lines), preview, apply);
-    const clue = el('input', { type: 'checkbox', checked: mechanism.clue });
-    clue.onchange = () => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), clue: clue.checked } }));
-    section.append(el('label', { className: 'inline' }, clue, ' Indice nécessaire : jamais réduit ni masqué par la qualité graphique'));
-    return section;
-  }
-
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
     const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -188,9 +159,20 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
     const { paintFace } = await import('../rendering/console/face-painter');
-    const section = el('section', {}, el('h3', {}, 'Console AGI-R'), el('p', { className: 'hint' }, 'Cochez les visages que cette console peut afficher : seuls ceux-ci sont dessinés (16 au plus).'));
+    const section = el('section', {}, el('h3', {}, 'Console AGI-R'));
+    const power = checkbox('Allumée au départ', mechanism.power, on => withMechanism<typeof mechanism>(entity, { power: on }));
     const chosen = new Set<FaceId>(mechanism.faces);
+    const count = el('h4', {}, '');
+    const showCount = () => { count.textContent = `Visages possibles (${chosen.size} / 16)`; };
+    showCount();
     const grid = el('div', { className: 'settings-tiles' });
+    const idle = el('select');
+    for (const id of faceIds) idle.add(new Option(consoleFaces[id].label, id));
+    idle.value = mechanism.idle;
+    // The faces, the idle face (always drawable) and what the console accepts apply at once.
+    const save = () => update(entity.id, item => ({ ...item, mechanism: {
+      ...(item.mechanism as typeof mechanism), faces: [...new Set([...chosen, idle.value as FaceId])].slice(0, 16), idle: idle.value as FaceId,
+    } }));
     for (const id of faceIds) {
       const canvas = el('canvas', { width: 72, height: 54 });
       const g = canvas.getContext('2d');
@@ -203,40 +185,61 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       button.dataset.tile = id;
       button.setAttribute('aria-pressed', String(chosen.has(id)));
       button.onclick = () => {
-        if (chosen.has(id)) chosen.delete(id);
-        else if (chosen.size < 16) chosen.add(id);
+        if (chosen.has(id)) {
+          if (id === idle.value) {
+            editor.report('Le visage de repos reste toujours possible : choisissez-en un autre d’abord.');
+            return;
+          }
+          chosen.delete(id);
+        } else if (chosen.size < 16) chosen.add(id);
+        else {
+          editor.report('16 visages au plus par console.');
+          return;
+        }
         button.setAttribute('aria-pressed', String(chosen.has(id)));
+        showCount();
+        save();
       };
       grid.append(button);
     }
-    const idle = el('select');
-    for (const id of faceIds) idle.add(new Option(consoleFaces[id].label, id));
-    idle.value = mechanism.idle;
+    idle.onchange = () => {
+      chosen.add(idle.value as FaceId);
+      for (const button of grid.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(chosen.has(button.dataset.tile as FaceId)));
+      showCount();
+      save();
+    };
     const greeting = el('input', { maxLength: 120, value: mechanism.greeting ?? '' });
+    greeting.onchange = () => withMechanism<typeof mechanism>(entity, { greeting: greeting.value.trim() || undefined });
     const disks = (editor.document?.entities ?? []).filter(item => item.mechanism?.type === 'item' && item.mechanism.disk);
-    const accepts = disks.map(disk => {
-      const box = el('input', { type: 'checkbox', checked: mechanism.accepts.includes(disk.id), value: disk.id });
-      return el('label', { className: 'inline' }, box, ` ${disk.label}`);
-    });
-    const apply = el('button', { type: 'button' }, 'Appliquer à la console');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
-      ...(item.mechanism as typeof mechanism), faces: [...new Set([...chosen, idle.value as FaceId])].slice(0, 16), idle: idle.value as FaceId,
-      greeting: greeting.value.trim() || undefined,
-      accepts: accepts.flatMap(label => {
-        const box = label.querySelector('input')!;
-        return box.checked ? [box.value] : [];
-      }),
-    } }));
-    section.append(grid, field('Visage de repos', idle), field('Message d’accueil', greeting));
+    const accepts = disks.map(disk => checkbox(disk.label, mechanism.accepts.includes(disk.id), on => update(entity.id, item => {
+      const current = (item.mechanism as typeof mechanism).accepts.filter(id => id !== disk.id);
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), accepts: on ? [...current, disk.id] : current } };
+    })));
+    section.append(power, field('Visage de repos', idle), field('Message d’accueil', greeting), count, grid);
     if (accepts.length) section.append(el('h4', {}, 'Disquettes acceptées'), ...accepts);
-    section.append(apply);
     return section;
   }
 
   async function diskSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
     const disk = mechanism.disk!;
-    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
+    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par une console AGI-R ; son image s’affiche à l’écran (sauf disquette corrompue).'));
+    /** Applies the floppy fields at once; the rest of the item (a travelling key) is kept. */
+    const save = () => update(entity.id, item => {
+      const current = (item.mechanism as typeof mechanism).disk!;
+      const photo = kind.value === 'photo';
+      const code = photoCode.value.trim().toLowerCase();
+      const { photo: _photo, writeProtected: _protected, ...rest } = current;
+      void _photo;
+      void _protected;
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
+        ...rest, label: label.value.trim() || current.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+        image, colour: image && colour.checked ? true : undefined,
+        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
+        ...(photo && protect.checked ? { writeProtected: true } : {}),
+        grants: kind.value === 'capability' && grants.value ? grants.value as CapabilityId : undefined,
+      } } };
+    });
     const label = el('input', { maxLength: 24, value: disk.label });
     const kind = el('select');
     for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Photo (garde une photo, projetable)' })) kind.add(new Option(name, value));
@@ -248,16 +251,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const id of capabilityIds) grants.add(new Option(capabilityLabels[id], id));
     grants.value = disk.grants ?? '';
     const grantsField = field('Capacité accordée', grants);
-    const syncGrants = () => { grantsField.hidden = kind.value !== 'capability'; };
-    kind.addEventListener('change', syncGrants);
-    syncGrants();
     let image: Artwork | undefined = disk.image;
     const colour = el('input', { type: 'checkbox', checked: disk.colour ?? false });
     const none = el('button', { type: 'button' }, 'Sans image');
-    const grid = tiles(artworkIds, disk.image, value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value], value => { image = value as Artwork; });
+    const grid = tiles(artworkIds, disk.image, value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value], value => {
+      image = value as Artwork;
+      save();
+    });
     none.onclick = () => {
       image = undefined;
       for (const button of grid.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
+      save();
     };
     // Photo floppy (lot O1): a photo recorded by the author, its clue code, write protection.
     const photoImage = el('select');
@@ -269,30 +273,23 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const photoCode = el('input', { maxLength: 64, value: disk.photo?.code ?? '', placeholder: 'code d’un indice photo (facultatif)' });
     const protect = el('input', { type: 'checkbox', checked: disk.writeProtected ?? false });
     const photoFields = el('div', {}, el('h4', {}, 'Photo de la disquette'),
-      el('p', { className: 'hint' }, 'Une seule photo par disquette. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
+      el('p', { className: 'hint' }, 'Une seule photo. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
       field('Photo enregistrée', photoImage), field('Code lu par un lecteur photo', photoCode),
       el('label', { className: 'inline' }, protect, ' Protégée en écriture'));
-    const showPhoto = () => { photoFields.hidden = kind.value !== 'photo'; };
-    kind.onchange = showPhoto;
-    showPhoto();
-    const apply = el('button', { type: 'button' }, 'Appliquer à la disquette');
-    apply.onclick = () => update(entity.id, item => {
-      const photo = kind.value === 'photo';
-      const code = photoCode.value.trim().toLowerCase();
-      const { photo: _photo, writeProtected: _protected, ...rest } = disk;
-      void _photo;
-      void _protected;
-      // The rest of the item (a travelling key) is kept.
-      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
-        ...rest, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
-        image, colour: image && colour.checked ? true : undefined,
-        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
-        ...(photo && protect.checked ? { writeProtected: true } : {}),
-        grants: kind.value === 'capability' && grants.value ? grants.value as CapabilityId : undefined,
-      } } };
-    });
-    section.append(field('Étiquette', label), field('Type', kind), photoFields, grantsField, field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
-      el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
+    const imageFields = el('div', {}, el('h4', {}, 'Image'), grid, none, el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'));
+    // Only the fields of the chosen kind are shown.
+    const sync = () => {
+      grantsField.hidden = kind.value !== 'capability';
+      photoFields.hidden = kind.value !== 'photo';
+      imageFields.hidden = kind.value === 'photo' || kind.value === 'blank';
+    };
+    sync();
+    kind.onchange = () => {
+      sync();
+      save();
+    };
+    for (const control of [label, text, grants, colour, photoImage, photoCode, protect]) control.addEventListener('change', save);
+    section.append(field('Étiquette', label), field('Type', kind), grantsField, photoFields, field('Texte affiché', text), imageFields, ...carryFields(entity, mechanism));
     return section;
   }
 
@@ -303,22 +300,22 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // Ghost Protocol (docs/31): decoy codes of a former installation, active when the level enables it.
     const decoys = el('textarea', { rows: 2, value: mechanism.ghost?.answers.join('\n') ?? '' });
     const decoyMessage = el('input', { maxLength: 240, value: mechanism.ghost?.message ?? '' });
-    const apply = el('button', { type: 'button' }, 'Appliquer au terminal');
     const lines = (area: HTMLTextAreaElement) => area.value.split('\n').map(line => line.trim()).filter(Boolean);
-    apply.onclick = () => update(entity.id, item => {
+    // Each field applies when it is left (one undo step); an empty question or answer list is refused by the schema.
+    prompt.onchange = () => withMechanism<typeof mechanism>(entity, { prompt: prompt.value.trim() });
+    answers.onchange = () => withMechanism<typeof mechanism>(entity, { answers: lines(answers) });
+    hint.onchange = () => withMechanism<typeof mechanism>(entity, { hint: hint.value.trim() || undefined });
+    decoys.onchange = decoyMessage.onchange = () => {
       const ghostAnswers = lines(decoys);
       if (!ghostAnswers.length && decoyMessage.value.trim()) editor.report('Message Ghost Protocol ignoré : aucun ancien code saisi.');
-      return { ...item, mechanism: {
-        ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
-        answers: lines(answers), hint: hint.value.trim() || undefined,
-        ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined,
-      } };
-    });
+      withMechanism<typeof mechanism>(entity, { ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined });
+    };
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
-    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint),
-      el('h4', {}, 'Ghost Protocol : anciens codes'),
-      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive (archives) : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
-      field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage), apply);
+    const ghost = el('details', { className: 'settings-advanced', open: Boolean(mechanism.ghost) },
+      el('summary', {}, 'Ghost Protocol : anciens codes'),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
+      field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint), ghost);
   }
 
   /**
@@ -338,31 +335,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     section.append(detentsWidget({ label: entity.label, angles: mechanism.detents, index: 0 }).element);
     const list = el('input', { value: mechanism.detents.map(degrees).join(' ; ') });
     list.dataset.field = 'detents';
-    const apply = el('button', { type: 'button' }, 'Appliquer les crans');
-    apply.onclick = () => {
+    list.onchange = () => {
       const values = list.value.split(/[;\s]+/).filter(Boolean).map(value => Number(value.replace(',', '.')) * Math.PI / 180);
       if (values.some(value => !Number.isFinite(value))) {
         editor.report('Crans : des angles en degrés, séparés par des points-virgules.');
         return;
       }
       update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: values.map(value => Number(value.toFixed(4))) } }));
-      // The button keeps the focus, which normally keeps the panel: redraw the preview anyway.
+      // The field keeps the focus, which normally keeps the panel: redraw the preview anyway.
       void render(true);
     };
-    section.append(field('Crans (degrés, croissants, 2 à 12)', list), apply);
+    section.append(field('Crans (degrés, croissants, 2 à 12)', list));
     return section;
   }
 
   /**
-   * Reading view of any entity (schema v6 `inspect`): a sharp text and/or picture the player
-   * opens with E within 2.5 m, in every graphics profile. Clue markings have one automatically.
+   * Reading view of an entity (schema v6 `inspect`): a sharp text and/or picture the player opens
+   * with E within 2.5 m, in every graphics profile. Folded unless the entity has one (docs/34
+   * § 5.6); each field applies when it is left. Clue displays are read already.
    */
   function readingFields(entity: Entity) {
-    const section = el('section', { className: 'reading-fields' }, el('h3', {}, 'Lecture (Inspecter)'));
+    const section = el('div', { className: 'reading-fields' });
     section.dataset.readingFields = '';
     const clue = entity.mechanism?.type === 'decal' && entity.mechanism.clue;
     section.append(el('p', { className: 'hint' }, clue
-      ? 'Marquage indice : le joueur le lit déjà en gros plan (E). Un texte ajouté ici le complète.'
+      ? 'Affichage indice : le joueur le lit déjà en gros plan (E). Un texte ajouté ici le complète.'
       : 'Texte ou image que le joueur lit en gros plan avec E, net dans tous les profils graphiques.'));
     const title = el('input', { maxLength: 40, value: entity.inspect?.title ?? '', placeholder: entity.label });
     const text = el('textarea', { rows: 3, maxLength: 600, value: entity.inspect?.text ?? '' });
@@ -371,8 +368,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     artwork.add(new Option('Sans image', ''));
     for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
     artwork.value = entity.inspect?.artwork ?? '';
-    const apply = el('button', { type: 'button' }, 'Appliquer la fiche de lecture');
-    apply.onclick = () => {
+    // Without a text or a picture, the entity has no reading view (the schema requires one of them).
+    title.onchange = text.onchange = artwork.onchange = () => {
       const inspect = {
         ...(title.value.trim() ? { title: title.value.trim() } : {}),
         ...(text.value.trim() ? { text: text.value.trim() } : {}),
@@ -384,7 +381,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return (inspect.text || inspect.artwork ? { ...rest, inspect } : rest) as Entity;
       });
     };
-    section.append(field('Titre', title), field('Texte', text), field('Image', artwork), apply);
+    section.append(field('Titre', title), field('Texte', text), field('Image', artwork));
     return section;
   }
 
@@ -427,7 +424,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const drivenBy = (entity: Entity) => {
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id).map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Signaux » ci-dessous.';
+    return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.';
   };
 
   /** Directions a door can open towards: its travel vector, by name. */
@@ -464,24 +461,28 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
-      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Signaux).'));
+      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Connexions).'));
   }
   function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
     return el('section', {}, el('h3', {}, 'Bouton temporisé'),
       rangeField('Reste actif', 0.5, 60, 0.5, mechanism.seconds, value => `${value} s`, seconds => withMechanism<typeof mechanism>(entity, { seconds })),
       el('p', { className: 'hint' }, 'E l’active pour cette durée, puis il se relâche.'));
   }
-  function itemSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
-    const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
-      el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'));
-    const travels = Boolean(mechanism.carry);
-    section.append(checkbox('Emporté d’une salle à l’autre (campagne)', travels, on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined })));
+  /** Travelling object (`carry`), shared by objects to collect and floppies. */
+  function carryFields(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const fields: HTMLElement[] = [checkbox('Emporté d’une salle à l’autre (campagne)', Boolean(mechanism.carry),
+      on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined }))];
     if (mechanism.carry) {
       const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
       key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
-      section.append(field('Identifiant partagé entre les salles', key),
+      fields.push(field('Identifiant partagé entre les salles', key),
         checkbox('Présent dans cette salle au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
     }
+    return fields;
+  }
+  function itemSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
+      el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'), ...carryFields(entity, mechanism));
     const sockets = editor.document?.entities.filter(item => item.mechanism?.type === 'socket' && item.mechanism.item === entity.id).map(item => item.label) ?? [];
     section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans cette salle.'));
     return section;
@@ -506,21 +507,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
       el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
   }
-  /** A light prop the gripper may carry (non-solid, 24 cm at most). */
+  /** A light prop the gripper may carry (non-solid, 24 cm at most): shown only when it may. */
   function grabSection(entity: Entity) {
-    const eligible = !entity.solid && Math.max(...entity.size) <= 0.24;
-    const section = el('section', {}, el('h3', {}, 'Objet à saisir'));
-    if (!eligible) {
-      section.append(el('p', { className: 'hint' }, 'Décor fixe. Pour qu’il se saisisse à la pince, il doit être non solide et mesurer 24 cm au plus.'));
-      return section;
-    }
-    section.append(checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
-      const next = { ...item };
-      if (on) next.grippable = true;
-      else delete next.grippable;
-      return next;
-    })));
-    return section;
+    return el('section', {}, el('h3', {}, 'Objet à saisir'),
+      checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
+        const next = { ...item };
+        if (on) next.grippable = true;
+        else delete next.grippable;
+        return next;
+      })));
   }
 
   /**
@@ -528,14 +523,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * closed choices): interactions, sensors, optics and logic. Lists and nested objects stay in
    * the JSON section. Each change is validated by the room schema.
    */
-  function genericSection(entity: Entity, mechanism: Mechanism) {
+  function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
     const title = families[mechanism.type] ?? 'Mécanisme';
     const section = el('section', {}, el('h3', {}, title));
     const keys = Object.entries({ ...optionalFields[mechanism.type], ...mechanism }).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
-    if (!keys.length) {
-      section.append(el('p', { className: 'hint' }, 'Aucun réglage simple : ce mécanisme se règle par ses liaisons (Signaux) ou en JSON.'));
-      return section;
-    }
+    // Nothing to set (logic gates, presence plate, indicator): its connections say it all.
+    if (!keys.length) return undefined;
     for (const [key, value] of keys) {
       const name = fieldNames[key] ?? key;
       const apply = (next: unknown) => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as Mechanism), [key]: next } }) as Entity);
@@ -572,39 +565,48 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
+  const reading = actions.reading;
+  /** The entity whose reading view is shown: its fold is set again only for another entity. */
+  let readingOf: string | undefined;
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { size: roomSize(room), plan: room.floorPlan?.rooms.length, count: room.entities.length })}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
-    if (!force && container.contains(document.activeElement) && shown.split('|')[0] === key.split('|')[0]) return;
+    const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
+    if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     shown = key;
     if (!room) {
       container.replaceChildren();
+      reading?.replaceChildren();
       return;
     }
     const body = el('div', { className: 'settings-body' });
+    let readingView: HTMLElement | undefined;
     if (!entity) {
       body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
     } else {
-      // The name is the first field of the inspector (sandbox-editor.ts): no title here.
+      // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
+      // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
-      if (mechanism?.type === 'decal') body.append(await displaySection(entity, mechanism));
-      else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
-      else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
-      else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
-      else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
-      else if (mechanism?.type === 'item') body.append(itemSection(entity, mechanism));
-      else if (mechanism?.type === 'door') body.append(doorSection(entity, mechanism));
-      else if (mechanism?.type === 'exit') body.append(exitSection(entity, mechanism));
-      else if (mechanism?.type === 'switch') body.append(switchSection(entity, mechanism));
-      else if (mechanism?.type === 'timed-button') body.append(timedSection(entity, mechanism));
-      else if (mechanism?.type === 'socket') body.append(socketSection(entity, mechanism));
-      else if (mechanism?.type === 'push-block') body.append(pushBlockSection(entity, mechanism));
-      else if (mechanism?.type === 'weight-plate') body.append(weightPlateSection(entity, mechanism));
-      else if (mechanism) body.append(genericSection(entity, mechanism));
-      else if (!entity.structure) body.append(grabSection(entity));
+      let section: HTMLElement | undefined;
+      if (mechanism?.type === 'decal') section = undefined;
+      else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);
+      else if (mechanism?.type === 'ai-console') section = await consoleSection(entity, mechanism);
+      else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
+      else if (mechanism?.type === 'item' && mechanism.disk) section = await diskSection(entity, mechanism);
+      else if (mechanism?.type === 'item') section = itemSection(entity, mechanism);
+      else if (mechanism?.type === 'door') section = doorSection(entity, mechanism);
+      else if (mechanism?.type === 'exit') section = exitSection(entity, mechanism);
+      else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
+      else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);
+      else if (mechanism?.type === 'socket') section = socketSection(entity, mechanism);
+      else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
+      else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
+      else if (mechanism) section = genericSection(entity, mechanism);
+      else if (grabEligible(entity)) section = grabSection(entity);
+      if (section) body.append(section);
       // What points somewhere is aimed in the view: the next click gives the target.
       if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
         const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');
@@ -612,10 +614,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         body.append(aim);
       }
       if (mechanism?.type === 'crank' || mechanism?.type === 'lever') body.append(await stepSection(entity, mechanism));
-      body.append(readingFields(entity));
+      if (inspectorProfile(entity).reading) readingView = readingFields(entity);
     }
     // The selection may have changed while pictures were loading.
-    if (shown === key) container.replaceChildren(body);
+    if (shown !== key) return;
+    container.replaceChildren(...(body.childElementCount ? [body] : []));
+    if (reading) {
+      reading.replaceChildren(...(readingView ? [readingView] : []));
+      // Folded unless the entity has a reading view (docs/34 § 5.6).
+      // Set when the selection changes only: an author who unfolds it keeps it open while editing.
+      const fold = reading.closest('details');
+      if (fold && entity && entity.id !== readingOf) fold.open = Boolean(entity.inspect);
+      readingOf = entity?.id;
+    } else if (readingView) container.append(readingView);
   }
   const stop = editor.onChange(() => void render());
   return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };

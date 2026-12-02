@@ -1,6 +1,6 @@
 # Inspecteur contextuel — audit et proposition
 
-Statut : proposition, en attente des décisions du concepteur (§ 9). Audit sur `018087a` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1 implémenté et testé (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [20 AGI-R Studio](20-agir-studio.md), [25 Inspecteur : apparence, UV et objets spécialisés](25-inspecteur-apparence.md) (lots IA-1 à IA-6), [22 Interactions focalisées](22-interactions-focalisees.md), [33 Réglages niveau](33-modal-reglages-niveau.md).
 
 Demande du concepteur : l'inspecteur (panneau de droite de l'éditeur du Lab) ne doit montrer **que ce qui sert à éditer la carte**. Il a deux sujets principaux :
@@ -312,7 +312,7 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 
 | Lot | Contenu | Tests |
 |---|---|---|
-| **INS-1 Nettoyage sans perte** | Connexions filtrées sur l'objet (avec noms et suppression par ligne) ; doublon Marquage/Affichage retiré ; « Objet à saisir » seulement si éligible ; refus et ligne d'état en info-bulles ; Lecture repliée et sur demande ; couleur du texte et du symbole réglable ; « passe dessous » dans Fonctionnement ; « Interactions » renommé « Fonctionnement » | e2e : pour un objet de chaque famille, seules les sections attendues sont visibles ; hauteur de l'interrupteur < 700 px |
+| **INS-1 Nettoyage sans perte** ✅ | Connexions filtrées sur l'objet (avec noms et suppression par ligne) ; doublon Marquage/Affichage retiré ; « Objet à saisir » seulement si éligible ; refus et ligne d'état en info-bulles ; Lecture repliée et sur demande ; couleur du texte et du symbole réglable ; « passe dessous » dans Fonctionnement ; « Interactions » renommé « Fonctionnement » | e2e : pour un objet de chaque famille, seules les sections attendues sont visibles ; hauteur de l'interrupteur < 700 px |
 | **INS-2 Descripteurs de champs** | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
 | **INS-3 Apparence Surface** | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
 | **INS-4 Affichage unifié** | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
@@ -322,9 +322,35 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 
 Ordre : INS-1 d'abord (gain immédiat, aucune donnée touchée), puis INS-2, dont dépendent INS-5 et INS-6. INS-3 et INS-4 peuvent avancer en parallèle d'INS-2.
 
-## 9. Décisions attendues du concepteur
+**INS-1 livré (2026-12-02)**, avec des éléments avancés d'autres lots, car les décisions Q1, Q2, Q4, Q5 et Q6 les rendaient immédiats :
+- **Squelette** : nom, type en clair, Apparence, Fonctionnement, Connexions, Lecture (E) repliée, Place et taille repliée avec la taille sur sa ligne de titre. Une section sans rien pour l'objet disparaît. Le refus de matériau et l'aide des faces passent en info-bulle d'« Apparence ». Il n'y a plus de ligne d'état « Mode édition » ni de « Décor fixe ».
+- **Connexions de l'objet** (`content/connections.ts`, pur et testé) : entrées avec leur source ou une liste « commandée par », sortie avec ses destinations et « Relier la sortie à », suppression par ligne, noms cliquables. Sans sélection, « Câblage de la salle » est replié.
+- **Affichage unique** : le doublon Marquage/Affichage est retiré. Le contenu est dans Apparence ; visibilité et indice sont dans Fonctionnement. La couleur d'un texte ou d'un symbole est réglable, le style du document aussi (Note ou Panneau).
+- **Plus de bouton « Appliquer »** : terminal, console, disquette, crans du levier et lecture s'appliquent seuls (INS-5 en partie).
+- **Capacités rendues éditables** : disquette emportée d'une salle à l'autre, console allumée au départ, style du document (INS-2 en partie).
+- **Défaut corrigé** : modifier l'apparence d'un affichage effaçait son écran de superposition (`match`). Le mécanisme garde désormais les champs que le panneau ne montre pas.
 
-| # | Question | Proposition |
+Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
+
+| Objet | Avant | Après |
+|---|---|---|
+| Interrupteur | 1 392 px | 646 px |
+| Porte | 1 460 px | 636 px |
+| Terminal | 1 924 px | 842 px |
+| Sol | 1 652 px | 568 px |
+| Bibliothèque (kit) | 1 015 px | 279 px |
+| Affiche | 2 913 px | 1 014 px |
+| Marquage texte | 2 678 px | 832 px |
+| Console AGI-R | 2 786 px | 1 952 px |
+| Disquette | 1 723 px | 1 103 px |
+
+Reste : INS-2 (descripteurs de champs, libellés français et degrés, champs encore absents), INS-3 (couleur et teinte fusionnées, placement exclusif), INS-4 (texte enrichi des panneaux, schéma v15, écran de superposition éditable), INS-5 (fiches de terminal, portes et actionneurs), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
+
+## 9. Décisions du concepteur (2026-12-02)
+
+Toutes les propositions sont acceptées. Pour Q3, le concepteur précise : enrichir le texte pour l'adapter à chaque usage.
+
+| # | Question | Décision |
 |---|---|---|
 | Q1 | « Place et taille » repliée par défaut ? | Oui, avec un résumé sur une ligne. La vue (flèches, poignées) reste l'outil principal du placement |
 | Q2 | La fiche de lecture (E), sur tous les objets ou sur certaines familles ? | Sur demande (« + Ajouter »), pour tout sauf la structure et les lumières |

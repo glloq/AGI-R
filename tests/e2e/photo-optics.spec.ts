@@ -123,9 +123,10 @@ test('Studio : une disquette photo reçoit une photo d’auteur et une protectio
   await selectEntity(page, 'photo-floppy-1-blank');
   const panel = page.locator('[data-panel="right"]');
   await panel.getByLabel('Photo enregistrée').selectOption('img-moire-7-a');
+  // Each field applies on its own (docs/34): no « Apply » button.
   await panel.getByLabel('Code lu par un lecteur photo').fill('trame-a');
+  await panel.getByLabel('Code lu par un lecteur photo').press('Tab');
   await panel.getByLabel('Protégée en écriture').check();
-  await panel.getByRole('button', { name: 'Appliquer à la disquette' }).click();
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });

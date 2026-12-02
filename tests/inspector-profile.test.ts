@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inspectorProfile, materialRefusal } from '../src/content/inspector-profile';
+import { entityKind, grabEligible, inspectorProfile, materialRefusal, mechanismNames } from '../src/content/inspector-profile';
+import { entityConnections } from '../src/content/connections';
 import { createPiece } from '../src/content/pieces';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
@@ -25,11 +26,19 @@ describe('inspecteur adapté à l’objet sélectionné', () => {
     }
   });
 
-  it('rampe et escalier gardent leurs marches ; un marquage se règle par son contenu', () => {
+  it('rampe et escalier gardent leurs marches ; un affichage se règle par son contenu', () => {
     expect(inspectorProfile(piece('ramp')).material).toBe(false);
     expect(inspectorProfile(piece('stairs')).material).toBe(false);
-    const decal = inspectorProfile(piece('decal'));
-    expect(decal).toMatchObject({ material: false, color: false, marking: true });
+    // A painted symbol or text takes the entity colour: it is set in « Apparence ».
+    const decal = piece('decal');
+    expect(inspectorProfile(decal)).toMatchObject({ material: false, color: true, marking: true });
+    const text = { ...decal, mechanism: { ...decal.mechanism!, content: 'text', text: 'A' } } as Entity;
+    expect(inspectorProfile(text).color).toBe(true);
+    // A picture, an artwork or a document carries its own colours.
+    for (const content of ['texture', 'artwork', 'document'] as const) {
+      const other = { ...decal, mechanism: { ...decal.mechanism!, content } } as Entity;
+      expect(inspectorProfile(other).color, content).toBe(false);
+    }
   });
 
   it('une lumière se règle dans sa section ; un objet déjà texturé reste modifiable', () => {
@@ -43,5 +52,61 @@ describe('inspecteur adapté à l’objet sélectionné', () => {
     expect(inspectorProfile(piece('door')).signals).toBe(true);
     expect(inspectorProfile(wall).signals).toBe(false);
     expect(inspectorProfile(piece('kit:table')).signals).toBe(false);
+  });
+
+  it('la fiche de lecture existe pour tout sauf la structure du plan et les lumières', () => {
+    expect(inspectorProfile(piece('switch')).reading).toBe(true);
+    expect(inspectorProfile(piece('kit:table')).reading).toBe(true);
+    expect(inspectorProfile(piece('ceiling-light')).reading).toBe(false);
+    expect(inspectorProfile({ ...wall, structure: 'wall' }).reading).toBe(false);
+  });
+
+  it('chaque objet a un type en clair sous son nom', () => {
+    // French words starting with a capital, never the raw schema type.
+    for (const [type, name] of Object.entries(mechanismNames)) expect(name, type).toMatch(/^[A-ZÉ][^_]+$/);
+    expect(entityKind(piece('switch'))).toBe('Interrupteur');
+    expect(entityKind(piece('door'))).toBe('Porte');
+    expect(entityKind(piece('decal'))).toBe('Affichage · symbole');
+    expect(entityKind(piece('floppy'))).toBe('Disquette');
+    expect(entityKind(piece('kit:table'))).toMatch(/^Décor du kit · /);
+    expect(entityKind({ ...wall, structure: 'wall' })).toBe('Mur du plan');
+  });
+
+  it('« Saisissable par la pince » ne se propose qu’aux petits objets non solides sans mécanisme', () => {
+    expect(grabEligible(wall)).toBe(false);
+    expect(grabEligible(piece('kit:table'))).toBe(false);
+    expect(grabEligible(piece('switch'))).toBe(false);
+    expect(grabEligible({ ...piece('block'), solid: false, size: [0.1, 0.1, 0.1] })).toBe(true);
+  });
+});
+
+describe('connexions de l’objet choisi, par leur nom', () => {
+  const lab = { ...room, entities: [...room.entities] };
+  const add = (choice: string) => {
+    const entity = createPiece(lab, choice, 0, 0);
+    lab.entities.push(entity);
+    return entity;
+  };
+  const toggle = add('switch');
+  const door = add('door');
+  const lamp = add('lamp');
+  const wired = { ...lab, links: [{ from: toggle.id, to: door.id, input: 'in' }] };
+
+  it('une sortie liste ses destinations et les entrées libres compatibles', () => {
+    const wiring = entityConnections(wired, toggle.id)!;
+    expect(wiring.inputs).toEqual([]);
+    expect(wiring.output?.targets).toEqual([{ index: 0, id: door.id, label: door.label, input: 'in', factor: undefined }]);
+    expect(wiring.output?.candidates.map(item => item.value)).toEqual([`${lamp.id}/in`]);
+  });
+
+  it('une entrée montre sa source ; une entrée libre propose les sorties du même type', () => {
+    expect(entityConnections(wired, door.id)!.inputs[0]!.source?.label).toBe(toggle.label);
+    const free = entityConnections(wired, lamp.id)!.inputs[0]!;
+    expect(free.source).toBeUndefined();
+    expect(free.candidates.map(item => item.id)).toEqual([toggle.id]);
+  });
+
+  it('un objet sans mécanisme n’a pas de connexions', () => {
+    expect(entityConnections(wired, 'north')).toBeUndefined();
   });
 });

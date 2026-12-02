@@ -559,15 +559,18 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
     await page.locator(`[data-catalog-item="${kind}"]`).click();
     await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
   }
-  await panel.getByLabel(/^Source/).selectOption('switch-1');
-  await panel.getByLabel(/^Destination/).selectOption('door-1/in');
-  await page.getByRole('button', { name: 'Relier les signaux' }).click();
-  const wires = panel.getByLabel(/^Connexion existante/);
-  await expect(wires).toContainText('switch-1 → door-1 / in');
+  // « Connexions » shows the wiring of the selection only, by name (docs/34 § 5.5).
+  await selectEntity(page, 'switch-1');
+  await panel.locator('[data-connections]').getByLabel(/^Relier la sortie/).selectOption('door-1/in');
+  const wire = panel.locator('[data-connections] [data-connection-target="door-1"]');
+  await expect(wire).toContainText('Porte');
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(wires).not.toContainText('switch-1 → door-1 / in');
+  await expect(wire).toHaveCount(0);
   await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
-  await expect(wires).toContainText('switch-1 → door-1 / in');
+  await expect(wire).toContainText('Porte');
+  // The door shows the same link from its side.
+  await selectEntity(page, 'door-1');
+  await expect(panel.locator('[data-connections] [data-connection-input="in"]')).toContainText('Interrupteur');
   await page.getByRole('button', { name: 'Tester' }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.editor-topbar')).toBeHidden();
@@ -575,7 +578,8 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await selectEntity(page, 'materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
-  await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
+  await selectEntity(page, 'switch-1');
+  await expect(panel.locator('[data-connections] [data-connection-target="door-1"]')).toBeVisible();
 });
 
 test('démo à taille humaine : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {

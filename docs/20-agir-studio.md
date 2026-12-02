@@ -58,7 +58,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 | Panneau | Rôle | Contenu |
 |---|---|---|
 | Gauche | **Choisir et ajouter** | Onglet Catalogue : ajouter un élément, en le glissant dans la vue ou d’un clic (posé au centre ou à la place libre la plus proche). Onglet Arborescence : choisir un objet, le lier, régler la Lumière globale, rechercher dans la salle, masquer. On choisit aussi un objet d’un clic dans la vue |
-| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir sont dans l’en-tête, à côté du nom de la scène ; les actions sur la sélection et les pas Grille et Rotation dans la barre en haut de la vue ([docs/25](25-inspecteur-apparence.md) ; refonte proposée : [docs/34](34-inspecteur-contextuel.md)) |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom et type en clair, Apparence, Fonctionnement (réglages du type, connexions de l’objet), Lecture (E, repliée), Place et taille (repliée). Une section sans rien pour l’objet n’apparaît pas. Pour la salle : son résumé, « Réglages niveau… » et « Câblage de la salle » (replié). Annuler/rétablir sont dans l’en-tête, à côté du nom de la scène ; les actions sur la sélection et les pas Grille et Rotation dans la barre en haut de la vue ([docs/25](25-inspecteur-apparence.md), [docs/34](34-inspecteur-contextuel.md)) |
 
 Ce qui a changé :
 
@@ -67,15 +67,15 @@ Ce qui a changé :
 - **Choix de l’objet** : d’un clic dans la vue, ou dans l’arborescence (avec « Rechercher dans la salle »). La liste déroulante « Entité » est retirée.
 - **Inspecteur adapté à l’objet** (`content/inspector-profile.ts`, pur et testé) :
 
-| Objet | Apparence | Signaux |
+| Objet | Apparence | Connexions |
 |---|---|---|
-| Mur, sol, plafond, bloc, plaque | Matériau texturé par face (le champ Couleur disparaît une fois le matériau posé) | non |
-| Meuble ou décor du kit | Couleur seulement ; l’inspecteur explique que le modèle du kit est gardé (un matériau le remplacerait par une boîte) | non |
-| Mécanisme (interrupteur, porte, levier…) | Couleur seulement | oui |
+| Mur, sol, plafond, bloc, plaque | Matériau texturé par face (le champ Couleur disparaît une fois le matériau posé) ; finition repliée | non |
+| Meuble ou décor du kit | Couleur seulement ; l’info-bulle d’« Apparence » explique que le modèle du kit est gardé (un matériau le remplacerait par une boîte) | non |
+| Mécanisme (interrupteur, porte, levier…) | Couleur seulement | oui, celles de l’objet |
 | Rampe, escalier | Couleur (les marches du kit restent) | non |
-| Marquage, affiche, document | Contenu du marquage seulement | selon le type |
-| Lampe, spot | Aucune : la section Éclairage règle couleur et intensité | non |
-| Rien | Salle et câblage de la salle ; pas de champs d’objet | oui |
+| Affichage (texte, symbole, image, œuvre, document) | Contenu de l’affichage ; couleur pour un texte ou un symbole | oui (sortie « visible ») |
+| Lampe, spot | Aucune : la section Éclairage règle couleur et intensité | oui |
+| Rien | Résumé de la salle, câblage de la salle replié ; pas de champs d’objet | — |
 
 - **Défaut corrigé** : la case « Plateau et pieds : le robot passe dessous » s’affichait pour tous les objets. Une règle CSS plus spécifique annulait l’attribut `hidden`.
 
@@ -180,28 +180,31 @@ L’aperçu est vert quand la pose est valide, rouge en cas de chevauchement d�
 
 ## Apparence d’une face
 
-**Panneau du joueur et lecture** : l’inspecteur d’une manivelle ou d’un levier montre son panneau tel que le joueur l’ouvrira avec E (cadran ou arc de crans). Les crans du levier s’y éditent en degrés (« −40 ; 0 ; 40 »). La section « Lecture (Inspecter) » de toute entité règle le titre, le texte et l’image que le joueur lit en gros plan (champ `inspect`, schéma v6). Voir [Interactions focalisées](22-interactions-focalisees.md).
+**Panneau du joueur et lecture** : l’inspecteur d’une manivelle ou d’un levier montre son panneau tel que le joueur l’ouvrira avec E (cadran ou arc de crans). Les crans du levier s’y éditent en degrés (« −40 ; 0 ; 40 »). La section repliée « Lecture (E) » règle le titre, le texte et l’image que le joueur lit en gros plan (champ `inspect`, schéma v6) ; elle s’ouvre d’elle-même pour un objet qui a déjà une fiche, et n’existe pas pour la structure du plan ni pour les lumières. Chaque champ s’applique en le quittant. Voir [Interactions focalisées](22-interactions-focalisees.md).
 
-Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. « Placer la texture… » ouvre la fenêtre de placement : la face vue de l’extérieur avec sa texture, une image qui remplit la face ou un motif répété, décalage (glisser), échelle (molette, deux axes), angle libre, miroir, et « Remplir la face », « Ajuster sans déformer », « Centrer », « Pavage du matériau » ; « Appliquer » fait une étape d’annulation (`uv`, schéma v8). Vingt-quatre matériaux procéduraux, dont linoléum, terrazzo, tôle ondulée, métal rouillé, sol caoutchouc, pierre de taille, tissu acoustique et tôle perforée. Rugosité, émission et métal sont des curseurs qui montrent la valeur réelle (celle du matériau, notée « (matériau) », ou la vôtre), avec une ligne d’explication ; « Valeurs du matériau » les rétablit. Le nom (en tête de l’inspecteur), l’emplacement et la taille s’appliquent en quittant le champ ou avec Entrée ; « Garder les proportions » relie deux ou trois axes.
+Un clic sur un objet dans la vue choisit aussi la **face cliquée** : la section « Apparence » de l’inspecteur l’affiche (Faces = cette face), et la face est entourée en vert dans la vue. Matériau (vignettes), teinte, taille du motif, rotation, rugosité, émission, métal, couleur du corps et marquages s’appliquent **dès le changement**, sans bouton (une étape d’annulation chacun). « Toutes les faces » règle l’objet entier. « Placer la texture… » ouvre la fenêtre de placement : la face vue de l’extérieur avec sa texture, une image qui remplit la face ou un motif répété, décalage (glisser), échelle (molette, deux axes), angle libre, miroir, et « Remplir la face », « Ajuster sans déformer », « Centrer », « Pavage du matériau » ; « Appliquer » fait une étape d’annulation (`uv`, schéma v8). Vingt-quatre matériaux procéduraux, dont linoléum, terrazzo, tôle ondulée, métal rouillé, sol caoutchouc, pierre de taille, tissu acoustique et tôle perforée. Rugosité, émission et métal sont des curseurs repliés sous « Finition », qui montrent la valeur réelle (celle du matériau, notée « (matériau) », ou la vôtre), avec leur explication en info-bulle ; « Valeurs du matériau » les rétablit. Le nom (en tête de l’inspecteur), l’emplacement et la taille s’appliquent en quittant le champ ou avec Entrée ; « Place et taille » est repliée et résume la taille sur sa ligne de titre ; « Garder les proportions » relie deux ou trois axes. L’état replié ou ouvert de « Finition », « Place et taille » et « Câblage de la salle » est retenu par le navigateur.
 
 ## Panneau droit contextuel
 
-Le panneau droit regroupe, de haut en bas : le nom, l’apparence, puis dans « Interactions » les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`), et enfin l’emplacement et la taille :
+Le panneau droit regroupe, de haut en bas ([docs/34](34-inspecteur-contextuel.md)) : le nom et le type en clair (« Interrupteur », « Affichage · document », « Décor du kit · Table »), l’apparence, puis dans « Fonctionnement » les **réglages de la sélection adaptés à son type** (`apps/object-panel.ts`) et ses **connexions**, la lecture (E) et la place et la taille :
 
-| Type sélectionné | Section |
+| Type sélectionné | Fonctionnement |
 |---|---|
-| Rien | Salle : dimensions (salles construites par le Studio), ambiance (intensité, couleurs du ciel et du sol), soleils d’ambiance à 120° sans ombre (intensité, couleur, rotation, hauteur), soleil à ombre portée (intensité, couleur, orientation), ombres de contact, reflets, batterie — en aperçu direct. Les lignes « Lumière globale » de l’arborescence ouvrent directement la section voulue |
-| Affiche, tableau, photo, plan, document, marquage | Affichage : œuvres et cadres en vignettes, document avec aperçu, indice nécessaire |
-| Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat) |
-| Console AGI-R | Visages chargés en vignettes, visage de repos, accueil, disquettes acceptées |
-| Disquette | Étiquette, type, texte, image en vignettes, couleurs d’origine |
-| Terminal | Question, réponses, indice |
-| Interrupteur, levier, manivelle, porte, socle, ascenseur… | Interaction : champs typés (cases, nombres, listes fermées) |
-| Plaques, capteurs de lumière, détecteurs, zones | Capteur |
-| Miroir, projecteur, filtre | Optique |
-| Portes logiques, minuteries, séquences | Logique |
+| Rien | Résumé de la salle (taille, nombre d’objets), « Réglages niveau… », « Câblage de la salle » replié : chaque liaison par le nom de ses deux objets, supprimable (×), un nom choisit l’objet |
+| Affichage (texte, symbole, image, œuvre, document) | Visibilité (toujours, lampe du robot, lampe de la salle), indice nécessaire. Le contenu (onglet Contenu, œuvres et cadres en vignettes, document et son style Note ou Panneau, côté affiché) est dans « Apparence » |
+| Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat), viser |
+| Console AGI-R | Allumée au départ, visage de repos, accueil, visages possibles en vignettes (compteur sur 16), disquettes acceptées |
+| Disquette | Étiquette, type, puis les champs du type (capacité, photo, texte, image), emportée d’une salle à l’autre |
+| Terminal | Question, réponses, indice ; Ghost Protocol replié |
+| Porte, sortie, interrupteur, bouton temporisé, objet à collecter, socle, bloc, plaque de poids | Fiches typées |
+| Levier, manivelle | Champs du type et panneau du joueur (aperçu, crans du levier en degrés) |
+| Capteurs, optique, logique, ascenseur… | Champs typés du schéma (cases, nombres, listes fermées) ; rien pour ET, OU, NON, XOR, voyant et plaque de présence, que leurs connexions suffisent à régler |
+| Petit objet non solide (24 cm au plus) | Saisissable par la pince |
+| Mur, sol, décor | Pas de section Fonctionnement |
 
-Chaque section se termine par le mécanisme en JSON validé. Viennent ensuite l’apparence (seulement ce qui s’applique à l’objet), « Position et forme », l’alignement et les actions sur la sélection, les signaux (seulement pour ce qui a une entrée ou une sortie), puis l’aide (repliée). Chaque changement passe par la validation du schéma et crée une étape d’annulation ; un contrôle en cours d’utilisation garde son panneau.
+**Connexions** (seulement pour ce qui a une entrée ou une sortie) : chaque entrée avec sa source ou une liste « commandée par » des sorties du même type ; la sortie avec ses destinations et une liste « Relier la sortie à » des entrées libres compatibles ; « Relier dans la vue ». Les autres objets sont nommés, jamais par leur identifiant ; un nom choisit l’objet.
+
+Chaque changement s’applique seul (au changement, ou en quittant un champ de texte), passe par la validation du schéma et crée une étape d’annulation : il n’y a plus de bouton « Appliquer ». Un contrôle en cours d’utilisation garde son panneau.
 
 ## Arborescence et liaisons (assemblage)
 

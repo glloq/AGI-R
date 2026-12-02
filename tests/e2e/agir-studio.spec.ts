@@ -125,9 +125,9 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.getByLabel('Rechercher', { exact: true }).fill('tableau');
   await page.locator('[data-catalog-item="painting"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.4 } });
   await expect(canvas).toHaveAttribute('data-edit-selection', 'painting-1');
-  // The right panel adapts to the selection: artwork pictures for a display.
+  // The right panel adapts to the selection: a display's content is its appearance (artwork pictures).
   const settings = page.locator('[data-object-settings]');
-  await settings.locator('[data-tile="map"]').click();
+  await page.locator('.image-picker[data-picker="decal-artwork"] button[data-value="map"]').click();
   // With nothing selected, the panel sums up the room and opens « Réglages niveau ».
   await selectEntity(page, '');
   await settings.getByRole('button', { name: 'Réglages niveau…' }).click();
@@ -248,8 +248,9 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   const panel = page.locator('[data-sandbox-editor]');
-  // Remove the model's receiver → indicator link, then draw it again in the view.
-  await panel.getByRole('button', { name: 'Déconnecter' }).click();
+  // Remove the model's receiver → indicator link (« Câblage de la salle », nothing selected), then draw it again in the view.
+  await panel.getByText(/^Câblage de la salle/).click();
+  await panel.locator('[data-room-wiring]').getByRole('button', { name: /^Déconnecter/ }).click();
   expect((await downloadRoom(page)).links).toEqual([]);
   await selectEntity(page, 'indicator');
   await frameSelection(page);
@@ -499,6 +500,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await keep.click();
   await expect(keep).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-keep-axis][aria-pressed="true"]')).toHaveCount(3);
+  // « Place et taille » is folded by default: open it to type a size.
+  await panel.locator('[data-transform] > summary').click();
   await panel.getByLabel('Hauteur', { exact: true }).fill(String(h1 * 2));
   await panel.getByLabel('Hauteur', { exact: true }).press('Enter');
   await expect.poll(async () => Number(await panel.getByLabel('Largeur', { exact: true }).inputValue())).toBeCloseTo(w0! * 2, 3);
@@ -930,13 +933,18 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await selectEntity(page, 'lever');
   const preview = settings.locator('[data-step-preview="lever"]');
   await expect(preview.locator('.step-mark')).toHaveCount(3);
+  // Every field applies on its own when it is left: no « Apply » button (docs/34).
   await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').fill('-40 ; 0 ; 20 ; 40');
-  await preview.getByRole('button', { name: 'Appliquer les crans' }).click();
+  await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').blur();
   await expect(settings.locator('[data-step-preview="lever"] .step-mark')).toHaveCount(4);
   await selectEntity(page, 'terminal');
-  const reading = settings.locator('[data-reading-fields]');
+  // The reading view (E) is folded until the author asks for one.
+  const reading = page.locator('[data-reading-fields]');
+  await expect(reading).toBeHidden();
+  await page.locator('[data-reading-group] > summary').click();
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
-  await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
+  await reading.getByLabel('Texte').blur();
+  await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
   const room = await downloadRoom(page);
   expect(room.schemaVersion).toBe(14);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
@@ -979,12 +987,20 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   // Nothing selected: the room summary (its settings in « Réglages niveau ») and its wiring, no object fields.
   await expect(right.getByRole('button', { name: 'Réglages niveau…' })).toBeVisible();
   await expect(right.locator('[data-transform]')).toBeHidden();
-  await expect(signals).toBeVisible();
+  await expect(signals).toBeHidden();
+  await expect(right.locator('[data-room-wiring]')).toBeVisible();
   // A wall: textured material (roughness, emission, metal), no wiring.
   await selectEntity(page, 'north');
   await expect(material).toBeVisible();
+  // Finish is folded: the material gives right values already.
+  await expect(material.getByLabel('Rugosité')).toBeHidden();
+  await material.getByText('Finition (rugosité, émission, métal)').click();
   await expect(material.getByLabel('Rugosité')).toBeVisible();
   await expect(material.getByLabel('Émission')).toBeVisible();
+  // A wall has nothing to set in « Fonctionnement » nor a reading view: neither is shown.
+  await expect(right.locator('[data-interactions]')).toBeHidden();
+  await expect(right.locator('[data-reading-group]')).toBeHidden();
+  await expect(right.locator('[data-entity-kind]')).toHaveText('Bloc à matériau');
   await expect(signals).toBeHidden();
   // A kit crate (added from the catalogue): colour only, and why.
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
@@ -992,7 +1008,10 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
   await expect(material).toBeHidden();
   await expect(color).toBeVisible();
-  await expect(right.locator('[data-material-refusal]')).toContainText('modèle du kit');
+  // Why there is no material: a tooltip on « Apparence », not a paragraph; no « not grippable » notice.
+  await expect(right.locator('[data-appearance] > summary')).toHaveAttribute('title', /modèle du kit/);
+  await expect(right.getByText('Décor fixe')).toHaveCount(0);
+  await expect(right.locator('[data-entity-kind]')).toHaveText(/^Décor du kit · /);
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
   // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
