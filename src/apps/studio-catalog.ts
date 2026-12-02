@@ -72,9 +72,21 @@ export function mountCatalog(root: HTMLElement, actions: {
   const controller = new AbortController();
   let requested = false;
 
-  /** Pictures are rendered once, progressively, after the catalogue is first shown. */
+  /**
+   * Pictures are rendered once, progressively, after the catalogue is first shown: never while
+   * it is hidden, so a start in play mode does not render ~140 pictures in a second WebGL context
+   * (docs/32 § 6, C4). The entries on screen come first.
+   */
+  let shownOnce = typeof IntersectionObserver === 'undefined';
+  const watch = shownOnce ? undefined : new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    shownOnce = true;
+    watch?.disconnect();
+    render();
+  });
+  watch?.observe(groups);
   async function loadPictures(values: readonly string[]) {
-    if (requested) return;
+    if (requested || !shownOnce) return;
     requested = true;
     const { renderThumbnails, pictureOf } = await import('../rendering/thumbnails');
     for (const value of values) {
@@ -158,9 +170,11 @@ export function mountCatalog(root: HTMLElement, actions: {
       section.append(heading, list);
       return [section];
     })));
-    void loadPictures(entries.map(entry => entry.value));
+    // The family or search results on screen first, then the rest of the catalogue.
+    const visible = new Set([...groups.querySelectorAll<HTMLElement>('li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!));
+    void loadPictures([...visible, ...entries.map(entry => entry.value).filter(value => !visible.has(value))]);
   }
   search.oninput = () => render();
   render();
-  return { refresh: () => render(), dispose: () => controller.abort() };
+  return { refresh: () => render(), dispose: () => { watch?.disconnect(); controller.abort(); } };
 }

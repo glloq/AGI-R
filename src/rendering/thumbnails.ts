@@ -4,6 +4,7 @@ import { insertPrefab } from '../content/prefabs';
 import { buildTemplate, type TemplateId } from '../content/room-templates';
 import { ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../content/room';
 import { KitLibrary } from './kit/scene';
+import { nextPaint } from '../loading/browser';
 
 const SIZE = 96;
 /** Rendered pictures, kept for the visit (each is a few kilobytes). */
@@ -83,8 +84,8 @@ export async function renderThumbnails(values: readonly string[], ready: (value:
       scene.remove(object);
       cache.set(value, url);
       ready(value, url);
-      // Small batches: the page and the main view stay responsive.
-      if (index % 6 === 5) await new Promise(resolve => setTimeout(resolve, 0));
+      // One picture per frame: the page and the main view stay responsive.
+      await nextPaint();
     }
   } finally {
     kit.dispose();

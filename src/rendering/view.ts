@@ -1,6 +1,6 @@
 import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS } from '../content/room';
-import { loadingSlot } from '../loading/browser';
+import { loadingSlot, nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -167,7 +167,10 @@ export class View {
   private changes = 0;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
   get revision() { return this.changes; }
-  private warmed = false;
+  /** Run of the background shader warm-up; a new run or dispose() stops the previous one. */
+  private warmRun = 0;
+  /** Light sets to warm (set by the session), kept for the robot model that arrives later. */
+  private warmPlan?: { lamp: boolean; spots: number };
   private width = 0;
   private height = 0;
   private hostWidth = 0;
@@ -308,8 +311,8 @@ export class View {
       this.noCachedShadow(this.visual.group);
       this.placeholder.visible = false;
       this.changes++;
-      this.warmed = false;
-      this.warmShaders();
+      // The robot's materials join the background warm-up (programs already built cost nothing).
+      if (this.warmPlan) this.warmShaders(this.warmPlan);
       canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
       canvas.dataset.robotModel = 'r01-v4-1';
     } catch {
@@ -1070,27 +1073,65 @@ export class View {
    * Hiding a light changes the light count and forces every material to recompile.
    * Compile the lamp-on variant once after the first frame so pressing F does not stall.
    */
-  warmShaders() {
-    if (this.warmed || this.disposed) return;
-    this.warmed = true;
-    // Programs depend on the visible light set: compile the lamp with 0 to 3 projection spots (the
-    // projector and its mirror images), so neither F nor P nor a mirror stalls on first use.
-    const spots = this.projection.lights;
+  /**
+   * Compiles, in the background, the programs of the light sets the player can switch to (lamp,
+   * projector, projector images in mirrors), so that neither F nor P nor a mirror stalls on first
+   * use (docs/32 § 6, C2). Started after the first frame is on screen, one material per frame:
+   * the old all-at-once warm-up compiled ~100 programs in one go and froze the page 1 to 2 s right
+   * after the loading screen went away. A later call (robot model loaded) restarts it; programs
+   * already built are found in the cache at no cost.
+   */
+  warmShaders(plan: { lamp: boolean; spots: number }) {
+    if (this.disposed) return;
+    this.warmPlan = plan;
+    const run = ++this.warmRun;
+    void this.warmSteps(run, plan).catch(() => undefined);
+  }
+
+  private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
+    const spots = this.projection.lights.slice(0, Math.max(0, plan.spots));
     const lamp = this.lamp.visible;
     const shown = spots.map(spot => spot.visible);
-    try {
-      for (const withLamp of [false, true]) {
-        for (let count = 0; count <= spots.length; count++) {
-          if (!withLamp && count === 0) continue;
+    // Light sets by likelihood: lamp, projector, both, then the images in mirrors. The set on
+    // screen now was compiled by the first frame.
+    const sets: [boolean, number][] = [];
+    for (let count = 0; count <= spots.length; count++) {
+      for (const withLamp of plan.lamp ? [false, true] : [false]) {
+        if (withLamp === lamp && count === shown.filter(Boolean).length) continue;
+        sets.push([withLamp, count]);
+      }
+    }
+    // One mesh per material (and per kind of mesh: instancing changes the program).
+    const meshes = new Map<string, T.Mesh>();
+    this.scene.traverse(object => {
+      const mesh = object as T.Mesh;
+      if (!mesh.isMesh) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const key = `${material.uuid}|${(mesh as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(mesh as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}`;
+        if (!meshes.has(key)) meshes.set(key, mesh);
+      }
+    });
+    const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
+    for (const [withLamp, count] of sets) {
+      for (const mesh of meshes.values()) {
+        await nextPaint();
+        if (!live()) return;
+        const lampNow = this.lamp.visible;
+        const spotsNow = spots.map(spot => spot.visible);
+        let pending: Promise<unknown>;
+        try {
           this.lamp.visible = withLamp;
           spots.forEach((spot, index) => { spot.visible = index < count; });
-          void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+          // The mesh alone, lit by the lights of the whole scene.
+          pending = this.renderer.compileAsync(mesh, this.camera, this.scene);
+        } finally {
+          this.lamp.visible = lampNow;
+          spots.forEach((spot, index) => { spot.visible = spotsNow[index]!; });
         }
+        await pending.catch(() => undefined);
       }
-    } finally {
-      this.lamp.visible = lamp;
-      spots.forEach((spot, index) => { spot.visible = shown[index]!; });
     }
+    if (live()) this.renderer.domElement.dataset.shaderWarmup = 'done';
   }
 
   invalidateShadows() {
