@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (sections « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +31,21 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Inspecteur contextuel, lot INS-1 (2026-12-02)
+
+Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Squelette unique** : nom et type en clair (`entityKind`), Apparence, Fonctionnement (ex-« Interactions »), Lecture (E) repliée et sur demande, Place et taille repliée avec la taille sur sa ligne de titre. Une section sans rien pour l'objet n'apparaît pas (mur, sol, décor du kit : pas de Fonctionnement). Raison d'absence de matériau et aide des faces en info-bulle ; ligne « Mode édition », « Décor fixe » et message « … ou en JSON » retirés. Finition (rugosité, émission, métal) repliée.
+- **Connexions de la sélection seulement**, par nom (`content/connections.ts`, pur) : entrées avec leur source ou « commandée par », sortie avec ses destinations et « Relier la sortie à » (ports compatibles et libres), × par liaison, un nom choisit l'objet. Sans sélection : « Câblage de la salle » replié. État replié retenu par le navigateur (`localStorage`, facultatif).
+- **Un seul éditeur d'affichage** : le contenu est dans Apparence (vignettes visibles dès la première sélection, ce qui corrige un défaut), visibilité et indice dans Fonctionnement. Le doublon « Affichage » d'`object-panel.ts` est retiré.
+- **Application immédiate** : terminal, console, disquette, crans du levier et lecture s'appliquent seuls ; aucun bouton « Appliquer » dans l'éditeur du Lab.
+- **Capacités rendues éditables** : couleur d'un texte ou d'un symbole peint, style du document (Note ou Panneau), disquette emportée d'une salle à l'autre, console allumée au départ.
+- **Défaut corrigé** : modifier l'apparence d'un affichage effaçait son écran de superposition (`match`).
+- **Mesures** (relevé navigateur de 44 objets, hauteur de l'inspecteur à 294 px de large) : interrupteur 1 392 → 646 px, terminal 1 924 → 842, affiche 2 913 → 1 014, sol 1 652 → 568, décor du kit 1 015 → 279. Tableau complet dans docs/34 § 8. Temps de construction du panneau non mesuré.
+- **Tailles de build** (gzip -9, base `018087a` → branche) : module d'édition chargé à « Éditer » 50,9 → 51,8 Kio ; CSS 8,40 → 8,52 Kio ; démarrage et page du Lab inchangés. Aucun effet sur le rendu, le runtime ni le schéma (v14).
+- **Vérification** : `npm run typecheck`, `npm run lint`, `npm test` (91 fichiers, 595 tests, dont les nouveaux tests du profil d'inspecteur et des connexions) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, `--workers=3`) : **121/121 passés**. Les scénarios touchés sont réécrits sur la nouvelle interface : liaison par « Relier la sortie à », câblage de la salle, lecture repliée, finition repliée, Place et taille repliée, sans bouton « Appliquer ».
+- **Prochaines tâches** : INS-2 (descripteurs de champs par mécanisme, libellés français, degrés, test de couverture du schéma), INS-4 (texte enrichi des panneaux, schéma v15), INS-3, INS-5, INS-6.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
