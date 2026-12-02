@@ -43,7 +43,7 @@ Décision : [ADR 0039](adr/0039-editeur-barre-de-reglages-et-outils.md). Détail
 - **Navigation** : zoom vertical à gauche du cube (haut = plus proche), hauteur de la caméra à droite ; les six boutons sous le cube sont retirés.
 - **Panneau Tests retiré** (pause et pas à pas, rejeu, couches de débogage, signaux, matrice de validation, `sandbox-checks.ts`) ; la vue prend toute la hauteur. Le moteur garde ces fonctions (tests unitaires) ; la trace des signaux reste masquée dans la page pour les e2e.
 - Limite : plus de commande pour la couche optique ni pour le rejeu dans le Lab (docs/27, docs/28, SB) ; à réintroduire dans la barre ou les Réglages si besoin.
-- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (90 fichiers, 574 tests dont 2 pour l’échelle), `npm run build` passent. E2e (Chromium 1243, SwiftShader) : `tests/e2e/agir-studio.spec.ts` 27/27, dont le nouveau scénario des outils (main par défaut, échelle, proportions, barre grisée). Suite complète : voir ci-dessous.
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (90 fichiers, 574 tests dont 2 pour l’échelle), `npm run build` passent. E2e (Chromium 1243, SwiftShader) : suite complète 121/121 (18,8 min, après fusion de main, commit `018087a`), puis `tests/e2e/agir-studio.spec.ts` 26/26 sur `d03484e` (« Garder les proportions » visible seulement avec l’outil Échelle). `npm test` : 91 fichiers, 589 tests.
 
 ## Réglages niveau : modal à onglets, chargement et Browser Protocol par niveau (2026-12-02)
 
