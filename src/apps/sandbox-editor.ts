@@ -2,13 +2,13 @@ import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
-import { freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
+import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../runtime/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
-import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
+import { surfaceHit } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
 import { mountEntityFields, type Choice } from './entity-fields';
@@ -27,7 +27,8 @@ const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${m
 
 /**
  * Thin bar over the top of the view: the grid and rotation steps, then the actions on the
- * selection (keyboard: Suppr, R, K, Maj+K, H, L, I). Disabled while nothing is selected.
+ * selection, greyed out while nothing is selected. Keyboard: Ctrl+C, Ctrl+V, Suppr, K, Maj+K,
+ * Ctrl+H, Alt+H; also R (turn), F (frame the selection), I (isolate), L (not pickable).
  */
 const topBarMarkup = `
   <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
@@ -35,28 +36,16 @@ const topBarMarkup = `
   <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
     <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
+  <button type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
+  <button type="button" data-edit-paste aria-label="Coller" title="Coller la copie, décalée de 25 cm (Ctrl+V)" disabled>${icon('paste')}</button>
   <button type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
-  <button type="button" data-edit-duplicate aria-label="Dupliquer" title="Dupliquer la sélection et ce qui lui est lié">${icon('copy')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-rotate aria-label="Tourner du pas (R)" title="Tourner du pas de rotation (R ; Maj+R : sens inverse)">${icon('rotate')}</button>
-  <button type="button" data-edit-tilt="x" aria-label="Coucher ¼ X" title="Coucher : quart de tour autour de X (décor et blocs)">${icon('layDown')}<span>X</span></button>
-  <button type="button" data-edit-tilt="z" aria-label="Coucher ¼ Z" title="Coucher : quart de tour autour de Z (décor et blocs)">${icon('layDown')}<span>Z</span></button>
-  <select data-edit-align aria-label="Aligner la sélection" title="Aligner ou poser la sélection : l’objet actif (dernier sélectionné) sert de référence">
-    <option value="">Aligner…</option>
-    <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
-    <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
-    <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
-    <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
-  </select>
+  <button type="button" data-edit-link-parent aria-label="Lier" title="Lier : attache les objets sélectionnés à l’objet actif (le dernier choisi), qui les emporte (K)">${icon('chain')}</button>
+  <button type="button" data-edit-unlink-parent aria-label="Libérer" title="Libérer : détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-link-parent aria-label="Lier (K)" title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">${icon('chain')}</button>
-  <button type="button" data-edit-unlink-parent aria-label="Délier" title="Détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
-  <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-center aria-label="Centrer la vue" title="Centrer la vue sur la sélection (sur la salle sans sélection)">${icon('focus')}</button>
-  <button type="button" data-edit-hide aria-label="Masquer" title="Masquer dans l’éditeur (H)">${icon('eyeOff')}</button>
-  <button type="button" data-edit-lock aria-label="Verrouiller" title="Verrouiller : ne se sélectionne plus dans la vue (L)">${icon('lock')}</button>
-  <button type="button" data-edit-isolate aria-label="Isoler" title="N’afficher que la sélection (I)">${icon('isolate')}</button>
-  <button type="button" data-edit-show-all aria-label="Tout afficher" title="Réafficher tout ce qui est masqué">${icon('eye')}</button>`;
+  <button type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
+  <button type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
+  <button type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
 
 export interface EditorHost {
   /** The running session (replaced by `rebuild`). */
@@ -174,7 +163,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Tools that show a gizmo on the selection. */
   const gizmoTool = () => tool === 'move' || tool === 'rotate' || tool === 'scale' ? tool : undefined;
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
-  const structural = () => group().some(isFixed);
+  const structural = () => group().some(immovable);
   function updateGizmo(hot?: Axis) {
     if (!editing()) return;
     const box = groupBox(group());
@@ -198,6 +187,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    * Z by quarter turns (props lying on a side).
    */
   function turnSelection(axis: Axis, steps: number) {
+    if (blocked()) return;
     try {
       const quarter = group().filter(item => axis === 'y' && turnStep() % 90 !== 0 && !freelyTurnable(item));
       const turned = new Map(group().map(item => [item.id, axis !== 'y' ? tiltEntity(item, axis, steps)
@@ -220,7 +210,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const unlocked = new Set<string>();
   /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
   const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id);
+  /** « Bloquer le déplacement » : editor-only, never saved (like hiding and locking). */
+  const pinned = new Set<string>();
+  /** Neither moved, turned nor scaled here: floor-plan structure, or blocked by the author. */
+  const immovable = (item: Entity) => isFixed(item) || pinned.has(item.id);
+  /** Refuses a move of the selection when part of it is blocked, and says why. */
+  const blocked = () => {
+    const item = group().find(immovable);
+    if (item) message.textContent = isFixed(item) ? `« ${item.label} » appartient au plan d’étage : déplacez-le dans « Plan d’étage… ».` : `« ${item.label} » est bloqué : « Bloquer le déplacement » le libère.`;
+    return Boolean(item);
+  };
   const locked = new Set<string>();
+  /** « Copier » : the copied entities (as they were), the main ones first, and how many pastes since. */
+  let clipboard: { entities: Entity[]; heads: string[]; pastes: number } | undefined;
   const controller = new AbortController();
   const { signal } = controller;
 
@@ -297,7 +299,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     q<HTMLElement>('[data-transform]').hidden = !current;
     q<HTMLElement>('[data-name-field]').hidden = !current;
     // Actions on the selection (bar over the view): greyed out while nothing is selected.
-    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-lock], [data-edit-isolate]')) control.disabled = !current;
+    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin]')) control.disabled = !current;
+    tools<HTMLButtonElement>('[data-edit-paste]').disabled = !clipboard;
+    tools<HTMLButtonElement>('[data-edit-pin]').setAttribute('aria-pressed', String(Boolean(current) && group().every(item => pinned.has(item.id))));
     // Nothing selected: the room panel and the room's wiring on top; an object: its interactions.
     const body = q<HTMLElement>('[data-interactions-body]');
     const home = current ? q<HTMLElement>('[data-interactions]') : q<HTMLElement>('[data-room-settings]');
@@ -306,9 +310,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Structure: position, size and the actions that move or remove it belong to the plan.
     const fixed = Boolean(current && isFixed(current));
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
-    for (const control of [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button'), ...topBar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')]) {
-      control.disabled = !current || fixed;
-    }
+    // Blocked by the author: place and size are read-only too (« Bloquer le déplacement »).
+    const still = Boolean(current && immovable(current));
+    for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-transform] input, [data-transform] button')) control.disabled = !current || still;
+    tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || fixed;
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
   }
 
@@ -441,6 +446,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     hidden.clear();
     unlocked.clear();
     locked.clear();
+    pinned.clear();
     extra.clear();
     panel.hidden = false;
     toggle.innerHTML = `${icon('play')}<span>Tester</span>`;
@@ -538,7 +544,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     chooseFace(clicked);
     // Only « Déplacer » drags an object along the floor; the other tools just choose. The
     // structure of a floor plan stays where the plan puts it.
-    if (tool !== 'move' || isFixed(hit)) return;
+    if (tool !== 'move' || immovable(hit)) return;
     if (hit.id !== selected) {
       // Pressing another member of the group makes it the main one and drags the whole group.
       extra.delete(hit.id);
@@ -702,12 +708,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const key = event.key.toLowerCase();
     const current = entity();
     let handled = true;
-    if ((event.ctrlKey || event.metaKey) && key === 'z') travel(past, future);
-    else if ((event.ctrlKey || event.metaKey) && key === 'y') travel(future, past);
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (ctrl && key === 'z') travel(past, future);
+    else if (ctrl && key === 'y') travel(future, past);
+    else if (ctrl && key === 'c' && current) copySelection();
+    else if (ctrl && key === 'v' && clipboard) paste();
+    else if (ctrl && event.code === 'KeyH' && current) hideGroup();
+    else if (event.altKey && event.code === 'KeyH') showAll();
     else if (key === 'escape') select(undefined);
     else if (current && (key === 'delete' || key === 'backspace')) removeSelected();
+    else if (key === 'f' && !ctrl && !event.altKey) frameSelection();
     else if (current && key === 'r' && !event.repeat) turnSelection('y', event.shiftKey ? -1 : 1);
-    else if (current && key.startsWith('arrow')) {
+    else if (current && (key.startsWith('arrow') || key === 'pageup' || key === 'pagedown') && blocked()) {
+      // Blocked: the message says why.
+    } else if (current && key.startsWith('arrow')) {
       const step = Number(gridStep.value) || 0.01;
       const dx = Number(key === 'arrowright') - Number(key === 'arrowleft');
       const dz = Number(key === 'arrowdown') - Number(key === 'arrowup');
@@ -718,7 +732,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     } else if (current && key === 'k' && !event.ctrlKey) {
       if (event.shiftKey) unlinkSelection();
       else linkSelection();
-    } else if (current && key === 'h' && !event.ctrlKey) hideGroup();
+    } else if (current && key === 'h' && !ctrl && !event.altKey) hideGroup();
     else if (current && key === 'l' && !event.ctrlKey) lockGroup();
     else if (current && key === 'i' && !event.ctrlKey) isolateGroup();
     else handled = false;
@@ -804,7 +818,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   function hideGroup() {
     for (const item of assembly()) hidden.add(item.id);
-    message.textContent = `${hidden.size} élément(s) masqué(s) dans l’éditeur. « Tout afficher » les rend visibles.`;
+    message.textContent = `${hidden.size} élément(s) caché(s) dans l’éditeur. « Tout montrer » (Alt+H) les rend visibles.`;
     select(undefined);
     applyVisibility();
   }
@@ -818,7 +832,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function isolateGroup() {
     const keep = new Set(assembly().map(item => item.id));
     for (const item of draft?.entities ?? []) if (!keep.has(item.id)) hidden.add(item.id);
-    message.textContent = 'Seule la sélection est affichée. « Tout afficher » rétablit la salle.';
+    message.textContent = 'Seule la sélection est affichée. « Tout montrer » (Alt+H) rétablit la salle.';
     applyVisibility();
   }
 
@@ -871,66 +885,44 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
-  tools<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) turnSelection('y', 1); };
-  for (const button of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
-    button.onclick = () => { if (selected) turnSelection(button.dataset.editTilt as 'x' | 'z', 1); };
+  /** « Copier » : the selection and what is linked below it, as it is now. */
+  function copySelection() {
+    const members = assembly();
+    if (!members.length) return;
+    clipboard = { entities: structuredClone(members), heads: group().map(item => item.id), pastes: 0 };
+    message.textContent = `${members.length} élément(s) copié(s). « Coller » (Ctrl+V) les ajoute, décalés de 25 cm.`;
+    showSelection();
   }
-  const align = tools<HTMLSelectElement>('[data-edit-align]');
-  align.onchange = () => {
-    const mode = align.value as ArrangeMode | '';
-    align.value = '';
-    if (!draft || !mode) return;
-    const result = arrange(draft, group().map(item => item.id), mode);
-    if (result.reason) message.textContent = result.reason;
-    if (!result.moved.length) {
-      if (!result.reason) message.textContent = 'Rien à déplacer.';
-      return;
-    }
-    const moved = new Map(result.moved.map(item => [item.id, item]));
-    if (commitGroup({ ...draft, entities: draft.entities.map(item => moved.get(item.id) ?? item) })) message.textContent = `${result.moved.length} objet(s) déplacé(s).`;
-  };
-  tools<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
-  tools<HTMLButtonElement>('[data-edit-link-parent]').onclick = linkSelection;
-  tools<HTMLButtonElement>('[data-edit-unlink-parent]').onclick = unlinkSelection;
-  tools<HTMLButtonElement>('[data-edit-duplicate]').onclick = () => {
-    // The selection and what is linked to it are copied together; links inside the copy follow.
-    const members = assembly().filter(item => item.mechanism?.type !== 'socket');
-    if (!draft || !members.length) return;
-    const taken = new Set(draft.entities.map(item => item.id));
-    const ids = new Map<string, string>();
-    for (const source of members) {
-      let serial = 1;
-      while (taken.has(`${source.id.slice(0, 50)}-copy-${serial}`)) serial++;
-      const id = `${source.id.slice(0, 50)}-copy-${serial}`;
-      taken.add(id);
-      ids.set(source.id, id);
-    }
-    const copies = members.map(source => {
-      const [x, y, z] = source.position;
-      const copy: Entity = { ...structuredClone(source), id: ids.get(source.id)!, position: [x + 0.25, y, z + 0.25] as Vec3 };
-      // A copy of a wall of the floor plan is a free block: the plan only owns what it generated.
-      delete copy.structure;
-      if (source.parent && ids.has(source.parent)) copy.parent = ids.get(source.parent);
-      // A copy rides the copied carriage, or the same one when only the part is copied.
-      if (source.mount && ids.has(source.mount)) copy.mount = ids.get(source.mount);
-      return copy;
-    });
-    const heads = copies.filter(copy => group().some(item => ids.get(item.id) === copy.id));
-    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, heads[0]!.id)) {
-      for (const copy of heads.slice(1)) extra.add(copy.id);
+  /** « Coller » : new copies, 25 cm further at each paste; the copies of the main ones are selected. */
+  function paste() {
+    if (!draft || !clipboard) return;
+    clipboard.pastes++;
+    const { copies, ids } = copyEntities(clipboard.entities, new Set(draft.entities.map(item => item.id)), 0.25 * clipboard.pastes);
+    if (!copies.length) return;
+    const heads = clipboard.heads.flatMap(id => ids.get(id) ?? []);
+    if (commit({ ...draft, entities: [...draft.entities, ...copies] }, heads[0] ?? copies[0]!.id)) {
+      for (const id of heads.slice(1)) extra.add(id);
       showSelection();
+      message.textContent = `${copies.length} élément(s) collé(s).`;
     }
-  };
-  tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
-  tools<HTMLButtonElement>('[data-edit-lock]').onclick = lockGroup;
-  tools<HTMLButtonElement>('[data-edit-isolate]').onclick = isolateGroup;
-  tools<HTMLButtonElement>('[data-edit-show-all]').onclick = () => {
+  }
+  function showAll() {
     hidden.clear();
     applyVisibility();
-    message.textContent = 'Tout est affiché.';
+    message.textContent = 'Tout est montré.';
     showSelection();
-  };
-  tools<HTMLButtonElement>('[data-edit-center]').onclick = () => {
+  }
+  /** « Bloquer le déplacement » : on for the whole selection, or off when it is all blocked. */
+  function pinSelection() {
+    const members = group();
+    if (!members.length) return;
+    const pin = members.some(item => !pinned.has(item.id));
+    for (const item of members) if (pin) pinned.add(item.id); else pinned.delete(item.id);
+    message.textContent = pin ? 'Déplacement bloqué : la sélection ne bouge plus (encore un clic pour la libérer).' : 'Déplacement libéré.';
+    showSelection();
+  }
+  /** F : frames the selection (aimed at its top, from a distance that fits it), or the room. */
+  function frameSelection() {
     const current = entity();
     if (!draft) return;
     const session = host.session();
@@ -938,13 +930,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       session.edit.focus(roomCentre(draft));
       return;
     }
-    // Frame the object: aim at its top (from its centre the camera would start inside a solid),
-    // from a distance that fits its size and a view looking down on it.
     const [x, y, z] = current.position;
     const span = Math.max(...current.size);
     session.edit.focus([x, y + current.size[1] / 2 + 0.12, z]);
     session.orbit = { yaw: session.orbit.yaw, pitch: 0.65, distance: Math.min(3, Math.max(1, 1.8 * span + 0.6)), tilt: 0 };
-  };
+  }
+  tools<HTMLButtonElement>('[data-edit-copy]').onclick = copySelection;
+  tools<HTMLButtonElement>('[data-edit-paste]').onclick = paste;
+  tools<HTMLButtonElement>('[data-edit-delete]').onclick = removeSelected;
+  tools<HTMLButtonElement>('[data-edit-link-parent]').onclick = linkSelection;
+  tools<HTMLButtonElement>('[data-edit-unlink-parent]').onclick = unlinkSelection;
+  tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
+  tools<HTMLButtonElement>('[data-edit-show-all]').onclick = showAll;
+  tools<HTMLButtonElement>('[data-edit-pin]').onclick = pinSelection;
   q<HTMLButtonElement>('[data-edit-link]').onclick = () => {
     const [to, input] = destinations.value.split('/');
     if (draft && sources.value && to && input) commit({ ...draft, links: [...draft.links, { from: sources.value, to, input }] });

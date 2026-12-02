@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { Box3, Vector3 } from 'three';
 import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
 import { createClosedRoom } from '../src/content/room-builder';
-import { localSize, rotateEntity } from '../src/content/room-edit';
+import { copyEntities, localSize, rotateEntity } from '../src/content/room-edit';
 import type { Entity } from '../src/content/room';
 import { KitLibrary } from '../src/rendering/kit/scene';
 import { World } from '../src/runtime/world';
@@ -59,4 +59,20 @@ test('chaque visuel tourné reste dans sa boîte de collision', () => {
     }
   }
   kit.dispose();
+});
+
+test('coller : nouveaux identifiants, décalage, liens internes suivis, socle et structure écartés', () => {
+  const table = { id: 'table', label: 'Table', position: [1, 0.4, 1], size: [1, 0.8, 0.6], solid: true } as const;
+  const paper = { id: 'paper', label: 'Papier', position: [1, 0.81, 1], size: [0.2, 0.01, 0.3], solid: false, parent: 'table' } as const;
+  const lamp = { id: 'lamp', label: 'Lampe', position: [0, 1, 0], size: [0.1, 0.1, 0.1], solid: false, parent: 'gone' } as const;
+  const wall = { id: 'north', label: 'Mur', position: [0, 1.2, -3], size: [6, 2.4, 0.1], solid: true, structure: { kind: 'wall' } } as never;
+  const socket = { id: 'socket', label: 'Socle', position: [2, 0.2, 2], size: [0.3, 0.3, 0.3], solid: true, mechanism: { type: 'socket' } } as never;
+  const { copies, ids } = copyEntities([table, paper, lamp, wall, socket] as never, new Set(['table', 'paper', 'lamp', 'north', 'socket', 'table-copy-1']), 0.25);
+  expect(copies.map(copy => copy.id)).toEqual(['table-copy-2', 'paper-copy-1', 'lamp-copy-1', 'north-copy-1']);
+  expect(ids.get('table')).toBe('table-copy-2');
+  expect(copies[0]!.position).toEqual([1.25, 0.4, 1.25]);
+  // The paper rides the copied table; a parent that no longer exists is dropped.
+  expect(copies[1]!.parent).toBe('table-copy-2');
+  expect(copies[2]!.parent).toBeUndefined();
+  expect(copies[3]!.structure).toBeUndefined();
 });

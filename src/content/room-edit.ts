@@ -265,3 +265,38 @@ export function proposeLink(room: { entities: readonly Entity[]; links: readonly
   if (!free) return { reason: `Toutes les entrées compatibles de « ${target.label} » sont déjà reliées.` };
   return { link: { from, to, input: free[0] } };
 }
+
+/**
+ * Copies of entities for « Coller » (pure, tested): new stable ids (`<id>-copy-<n>`, free in
+ * `taken`), moved by `offset` metres in X and Z. Links inside the copied set follow the copies
+ * (parent, carriage); a link to an entity outside it is kept only if that entity is in `taken`.
+ * Floor-plan structure becomes a free block: the plan only owns what it generated. Sockets are
+ * not copied (their item would be in two places).
+ */
+export function copyEntities(sources: readonly Entity[], taken: ReadonlySet<string>, offset: number) {
+  const used = new Set(taken);
+  const ids = new Map<string, string>();
+  const kept = sources.filter(source => source.mechanism?.type !== 'socket');
+  for (const source of kept) {
+    let serial = 1;
+    while (used.has(`${source.id.slice(0, 50)}-copy-${serial}`)) serial++;
+    const id = `${source.id.slice(0, 50)}-copy-${serial}`;
+    used.add(id);
+    ids.set(source.id, id);
+  }
+  const copies = kept.map(source => {
+    const [x, y, z] = source.position;
+    const copy: Entity = { ...structuredClone(source), id: ids.get(source.id)!, position: [Number((x + offset).toFixed(3)), y, Number((z + offset).toFixed(3))] };
+    delete copy.structure;
+    if (source.parent) {
+      if (ids.has(source.parent)) copy.parent = ids.get(source.parent);
+      else if (!taken.has(source.parent)) delete copy.parent;
+    }
+    if (source.mount) {
+      if (ids.has(source.mount)) copy.mount = ids.get(source.mount);
+      else if (!taken.has(source.mount)) delete copy.mount;
+    }
+    return copy;
+  });
+  return { copies, ids };
+}

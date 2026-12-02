@@ -308,14 +308,15 @@ export async function turnSteps(page: Page, steps: number, clock = false) {
   await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
 }
 
-/** Runs an action on the selection from the bar over the view (Dupliquer, Verrouiller, Centrer la vue…). */
+/** Runs an action on the selection from the bar over the view (Copier, Coller, Cacher, Bloquer le déplacement…). */
 export async function editorAction(page: Page, name: string) {
   await page.locator('.editor-topbar').getByRole('button', { name, exact: true }).click();
 }
 
-/** Aligns the selection from the bar over the view. */
-export async function editorAlign(page: Page, value: string) {
-  await page.locator('.editor-topbar').getByLabel('Aligner la sélection').selectOption(value);
+/** F in the view: frames the selection (or the room). */
+export async function frameSelection(page: Page) {
+  await page.locator('canvas[data-robot-model]').focus();
+  await page.keyboard.press('f');
 }
 
 /** Chooses a tool of the view (Vue, Sélection, Déplacer, Tourner, Échelle). */

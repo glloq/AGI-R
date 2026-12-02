@@ -1,6 +1,6 @@
 // Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openFiles, selectStation, stationFrame, turnSteps, editorAction, untilPlayable, editorTool } from './helpers';
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openFiles, selectStation, stationFrame, turnSteps, frameSelection, untilPlayable, editorTool } from './helpers';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=switch');
@@ -517,7 +517,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   // « materials » is a station of a presentation room: its ids are scoped.
   await selectEntity(page, 'materials-1-crate');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'materials-1-crate');
-  await editorAction(page, 'Centrer la vue');
+  await frameSelection(page);
   await editCanvas.scrollIntoViewIfNeeded();
   // The anchor is refreshed every half second: wait until it reflects the centred camera.
   let previous = '';

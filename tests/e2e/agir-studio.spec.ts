@@ -1,6 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, editorAction, editorAlign, editorTool, entityCount, openFiles, selectEntity, setProfile } from './helpers';
+import { approachPrompt, editorAction, editorTool, entityCount, frameSelection, openFiles, selectEntity, setProfile } from './helpers';
 
 /** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -179,16 +179,20 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await page.mouse.click(x2, y2);
   await page.keyboard.up('Shift');
   await expect(canvas).toHaveAttribute('data-edit-group', '2');
-  await editorAction(page, 'Dupliquer');
+  // Copier, Coller: the copies of both crates, selected together.
+  await editorAction(page, 'Copier');
+  await editorAction(page, 'Coller');
   await expect(canvas).toHaveAttribute('data-edit-group', '2');
+  await expect(canvas).toHaveAttribute('data-edit-selection', /-copy-1$/);
   expect(await entityCount(page, 'cargo-crate-2-copy-1')).toBe(1);
   await canvas.focus();
   await page.keyboard.press('Delete');
   expect(await entityCount(page, 'cargo-crate-1-copy')).toBe(0);
   expect(await entityCount(page, 'cargo-crate-2-copy-1')).toBe(0);
-  // Lock crate 2: a click on it no longer selects it.
+  // Lock crate 2 (L): a click on it no longer selects it.
   await selectEntity(page, 'cargo-crate-2');
-  await editorAction(page, 'Verrouiller');
+  await canvas.focus();
+  await page.keyboard.press('l');
   await selectEntity(page, '');
   await page.mouse.click(x2, y2);
   await expect(canvas).not.toHaveAttribute('data-edit-selection', 'cargo-crate-2');
@@ -235,30 +239,6 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
   expect(room.entities.some((entity: { model?: string }) => entity.model === 'desk')).toBe(true);
 });
 
-test('aligne la sélection : poser sur la surface dessous et coller à la paroi', async ({ page }) => {
-  await page.goto('./?page=studio');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
-  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
-  await page.getByLabel(/^Modèle de salle/).selectOption('office');
-  await page.getByLabel('Largeur (m)').fill('5');
-  await page.getByLabel('Profondeur (m)').fill('5');
-  await page.getByRole('button', { name: 'Créer et éditer' }).click();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bureau');
-  const inspector = page.locator('[data-sandbox-editor]');
-  // Lift the bin into the air, then drop it back onto the floor.
-  await selectEntity(page, 'bin');
-  await inspector.getByLabel('Y (m)').fill('1.4');
-  await inspector.getByLabel('Y (m)').press('Enter');
-  await editorAlign(page, 'drop');
-  await expect(inspector.getByLabel('Y (m)')).toHaveValue('0.226');
-  // The water cooler slides against the east wall (x = 2.5, half width 0.16).
-  await selectEntity(page, 'water-cooler');
-  await inspector.getByLabel('X (m)').fill('1.2');
-  await inspector.getByLabel('X (m)').press('Enter');
-  await editorAlign(page, 'wall');
-  await expect(inspector.getByLabel('X (m)')).toHaveValue('2.339');
-});
-
 test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) => {
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
@@ -272,7 +252,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await panel.getByRole('button', { name: 'Déconnecter' }).click();
   expect((await downloadRoom(page)).links).toEqual([]);
   await selectEntity(page, 'indicator');
-  await editorAction(page, 'Centrer la vue');
+  await frameSelection(page);
   let previous = '';
   await expect.poll(async () => {
     const now = await canvas.getAttribute('data-edit-anchor') ?? '';
@@ -453,7 +433,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   expect(placed.surface.faces.south.material).toBe('wallpaper');
 });
 
-test('outils de la vue : main par défaut, flèche Y pour monter un objet, échelle, coucher un décor, mode Vue sans sélection', async ({ page }) => {
+test('outils de la vue : main par défaut, flèche Y pour monter un objet, échelle, bloquer, cacher, mode Vue sans sélection', async ({ page }) => {
   await page.goto('./?page=studio&scene=demo');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -471,7 +451,7 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await selectEntity(page, 'crate');
   await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeEnabled();
   await editorTool(page, 'Déplacer');
-  await editorAction(page, 'Centrer la vue');
+  await frameSelection(page);
   let previous = '';
   await expect.poll(async () => {
     const now = await canvas.getAttribute('data-edit-anchor') ?? '';
@@ -524,19 +504,31 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await expect.poll(async () => Number(await panel.getByLabel('Largeur', { exact: true }).inputValue())).toBeCloseTo(w0! * 2, 3);
   await keep.click();
   await expect(panel.locator('[data-keep-axis][aria-pressed="true"]')).toHaveCount(0);
-  // Lay the crate on its side (props only) and see the refusal on a mechanism.
-  await editorAction(page, 'Coucher ¼ X');
-  let room = await downloadRoom(page);
-  expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').tilt).toEqual([1, 0]);
-  await selectEntity(page, 'wall-switch');
-  await editorAction(page, 'Coucher ¼ Z');
-  await expect(panel.locator('[data-edit-message]')).toContainText('sans mécanisme');
+  // « Bloquer le déplacement »: the arrows no longer move the crate, its place is read-only.
+  const pin = bar.getByRole('button', { name: 'Bloquer le déplacement' });
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  const pinnedX = await panel.getByLabel('X (m)').inputValue();
+  await canvas.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.locator('[data-edit-message]')).toContainText('bloqué');
+  await expect(panel.getByLabel('X (m)')).toHaveValue(pinnedX);
+  await expect(panel.getByLabel('X (m)')).toBeDisabled();
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  // Cacher (Ctrl+H) and Tout montrer (Alt+H).
+  await canvas.focus();
+  await page.keyboard.press('Control+h');
+  await expect(canvas).toHaveAttribute('data-edit-selection', '');
+  await expect(panel.locator('[data-edit-message]')).toContainText('caché');
+  await page.keyboard.press('Alt+h');
+  await expect(panel.locator('[data-edit-message]')).toContainText('Tout est montré');
   // « Vue »: a click on an object does not choose it.
   await selectEntity(page, '');
   await tools.getByRole('button', { name: 'Vue' }).click();
   await canvas.click({ position: { x: x - (await canvas.boundingBox())!.x, y: y - (await canvas.boundingBox())!.y } });
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
-  room = await downloadRoom(page);
+  const room = await downloadRoom(page);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'crate').position[1]).toBeGreaterThan(before + 0.2);
 });
 
