@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Commandes à plusieurs crans, lot SN-3 (2026-12-02)
+
+Branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `56fe2d1` (humeurs de R-01, schéma v17). Conception : [docs/35](35-signaux-crans-et-nombres.md) § 8. **Implémenté et testé, non qualifié matériel.**
+
+- **Schéma v18.** La v17 de `main` porte les humeurs de R-01 ; la migration v17 → v18 ne change que la version.
+  - **Sélecteur rotatif** (`selector`, modèle « Vanne ») : 2 à 12 positions nommées. Son panneau `choices` se règle par clic ou flèches.
+  - **Bouton à crans** (`step-button`) : E passe au cran suivant, puis revient au premier.
+  - **Clavier à chiffres** (`keypad`, modèle « Clavier mural ») : panneau `keypad` avec les touches 0 à 9, ⌫ et Valider, ou le clavier physique ; action `enter-number`, refusée hors de portée ou au-delà de `digits` chiffres.
+- **Inspecteur** :
+  - noms des positions du sélecteur ;
+  - nombre de crans et noms facultatifs du bouton ;
+  - nombre de chiffres du clavier ;
+  - « vaut… » dans les connexions (clavier, somme).
+- **Catalogue** : les trois commandes sont dans « Mécanismes ».
+- **Scène Lab « Crans et codes »** (`crans`) : sélecteur → voyant ; bouton + levier = 5 → porte ; clavier 417 → coffre ; objectifs vérifiables déclarés.
+- **Défaut corrigé (existait avant ces lots)** : après « Garder » sur une disquette photo, « Progression sauvegardée » restait affiché pendant l'encodage PNG de la photo. Un rechargement à ce moment perdait la photo (8/9 sous charge sur `700f988` comme sur la branche). La notice affiche désormais « Sauvegarde de la photo… » jusqu'à l'écriture : 12/12 sous la même charge.
+- **Tests** : la version de schéma attendue n'est plus écrite en dur. Les tests unitaires utilisent `ROOM_SCHEMA_VERSION` ; les tests e2e la lisent dans la source (`tests/e2e/helpers.ts`).
+- **Tailles** (gzip -9) : module d'édition 58,2 → 58,9 Kio, CSS 8,74 → 8,88 Kio (panneaux), démarrage 4,67 Kio (inchangé).
+- **Vérification** (arbre fusionné) : `npm run typecheck`, `npm run lint`, `npm test` (97 fichiers, 669 tests, dont 5 pour SN-3) et `npm run build` passent. E2e : voir la ligne suivante.
+
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
 
 Base `700f988`, branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `707620c`. Conception et décisions du concepteur (Q1–Q6 acceptées) : [docs/35](35-signaux-crans-et-nombres.md) ; décision : [ADR 0042](adr/0042-signaux-crans-et-nombres.md). **Implémenté et testé, non qualifié matériel.**
