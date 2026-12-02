@@ -1,6 +1,6 @@
 # Inspecteur contextuel — audit et proposition
 
-Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1, INS-2, INS-4 et INS-5 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1 à INS-6 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [20 AGI-R Studio](20-agir-studio.md), [25 Inspecteur : apparence, UV et objets spécialisés](25-inspecteur-apparence.md) (lots IA-1 à IA-6), [22 Interactions focalisées](22-interactions-focalisees.md), [33 Réglages niveau](33-modal-reglages-niveau.md).
 
 Demande du concepteur : l'inspecteur (panneau de droite de l'éditeur du Lab) ne doit montrer **que ce qui sert à éditer la carte**. Il a deux sujets principaux :
@@ -314,10 +314,10 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 |---|---|---|
 | **INS-1 Nettoyage sans perte** ✅ | Connexions filtrées sur l'objet (avec noms et suppression par ligne) ; doublon Marquage/Affichage retiré ; « Objet à saisir » seulement si éligible ; refus et ligne d'état en info-bulles ; Lecture repliée et sur demande ; couleur du texte et du symbole réglable ; « passe dessous » dans Fonctionnement ; « Interactions » renommé « Fonctionnement » | e2e : pour un objet de chaque famille, seules les sections attendues sont visibles ; hauteur de l'interrupteur < 700 px |
 | **INS-2 Descripteurs de champs** ✅ | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
-| **INS-3 Apparence Surface** | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
+| **INS-3 Apparence Surface** ✅ | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
 | **INS-4 Affichage unifié** ✅ | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
 | **INS-5 Fiches spécialisées** ✅ | Terminal (réponses en liste, test de réponse) ; portes, coulisse, sortie et ascenseur homogènes ; levier (crans à glisser), compteur, plaques ; console ; disquette par type ; matrice en grille ; lecteur photo par indice ; tout sans bouton Appliquer | e2e terminal, porte et levier : modifier, changer de sélection, revenir, la valeur est gardée ; annulation en une étape |
-| **INS-6 Connexions dans les fiches** | « S'ouvre quand », « Se déverrouille quand », « Allume » dans les fiches ; « Câblage de la salle » sans sélection | e2e : relier depuis une porte, puis voir la ligne côté source |
+| **INS-6 Connexions dans les fiches** ✅ | « S'ouvre quand », « Se déverrouille quand », « Allume » dans les fiches ; « Câblage de la salle » sans sélection | e2e : relier depuis une porte, puis voir la ligne côté source |
 | **INS-7 Documentation** | docs/20 et docs/25 mis à jour, STATUS, ADR « inspecteur par descripteurs » | — |
 
 Ordre : INS-1 d'abord (gain immédiat, aucune donnée touchée), puis INS-2, dont dépendent INS-5 et INS-6. INS-3 et INS-4 peuvent avancer en parallèle d'INS-2.
@@ -386,7 +386,17 @@ Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
 - **Mécanismes sans réglage** (plaque, zone, voyant, portes logiques, sélecteurs, somme d'angles) : une ligne dit ce qu'ils font. Un test vérifie que chacun en a une.
 - **Défaut corrigé** : « Lecture (E) » pouvait rester masquée quand le panneau se remplissait après la sélection (elle ne se réaffichait jamais).
 
-Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-6 (connexions dans les fiches au-delà des portes, rapport des liaisons d'angle).
+**INS-3 livré (2026-12-02)** :
+- **Une seule couleur à l'écran.** Sans matériau, c'est la couleur du corps. Avec un matériau, c'est « Couleur du matériau », sa teinte (blanc : ses couleurs d'origine).
+- **Placement exclusif** : « Motif répété » montre la taille du motif et sa rotation ; « Image ajustée à la face » les masque, car le moteur les ignore alors (`content/uv.ts`). Passer en image ajustée enregistre `uv: { mode: 'fit' }` ; revenir au motif retire le placement. « Placer la texture… » (fenêtre UV) reste offert dans les deux modes pour le décalage, l'échelle, l'angle et le miroir.
+- Sans matériau, ni teinte ni placement ne s'affichent.
+- La sélection des faces reste une liste (et un clic dans la vue). Le schéma de cube cliquable du § 5.3 n'est pas fait.
+
+**INS-6 livré (2026-12-02)** :
+- **La ligne utile du câblage est dans la fiche** : « S'allume quand » (lumière, voyant, projecteur commandé), « Monte quand » (ascenseur sur signal), « Se met en place quand » (filtre commandé), « Suit l'angle de » (coulisse, miroir, lentille, diaphragme, séparateur, prisme, transmission, seuils). Les portes et sorties avaient la leur depuis INS-5.
+- **Rapport d'une liaison d'angle** (`links[].factor`) éditable dans Connexions, aux deux bouts de la liaison : l'angle reçu vaut celui de la source multiplié par le rapport (−16 à 16, négatif : sens inverse, 0 refusé). 1 n'est pas enregistré. Une liaison oui/non n'a pas de rapport.
+
+Tous les lots du § 8 sont livrés. Restent hors lots, à décider : la sélection multiple dans l'inspecteur (§ 5.2), le cube de faces cliquable (§ 5.3), l'angle libre dans Place et taille (§ 5.7) et le temps de construction du panneau, non mesuré (§ 7).
 
 ## 9. Décisions du concepteur (2026-12-02)
 

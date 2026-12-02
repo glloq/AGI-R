@@ -39,6 +39,12 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const face = q<HTMLSelectElement>('[data-surface-face]');
   const material = q<HTMLSelectElement>('[data-surface-material]');
   const tint = q<HTMLInputElement>('[data-surface-tint]');
+  // One colour on screen (INS-3): the body colour without a material, the material's tint with one.
+  const tintLabel = q<HTMLLabelElement>('[data-surface-tint-label]');
+  // Placement (INS-3): a repeated pattern (size, quarter turn) or one picture fitted to the face.
+  const placementModes = q<HTMLElement>('[data-placement-modes]');
+  const modeInputs = [...root.querySelectorAll<HTMLInputElement>('[data-placement-mode]')];
+  const tileFields = q<HTMLElement>('[data-tile-fields]');
   const scale = q<HTMLInputElement>('[data-surface-scale]');
   const rotation = q<HTMLSelectElement>('[data-surface-rotation]');
   const roughness = q<HTMLInputElement>('[data-surface-roughness]');
@@ -185,9 +191,28 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     }
     uvSummary.textContent = describePlacement(placement);
     q<HTMLButtonElement>('[data-uv-open]').disabled = !entity || !material.value;
+    showPlacement();
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
     refreshPickers();
+  }
+
+  /** Shows the colour and placement fields that apply: no tint nor placement without a material. */
+  function showPlacement() {
+    const fit = placement?.mode === 'fit';
+    for (const input of modeInputs) input.checked = input.value === (fit ? 'fit' : 'tile');
+    tintLabel.hidden = placementModes.hidden = !material.value;
+    tileFields.hidden = !material.value || fit;
+    q<HTMLButtonElement>('[data-uv-open]').hidden = !material.value;
+  }
+  for (const input of modeInputs) {
+    // Runs before the fieldset's « apply at once »: the new placement goes with the submit.
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      placement = input.value === 'fit' ? { mode: 'fit' } : undefined;
+      uvSummary.textContent = describePlacement(placement);
+      showPlacement();
+    });
   }
 
   /**

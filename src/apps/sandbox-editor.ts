@@ -389,6 +389,40 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return link;
   };
   const factorText = (factor: number | undefined) => factor !== undefined && factor !== 1 ? ` × ${factor}` : '';
+  /**
+   * Ratio of an angle link (INS-6): the angle received is the source's times this ratio
+   * (negative: the other way round); 1 is not saved. Validated by the room schema (−16 to 16).
+   */
+  const factorField = (index: number, factor: number | undefined) => {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.step = '0.1';
+    input.min = '-16';
+    input.max = '16';
+    input.value = String(factor ?? 1);
+    input.className = 'link-factor';
+    input.setAttribute('aria-label', 'Rapport de la liaison d’angle');
+    input.title = 'Rapport : l’angle reçu vaut celui de la source multiplié par ce nombre (négatif : sens inverse).';
+    input.dataset.linkFactor = String(index);
+    input.onchange = () => {
+      const value = input.valueAsNumber;
+      if (!draft || !Number.isFinite(value) || value === 0) {
+        message.textContent = 'Rapport : un nombre entre −16 et 16, différent de 0.';
+        input.value = String(factor ?? 1);
+        return;
+      }
+      commit({ ...draft, links: draft.links.map((link, i) => {
+        if (i !== index) return link;
+        const { factor: _previous, ...rest } = link;
+        void _previous;
+        return value === 1 ? rest : { ...rest, factor: Number(value.toFixed(3)) };
+      }) });
+    };
+    const label = document.createElement('label');
+    label.className = 'inline link-factor-label';
+    label.append('× ', input);
+    return label;
+  };
   /** One link as a line: its words (with the other end by name) on the left, × on the right. */
   const linkRow = (tag: 'div' | 'li', parts: (Node | string)[], remove: HTMLButtonElement) => {
     const row = document.createElement(tag);
@@ -413,7 +447,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const name = input.name === 'in' ? 'Entrée' : `Entrée « ${input.name} »`;
       let row: HTMLElement;
       if (input.source) {
-        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label), factorText(input.source.factor)],
+        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label),
+          input.type === 'angle' ? factorField(input.source.index, input.source.factor) : factorText(input.source.factor)],
           button('×', `Déconnecter ${input.source.label} → ${current!.label}`, () => removeLink(input.source!.index)));
       } else {
         row = document.createElement('div');
@@ -436,7 +471,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const output = wiring.output;
       for (const target of output.targets) {
         const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${target.input})`),
-          factorText(target.factor)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
+          output.type === 'angle' ? factorField(target.index, target.factor) : factorText(target.factor)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
         row.dataset.connectionTarget = target.id;
         rows.push(row);
       }

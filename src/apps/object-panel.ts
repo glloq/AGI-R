@@ -495,11 +495,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.') => {
+  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.', active = true) => {
     const room = editor.document;
-    const sources = room?.links.filter(link => link.to === entity.id).map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    return sources.length ? `${lead} : ${sources.join(' ou ')} est actif.` : none;
+    const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
+    return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
   };
+  /**
+   * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
+   * a lift, a controlled projector or filter, or what an angle-driven part follows. Doors and
+   * exits say it in their own section.
+   */
+  function drivenLine(entity: Entity, mechanism: Mechanism) {
+    const follows = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
+    const wire = 'Rien ne le commande encore : reliez une commande dans « Connexions » ci-dessous.';
+    const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
+      : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
+        : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
+          : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
+            : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
+              : ['slider', 'mirror', 'lens', 'aperture', 'splitter', 'prism', 'gear', 'threshold', 'angle-window'].includes(mechanism.type)
+                ? drivenBy(entity, 'Suit l’angle de', follows, false) : undefined;
+    if (!line) return undefined;
+    const element = el('p', { className: 'hint driven-line' }, line);
+    element.dataset.drivenLine = '';
+    return element;
+  }
 
   /** Direction and distance of a travel vector (door, slider): applies at once. */
   function travelField(label: string, travel: readonly number[], fallback: number, change: (travel: [number, number, number]) => void) {
@@ -841,6 +861,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism) section = genericSection(entity, mechanism);
       else if (grabEligible(entity)) section = grabSection(entity);
       if (section) body.append(section);
+      const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
+      if (driven) (section ?? body).append(driven);
       // What points somewhere is aimed in the view: the next click gives the target.
       if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
         const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');

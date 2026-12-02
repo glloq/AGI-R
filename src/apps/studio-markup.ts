@@ -39,14 +39,18 @@ export const entityFieldsMarkup = `
     <legend>Matériau</legend>
     <label>Faces <select data-surface-face></select></label>
     <label>Matériau <select data-surface-material></select></label>
-    <div class="studio-dimensions">
-      <label>Teinte <input data-surface-tint type="color" value="#ffffff"></label>
-      <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
+    <label data-surface-tint-label title="Teinte appliquée au matériau (blanc : ses couleurs d’origine)">Couleur du matériau <input data-surface-tint type="color" value="#ffffff"></label>
+    <div class="placement-mode" role="radiogroup" aria-label="Placement de la texture" data-placement-modes>
+      <label class="inline"><input type="radio" name="surface-placement" value="tile" data-placement-mode> Motif répété</label>
+      <label class="inline"><input type="radio" name="surface-placement" value="fit" data-placement-mode> Image ajustée à la face</label>
     </div>
-    <label>Rotation du motif <select data-surface-rotation>
-      <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
-    </select></label>
-    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : une image qui remplit la face, décalage, échelle, angle, miroir">Placer la texture…</button>
+    <div class="studio-dimensions" data-tile-fields>
+      <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
+      <label>Rotation du motif <select data-surface-rotation>
+        <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+      </select></label>
+    </div>
+    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : décalage, échelle, angle, miroir">Placer la texture…</button>
       <span class="hint" data-uv-summary></span></p>
     <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
     <div class="finish-sliders">

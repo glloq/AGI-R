@@ -1401,3 +1401,61 @@ test('fiches : terminal (réponses en liste, test de réponse), crans du levier 
   expect(byId('terminal').answers).toEqual(['huit', 'Neuf']);
   expect(byId('lever').detents.map((value: number) => Math.round(value * 180 / Math.PI))).toEqual([-34, -10, 0, 34]);
 });
+
+test('surface : une seule couleur, motif répété ou image ajustée à la face (INS-3)', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.getByLabel('Rechercher', { exact: true }).fill('Bloc');
+  await page.locator('[data-catalog-item="block"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'block-1');
+  const appearance = page.locator('[data-appearance]');
+  // Without a material: the body colour only, no tint nor placement.
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toBeVisible();
+  await expect(appearance.getByLabel('Couleur du matériau')).toBeHidden();
+  await expect(appearance.getByRole('radio', { name: 'Motif répété' })).toBeHidden();
+  // With a material: its tint replaces the body colour; a repeated pattern by default.
+  await page.locator('.image-picker[data-picker="surface-material"] button[data-value="marble"]').click();
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toBeHidden();
+  await expect(appearance.getByLabel('Couleur du matériau')).toBeVisible();
+  await expect(appearance.getByRole('radio', { name: 'Motif répété' })).toBeChecked();
+  await expect(appearance.getByLabel('Motif (m)')).toBeVisible();
+  // One picture fitted to the face: the pattern size and turn no longer apply, so they are hidden.
+  await appearance.getByRole('radio', { name: 'Image ajustée à la face' }).check();
+  await expect(appearance.getByLabel('Motif (m)')).toBeHidden();
+  await expect(appearance.getByLabel('Rotation du motif')).toBeHidden();
+  let block = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'block-1');
+  expect(block.surface).toMatchObject({ material: 'marble', uv: { mode: 'fit' } });
+  await appearance.getByRole('radio', { name: 'Motif répété' }).check();
+  block = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'block-1');
+  expect(block.surface.uv).toBeUndefined();
+  await expect(appearance.getByLabel('Motif (m)')).toBeVisible();
+});
+
+test('connexions dans les fiches et rapport d’une liaison d’angle (INS-6)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  // The card says what drives the part, by name.
+  await selectEntity(page, 'crank-lamp');
+  await expect(settings.locator('[data-driven-line]')).toContainText('S’allume quand :');
+  await selectEntity(page, 'lever-threshold');
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Suit l’angle de : Levier à trois crans.');
+  // An angle link carries a ratio, set from either end.
+  await selectEntity(page, 'lever');
+  const ratio = page.locator('[data-connections] [data-connection-target="lever-threshold"] .link-factor');
+  await expect(ratio).toHaveValue('1');
+  await ratio.fill('-2');
+  await ratio.blur();
+  await selectEntity(page, 'lever-threshold');
+  await expect(page.locator('[data-connections] [data-connection-input="in"] .link-factor')).toHaveValue('-2');
+  const room = await downloadRoom(page);
+  expect(room.links.find((link: { from: string; to: string }) => link.from === 'lever' && link.to === 'lever-threshold').factor).toBe(-2);
+  // A boolean link has no ratio.
+  await selectEntity(page, 'crank-lamp');
+  await expect(page.locator('[data-connections] .link-factor')).toHaveCount(0);
+});
