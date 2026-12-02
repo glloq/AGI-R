@@ -165,8 +165,11 @@ export function startSession(
   let baselineLost = 0;
   const loadMs = started - loadingStarted;
   let firstPlayableMs: number | undefined;
-  /** One frame painted with the loading card before the first, heavy frame. */
-  let loadingPainted = false;
+  /**
+   * The first frame: one frame painted with the loading card (`paint`), its shader programs
+   * compiled without drawing (`compile`, `compiling`), then drawn (`draw`, docs/32 § 6, C1 and C3).
+   */
+  let firstFrame: 'paint' | 'compile' | 'compiling' | 'draw' = 'paint';
   let selectedLoadingMode = loadingMode();
   let governor: LoadingGovernor | undefined;
   const detailedRobot = robotDetail();
@@ -490,8 +493,17 @@ export function startSession(
     // The loading card (or the start screen) is painted once before the first frame, whose shader
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
     // (docs/32 § 6, C1).
-    if (!loadingPainted) {
-      loadingPainted = true;
+    // Then its shader programs are compiled without drawing (C3), the frames going on meanwhile.
+    if (firstFrame !== 'draw') {
+      if (firstFrame === 'paint') firstFrame = 'compile';
+      else if (firstFrame === 'compile') {
+        firstFrame = 'compiling';
+        reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
+        const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
+        void view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look())
+          .catch(() => undefined)
+          .then(() => { if (!signal.aborted) firstFrame = 'draw'; });
+      }
       run();
       return;
     }
@@ -525,6 +537,9 @@ export function startSession(
         skippedFrames++;
       }
       if (firstPlayableMs === undefined && !view.renderer.getContext().isContextLost()) {
+        // The robot is on screen and the room playable: from now on the canvas carries its model
+        // state (tests and tools wait for `canvas[data-robot-model]`).
+        canvas.dataset.robotModel ||= 'loading';
         const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
         firstPlayableMs = performance.now() - loadingStarted;
         selectedLoadingMode = loadingMode();

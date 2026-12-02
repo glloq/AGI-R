@@ -294,7 +294,8 @@ export class View {
       this.changes++;
     });
     this.observer.observe(host);
-    canvas.dataset.robotModel = 'loading';
+    // `data-robot-model` (loading, fallback, r01-v4-1) is set by the session at the first frame:
+    // the canvas is in the page earlier, while its first frame is being prepared.
   }
 
   async prepareRobot(signal: AbortSignal, economy: () => boolean) {
@@ -356,6 +357,57 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
+    this.shadowsDirty = false;
+    this.renderer.info.reset();
+    // View-space clip planes of the projector's mirror images (they follow the camera).
+    this.camera.updateMatrixWorld();
+    setProjectionClip(this.projection.clips, this.camera);
+    this.renderer.render(this.scene, this.camera);
+    // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
+    const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
+    if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
+  }
+
+  /**
+   * Prepares the first frame without drawing it: the scene in the state of that frame, then its
+   * shader programs compiled with `compileAsync` (docs/32 § 6, C3). Where the browser compiles in
+   * parallel (KHR_parallel_shader_compile) the page stays responsive meanwhile; elsewhere each
+   * program is linked in a frame of its own. The first draw then finds its programs ready.
+   */
+  async precompile(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook): Promise<void> {
+    this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    this.camera.updateMatrixWorld();
+    // The lamps' room mask patches the lit materials before their programs are built.
+    this.roomMask.prepare(this.scene, this.camera);
+    await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    if (this.parallelCompile) return;
+    // Without parallel compilation, the first use of a program waits for its link: done here one
+    // program per frame, the first draw would otherwise wait for all of them at once.
+    const programs = new Set<{ getUniforms(): unknown }>();
+    this.scene.traverse(object => {
+      const mesh = object as T.Mesh;
+      if (!mesh.isMesh) return;
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const program = (this.renderer.properties.get(material) as { currentProgram?: { getUniforms(): unknown } }).currentProgram;
+        if (program) programs.add(program);
+      }
+    });
+    for (const program of programs) {
+      await nextPaint();
+      if (this.disposed || this.renderer.getContext().isContextLost()) return;
+      program.getUniforms();
+    }
+  }
+
+  /** Whether the browser compiles shaders off the page's thread (KHR_parallel_shader_compile). */
+  get parallelCompile() {
+    return this.renderer.extensions.has('KHR_parallel_shader_compile');
+  }
+
+  /** The scene and camera as the next frame shows them (no GPU work). */
+  private stage(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debug.group.children.some(child => child.visible)) {
       if (this.debug.update(world, this.debugLayers)) this.changes++;
       const counts = this.debug.counts;
@@ -594,16 +646,6 @@ export class View {
       this.camera.fov = zoom;
       this.camera.updateProjectionMatrix();
     }
-    this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
-    this.shadowsDirty = false;
-    this.renderer.info.reset();
-    // View-space clip planes of the projector's mirror images (they follow the camera).
-    this.camera.updateMatrixWorld();
-    setProjectionClip(this.projection.clips, this.camera);
-    this.renderer.render(this.scene, this.camera);
-    // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
-    const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
-    if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
   }
 
   /**
