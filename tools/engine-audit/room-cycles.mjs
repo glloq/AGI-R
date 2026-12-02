@@ -1,6 +1,7 @@
 // Round trips between two Lab scenes (docs/engine/11-benchmarks.md § 6): the WebGL objects alive
-// and the JavaScript heap after each return to the first scene. A room that frees what it created
-// gives flat series; a leak grows with the trips.
+// and the JavaScript heap after each return to the first scene, and the long tasks of the main
+// thread during the trip. A room that frees what it created gives flat series; a leak grows with
+// the trips. Work redone for every room shows as long tasks that never shrink.
 //
 //   npm run build && node tools/engine-audit/room-cycles.mjs [label] [--trips 50] [--scenes demo,hauteurs] [--profile normal]
 //
@@ -58,6 +59,16 @@ try {
         return remove.call(this, object);
       };
     }
+    // Long tasks since the last sample: what a room change freezes (shader links, uploads, and in
+    // software rendering the wait for the graphics process).
+    const tasks = { longTaskMs: 0, longestTaskMs: 0 };
+    Object.defineProperty(window, '__tasks', { value: tasks });
+    new PerformanceObserver(list => {
+      for (const entry of list.getEntries()) {
+        tasks.longTaskMs += entry.duration;
+        tasks.longestTaskMs = Math.max(tasks.longestTaskMs, entry.duration);
+      }
+    }).observe({ entryTypes: ['longtask'] });
     const getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
       if (/webgl/.test(type)) live.contexts++;
@@ -84,10 +95,13 @@ try {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
       const canvas = document.querySelector('canvas[data-robot-model]');
-      return { ...window.__live, heapBytes: performance.memory?.usedJSHeapSize ?? null, textureBytes: Number(canvas?.dataset.textureBytes ?? NaN) };
+      const tasks = { longTaskMs: Math.round(window.__tasks.longTaskMs), longestTaskMs: Math.round(window.__tasks.longestTaskMs) };
+      window.__tasks.longTaskMs = 0;
+      window.__tasks.longestTaskMs = 0;
+      return { ...window.__live, heapBytes: performance.memory?.usedJSHeapSize ?? null, textureBytes: Number(canvas?.dataset.textureBytes ?? NaN), ...tasks };
     });
     samples.push({ trip, ...value });
-    if (trip % 5 === 0 || trip === 1) console.log(`aller-retour ${String(trip).padStart(3)} · textures ${value.textures} · tampons ${value.buffers} · programmes ${value.programs} · cibles ${value.framebuffers} · VAO ${value.vertexArrays} · tas ${(value.heapBytes / 1048576).toFixed(1)} Mio`);
+    if (trip % 5 === 0 || trip === 1 || trips <= 10) console.log(`aller-retour ${String(trip).padStart(3)} · textures ${value.textures} · tampons ${value.buffers} · programmes ${value.programs} · cibles ${value.framebuffers} · VAO ${value.vertexArrays} · tas ${(value.heapBytes / 1048576).toFixed(1)} Mio · tâches longues ${value.longTaskMs} ms (max ${value.longestTaskMs})`);
   };
   await page.goto(`${base}?page=studio&scene=${scenes[0]}`);
   await page.waitForFunction(() => document.querySelector('canvas[data-robot-model]')?.dataset.shaderWarmup === 'done', null, { timeout: 180_000 });
@@ -110,13 +124,15 @@ try {
 const from = samples[Math.min(5, samples.length - 1)];
 const to = samples.at(-1);
 const span = Math.max(1, to.trip - from.trip);
-const growth = Object.fromEntries(Object.keys(to).filter(key => key !== 'trip').map(key => [key, Number(((to[key] - from[key]) / span).toFixed(3))]));
+const growth = Object.fromEntries(Object.keys(to).filter(key => key !== 'trip' && !/TaskMs$/.test(key)).map(key => [key, Number(((to[key] - from[key]) / span).toFixed(3))]));
 const commit = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'inconnu'; } })();
 mkdirSync('docs/engine/data', { recursive: true });
 const file = `docs/engine/data/room-cycles${label === 'courant' ? '' : `-${label}`}.json`;
 writeFileSync(file, JSON.stringify({
   label, date: new Date().toISOString(), commit, scenes, profile, trips, qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
-  growthPerTripAfterFifth: growth, first: samples[0], fifth: from, last: to, samples,
+  growthPerTripAfterFifth: growth,
+  // The first trip links the programs of the second scene: the later ones show the steady cost.
+  longTaskMsPerTrip: samples.slice(2).map(sample => sample.longTaskMs), longestTaskMsPerTrip: samples.slice(2).map(sample => sample.longestTaskMs), first: samples[0], fifth: from, last: to, samples,
 }, null, 1) + '\n');
 console.log(`croissance par aller-retour (du ${from.trip}e au ${to.trip}e) : ${JSON.stringify(growth)}`);
 console.log(`→ ${file}`);

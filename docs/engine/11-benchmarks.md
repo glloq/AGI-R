@@ -1,6 +1,6 @@
 # 11 — Campagne de mesures : protocole et résultats
 
-Trois outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
+Six outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
 
 ## 1. Outils
 
@@ -9,6 +9,9 @@ Trois outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matér
 | Graphe d'imports | `npm run audit:imports` | modules, imports, cycles, frontières de couches, portée par point d'entrée | `data/import-graph.{json,md}` |
 | Simulation | `AGI_R_BENCH_LABEL=<nom> npm run bench:sim` | µs par tick dans 78 salles × 4 modes (repos, conduite, + lampe, + projecteur), µs des requêtes d'une image, octets alloués par tick, **empreinte de l'état final** | `data/sim-bench-<nom>.json` |
 | Rendu | `npm run build && AGI_R_CHROMIUM=… node tools/engine-audit/render-bench.mjs <nom> [--profiles …] [--scenarios …] [--protocol short\|full] [--adaptive]` | B01–B06 par profil : img/s, intervalles, CPU, appels, triangles, programmes liés, contextes, tâches longues, passes hors écran, textures, tas | `data/render-bench-<nom>.json` |
+| Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |
+| Recensement du préchauffage | `node tools/engine-audit/warmup-census.mjs <nom> [--scene showcase] [--profiles …]` | programmes liés jusqu'à la fin du préchauffage, par jeu de lumières, sources liées plusieurs fois | `data/warmup-census-<nom>.json` |
+| Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
 
 Le banc de simulation prouve qu'une optimisation de la logique ne change aucun état : les 312 empreintes (78 salles × 4 modes, 1 800 ticks) doivent rester identiques à la référence. Le banc de rendu pilote la page Benchmark existante : mêmes scénarios, mêmes trajectoires à graine fixe, même export JSON que l'utilisateur.
 
@@ -118,9 +121,37 @@ Vérifié par `tests/lit-material.test.ts` et `tests/e2e/warmup.spec.ts` (aucune
 
 **Anomalie de l'audit levée.** [04 § 5](04-audit-cpu-gpu-memoire.md) relevait « 59 programmes liés en Éco contre 23 dans les deux autres profils sur B06 ». Ce n'était pas un écart entre profils : le préchauffage compile un matériau par image peinte, et le protocole court lisait le compteur avant sa fin. L'Éco, qui peint le plus d'images par seconde, était simplement le plus avancé. À la fin du préchauffage, les totaux sont ceux du tableau.
 
-**Environnement de reflets (Qualité).** Sa construction (PMREM) est maintenant chronométrée : 33 à 43 ms (`data/render-bench-environnement.json`). Elle n'explique donc **pas** la tâche longue de 1,8 à 2,0 s relevée au chargement en Qualité (0,5 à 0,8 s en Normal). Cause **non instruite** ; hypothèse suivante : compilation synchrone des programmes à carte d'environnement à la première image.
+## 8. Environnement de reflets (Qualité) — tâche longue expliquée, fuite corrigée (ADR 0051)
 
-## 8. Ce qui reste à mesurer
+**Une conclusion corrigée.** Chronométrée en JavaScript, la construction de l'environnement (PMREM) vaut 33 à 110 ms ; une première version de ce document en concluait qu'elle n'expliquait pas la tâche de 1,8 s du chargement en Qualité. C'était faux : ce temps est celui d'*émettre* les commandes. Trois mesures l'établissent, scène « Vitrine », rendu logiciel, **NON QUALIFIÉ** :
+
+| Mesure | Résultat |
+|---|---|
+| Appels WebGL pendant la tâche de 1 465 ms (chaque appel chronométré) | 0 ms : la page ne fait rien |
+| Profil du processeur, Normal → Qualité | temps hors JavaScript 920 → 2 445 ms ; aucune fonction JavaScript ne grossit |
+| Trace du navigateur (`load-trace.mjs`), fil principal | `ProxyMain::BeginMainFrame` → `GLES2::ReadPixels` → `CommandBufferHelper::Finish` : 1 475 ms d'attente du processus graphique |
+| Même trace, environnement désactivé | la tâche disparaît ; tâches du fil principal 2 603 → 1 239 ms, du processus graphique 2 321 → 979 ms |
+
+La page attend, à la présentation suivante, que le processus graphique ait filtré l'environnement. La lecture `ReadPixels` vient de la composition logicielle du mode sans tête ; sur une vraie carte l'attente prendra une autre forme et une autre durée (**NON MESURÉ**), mais le travail de filtrage, lui, existe partout.
+
+**Ce qui a été trouvé en le mesurant.** L'environnement est le même pour toutes les salles ; chaque vue le reconstruisait, et ne libérait que sa texture — ce qui, pour une cible de rendu, ne libère rien. `node tools/engine-audit/room-cycles.mjs <nom> --trips 6 --profile fluid`, Démo ↔ Hauteurs (l'outil relève maintenant les tâches longues de chaque aller-retour). Données : `data/room-cycles-qualite-avant.json`, `-qualite-apres.json`, `-normal-taches.json`.
+
+| Par aller-retour (deux changements de salle) | Qualité avant | Qualité après | Normal |
+|---|---:|---:|---:|
+| Tâches longues, somme | 3 329 à 3 512 ms | **1 205 à 1 259 ms** | 952 à 1 057 ms |
+| Plus longue tâche | 1 649 à 1 811 ms | **681 à 763 ms** | 508 à 600 ms |
+| Cibles de rendu vivantes | +72 (39 → 471 en six) | **39, plat** | 3, plat |
+| Textures vivantes | +2 | **13, plat** | 12, plat |
+| Tampons vivants | +8 | **118, plat** | 117, plat |
+| Tableaux de sommets vivants | +6 | **36, plat** | 36, plat |
+
+Chaque salle visitée en Qualité laissait sur la carte une texture cube de 256 px en demi-flottants avec ses six niveaux — 4,0 Mio, **calculé** (6 faces × 8 octets × 87 360 pixels), la mémoire graphique n'étant pas mesurable — soit environ 310 Mio pour qui enchaînerait les 78 salles livrées (extrapolation : le Player emploie la même vue, mais la fuite n'a été mesurée que dans le Lab). L'estimation des textures affichée par le moteur ne la comptait pas.
+
+**Correction.** L'environnement appartient au moteur de rendu de la visite (`rendering/reflection-environment.ts`) : construit une fois, partagé par les vues, libéré — la cible, pas la texture — avec le moteur. **Image inchangée** : la Vitrine au premier chargement et après un aller-retour diffère sur 0,001 % des pixels, d'un niveau au plus ; sans environnement, 97,8 % des pixels diffèrent (80,8 % de plus de 8 niveaux), ce qui montre que la comparaison sait voir un environnement perdu. Verrouillé par `tests/e2e/room-cycles.spec.ts`, qui échoue sur le code d'avant.
+
+**Ce qui reste.** La première salle en Qualité d'une visite paie toujours la construction. Le Player alterne deux moteurs de rendu : deux constructions par visite. Les allers-retours restent 20 à 25 % plus coûteux en Qualité qu'en Normal (programmes à carte d'environnement, bord doux des ombres).
+
+## 9. Ce qui reste à mesurer
 
 | Mesure | État |
 |---|---|
@@ -129,8 +160,8 @@ Vérifié par `tests/lit-material.test.ts` et `tests/e2e/warmup.spec.ts` (aucune
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ (B02, scène « Une seule lampe », exigé par l'ADR 0045) |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
-| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 : Lab en essai, Démo ↔ Hauteurs seulement) |
+| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs, Normal et Qualité ; Éco non joué) |
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
-| Tâche longue du chargement en Qualité | cause non instruite (§ 7) |
+| Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

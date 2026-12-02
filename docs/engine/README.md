@@ -21,14 +21,15 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L16 | Onglet « Moteur & performances » du Lab, schéma v20 | — | Implémenté et testé (unitaire et navigateur) |
 | L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers et des capteurs de lumière | aucun coût en jeu (calculé à la demande) | Implémenté et testé (unitaire et navigateur) |
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
+| L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
 | L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
 | L10 | Recherches par index dans `World` | temps inchangé ; allocations −10 % ; 312 états identiques | Implémenté et testé |
 | L02 | Frontières de couches vérifiées par `npm test` | — | Implémenté et testé |
-| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage), références | — | Fait |
+| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage, trace d'un chargement), références | — | Fait |
 
 **Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
 
-**Anomalies de l'audit** : « 59 programmes en Éco sur B06 » est levée (artefact du protocole court, [11 § 7](11-benchmarks.md)) ; la tâche de 1,8 s au chargement en Qualité reste ouverte, l'environnement de reflets étant mis hors de cause (33–43 ms).
+**Anomalies de l'audit**, toutes deux instruites : « 59 programmes en Éco sur B06 » est un artefact du protocole court ([11 § 7](11-benchmarks.md)) ; la tâche de 1,8 s au chargement en Qualité est l'environnement de reflets, filtré par la carte pendant que la page attend ([11 § 8](11-benchmarks.md)). Une version intermédiaire de ce dossier l'avait mis hors de cause sur la foi d'un chronomètre JavaScript : corrigé.
 
 État de tous les lots, décisions à valider et feuille de route : [17](17-decisions-limites-feuille-de-route.md).
 
@@ -57,7 +58,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.
 
-Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md).
+Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md).
 
 ## Tests au dernier passage
 
@@ -66,8 +67,8 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
 | `npm test` | 104 fichiers, 722 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi (105 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB ; `session` 222,43 kB ; `play` 36,89 kB, inchangé : le Player ne contient pas le diagnostic ; `why-dialog` 6,50 kB, chargé à la demande par le Lab) |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. Passe complète après ces corrections, sur le code de `a6db493` : 138 réussis, 0 échec, en 8,2 min. **Dernière passe complète, avec le diagnostic « Pourquoi ? », la correction de fuite et le préchauffage réduit : 140 réussis, 0 échec, en 8,6 min.** |
+| `npm run build` | réussi (105 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB ; `session` 222,63 kB ; `play` 36,89 kB, inchangé : le Player ne contient pas le diagnostic ; `why-dialog` 6,49 kB, chargé à la demande par le Lab) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. Passe complète après ces corrections, sur le code de `a6db493` : 138 réussis, 0 échec, en 8,2 min. Passe complète avec le diagnostic « Pourquoi ? », la première correction de fuite et le préchauffage réduit : 140 réussis, 0 échec, en 8,6 min. **Dernière passe complète, avec l'environnement de reflets par visite et son test : 141 réussis, 0 échec, en 8,7 min.** |
 | `npm run bench:sim` | 312 empreintes d'état final identiques à la référence |
 
 ## Risques ouverts

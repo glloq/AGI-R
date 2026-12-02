@@ -171,7 +171,7 @@ try {
             longestTaskMs: Math.round(delta.longestTask), offscreenDrawsPerSecond: Number((delta.offscreenDraws / seconds).toFixed(1)),
             offscreenPassesPerSecond: Number((delta.offscreenPasses / seconds).toFixed(1)), textureUploads: delta.textureUploads,
             adaptiveResolution: report.adaptiveResolution ?? false, renderScaleEnd: report.renderScaleEnd ?? 1, shadowFilter: canvas.shadowFilter ?? null,
-            environmentMs: canvas.environmentMs === undefined ? null : Number(canvas.environmentMs), shadowLights: canvas.shadowLights ?? null, lightsCulled: canvas.lightsCulled ?? null, gpuMemory: canvas.gpuMemory ?? null,
+            environmentMs: canvas.environmentMs === undefined ? null : canvas.environmentMs === 'shared' ? 'shared' : Number(canvas.environmentMs), shadowLights: canvas.shadowLights ?? null, lightsCulled: canvas.lightsCulled ?? null, gpuMemory: canvas.gpuMemory ?? null,
           });
           console.log(`${scenario} ${profile.padEnd(6)} ${String(run.fps).padStart(6)} img/s · p95 ${run.intervalP95} ms · CPU p50 ${run.cpuP50} ms · ${run.callsMax} appels · ${delta.programs} programmes · passes hors écran ${rows.at(-1).offscreenPassesPerSecond}/s`);
         }

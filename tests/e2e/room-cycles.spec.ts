@@ -1,0 +1,66 @@
+// Changing room frees what the room created (docs/engine/14): once the caches are filled, the
+// WebGL objects alive are the same at each return to the first scene. Played in « Qualité »,
+// where the reflection environment must be built once per visit and shared (docs/engine/11 § 8).
+// The long version, with the heap and the long tasks, is tools/engine-audit/room-cycles.mjs.
+import { expect, test, type Page } from '@playwright/test';
+import { chooseScene, setProfile } from './helpers';
+
+type Live = Record<'textures' | 'buffers' | 'programs' | 'framebuffers' | 'renderbuffers' | 'vertexArrays', number>;
+
+const live = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { __live: Live }).__live }));
+
+/** The scene is there, its shaders warmed, and nothing is created or freed any more. */
+async function settled(page: Page, scene: string) {
+  await page.waitForFunction(key => new URLSearchParams(location.search).get('scene') === key, scene, { timeout: 60_000 });
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  let previous = '';
+  await expect.poll(async () => {
+    const now = JSON.stringify(await live(page));
+    const same = now === previous;
+    previous = now;
+    return same;
+  }, { intervals: [1000], timeout: 30_000 }).toBe(true);
+  return live(page);
+}
+
+test('Qualité : deux allers-retours de salles sans objet graphique de plus, reflets construits une fois', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 360_000 : 180_000);
+  await page.addInitScript(() => {
+    const counts = { textures: 0, buffers: 0, programs: 0, framebuffers: 0, renderbuffers: 0, vertexArrays: 0 };
+    Object.defineProperty(window, '__live', { value: counts });
+    const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...rest: unknown[]) => unknown>;
+    for (const [kind, key] of [['Texture', 'textures'], ['Buffer', 'buffers'], ['Program', 'programs'], ['Framebuffer', 'framebuffers'], ['Renderbuffer', 'renderbuffers'], ['VertexArray', 'vertexArrays']] as const) {
+      const create = gl[`create${kind}`]!;
+      const remove = gl[`delete${kind}`]!;
+      gl[`create${kind}`] = function (this: unknown, ...rest) { counts[key]++; return create.apply(this, rest); };
+      // Deleting null or the same object twice frees nothing: each real object counts once.
+      const gone = new WeakSet<object>();
+      gl[`delete${kind}`] = function (this: unknown, object) {
+        if (object && !gone.has(object)) {
+          gone.add(object);
+          counts[key]--;
+        }
+        return remove.call(this, object);
+      };
+    }
+  });
+  await page.goto('./?page=studio&scene=demo');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  await setProfile(page, 'fluid');
+  // The first « Qualité » view of the visit builds the environment (a time in milliseconds).
+  await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$/);
+
+  const trip = async () => {
+    await chooseScene(page, 'hauteurs');
+    await settled(page, 'hauteurs');
+    // Every later view takes the environment of the renderer.
+    await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
+    await chooseScene(page, 'demo');
+    return settled(page, 'demo');
+  };
+  // The first trip fills the caches kept for the visit (programs of the second scene).
+  const first = await trip();
+  await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
+  expect(await trip()).toEqual(first);
+});

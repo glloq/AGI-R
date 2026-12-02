@@ -11,6 +11,7 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
+import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
@@ -28,7 +29,6 @@ import type { RobotVisual } from './robot-visual';
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
@@ -927,13 +927,13 @@ export class View {
     const reflections = this.profile === 'fluid' ? lighting?.reflections ?? DEFAULT_REFLECTIONS : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
-      // Built once per view; its time is exposed because it is the longest task of a « Qualité »
-      // load in software rendering (docs/engine/04 § 5).
+      // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
+      // here is the time to issue the commands: the graphics process filters afterwards, and the
+      // page waits for it at the next presentation (docs/engine/11 § 8).
+      const first = !hasReflectionEnvironment(this.renderer);
       const started = performance.now();
-      const generator = new T.PMREMGenerator(this.renderer);
-      this.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
-      generator.dispose();
-      this.expose('environmentMs', (performance.now() - started).toFixed(0));
+      this.environment = reflectionEnvironment(this.renderer);
+      this.expose('environmentMs', first ? (performance.now() - started).toFixed(0) : 'shared');
     }
     this.scene.environment = reflections > 0 ? this.environment ?? null : null;
     this.scene.environmentIntensity = reflections;
@@ -1363,7 +1363,6 @@ export class View {
       }
     });
     this.contact.dispose();
-    this.environment?.dispose();
     this.wires.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
