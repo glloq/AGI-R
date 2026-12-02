@@ -18,7 +18,8 @@ Branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `56fe2d1` (hume
 - **Défaut corrigé (existait avant ces lots)** : après « Garder » sur une disquette photo, « Progression sauvegardée » restait affiché pendant l'encodage PNG de la photo. Un rechargement à ce moment perdait la photo (8/9 sous charge sur `700f988` comme sur la branche). La notice affiche désormais « Sauvegarde de la photo… » jusqu'à l'écriture : 12/12 sous la même charge.
 - **Tests** : la version de schéma attendue n'est plus écrite en dur. Les tests unitaires utilisent `ROOM_SCHEMA_VERSION` ; les tests e2e la lisent dans la source (`tests/e2e/helpers.ts`).
 - **Tailles** (gzip -9) : module d'édition 58,2 → 58,9 Kio, CSS 8,74 → 8,88 Kio (panneaux), démarrage 4,67 Kio (inchangé).
-- **Vérification** (arbre fusionné) : `npm run typecheck`, `npm run lint`, `npm test` (97 fichiers, 669 tests, dont 5 pour SN-3) et `npm run build` passent. E2e : voir la ligne suivante.
+- **Vérification** (arbre fusionné) : `npm run typecheck`, `npm run lint`, `npm test` (97 fichiers, 669 tests, dont 5 pour SN-3) et `npm run build` passent.
+- **E2e** (3 workers) : 130/131. L'échec est « secret visuel cipher », qui a dépassé son temps pendant la conduite au clavier. Relancé : 5/6 dans un premier passage, puis 12/12 sur la branche comme sur `700f988` (avant SN-1) dans les mêmes conditions : un aléa de charge rare. Le nouveau scénario SN-3 (sélecteur par son nom, code au clavier, refus d'un code trop long) passe.
 
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
 
