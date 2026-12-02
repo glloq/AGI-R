@@ -1,4 +1,4 @@
-# ADR 0037 — « Réglages niveau » : un modal à onglets, écran de chargement et Browser Protocol par niveau
+# ADR 0038 — « Réglages niveau » : un modal à onglets, écran de chargement et Browser Protocol par niveau
 
 Date : 2026-12-02. Statut : accepté. Conception et décisions du concepteur : [docs/33](../33-modal-reglages-niveau.md).
 

@@ -1,5 +1,8 @@
 import { officeFloorPlan, ROOM_THEMES, singleRoomPlan, type RoomTheme } from './floor-plan';
 import { floorPlanSchema, type FloorPlan } from './room';
+import { PLAN_PRESET_LIST } from './floor-plan-preset-list';
+
+const info = (id: (typeof PLAN_PRESET_LIST)[number]['id']) => PLAN_PRESET_LIST.find(item => item.id === id)!;
 
 /**
  * The plans proposed in the header of « Plan d’étage » (five at most, docs/24 § 7): each one is a
@@ -26,11 +29,11 @@ function lit(plan: FloorPlan, themes: Record<string, RoomTheme>): FloorPlan {
 
 export const PLAN_PRESETS: readonly PlanPreset[] = [
   {
-    id: 'single', label: 'Pièce simple', summary: 'Une pièce de 6 × 5 m, éclairée',
+    ...info('single'),
     make: () => lit(singleRoomPlan(), {}),
   },
   {
-    id: 'office', label: 'Étage de bureau', summary: 'Un couloir, quatre bureaux, une salle de réunion, une salle de pause et une réserve ; portes qui s’ouvrent à l’approche',
+    ...info('office'),
     make: () => {
       const plan = lit(officeFloorPlan(), { couloir: 'corridor', 'bureau-1': 'office', 'bureau-2': 'office', 'bureau-3': 'office', 'bureau-4': 'office', reunion: 'meeting', pause: 'break', reserve: 'storage' });
       // The meeting room and the storeroom close with doors; the offices keep open passages.
@@ -38,7 +41,7 @@ export const PLAN_PRESETS: readonly PlanPreset[] = [
     },
   },
   {
-    id: 'apartment', label: 'Appartement', summary: 'Entrée, séjour, cuisine, chambre et salle d’eau',
+    ...info('apartment'),
     make: () => floorPlanSchema.parse({
       version: 1, height: 2.5, wall: 0.12,
       rooms: [
@@ -57,7 +60,7 @@ export const PLAN_PRESETS: readonly PlanPreset[] = [
     }),
   },
   {
-    id: 'lab', label: 'Laboratoire', summary: 'Un sas, un laboratoire et un local technique, portes coulissantes automatiques',
+    ...info('lab'),
     make: () => floorPlanSchema.parse({
       version: 1, height: 3, wall: 0.2,
       rooms: [
@@ -72,7 +75,7 @@ export const PLAN_PRESETS: readonly PlanPreset[] = [
     }),
   },
   {
-    id: 'hall', label: 'Hall à piliers', summary: 'Un grand hall soutenu par six piliers, entre une réserve et un bureau',
+    ...info('hall'),
     make: () => floorPlanSchema.parse({
       version: 1, height: 3.2, wall: 0.2,
       rooms: [

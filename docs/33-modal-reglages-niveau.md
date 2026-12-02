@@ -78,7 +78,7 @@ Charger · Exporter · Nouvelle scène · Plan · Éditer · **Réglages niveau*
 
 ## 2 bis. Implémentation (2026-12-02)
 
-RM-1, RM-2 (sans manifeste de campagne), LD-1 et BP-1 sont implémentés et testés : [ADR 0037](adr/0037-reglages-niveau-en-modal.md), [STATUS](STATUS.md). Écarts avec la proposition ci-dessous :
+RM-1, RM-2 (sans manifeste de campagne), LD-1 et BP-1 sont implémentés et testés : [ADR 0038](adr/0038-reglages-niveau-en-modal.md), [STATUS](STATUS.md). Écarts avec la proposition ci-dessous :
 
 - Général : pas de départ du robot (décision 5), pas d'objectifs de la scène (ils restent dans Tests › Validation technique).
 - Ambiance : pas de préréglages d'ambiance (le style de salle de l'onglet Général règle déjà la lumière).

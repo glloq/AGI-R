@@ -339,7 +339,7 @@ Statut : spécification uniquement, non implémentée. Contrat principal : [char
 
 ## Réglages niveau (2026-12-02)
 
-Le bouton « Réglages niveau » de l'en-tête (édition) ouvre un modal d'au moins ¾ de la page, en onglets ([docs/33](33-modal-reglages-niveau.md), [ADR 0037](adr/0037-reglages-niveau-en-modal.md)) :
+Le bouton « Réglages niveau » de l'en-tête (édition) ouvre un modal d'au moins ¾ de la page, en onglets ([docs/33](33-modal-reglages-niveau.md), [ADR 0038](adr/0038-reglages-niveau-en-modal.md)) :
 
 | Onglet | Contenu |
 |---|---|

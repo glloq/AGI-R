@@ -1,5 +1,6 @@
 import { pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
+export { catalogMarkup } from './studio-markup';
 
 /**
  * Universal catalogue of AGI-R Studio: what can be added to the room, nothing else. Every element
@@ -51,10 +52,6 @@ export function catalogEntries(): CatalogEntry[] {
   return entries;
 }
 
-export const catalogMarkup = `
-  <label class="catalog-search">Rechercher <input type="search" data-catalog-search placeholder="table, porte, lampe…"></label>
-  <div class="catalog-families" role="group" aria-label="Familles du catalogue" data-catalog-families></div>
-  <div class="catalog-groups" data-catalog-groups></div>`;
 
 /**
  * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click adds

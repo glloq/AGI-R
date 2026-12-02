@@ -1,8 +1,6 @@
-import { roomTemplates } from '../content/room-templates';
-import { sceneTreeMarkup } from './scene-tree';
-import { catalogMarkup } from './studio-catalog';
-import { lightingPanelMarkup } from './lighting-panel';
-import { floorPlanMarkup } from './floor-plan-dialog';
+import { roomTemplates } from '../content/room-template-list';
+import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
+import { floorPlanMarkup } from './floor-plan-markup';
 import { controlsHelp, showMetrics, soundEnabled } from './layout';
 import { icon } from './icons';
 

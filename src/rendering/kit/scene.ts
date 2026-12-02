@@ -4,7 +4,8 @@ import {
 } from 'three';
 import { kitAssetFor, kitFinish, type KitFinish } from '../../content/asset-kit';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/room-edit';
-import { surfacePatches, type FacePatch } from '../surfaces/geometry';
+import { type FacePatch } from '../surfaces/geometry';
+import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
 import { mechanismTraits } from '../../content/mechanism-traits';

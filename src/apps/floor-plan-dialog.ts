@@ -1,10 +1,9 @@
-import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, planBounds, planSegments, ROOM_THEMES, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, THEME_LIGHTS, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
+import { applyRoomTheme, checkFloorPlan, doorPlacement, floorPlanEntities, MAX_STRUCTURE, movePillar, moveRoom, moveWall, OPENING_DEFAULTS, planBounds, planSegments, roomAt, roomLights, roomRects, singleRoomPlan, slideOpening, wallAt, type OpeningKind, type RoomTheme, type WallRun } from '../content/floor-plan';
 import { interpretPolygon, interpretStroke, mergeRooms, nextId, type Stroke } from '../content/floor-plan-ops';
 import { PLAN_PRESETS } from '../content/floor-plan-presets';
 import { bounds, nextCorner } from '../content/plan-rects';
 import { floorPlanSchema, type FloorPlan, type Room } from '../content/room';
-import { surfaceMaterials } from '../content/surface-materials';
-import { icon } from './icons';
+import { KINDS, kindOptions, materialOptions, themeOptions, TOOLS, type Panel, type Tool } from './floor-plan-markup';
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './plan/view';
@@ -12,116 +11,8 @@ import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './pla
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
 type Selection = { kind: 'room' | 'door' | 'pillar'; id: string } | { kind: 'wall'; run: WallRun } | undefined;
-/** Tools of the plan: the hand modifies, the others create one kind of thing each. */
-type Tool = 'hand' | 'rect' | 'walls' | 'pillar' | 'door';
-type Panel = 'styles' | 'light' | 'settings';
-
-const KINDS = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
-const materialOptions = Object.entries(surfaceMaterials).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
-const themeOptions = Object.entries(ROOM_THEMES).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
-const kindOptions = KINDS.map(id => `<option value="${id}">${OPENING_DEFAULTS[id].label}</option>`).join('');
-
-/** What each tool does, shown on its button and in the hint line. */
-const TOOLS: Record<Tool, { label: string; key: string; icon: Parameters<typeof icon>[0]; help: string }> = {
-  hand: { label: 'Main', key: 'V', icon: 'hand', help: 'Choisir, glisser une pièce, un mur, une ouverture ou un pilier ; Suppr pour supprimer.' },
-  rect: { label: 'Pièce rectangle', key: 'R', icon: 'roomRect', help: 'Glisser dans le vide : une pièce ; depuis un mur : collée à lui ; de l’intérieur vers l’extérieur : l’agrandir ; de l’extérieur vers l’intérieur : l’entailler.' },
-  walls: { label: 'Murs', key: 'M', icon: 'walls', help: 'Clic dans le vide puis clic à chaque angle : une pièce de toute forme (le premier point, un double-clic ou Entrée la ferme). D’un mur à l’autre d’une pièce : une cloison.' },
-  pillar: { label: 'Pilier', key: 'I', icon: 'pillar', help: 'Clic dans une pièce : un pilier du sol au plafond, à distance des murs.' },
-  door: { label: 'Portes et ouvertures', key: 'O', icon: 'door', help: 'Clic sur un mur entre deux pièces : une ouverture du type choisi ; glisser le long du mur : aussi large que le geste.' },
-};
-const PANELS: Record<Panel, { label: string; icon: Parameters<typeof icon>[0] }> = {
-  styles: { label: 'Styles', icon: 'palette' },
-  light: { label: 'Lumière', icon: 'bulb' },
-  settings: { label: 'Paramètres', icon: 'settings' },
-};
-/** Representative colours of the materials, for the swatches of the styles. */
-const SWATCH: Record<string, string> = {
-  carpet: '#8a96a6', 'ceiling-tiles': '#e6e6e0', plaster: '#ddd8cc', tiles: '#cfd4d6', wallpaper: '#cfd6d2', wood: '#a77b50', checker: '#c9c9c9',
-  painted: '#c8d0c0', 'tread-plate': '#9aa3a8', panels: '#a0a8ac', concrete: '#8a9399', brick: '#a5573f',
-};
-const swatch = (finish: { material: string; tint?: string }) => finish.tint ?? SWATCH[finish.material] ?? '#9aa0a4';
-const LIGHT_STYLES = { ceiling: 'plafonniers', bulb: 'ampoules', strip: 'réglettes' } as const;
 const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 
-export const floorPlanMarkup = `
-  <dialog class="studio-modal floor-plan" data-floor-plan aria-label="Plan d’étage">
-    <header class="floor-plan-head">
-      <h2>Plan d’étage</h2>
-      <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
-        ${PLAN_PRESETS.map(preset => `<button type="button" data-plan-preset="${preset.id}" title="${preset.summary} (remplace le plan, annulable)">${preset.label}</button>`).join('')}
-      </div>
-      <button type="button" class="icon-button" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('reset')}</button>
-      <button type="button" class="icon-button" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('orbitRight')}</button>
-      <button type="button" class="icon-button" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
-      <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
-    </header>
-    <div class="floor-plan-tools">
-      <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${(Object.keys(TOOLS) as Tool[]).map(id => `<button type="button" data-plan-mode="${id}" aria-pressed="false" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${TOOLS[id].label}</span></button>`).join('')}
-      </div>
-      <div class="floor-plan-panels" role="group" aria-label="Volets du plan">
-        ${(Object.keys(PANELS) as Panel[]).map(id => `<button type="button" data-plan-panel="${id}" aria-pressed="false">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
-      </div>
-    </div>
-    <div class="floor-plan-penbar" data-plan-penbar>
-      <span class="floor-plan-options" data-plan-doorbar role="group" aria-label="Ouverture">
-        ${KINDS.map((id, index) => `<button type="button" data-opening-kind="${id}" aria-pressed="${id === 'passage'}" title="${OPENING_DEFAULTS[id].label} (${index + 1})">${OPENING_DEFAULTS[id].label}</button>`).join('')}
-        <label class="floor-plan-inline">Largeur d’ouverture (m) <input data-plan-opening-width type="number" min="0.4" max="8" step="0.05" value="0.9"></label>
-        <label class="floor-plan-inline" title="Les portes à battant ou coulissantes s’ouvrent quand le robot s’approche ; décochez pour une porte commandée par un signal (interrupteur, code…)"><input type="checkbox" data-plan-auto checked> S’ouvre à l’approche du robot</label>
-      </span>
-      <span class="floor-plan-options" data-plan-pillarbar>
-        <label class="floor-plan-inline">Côté du pilier (m) <input data-plan-pillar-size type="number" min="0.1" max="2" step="0.05" value="0.3"></label>
-      </span>
-      <span class="floor-plan-hint" data-plan-hint></span>
-    </div>
-    <div class="floor-plan-body">
-      <aside class="floor-plan-side" data-plan-side hidden>
-        <section data-plan-side-panel="styles" aria-label="Styles">
-          <h3>Styles</h3>
-          <p class="hint" data-plan-style-target></p>
-          <label class="floor-plan-check"><input type="checkbox" data-plan-style-lights checked> Avec les lumières du style, selon la taille de la pièce</label>
-          <div class="floor-plan-styles">
-            ${(Object.keys(ROOM_THEMES) as RoomTheme[]).map(id => `<button type="button" data-plan-style="${id}" title="Sol, murs et plafond « ${ROOM_THEMES[id].label} » ; ${LIGHT_STYLES[THEME_LIGHTS[id].style]}">
-              <span class="floor-plan-swatches">${(['floor', 'walls', 'ceiling'] as const).map(side => `<i style="background:${swatch(ROOM_THEMES[id][side])}"></i>`).join('')}</span>
-              <span>${ROOM_THEMES[id].label}</span><small>${LIGHT_STYLES[THEME_LIGHTS[id].style]}</small></button>`).join('')}
-          </div>
-        </section>
-        <section data-plan-side-panel="light" aria-label="Lumière">
-          <h3>Lumière</h3>
-          <label class="floor-plan-range">Lumière ambiante <input type="range" data-plan-ambient min="0" max="2" step="0.05" value="0.9"><output data-plan-ambient-out>0.9</output></label>
-          <p class="hint">Éclaire tout le niveau, partout et sans ombre. Baissez-la pour une ambiance sombre où les lampes comptent.</p>
-          <label class="floor-plan-check"><input type="checkbox" data-plan-shadows> Ombres projetées</label>
-          <p class="hint">Une lumière par pièce projette des ombres. Le profil graphique en accorde 1 à 3 à la fois, à la pièce du robot d’abord.</p>
-          <p data-plan-light-count></p>
-          <p class="floor-plan-row">
-            <button type="button" data-plan-light-all>Éclairer toutes les pièces</button>
-            <button type="button" data-plan-light-none>Retirer les lumières</button>
-          </p>
-          <p class="hint">Le profil allume au plus 1 à 5 lumières à la fois : celles de la pièce du robot, puis les plus proches. Les autres gardent leur luminaire allumé.</p>
-        </section>
-        <section data-plan-side-panel="settings" aria-label="Paramètres">
-          <h3>Paramètres</h3>
-          <label class="floor-plan-field">Hauteur sous plafond (m) <input data-plan-height type="number" min="2" max="8" step="0.1"></label>
-          <label class="floor-plan-field">Épaisseur des murs (m) <input data-plan-wall type="number" min="0.05" max="0.5" step="0.01"></label>
-          <label class="floor-plan-field">Grille <select data-plan-grid><option value="0.5">50 cm</option><option value="0.25">25 cm</option><option value="1">1 m</option><option value="0.1">10 cm</option></select></label>
-          <p class="hint">Chaque changement se voit tout de suite sur le plan et s’annule avec Ctrl+Z.</p>
-        </section>
-      </aside>
-      <div class="floor-plan-stage" data-plan-stage>
-        <ul class="floor-plan-problems" data-plan-problems role="status"></ul>
-        <canvas data-plan-canvas width="960" height="540" tabindex="0" aria-label="Plan d’étage : un outil pour créer, la main pour modifier ; molette pour zoomer, clic droit pour déplacer la vue"></canvas>
-        <div class="floor-plan-context" data-plan-context hidden></div>
-      </div>
-    </div>
-    <footer class="floor-plan-foot">
-      <label class="floor-plan-inline">Nom <input data-plan-title maxlength="60" value="Plan d’étage"></label>
-      <output data-plan-summary></output>
-      <span class="floor-plan-actions">
-        <button type="button" data-plan-create>Créer la salle</button>
-        <button type="button" data-plan-apply title="Reconstruit murs, sols, plafonds, piliers, lumières et portes de la salle en cours ; le contenu reste">Appliquer à la salle en cours</button>
-      </span>
-    </footer>
-  </dialog>`;
 
 const slug = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(?![a-z])/, 'salle-').slice(0, 60) || 'plan';
 const snapTo = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);

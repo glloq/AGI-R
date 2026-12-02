@@ -1,15 +1,11 @@
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
+export { lightingPanelMarkup } from './studio-markup';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type LightMechanism = Extract<Mechanism, { type: 'light' }>;
 
-export const lightingPanelMarkup = `
-      <dialog class="studio-floating" data-lighting aria-label="Sources lumineuses">
-        <header><h2>Sources lumineuses</h2><button type="button" data-lighting-close aria-label="Fermer les sources lumineuses">Fermer</button></header>
-        <div data-lighting-body></div>
-      </dialog>`;
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
   const node: HTMLElementTagNameMap[K] = document.createElement(tag);

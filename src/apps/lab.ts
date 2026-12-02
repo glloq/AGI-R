@@ -4,24 +4,15 @@ import { loadingMode, nextPaint, reportBoot, robotDetail, saveRobotDetail, saveL
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
-import { mountCatalog } from './studio-catalog';
-import { mountStudioTools } from './studio-tools';
-import { mountObjectPanel } from './object-panel';
-import { mountFloorPlan } from './floor-plan-dialog';
-import { applyFloorPlan, floorPlanRoom } from '../content/floor-plan';
-import { mountSceneTree } from './scene-tree';
-import { inferParents } from '../content/hierarchy';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
-import { mountLightingPanel } from './lighting-panel';
 import { roomSchema } from '../content/room';
-import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
-import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
 import { replay } from '../runtime/replay';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
-import { mountSandboxEditor, sandboxEditorMarkup } from './sandbox-editor';
+import { sandboxEditorMarkup } from './studio-markup';
+import type { LabEditing } from './lab-editing';
 import type { Room } from '../content/room';
 import type { RoomModel } from '../rendering/glb';
 import type { EditLight } from '../rendering/view';
@@ -130,7 +121,7 @@ export function mount(host: HTMLElement) {
   let active = false;
   let mounted = true;
   pause.onclick = () => {
-    if (!active || editor.document) return;
+    if (!active || editing?.editor.document) return;
     paused = !paused;
     session.setPaused(paused);
     pause.textContent = paused ? 'Reprendre la simulation' : 'Pause simulation';
@@ -165,7 +156,7 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     edit.disabled = true;
     try {
-      await writeStudioDraft({ json: JSON.stringify(editor.document ?? session.world.room, null, 2) });
+      await writeStudioDraft({ json: JSON.stringify(editing?.editor.document ?? session.world.room, null, 2) });
       if (mounted) location.assign('./?page=atelier&resume=1&from=studio');
     } catch (error) {
       editStatus.textContent = error instanceof Error ? error.message : 'Impossible d’ouvrir la scène dans Studio.';
@@ -271,7 +262,7 @@ export function mount(host: HTMLElement) {
       if (token !== generation || !mounted) return false;
     }
     const previous = active ? session.world.room.id : undefined;
-    editor.cancel();
+    editing?.editor.cancel();
     pause.disabled = false;
     step.disabled = !paused;
     try {
@@ -327,90 +318,41 @@ export function mount(host: HTMLElement) {
       }
     }
   }
-  const editor = mountSandboxEditor(host, stage, host.querySelector<HTMLButtonElement>('[data-edit-mode]')!, {
-    session: () => session,
-    rebuild,
-  });
-  const tools = mountStudioTools(stage, editor, () => session);
-  const shell = host.querySelector<HTMLElement>('[data-studio]')!;
-  // Play: only the game view and the header (without « Plan » and « Réglages niveau », which edit
-  // the room); edit: catalogue, view and inspector.
-  const syncMode = () => {
-    shell.dataset.mode = editor.editing ? 'edit' : 'play';
-    if (editor.editing) toast.hidden = true;
-    else {
-      lightingPanel.close();
-      levelDialog?.close();
-    }
-  };
-  new MutationObserver(syncMode).observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
-  host.querySelector<HTMLButtonElement>('[data-tool-link]')!.onclick = () => tools.arm('link');
-  // How the edit view is lit (tab « Ambiance » of the level settings), kept across rebuilds.
-  const editView = {
-    get: () => editLight,
-    set: (mode: EditLight) => {
-      editLight = mode;
-      if (active && editor.editing) session.edit.lightingView(mode);
-    },
-  };
-  // Every light of the room, editable at once (floating panel opened from « Ambiance »).
-  const lightingPanel = mountLightingPanel(host, editor);
-  // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
-  let levelDialog: import('./level-dialog').LevelDialog | undefined;
-  let levelLoading: Promise<import('./level-dialog').LevelDialog> | undefined;
-  async function openLevel(tab?: import('./level-dialog').LevelTab, part?: import('./lighting-panel').LightPart) {
-    if (!editor.editing) await editor.edit();
-    levelLoading ??= import('./level-dialog').then(({ mountLevelDialog }) => mountLevelDialog(host, editor, {
-      openPlan: () => floorPlan.open(),
-      openLights: () => void lightingPanel.open(),
-      test: () => { if (editor.editing) host.querySelector<HTMLButtonElement>('[data-edit-mode]')!.click(); },
-      export: () => host.querySelector<HTMLDialogElement>('[data-export]')!.showModal(),
-      view: editView,
-    }));
-    levelDialog = await levelLoading;
-    levelDialog.open(tab, part);
+  /**
+   * The editing tools (editor, inspector, catalogue, scene tree, lighting, floor plan, room
+   * models) load when first needed: « Éditer », « Nouvelle scène », a room file, a draft from the
+   * 2D plan (docs/32 § 9, N2). Their markup is in the page from the start.
+   */
+  let editing: LabEditing | undefined;
+  let editingLoad: Promise<LabEditing> | undefined;
+  function ensureEditing() {
+    editingLoad ??= import('./lab-editing').then(({ mountLabEditing }) => {
+      editing = mountLabEditing({
+        host, stage,
+        session: () => session,
+        active: () => active,
+        rebuild,
+        editLight: { get: () => editLight, set: mode => { editLight = mode; } },
+        authored: room => { authored = room; },
+      });
+      if (!mounted) editing.dispose();
+      return editing;
+    });
+    return editingLoad;
   }
-  // Left panel, second tab: the scene as an assembly tree (links made with K or « Lier »).
-  const sceneTreePanel = mountSceneTree(host.querySelector<HTMLElement>('[data-scene-tree]')!, editor, () => {
-    const room = editor.document;
-    if (!room) return;
-    const linked = inferParents(room);
-    const count = linked.entities.filter((entity, index) => entity.parent !== room.entities[index]!.parent).length;
-    if (count && editor.commit(linked)) editor.report(`${count} objet(s) liés à ce qui les porte.`);
-    else if (!count) editor.report('Tous les objets en contact sont déjà liés.');
-  }, part => void openLevel('ambience', part), () => {
-    // The robot row: the next click on the floor in the view places its start.
-    editor.select(undefined);
-    tools.arm('spawn');
-  });
-  host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
-  // Right panel: settings of the selection adapted to its type, or a summary of the room.
-  const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, { openLevel: () => void openLevel(), arm: kind => tools.arm(kind) });
-  // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
-  let dragged: string | undefined;
-  const catalog = mountCatalog(host, {
-    dragStart: value => { dragged = value; },
-    dragEnd: () => { dragged = undefined; tools.clear(); },
-    add: value => {
-      if (!editor.editing) {
-        editor.report('Passez en « Éditer » pour ajouter des éléments.');
-        return;
-      }
-      const rect = stage.getBoundingClientRect();
-      tools.add(value, rect.left + rect.width / 2, rect.top + rect.height * 0.62);
-    },
-  });
-  stage.addEventListener('dragover', event => {
-    if (!dragged || !editor.editing) return;
-    if (tools.preview(dragged, event.clientX, event.clientY)) event.preventDefault();
-  });
-  stage.addEventListener('dragleave', () => tools.clear());
-  stage.addEventListener('drop', event => {
-    if (!dragged || !editor.editing) return;
+  // The first click on a control of the editing tools loads them, then reaches the control.
+  const intents = '[data-edit-mode], [data-open-new]';
+  host.addEventListener('click', event => {
+    const control = (event.target as Element | null)?.closest<HTMLElement>(intents);
+    if (editing || !control) return;
     event.preventDefault();
-    tools.drop(dragged, event.clientX, event.clientY);
-    dragged = undefined;
-  });
+    event.stopImmediatePropagation();
+    void ensureEditing().then(() => { if (mounted) control.click(); });
+  }, { capture: true });
+  // Pointing at them already starts the download (no wait at the click).
+  host.addEventListener('pointerover', event => {
+    if (!editing && (event.target as Element | null)?.closest(intents)) void ensureEditing();
+  }, { capture: true });
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
@@ -440,9 +382,7 @@ export function mount(host: HTMLElement) {
         if (selected.size > 1024 * 1024) throw new Error('Le JSON dépasse 1 Mio.');
         room = roomSchema.parse(parsed);
       }
-      title.textContent = room.title;
-      await editor.edit(room);
-      syncMode();
+      await (await ensureEditing()).edit(room);
       editStatus.textContent = `Salle « ${room.title} » ouverte en édition${note}.`;
     } catch (error) {
       editStatus.textContent = describeError(error);
@@ -450,12 +390,12 @@ export function mount(host: HTMLElement) {
   };
   host.querySelector<HTMLButtonElement>('[data-room-export]')!.onclick = () => {
     if (!active) return;
-    const room = editor.document ?? session.world.room;
+    const room = editing?.editor.document ?? session.world.room;
     download(`${room.id}.json`, JSON.stringify(room, null, 2), 'application/json');
   };
   host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.onclick = async () => {
     if (!active) return;
-    const room = editor.document ?? session.world.room;
+    const room = editing?.editor.document ?? session.world.room;
     try {
       const [{ packRoomBundle, textureIdsOf }, { readTexture }] = await Promise.all([import('../content/room-bundle'), import('../loading/texture-store')]);
       const images = [];
@@ -471,20 +411,20 @@ export function mount(host: HTMLElement) {
     }
   };
   // An imported texture joins the material choices of the inspector at once.
-  const textures = mountTextures(host, () => void editor.refreshTextures());
+  const textures = mountTextures(host, () => void editing?.editor.refreshTextures());
   // Blender exchanges and the game-wide kit pack, applied to the room at once.
   mountStudioKit(host, {
-    room: () => (active ? editor.document ?? session.world.room : undefined),
+    room: () => (active ? editing?.editor.document ?? session.world.room : undefined),
     pack: () => activeKit(),
     model: () => roomModel?.model,
     importModel: async bytes => {
       if (!active) return undefined;
-      const room = editor.document ?? session.world.room;
+      const room = editing?.editor.document ?? session.world.room;
       const { importRoomModel } = await import('../rendering/glb');
       const model = await importRoomModel(bytes, room);
       const previous = roomModel?.model;
       roomModel = { roomId: room.id, model };
-      if (editor.document) rebuild(editor.document, true);
+      if (editing?.editor.document) rebuild(editing.editor.document, true);
       else await reset();
       previous?.dispose();
       return model.nodes.size;
@@ -493,80 +433,17 @@ export function mount(host: HTMLElement) {
       if (!roomModel) return;
       const previous = roomModel.model;
       roomModel = undefined;
-      if (editor.document) rebuild(editor.document, true);
+      if (editing?.editor.document) rebuild(editing.editor.document, true);
       else await reset();
       previous.dispose();
     },
     activated: async () => {
       const previous = await activeKit.reload();
-      if (editor.document) rebuild(editor.document, true);
+      if (editing?.editor.document) rebuild(editing.editor.document, true);
       else await reset();
       previous?.dispose();
     },
   });
-  // New room from a model: built, validated, then opened in edit mode.
-  const newRoom = host.querySelector<HTMLFormElement>('[data-new-room-form]')!;
-  // Room models are chosen by picture: a 3D thumbnail of each model, rendered when the form opens.
-  const templatePicker = imagePicker(newRoom.querySelector<HTMLSelectElement>('select[name="template"]')!, () => undefined, undefined, true);
-  templatePicker.refresh();
-  const newRoomDialog = host.querySelector<HTMLDialogElement>('[data-new-room]')!;
-  let templatePictures = false;
-  host.querySelector<HTMLButtonElement>('[data-open-new]')!.addEventListener('click', () => {
-    if (templatePictures) return;
-    templatePictures = true;
-    void import('../rendering/thumbnails').then(({ renderThumbnails }) => renderThumbnails(
-      Object.keys(roomTemplates).map(id => `template:${id}`), (value, url) => templatePicker.setPicture(value.slice(9), url), new AbortController().signal));
-  });
-  newRoom.onsubmit = async event => {
-    event.preventDefault();
-    const values = new FormData(newRoom);
-    try {
-      const room = buildTemplate(String(values.get('template')) as TemplateId, {
-        width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
-      });
-      newRoomDialog.close();
-      title.textContent = room.title;
-      guide.textContent = 'Nouvelle salle : glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Jouer ».';
-      authored = { id: room.id, guide: `${room.title} : salle créée dans le Studio.` };
-      await editor.edit(room);
-      syncMode();
-    } catch (error) {
-      editStatus.textContent = describeError(error);
-    }
-  };
-
-  // « Plan d’étage… » : rooms, walls and doors on a 2D plan; a new room, or the structure of the
-  // room being edited rebuilt (its content stays).
-  const floorPlan = mountFloorPlan(host, {
-    current: () => (editor.editing ? editor.document : undefined),
-    build: floorPlanRoom,
-    create: async room => {
-      title.textContent = room.title;
-      guide.textContent = 'Plan d’étage : glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Jouer ».';
-      authored = { id: room.id, guide: `${room.title} : salle construite depuis le plan d’étage.` };
-      await editor.edit(room);
-      syncMode();
-    },
-    apply: plan => {
-      const room = editor.document;
-      if (!room) return false;
-      try {
-        const done = editor.commitPlan(applyFloorPlan(room, plan));
-        if (done) editor.report('Structure reconstruite depuis le plan d’étage (Ctrl+Z pour revenir).');
-        return done;
-      } catch (error) {
-        editor.report(describeError(error));
-        return false;
-      }
-    },
-  });
-  host.querySelector<HTMLButtonElement>('[data-open-floor-plan]')!.onclick = () => {
-    newRoomDialog.close();
-    floorPlan.open();
-  };
-  host.querySelector<HTMLButtonElement>('[data-new-room-close]')!.onclick = () => newRoomDialog.close();
-  // Header « Plan » : edits the plan of the room being edited, or starts a new one.
-  host.querySelector<HTMLButtonElement>('[data-open-plan]')!.onclick = () => floorPlan.open();
   // Header « Charger » and « Exporter »: the same file actions as the Files panel.
   host.querySelector<HTMLButtonElement>('[data-load-file]')!.onclick = () => host.querySelector<HTMLInputElement>('[data-room-file]')!.click();
   host.querySelector<HTMLButtonElement>('[data-export-json]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-export]')!.click();
@@ -593,10 +470,9 @@ export function mount(host: HTMLElement) {
     if (!draft || !mounted) return false;
     try {
       const room = roomSchema.parse(JSON.parse(draft.json));
-      title.textContent = room.title;
-      await editor.edit(room);
-      syncMode();
-      editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
+      const tools = await ensureEditing();
+      await tools.edit(room);
+      tools.editor.report('Salle rapportée du plan 2D : vous éditez le même monde.');
       return true;
     } catch (error) {
       editStatus.textContent = describeError(error);
@@ -621,14 +497,8 @@ export function mount(host: HTMLElement) {
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
     roomModel?.model.dispose();
-    tools.dispose();
     textures.dispose();
-    lightingPanel.dispose();
-    levelDialog?.dispose();
-    settings.dispose();
-    sceneTreePanel.dispose();
-    catalog.dispose();
-    editor.dispose();
+    editing?.dispose();
     checks.dispose();
     if (active) session.dispose();
   };

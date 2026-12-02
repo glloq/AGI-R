@@ -1,3 +1,4 @@
+import { levelNeeds } from '../content/level-needs';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
@@ -505,16 +506,16 @@ export function startSession(
   }
 
   /**
-   * Light sets the player can reach in this room: the lamp and the projector unless the level
-   * forbids them, and the projector's images in mirrors only where an optic can form one.
+   * Light sets worth compiling ahead in this room: the lamp unless the level forbids it.
    */
   function warmPlan() {
-    const imaging = new Set(['mirror', 'lens', 'optical-filter', 'splitter', 'prism']);
-    const optics = [...world.room.entities, ...world.bodies].some(entity => imaging.has(entity.mechanism?.type ?? ''));
-    const projectorOn = world.capability('projector') !== 'off';
+    // The projector's variants only where a photo puzzle needs it (elsewhere P compiles its own on
+    // first use), its images in mirrors only where an optic can form one (docs/32 § 9, N1).
+    const needs = levelNeeds({ entities: [...world.room.entities, ...world.bodies], floorPlan: world.room.floorPlan });
+    const projector = needs.photo && world.capability('projector') !== 'off';
     return {
       lamp: world.capability('lamp') !== 'off',
-      spots: projectorOn ? 1 + (optics ? PHOTO_LIMITS.reflections : 0) : 0,
+      spots: projector ? 1 + (needs.opticImages ? PHOTO_LIMITS.reflections : 0) : 0,
     };
   }
   function readyToSimulate() {
