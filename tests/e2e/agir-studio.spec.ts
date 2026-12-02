@@ -937,8 +937,8 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await tools.getByRole('slider', { name: 'Rotation' }).fill('2');
   await expect(tools.locator('[data-turn-label]')).toHaveText('15°');
   await expect(right.locator('[data-edit-message]')).toContainText('tournent librement');
-  // Nothing selected: the room panel (robot start, structure) and its wiring, no object fields.
-  await expect(right.getByRole('button', { name: 'Placer le départ du robot' })).toBeVisible();
+  // Nothing selected: the room summary (its settings in « Réglages niveau ») and its wiring, no object fields.
+  await expect(right.getByRole('button', { name: 'Réglages niveau…' })).toBeVisible();
   await expect(right.locator('[data-transform]')).toBeHidden();
   await expect(signals).toBeVisible();
   // A wall: textured material (roughness, emission, metal), no wiring.
