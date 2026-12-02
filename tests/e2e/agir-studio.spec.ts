@@ -442,6 +442,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
   expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
+  // « Garder les proportions » only shows with the scale tool.
+  await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeHidden();
   // The bar over the view: grid 5 cm, rotation 10°, « Supprimer » greyed out without a selection.
   const bar = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
   await expect(bar.getByLabel('Grille')).toHaveValue('0.05');
@@ -473,6 +475,7 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   const bottom = Number(await panel.getByLabel('Y (m)').inputValue()) - h0! / 2;
   await editorTool(page, 'Échelle');
   await expect(canvas).toHaveAttribute('data-edit-tool', 'scale');
+  await expect(tools.getByRole('button', { name: 'Garder les proportions' })).toBeVisible();
   const scaleHandle = async () => {
     let last = '';
     await expect.poll(async () => {

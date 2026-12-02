@@ -55,6 +55,8 @@ const paths = {
   trash: '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/>',
   paste: '<path d="M9 4h6v3H9z"/><path d="M15 5h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3"/><path d="M9 12h6M9 16h4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  /** Uniform scale: the diagonal of a square, arrows at both corners. */
+  ratio: '<rect x="4" y="4" width="16" height="16" rx="1.5" stroke-dasharray="3 2"/><path d="M7 17L17 7"/><path d="M12 7h5v5"/><path d="M7 12v5h5"/>',
   scale: '<rect x="4" y="11" width="9" height="9"/><path d="M13 11l7-7M15 4h5v5"/>',
   chain: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   chainOff: '<path d="M15 12l3-3a4 4 0 0 0-5.7-5.7L10 5.6"/><path d="M9 12l-3 3a4 4 0 0 0 5.7 5.7l2.3-2.3"/><path d="M4 4l16 16"/>',
