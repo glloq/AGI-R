@@ -1,0 +1,76 @@
+# 17 — Registre des décisions, limites restantes, feuille de route
+
+## 1. Décisions prises pendant le chantier
+
+| # | Décision | Raison | Trace |
+|---|---|---|---|
+| D1 | Fusionner la branche documentaire `claude/charming-newton-2mugbb` (docs/38, ADR 0045) dans la branche de travail | Les décisions du concepteur sur l'éclairage y sont ; les nouveaux ADR partent de 0046 | avance rapide, branche d'origine intacte |
+| D2 | Ne pas optimiser la logique (phase large, capteurs sur invalidation, ECS) | Tick ≤ 44 µs, 0,13 % du budget ; risque pour le rejeu | [00 § 4](00-reference-initiale.md), [08](08-audit-mecanismes-physique.md) |
+| D3 | Travailler d'abord sur les pixels : lectures d'ombre, puis résolution | > 95 % du temps d'une image | [04 § 1](04-audit-cpu-gpu-memoire.md) |
+| D4 | Filtrage d'ombre par uniforme plutôt que par type d'ombre du renderer | Aucune recompilation, réglable par lumière, garde le filtrage matériel | [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md) |
+| D5 | Une lecture en Éco et Normal, bord doux en Qualité | +32 à +48 % mesuré en Normal | ADR 0046 |
+| D6 | Schéma v20 pour trois politiques facultatives ; migrations en table | Compatibilité : v19 → v20 ne change que le numéro | ADR 0046 |
+| D7 | Manifeste de niveau recalculé, jamais stocké | Pas de donnée dérivée à migrer | [ADR 0047](../adr/0047-compilateur-de-niveau.md) |
+| D8 | Résolution adaptative en option du joueur, désactivée par défaut | docs/03 : facultative, jamais imposée | [ADR 0048](../adr/0048-resolution-adaptative.md) |
+| D9 | Garder l'index de `World` sans gain de temps mesuré | Plus simple que le code remplacé, allocations −10 %, états identiques | [11 § 4](11-benchmarks.md) |
+| D10 | Frontières de couches vérifiées par `npm test` | Empêche le retour des dépendances croisées | `tests/architecture.test.ts` |
+| D11 | Pas de gestionnaire central de ressources | Ni fuite ni pression mémoire mesurées | [14](14-contrat-ressources.md) |
+| D12 | Ne pas découper `session.ts`, `world.ts`, `view.ts` dans ce chantier | Refonte sans gain mesurable et à fort risque de régression ; la cible et l'ordre sont documentés | [01 § 10](01-audit-structurel.md) |
+| D13 | Pas de BSP, PVS, portails, LOD, instanciation, KTX2, Meshopt | Salles ≤ 5 900 triangles, ≤ 80 appels, textures ≤ 31 Mio | [03](03-techniques-historiques.md), [06](06-audit-geometrie.md) |
+
+## 2. Décisions à valider par le concepteur
+
+| # | Question | Proposition | Effet |
+|---|---|---|---|
+| V1 | Activer la résolution adaptative par défaut ? | Oui en Éco et Normal après qualification sur HD 4400 / HD 520 | Modifie docs/03 (« jamais imposée ») |
+| V2 | Garder le bord net des ombres en Normal ? | Oui ; comparer sur la scène d'indice d'ombre avant de fusionner dans `main` | Aspect du profil par défaut |
+| V3 | Renommer le profil « Fluidité » en « Qualité » dans l'interface (M6 de docs/32) | Oui : il coûte le plus | Libellés, documentation |
+| V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
+| V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |
+| V6 | Projecteur indépendant à disquette (§ 13) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond global de 3 | [07 § 3](07-audit-optique.md) |
+| V7 | Objectifs d'énigme dans les données du niveau et diagnostic « pourquoi » (§ 15) | `explain(id)` pur sur le graphe de signaux, sans second moteur | [08 § 5](08-audit-mecanismes-physique.md) |
+
+## 3. Limites restantes
+
+- **Aucune qualification matérielle.** Toutes les mesures de rendu viennent d'un Chromium sans tête en rendu logiciel. Firefox n'a pas été exécuté.
+- **Mémoire graphique réelle** non mesurable ; seule l'estimation des textures existe.
+- **Lumières éteintes au coût plein**, pas de lumière cuite : le plus gros gain restant côté pixels (LO-2, LO-8).
+- **Les trois fichiers concentrés** (`session.ts` 1 070 lignes, `world.ts` 1 450, `view.ts` 1 360) ne sont pas découpés.
+- **`View` embarque les outils d'édition** dans le Player (gizmo, coupe des murs).
+- **Capteurs réévalués à chaque tick**, `getObjectByName` par optique et par image, diagnostics de la session recalculés par passe : relevés, non traités, coût sous le seuil de mesure.
+- **Anomalies à instruire** : 59 programmes liés pour B06 en Éco (23 ailleurs) ; tâche de 1,8 s au chargement en Qualité.
+- **Régulateur de résolution** réglé sans matériel réel.
+- **Onglet du Lab** : pas de section « Harmonisation graphique », pas de comparaison de profils dans la vue.
+
+## 4. État des lots
+
+| Lot | Intitulé | État | Preuve |
+|---|---|---|---|
+| L00 | Audit et référence initiale | **Fait** | [00](00-reference-initiale.md), [01](01-audit-structurel.md)–[10](10-audit-interfaces.md) |
+| L01 | Instrumentation et benchmarks | **Fait** (outils) ; campagne matérielle non faite | [11](11-benchmarks.md) |
+| L02 | Modularisation | **Partiel** : frontières verrouillées par test, un module déplacé ; découpage des trois gros fichiers documenté, non fait | `tests/architecture.test.ts` |
+| L03 | Compilation des niveaux | **Partiel** : manifeste implémenté et testé ; pas de classement des lumières ni de zones | [12](12-contrat-compilateur-niveau.md) |
+| L04 | Visibilité | **Écarté sur mesure** | [06 § 4](06-audit-geometrie.md) |
+| L05 | Géométrie et assets | **Audit seul** | [06](06-audit-geometrie.md) |
+| L06 | Éclairage et ombres | **Partiel** : une lecture, ombre de la lampe dans le noir ; lumières fixes non faites | ADR 0046 |
+| L07 | Matériaux | **Audit seul** | [02 § 2](02-etat-des-fonctionnalites.md) |
+| L08 | Mémoire et compression | **Audit seul ; compression écartée sur mesure** | [04 § 4](04-audit-cpu-gpu-memoire.md) |
+| L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; anomalies relevées | [04 § 5](04-audit-cpu-gpu-memoire.md) |
+| L10 | Physique et mécanismes | **Partiel** : index, déterminisme prouvé | [11 § 4](11-benchmarks.md) |
+| L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
+| L12 | Validation des énigmes | **Audit seul** ; dépendances des sorties dans le manifeste | [08 § 5](08-audit-mecanismes-physique.md) |
+| L13 | Assemblages et animations | **Non commencé** | — |
+| L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative implémentée et testée | [13](13-contrat-ordonnanceur.md) |
+| L15 | Gestion centrale des ressources | **Contrat seul** | [14](14-contrat-ressources.md) |
+| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; audit des interfaces non appliqué | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
+| L17 | Qualification | **Non commencé** (aucun matériel) | — |
+
+## 5. Feuille de route proposée
+
+1. **Qualifier L06 et L14 sur matériel** (HD 4400, HD 520 ; Chromium et Firefox ; protocole complet) et trancher V1, V2.
+2. **LO-2 puis LO-8** : lumières éteintes sans coût, puis lumières fixes cuites par pièce, en s'appuyant sur le manifeste.
+3. **Instruire les deux anomalies de chargement** (programmes en Éco sur B06, tâche de 1,8 s en Qualité).
+4. **Test navigateur de 50 allers-retours** et captures par profil des scènes d'indice.
+5. **V7 puis V6** : diagnostic « pourquoi » et objectifs dans les données, puis projecteur à disquette.
+6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
+7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.

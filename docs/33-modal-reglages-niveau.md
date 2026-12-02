@@ -156,6 +156,10 @@ Messages affichés pendant le chargement **de ce niveau**. Contrat au § 5.
 
 Pas demandé, mais c'est le LS-4 de docs/30, et le modal sert à « tester puis exporter » : erreurs de schéma, avertissements de capacités, de Ghost, de Browser Protocol et de chargement, chacun avec un lien « Sélectionner » ou « Ouvrir le réglage ». Rien n'est stocké. Le compteur du pied de modal en est le résumé. On peut aussi le réduire à ce compteur et à une liste dans le pied si l'on veut garder six onglets.
 
+### 3.8 Moteur & performances (ajouté par l'audit du moteur, schéma v20)
+
+Huitième onglet, entre « Chargement » et « Vérification » : ce que le moteur fera du niveau dans chaque profil (lumières, cartes d'ombre, pire cas avec les projections, décor fusionné), trois politiques facultatives (`settings.engine` : bord doux des ombres, ombre de la lampe du robot, résolution adaptative) et les mesures de la vue en cours. Aucun de ces réglages ne change la logique d'une énigme. Détail : [docs/engine/15](engine/15-reglages-moteur-lab.md) ; décision : [ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md).
+
 ## 4. Browser Protocol — proposition de contrat
 
 ### 4.1 Intention

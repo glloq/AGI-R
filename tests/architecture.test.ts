@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { expect, test } from 'vitest';
 
 /**
- * Layers of the engine (docs/engine/05-architecture.md): core ← content ← runtime ← rendering ←
+ * Layers of the engine (docs/engine/01-audit-structurel.md § 9–10): core ← content ← runtime ← rendering ←
  * apps, three.js in rendering and apps only, no import cycle. The rules live in
  * tools/engine-audit/import-graph.mjs, which reads the real imports of `src/`.
  */

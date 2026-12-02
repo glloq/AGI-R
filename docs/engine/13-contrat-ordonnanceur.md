@@ -1,0 +1,41 @@
+# 13 — Contrat de l'ordonnanceur adaptatif
+
+Code : `src/core/resolution-governor.ts`, branché dans `src/apps/session.ts`. Tests : `tests/resolution-governor.test.ts` (horloge simulée). Décision : [ADR 0048](../adr/0048-resolution-adaptative.md).
+
+## Classement du travail
+
+| Classe | Exemples | Peut être réduit sous charge ? |
+|---|---|---|
+| **Fonctionnel** | simulation à pas fixe, signaux, capteurs, optique logique, marquages, spot d'indice, projections photo (3), branches laser (8), entrées | **Jamais.** Mêmes valeurs dans tous les profils (`tests/optics-parity.test.ts`). |
+| **Informatif** | voyants d'état, écrans de console, HUD, lampes de salle hors indice | Réduit par le **profil** seulement (budget de lumières), jamais par la charge ; un voyant garde toujours son état lisible. |
+| **Décoratif** | bord doux des ombres, ombre du soleil et de la lampe hors salle sombre, reflets d'environnement, ombres de contact, résolution au-delà du lisible | Oui : par le profil, et pour la résolution par le régulateur. |
+
+## Ce qui existe
+
+| Mécanisme | Déclencheur | État |
+|---|---|---|
+| Rendu à la demande : aucune image tant que la signature de l'image ne change pas | par image | Implémenté et testé (antérieur) |
+| Cartes d'ombre en cache, invalidées par lumière | mouvement d'un corps qui projette | Implémenté et testé (antérieur) |
+| Budgets par profil (lumières, ombres, taille des cartes, reflets, échelle) | choix du joueur | Implémenté et testé (antérieur) |
+| Filtrage d'ombre par profil et par niveau | profil, réglage du niveau | **Implémenté et testé (L06)** |
+| Résolution adaptative | cadence mesurée | **Implémenté et testé (L14)**, non qualifié matériel |
+| Choix automatique du profil initial selon la machine (M2 de docs/32) | premier lancement | Absent |
+| Fréquence réduite des écrans et effets secondaires | charge | Absent |
+
+## Résolution adaptative : règles
+
+1. **Facultative.** Désactivée par défaut ; le joueur l'active dans « Réglages » (docs/03 : jamais imposée). Un niveau peut l'interdire (`settings.engine.adaptiveResolution: "off"`). Jamais en édition. Le Benchmark garde une résolution fixe, sauf `?adaptive=1`, inscrit dans le rapport.
+2. **Ne touche qu'aux pixels de la vue 3D.** Ni la simulation, ni la cadence cible (20 ou 30), ni les lumières, ni l'interface (qui reste à la résolution native).
+3. **Baisse sur preuve.** L'intervalle entre deux images dessinées dépasse la période cible de plus de 11 % pendant 1,5 s cumulée : un palier de 12,5 % par axe en moins. Plancher : 50 % par axe.
+4. **Remonte par essai.** La cadence étant plafonnée, tenir la cible ne dit pas la marge. Après 8 s à la cible, le régulateur essaie un palier de plus ; si l'essai échoue (0,75 s sous la cible), il revient et double l'attente avant le prochain essai, jusqu'à 2 min. Un essai qui tient remet l'attente à 8 s.
+5. **Stabilisation.** 0,75 s ignorée après chaque changement (les premières images à une nouvelle taille paient leurs tampons).
+6. **Pauses.** Un intervalle de plus de 1,5 s (onglet caché, chargement) ou un retour de repos (rendu à la demande) n'est pas une cadence : les compteurs repartent de zéro, la résolution ne change pas.
+7. **Visible.** `data-render-scale` sur le canevas ; affiché dans l'onglet du Lab et dans le rapport du Benchmark.
+
+Vérifié sur horloge simulée : aucune action quand la cadence tient ; descente par paliers jusqu'au premier qui tient ; plancher respecté ; une saccade isolée toutes les 40 images ne déclenche rien ; sur une machine qui ne tient pas le palier supérieur, moins de 5 % du temps passé au-dessus et 3 à 8 essais en dix minutes ; retour à 100 % quand la charge disparaît.
+
+## Limites connues
+
+- Le régulateur juge la cadence, pas le temps GPU : sur un écran à 60 Hz, la quantification des intervalles (50 / 66,7 ms) peut retarder une décision d'une demi-seconde. À observer sur matériel.
+- Pas de résolution différente par zone de l'image ni de mise à l'échelle des cartes d'ombre : non implémenté, non prévu sans mesure.
+- Le plancher de 50 % et les délais sont des valeurs de départ, non réglées sur matériel réel.

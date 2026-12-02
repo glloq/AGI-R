@@ -1,5 +1,5 @@
 /**
- * Simulation benchmark (docs/engine/04-audit-cpu.md): cost of one fixed tick of the logical world
+ * Simulation benchmark (docs/engine/04-audit-cpu-gpu-memoire.md): cost of one fixed tick of the logical world
  * in every Lab scene and campaign room, without WebGL nor DOM. Deterministic inputs (the seeded
  * trajectories of the benchmark page); the final snapshot of each run is fingerprinted, so that an
  * optimisation of the simulation can be proved to leave every state identical.
