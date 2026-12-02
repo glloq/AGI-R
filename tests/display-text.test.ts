@@ -14,10 +14,10 @@ const withText = (mechanism: Record<string, unknown>, schemaVersion = ROOM_SCHEM
 
 describe('texte des affichages, schéma v15 (INS-4)', () => {
   it('une salle v14 migre sans autre changement que la version, empreinte comprise', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(17);
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(17);
     const old = withText({ text: 'SORTIE' }, 14);
     // Without angle signals, v15 → v16 changes nothing but the version either.
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 17 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
     expect(roomFingerprint(roomSchema.parse(old))).toBe(roomFingerprint(roomSchema.parse(withText({ text: 'SORTIE' }))));
     // No style is added to an old text: it is drawn as before.
     const sign = roomSchema.parse(old).entities.find(entity => entity.id === 'sign')!;

@@ -118,7 +118,7 @@ function stepPanel(affordance: Extract<Affordance, { kind: 'dial' | 'detents' }>
 }
 
 /**
- * Rotary selector (v17, docs/35): its named positions as a group of buttons; a click, or the
+ * Rotary selector (v18, docs/35): its named positions as a group of buttons; a click, or the
  * arrows, goes straight to a position (set-step, validated by the world).
  */
 function choicesPanel(affordance: Extract<Affordance, { kind: 'choices' }>, context: PanelContext): Panel {
@@ -169,7 +169,7 @@ function choicesPanel(affordance: Extract<Affordance, { kind: 'choices' }>, cont
   };
 }
 
-/** Keypad (v17): digits typed (buttons or keyboard), then « Valider » sends the number to the world. */
+/** Keypad (v18): digits typed (buttons or keyboard), then « Valider » sends the number to the world. */
 function keypadPanel(affordance: Extract<Affordance, { kind: 'keypad' }>, context: PanelContext): Panel {
   const status = statusLine();
   let typed = '';

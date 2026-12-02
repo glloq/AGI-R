@@ -4,7 +4,7 @@ import { loadingSlot, nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
-import { REST_AIM } from '../runtime/robot-body';
+import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
@@ -31,6 +31,9 @@ import type { KitPack } from './kit/pack';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
 import { SuspensionRig } from './suspension-rig';
+import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
+
+const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
@@ -51,6 +54,8 @@ export interface RobotLook extends PhotoAim {
   charge?: number;
   /** Corrections of the projected picture (keystone, mirrors). */
   adjust?: SlideAdjust;
+  /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
+  mood?: MoodPose;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
@@ -556,7 +561,11 @@ export class View {
     if (!this.visual) {
       this.lowPoly.crouch(look.charge ?? 0);
       this.lowPoly.holdObject(Boolean(world.heldObject));
-      this.lowPoly.pointHead(world.body.head, look.yaw, look.pitch, look.roll ?? 0);
+      // A mood adds to the aim, within the neck's travel and the head's limits.
+      const mood = look.mood ?? NEUTRAL_MOOD;
+      this.lowPoly.express(mood);
+      this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
+        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
     }
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).

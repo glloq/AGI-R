@@ -537,7 +537,7 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
   background: linear-gradient(158deg, var(--lp-plate-lit) 0 34%, var(--lp-plate) 34% 72%, #18262e 72% 100%);
 }
 .focus-panel.focus-answer, .focus-panel.focus-console, .focus-panel.focus-read { width: min(26rem, calc(100% - 24px)); }
-/* Rotary selector and keypad panels (v17, docs/35). */
+/* Rotary selector and keypad panels (v18, docs/35). */
 .focus-panel.focus-choices, .focus-panel.focus-keypad { width: min(20rem, calc(100% - 24px)); }
 .focus-choice-list { display: grid; gap: 6px; }
 .focus-choice-list button { text-align: left; }

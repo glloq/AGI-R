@@ -1,6 +1,87 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Signaux en crans et nombres », « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
+
+Base `700f988`, branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `707620c`. Conception et décisions du concepteur (Q1–Q6 acceptées) : [docs/35](35-signaux-crans-et-nombres.md) ; décision : [ADR 0042](adr/0042-signaux-crans-et-nombres.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Schéma v16.**
+  - Deux types de signal : oui/non et nombre. Un levier ou une manivelle envoie son cran (1 à N).
+  - Les pièces qui bougent déclarent leurs `positions` : régulières ou une valeur par cran, en degrés ou en pourcentage. Sans commande, elles se tiennent à la position du cran 1.
+  - Nouveaux mécanismes : `compare` (égal, au moins, au plus, entre, l'un de), `sum`, `number-select`, `to-number`. La transmission devient « × et + ».
+  - Disparaissent : le seuil et la fenêtre d'angle, la somme et le sélecteur d'angle, le rapport `factor` des liaisons, `slider.radians` et `gear.phase`.
+- **Migration v15 → v16 exacte ou refusée** (`content/signal-migration.ts`). Une référence enregistrée avec le moteur à angles avant tout changement (commit `94b1918`, 35 salles, 472 positions des commandes) est rejouée par `tests/signal-equivalence.test.ts`. Les états de tous les mécanismes, les places des portes et coulisses, les orientations des pièces optiques, les inclinaisons des cardans, les ouvertures des diaphragmes et les détecteurs éclairés sont **identiques**.
+- **Instantanés v2** : un instantané v1 (angles) est converti au cran le plus proche (testé).
+- **Panneau du joueur** : inchangé.
+- **Trace des signaux** (diagnostic) : en crans, degrés et pourcentages.
+- **Inspecteur (SN-2)** :
+  - fiche « Positions » (régulières ou une valeur par cran, « Suivre les crans du levier ») ;
+  - fiche « Comparateur », avec la phrase « Actif quand « Levier » est au cran 3 » ;
+  - « *Levier* au cran… » dans les connexions d'une entrée oui/non, qui ajoute et relie un comparateur ;
+  - lignes « Tourne selon le cran de » ;
+  - catalogue complété (Comparateur, Somme, Sélecteur de nombre, Oui/non en nombre) ;
+  - le rapport des liaisons est retiré.
+- **Scènes TypeScript** réécrites au format v16 avec `positionsOfDetents` ; les scènes JSON et les salles de campagne passent par la migration.
+- **Tailles** (gzip -9, après fusion) : module d'édition 56,9 → 58,2 Kio, CSS 8,77 → 8,74 Kio, démarrage 4,67 Kio, page du Lab 11,2 Kio (inchangés). Coût en jeu non mesuré sur matériel.
+- **Vérification** (arbre fusionné avec `main`) : `npm run typecheck`, `npm run lint`, `npm test` (95 fichiers, 650 tests, dont 36 d'équivalence, 7 de signaux en nombres et le test de refus d'une salle intraduisible) et `npm run build` passent.
+- **E2e** (Chromium 1243, SwiftShader, 3 workers) :
+  - avant la fusion : 127/127 ;
+  - après la fusion : 126/127. L'échec est « termine la campagne au clavier jusqu'au message final », dont la limite locale de 6 min a été dépassée sous la charge de 3 workers. Relancé seul, il passe 2/2 en 4,6 et 4,9 min ; la CI lui accorde 15 min.
+  - Nouveaux scénarios : SN-2 (positions, comparateur, « au cran… »).
+- **Reste** : SN-3 (sélecteur rotatif, bouton à N positions, clavier à chiffres), nombre d'appuis du compteur en sortie, compte de tours de la manivelle (option), docs/22 et docs/27 encore rédigés en angles.
+
+## Inspecteur contextuel, lots INS-1 à INS-6 (2026-12-02)
+
+Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Squelette unique** : nom et type en clair (`entityKind`), Apparence, Fonctionnement (ex-« Interactions »), Lecture (E) repliée et sur demande, Place et taille repliée avec la taille sur sa ligne de titre. Une section sans rien pour l'objet n'apparaît pas (mur, sol, décor du kit : pas de Fonctionnement). Raison d'absence de matériau et aide des faces en info-bulle ; ligne « Mode édition », « Décor fixe » et message « … ou en JSON » retirés. Finition (rugosité, émission, métal) repliée.
+- **Connexions de la sélection seulement**, par nom (`content/connections.ts`, pur) : entrées avec leur source ou « commandée par », sortie avec ses destinations et « Relier la sortie à » (ports compatibles et libres), × par liaison, un nom choisit l'objet. Sans sélection : « Câblage de la salle » replié. État replié retenu par le navigateur (`localStorage`, facultatif).
+- **Un seul éditeur d'affichage** : le contenu est dans Apparence (vignettes visibles dès la première sélection, ce qui corrige un défaut), visibilité et indice dans Fonctionnement. Le doublon « Affichage » d'`object-panel.ts` est retiré.
+- **Application immédiate** : terminal, console, disquette, crans du levier et lecture s'appliquent seuls ; aucun bouton « Appliquer » dans l'éditeur du Lab.
+- **Capacités rendues éditables** : couleur d'un texte ou d'un symbole peint, style du document (Note ou Panneau), disquette emportée d'une salle à l'autre, console allumée au départ.
+- **Défaut corrigé** : modifier l'apparence d'un affichage effaçait son écran de superposition (`match`).
+- **Mesures** (relevé navigateur de 44 objets, hauteur de l'inspecteur à 294 px de large) : interrupteur 1 392 → 646 px, terminal 1 924 → 842, affiche 2 913 → 1 014, sol 1 652 → 568, décor du kit 1 015 → 279. Tableau complet dans docs/34 § 8. Temps de construction du panneau non mesuré.
+- **Tailles de build** (gzip -9, base `018087a` → branche) : module d'édition chargé à « Éditer » 50,9 → 51,8 Kio ; CSS 8,40 → 8,52 Kio ; démarrage et page du Lab inchangés. Aucun effet sur le rendu, le runtime ni le schéma (v14).
+- **Vérification** : `npm run typecheck`, `npm run lint`, `npm test` (91 fichiers, 595 tests, dont les nouveaux tests du profil d'inspecteur et des connexions) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, `--workers=3`) : **121/121 passés**. Les scénarios touchés sont réécrits sur la nouvelle interface : liaison par « Relier la sortie à », câblage de la salle, lecture repliée, finition repliée, Place et taille repliée, sans bouton « Appliquer ».
+
+**INS-2 (même jour)** : descripteurs des champs de mécanisme (`content/mechanism-fields.ts`). Chaque clé de chaque mécanisme a un libellé français, une unité, une conversion (degrés, %) et un groupe (principal ou réglages fins), ou bien le nom de la section qui la règle. La couverture est vérifiée par le type TypeScript et par `tests/mechanism-fields.test.ts`, qui compare au schéma zod et aux valeurs des scènes livrées.
+- **Champs devenus éditables** : ordre d'une séquence, ouverture d'une coulisse, grille d'une matrice photosensible, écran de superposition d'un affichage, réaction de la console à une disquette, type, luminaire et orientation d'une lumière, transmission par canal d'un filtre, spectres absents (« Toutes les couleurs »).
+- **Défaut corrigé** : un bouton du panneau (séquence, matrice) ne redessinait pas le panneau tant qu'il gardait le focus.
+- **Tailles** (gzip -9) : module d'édition 51,8 → 55,1 Kio, CSS 8,52 → 8,61 Kio ; démarrage et jeu inchangés.
+- **Vérification** : typecheck, lint, `npm test` (92 fichiers, 601 tests) et build passent. E2e à 3 workers : 121/122. L'échec est « filtre partiel, diaphragme et matrice photosensible », un scénario de conduite en temps réel qui ne touche pas l'éditeur ; relancé seul, il passe 2/2. Le nouveau scénario INS-2 (compteur, degrés d'une coulisse, séquence, lentille cylindrique, matrice) passe.
+
+**INS-4 (même jour), schéma v15** ([ADR 0041](adr/0041-texte-des-affichages-v15.md)) : texte d'affichage sur 4 lignes de 40 caractères et `textStyle` facultatif (police système, gras, alignement, taille, plaque de fond).
+- **Migration v14 → v15** neutre : ne change que la version, avec une empreinte de rejeu identique (testé).
+- **Rendu** en 512 px pour un texte de plusieurs lignes.
+- **Inspecteur** : six styles prêts (Peint, Panneau, Danger, Étiquette, Plaque gravée, Écran), puis les réglages fins.
+- **Défaut corrigé** : la valeur d'un curseur flottait sur son libellé.
+- **Vérification** : `npm test` (93 fichiers, 604 tests), typecheck, lint et build passent. Rendu vérifié par capture (panneau, étiquette et écran sur deux lignes). E2e à 3 workers : 121/123.
+  - Échec 1 : un test de l'ancien atelier attendait `"schemaVersion": 14`. Il est corrigé en 15.
+  - Échec 2 : un test lisait la barre d'outils avant son chargement à la demande. Il attend désormais ses 5 boutons.
+  - Les deux passent ensuite 2/2. Le nouveau scénario INS-4 (texte sur deux lignes, style Étiquette, retour à Peint) passe.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 55,1 Kio, CSS 8,61 → 8,67 Kio, démarrage inchangé (4,67 Kio).
+
+**INS-5 (même jour)** : fiches spécialisées.
+- **Terminal** : réponses en liste (×, « + Ajouter ») et « Tester une réponse », qui donne le verdict du jeu avec `normalizeAnswer`, Ghost Protocol compris.
+- **Levier** : un cran choisi dans l'aperçu se règle au curseur, avec « + Cran après celui-ci » et « Retirer ce cran » (`moveDetent`, `addDetent` et `removeDetent` sont purs et testés).
+- **Portes** : « S'ouvre quand » et « Se déverrouille quand ».
+- **Mécanismes sans réglage** : une ligne d'usage chacun.
+- **Défaut corrigé** : « Lecture (E) » ne se réaffichait pas quand le panneau se remplissait après la sélection. En conséquence, un mur de salle fermée (bloc ordinaire, pas une structure du plan d'étage) propose désormais sa lecture, repliée, conformément à Q2. Le test d'INS-1 qui s'appuyait sur l'ancien défaut est corrigé.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 56,3 Kio, CSS 8,67 → 8,71 Kio.
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 121/124.
+  - Le test du mur est corrigé comme ci-dessus.
+  - Deux scénarios de jeu en temps réel ont échoué sous charge : « secret visuel moire » et « filtre partiel, diaphragme et matrice photosensible ». Relancés, puis comparés au commit de base `018087a` dans les mêmes conditions (3 workers), « moire » passe 9/9 sur la base comme sur la branche, et « filtre partiel » 4/4 sur la base. Ce sont des échecs de timing sous charge, qui existent indépendamment de l'éditeur.
+  - Le nouveau scénario INS-5 passe.
+
+**INS-3 et INS-6 (même jour), plan de l'inspecteur terminé (docs/34 § 8)** :
+- **INS-3** :
+  - une seule couleur à l'écran : celle du corps sans matériau, « Couleur du matériau » (teinte) avec un matériau ;
+  - placement « Motif répété » (taille, rotation) ou « Image ajustée à la face » (`uv.mode = 'fit'`), exclusifs ; les champs ignorés par le moteur en mode ajusté sont masqués.
+- **INS-6** :
+  - ligne de câblage dans les fiches : « S'allume quand », « Monte quand », « Se met en place quand », « Suit l'angle de » ;
+  - rapport des liaisons d'angle (`factor`, −16 à 16, 0 refusé, 1 non enregistré) éditable aux deux bouts dans Connexions.
+- **Tailles** (gzip -9) : module d'édition 56,3 → 56,9 Kio, CSS 8,71 → 8,77 Kio, démarrage 4,67 Kio (inchangé).
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 125/126. L'échec est « mémorise les impulsions A, C, B », un scénario de conduite au clavier qui a dépassé son temps sous charge ; relancé seul, il passe 3/3. Les nouveaux scénarios INS-3 et INS-6 passent, ainsi que les anciens scénarios de matériaux du Lab et de l'atelier.
+- **Hors lots, à décider** : sélection multiple dans l'inspecteur, cube de faces cliquable, angle libre dans Place et taille, mesure du temps de construction du panneau.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +112,18 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Humeurs de R‑01 : petites animations de présentation (2026-12-02)
+
+Décision : [ADR 0043](adr/0043-humeurs-du-robot.md). Catalogue, décisions du concepteur et état détaillé : [docs/36](36-animations-robot.md).
+
+- **Module pur** `runtime/robot-mood.ts` : attente (coup d’œil, regard vers le joueur, soupir, chenille qui tapote, somnolence, sommeil, réveil en sursaut), vertige au bord d’un vide de plus de 30 cm après le délai d’inactivité, chute et étourdissement, petit « oui », bonne réponse, petite danse à la sortie déverrouillée, petit « non », mauvaise réponse, étonnement, panne et remise en marche.
+- **Modèle low poly seulement, axes existants** : châssis, chenilles, cou, tête. Ni yeux, ni bras, ni GLB détaillé. Présentation seulement : monde, rejeu et sauvegarde inchangés (`World.dropAhead` lit le sol sans rien modifier).
+- **Réglage du niveau** (schéma **v17**, migration v16 → v17) : `settings.idleReactions` dans l’onglet Robot des réglages, sous les capacités. **Réglage du joueur** : « Animations réduites » dans Réglages (garde réussite, échec et panne).
+- **Rendu** : une pose tenue (au bord, endormi) ne dessine aucune image ; une animation dessine à la cadence de rendu habituelle pendant sa durée.
+- **Scène Lab** « Humeurs de R‑01 » (`?page=sandbox&scene=humeurs`) : départ au bord d’une caisse de 50 cm, délai de 10 s, terminal, porte retardée et sortie.
+- **Vérification** (arbre fusionné avec `main`, schéma v17) : `npm run typecheck`, `npm run lint`, `npx vitest run` (96 fichiers, 664 tests) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, 3 workers, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`) : 129/130, dont les 3 scénarios de `tests/e2e/robot-mood.spec.ts`. L’échec est « secret visuel cipher », un scénario de conduite qui a dépassé sa limite locale de 30 s sous la charge de 3 workers ; relancé seul, il passe 4/4 (cipher et moire, deux fois).
+- **Limites** : non qualifié matériel (coût par image et images par minute d’attente non mesurés) ; restent B1 à B3, T2, T5 à T10, R4, R5, E3 à E5, S2 à S4 et N1 du catalogue.
 
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
 

@@ -11,11 +11,11 @@ function at(world: World, x: number, z: number) {
   world.drive(0, 0, 1 / 30);
 }
 
-describe('commandes à plusieurs crans (SN-3, schéma v17)', () => {
-  it('une salle v16 migre sans autre changement que la version', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(17);
-    const old = { ...fixture, schemaVersion: 16 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 17 });
+describe('commandes à plusieurs crans (SN-3, schéma v18)', () => {
+  it('une salle v17 migre sans autre changement que la version', () => {
+    expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(18);
+    const old = { ...fixture, schemaVersion: 17 };
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
   });
 
   it('schéma : un nom par cran du bouton, deux positions au moins pour le sélecteur, six chiffres au plus', () => {

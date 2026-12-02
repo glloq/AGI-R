@@ -3,7 +3,7 @@ import { kitAssetFits, kitAssetIds } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
-import { capabilityIds, capabilitySourcesSchema } from './level-settings';
+import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 
@@ -149,7 +149,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
   z.strictObject({ type: z.literal('timed-button'), seconds: num(0.1, 120) }),
   /**
-   * v17 (docs/35, SN-3): multi-step controls that send a number. A rotary selector has named
+   * v18 (docs/35, SN-3): multi-step controls that send a number. A rotary selector has named
    * positions (its panel shows the names); a step button goes to its next step at each press and
    * back to 1 after the last; a keypad sends the number typed and confirmed (0 before).
    */
@@ -406,7 +406,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 17;
+export const ROOM_SCHEMA_VERSION = 18;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -496,9 +496,14 @@ function toV16(document: Record<string, unknown>) {
   return toNumberSignals(document);
 }
 
-/** v16 → v17 only adds the rotary selector, the step button and the keypad (docs/35, SN-3). */
+/** v16 → v17 only adds the optional waiting reactions of the robot (`settings.idleReactions`, docs/36). */
 function toV17(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 17 };
+}
+
+/** v17 → v18 only adds the rotary selector, the step button and the keypad (docs/35, SN-3). */
+function toV18(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 18 };
 }
 
 /**
@@ -518,24 +523,26 @@ function toV17(document: Record<string, unknown>) {
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
  * v14 → v15 adds multi-line display texts and their style.
  * v15 → v16 turns angle signals into numbers (docs/35).
- * v16 → v17 adds multi-step controls (selector, step button, keypad).
+ * v16 → v17 adds the robot's waiting reactions (delay before its moods, docs/36).
+ * v17 → v18 adds multi-step controls (selector, step button, keypad, docs/35 SN-3).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 16) return toV17(document);
-  if (document.schemaVersion === 15) return toV17(toV16(document));
-  if (document.schemaVersion === 14) return toV17(toV16(toV15(document)));
-  if (document.schemaVersion === 13) return toV17(toV16(toV15(toV14(document))));
-  if (document.schemaVersion === 12) return toV17(toV16(toV15(toV14(toV13(document)))));
-  if (document.schemaVersion === 11) return toV17(toV16(toV15(toV14(toV13(toV12(document))))));
-  if (document.schemaVersion === 10) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(document)))))));
-  if (document.schemaVersion === 9) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document))))))));
-  if (document.schemaVersion === 8) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))))));
-  if (document.schemaVersion === 7) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))))));
-  if (document.schemaVersion === 6) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))))));
-  if (document.schemaVersion === 5) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))))));
+  if (document.schemaVersion === 17) return toV18(document);
+  if (document.schemaVersion === 16) return toV18(toV17(document));
+  if (document.schemaVersion === 15) return toV18(toV17(toV16(document)));
+  if (document.schemaVersion === 14) return toV18(toV17(toV16(toV15(document))));
+  if (document.schemaVersion === 13) return toV18(toV17(toV16(toV15(toV14(document)))));
+  if (document.schemaVersion === 12) return toV18(toV17(toV16(toV15(toV14(toV13(document))))));
+  if (document.schemaVersion === 11) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(document)))))));
+  if (document.schemaVersion === 10) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(document))))))));
+  if (document.schemaVersion === 9) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))))));
+  if (document.schemaVersion === 8) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))))));
+  if (document.schemaVersion === 7) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))))));
+  if (document.schemaVersion === 6) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))))));
+  if (document.schemaVersion === 5) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -546,7 +553,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))))));
+  return toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -617,7 +624,7 @@ export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
 
-/** Current document schema (v15), without migration: used for exports and JSON Schema. */
+/** Current document schema (v18), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -678,6 +685,15 @@ export const roomDocumentSchema = z.strictObject({
      * when the room becomes playable (`enter`) or when an entity's boolean output takes `value`.
      * Write only: the game never reads them back. Plain text, closed list of styles.
      */
+    /**
+     * Waiting reactions of R-01 (v17, docs/36-animations-robot.md): after `delay` seconds without
+     * any key or mouse input the robot glances around, sighs, dozes off (and feels dizzy at an
+     * edge). Presentation only. Absent: on, 30 s.
+     */
+    idleReactions: z.optional(z.strictObject({
+      enabled: z._default(z.boolean(), true),
+      delay: z._default(z.int().check(z.gte(IDLE_DELAY.min), z.lte(IDLE_DELAY.max)), IDLE_DELAY.default),
+    })),
     browserProtocol: z.optional(z.strictObject({
       console: z._default(list(z.strictObject({
         id, on: browserTrigger,

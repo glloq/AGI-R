@@ -941,7 +941,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     add.onclick = () => redraw(() => save([...names, `Cran ${names.length + 1}`]), '[data-add-name]');
     return el('div', { className: 'answers-field' }, box, add);
   }
-  /** Rotary selector (v17): named positions; it sends the position's number (1, 2…). */
+  /** Rotary selector (v18): named positions; it sends the position's number (1, 2…). */
   function selectorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'selector' }>) {
     const axisField = mechanismField(entity, mechanism, 'axis', mechanismFields.selector.axis);
     return el('section', {}, el('h3', {}, 'Sélecteur rotatif'),
@@ -949,7 +949,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ...(axisField ? [axisField] : []),
       namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels }), 2));
   }
-  /** Step button (v17): each press goes to the next step, back to 1 after the last. */
+  /** Step button (v18): each press goes to the next step, back to 1 after the last. */
   function stepButtonSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'step-button' }>) {
     const count = el('input', { type: 'number', min: '2', max: '12', step: '1', value: String(mechanism.count) });
     count.dataset.field = 'count';

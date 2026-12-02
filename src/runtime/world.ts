@@ -905,6 +905,21 @@ export class World {
     return sampleTracks(this.bodies, entity => this.position(entity), this.player as [number, number, number], this.heading);
   }
 
+  /**
+   * Deepest drop just in front of the chassis (m; 0 on level ground or facing a wall), sampled
+   * at `distances` from the robot's centre along its heading. Read only: the robot's moods use it
+   * (vertigo at an edge), the movement never does.
+   */
+  dropAhead(distances: readonly number[] = [0.25, 0.4]) {
+    const [x, y, z] = this.player;
+    let drop = 0;
+    for (const distance of distances) {
+      const ground = groundAt(this.bodies, entity => this.position(entity), x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
+      drop = Math.max(drop, y - ground);
+    }
+    return drop;
+  }
+
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
     return groundNormal(this.bodies, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);
@@ -1268,7 +1283,7 @@ export class World {
       if (typeof prior !== 'number') return false;
       return this.commitOutput(id, (Math.round(prior) % stops) + 1);
     },
-    // v17: E moves a selector or a step button to its next step, back to 1 after the last.
+    // v18: E moves a selector or a step button to its next step, back to 1 after the last.
     selector: ({ id }, { labels }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % labels.length) + 1),
     'step-button': ({ id }, { count }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % count) + 1),
     // A keypad is typed on in its panel (`enter-number`); E alone does nothing.
@@ -1310,7 +1325,7 @@ export class World {
   }
 
   /**
-   * A number typed on a keypad and confirmed (v17): an integer from 0 with at most `digits`
+   * A number typed on a keypad and confirmed (v18): an integer from 0 with at most `digits`
    * digits, within reach. Refused otherwise; the same number again changes nothing.
    */
   private enterNumber(id: string, value: number): boolean {

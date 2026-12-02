@@ -35,9 +35,9 @@
 | `socket` | | Actif si l’objet `item` désigné est posé |
 | `lever` | | Nombre : le cran choisi (1 à N). `detents` (radians, croissants) ne règle que le dessin du levier et de son panneau. E ouvre son panneau : le joueur choisit un cran (flèches, glisser, clic). L’action `interact` (anciens rejeux) avance d’un cran et inverse le parcours aux butées |
 | `gear` | `in` nombre | « Transmission (× et +) » : sortie égale à l’entrée multipliée par `ratio`, plus `offset`. Elle tourne visiblement selon ses `positions` (une silhouette qui fait une ombre, un engrenage) |
-| `selector` | | v17. Sélecteur rotatif : nombre, la position choisie (1 à N) parmi `labels` (2 à 12 noms). E passe à la suivante ; son panneau montre les noms |
-| `step-button` | | v17. Bouton à crans : nombre, 1 à `count` ; chaque appui (E) passe au cran suivant puis revient à 1. `labels` facultatif (un nom par cran) |
-| `keypad` | | v17. Clavier à chiffres : nombre tapé puis validé dans son panneau (0 au départ), `digits` chiffres au plus (1 à 6). Avec un comparateur « égal à », un code |
+| `selector` | | v18. Sélecteur rotatif : nombre, la position choisie (1 à N) parmi `labels` (2 à 12 noms). E passe à la suivante ; son panneau montre les noms |
+| `step-button` | | v18. Bouton à crans : nombre, 1 à `count` ; chaque appui (E) passe au cran suivant puis revient à 1. `labels` facultatif (un nom par cran) |
+| `keypad` | | v18. Clavier à chiffres : nombre tapé puis validé dans son panneau (0 au départ), `digits` chiffres au plus (1 à 6). Avec un comparateur « égal à », un code |
 | `crank` | | Nombre : sa position, 1 à `stops`, qui revient à 1 après un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
 | `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
 | `sum` | `a`, `b` nombres | Somme des nombres |

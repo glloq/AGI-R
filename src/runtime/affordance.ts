@@ -29,9 +29,9 @@ export type Affordance =
   | { readonly kind: 'dial'; readonly axis: Axis; readonly stops: number; readonly index: number }
   | { readonly kind: 'detents'; readonly axis: Axis; readonly angles: readonly number[]; readonly index: number }
   | { readonly kind: 'answer'; readonly prompt: string; readonly hint?: string; readonly solved: boolean }
-  /** v17: a rotary selector, its named positions and the current one (index from 0). */
+  /** v18: a rotary selector, its named positions and the current one (index from 0). */
   | { readonly kind: 'choices'; readonly labels: readonly string[]; readonly index: number }
-  /** v17: a keypad, its number of digits and the number it sends now. */
+  /** v18: a keypad, its number of digits and the number it sends now. */
   | { readonly kind: 'keypad'; readonly digits: number; readonly value: number }
   | {
     readonly kind: 'console'; readonly power: boolean; readonly disk?: DiskInfo & { readonly text?: string; readonly accepted: boolean };
