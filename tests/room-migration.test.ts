@@ -55,3 +55,24 @@ test('v5 → v6 : ajoute seulement la fiche de lecture facultative', () => {
   expect(roomDocumentSchema.safeParse({ ...withReading, entities: [...migrated.entities, { ...withReading.entities.at(-1), inspect: { title: 'Vide' } }] }).success).toBe(false);
   expect(roomDocumentSchema.safeParse({ ...withReading, entities: [...migrated.entities, { ...withReading.entities.at(-1), inspect: { artwork: 'nope' } }] }).success).toBe(false);
 });
+
+test('v19 → v20 : ajoute seulement les réglages moteur facultatifs du niveau', () => {
+  const v19 = { ...createClosedRoom('moteur', 'Moteur', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 19 };
+  expect(migrateRoom(v19)).toEqual({ ...v19, schemaVersion: 20 });
+  const migrated = roomSchema.parse(v19);
+  expect(migrated.settings?.engine).toBeUndefined();
+  const tuned = roomSchema.parse({ ...v19, schemaVersion: 20, settings: { engine: { softShadows: 'required', lampShadow: 'off', adaptiveResolution: 'off' } } });
+  expect(tuned.settings?.engine).toEqual({ softShadows: 'required', lampShadow: 'off', adaptiveResolution: 'off' });
+  expect(roomSchema.safeParse({ ...v19, schemaVersion: 20, settings: { engine: { softShadows: 'toujours' } } }).success).toBe(false);
+});
+
+test('chaque version connue arrive à la version courante par les mêmes étapes', () => {
+  const base = createClosedRoom('chaine', 'Chaîne', { width: 4, depth: 4, height: 2.4 });
+  for (let version = 5; version < ROOM_SCHEMA_VERSION; version++) {
+    // v15 and older documents carry no angle signal here: every step only renumbers them.
+    expect(migrateRoom({ ...base, schemaVersion: version })).toEqual({ ...base, schemaVersion: ROOM_SCHEMA_VERSION });
+  }
+  // Unknown versions are left to the schema, which refuses them.
+  expect(migrateRoom({ ...base, schemaVersion: ROOM_SCHEMA_VERSION + 1 })).toEqual({ ...base, schemaVersion: ROOM_SCHEMA_VERSION + 1 });
+  expect(migrateRoom({ ...base, schemaVersion: 4.5 })).toEqual({ ...base, schemaVersion: 4.5 });
+});

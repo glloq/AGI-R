@@ -1,4 +1,5 @@
 import type { Entity } from './room';
+import type { LampShadowRule } from './engine-settings';
 
 export type LightProfile = 'eco' | 'normal' | 'fluid';
 
@@ -31,8 +32,12 @@ export interface LightPlan {
   readonly robotLamp: boolean;
 }
 
-/** Shares the profile's dynamic lights and shadow slots between the room lights, the sun and the robot lamp. */
-export function planLights(lights: readonly PlannedLight[], profile: LightProfile, sunOn: boolean): LightPlan {
+/**
+ * Shares the profile's dynamic lights and shadow slots between the room lights, the sun and the
+ * robot lamp. `lamp` is the level's rule for the head lamp's shadow (content/engine-settings.ts):
+ * `always` gives it a slot on top of the budget (dark rooms, ADR 0045 § 2), `never` none.
+ */
+export function planLights(lights: readonly PlannedLight[], profile: LightProfile, sunOn: boolean, lamp: LampShadowRule = 'budget'): LightPlan {
   const budget = LIGHT_BUDGET[profile];
   const clues = lights.filter(item => item.clue).length;
   let dynamic = budget.dynamic - 1 - clues;
@@ -60,7 +65,7 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
   const decorative = profile !== 'eco';
   const sun = decorative && sunOn && slots > 0;
   if (sun) slots--;
-  return { enabled, casting, culled, sun, robotLamp: decorative && slots > 0 };
+  return { enabled, casting, culled, sun, robotLamp: lamp === 'always' || (lamp === 'budget' && decorative && slots > 0) };
 }
 
 /**

@@ -4,6 +4,7 @@ import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
+import type { LampShadowRule } from '../content/engine-settings';
 
 type Profile = LightProfile;
 export { LIGHT_BUDGET };
@@ -98,9 +99,9 @@ export class RoomLights {
    * that ask for one, then the sun (when the room has it), then the robot lamp. Changing the
    * budget recompiles shaders once, on an explicit user action.
    */
-  setBudget(profile: Profile, sunOn: boolean): ShadowPlan {
+  setBudget(profile: Profile, sunOn: boolean, lamp: LampShadowRule = 'budget'): ShadowPlan {
     const budget = LIGHT_BUDGET[profile];
-    const plan = planLights(this.lights, profile, sunOn);
+    const plan = planLights(this.lights, profile, sunOn, lamp);
     this.culled = plan.culled;
     this.map = budget.map;
     this.base = plan;

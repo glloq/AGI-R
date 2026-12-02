@@ -7,10 +7,13 @@ import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
+import { lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
+installShadowFilter();
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import type { DebugLayers } from './debug-layers';
@@ -162,6 +165,7 @@ export class View {
   private sunOn = true;
   private environment: T.Texture | undefined;
   private profile: 'eco' | 'normal' | 'fluid' = 'normal';
+  private engine: EngineSettings | undefined;
   private world: World | undefined;
   private lighting: World['room']['lighting'];
   private cutIds = new Set<string>();
@@ -257,6 +261,7 @@ export class View {
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
+    this.engine = world.room.settings?.engine;
     this.setLighting(world.room.lighting, world);
 
     const statics = [];
@@ -395,7 +400,12 @@ export class View {
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     if (this.shadowsDirty || this.dirtyLights.size) {
-      this.castingLights ??= this.lights();
+      if (!this.castingLights) {
+        this.castingLights = this.lights();
+        // Lights created since the last plan (projection spots) take the level's filter too.
+        const radius = SHADOW_RADIUS[shadowFilter(this.profile, this.engine)];
+        for (const light of this.castingLights) light.shadow.radius = radius;
+      }
       for (const light of this.castingLights) {
         light.shadow.autoUpdate = false;
         light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
@@ -844,7 +854,7 @@ export class View {
    * per frame: changing which lights cast recompiles the shaders once.
    */
   private applyShadowPlan() {
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn);
+    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine));
     this.sun.castShadow = this.sunOn && this.shadowPlan.sun;
     this.lamp.castShadow = this.shadowPlan.robotLamp;
     // A light that no longer casts gives its shadow map back (eco: no default shadows).
@@ -857,7 +867,29 @@ export class View {
     const canvas = this.renderer.domElement;
     canvas.dataset.lightsCulled = String(this.roomLights.culled);
     canvas.dataset.shadowLights = `${this.shadowPlan.roomLights},${this.sun.castShadow ? 1 : 0},${this.lamp.castShadow ? 1 : 0}`;
+    this.applyShadowFilter();
     this.shadowsDirty = true;
+  }
+
+  /**
+   * Engine settings of the level (`room.settings.engine`): the head lamp's shadow rule and the
+   * shadow filter. Applied on load and when the author edits them, never per frame.
+   */
+  setEngineSettings(settings: EngineSettings | undefined) {
+    if (JSON.stringify(settings ?? {}) === JSON.stringify(this.engine ?? {})) return;
+    this.engine = settings;
+    this.applyShadowPlan();
+    this.changes++;
+  }
+
+  /**
+   * One read or five per shadowed pixel (shadow-filter.ts): a uniform of each light, so neither
+   * a profile change nor a light created later (projection spots) compiles a shader for it.
+   */
+  private applyShadowFilter() {
+    const filter = shadowFilter(this.profile, this.engine);
+    this.renderer.domElement.dataset.shadowFilter = filter;
+    if (applyShadowFilter(this.scene, filter)) this.changes++;
   }
 
   /**
@@ -866,6 +898,7 @@ export class View {
    * environment reflections. The environment is built once, the first time it is asked for.
    */
   setLighting(lighting: World['room']['lighting'], world: World) {
+    const lampWas = lampShadowRule(this.lighting, this.engine);
     this.lighting = lighting;
     this.world = world;
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
@@ -877,7 +910,8 @@ export class View {
     this.sunOn = lighting?.sun ?? true;
     this.sun.visible = this.sunOn;
     // Switching the sun frees or takes a shadow slot (the robot lamp may get it).
-    if (sunWas !== this.sunOn || this.lampShadowKey === 'init') this.applyShadowPlan();
+    // So does a room made dark or lit again by its author (ADR 0045 § 2), in the editor only.
+    if (sunWas !== this.sunOn || this.lampShadowKey === 'init' || lampWas !== lampShadowRule(lighting, this.engine)) this.applyShadowPlan();
     this.sun.intensity = lighting?.key?.intensity ?? 2.4;
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     if (lighting?.fill) fillHarmonics(lighting.fill, this.fill.sh);

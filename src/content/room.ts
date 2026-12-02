@@ -4,6 +4,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMateria
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
+import { engineSettingsSchema } from './engine-settings';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
@@ -414,7 +415,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 19;
+export const ROOM_SCHEMA_VERSION = 20;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -520,6 +521,28 @@ function toV19(document: Record<string, unknown>) {
 }
 
 /**
+ * v19 → v20 only adds the optional engine settings of the level (`settings.engine`: shadow
+ * filtering, head lamp shadow, adaptive resolution; docs/engine/15-reglages-moteur-lab.md).
+ */
+function toV20(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 20 };
+}
+
+/** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20] as const;
+
+/** Applies every step from the document's version (5 or more) to the current one, in order. */
+function upgrade(document: Record<string, unknown>) {
+  let current = document;
+  for (let version = Number(current.schemaVersion); version >= 5 && version < ROOM_SCHEMA_VERSION; version = Number(current.schemaVersion)) {
+    const next = UPGRADES[version - 5]!(current) as Record<string, unknown>;
+    if (Number(next.schemaVersion) <= version) throw new Error(`Migration de salle v${version} sans effet.`);
+    current = next;
+  }
+  return current;
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -539,26 +562,16 @@ function toV19(document: Record<string, unknown>) {
  * v16 → v17 adds the robot's waiting reactions (delay before its moods, docs/36).
  * v17 → v18 adds multi-step controls (selector, step button, keypad, docs/35 SN-3).
  * v18 → v19 adds imported models and the articulated mechanism (docs/37).
+ * v19 → v20 adds the engine settings of the level (docs/engine/15).
+ * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 18) return toV19(document);
-  if (document.schemaVersion === 17) return toV19(toV18(document));
-  if (document.schemaVersion === 16) return toV19(toV18(toV17(document)));
-  if (document.schemaVersion === 15) return toV19(toV18(toV17(toV16(document))));
-  if (document.schemaVersion === 14) return toV19(toV18(toV17(toV16(toV15(document)))));
-  if (document.schemaVersion === 13) return toV19(toV18(toV17(toV16(toV15(toV14(document))))));
-  if (document.schemaVersion === 12) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(document)))))));
-  if (document.schemaVersion === 11) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(document))))))));
-  if (document.schemaVersion === 10) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(document)))))))));
-  if (document.schemaVersion === 9) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document))))))))));
-  if (document.schemaVersion === 8) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))))))));
-  if (document.schemaVersion === 7) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))))))));
-  if (document.schemaVersion === 6) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))))))));
-  if (document.schemaVersion === 5) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))))))));
-  if (document.schemaVersion !== 1) return input;
+  const version = document.schemaVersion;
+  if (typeof version === 'number' && Number.isInteger(version) && version >= 5 && version < ROOM_SCHEMA_VERSION) return upgrade(document);
+  if (version === 2 || version === 3 || version === 4) return upgrade(dropCodedTrames(document));
+  if (version !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
     const { position, size, solid } = entity as { position?: unknown; size?: unknown; solid?: unknown };
@@ -568,7 +581,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))))))));
+  return upgrade(dropCodedTrames({ ...document, entities }));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -705,6 +718,11 @@ export const roomDocumentSchema = z.strictObject({
      * any key or mouse input the robot glances around, sighs, dozes off (and feels dizzy at an
      * edge). Presentation only. Absent: on, 30 s.
      */
+    /**
+     * Engine and performance settings (v20, docs/engine/15): presentation policies of this level
+     * (shadow filtering, head lamp shadow, adaptive resolution). Absent: all automatic.
+     */
+    engine: z.optional(engineSettingsSchema),
     idleReactions: z.optional(z.strictObject({
       enabled: z._default(z.boolean(), true),
       delay: z._default(z.int().check(z.gte(IDLE_DELAY.min), z.lte(IDLE_DELAY.max)), IDLE_DELAY.default),
