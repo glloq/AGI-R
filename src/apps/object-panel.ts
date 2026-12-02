@@ -4,6 +4,8 @@ import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
 import { normalizeAnswer } from '../content/answers';
+import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
+import { comparisonText, type Comparison } from '../content/signal-migration';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
@@ -506,15 +508,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * exits say it in their own section.
    */
   function drivenLine(entity: Entity, mechanism: Mechanism) {
-    const follows = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
+    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
     const wire = 'Rien ne le commande encore : reliez une commande dans « Connexions » ci-dessous.';
+    const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
+    const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
     const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
       : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
         : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
           : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
             : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
-              : ['slider', 'mirror', 'lens', 'aperture', 'splitter', 'prism', 'gear', 'threshold', 'angle-window'].includes(mechanism.type)
-                ? drivenBy(entity, 'Suit l’angle de', follows, false) : undefined;
+              : mechanism.type === 'compare' ? (sourceEntity
+                ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank'].includes(sourceEntity.mechanism?.type ?? ''))}.`
+                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Connexions » ci-dessous.')
+                : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
+                  : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
+                    : ['mirror', 'lens', 'splitter', 'prism', 'gear'].includes(mechanism.type) ? drivenBy(entity, 'Tourne selon le cran de', steps, false) : undefined;
     if (!line) return undefined;
     const element = el('p', { className: 'hint driven-line' }, line);
     element.dataset.drivenLine = '';
@@ -818,6 +826,102 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
+  /**
+   * Positions of a moved part (docs/35): where it is for each step it receives, regular (start,
+   * then so much per step) or one value per step; degrees for a turning part, percent for a
+   * slider or a diaphragm. Without a control, it rests at its first position.
+   */
+  function positionsSection(entity: Entity, mechanism: Mechanism, key: 'positions' | 'tiltPositions') {
+    const type = mechanism.type;
+    const unit = type === 'slider' || type === 'aperture' ? '%' : '°';
+    const fallback: Positions = type === 'slider' ? defaultPositions.slide : type === 'aperture' ? defaultPositions.open : defaultPositions.turn;
+    const declared = (mechanism as unknown as Record<string, Positions | undefined>)[key];
+    const current = declared ?? fallback;
+    const room = editor.document;
+    const link = room?.links.find(item => item.to === entity.id && item.input === (key === 'tiltPositions' ? 'tilt' : 'in'));
+    const source = link ? room?.entities.find(item => item.id === link.from) : undefined;
+    const steps = source?.mechanism?.type === 'lever' ? source.mechanism.detents.length : source?.mechanism?.type === 'crank' ? source.mechanism.stops : undefined;
+    const save = (next: Positions) => withMechanism(entity, { [key]: next } as Partial<Mechanism>);
+    const section = el('section', { className: 'positions-section' }, el('h3', {}, key === 'tiltPositions' ? 'Positions d’inclinaison' : 'Positions'));
+    section.dataset.positions = key;
+    section.append(el('p', { className: 'hint' }, source
+      ? `Selon le cran de « ${source.label} »${steps ? ` (${steps} crans)` : ''} : ${positionsText(current, unit)}.`
+      : declared ? `Sans commande : au repos sur sa première position (${positionsText(current, unit)}).` : `Selon le nombre reçu : ${positionsText(current, unit)}.`));
+    const table = 'table' in current;
+    const modes = el('div', { className: 'placement-mode' });
+    for (const [value, label] of [['regular', 'Régulières'], ['table', 'Une valeur par cran']] as const) {
+      const radio = el('input', { type: 'radio', name: `positions-${entity.id}-${key}`, value, checked: (value === 'table') === table });
+      radio.onchange = () => {
+        if (!radio.checked) return;
+        const count = steps ?? ('table' in current ? current.table.length : 3);
+        save(value === 'table' ? { table: Array.from({ length: Math.min(32, count) }, (_, index) => Number(positionAt(current, index + 1).toFixed(3))) }
+          : { start: positionAt(current, 1), step: Number((positionAt(current, 2) - positionAt(current, 1)).toFixed(3)) });
+        void render(true);
+      };
+      modes.append(el('label', { className: 'inline' }, radio, ` ${label}`));
+    }
+    section.append(modes);
+    const number = (label: string, value: number, change: (value: number) => void) => {
+      const input = el('input', { type: 'number', step: 'any', value: String(Number(value.toFixed(3))) });
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) change(input.valueAsNumber); };
+      return field(`${label} (${unit})`, input);
+    };
+    if ('table' in current) {
+      const rows = el('div', { className: 'studio-dimensions' });
+      current.table.forEach((value, index) => rows.append(number(`Cran ${index + 1}`, value, next => save({ table: current.table.map((item, i) => i === index ? next : item) }))));
+      const add = el('button', { type: 'button', disabled: current.table.length >= 32 }, '+ Cran');
+      add.dataset.positionAdd = '';
+      add.onclick = () => redraw(() => save({ table: [...current.table, current.table.at(-1)!] }), '[data-position-add]');
+      const remove = el('button', { type: 'button', disabled: current.table.length <= 1 }, '− Cran');
+      remove.dataset.positionRemove = '';
+      remove.onclick = () => redraw(() => save({ table: current.table.slice(0, -1) }), '[data-position-remove]');
+      section.append(rows, el('div', { className: 'actions' }, add, remove));
+    } else {
+      section.append(el('div', { className: 'studio-dimensions' },
+        number('Au cran 1', current.start, start => save({ start, step: current.step })),
+        number('Puis par cran', current.step, step => save({ start: current.start, step }))));
+    }
+    // A turning part can take exactly the angles of the lever's detents (as before v16).
+    if (unit === '°' && source?.mechanism?.type === 'lever') {
+      const detents = source.mechanism.detents;
+      const copy = el('button', { type: 'button', title: 'La pièce prend l’angle de chaque cran du levier' }, 'Suivre les crans du levier');
+      copy.onclick = () => save(positionsOfDetents(detents));
+      section.append(copy);
+    }
+    return section;
+  }
+
+  /** Comparator (docs/35): yes while the number received is equal to, at least, at most, between, or one of. */
+  function compareSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'compare' }>) {
+    const mode = el('select');
+    for (const [value, label] of [['equal', 'Égal à'], ['at-least', 'Au moins'], ['at-most', 'Au plus'], ['between', 'Entre'], ['one-of', 'L’un de']] as const) mode.add(new Option(label, value));
+    mode.value = mechanism.mode;
+    mode.dataset.field = 'mode';
+    const value = el('input', { type: 'number', step: '1', value: String(mechanism.value ?? mechanism.values?.[0] ?? 1) });
+    value.dataset.field = 'value';
+    const max = el('input', { type: 'number', step: '1', value: String(mechanism.max ?? (mechanism.value ?? 1) + 1) });
+    max.dataset.field = 'max';
+    const values = el('input', { value: (mechanism.values ?? [mechanism.value ?? 1]).join(', ') });
+    values.dataset.field = 'values';
+    const valueField = field(mechanism.mode === 'between' ? 'De' : 'Nombre', value);
+    const maxField = field('À', max);
+    const valuesField = field('Nombres (séparés par des virgules)', values);
+    valueField.hidden = mechanism.mode === 'one-of';
+    maxField.hidden = mechanism.mode !== 'between';
+    valuesField.hidden = mechanism.mode !== 'one-of';
+    const save = () => {
+      const chosen = mode.value as Comparison['mode'];
+      const list = values.value.split(/[,;\s]+/).map(Number).filter(Number.isFinite);
+      const next = chosen === 'one-of' ? { mode: chosen, values: list.length ? list : [value.valueAsNumber || 1] }
+        : chosen === 'between' ? { mode: chosen, value: value.valueAsNumber, max: Math.max(value.valueAsNumber, max.valueAsNumber) }
+          : { mode: chosen, value: value.valueAsNumber };
+      update(entity.id, item => ({ ...item, mechanism: { type: 'compare', ...next } }) as Entity);
+      void render(true);
+    };
+    mode.onchange = value.onchange = max.onchange = values.onchange = save;
+    return el('section', {}, el('h3', {}, 'Comparateur'), field('Actif quand le nombre reçu est', mode), valueField, maxField, valuesField);
+  }
+
   const reading = actions.reading;
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
@@ -846,6 +950,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       let section: HTMLElement | undefined;
       if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
       else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
+      else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);
       else if (mechanism?.type === 'ai-console') section = await consoleSection(entity, mechanism);
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
@@ -863,6 +968,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (section) body.append(section);
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);
+      // Moved parts: their positions by step received (docs/35).
+      if (mechanism && ['mirror', 'lens', 'splitter', 'prism', 'aperture', 'slider', 'gear'].includes(mechanism.type)) body.append(positionsSection(entity, mechanism, 'positions'));
+      if (mechanism?.type === 'mirror' && mechanism.gimbal) body.append(positionsSection(entity, mechanism, 'tiltPositions'));
       // What points somewhere is aimed in the view: the next click gives the target.
       if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
         const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');

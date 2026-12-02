@@ -1,4 +1,5 @@
 import { createClosedRoom } from './room-builder';
+import { positionsOfDetents } from './positions';
 import { insertPrefab } from './prefabs';
 import type { Entity } from './room';
 
@@ -70,7 +71,7 @@ export const photoMirrorRoom = () => {
     // The partition hides the reader from the robot, well clear of the reflected path.
     part('partition', 'Cloison', [-0.7, 0.5, 0.35], [0.1, 1, 0.9], '#536a76', true),
     part('reader', 'Lecteur photo derrière la cloison', [-1.25, EYE, -0.6], [0.11, 0.6, 0.9], '#e7a25d', true, { type: 'photo-reader', code: 'cyan-mirror' }),
-    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.45, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.45, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y', positions: positionsOfDetents([-1.0, angle, 0.3]) }),
     part('stand', 'Pied du miroir', [0, 0.04, -1.05], [0.3, 0.08, 0.2], '#3d4a52', true),
     // The middle detent sends the photo onto the reader; the lever starts on the first one.
     part('lever', 'Levier du miroir', [0.5, 0.3, 0.2], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [-1.0, angle, 0.3] }),
@@ -87,15 +88,15 @@ export const photoDoubleMirrorRoom = () => {
   const room = { ...createClosedRoom('photo-double-mirror-lab', 'Deux miroirs', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.6] as Entity['position'], lighting: dim };
   // Large mirrors and short legs: a few degrees of aim still reach the sensor (docs/27 § 20).
   return { ...room, entities: [...room.entities,
-    part('mirror-a', 'Miroir A (fixe)', [0, EYE, -1.0], [0.65, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
-    part('mirror-b', 'Miroir B (levier)', [1.0, EYE, -1.0], [0.8, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
-    // Mirror A is fixed at 45° (a transmission with no input gives its phase).
-    part('mount-a', 'Monture du miroir A (45°)', [-0.45, 0.05, -1.0], [0.1, 0.1, 0.1], '#3d4a52', false, { type: 'gear', axis: 'y', ratio: 1, phase: 0.7854 }),
+    // Mirror A is fixed at 45°: without a control, a part rests at its first position.
+    part('mirror-a', 'Miroir A (fixe)', [0, EYE, -1.0], [0.65, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y', positions: { start: 0.7854 * 180 / Math.PI, step: 0 } }),
+    part('mirror-b', 'Miroir B (levier)', [1.0, EYE, -1.0], [0.8, 0.5, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y', positions: positionsOfDetents([-1.4, -0.7854, 0]) }),
+    part('mount-a', 'Monture du miroir A (45°)', [-0.45, 0.05, -1.0], [0.1, 0.1, 0.1], '#3d4a52', false, { type: 'gear', axis: 'y', ratio: 1, offset: 0 }),
     part('lever', 'Levier du miroir B', [0.5, 0.3, 0.0], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [-1.4, -0.7854, 0] }),
     part('sensor', 'Capteur du projecteur', [1.0, EYE, 0.4], [0.3, 0.2, 0.06], '#f2b632', false, { type: 'light-sensor', robotLamp: false, projector: true }),
     part('indicator', 'Voyant du capteur', [1.0, 0.62, 0.4], [0.12, 0.12, 0.12], '#a6f0c4', false, { type: 'lamp' }),
     part('door', 'Porte du capteur', [-1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
-  ], links: [{ from: 'mount-a', to: 'mirror-a' }, { from: 'lever', to: 'mirror-b' }, { from: 'sensor', to: 'indicator' }, { from: 'sensor', to: 'door' }] };
+  ], links: [{ from: 'lever', to: 'mirror-b' }, { from: 'sensor', to: 'indicator' }, { from: 'sensor', to: 'door' }] };
 };
 
 /**
@@ -106,7 +107,7 @@ export const photoDoubleMirrorRoom = () => {
 export const opticalCombinationRoom = () => {
   const room = { ...createClosedRoom('optical-combination-lab', 'Combinaison optique', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 0.8] as Entity['position'], lighting: dim };
   return { ...room, entities: [...room.entities,
-    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.5, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y' }),
+    part('mirror', 'Miroir orientable', [0, EYE, -1.0], [0.5, 0.45, 0.03], '#9fd6e8', false, { type: 'mirror', axis: 'y', positions: positionsOfDetents([0, 0.7854]) }),
     part('lever', 'Levier du miroir', [0.5, 0.3, 0.2], [0.16, 0.24, 0.12], '#3a8fd8', false, { type: 'lever', axis: 'x', detents: [0, 0.7854] }),
     part('filter', 'Filtre rouge', [0.7, EYE, -1.0], [0.02, 0.45, 0.45], '#e05050', false, { type: 'optical-filter', spectrum: 'red', controlled: false }),
     part('filter-stand', 'Pied du filtre', [0.7, 0.04, -1.0], [0.06, 0.08, 0.06], '#2c343a', true),

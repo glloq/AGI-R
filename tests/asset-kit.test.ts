@@ -13,7 +13,7 @@ function sample(asset: (typeof kitAssetIds)[number]): Mechanism | undefined {
   const type = kitAssets[asset].mechanisms[0];
   if (type === 'crank') return { type, axis: 'z', stops: 4 };
   if (type === 'lever') return { type, axis: 'x', detents: [0, 1] };
-  if (type === 'gear') return { type, axis: 'y', ratio: 2, phase: 0 };
+  if (type === 'gear') return { type, axis: 'y', ratio: 2, offset: 0 };
   if (type === 'mirror') return { type, axis: 'y' };
   return undefined;
 }

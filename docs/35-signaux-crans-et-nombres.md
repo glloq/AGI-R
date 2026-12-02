@@ -1,6 +1,6 @@
 # Signaux : crans et nombres plutôt qu'angles — audit et proposition
 
-Statut : proposition, en attente des décisions du concepteur (§ 7). Audit sur `700f988` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 7 : toutes les propositions acceptées). SN-1 et SN-2 implémentés et testés (§ 8, [ADR 0042](adr/0042-signaux-crans-et-nombres.md), [STATUS](STATUS.md)). Audit sur `700f988` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [04 Mécanismes](04-mechanisms.md), [10 Mécanismes (référence)](10-mecanismes.md), [27 Moteur optique](27-moteur-optique-faisabilite.md) (parité `tests/optics-parity.test.ts`), [34 Inspecteur contextuel](34-inspecteur-contextuel.md).
 
 Remarque du concepteur : « suivre l'angle des leviers » n'est pas intuitif. Un levier ou un bouton devrait plutôt envoyer **un nombre** (ou un oui/non). Il y aura plusieurs sortes de leviers et de boutons à plusieurs crans. Se limiter au booléen et à l'angle rend la logique entre objets peu lisible.
@@ -110,9 +110,11 @@ Elle est explicite, pure et testée :
 | SN-3 | Nouvelles commandes à plusieurs crans : sélecteur rotatif, bouton à N positions, clavier à chiffres (panneau du joueur, kit, catalogue) |
 | SN-4 | Sauvegardes v3 et documentation (docs/10, docs/22, docs/27, docs/28 guide optique) |
 
-## 7. Décisions attendues
+## 7. Décisions du concepteur (2026-12-02)
 
-| # | Question | Proposition |
+Toutes les propositions sont acceptées.
+
+| # | Question | Décision |
 |---|---|---|
 | Q1 | Garder un type « angle » visible pour l'auteur, ou n'avoir que oui/non et nombre ? | Seulement oui/non et nombre. L'angle n'existe plus qu'à l'intérieur d'une pièce qui bouge |
 | Q2 | La manivelle donne sa **position** (1…N, puis retour à 1), ou le **nombre de crans tournés** depuis le départ (peut dépasser N, ou être négatif) ? | La position, comme aujourd'hui. Le compte de tours pourra devenir une option de la manivelle |
@@ -120,3 +122,36 @@ Elle est explicite, pure et testée :
 | Q4 | Positions d'une pièce : forme régulière, tableau, ou les deux ? | Les deux, la forme régulière par défaut |
 | Q5 | Garder la transmission (× et + sur un nombre) ? | Oui, sous le nom « Opération » pour les cas rares. La migration n'en a plus besoin, car les tableaux de positions la remplacent |
 | Q6 | Ordre : SN-1 et SN-2 ensemble (moteur et inspecteur), puis SN-3 (nouvelles commandes) ? | Oui |
+
+## 8. Livré (2026-12-02)
+
+**SN-1 : moteur et migration.**
+- **Schéma v16.**
+  - Deux types de signal : oui/non et nombre.
+  - Le levier et la manivelle envoient leur cran, de 1 à N.
+  - Les miroirs, lentilles, séparateurs, prismes, diaphragmes, coulisses et transmissions reçoivent des `positions` (régulières ou tableau ; `tiltPositions` pour l'inclinaison d'un miroir à cardan).
+  - `compare` remplace `threshold` et `angle-window` ; `sum`, `number-select` et `to-number` sont nouveaux ; la transmission devient « × et + » (`ratio`, `offset`).
+  - Le rapport `factor` des liaisons est retiré. `slider.radians` et `gear.phase` disparaissent.
+- **Règle ajoutée : position au repos.** Sans commande, une pièce qui déclare des positions se tient à celle du cran 1. Elle remplace la transmission sans entrée qui donnait sa phase comme angle fixe.
+- **Migration v15 → v16** (`content/signal-migration.ts`, pure). Pour chaque pièce et chaque comparateur, elle évalue l'ancienne chaîne pour toutes les positions des commandes dont ils dépendent, écrit les positions ou la comparaison équivalentes et les vérifie. Une pièce commandée par une seule commande à travers des transmissions est reliée directement à cette commande. Une transmission garde son orientation visible par ses positions. Une salle qu'on ne peut pas traduire exactement est refusée avec un message, jamais modifiée en silence (testé).
+- **Résultats de la migration** :
+  - la somme de deux manivelles devient une somme de crans et sa fenêtre d'angle (modulo un tour) devient « l'un de 4 ou 12 » ;
+  - le sélecteur de la coulisse garde un tableau de positions ;
+  - les scènes écrites en TypeScript sont réécrites au format v16, avec `positionsOfDetents`.
+- **Équivalence vérifiée.** Une référence a été enregistrée avec le moteur à angles avant tout changement (commit `94b1918`, `tests/fixtures/signal-equivalence-v15.json`) : 35 salles, 472 positions des commandes. Le nouveau moteur donne exactement les mêmes états de mécanismes, places des portes et coulisses, orientations des miroirs, lentilles, séparateurs et prismes, inclinaisons des cardans, ouvertures des diaphragmes et détecteurs éclairés (`tests/signal-equivalence.test.ts`).
+- **Sauvegardes.** Les instantanés passent en version 2 ; une version 1 (angles) est convertie au cran le plus proche à la restauration (testé).
+- **Panneau du joueur** : inchangé (cadran, arc de crans), lu directement depuis le cran.
+
+**SN-2 : inspecteur.**
+- **Fiche « Positions »** des pièces qui bougent :
+  - « Selon le cran de « Levier » (3 crans) : 0°, puis 15° par cran » ;
+  - « Régulières » (au cran 1, puis par cran) ou « Une valeur par cran » (+ / − cran) ;
+  - « Suivre les crans du levier » pour reprendre exactement les angles du levier.
+- **Fiche « Comparateur »** : égal à, au moins, au plus, entre, l'un de. La phrase de la fiche dit « Actif quand « Levier A » est au cran 3 ».
+- **Connexions** : une entrée oui/non propose aussi « *Levier* au cran… ». Le comparateur est alors ajouté et relié tout seul, puis choisi pour qu'on règle le cran.
+- **Lignes « quand » des fiches** : « Tourne selon le cran de », « Coulisse selon le cran de », « S'ouvre selon le cran de ».
+- **Retraits** : le rapport des liaisons d'angle (INS-6) et les champs en degrés de la fenêtre, du seuil et de la phase.
+- **Catalogue** (famille « Électricité et signaux ») : Comparateur, Somme, Sélecteur de nombre, Oui/non en nombre.
+
+**Reste** : SN-3 (nouvelles commandes à plusieurs crans : sélecteur rotatif, bouton à N positions, clavier à chiffres), le nombre d'appuis du compteur comme sortie (option prévue en § 3), le compte de tours de la manivelle (Q2, en option), et la mise à jour des autres documents qui parlent encore d'angles (docs/22, docs/27).
+

@@ -1,4 +1,6 @@
 import { signalOrder, type Mechanism, type Room } from '../content/room';
+import { defaultPositions, positionAt, type Positions } from '../content/positions';
+import { compareNumber, type Comparison } from '../content/signal-migration';
 
 export type Signal = boolean | number;
 type ReadInput = (port: string) => Signal | undefined;
@@ -6,26 +8,47 @@ type OperatorTable = {
   [Kind in Mechanism['type']]?: (config: Extract<Mechanism, { type: Kind }>, read: ReadInput) => Signal | undefined;
 };
 
+const number = (value: Signal | undefined) => Number(value ?? 0);
+/** Orientation (radians) of a turning part for the number it receives, by its positions (degrees). */
+const turn = (positions: Positions | undefined, value: Signal | undefined) =>
+  typeof value === 'number' ? positionAt(positions ?? defaultPositions.turn, value) * Math.PI / 180
+    // Without a control, a part that declares positions rests at its first one.
+    : positions ? positionAt(positions, 1) * Math.PI / 180 : undefined;
+/** Share (0–1) of a slider's travel or a diaphragm's opening, by the same rule. */
+const share = (positions: Positions | undefined, fallback: Positions, value: Signal | undefined) =>
+  typeof value === 'number' ? positionAt(positions ?? fallback, value) / 100 : positions ? positionAt(positions, 1) / 100 : undefined;
+
+/**
+ * Operators of the signal graph (v16, docs/35): numbers between objects. A moved part's own value
+ * is internal: the orientation of a mirror, lens, splitter or prism (radians), the share of a
+ * slider's travel or of a diaphragm's opening (0–1), from the positions it declares.
+ */
 const operators: OperatorTable = {
   'boolean-select': (_, read) => read(read('select') === true ? 'b' : 'a') === true,
-  'angle-select': (_, read) => Number(read(read('select') === true ? 'b' : 'a') ?? 0),
-  gear: ({ ratio, phase }, read) => Number(read('in') ?? 0) * ratio + phase,
+  'number-select': (_, read) => number(read(read('select') === true ? 'b' : 'a')),
+  'to-number': (_, read) => read('in') === true ? 1 : 0,
+  gear: ({ ratio, offset }, read) => number(read('in')) * ratio + offset,
   not: (_, read) => read('in') === false,
-  threshold: ({ radians }, read) => {
-    const angle = read('in');
-    return typeof angle === 'number' && angle >= radians;
-  },
   and: (_, read) => read('a') === true && read('b') === true,
   or: (_, read) => read('a') === true || read('b') === true,
   xor: (_, read) => (read('a') === true) !== (read('b') === true),
-  'angle-sum': (_, read) => Number(read('a') ?? 0) + Number(read('b') ?? 0),
-  'angle-window': ({ target, tolerance }, read) => {
-    const angle = read('in');
-    if (typeof angle !== 'number') return false;
-    const delta = angle - target;
-    return Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) <= tolerance;
+  sum: (_, read) => number(read('a')) + number(read('b')),
+  compare: (comparison, read) => {
+    const value = read('in');
+    return typeof value === 'number' && compareNumber(comparison as Comparison, value);
   },
+  mirror: ({ positions }, read) => turn(positions, read('in')),
+  lens: ({ positions }, read) => turn(positions, read('in')),
+  splitter: ({ positions }, read) => turn(positions, read('in')),
+  prism: ({ positions }, read) => turn(positions, read('in')),
+  aperture: ({ positions }, read) => share(positions, defaultPositions.open, read('in')),
+  slider: ({ positions }, read) => share(positions, defaultPositions.slide, read('in')),
 };
+
+/** Tilt (radians) of a gimbal mirror for the number reaching its `tilt` input. */
+export function mirrorTilt(mechanism: Extract<Mechanism, { type: 'mirror' }>, value: Signal | undefined) {
+  return turn(mechanism.tiltPositions, value) ?? 0;
+}
 
 function evaluateOperator<K extends Mechanism['type']>(
   type: K, config: Extract<Mechanism, { type: K }>, read: ReadInput,
@@ -60,7 +83,7 @@ export class SignalGraph {
         const link = links.find(link => link.input === port);
         if (!link) return undefined;
         const upstream = values.get(link.from);
-        return typeof upstream === 'number' ? upstream * (link.factor ?? 1) : upstream;
+        return upstream;
       };
       const value = mechanism.type === 'receiver'
         ? receivers.has(id)

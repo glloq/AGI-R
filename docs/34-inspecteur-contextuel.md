@@ -394,7 +394,7 @@ Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
 
 **INS-6 livré (2026-12-02)** :
 - **La ligne utile du câblage est dans la fiche** : « S'allume quand » (lumière, voyant, projecteur commandé), « Monte quand » (ascenseur sur signal), « Se met en place quand » (filtre commandé), « Suit l'angle de » (coulisse, miroir, lentille, diaphragme, séparateur, prisme, transmission, seuils). Les portes et sorties avaient la leur depuis INS-5.
-- **Rapport d'une liaison d'angle** (`links[].factor`) éditable dans Connexions, aux deux bouts de la liaison : l'angle reçu vaut celui de la source multiplié par le rapport (−16 à 16, négatif : sens inverse, 0 refusé). 1 n'est pas enregistré. Une liaison oui/non n'a pas de rapport.
+- *(Retiré par SN-2, [docs/35](35-signaux-crans-et-nombres.md) : les liaisons portent des nombres et les pièces leurs positions.)* **Rapport d'une liaison d'angle** (`links[].factor`) éditable dans Connexions, aux deux bouts de la liaison : l'angle reçu vaut celui de la source multiplié par le rapport (−16 à 16, négatif : sens inverse, 0 refusé). 1 n'est pas enregistré. Une liaison oui/non n'a pas de rapport.
 
 Tous les lots du § 8 sont livrés. Restent hors lots, à décider : la sélection multiple dans l'inspecteur (§ 5.2), le cube de faces cliquable (§ 5.3), l'angle libre dans Place et taille (§ 5.7) et le temps de construction du panneau, non mesuré (§ 7).
 

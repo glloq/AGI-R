@@ -44,7 +44,7 @@ export function roomState(world: World, skip: ReadonlySet<string>) {
     const item: Record<string, unknown> = { on: world.active(entity.id) };
     if (type === 'door' || type === 'slider' || type === 'elevator' || entity.mount) item.at = world.position(entity).map(round);
     if (rotating.has(type)) item.angle = round(world.angle(entity.id));
-    if (type === 'mirror' && entity.mechanism?.type === 'mirror' && entity.mechanism.gimbal) item.tilt = round(Number(world.inputValue(entity.id, 'tilt') ?? 0));
+    if (type === 'mirror' && entity.mechanism?.type === 'mirror' && entity.mechanism.gimbal) item.tilt = round(world.tilt(entity.id));
     if (type === 'aperture') item.opening = round(apertures.find(element => element.entity.id === entity.id)?.opening ?? -1);
     state[entity.id] = item;
   }

@@ -7,7 +7,7 @@
 
 ## Liaisons
 
-`from` désigne l’entité source et `to` l’entité cible. Le champ `input` sélectionne le port d’entrée. Il vaut `in` par défaut, ce qui préserve les anciennes salles v1. Un port reçoit au plus une liaison et une sortie peut alimenter plusieurs ports. Les entrées et sorties doivent avoir le même type. Les angles s’expriment en radians et peuvent être multipliés par `factor`. Les cycles combinatoires sont refusés. Une boucle de rétroaction peut passer par une mémoire `tick-delay`.
+`from` désigne l’entité source et `to` l’entité cible. Le champ `input` sélectionne le port d’entrée. Il vaut `in` par défaut, ce qui préserve les anciennes salles v1. Un port reçoit au plus une liaison et une sortie peut alimenter plusieurs ports. Les entrées et sorties doivent avoir le même type : **oui/non** ou **nombre** (schéma v16, [docs/35](35-signaux-crans-et-nombres.md)). Un levier ou une manivelle envoie son **cran** (1 à N) ; une pièce qui bouge (miroir, lentille, séparateur, prisme, diaphragme, coulisse, transmission) traduit le nombre reçu par ses **positions** (`positions` : `{ start, step }`, cran 1 à `start` puis `step` par cran, ou `{ table: [...] }`, une valeur par cran ; degrés pour ce qui tourne, pourcentage pour la course d’une coulisse et l’ouverture d’un diaphragme). Sans commande, une pièce qui déclare des positions se tient à celle du cran 1. Les liaisons n’ont plus de rapport `factor` (avant v16, les angles circulaient en radians ; la migration v15 → v16 est exacte et vérifiée sur toutes les salles). Les cycles combinatoires sont refusés. Une boucle de rétroaction peut passer par une mémoire `tick-delay`.
 
 ```json
 [
@@ -33,24 +33,24 @@
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
 | `socket` | | Actif si l’objet `item` désigné est posé |
-| `lever` | | Angle choisi parmi des crans croissants `detents`. E ouvre son panneau : le joueur choisit un cran (flèches, glisser, clic). L’action `interact` (anciens rejeux) avance d’un cran et inverse le parcours aux butées |
-| `gear` | `in` angulaire | Angle de sortie égal à l’entrée multipliée par `ratio`, puis décalée de `phase` |
-| `crank` | | Angle avec `stops` crans sur un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
+| `lever` | | Nombre : le cran choisi (1 à N). `detents` (radians, croissants) ne règle que le dessin du levier et de son panneau. E ouvre son panneau : le joueur choisit un cran (flèches, glisser, clic). L’action `interact` (anciens rejeux) avance d’un cran et inverse le parcours aux butées |
+| `gear` | `in` nombre | « Transmission (× et +) » : sortie égale à l’entrée multipliée par `ratio`, plus `offset`. Elle tourne visiblement selon ses `positions` (une silhouette qui fait une ombre, un engrenage) |
+| `crank` | | Nombre : sa position, 1 à `stops`, qui revient à 1 après un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
 | `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
-| `angle-sum` | `a`, `b` | Somme des angles |
-| `threshold` | `in` | Actif si l’angle atteint `radians` |
-| `angle-window` | `in` | Actif dans la `tolerance` autour de `target`, modulo un tour |
-| `projector`, `mirror`, `receiver` | `in` angulaire pour le miroir | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
+| `sum` | `a`, `b` nombres | Somme des nombres |
+| `compare` | `in` nombre | Comparateur : actif si le nombre est égal à `value`, au moins (`at-least`), au plus (`at-most`), entre `value` et `max` (`between`), ou l’un de `values` (`one-of`). Remplace le seuil et la fenêtre d’angle |
+| `to-number` | `in` booléen | Nombre : 1 si l’entrée est active, sinon 0 (additionner des interrupteurs) |
+| `projector`, `mirror`, `receiver` | `in` nombre pour le miroir (et `tilt` pour un miroir à cardan, avec `tiltPositions`) | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `optical-filter` | `in` booléen si commandé | Transmet les canaux RGB définis par `spectrum`. Un filtre commandé hors tension laisse passer le rayon |
 | `photo-clue` | | Surface solide photographiable avec un identifiant `code` |
 | `photo-reader` | | Sortie maintenue après projection d’une photo dont le code correspond |
 | `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
-| `slider` | `in` angulaire | Translation linéaire de zéro à `travel`. `radians` définit la butée. Une coulisse solide avec `blocksLight: true` occulte le rayon |
-| `boolean-select`, `angle-select` | `a`, `b`, `select` booléen | Sélection de A si le signal est faux ou absent, B sinon |
+| `slider` | `in` nombre | Translation linéaire de zéro à `travel`, selon ses `positions` en pourcentage de la course (bornées à 0–100 %). Une coulisse solide avec `blocksLight: true` occulte le rayon |
+| `boolean-select`, `number-select` | `a`, `b`, `select` booléen | Sélection de A si le signal est faux ou absent, B sinon |
 | `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
 
-Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une branche angulaire absente vaut zéro pour la somme. Le seuil et la fenêtre restent inactifs sans angle. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
+Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une entrée numérique absente vaut zéro pour la somme et le sélecteur. Le comparateur reste inactif sans nombre. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
 
 ## Séquences
 
@@ -139,4 +139,4 @@ Un secret visuel ne contient pas de code : il se compose de deux **images**. L�
 
 Les anciens champs `cipher` et `moire` du lecteur photo sont retirés par la migration v4 → v5 ([ADR 0010](adr/0010-secrets-visuels-par-images.md)).
 
-Les leviers et transmissions tournent autour de leur centre sur l’axe configuré. Pour leurs collisions, ajouter un support fixe séparé. Les angles et la phase sont en radians. Un rapport négatif inverse le sens.
+Les leviers et transmissions tournent autour de leur centre sur l’axe configuré. Pour leurs collisions, ajouter un support fixe séparé. Les crans d’un levier (`detents`) sont en radians ; les positions des pièces en degrés ou en pourcentage. Un rapport négatif inverse le sens d’une transmission.

@@ -4,6 +4,7 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMateria
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema } from './level-settings';
+import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -28,11 +29,22 @@ export const sequencePorts = ['a', 'b', 'c'] as const;
 
 export const spectrum = z.enum(['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white']);
 
+/**
+ * Positions of a part moved by a number (v16, docs/35): degrees for a turning part, percent for a
+ * slider's travel or a diaphragm's opening. Regular (`start`, then `step` per step) or a table
+ * (value of step 1, 2, 3…). See content/positions.ts.
+ */
+const positionsSchema = z.union([
+  z.strictObject({ start: num(-100000, 100000), step: num(-100000, 100000) }),
+  z.strictObject({ table: list(num(-100000, 100000), 1, 32) }),
+]);
+
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
   z.strictObject({ type: z.literal('door'), travel: position }),
-  z.strictObject({ type: z.literal('slider'), travel: position, radians: pos(100), blocksLight: flag(false) }),
+  /** v16: the number received picks a position (percent of `travel`); before, an angle over `radians`. */
+  z.strictObject({ type: z.literal('slider'), travel: position, positions: z.optional(positionsSchema), blocksLight: flag(false) }),
   z.strictObject({
     type: z.literal('terminal'), prompt: text(1, 240),
     answers: list(z.string().check(z.trim(), z.minLength(1), z.maxLength(80)), 1, 12),
@@ -48,7 +60,10 @@ const mechanisms = z.discriminatedUnion('type', [
     })),
   }),
   z.strictObject({ type: z.literal('boolean-select') }),
-  z.strictObject({ type: z.literal('angle-select') }),
+  /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */
+  z.strictObject({ type: z.literal('number-select') }),
+  /** v16: on → 1, off → 0 (to add switches up, or compare them). */
+  z.strictObject({ type: z.literal('to-number') }),
   z.strictObject({ type: z.literal('lamp') }),
   z.strictObject({ type: z.literal('photo-clue'), code: id }),
   /** Active while a photo of the matching `photo-clue` is projected on it (code check, no pixels). */
@@ -107,8 +122,17 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('and') }),
   z.strictObject({ type: z.literal('or') }),
   z.strictObject({ type: z.literal('xor') }),
-  z.strictObject({ type: z.literal('angle-sum') }),
-  z.strictObject({ type: z.literal('angle-window'), target: num(-100, 100), tolerance: pos(Math.PI) }),
+  /** v16: `a` + `b` (numbers; `angle-sum` before). */
+  z.strictObject({ type: z.literal('sum') }),
+  /**
+   * v16: compares the number received (« Comparateur »), replacing the angle window and threshold:
+   * equal to, at least, at most, between `value` and `max`, or one of `values`.
+   */
+  z.strictObject({
+    type: z.literal('compare'), mode: z.enum(['equal', 'at-least', 'at-most', 'between', 'one-of']),
+    value: z.optional(num(-100000, 100000)), max: z.optional(num(-100000, 100000)), values: z.optional(list(num(-100000, 100000), 1, 32)),
+  }).check(z.refine(item => item.mode === 'one-of' ? item.values !== undefined : item.value !== undefined && (item.mode !== 'between' || (item.max !== undefined && item.max >= item.value)),
+    'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).')),
   z.strictObject({ type: z.literal('plate') }),
   /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
   z.strictObject({ type: z.literal('zone') }),
@@ -144,21 +168,21 @@ const mechanisms = z.discriminatedUnion('type', [
    * Beam splitter (v11, lot O5): a semi-reflecting plane like a mirror turned around `axis` by its
    * angle input; `reflect` of the light goes back like a mirror, the rest goes through.
    */
-  z.strictObject({ type: z.literal('splitter'), axis: z.enum(['x', 'y', 'z']), reflect: z._default(num(0.05, 0.95), 0.5) }),
+  z.strictObject({ type: z.literal('splitter'), axis: z.enum(['x', 'y', 'z']), reflect: z._default(num(0.05, 0.95), 0.5), positions: z.optional(positionsSchema) }),
   /**
    * Prism (v11, lot O5) in the plane of its box, turned around `axis` by its angle input: it turns
    * the light by `deviation` (radians) around its up axis; `dispersion` spreads a laser's colours
    * (red turned less, blue more). A projected photo is only turned (no dispersion of a photo).
    */
-  z.strictObject({ type: z.literal('prism'), axis: z.enum(['x', 'y', 'z']), deviation: num(-1.5, 1.5), dispersion: z._default(num(0, 0.5), 0) }),
+  z.strictObject({ type: z.literal('prism'), axis: z.enum(['x', 'y', 'z']), deviation: num(-1.5, 1.5), dispersion: z._default(num(0, 0.5), 0), positions: z.optional(positionsSchema) }),
   /**
    * Diaphragm or mask (v11, lot O4): an opaque plate in the plane of its box (turned around
    * `axis` like a mirror at rest) with one opening at its centre, `diameter` across (circle or
-   * square). With a linked angle input, the opening follows it: fully open at π/2, a tenth at 0.
+   * square). v16: with a linked number, the opening follows `positions` (percent, a tenth at least).
    */
   z.strictObject({
     type: z.literal('aperture'), axis: z.enum(['x', 'y', 'z']), diameter: pos(2),
-    shape: z._default(z.enum(['circle', 'square']), 'circle'),
+    shape: z._default(z.enum(['circle', 'square']), 'circle'), positions: z.optional(positionsSchema),
   }),
   /**
    * Photosensitive matrix (v11, lot O4): `columns` × `rows` cells on the face `facing` of its
@@ -170,7 +194,6 @@ const mechanisms = z.discriminatedUnion('type', [
     columns: int(2, 5), rows: int(2, 5),
     pattern: z.string().check(z.regex(/^[01?]{4,25}$/)),
   }),
-  z.strictObject({ type: z.literal('threshold'), radians: num(-100, 100) }),
   z.strictObject({
     type: z.literal('crank'), axis: z.enum(['x', 'y', 'z']),
     stops: int(2, 32),
@@ -182,8 +205,11 @@ const mechanisms = z.discriminatedUnion('type', [
   }),
   z.strictObject({
     type: z.literal('gear'), axis: z.enum(['x', 'y', 'z']),
+    /** v16 (« Transmission ») : the number received × `ratio` + `offset`. */
     ratio: num(-16, 16).check(z.refine(value => value !== 0)),
-    phase: z._default(num(-Math.PI, Math.PI), 0),
+    offset: z._default(num(-1000, 1000), 0),
+    /** Its visible orientation for the number received (degrees): a turning shape casting a shadow, a gear. */
+    positions: z.optional(positionsSchema),
   }),
   /**
    * Mirror turning around `axis` with its angle signal. v11 (lot O3): `curvature`, radius of a
@@ -192,8 +218,10 @@ const mechanisms = z.discriminatedUnion('type', [
    * changes the result.
    */
   z.strictObject({ type: z.literal('mirror'), axis: z.enum(['x', 'y', 'z']), curvature: z.optional(num(-20, 20)), reflectance: z.optional(num(0.05, 1)),
-    /** Gimbal (lot O6): the angle of input `tilt` pitches the mirror around its horizontal axis. */
-    gimbal: z.optional(z.boolean()) }),
+    /** Gimbal (lot O6): input `tilt` pitches the mirror around its horizontal axis, by `tiltPositions` (v16). */
+    gimbal: z.optional(z.boolean()),
+    /** v16: orientation by number received (degrees); `tiltPositions` for input `tilt`. */
+    positions: z.optional(positionsSchema), tiltPositions: z.optional(positionsSchema) }),
   /**
    * Thin lens (v11, lot O3) in the plane of its box (width × height), turning around `axis` with
    * its angle signal like a mirror. `focal` in metres, positive converging, negative diverging;
@@ -205,6 +233,7 @@ const mechanisms = z.discriminatedUnion('type', [
     form: z._default(z.enum(['spherical', 'cylindrical']), 'spherical'),
     power: z._default(z.enum(['horizontal', 'vertical']), 'horizontal'),
     transmission: z._default(num(0.05, 1), 0.95),
+    positions: z.optional(positionsSchema),
   }),
   /**
    * Vertical platform. `signal`: rises while its input is active; `cycle`: travels up and down
@@ -281,32 +310,34 @@ const mechanisms = z.discriminatedUnion('type', [
 export const mechanismSchema = mechanisms;
 export type Mechanism = z.infer<typeof mechanisms>;
 type MechanismType = Mechanism['type'];
-type SignalType = 'boolean' | 'angle';
+/** v16: yes/no and numbers (steps, counts, codes); angles only live inside moved parts. */
+export type SignalType = 'boolean' | 'number';
 type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean; delayed?: boolean };
 const booleanPair = { a: 'boolean', b: 'boolean' } as const;
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
   exit: { inputs: { in: 'boolean' }, interactive: true },
-  slider: { inputs: { in: 'angle' } },
+  slider: { inputs: { in: 'number' } },
   terminal: { output: 'boolean', interactive: true },
   'boolean-select': { inputs: { ...booleanPair, select: 'boolean' }, output: 'boolean' },
-  'angle-select': { inputs: { a: 'angle', b: 'angle', select: 'boolean' }, output: 'angle' },
+  'number-select': { inputs: { a: 'number', b: 'number', select: 'boolean' }, output: 'number' },
+  'to-number': { inputs: { in: 'boolean' }, output: 'number' },
   door: { inputs: { in: 'boolean' } },
   'photo-clue': {},
-  'photo-reader': { inputs: { angle: 'angle' }, output: 'boolean' },
+  'photo-reader': { inputs: { angle: 'number' }, output: 'boolean' },
   lamp: { inputs: { in: 'boolean' } },
-  lever: { output: 'angle', interactive: true },
-  gear: { inputs: { in: 'angle' }, output: 'angle' },
-  crank: { output: 'angle', interactive: true },
+  lever: { output: 'number', interactive: true },
+  gear: { inputs: { in: 'number' }, output: 'number' },
+  crank: { output: 'number', interactive: true },
   /** `tilt` (v11): second axis of a gimbal mirror (pitch around its horizontal axis). */
-  mirror: { inputs: { in: 'angle', tilt: 'angle' } },
-  lens: { inputs: { in: 'angle' } },
+  mirror: { inputs: { in: 'number', tilt: 'number' } },
+  lens: { inputs: { in: 'number' } },
   elevator: { inputs: { in: 'boolean' }, output: 'boolean' },
   light: { inputs: { in: 'boolean' } },
   'light-sensor': { output: 'boolean' },
-  aperture: { inputs: { in: 'angle' } },
-  splitter: { inputs: { in: 'angle' } },
-  prism: { inputs: { in: 'angle' } },
+  aperture: { inputs: { in: 'number' } },
+  splitter: { inputs: { in: 'number' } },
+  prism: { inputs: { in: 'number' } },
   'photo-matrix': { output: 'boolean' },
   decal: { output: 'boolean' },
   item: { interactive: true },
@@ -317,12 +348,11 @@ export const ports: Record<MechanismType, Ports> = {
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
-  threshold: { inputs: { in: 'angle' }, output: 'boolean' },
   and: { inputs: booleanPair, output: 'boolean' },
   or: { inputs: booleanPair, output: 'boolean' },
   xor: { inputs: booleanPair, output: 'boolean' },
-  'angle-sum': { inputs: { a: 'angle', b: 'angle' }, output: 'angle' },
-  'angle-window': { inputs: { in: 'angle' }, output: 'boolean' },
+  sum: { inputs: { a: 'number', b: 'number' }, output: 'number' },
+  compare: { inputs: { in: 'number' }, output: 'boolean' },
   'signal-timer': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   latch: { inputs: { set: 'boolean', reset: 'boolean' }, output: 'boolean', delayed: true },
   'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
@@ -364,7 +394,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 15;
+export const ROOM_SCHEMA_VERSION = 16;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -447,6 +477,14 @@ function toV15(document: Record<string, unknown>) {
 }
 
 /**
+ * v15 → v16: signals between objects are numbers (steps) instead of angles; moved parts declare
+ * their positions; angle windows and thresholds become comparators (exact, content/signal-migration.ts).
+ */
+function toV16(document: Record<string, unknown>) {
+  return toNumberSignals(document);
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -462,21 +500,23 @@ function toV15(document: Record<string, unknown>) {
  * v12 → v13 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
  * v14 → v15 adds multi-line display texts and their style.
+ * v15 → v16 turns angle signals into numbers (docs/35).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 14) return toV15(document);
-  if (document.schemaVersion === 13) return toV15(toV14(document));
-  if (document.schemaVersion === 12) return toV15(toV14(toV13(document)));
-  if (document.schemaVersion === 11) return toV15(toV14(toV13(toV12(document))));
-  if (document.schemaVersion === 10) return toV15(toV14(toV13(toV12(toV11(document)))));
-  if (document.schemaVersion === 9) return toV15(toV14(toV13(toV12(toV11(toV10(document))))));
-  if (document.schemaVersion === 8) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))));
-  if (document.schemaVersion === 7) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))));
-  if (document.schemaVersion === 6) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))));
-  if (document.schemaVersion === 5) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))));
+  if (document.schemaVersion === 15) return toV16(document);
+  if (document.schemaVersion === 14) return toV16(toV15(document));
+  if (document.schemaVersion === 13) return toV16(toV15(toV14(document)));
+  if (document.schemaVersion === 12) return toV16(toV15(toV14(toV13(document))));
+  if (document.schemaVersion === 11) return toV16(toV15(toV14(toV13(toV12(document)))));
+  if (document.schemaVersion === 10) return toV16(toV15(toV14(toV13(toV12(toV11(document))))));
+  if (document.schemaVersion === 9) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))));
+  if (document.schemaVersion === 8) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))));
+  if (document.schemaVersion === 7) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))));
+  if (document.schemaVersion === 6) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))));
+  if (document.schemaVersion === 5) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -487,7 +527,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))));
+  return toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -728,7 +768,7 @@ export const roomDocumentSchema = z.strictObject({
   })).check(z.maxLength(150)),
   floorPlan: z.optional(floorPlanSchema),
   links: z.array(z.strictObject({
-    from: id, to: id, input: z._default(id, 'in'), factor: z.optional(num(-16, 16)),
+    from: id, to: id, input: z._default(id, 'in'),
   })).check(z.maxLength(150)),
 }).check(z.superRefine((room, context) => {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
@@ -768,14 +808,14 @@ export const roomDocumentSchema = z.strictObject({
     }
   });
   const inputs = new Set<string>();
-  room.links.forEach(({ from, to, input: name, factor }, index) => {
+  room.links.forEach(({ from, to, input: name }, index) => {
     const source = entities.get(from)?.mechanism?.type;
     const target = entities.get(to)?.mechanism?.type;
     const output = source && ports[source].output;
     const targetPorts = target && ports[target].inputs;
     const input = targetPorts && Object.hasOwn(targetPorts, name) ? targetPorts[name] : undefined;
     const key = `${to}.${name}`;
-    if (!output || output !== input || (factor !== undefined && output !== 'angle') || inputs.has(key)) {
+    if (!output || output !== input || inputs.has(key)) {
       context.addIssue({ code: 'custom', path: ['links', index], message: 'Ports incompatibles ou entrée déjà connectée.' });
     }
     inputs.add(key);

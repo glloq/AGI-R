@@ -1,4 +1,5 @@
-import { roomSchema, type Entity, type Room } from '../content/room';
+import { ports, roomSchema, type Entity, type Room } from '../content/room';
+import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
@@ -388,41 +389,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     link.className = 'connection-target';
     return link;
   };
-  const factorText = (factor: number | undefined) => factor !== undefined && factor !== 1 ? ` × ${factor}` : '';
-  /**
-   * Ratio of an angle link (INS-6): the angle received is the source's times this ratio
-   * (negative: the other way round); 1 is not saved. Validated by the room schema (−16 to 16).
-   */
-  const factorField = (index: number, factor: number | undefined) => {
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.step = '0.1';
-    input.min = '-16';
-    input.max = '16';
-    input.value = String(factor ?? 1);
-    input.className = 'link-factor';
-    input.setAttribute('aria-label', 'Rapport de la liaison d’angle');
-    input.title = 'Rapport : l’angle reçu vaut celui de la source multiplié par ce nombre (négatif : sens inverse).';
-    input.dataset.linkFactor = String(index);
-    input.onchange = () => {
-      const value = input.valueAsNumber;
-      if (!draft || !Number.isFinite(value) || value === 0) {
-        message.textContent = 'Rapport : un nombre entre −16 et 16, différent de 0.';
-        input.value = String(factor ?? 1);
-        return;
-      }
-      commit({ ...draft, links: draft.links.map((link, i) => {
-        if (i !== index) return link;
-        const { factor: _previous, ...rest } = link;
-        void _previous;
-        return value === 1 ? rest : { ...rest, factor: Number(value.toFixed(3)) };
-      }) });
-    };
-    const label = document.createElement('label');
-    label.className = 'inline link-factor-label';
-    label.append('× ', input);
-    return label;
-  };
   /** One link as a line: its words (with the other end by name) on the left, × on the right. */
   const linkRow = (tag: 'div' | 'li', parts: (Node | string)[], remove: HTMLButtonElement) => {
     const row = document.createElement(tag);
@@ -447,18 +413,36 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const name = input.name === 'in' ? 'Entrée' : `Entrée « ${input.name} »`;
       let row: HTMLElement;
       if (input.source) {
-        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label),
-          input.type === 'angle' ? factorField(input.source.index, input.source.factor) : factorText(input.source.factor)],
+        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label)],
           button('×', `Déconnecter ${input.source.label} → ${current!.label}`, () => removeLink(input.source!.index)));
       } else {
         row = document.createElement('div');
         row.className = 'connection-row';
         const choose = document.createElement('select');
-        choose.add(new Option(input.candidates.length ? 'Choisir une source…' : 'Aucune source compatible', ''));
+        // A yes/no input may also follow a number « at step… »: a comparator is added between them (docs/35).
+        const numbers = input.type === 'boolean' && draft
+          ? draft.entities.filter(item => item.id !== current!.id && item.mechanism && ports[item.mechanism.type].output === 'number') : [];
+        choose.add(new Option(input.candidates.length || numbers.length ? 'Choisir une source…' : 'Aucune source compatible', ''));
         for (const candidate of input.candidates) choose.add(new Option(candidate.label, candidate.id));
-        choose.disabled = !input.candidates.length;
+        if (numbers.length) {
+          const group = document.createElement('optgroup');
+          group.label = 'Quand un levier, une manivelle ou un nombre est au cran…';
+          for (const item of numbers) group.append(new Option(`${item.label} au cran…`, `step:${item.id}`));
+          choose.append(group);
+        }
+        choose.disabled = !input.candidates.length && !numbers.length;
         choose.onchange = () => {
-          if (draft && current && choose.value) commit({ ...draft, links: [...draft.links, { from: choose.value, to: current.id, input: input.name }] });
+          if (!draft || !current || !choose.value) return;
+          if (choose.value.startsWith('step:')) {
+            const source = entity(choose.value.slice(5))!;
+            const comparator = { ...createPiece(draft, 'compare', current.position[0] + 0.25, current.position[2]), label: `${source.label} au cran 1` };
+            if (commit({ ...draft, entities: [...draft.entities, comparator], links: [...draft.links,
+              { from: source.id, to: comparator.id, input: 'in' }, { from: comparator.id, to: current.id, input: input.name }] }, comparator.id)) {
+              message.textContent = `Comparateur ajouté : choisissez le cran de « ${source.label} » qui active « ${current.label} ».`;
+            }
+            return;
+          }
+          commit({ ...draft, links: [...draft.links, { from: choose.value, to: current.id, input: input.name }] });
         };
         const label = document.createElement('label');
         label.append(`${name} (${signalName(input.type)}) ← commandée par`, choose);
@@ -470,8 +454,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (wiring?.output) {
       const output = wiring.output;
       for (const target of output.targets) {
-        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${target.input})`),
-          output.type === 'angle' ? factorField(target.index, target.factor) : factorText(target.factor)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
+        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${target.input})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
         row.dataset.connectionTarget = target.id;
         rows.push(row);
       }
@@ -492,8 +475,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Nothing selected: every link of the room, by name, each one removable.
     const name = (id: string) => draft?.entities.find(item => item.id === id)?.label ?? id;
     roomLinks.replaceChildren(...(draft?.links ?? []).map((link, index) => {
-      return linkRow('li', [goTo(link.from, name(link.from)), ' → ', goTo(link.to, link.input === 'in' ? name(link.to) : `${name(link.to)} (${link.input})`),
-        factorText(link.factor)], button('×', `Déconnecter ${name(link.from)} → ${name(link.to)}`, () => removeLink(index)));
+      return linkRow('li', [goTo(link.from, name(link.from)), ' → ', goTo(link.to, link.input === 'in' ? name(link.to) : `${name(link.to)} (${link.input})`)], button('×', `Déconnecter ${name(link.from)} → ${name(link.to)}`, () => removeLink(index)));
     }));
     if (!roomLinks.childElementCount) {
       const none = document.createElement('li');

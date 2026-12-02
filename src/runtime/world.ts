@@ -5,7 +5,8 @@ import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
 import { Sequence } from './sequence';
-import { SignalGraph, type Signal } from './signals';
+import { mirrorTilt, SignalGraph, type Signal } from './signals';
+import { defaultPositions, positionAt } from '../content/positions';
 import { opticalScene, type OpticalElement } from './optics/elements';
 import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
@@ -19,7 +20,7 @@ import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
 import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
-import { describe, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
+import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
 import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
 
@@ -54,6 +55,8 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 export class World {
   readonly room: Room;
+  /** Entities by id (per-frame lookups of the view). */
+  private readonly entities: Map<string, Entity>;
   readonly player: Position;
   readonly events = new EventBus<{ entity: string; value: Signal }>();
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
@@ -129,6 +132,7 @@ export class World {
 
   constructor(input: unknown, options: WorldOptions = {}) {
     this.room = roomSchema.parse(input);
+    this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
     this.campaignCapabilities = options.campaign;
     this.acquired = options.acquired ?? new Set();
     this.player = [...this.room.spawn];
@@ -295,7 +299,7 @@ export class World {
   snapshot(): WorldSnapshot {
     const record = <V>(map: ReadonlyMap<string, V>) => Object.fromEntries(map);
     return {
-      version: 1,
+      version: 2,
       room: this.room.id,
       time: this.time,
       player: [...this.player],
@@ -328,6 +332,15 @@ export class World {
     const world = new World(room, options);
     const parsed = worldSnapshotSchema.safeParse(input);
     return parsed.success && world.load(parsed.data) ? world : undefined;
+  }
+
+  /** A lever or crank output saved as an angle (snapshot version 1): its step now (1 to N). */
+  private stepOf(id: string, value: Signal): Signal {
+    const mechanism = this.entities.get(id)?.mechanism;
+    if (typeof value !== 'number') return value;
+    if (mechanism?.type === 'lever') return detentIndex(value, mechanism.detents) + 1;
+    if (mechanism?.type === 'crank') return crankIndex(value, mechanism.stops) + 1;
+    return value;
   }
 
   private load(state: WorldSnapshot) {
@@ -376,7 +389,7 @@ export class World {
     this.player.splice(0, 3, ...state.player);
     this.heading = state.heading;
     this.traction.restore(state.drive);
-    for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, value);
+    for (const [id, value] of Object.entries(state.outputs)) this.outputs.set(id, state.version === 1 ? this.stepOf(id, value) : value);
     const assign = (map: Map<string, number>, values: Record<string, number>) => {
       map.clear();
       for (const [id, value] of Object.entries(values)) map.set(id, value);
@@ -577,9 +590,32 @@ export class World {
     return this.signal(id) === true;
   }
 
+  /**
+   * Visible turn of an entity (radians, view and gripper). v16 (docs/35): a lever shows its
+   * detent and a crank its step for the step it sends; a transmission turns by its positions for
+   * the number it receives; a mirror, lens, splitter or prism by the orientation its own
+   * positions give (its value in the signal graph).
+   */
   angle(id: string): number {
+    const offset = this.gripper.angle(id, this.heading);
     const value = this.signal(id);
-    return this.gripper.angle(id, this.heading) + (typeof value === 'number' ? value : 0);
+    const mechanism = this.entities.get(id)?.mechanism;
+    const step = typeof value === 'number' ? Math.round(value) : 1;
+    if (mechanism?.type === 'lever') return offset + mechanism.detents[Math.min(mechanism.detents.length - 1, Math.max(0, step - 1))]!;
+    if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / mechanism.stops;
+    if (mechanism?.type === 'gear') {
+      const input = this.inputValue(id, 'in');
+      const turn = typeof input === 'number' ? positionAt(mechanism.positions ?? defaultPositions.turn, input)
+        : mechanism.positions ? positionAt(mechanism.positions, 1) : 0;
+      return offset + turn * Math.PI / 180;
+    }
+    return offset + (typeof value === 'number' ? value : 0);
+  }
+
+  /** Tilt of a gimbal mirror (radians) for the number reaching its `tilt` input, by its tilt positions. */
+  tilt(id: string): number {
+    const mechanism = this.entities.get(id)?.mechanism;
+    return mechanism?.type === 'mirror' ? mirrorTilt(mechanism, this.inputValue(id, 'tilt')) : 0;
   }
 
   get carriedItem() {
@@ -660,12 +696,10 @@ export class World {
     this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
   }
 
-  /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`), scaled by its link. */
+  /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`). */
   inputValue(id: string, port: string, values: ReadonlyMap<string, Signal> = this.signals): Signal | undefined {
     const link = this.room.links.find(item => item.to === id && item.input === port);
-    if (!link) return undefined;
-    const value = values.get(link.from);
-    return typeof value === 'number' ? value * (link.factor ?? 1) : value;
+    return link ? values.get(link.from) : undefined;
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
@@ -684,7 +718,8 @@ export class World {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
     }
     if (mechanism?.type === 'slider') {
-      const fraction = Math.max(0, Math.min(1, Number(values.get(entity.id) ?? 0) / mechanism.radians));
+      // Share of its travel from its positions (signal graph), 0 when nothing drives it.
+      const fraction = Math.max(0, Math.min(1, Number(values.get(entity.id) ?? 0)));
       return [x + fraction * mechanism.travel[0], y + fraction * mechanism.travel[1], z + fraction * mechanism.travel[2]];
     }
     return [x, y, z];
@@ -1216,19 +1251,19 @@ export class World {
       else this.inventory.delete(item);
       return true;
     },
+    // v16: a lever and a crank send their step, 1 to N (docs/35).
     lever: ({ id }, { detents }, prior) => {
       if (prior === undefined) return false;
       const end = detents.length - 1;
       const cycle = (this.leverSteps.get(id) ?? 0) + 1;
       const index = cycle > end ? 2 * end - cycle : cycle;
-      if (!this.commitOutput(id, detents[index]!)) return false;
+      if (!this.commitOutput(id, index + 1)) return false;
       this.leverSteps.set(id, cycle % (2 * end));
       return true;
     },
     crank: ({ id }, { stops }, prior) => {
       if (typeof prior !== 'number') return false;
-      const step = Math.round(prior * stops / (2 * Math.PI));
-      return this.commitOutput(id, ((step + 1) % stops) * 2 * Math.PI / stops);
+      return this.commitOutput(id, (Math.round(prior) % stops) + 1);
     },
   };
 
@@ -1249,13 +1284,11 @@ export class World {
     const mechanism = this.reachable(id)?.mechanism;
     if (!Number.isInteger(index) || index < 0) return false;
     if (mechanism?.type === 'crank') {
-      const angle = index * 2 * Math.PI / mechanism.stops;
-      if (index >= mechanism.stops || Object.is(this.outputs.get(id), angle)) return false;
-      return this.commitOutput(id, angle);
+      if (index >= mechanism.stops || this.outputs.get(id) === index + 1) return false;
+      return this.commitOutput(id, index + 1);
     }
     if (mechanism?.type === 'lever') {
-      const angle = mechanism.detents[index];
-      if (angle === undefined || Object.is(this.outputs.get(id), angle) || !this.commitOutput(id, angle)) return false;
+      if (index >= mechanism.detents.length || this.outputs.get(id) === index + 1 || !this.commitOutput(id, index + 1)) return false;
       // The next E goes on from this detent (towards the far end first).
       this.leverSteps.set(id, index);
       return true;

@@ -7,11 +7,10 @@ export interface LinkEnd {
   readonly label: string;
   /** Input port at the destination (for the selected entity's outputs). */
   readonly input: string;
-  readonly factor?: number;
 }
 export interface InputPort {
   readonly name: string;
-  readonly type: 'boolean' | 'angle';
+  readonly type: 'boolean' | 'number';
   /** What drives this input, if anything (one link per input). */
   readonly source?: LinkEnd;
   /** Entities whose output could drive it (same signal type, not the entity itself). */
@@ -20,16 +19,16 @@ export interface InputPort {
 export interface EntityConnections {
   readonly inputs: readonly InputPort[];
   readonly output?: {
-    readonly type: 'boolean' | 'angle';
+    readonly type: 'boolean' | 'number';
     readonly targets: readonly LinkEnd[];
     /** Free inputs of other entities with the same signal type: `${id}/${input}`. */
     readonly candidates: readonly { value: string; label: string }[];
   };
 }
 
-const signalNames = { boolean: 'oui/non', angle: 'angle' } as const;
-/** « oui/non » or « angle »: how an author reads a signal type. */
-export const signalName = (type: 'boolean' | 'angle') => signalNames[type];
+const signalNames = { boolean: 'oui/non', number: 'nombre' } as const;
+/** « oui/non » or « nombre »: how an author reads a signal type. */
+export const signalName = (type: 'boolean' | 'number') => signalNames[type];
 
 /**
  * The wiring of one entity, as the inspector shows it (docs/34 § 5.5): its inputs with their
@@ -45,7 +44,7 @@ export function entityConnections(room: Room, id: string): EntityConnections | u
     const link = room.links[index];
     return {
       name, type,
-      source: link ? { index, id: link.from, label: label(link.from), input: name, factor: link.factor } : undefined,
+      source: link ? { index, id: link.from, label: label(link.from), input: name } : undefined,
       candidates: room.entities.filter(item => item.id !== id && item.mechanism && ports[item.mechanism.type].output === type)
         .map(item => ({ id: item.id, label: item.label })),
     };
@@ -53,7 +52,7 @@ export function entityConnections(room: Room, id: string): EntityConnections | u
   const type = descriptor.output;
   const output = type ? {
     type,
-    targets: room.links.flatMap((link, index) => link.from === id ? [{ index, id: link.to, label: label(link.to), input: link.input, factor: link.factor }] : []),
+    targets: room.links.flatMap((link, index) => link.from === id ? [{ index, id: link.to, label: label(link.to), input: link.input }] : []),
     candidates: room.entities.flatMap(item => {
       if (item.id === id || !item.mechanism) return [];
       return Object.entries(ports[item.mechanism.type].inputs ?? {})

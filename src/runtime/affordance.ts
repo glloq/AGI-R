@@ -61,11 +61,12 @@ export function reading(entity: Entity): Reading | undefined {
 }
 
 /** Index of a crank step for its output angle (any number of turns). */
+/** Step index of a crank from its former angle output (snapshots before v16). */
 export function crankIndex(angle: number, stops: number) {
   return ((Math.round(angle * stops / (2 * Math.PI)) % stops) + stops) % stops;
 }
 
-/** Index of the lever detent closest to its output angle. */
+/** Index of the lever detent closest to its former angle output (snapshots before v16). */
 export function detentIndex(angle: number, detents: readonly number[]) {
   let best = 0;
   detents.forEach((value, index) => { if (Math.abs(value - angle) < Math.abs(detents[best]! - angle)) best = index; });
@@ -88,12 +89,13 @@ export function describe(entity: Entity, state: {
   readonly entity: (id: string) => Entity | undefined;
 }): Affordance {
   const mechanism = entity.mechanism;
-  const angle = typeof state.output === 'number' ? state.output : 0;
+  // v16: a lever or crank sends its step (1 to N); the panel shows the index (0 to N − 1).
+  const step = typeof state.output === 'number' ? Math.round(state.output) - 1 : 0;
   switch (mechanism?.type) {
     case 'crank':
-      return { kind: 'dial', axis: mechanism.axis, stops: mechanism.stops, index: crankIndex(angle, mechanism.stops) };
+      return { kind: 'dial', axis: mechanism.axis, stops: mechanism.stops, index: Math.min(mechanism.stops - 1, Math.max(0, step)) };
     case 'lever':
-      return { kind: 'detents', axis: mechanism.axis, angles: mechanism.detents, index: detentIndex(angle, mechanism.detents) };
+      return { kind: 'detents', axis: mechanism.axis, angles: mechanism.detents, index: Math.min(mechanism.detents.length - 1, Math.max(0, step)) };
     case 'terminal':
       return { kind: 'answer', prompt: mechanism.prompt, hint: mechanism.hint, solved: state.solved };
     case 'ai-console': {

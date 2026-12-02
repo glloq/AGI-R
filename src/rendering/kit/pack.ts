@@ -20,7 +20,7 @@ export const PACK_AXIS: Axis = 'z';
 function sampleMechanism(asset: KitAssetId): Mechanism | undefined {
   if (asset === 'crank') return { type: 'crank', axis: PACK_AXIS, stops: 4 };
   if (asset === 'lever') return { type: 'lever', axis: PACK_AXIS, detents: [0, 1] };
-  if (asset === 'gear') return { type: 'gear', axis: PACK_AXIS, ratio: 1, phase: 0 };
+  if (asset === 'gear') return { type: 'gear', axis: PACK_AXIS, ratio: 1, offset: 0 };
   const type = kitAssets[asset].mechanisms[0];
   if (!type) return undefined;
   // Only the type matters for the procedural visual; configuration is not exported.

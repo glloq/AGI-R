@@ -116,7 +116,8 @@ test('la campagne se termine sans débogage, salle par salle, et chaque retour e
 test('la baie optique refuse un mauvais angle et le relais exige les deux commandes', () => {
   const journey = new Journey(campaignRooms, campaignManifest);
   const optics = journey.checkpoint().worlds.find(world => world.room === 'optics-bay');
-  expect(optics?.snapshot.outputs.crank).toBe(0);
+  // v16: a crank sends its step, 1 at the start (docs/35).
+  expect(optics?.snapshot.outputs.crank).toBe(1);
 });
 
 /** From the workshop to the relay hall along the main path of the campaign. */

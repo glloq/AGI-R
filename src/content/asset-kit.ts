@@ -35,8 +35,8 @@ export const kitColors: Readonly<Record<string, string>> = {
 };
 
 const logic: MechanismType[] = [
-  'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'angle-sum',
-  'angle-select', 'boolean-select', 'angle-window', 'threshold',
+  'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'sum',
+  'number-select', 'boolean-select', 'compare', 'to-number',
 ];
 
 export const kitAssets = {

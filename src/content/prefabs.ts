@@ -1,5 +1,6 @@
 import { filterAssembly } from './filter-assembly';
 import { roomSchema, type Entity, type Room } from './room';
+import { degreesOf, describePositions } from './positions';
 
 type Position = Entity['position'];
 type Link = Omit<Room['links'][number], 'input'> & { input?: string };
@@ -116,13 +117,15 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
     label: 'Levier et transmission inversée',
     entities: [
       box('lever', 'Levier à trois crans', [0, 0.34, 0.1], [0.32, 0.09, 0.1], '#e1a555', false, { type: 'lever', axis: 'z', detents: [-0.5, 0, 0.5] }),
-      box('gear', 'Transmission inversée', [0.5, 0.42, -0.4], [0.38, 0.09, 0.12], '#75d9af', false, { type: 'gear', axis: 'z', ratio: -2, phase: 0.2 }),
-      box('alignment', 'Fenêtre d’alignement', [0.48, 0.72, -0.4], [0.12, 0.12, 0.12], '#486572', false, { type: 'angle-window', target: 0.2, tolerance: 0.04 }),
+      // The visible transmission turns the other way, twice as far; the door wants the middle step.
+      box('gear', 'Transmission inversée', [0.5, 0.42, -0.4], [0.38, 0.09, 0.12], '#75d9af', false,
+        { type: 'gear', axis: 'z', ratio: -2, offset: 0, positions: describePositions([-0.5, 0, 0.5].map(detent => degreesOf(-2 * detent + 0.2))) }),
+      box('alignment', 'Levier au cran du milieu', [0.48, 0.72, -0.4], [0.12, 0.12, 0.12], '#486572', false, { type: 'compare', mode: 'equal', value: 2 }),
       box('lamp', 'Voyant d’alignement', [0.42, 0.84, -0.75], [0.14, 0.14, 0.14], '#78cdb1', false, { type: 'lamp' }),
       box('door', 'Porte de transmission', [0, 0.43, -0.75], [0.9, 0.86, 0.14], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
     ],
     links: [
-      { from: 'lever', to: 'gear' }, { from: 'gear', to: 'alignment' },
+      { from: 'lever', to: 'gear' }, { from: 'lever', to: 'alignment' },
       { from: 'alignment', to: 'lamp' }, { from: 'alignment', to: 'door' },
     ],
   },

@@ -34,7 +34,7 @@ describe('descripteurs des champs de mécanisme (INS-2)', () => {
   });
 
   it('degrés et pourcentages : aller et retour sans dérive', () => {
-    const angle = mechanismFields.threshold.radians as Extract<Field, { kind: 'number' }>;
+    const angle = mechanismFields['facing-sensor'].halfAngle as Extract<Field, { kind: 'number' }>;
     expect(shownNumber(angle, Math.PI / 2)).toBe(90);
     expect(storedNumber(angle, 90)).toBeCloseTo(Math.PI / 2, 4);
     const share = mechanismFields.splitter.reflect as Extract<Field, { kind: 'number' }>;

@@ -19,16 +19,16 @@ export function materialRefusal(entity: Entity): string | undefined {
 /** Readable name of each mechanism type: the type line under the name in the inspector. */
 export const mechanismNames: Record<Mechanism['type'], string> = {
   switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
-  'boolean-select': 'Sélecteur de signal', 'angle-select': 'Sélecteur d’angle', lamp: 'Voyant',
+  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Oui/non en nombre', lamp: 'Voyant',
   'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
   socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
-  'angle-sum': 'Somme d’angles', 'angle-window': 'Fenêtre d’angle', plate: 'Plaque de présence', zone: 'Zone de présence',
+  sum: 'Somme', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
   'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser',
   'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur',
   'timed-button': 'Bouton temporisé', projector: 'Projecteur de rayon', receiver: 'Détecteur de rayon',
   'optical-filter': 'Filtre optique', splitter: 'Séparateur de faisceau', prism: 'Prisme', aperture: 'Diaphragme',
-  'photo-matrix': 'Matrice photosensible', threshold: 'Seuil d’angle', crank: 'Manivelle', lever: 'Levier',
-  gear: 'Transmission', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',
+  'photo-matrix': 'Matrice photosensible', crank: 'Manivelle', lever: 'Levier',
+  gear: 'Transmission (× et +)', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',
   'light-sensor': 'Capteur de lumière', decal: 'Affichage',
 };
 const structureNames: Record<NonNullable<Entity['structure']>, string> = {

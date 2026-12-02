@@ -950,7 +950,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').blur();
   await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(15);
+  expect(room.schemaVersion).toBe(16);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -1287,17 +1287,13 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
   await selectEntity(page, 'plate-1-enable');
   await settings.getByLabel('Nombre d’appuis').fill('4');
   await settings.getByLabel('Nombre d’appuis').blur();
-  // A slider: degrees shown, radians stored; its opening as a direction and a distance.
+  // A slider: its opening as a direction and a distance; how far it goes by step in « Positions » (docs/35).
   await selectEntity(page, 'slider-1-gate');
-  const angle = settings.getByLabel('Angle d’entrée pour la course complète (°)');
-  await expect(angle).toHaveValue('90');
-  await angle.fill('45');
-  await angle.blur();
+  await expect(settings.locator('[data-positions="positions"]')).toBeVisible();
   await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('east');
   let room = await downloadRoom(page);
   const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
   expect(byId('plate-1-enable').presses).toBe(4);
-  expect(byId('slider-1-gate').radians).toBeCloseTo(Math.PI / 4, 4);
   expect(byId('slider-1-gate').travel[0]).toBeGreaterThan(0);
   // A sequence: its expected order, one input at a time.
   await page.goto('./?page=studio&scene=logique');
@@ -1350,7 +1346,7 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await appearance.getByLabel('Alignement').selectOption('center');
   let room = await downloadRoom(page);
   let decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
-  expect(room.schemaVersion).toBe(15);
+  expect(room.schemaVersion).toBe(16);
   expect(decal.mechanism.text).toBe('CASIER 4\nCode : 4 1 7');
   expect(decal.mechanism.textStyle).toEqual({ font: 'mono', bold: false, align: 'center', size: 0.7, background: '#f4f1e8' });
   expect(decal.color).toBe('#1c1c1c');
@@ -1435,7 +1431,7 @@ test('surface : une seule couleur, motif répété ou image ajustée à la face 
   await expect(appearance.getByLabel('Motif (m)')).toBeVisible();
 });
 
-test('connexions dans les fiches et rapport d’une liaison d’angle (INS-6)', async ({ page }) => {
+test('connexions dans les fiches (INS-6)', async ({ page }) => {
   await page.goto('./?page=studio&scene=focus');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
@@ -1443,19 +1439,52 @@ test('connexions dans les fiches et rapport d’une liaison d’angle (INS-6)', 
   // The card says what drives the part, by name.
   await selectEntity(page, 'crank-lamp');
   await expect(settings.locator('[data-driven-line]')).toContainText('S’allume quand :');
+  // A comparator says, in words, which step of which control makes it active (docs/35).
   await selectEntity(page, 'lever-threshold');
-  await expect(settings.locator('[data-driven-line]')).toHaveText('Suit l’angle de : Levier à trois crans.');
-  // An angle link carries a ratio, set from either end.
-  await selectEntity(page, 'lever');
-  const ratio = page.locator('[data-connections] [data-connection-target="lever-threshold"] .link-factor');
-  await expect(ratio).toHaveValue('1');
-  await ratio.fill('-2');
-  await ratio.blur();
-  await selectEntity(page, 'lever-threshold');
-  await expect(page.locator('[data-connections] [data-connection-input="in"] .link-factor')).toHaveValue('-2');
-  const room = await downloadRoom(page);
-  expect(room.links.find((link: { from: string; to: string }) => link.from === 'lever' && link.to === 'lever-threshold').factor).toBe(-2);
-  // A boolean link has no ratio.
-  await selectEntity(page, 'crank-lamp');
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Levier à trois crans » est au cran 3.');
+  // Links carry no ratio any more: the parts' positions do that.
   await expect(page.locator('[data-connections] .link-factor')).toHaveCount(0);
+});
+
+test('crans et nombres : positions d’une pièce, comparateur, « au cran… » dans les connexions (SN-2)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  const connections = page.locator('[data-connections]');
+  // The comparator of the crank: equal to 4, set to « at least 5 ».
+  await selectEntity(page, 'crank-window');
+  await expect(settings.getByLabel('Actif quand le nombre reçu est')).toHaveValue('equal');
+  await settings.getByLabel('Actif quand le nombre reçu est').selectOption('at-least');
+  await settings.getByLabel('Nombre').fill('5');
+  await settings.getByLabel('Nombre').blur();
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Manivelle à huit crans » est au cran 5 ou plus.');
+  // A yes/no input follows a lever « at step… »: a comparator is added in between.
+  await selectEntity(page, 'lever-lamp');
+  await connections.getByRole('button', { name: /^Déconnecter/ }).click();
+  await connections.getByLabel(/commandée par/).selectOption('step:lever');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', /^compare/);
+  await settings.getByLabel('Nombre').fill('2');
+  await settings.getByLabel('Nombre').blur();
+  let room = await downloadRoom(page);
+  const comparator = room.entities.find((entity: { label: string; mechanism?: { type: string } }) => entity.mechanism?.type === 'compare' && entity.label.startsWith('Levier'));
+  expect(comparator.mechanism).toEqual({ type: 'compare', mode: 'equal', value: 2 });
+  expect(room.links).toEqual(expect.arrayContaining([{ from: 'lever', to: comparator.id, input: 'in' }, { from: comparator.id, to: 'lever-lamp', input: 'in' }]));
+  // A lens turned by a lever: its positions, regular, then one value per step.
+  await page.goto('./?page=studio&scene=lentilles');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'lens-convergent-1-lens');
+  const positions = settings.locator('[data-positions="positions"]');
+  await expect(positions).toContainText('Selon le cran de « Levier de la lentille » (2 crans)');
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Tourne selon le cran de : Levier de la lentille.');
+  await positions.getByRole('radio', { name: 'Une valeur par cran' }).check();
+  await expect(positions.getByLabel('Cran 2 (°)')).toHaveValue('0');
+  await positions.getByLabel('Cran 2 (°)').fill('10');
+  await positions.getByLabel('Cran 2 (°)').blur();
+  room = await downloadRoom(page);
+  const lens = room.entities.find((entity: { id: string }) => entity.id === 'lens-convergent-1-lens').mechanism;
+  expect(room.schemaVersion).toBe(16);
+  expect(lens.positions.table[1]).toBe(10);
+  expect(lens.positions.table[0]).toBeCloseTo(-90, 2);
 });

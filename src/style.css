@@ -431,9 +431,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .answer-verdict { margin: 0; font-size: .85rem; min-height: 1.2em; }
 .placement-mode { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 [data-surface-fields] [hidden] { display: none !important; }
-/* Ratio of an angle link (INS-6), inline in its connection line. */
-.connection-row .link-factor-label { display: inline-flex; gap: 2px; margin-left: 4px; }
-.connection-row .link-factor { width: 4.2rem; }
 /* Mechanism fields (docs/34, INS-2): a photo-matrix grid, an ordered list of inputs. */
 .matrix-grid { display: grid; gap: 3px; margin: 4px 0; }
 .matrix-grid button { width: 2rem; height: 2rem; padding: 0; font-size: 1rem; }
