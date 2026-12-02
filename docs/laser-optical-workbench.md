@@ -12,6 +12,8 @@ Introduire une **station de travail interactive planaire** dans la salle réelle
 
 Ce n'est ni un jeu séparé ni une seconde simulation. Le faisceau peut entrer dans la station depuis la salle, en sortir, atteindre un capteur distant, agir sur une porte, une plateforme, une mémoire ou une autre station. Le joueur doit pouvoir quitter le banc et observer les conséquences. Aucune solution automatique en mode joueur.
 
+La progression et les circuits à l'échelle de la salle sont détaillés au § 11 ; la continuité des faisceaux hors station est une exigence de base, pas une extension optionnelle.
+
 Le socle d'interaction doit être générique pour d'éventuelles stations mécaniques, électriques ou cryptographiques ; ne pas développer ces familles dans ce lot.
 
 ## 2. État de départ et réemploi
@@ -132,7 +134,7 @@ La puissance et la concentration sont distinctes : focaliser augmente l'irradian
 | W2 | P0 | Focus station planaire, caméra dessus ou face selon surface, glisser UV, rotation autour de N, zoom, snap, sauvegarde et retour au jeu |
 | W3 | P1 | Inspecteur, montage visuel, alignements optiques et orientations automatiques auteur, undo/redo |
 | W4 | P1 | Rails, panneaux muraux, retours visuels, assets bas coût, qualification ergonomique sans réglage hors plan |
-| W5 | P1 | Stations hybrides, mécanismes externes, mini-campagne de qualification, mesures sur anciens PC |
+| W5 | P1 | Réseaux hors banc, stations hybrides, relais et mécanismes externes, salle composée (§ 11), mesures sur anciens PC |
 | W6 | P2 | Puissance, modulation, transmission et nouveaux outils selon les besoins des énigmes |
 
 Ne pas entamer W6 avant qualification fonctionnelle et playtest de W1–W4. Livrer par petits lots ; pas de réécriture du moteur.
@@ -157,3 +159,132 @@ Puis enrichir avec reconstruction (pièce récupérée par la pince, fixation/re
 - Playtest humain : montage de base réalisable sans tutoriel long ni saisie numérique ; première réflexion et placement sans lutte avec la caméra ; absence de frustration de précision. Mesurer temps, erreurs de pose, changements de vue, incompréhensions et abandons. Objectif initial à vérifier : montage simple en moins d'une minute après découverte des contrôles, construction d'un circuit simple dans le Studio en quelques opérations visuelles. Les seuils de playtest sont proposés, pas déjà validés.
 
 Commandes de contrôle du dépôt : lint, typecheck, tests unitaires, build et tests E2E concernés selon AGENTS.md. Aucun code n'est livré par cette décision ; adapter les chemins et schémas au code réel avant implementation.
+
+## 11. Circuits optiques à l'échelle de la salle — décision de complexification
+
+### 11.1. Le banc est un poste de configuration, pas une frontière optique
+
+Les stations planaires sont un moyen ergonomique de régler localement un réseau optique mondial. Elles ne constituent ni un volume fermé, ni un moteur d'énigme distinct. Une salle peut comporter zéro, une ou plusieurs stations, des optiques indépendantes, des émetteurs et récepteurs distants, ainsi que des organes mécaniques mobiles.
+
+- Un rayon peut entrer par le bord d'un banc, traverser ses composants, en ressortir et poursuivre sa trajectoire réelle dans la salle. Le bord de l'interface et le cadrage caméra n'ont aucun effet physique. Un obstacle réel, lui, peut arrêter le rayon.
+- Une station n'émet ni ne reçoit artificiellement par un port de téléportation. Les raccordements entre stations sont géométriques, sauf composant de transmission explicite (relais alimenté ou future fibre).
+- Une réflexion sur une optique planaire idéale conserve le plan d'incidence si le rayon incident et la normale y sont contenus. Pour passer d'un banc horizontal à un panneau vertical, prévoir une optique 3D externe orientée par l'auteur, un miroir motorisé existant ou un relais optique. Ne pas réintroduire de hauteur ni d'inclinaison réglable dans les stations.
+- Les optiques et récepteurs hors banc restent utilisables via les interactions focalisées existantes (manivelles, leviers, commandes, pince) selon les capacités déclarées. Les réglages 3D historiques restent disponibles hors station.
+- Toutes les stations et sources actives de la salle sont évaluées même lorsque le joueur regarde ailleurs, quitte le focus ou ouvre une autre station. Le moteur mondial est l'unique autorité sur les trajectoires, les impacts, la réception et les signaux.
+- Les obstacles fixes et mobiles déclarés occultants (coulisses, portes, plateformes, pièces transportées, éventuellement robot) participent à la géométrie optique résolue au tick. Auditer leur prise en charge : les anciennes portes peuvent être transparentes dans le traceur historique ; ne pas changer globalement les anciennes salles, introduire une configuration explicite compatible avec leur comportement.
+- Plusieurs émetteurs et plusieurs branches doivent pouvoir coexister, sans fusion visuelle ou logique arbitraire. Identifier les contributions par source, spectre et branche. Respecter les budgets existants ; si un montage dépasse les limites, le Studio l'indique au lieu de créer une énigme silencieusement insoluble.
+
+Architecture logique :
+
+```text
+Station A (UV, theta) ── rayon dans le monde ── miroir 3D externe
+                                                    │
+                                                    v
+Station B (UV, theta) <── rayon dans le monde ── obstacle mobile
+          │
+          v
+Récepteur distant ── signal typé ── mémoire / minuterie / moteur
+                                           │
+                                           v
+                                 porte / ascenseur / miroir
+```
+
+Le retour d'un mécanisme sur le trajet d'un faisceau forme une dépendance physique et logique. Les boucles instantanées restent interdites ; une mémoire, un délai de tick ou un état mécanique explicite peut permettre une rétroaction déterministe. Une oscillation intentionnelle doit être bornée et testable, sans réévaluation infinie dans un tick.
+
+### 11.2. Axes de difficulté indépendants
+
+| Axe | Défi proposé au joueur |
+|---|---|
+| Géométrie | Choisir le trajet, les orientations et les distances utiles |
+| Inventaire | Choisir les optiques, en trouver, en transporter et en réutiliser un nombre limité |
+| Espace | Relier plusieurs bancs et zones distantes ; observer le résultat hors focus |
+| Spectre | Filtrer, disperser et sélectionner les canaux ; recombinaison seulement si le modèle le permet |
+| Énergie | Répartir un budget entre branches et atteindre plusieurs seuils simultanément |
+| Temporalité | Interrompre, synchroniser, maintenir ou séquencer des réceptions |
+| Information | Décoder une séquence ou révéler un indice visuel |
+| Dépendances | Utiliser un mécanisme pour modifier un autre trajet optique |
+| Reconfiguration | Affecter successivement les mêmes ressources à plusieurs objectifs |
+| Automatisation | Construire un montage qui exécute une séquence sans intervention permanente |
+
+La difficulté vient de la combinaison de ces axes, pas de l'augmentation arbitraire du nombre de miroirs ou de la réduction des tolérances. Introduire les règles optiques progressivement, utiliser des retours physiques cohérents et permettre l'expérimentation. Un circuit mal réglé doit avoir un effet compréhensible ; un récepteur inactif ne doit pas faire croire à un bug du jeu.
+
+### 11.3. Bibliothèque de mécaniques d'énigmes
+
+| Mécanique | Exemple | Réemploi ou extension à vérifier |
+|---|---|---|
+| Barrière mobile | Positionner une coulisse ou une porte pour dégager le trajet | Collisions optiques + mécanismes mobiles |
+| Relais optique | Un détecteur commande un deuxième émetteur | Récepteur, émetteur commandable, signaux existants |
+| Réflexion distante | Modifier l'orientation d'un miroir hors station par une manivelle | Miroir/cardans et signaux angulaires existants |
+| Distribution mécanique | Un chariot portant un miroir envoie le rayon vers différents récepteurs | Mount, coulisse, crans, rotation |
+| Reconstruction | Trouver un filtre ou une lentille et l'installer sur un support disponible | Pince, inventaire et futurs supports actifs |
+| Sélection spectrale | Un prisme ou filtre oriente des canaux vers les bons détecteurs | Optiques RGB O0–O7 |
+| Distribution énergétique | Deux branches doivent satisfaire leurs seuils en même temps | Séparateur existant ; budget et mesure analogique à qualifier/étendre |
+| Charge et mémoire | Maintenir une réception pendant une durée ou jusqu'à une charge suffisante | Temporisation/mémoire ; accumulateur analogique à développer si nécessaire |
+| Séquence | Activer R02, R01, R03 puis R04, manuellement ou automatiquement | Détection de fronts, compteur, automate de séquence |
+| Modulation | Une roue perforée ou un obturateur produit des impulsions codées | Mécanisme de rotation/occlusion ; décodeur temporel futur |
+| Révélation | Le rayon ou un éclairage adapté révèle une inscription à photographier | Vérifier les surfaces, la caméra et la logique de révélation existantes |
+| Reconfiguration | Ouvrir un tiroir, récupérer une pièce, puis réaffecter le même trajet à une sortie | Récepteur, mémoire et mécanismes de salle |
+| Fibres et guides | Restaurer une liaison par des connecteurs physiques | Extension de transmission par ports, non nécessaire au MVP |
+
+Les axes énergie, modulation, mélange RGB multi-source, fibres et surfaces photosensibles restent des extensions à spécifier avant implémentation. Une puissance de source réelle, un seuil de concentration et un signal analogique ne sont pas interchangeables. Ne pas annoncer une capacité comme livrée sur la seule base de ce tableau.
+
+### 11.4. Exemple composé : salle des relais optiques
+
+1. Depuis le banc A horizontal, régler un circuit qui atteint un détecteur extérieur relié à un tiroir motorisé.
+2. Quitter le banc, récupérer un filtre bleu à l'aide de la pince. Le tiroir doit rester accessible le temps nécessaire au retrait, par maintien du signal ou mémoire explicite.
+3. Installer le filtre sur le panneau mural B. Régler la station pour obtenir le spectre attendu par un récepteur distant ; si les plans diffèrent, utiliser un miroir de renvoi externe correctement orienté ou un relais.
+4. Le récepteur active une plateforme. Quitter la station, emprunter la plateforme et accéder à un indice photographiable. Conserver l'information selon les capacités et emplacements photo réellement disponibles.
+5. Utiliser l'indice sur un terminal. Pour une version avancée, réaffecter le faisceau du banc A à la sortie, avec fermeture du tiroir devenue sans conséquence.
+
+Ce scénario sert de fixture de qualification W5, pas de script spécial de niveau. Les étapes doivent découler des entités, conditions, signaux et états existants, avec des règles déclaratives. Prévoir une configuration initiale non résolue, une solution connue de test, une remise en état accessible et l'absence de blocage irréversible (pièce enfermée, plateforme inaccessible ou perte d'un indice indispensable).
+
+### 11.5. Exemple dynamique : distributeur optique mécanique
+
+Un miroir à 45° sur chariot coulisse le long d'un rayon incident. Trois détecteurs sont placés sur une ligne parallèle, en face des positions utiles du chariot. Le sens de réflexion est déterminé par le véritable angle de la surface. Une seconde orientation peut atteindre un quatrième détecteur de l'autre côté.
+
+- Variante simple : déplacer le chariot à la main vers les bonnes positions.
+- Variante intermédiaire : reproduire une séquence de réceptions R02 → R01 → R03 → R04, en distinguant front montant et signal maintenu.
+- Variante avancée : une commande ou une transmission pilote le chariot ; le joueur configure ses crans, sa course ou les éléments disponibles pour exécuter la séquence automatiquement. Les capacités de programmation par composants sont à ajouter seulement si les signaux et mécanismes existants ne suffisent pas.
+- Les récepteurs ne sont pas activés par une comparaison arbitraire d'angle/position : le traceur valide l'impact, l'incidence et le seuil réels.
+
+### 11.6. Combinaison avec les outils du R-01
+
+| Outil | Usage dans une énigme optique |
+|---|---|
+| Pince | Récupérer, transporter, monter et retirer des pièces compatibles |
+| Appareil photo | Conserver une inscription ou un indice rendu visible |
+| Projecteur photo | Superposer ou restituer une information sur une surface prévue |
+| Jumelles | Observer un marquage ou un récepteur éloigné |
+| Conduite et saut | Accéder aux commandes, plateformes et pièces ; couper un rayon si le robot est explicitement occultant |
+| Disquette | Conserver une photo selon le contrat existant, sans inventer une mémoire illimitée |
+| Lampe | Lire les indications de configuration et distinguer les éléments physiques |
+
+Ne pas obliger à rester dans le mini-jeu pour constater son résultat. La caméra de station peut montrer un rayon sortant du cadre, un indicateur de départ ou un voyant local si l'auteur le souhaite, mais pas un affichage omniscient des états distants. Dans le Studio, les diagnostics peuvent au contraire afficher le chemin complet, les impacts, la cause d'arrêt, la source et les dépendances de signaux.
+
+### 11.7. Progression de contenu
+
+| Niveau | Défi principal |
+|---|---|
+| 1 — Alignement | Un miroir, un détecteur, rotation seule |
+| 2 — Construction | Plusieurs composants à déplacer sur grille ou rail |
+| 3 — Choix | Optiques manquantes ou alternatives à sélectionner |
+| 4 — Réseau spatial | Banc horizontal, panneau mural, optique et récepteur externes |
+| 5 — Dépendances | Obstacle mobile, relais ou mécanisme qui modifie le trajet |
+| 6 — Séquence et ressources | Plusieurs objectifs, temporisations, spectre, puissance si disponible |
+| 7 — Automatisation | Configuration d'un circuit qui effectue une suite d'actions |
+
+Un niveau avancé peut rester simple à manipuler : aucune nouvelle liberté hors plan n'est requise. L'objectif de long terme est de construire des comportements physiques et logiques sans écrire de code.
+
+### 11.8. Priorités complémentaires et validation
+
+| Priorité | Capacité | Lot |
+|---|---|---|
+| P0 | Traceur mondial unique, continuité hors banc, optiques externes, réception persistante hors focus | W0–W2 (contrat et régression) |
+| P0 | Relais optique booléen et miroir externe piloté ; réemploi avant ajout | W5 |
+| P1 | Obstacles mobiles configurables, séquences, distributeur sur rail, scène composée | W5 |
+| P1 | Récepteur analogique, séparateur réglable, charge énergétique, modulation simple | W6, après validation du modèle |
+| P2 | Disque ajouré, décodeur, fibres connectables, surface photosensible, mélange RGB | W6 ou lots ultérieurs selon besoins |
+
+Ajouter au Lab, après les deux stations de base, un circuit sortant d'une table et atteignant un récepteur réel ; une liaison table → renvoi 3D externe → panneau mural ; un obstacle mobile ; un relais optique ; un distributeur mécanique ; et enfin la salle composée. Tester l'extinction, l'occultation partielle selon le modèle, la sortie du focus, la restauration, le reset, la migration et l'équivalence logique des profils graphiques. Vérifier les limites de portée et de rebonds, les contributions multi-source et les boucles avec délai. Si le budget optique actuel ne permet pas un montage, documenter la limite avant de l'élargir et mesurer son coût sur les machines cibles.
+
+Le MVP ergonomique W1–W4 reste prioritaire : **pas de hauteur, pas d'inclinaison dans les stations, pas de deuxième moteur, pas de refonte de l'optique pour les fonctionnalités futures**. L'extension hors banc fait partie du contrat initial, tandis que les énigmes composées et les nouveaux composants suivent leur propre qualification.
