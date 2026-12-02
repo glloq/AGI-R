@@ -1,0 +1,5234 @@
+{
+ "generated": "tools/engine-audit/import-graph.mjs",
+ "modules": 214,
+ "lines": 36743,
+ "edges": {
+  "static": 504,
+  "type": 162,
+  "dynamic": 125
+ },
+ "folders": [
+  {
+   "folder": "(racine)",
+   "modules": 1,
+   "lines": 77
+  },
+  {
+   "folder": "apps",
+   "modules": 48,
+   "lines": 11921
+  },
+  {
+   "folder": "audio",
+   "modules": 2,
+   "lines": 179
+  },
+  {
+   "folder": "content",
+   "modules": 69,
+   "lines": 8662
+  },
+  {
+   "folder": "core",
+   "modules": 7,
+   "lines": 480
+  },
+  {
+   "folder": "loading",
+   "modules": 10,
+   "lines": 650
+  },
+  {
+   "folder": "rendering",
+   "modules": 42,
+   "lines": 8777
+  },
+  {
+   "folder": "runtime",
+   "modules": 35,
+   "lines": 5997
+  }
+ ],
+ "folderEdges": [
+  {
+   "from": "(racine)",
+   "to": "apps",
+   "static": 0,
+   "type": 0,
+   "dynamic": 5
+  },
+  {
+   "from": "(racine)",
+   "to": "loading",
+   "static": 2,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "apps",
+   "to": "audio",
+   "static": 2,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "apps",
+   "to": "content",
+   "static": 88,
+   "type": 21,
+   "dynamic": 5
+  },
+  {
+   "from": "apps",
+   "to": "core",
+   "static": 3,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "apps",
+   "to": "loading",
+   "static": 8,
+   "type": 2,
+   "dynamic": 25
+  },
+  {
+   "from": "apps",
+   "to": "rendering",
+   "static": 16,
+   "type": 17,
+   "dynamic": 23
+  },
+  {
+   "from": "apps",
+   "to": "runtime",
+   "static": 27,
+   "type": 10,
+   "dynamic": 0
+  },
+  {
+   "from": "audio",
+   "to": "content",
+   "static": 0,
+   "type": 1,
+   "dynamic": 0
+  },
+  {
+   "from": "content",
+   "to": "core",
+   "static": 0,
+   "type": 1,
+   "dynamic": 0
+  },
+  {
+   "from": "content",
+   "to": "runtime",
+   "static": 1,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "loading",
+   "to": "content",
+   "static": 5,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "loading",
+   "to": "core",
+   "static": 0,
+   "type": 2,
+   "dynamic": 0
+  },
+  {
+   "from": "rendering",
+   "to": "content",
+   "static": 24,
+   "type": 24,
+   "dynamic": 0
+  },
+  {
+   "from": "rendering",
+   "to": "core",
+   "static": 1,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "rendering",
+   "to": "loading",
+   "static": 4,
+   "type": 0,
+   "dynamic": 0
+  },
+  {
+   "from": "rendering",
+   "to": "runtime",
+   "static": 20,
+   "type": 9,
+   "dynamic": 0
+  },
+  {
+   "from": "runtime",
+   "to": "content",
+   "static": 15,
+   "type": 21,
+   "dynamic": 0
+  },
+  {
+   "from": "runtime",
+   "to": "core",
+   "static": 6,
+   "type": 0,
+   "dynamic": 0
+  }
+ ],
+ "cycles": [],
+ "violations": [
+  "content/hierarchy.ts → runtime/collision-bodies.ts (static)"
+ ],
+ "largest": [
+  {
+   "file": "rendering/kit/assets.ts",
+   "lines": 1461,
+   "fanOut": 2,
+   "fanIn": 1
+  },
+  {
+   "file": "runtime/world.ts",
+   "lines": 1439,
+   "fanOut": 31,
+   "fanIn": 4
+  },
+  {
+   "file": "rendering/view.ts",
+   "lines": 1327,
+   "fanOut": 28,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/sandbox-editor.ts",
+   "lines": 1167,
+   "fanOut": 18,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/object-panel.ts",
+   "lines": 1054,
+   "fanOut": 14,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/session.ts",
+   "lines": 1053,
+   "fanOut": 35,
+   "fanIn": 5
+  },
+  {
+   "file": "content/room.ts",
+   "lines": 1041,
+   "fanOut": 8,
+   "fanIn": 48
+  },
+  {
+   "file": "apps/floor-plan-dialog.ts",
+   "lines": 719,
+   "fanOut": 9,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/level-dialog.ts",
+   "lines": 655,
+   "fanOut": 12,
+   "fanIn": 1
+  },
+  {
+   "file": "content/floor-plan.ts",
+   "lines": 644,
+   "fanOut": 3,
+   "fanIn": 7
+  },
+  {
+   "file": "rendering/robot-photo.ts",
+   "lines": 588,
+   "fanOut": 5,
+   "fanIn": 3
+  },
+  {
+   "file": "runtime/robot-mood.ts",
+   "lines": 487,
+   "fanOut": 0,
+   "fanIn": 2
+  },
+  {
+   "file": "runtime/optics/photo-path.ts",
+   "lines": 469,
+   "fanOut": 4,
+   "fanIn": 3
+  },
+  {
+   "file": "apps/model-dialog.ts",
+   "lines": 448,
+   "fanOut": 8,
+   "fanIn": 1
+  },
+  {
+   "file": "rendering/imported-model.ts",
+   "lines": 440,
+   "fanOut": 3,
+   "fanIn": 3
+  },
+  {
+   "file": "apps/entity-fields.ts",
+   "lines": 428,
+   "fanOut": 13,
+   "fanIn": 3
+  },
+  {
+   "file": "apps/lab.ts",
+   "lines": 405,
+   "fanOut": 24,
+   "fanIn": 1
+  },
+  {
+   "file": "rendering/kit/scene.ts",
+   "lines": 401,
+   "fanOut": 8,
+   "fanIn": 4
+  },
+  {
+   "file": "rendering/surfaces/procedural.ts",
+   "lines": 395,
+   "fanOut": 0,
+   "fanIn": 2
+  },
+  {
+   "file": "rendering/surfaces/artworks.ts",
+   "lines": 394,
+   "fanOut": 0,
+   "fanIn": 5
+  },
+  {
+   "file": "apps/focus-panels.ts",
+   "lines": 375,
+   "fanOut": 6,
+   "fanIn": 2
+  },
+  {
+   "file": "rendering/robot-lowpoly.ts",
+   "lines": 354,
+   "fanOut": 3,
+   "fanIn": 1
+  },
+  {
+   "file": "apps/scene-tree.ts",
+   "lines": 329,
+   "fanOut": 5,
+   "fanIn": 1
+  },
+  {
+   "file": "runtime/journey.ts",
+   "lines": 309,
+   "fanOut": 4,
+   "fanIn": 1
+  },
+  {
+   "file": "content/room-edit.ts",
+   "lines": 303,
+   "fanOut": 1,
+   "fanIn": 11
+  }
+ ],
+ "mostImported": [
+  {
+   "file": "content/room.ts",
+   "fanIn": 48
+  },
+  {
+   "file": "content/room-builder.ts",
+   "fanIn": 24
+  },
+  {
+   "file": "content/presentation-maps.ts",
+   "fanIn": 13
+  },
+  {
+   "file": "content/surface-materials.ts",
+   "fanIn": 13
+  },
+  {
+   "file": "content/validation-messages.ts",
+   "fanIn": 12
+  },
+  {
+   "file": "apps/layout.ts",
+   "fanIn": 11
+  },
+  {
+   "file": "content/asset-kit.ts",
+   "fanIn": 11
+  },
+  {
+   "file": "content/room-edit.ts",
+   "fanIn": 11
+  },
+  {
+   "file": "loading/pictures.ts",
+   "fanIn": 11
+  },
+  {
+   "file": "content/lens-scenes.ts",
+   "fanIn": 9
+  },
+  {
+   "file": "content/level-settings.ts",
+   "fanIn": 9
+  },
+  {
+   "file": "loading/browser.ts",
+   "fanIn": 9
+  },
+  {
+   "file": "content/model-manifest.ts",
+   "fanIn": 8
+  },
+  {
+   "file": "content/positions.ts",
+   "fanIn": 8
+  },
+  {
+   "file": "content/prefabs.ts",
+   "fanIn": 8
+  }
+ ],
+ "dynamicImports": [
+  "apps/active-kit.ts ⇢ rendering/kit/pack.ts",
+  "apps/active-kit.ts ⇢ rendering/kit/pack.ts",
+  "apps/active-models.ts ⇢ loading/model-store.ts",
+  "apps/active-models.ts ⇢ rendering/imported-model.ts",
+  "apps/entity-fields.ts ⇢ loading/pictures.ts",
+  "apps/entity-fields.ts ⇢ loading/pictures.ts",
+  "apps/entity-fields.ts ⇢ loading/pictures.ts",
+  "apps/focus-panels.ts ⇢ loading/pictures.ts",
+  "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
+  "apps/interaction-focus.ts ⇢ apps/focus-panels.ts",
+  "apps/lab-editing.ts ⇢ apps/level-dialog.ts",
+  "apps/lab-editing.ts ⇢ rendering/thumbnails.ts",
+  "apps/lab.ts ⇢ apps/lab-editing.ts",
+  "apps/lab.ts ⇢ apps/studio-draft.ts",
+  "apps/lab.ts ⇢ content/room-bundle.ts",
+  "apps/lab.ts ⇢ content/room-bundle.ts",
+  "apps/lab.ts ⇢ content/texture-import.ts",
+  "apps/lab.ts ⇢ loading/model-store.ts",
+  "apps/lab.ts ⇢ loading/model-store.ts",
+  "apps/lab.ts ⇢ loading/texture-store.ts",
+  "apps/lab.ts ⇢ loading/texture-store.ts",
+  "apps/lab.ts ⇢ rendering/glb.ts",
+  "apps/model-dialog.ts ⇢ content/model-manifest.ts",
+  "apps/model-dialog.ts ⇢ loading/model-store.ts",
+  "apps/model-dialog.ts ⇢ rendering/imported-model.ts",
+  "apps/model-dialog.ts ⇢ rendering/imported-model.ts",
+  "apps/model-dialog.ts ⇢ rendering/model-preview.ts",
+  "apps/object-panel.ts ⇢ apps/focus-widgets.ts",
+  "apps/object-panel.ts ⇢ content/image-library.ts",
+  "apps/object-panel.ts ⇢ loading/pictures.ts",
+  "apps/object-panel.ts ⇢ rendering/console/face-painter.ts",
+  "apps/object-panel.ts ⇢ rendering/surfaces/artworks.ts",
+  "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
+  "apps/sandbox-editor.ts ⇢ loading/pictures.ts",
+  "apps/session.ts ⇢ apps/browser-protocol.ts",
+  "apps/session.ts ⇢ loading/pictures.ts",
+  "apps/session.ts ⇢ loading/pictures.ts",
+  "apps/studio-catalog.ts ⇢ rendering/thumbnails.ts",
+  "apps/studio-kit.ts ⇢ loading/kit-store.ts",
+  "apps/studio-kit.ts ⇢ loading/kit-store.ts",
+  "apps/studio-kit.ts ⇢ loading/kit-store.ts",
+  "apps/studio-kit.ts ⇢ loading/pictures.ts",
+  "apps/studio-kit.ts ⇢ rendering/glb-export.ts",
+  "apps/studio-kit.ts ⇢ rendering/glb-export.ts",
+  "apps/studio-kit.ts ⇢ rendering/kit/pack.ts",
+  "apps/studio-models.ts ⇢ apps/model-dialog.ts",
+  "apps/studio-models.ts ⇢ loading/model-store.ts",
+  "apps/studio-models.ts ⇢ rendering/model-export.ts",
+  "apps/studio-test.ts ⇢ rendering/kit/pack.ts",
+  "apps/studio-textures.ts ⇢ loading/texture-store.ts",
+  "apps/studio-textures.ts ⇢ rendering/surfaces/texture-pack.ts",
+  "apps/studio-textures.ts ⇢ rendering/surfaces/texture-pack.ts",
+  "apps/studio.ts ⇢ apps/room-json-schema.ts",
+  "apps/studio.ts ⇢ loading/kit-store.ts",
+  "apps/studio.ts ⇢ loading/kit-store.ts",
+  "apps/studio.ts ⇢ loading/kit-store.ts",
+  "apps/studio.ts ⇢ loading/pictures.ts",
+  "apps/studio.ts ⇢ rendering/glb-export.ts",
+  "apps/studio.ts ⇢ rendering/glb-export.ts",
+  "apps/studio.ts ⇢ rendering/glb.ts",
+  "apps/studio.ts ⇢ rendering/glb.ts",
+  "apps/studio.ts ⇢ rendering/kit/pack.ts",
+  "content/lab-catalog.ts ⇢ content/archives-lab.ts",
+  "content/lab-catalog.ts ⇢ content/archives-lab.ts",
+  "content/lab-catalog.ts ⇢ content/battery-lab.ts",
+  "content/lab-catalog.ts ⇢ content/demo-room.ts",
+  "content/lab-catalog.ts ⇢ content/focus-lab.ts",
+  "content/lab-catalog.ts ⇢ content/heights-room.ts",
+  "content/lab-catalog.ts ⇢ content/kit-gallery.ts",
+  "content/lab-catalog.ts ⇢ content/modules-lab.ts",
+  "content/lab-catalog.ts ⇢ content/mood-lab.ts",
+  "content/lab-catalog.ts ⇢ content/number-controls-lab.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/presentation-maps.ts",
+  "content/lab-catalog.ts ⇢ content/rough-terrain-room.ts",
+  "content/lab-catalog.ts ⇢ content/showcase-room.ts",
+  "content/lab-catalog.ts ⇢ content/single-lamp-room.ts",
+  "content/presentation-maps.ts ⇢ content/console-lab.ts",
+  "content/presentation-maps.ts ⇢ content/elevator-lab.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lab-prefab-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lens-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/lighting-lab.ts",
+  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/mask-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/materials-lab.ts",
+  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/photo-optics-scenes.ts",
+  "content/presentation-maps.ts ⇢ content/terrain-lab.ts",
+  "loading/pictures.ts ⇢ loading/texture-store.ts",
+  "loading/pictures.ts ⇢ loading/texture-store.ts",
+  "main.ts ⇢ apps/benchmark.ts",
+  "main.ts ⇢ apps/lab.ts",
+  "main.ts ⇢ apps/play.ts",
+  "main.ts ⇢ apps/studio-test.ts",
+  "main.ts ⇢ apps/studio.ts",
+  "rendering/view.ts ⇢ rendering/debug-layers.ts",
+  "rendering/view.ts ⇢ rendering/robot-visual.ts"
+ ],
+ "reach": {
+  "player": {
+   "modules": 112,
+   "lines": 19436,
+   "three": true,
+   "files": [
+    "apps/active-kit.ts",
+    "apps/active-models.ts",
+    "apps/checkpoint-store.ts",
+    "apps/controls.ts",
+    "apps/icons.ts",
+    "apps/interaction-focus.ts",
+    "apps/layout.ts",
+    "apps/notebook-dialog.ts",
+    "apps/play.ts",
+    "apps/robot-view-hud.ts",
+    "apps/session-hud.ts",
+    "apps/session-photo.ts",
+    "apps/session.ts",
+    "audio/cues.ts",
+    "audio/sound-player.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/campaign.ts",
+    "content/campaign/levels-room.ts",
+    "content/close-room.ts",
+    "content/console-faces.ts",
+    "content/floor-plan-data.ts",
+    "content/image-library.ts",
+    "content/level-needs.ts",
+    "content/level-settings.ts",
+    "content/light-budget.ts",
+    "content/mechanism-traits.ts",
+    "content/model-manifest.ts",
+    "content/model-pieces.ts",
+    "content/positions.ts",
+    "content/room-edit.ts",
+    "content/room-styles.ts",
+    "content/room.ts",
+    "content/signal-migration.ts",
+    "content/surface-materials.ts",
+    "content/uv.ts",
+    "content/visual-secret.ts",
+    "core/bus.ts",
+    "core/clock.ts",
+    "core/load-queue.ts",
+    "core/loading.ts",
+    "core/segment.ts",
+    "loading/asset-db.ts",
+    "loading/bounded-fetch.ts",
+    "loading/browser.ts",
+    "loading/kit-store.ts",
+    "rendering/console/face-painter.ts",
+    "rendering/console/paint.ts",
+    "rendering/console/screen.ts",
+    "rendering/contact-shadows.ts",
+    "rendering/fill-light.ts",
+    "rendering/glb-core.ts",
+    "rendering/gpu-timer.ts",
+    "rendering/kit/assets.ts",
+    "rendering/kit/build.ts",
+    "rendering/kit/console-layout.ts",
+    "rendering/kit/mesher.ts",
+    "rendering/kit/scene.ts",
+    "rendering/lease.ts",
+    "rendering/metrics.ts",
+    "rendering/projection-clip.ts",
+    "rendering/renderer-pool.ts",
+    "rendering/robot-loading.ts",
+    "rendering/robot-lowpoly.ts",
+    "rendering/robot-photo.ts",
+    "rendering/room-lights.ts",
+    "rendering/room-mask.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/decal.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/library.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/patches.ts",
+    "rendering/surfaces/procedural.ts",
+    "rendering/suspension-rig.ts",
+    "rendering/texture-memory.ts",
+    "rendering/view.ts",
+    "rendering/wall-finish.ts",
+    "runtime/affordance.ts",
+    "runtime/checkpoint.ts",
+    "runtime/collision-bodies.ts",
+    "runtime/console-screen.ts",
+    "runtime/consoles.ts",
+    "runtime/editor-pick.ts",
+    "runtime/elevators.ts",
+    "runtime/gripper.ts",
+    "runtime/head-sight.ts",
+    "runtime/journey.ts",
+    "runtime/lighting.ts",
+    "runtime/notebook.ts",
+    "runtime/optics/elements.ts",
+    "runtime/optics/photo-content.ts",
+    "runtime/optics/photo-path.ts",
+    "runtime/optics/spectrum.ts",
+    "runtime/optics/trace.ts",
+    "runtime/optics/vec.ts",
+    "runtime/orbit-camera.ts",
+    "runtime/photo-match.ts",
+    "runtime/photo-sight.ts",
+    "runtime/push-blocks.ts",
+    "runtime/replay.ts",
+    "runtime/robot-body.ts",
+    "runtime/robot-mood.ts",
+    "runtime/robot-projector.ts",
+    "runtime/robot.ts",
+    "runtime/sequence.ts",
+    "runtime/signals.ts",
+    "runtime/suspension.ts",
+    "runtime/terrain.ts",
+    "runtime/tracked-drive.ts",
+    "runtime/world-snapshot.ts",
+    "runtime/world.ts"
+   ]
+  },
+  "lab": {
+   "modules": 116,
+   "lines": 19901,
+   "three": true,
+   "files": [
+    "apps/active-kit.ts",
+    "apps/active-models.ts",
+    "apps/controls.ts",
+    "apps/floor-plan-markup.ts",
+    "apps/icons.ts",
+    "apps/interaction-focus.ts",
+    "apps/lab.ts",
+    "apps/layout.ts",
+    "apps/notebook-dialog.ts",
+    "apps/robot-view-hud.ts",
+    "apps/session-hud.ts",
+    "apps/session-photo.ts",
+    "apps/session.ts",
+    "apps/studio-draft.ts",
+    "apps/studio-kit.ts",
+    "apps/studio-markup.ts",
+    "apps/studio-models.ts",
+    "apps/studio-shell.ts",
+    "apps/studio-textures.ts",
+    "audio/cues.ts",
+    "audio/sound-player.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/console-faces.ts",
+    "content/floor-plan-data.ts",
+    "content/floor-plan-preset-list.ts",
+    "content/image-library.ts",
+    "content/lab-catalog.ts",
+    "content/level-needs.ts",
+    "content/level-settings.ts",
+    "content/light-budget.ts",
+    "content/mechanism-traits.ts",
+    "content/model-manifest.ts",
+    "content/model-pieces.ts",
+    "content/positions.ts",
+    "content/room-edit.ts",
+    "content/room-template-list.ts",
+    "content/room.ts",
+    "content/signal-migration.ts",
+    "content/surface-materials.ts",
+    "content/uv.ts",
+    "content/validation-messages.ts",
+    "content/visual-secret.ts",
+    "core/bus.ts",
+    "core/clock.ts",
+    "core/load-queue.ts",
+    "core/loading.ts",
+    "core/segment.ts",
+    "loading/asset-db.ts",
+    "loading/bounded-fetch.ts",
+    "loading/browser.ts",
+    "loading/kit-store.ts",
+    "rendering/console/face-painter.ts",
+    "rendering/console/paint.ts",
+    "rendering/console/screen.ts",
+    "rendering/contact-shadows.ts",
+    "rendering/fill-light.ts",
+    "rendering/glb-core.ts",
+    "rendering/gpu-timer.ts",
+    "rendering/kit/assets.ts",
+    "rendering/kit/build.ts",
+    "rendering/kit/console-layout.ts",
+    "rendering/kit/mesher.ts",
+    "rendering/kit/scene.ts",
+    "rendering/lease.ts",
+    "rendering/metrics.ts",
+    "rendering/projection-clip.ts",
+    "rendering/renderer-pool.ts",
+    "rendering/robot-loading.ts",
+    "rendering/robot-lowpoly.ts",
+    "rendering/robot-photo.ts",
+    "rendering/room-lights.ts",
+    "rendering/room-mask.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/decal.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/library.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/patches.ts",
+    "rendering/surfaces/procedural.ts",
+    "rendering/suspension-rig.ts",
+    "rendering/texture-memory.ts",
+    "rendering/view.ts",
+    "rendering/wall-finish.ts",
+    "runtime/affordance.ts",
+    "runtime/collision-bodies.ts",
+    "runtime/console-screen.ts",
+    "runtime/consoles.ts",
+    "runtime/editor-pick.ts",
+    "runtime/elevators.ts",
+    "runtime/gripper.ts",
+    "runtime/head-sight.ts",
+    "runtime/lighting.ts",
+    "runtime/notebook.ts",
+    "runtime/optics/elements.ts",
+    "runtime/optics/photo-content.ts",
+    "runtime/optics/photo-path.ts",
+    "runtime/optics/spectrum.ts",
+    "runtime/optics/trace.ts",
+    "runtime/optics/vec.ts",
+    "runtime/orbit-camera.ts",
+    "runtime/photo-match.ts",
+    "runtime/photo-sight.ts",
+    "runtime/push-blocks.ts",
+    "runtime/replay.ts",
+    "runtime/robot-body.ts",
+    "runtime/robot-mood.ts",
+    "runtime/robot-projector.ts",
+    "runtime/robot.ts",
+    "runtime/sequence.ts",
+    "runtime/signals.ts",
+    "runtime/suspension.ts",
+    "runtime/terrain.ts",
+    "runtime/tracked-drive.ts",
+    "runtime/world-snapshot.ts",
+    "runtime/world.ts"
+   ]
+  },
+  "studio2d": {
+   "modules": 34,
+   "lines": 6213,
+   "three": false,
+   "files": [
+    "apps/entity-fields.ts",
+    "apps/image-picker.ts",
+    "apps/layout.ts",
+    "apps/studio-draft.ts",
+    "apps/studio-editor.ts",
+    "apps/studio-markup.ts",
+    "apps/studio-plan.ts",
+    "apps/studio-textures.ts",
+    "apps/studio.ts",
+    "apps/uv-dialog.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/console-faces.ts",
+    "content/filter-assembly.ts",
+    "content/image-library.ts",
+    "content/inspector-profile.ts",
+    "content/lab-catalog.ts",
+    "content/level-settings.ts",
+    "content/model-manifest.ts",
+    "content/model-pieces.ts",
+    "content/pieces.ts",
+    "content/positions.ts",
+    "content/prefabs.ts",
+    "content/room-builder.ts",
+    "content/room-edit.ts",
+    "content/room.ts",
+    "content/signal-migration.ts",
+    "content/surface-materials.ts",
+    "content/uv.ts",
+    "content/validation-messages.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/procedural.ts"
+   ]
+  },
+  "benchmark": {
+   "modules": 103,
+   "lines": 18795,
+   "three": true,
+   "files": [
+    "apps/benchmark-runner.ts",
+    "apps/benchmark.ts",
+    "apps/controls.ts",
+    "apps/icons.ts",
+    "apps/interaction-focus.ts",
+    "apps/layout.ts",
+    "apps/notebook-dialog.ts",
+    "apps/robot-view-hud.ts",
+    "apps/session-hud.ts",
+    "apps/session-photo.ts",
+    "apps/session.ts",
+    "audio/cues.ts",
+    "audio/sound-player.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/console-faces.ts",
+    "content/floor-plan-data.ts",
+    "content/image-library.ts",
+    "content/lab-catalog.ts",
+    "content/level-needs.ts",
+    "content/level-settings.ts",
+    "content/light-budget.ts",
+    "content/mechanism-traits.ts",
+    "content/model-manifest.ts",
+    "content/positions.ts",
+    "content/room-edit.ts",
+    "content/room.ts",
+    "content/signal-migration.ts",
+    "content/surface-materials.ts",
+    "content/uv.ts",
+    "content/visual-secret.ts",
+    "core/benchmark-scenarios.ts",
+    "core/bus.ts",
+    "core/clock.ts",
+    "core/load-queue.ts",
+    "core/loading.ts",
+    "core/segment.ts",
+    "loading/bounded-fetch.ts",
+    "loading/browser.ts",
+    "rendering/console/face-painter.ts",
+    "rendering/console/paint.ts",
+    "rendering/console/screen.ts",
+    "rendering/contact-shadows.ts",
+    "rendering/fill-light.ts",
+    "rendering/glb-core.ts",
+    "rendering/gpu-timer.ts",
+    "rendering/kit/assets.ts",
+    "rendering/kit/build.ts",
+    "rendering/kit/console-layout.ts",
+    "rendering/kit/mesher.ts",
+    "rendering/kit/scene.ts",
+    "rendering/lease.ts",
+    "rendering/metrics.ts",
+    "rendering/projection-clip.ts",
+    "rendering/renderer-pool.ts",
+    "rendering/robot-loading.ts",
+    "rendering/robot-lowpoly.ts",
+    "rendering/robot-photo.ts",
+    "rendering/room-lights.ts",
+    "rendering/room-mask.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/decal.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/library.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/patches.ts",
+    "rendering/surfaces/procedural.ts",
+    "rendering/suspension-rig.ts",
+    "rendering/texture-memory.ts",
+    "rendering/view.ts",
+    "rendering/wall-finish.ts",
+    "runtime/affordance.ts",
+    "runtime/collision-bodies.ts",
+    "runtime/console-screen.ts",
+    "runtime/consoles.ts",
+    "runtime/editor-pick.ts",
+    "runtime/elevators.ts",
+    "runtime/gripper.ts",
+    "runtime/head-sight.ts",
+    "runtime/lighting.ts",
+    "runtime/notebook.ts",
+    "runtime/optics/elements.ts",
+    "runtime/optics/photo-content.ts",
+    "runtime/optics/photo-path.ts",
+    "runtime/optics/spectrum.ts",
+    "runtime/optics/trace.ts",
+    "runtime/optics/vec.ts",
+    "runtime/orbit-camera.ts",
+    "runtime/photo-match.ts",
+    "runtime/photo-sight.ts",
+    "runtime/push-blocks.ts",
+    "runtime/replay.ts",
+    "runtime/robot-body.ts",
+    "runtime/robot-mood.ts",
+    "runtime/robot-projector.ts",
+    "runtime/robot.ts",
+    "runtime/sequence.ts",
+    "runtime/signals.ts",
+    "runtime/suspension.ts",
+    "runtime/terrain.ts",
+    "runtime/tracked-drive.ts",
+    "runtime/world-snapshot.ts",
+    "runtime/world.ts"
+   ]
+  },
+  "session": {
+   "modules": 99,
+   "lines": 18198,
+   "three": true,
+   "files": [
+    "apps/controls.ts",
+    "apps/icons.ts",
+    "apps/interaction-focus.ts",
+    "apps/layout.ts",
+    "apps/notebook-dialog.ts",
+    "apps/robot-view-hud.ts",
+    "apps/session-hud.ts",
+    "apps/session-photo.ts",
+    "apps/session.ts",
+    "audio/cues.ts",
+    "audio/sound-player.ts",
+    "content/answers.ts",
+    "content/asset-kit.ts",
+    "content/console-faces.ts",
+    "content/floor-plan-data.ts",
+    "content/image-library.ts",
+    "content/level-needs.ts",
+    "content/level-settings.ts",
+    "content/light-budget.ts",
+    "content/mechanism-traits.ts",
+    "content/model-manifest.ts",
+    "content/positions.ts",
+    "content/room-edit.ts",
+    "content/room.ts",
+    "content/signal-migration.ts",
+    "content/surface-materials.ts",
+    "content/uv.ts",
+    "content/visual-secret.ts",
+    "core/bus.ts",
+    "core/clock.ts",
+    "core/load-queue.ts",
+    "core/loading.ts",
+    "core/segment.ts",
+    "loading/bounded-fetch.ts",
+    "loading/browser.ts",
+    "rendering/console/face-painter.ts",
+    "rendering/console/paint.ts",
+    "rendering/console/screen.ts",
+    "rendering/contact-shadows.ts",
+    "rendering/fill-light.ts",
+    "rendering/glb-core.ts",
+    "rendering/gpu-timer.ts",
+    "rendering/kit/assets.ts",
+    "rendering/kit/build.ts",
+    "rendering/kit/console-layout.ts",
+    "rendering/kit/mesher.ts",
+    "rendering/kit/scene.ts",
+    "rendering/lease.ts",
+    "rendering/metrics.ts",
+    "rendering/projection-clip.ts",
+    "rendering/renderer-pool.ts",
+    "rendering/robot-loading.ts",
+    "rendering/robot-lowpoly.ts",
+    "rendering/robot-photo.ts",
+    "rendering/room-lights.ts",
+    "rendering/room-mask.ts",
+    "rendering/surfaces/artworks.ts",
+    "rendering/surfaces/decal.ts",
+    "rendering/surfaces/geometry.ts",
+    "rendering/surfaces/library.ts",
+    "rendering/surfaces/marking.ts",
+    "rendering/surfaces/patches.ts",
+    "rendering/surfaces/procedural.ts",
+    "rendering/suspension-rig.ts",
+    "rendering/texture-memory.ts",
+    "rendering/view.ts",
+    "rendering/wall-finish.ts",
+    "runtime/affordance.ts",
+    "runtime/collision-bodies.ts",
+    "runtime/console-screen.ts",
+    "runtime/consoles.ts",
+    "runtime/editor-pick.ts",
+    "runtime/elevators.ts",
+    "runtime/gripper.ts",
+    "runtime/head-sight.ts",
+    "runtime/lighting.ts",
+    "runtime/notebook.ts",
+    "runtime/optics/elements.ts",
+    "runtime/optics/photo-content.ts",
+    "runtime/optics/photo-path.ts",
+    "runtime/optics/spectrum.ts",
+    "runtime/optics/trace.ts",
+    "runtime/optics/vec.ts",
+    "runtime/orbit-camera.ts",
+    "runtime/photo-match.ts",
+    "runtime/photo-sight.ts",
+    "runtime/push-blocks.ts",
+    "runtime/replay.ts",
+    "runtime/robot-body.ts",
+    "runtime/robot-mood.ts",
+    "runtime/robot-projector.ts",
+    "runtime/robot.ts",
+    "runtime/sequence.ts",
+    "runtime/signals.ts",
+    "runtime/suspension.ts",
+    "runtime/terrain.ts",
+    "runtime/tracked-drive.ts",
+    "runtime/world-snapshot.ts",
+    "runtime/world.ts"
+   ]
+  },
+  "boot": {
+   "modules": 4,
+   "lines": 383,
+   "three": false,
+   "files": [
+    "loading/boot-screen.ts",
+    "loading/browser.ts",
+    "loading/transmissions.ts",
+    "main.ts"
+   ]
+  }
+ },
+ "modulesList": [
+  {
+   "file": "apps/active-kit.ts",
+   "imports": [
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/active-models.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/benchmark-runner.ts",
+   "imports": [
+    {
+     "to": "core/benchmark-scenarios.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/lab-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/benchmark.ts",
+   "imports": [
+    {
+     "to": "rendering/metrics.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/benchmark-runner.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/browser-protocol.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/checkpoint-store.ts",
+   "imports": [
+    {
+     "to": "runtime/checkpoint.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/controls.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/editor-camera-bar.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/orbit-camera.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/entity-fields.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/geometry.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/uv.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/uv-dialog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/artworks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/marking.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/procedural.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/image-picker.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/inspector-profile.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/floor-plan-dialog.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-ops.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-presets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/floor-plan-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/history.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/render.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/plan/view.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/floor-plan-markup.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-preset-list.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/focus-panels.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/affordance.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/paint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/artworks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/marking.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/focus-widgets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/focus-widgets.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/icons.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/image-picker.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/interaction-focus.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/affordance.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/focus-panels.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/focus-panels.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/focus-panels.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/lab-editing.ts",
+   "imports": [
+    {
+     "to": "apps/studio-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-tools.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/object-panel.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/floor-plan-dialog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/scene-tree.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/hierarchy.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/lighting-panel.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/level-dialog.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/image-picker.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/view.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/level-dialog.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/thumbnails.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/lab.ts",
+   "imports": [
+    {
+     "to": "apps/studio-draft.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/lab-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-shell.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-textures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/active-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/active-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/lab-editing.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/view.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/lab-editing.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/room-bundle.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/studio-draft.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/layout.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/level-dialog.ts",
+   "imports": [
+    {
+     "to": "content/answers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-checks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/transmissions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/boot-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/view.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/lighting-panel.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/browser-protocol.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/lighting-panel.ts",
+   "imports": [
+    {
+     "to": "content/light-budget.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/model-dialog.ts",
+   "imports": [
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-diff.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/model-preview.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/model-preview.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/notebook-dialog.ts",
+   "imports": [
+    {
+     "to": "runtime/notebook.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/object-panel.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/inspector-profile.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/answers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-migration.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mechanism-fields.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/surfaces/artworks.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/image-library.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/focus-widgets.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/plan/history.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/plan/render.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-ops.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/plan/view.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/plan/view.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/play.ts",
+   "imports": [
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-photo.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/checkpoint-store.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/checkpoint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/campaign.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/journey.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/active-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/active-models.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/robot-view-hud.ts",
+   "imports": [
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/room-json-schema.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/sandbox-editor.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/inspector-profile.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/connections.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/hierarchy.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/orbit-camera.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/placement.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/editor-camera-bar.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/entity-fields.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/scene-tree.ts",
+   "imports": [
+    {
+     "to": "content/hierarchy.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-groups.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/lighting-panel.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/session-hud.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/session-photo.ts",
+   "imports": [
+    {
+     "to": "rendering/robot-photo.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/photo-match.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/session.ts",
+   "imports": [
+    {
+     "to": "content/level-needs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/photo-path.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-loading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "core/loading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-photo.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/notebook.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/notebook-dialog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/interaction-focus.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/signals.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "core/clock.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/controls.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/orbit-camera.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/replay.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/metrics.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/view.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/debug-layers.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/session-hud.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session-photo.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/robot-view-hud.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/texture-memory.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/gpu-timer.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/cues.ts",
+     "kind": "static"
+    },
+    {
+     "to": "audio/sound-player.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-mood.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/browser-protocol.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/browser-protocol.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-catalog.ts",
+   "imports": [
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/thumbnails.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-draft.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/studio-editor.ts",
+   "imports": [
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/entity-fields.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-kit.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb-export.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb-export.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-markup.ts",
+   "imports": []
+  },
+  {
+   "file": "apps/studio-models.ts",
+   "imports": [
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/model-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/model-dialog.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/model-dialog.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/model-export.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-plan.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/entity-fields.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-shell.ts",
+   "imports": [
+    {
+     "to": "content/room-template-list.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/floor-plan-markup.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/icons.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-test.ts",
+   "imports": [
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-draft.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/active-models.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-textures.ts",
+   "imports": [
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/entity-fields.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/surfaces/texture-pack.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/surfaces/texture-pack.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio-tools.ts",
+   "imports": [
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/placement.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/hierarchy.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/sandbox-editor.ts",
+     "kind": "type"
+    },
+    {
+     "to": "apps/session.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "apps/studio.ts",
+   "imports": [
+    {
+     "to": "apps/studio-textures.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/entity-fields.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/validation-messages.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/lab-catalog.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-editor.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/studio-draft.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/kit-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb-export.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/glb-export.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/pictures.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/room-json-schema.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "apps/uv-dialog.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/uv.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "audio/cues.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "audio/sound-player.ts",
+   "imports": [
+    {
+     "to": "audio/cues.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/answers.ts",
+   "imports": []
+  },
+  {
+   "file": "content/archives-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/asset-kit.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/battery-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/campaign/levels-room.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/campaign.ts",
+   "imports": [
+    {
+     "to": "content/campaign/levels-room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/close-room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/close-room.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/connections.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/console-faces.ts",
+   "imports": []
+  },
+  {
+   "file": "content/console-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/demo-room.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/elevator-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/filter-assembly.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/floor-plan-data.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/floor-plan-ops.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/floor-plan-preset-list.ts",
+   "imports": []
+  },
+  {
+   "file": "content/floor-plan-presets.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/floor-plan-preset-list.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/floor-plan.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/plan-rects.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/focus-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/glb-json.ts",
+   "imports": []
+  },
+  {
+   "file": "content/heights-room.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/hierarchy.ts",
+   "imports": [
+    {
+     "to": "runtime/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/image-library.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/inspector-profile.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/kit-gallery.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/lab-catalog.ts",
+   "imports": [
+    {
+     "to": "content/showcase-room.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/presentation-maps.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/heights-room.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/rough-terrain-room.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/single-lamp-room.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/battery-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/modules-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/archives-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/mood-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/archives-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/demo-room.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/number-controls-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/focus-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/kit-gallery.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "content/lab-prefab-scenes.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/lens-scenes.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/level-checks.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/level-needs.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/level-settings.ts",
+   "imports": []
+  },
+  {
+   "file": "content/light-budget.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/lighting-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/mask-scenes.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/materials-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/mechanism-fields.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/mechanism-traits.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/model-diff.ts",
+   "imports": [
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/model-manifest.ts",
+   "imports": [
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/model-pieces.ts",
+   "imports": [
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/modules-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/mood-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/number-controls-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/photo-optics-scenes.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/pieces.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/plan-rects.ts",
+   "imports": []
+  },
+  {
+   "file": "content/positions.ts",
+   "imports": []
+  },
+  {
+   "file": "content/prefabs.ts",
+   "imports": [
+    {
+     "to": "content/filter-assembly.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/presentation-maps.ts",
+   "imports": [
+    {
+     "to": "content/presentation.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/console-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lab-prefab-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/photo-optics-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/photo-optics-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/photo-optics-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/photo-optics-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/photo-optics-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/mask-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/mask-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/mask-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lens-scenes.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/lighting-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/materials-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/terrain-lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "content/elevator-lab.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "content/presentation.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-builder.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-bundle.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/glb-json.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-pieces.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-edit.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/room-groups.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/room-styles.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room-template-list.ts",
+   "imports": []
+  },
+  {
+   "file": "content/room-templates.ts",
+   "imports": [
+    {
+     "to": "content/room-template-list.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/room.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/image-library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-migration.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/answers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/rough-terrain-room.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/sandbox-objectives.ts",
+   "imports": [
+    {
+     "to": "core/sandbox-check.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/showcase-room.ts",
+   "imports": [
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/signal-migration.ts",
+   "imports": [
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/single-lamp-room.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-styles.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/surface-materials.ts",
+   "imports": []
+  },
+  {
+   "file": "content/terrain-lab.ts",
+   "imports": [
+    {
+     "to": "content/room-builder.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/texture-import.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "content/uv.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "content/validation-messages.ts",
+   "imports": []
+  },
+  {
+   "file": "content/visual-secret.ts",
+   "imports": []
+  },
+  {
+   "file": "core/benchmark-scenarios.ts",
+   "imports": []
+  },
+  {
+   "file": "core/bus.ts",
+   "imports": []
+  },
+  {
+   "file": "core/clock.ts",
+   "imports": []
+  },
+  {
+   "file": "core/load-queue.ts",
+   "imports": []
+  },
+  {
+   "file": "core/loading.ts",
+   "imports": []
+  },
+  {
+   "file": "core/sandbox-check.ts",
+   "imports": []
+  },
+  {
+   "file": "core/segment.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/asset-db.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/boot-screen.ts",
+   "imports": [
+    {
+     "to": "loading/browser.ts",
+     "kind": "type"
+    },
+    {
+     "to": "loading/transmissions.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "loading/bounded-fetch.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/browser.ts",
+   "imports": [
+    {
+     "to": "core/loading.ts",
+     "kind": "type"
+    },
+    {
+     "to": "core/loading.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "loading/kit-store.ts",
+   "imports": [
+    {
+     "to": "loading/asset-db.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "loading/model-store.ts",
+   "imports": [
+    {
+     "to": "loading/asset-db.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "loading/pictures.ts",
+   "imports": [
+    {
+     "to": "content/image-library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "loading/texture-store.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "loading/texture-store.ts",
+   "imports": [
+    {
+     "to": "loading/asset-db.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "loading/transmission-schema.ts",
+   "imports": []
+  },
+  {
+   "file": "loading/transmissions.ts",
+   "imports": []
+  },
+  {
+   "file": "main.ts",
+   "imports": [
+    {
+     "to": "loading/boot-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "apps/play.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/studio.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/studio-test.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/lab.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "apps/benchmark.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "rendering/console/face-painter.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/console/paint.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/console/face-painter.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/artworks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/console/screen.ts",
+   "imports": [
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/console-layout.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/paint.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/contact-shadows.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/collision-bodies.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/debug-layers.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/fill-light.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/fill-light.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/glb-core.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/glb-export.ts",
+   "imports": [
+    {
+     "to": "rendering/wall-finish.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/glb.ts",
+   "imports": [
+    {
+     "to": "rendering/glb-core.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/gpu-timer.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/imported-model.ts",
+   "imports": [
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb-core.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/assets.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/console-layout.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/build.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/assets.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/console-layout.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/kit/mesher.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/kit/pack.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/glb-core.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/kit/scene.ts",
+   "imports": [
+    {
+     "to": "content/asset-kit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/geometry.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/surfaces/patches.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/decal.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mechanism-traits.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/wall-finish.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/build.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/lease.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/metrics.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/model-export.ts",
+   "imports": [
+    {
+     "to": "content/glb-json.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/model-manifest.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/model-preview.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/projection-clip.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/renderer-pool.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/robot-loading.ts",
+   "imports": [
+    {
+     "to": "core/load-queue.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/bounded-fetch.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb-core.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/robot-lowpoly.ts",
+   "imports": [
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/suspension.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-mood.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/mesher.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/robot-photo.ts",
+   "imports": [
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/photo-path.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/projection-clip.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-match.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/robot-visual.ts",
+   "imports": [
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/room-lights.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/light-budget.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/room-mask.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/room-mask.ts",
+   "imports": [
+    {
+     "to": "content/floor-plan-data.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/artworks.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/decal.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/surfaces/artworks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/marking.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/geometry.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/library.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/procedural.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/geometry.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/marking.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/patches.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/uv.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/geometry.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/procedural.ts",
+   "imports": [
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/surfaces/texture-pack.ts",
+   "imports": [
+    {
+     "to": "rendering/glb-core.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/texture-import.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/suspension-rig.ts",
+   "imports": [
+    {
+     "to": "runtime/suspension.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "rendering/texture-memory.ts",
+   "imports": []
+  },
+  {
+   "file": "rendering/thumbnails.ts",
+   "imports": [
+    {
+     "to": "content/pieces.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/prefabs.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-templates.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "rendering/view.ts",
+   "imports": [
+    {
+     "to": "rendering/fill-light.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "loading/browser.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/kit/scene.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-photo.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/projection-clip.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/renderer-pool.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-loading.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/contact-shadows.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/debug-layers.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/orbit-camera.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/robot-visual.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/robot-lowpoly.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/glb.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/kit/pack.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/imported-model.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/lease.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/room-lights.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/suspension-rig.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-mood.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/surfaces/library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mechanism-traits.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/console-screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/console/screen.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/room-mask.ts",
+     "kind": "static"
+    },
+    {
+     "to": "rendering/debug-layers.ts",
+     "kind": "type"
+    },
+    {
+     "to": "rendering/robot-visual.ts",
+     "kind": "dynamic"
+    },
+    {
+     "to": "rendering/debug-layers.ts",
+     "kind": "dynamic"
+    }
+   ]
+  },
+  {
+   "file": "rendering/wall-finish.ts",
+   "imports": []
+  },
+  {
+   "file": "runtime/affordance.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/consoles.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/checkpoint.ts",
+   "imports": [
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/notebook.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/collision-bodies.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/console-screen.ts",
+   "imports": [
+    {
+     "to": "content/console-faces.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/consoles.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/consoles.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/editor-pick.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/elevators.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/gripper.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/head-sight.ts",
+   "imports": [
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/journey.ts",
+   "imports": [
+    {
+     "to": "runtime/checkpoint.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/notebook.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/lighting.ts",
+   "imports": [
+    {
+     "to": "runtime/head-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/notebook.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/elements.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/signals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/spectrum.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/vec.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/photo-content.ts",
+   "imports": [
+    {
+     "to": "content/image-library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/visual-secret.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/optics/photo-path.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/photo-path.ts",
+   "imports": [
+    {
+     "to": "core/segment.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/optics/elements.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/spectrum.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/vec.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/spectrum.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/trace.ts",
+   "imports": [
+    {
+     "to": "core/segment.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/elements.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/spectrum.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/vec.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/optics/vec.ts",
+   "imports": []
+  },
+  {
+   "file": "runtime/orbit-camera.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/photo-match.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/photo-sight.ts",
+   "imports": [
+    {
+     "to": "core/segment.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/head-sight.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/placement.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "content/surface-materials.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/editor-pick.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room-edit.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/push-blocks.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/replay.ts",
+   "imports": [
+    {
+     "to": "core/clock.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/robot-body.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/robot-mood.ts",
+   "imports": []
+  },
+  {
+   "file": "runtime/robot-projector.ts",
+   "imports": [
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/robot.ts",
+   "imports": []
+  },
+  {
+   "file": "runtime/sequence.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/signals.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/signal-migration.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/suspension.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/terrain.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
+   "file": "runtime/tracked-drive.ts",
+   "imports": [
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/world-snapshot.ts",
+   "imports": [
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "static"
+    }
+   ]
+  },
+  {
+   "file": "runtime/world.ts",
+   "imports": [
+    {
+     "to": "runtime/gripper.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/collision-bodies.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/consoles.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/tracked-drive.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/push-blocks.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/sequence.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/signals.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/positions.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/elements.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/photo-path.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/trace.ts",
+     "kind": "static"
+    },
+    {
+     "to": "core/segment.ts",
+     "kind": "static"
+    },
+    {
+     "to": "core/bus.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/room.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/mechanism-traits.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/world-snapshot.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-body.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/terrain.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/suspension.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/elevators.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/lighting.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/affordance.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/answers.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/level-settings.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/robot-projector.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/photo-content.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/optics/spectrum.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-match.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/image-library.ts",
+     "kind": "static"
+    },
+    {
+     "to": "runtime/photo-sight.ts",
+     "kind": "static"
+    }
+   ]
+  }
+ ]
+}
