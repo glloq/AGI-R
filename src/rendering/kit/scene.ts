@@ -8,6 +8,7 @@ import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
+import { staticEntity } from '../../content/level-manifest';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -19,11 +20,8 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
 );
 
-/** Static props never move, change state or disappear: they can be merged into shared batches. */
-/** Merged into the static batches: props that never move nor turn by a free angle (drawn alone). */
-export function isStatic(entity: Entity) {
-  return !entity.mechanism && !entity.grippable && !entity.angle;
-}
+/** Merged into the static batches: the one rule of the level manifest (content/level-manifest.ts). */
+export const isStatic = staticEntity;
 
 export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;
 

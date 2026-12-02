@@ -1,4 +1,5 @@
 import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
+import { compileLevel } from './level-manifest';
 import type { Entity, Room } from './room';
 
 /**
@@ -13,7 +14,7 @@ export type LevelIssue = {
   /** Entity to select to fix it. */
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
-  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading';
+  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
 };
 
 /** Whether a point lies inside an entity's box (its world box: quarter turns keep `size`). */
@@ -93,6 +94,11 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const loading = settings?.loading;
   if (loading?.mode === 'level' && !loading.transmissions.length) {
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
+  }
+
+  // Engine and performance: what the level compiler warns about (budgets, forced policies).
+  for (const alert of compileLevel(room).alerts) {
+    if (alert.severity === 'warning') issues.push({ severity: 'warning', text: alert.text, tab: 'engine', ...(alert.entity ? { entity: alert.entity } : {}) });
   }
   return issues;
 }

@@ -1,4 +1,5 @@
 import { TICK_SECONDS } from '../core/clock';
+import { fingerprint } from '../content/fingerprint';
 import { World, type WorldOptions } from './world';
 import type { WorldAction, WorldSnapshot } from './world-snapshot';
 
@@ -38,10 +39,5 @@ export function replay(room: unknown, entries: readonly ReplayEntry[], ticks: nu
 
 /** Stable, dependency-free fingerprint of a room document (FNV-1a over its canonical JSON). */
 export function roomFingerprint(room: unknown) {
-  let hash = 0x811c9dc5;
-  for (const char of JSON.stringify(room)) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
+  return fingerprint(room);
 }
