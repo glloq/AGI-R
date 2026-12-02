@@ -1,61 +1,28 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
-import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
+import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
+import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { normalizeAnswer } from '../content/answers';
+import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
+import { comparisonText, type Comparison } from '../content/signal-migration';
+import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
 
-/** Readable names of mechanism fields edited by the generic section. */
-const fieldNames: Record<string, string> = {
-  initial: 'Allumé au départ', locked: 'Verrouillée', radians: 'Angle (rad)', blocksLight: 'Bloque la lumière', code: 'Code',
-  axis: 'Axe', stops: 'Crans', threshold: 'Seuil', weight: 'Poids', seconds: 'Durée (s)', duration: 'Durée (s)', count: 'Nombre',
-  target: 'Cible', tolerance: 'Tolérance', range: 'Portée (m)', controlled: 'Commandé par signal', robotLamp: 'Voit la lampe du robot',
-  mode: 'Mode', speed: 'Vitesse', dwell: 'Pause (s)', phase: 'Phase', factor: 'Rapport', min: 'Minimum', max: 'Maximum',
-  ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
-  color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
-  projector: 'Voit le projecteur du robot (direct ou par miroirs)',
-  focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
-  curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
-  diameter: 'Ouverture (m)', gimbal: 'Cardan : entrée « tilt » pour incliner', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
-};
 /**
- * Optional fields of the schema shown even when absent, with the value they stand for: an author
- * finds them in the panel instead of having to know them (optical lots O1–O7, docs/27).
+ * « Fonctionnement » of the right panel (docs/34): the game settings of the selected object,
+ * adapted to its type — lights (live preview), AGI-R consoles (face pictures), floppies,
+ * terminals, doors, actuators and sensors (typed fields) — and, with nothing selected, a summary
+ * of the room. Its reading view (E) goes to `reading`. A display's content is an appearance
+ * (entity-fields.ts). Every change applies at once through the editor: schema validation and one
+ * undo step; there is no « Apply » button.
+ * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
-  'light-sensor': { projector: false },
-  mirror: { curvature: 0, reflectance: 0.9, gimbal: false },
-  receiver: { threshold: 0 },
-};
-/** Closed choices of the schema, shown as lists rather than free text. */
-const fieldChoices: Record<string, readonly string[]> = {
-  axis: ['x', 'y', 'z'], mode: ['signal', 'cycle', 'auto'], kind: ['point', 'spot'], style: ['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip'],
-  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'], form: ['spherical', 'cylindrical'], power: ['horizontal', 'vertical'], shape: ['circle', 'square'],
-  spectrum: ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white'],
-};
-/** Section heading by family: the right panel adapts to what is selected. */
-const families: Record<string, string> = {
-  switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
-  slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
-  plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
-  'photo-reader': 'Capteur', 'photo-matrix': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', aperture: 'Optique', splitter: 'Optique', prism: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
-  lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
-  'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
-  'boolean-select': 'Logique', 'angle-select': 'Logique',
-};
-
-/**
- * Right panel of AGI-R Studio: the settings of the selected object, adapted to its type —
- * displays (artwork and frame pictures, documents), lights (live preview), AGI-R consoles (face
- * pictures), floppies, terminals, interactions and sensors (typed fields), any mechanism as
- * validated JSON — and, with nothing selected, a summary of the room.
- * Every change goes through the editor: schema validation and one undo step.
- */
-/** `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33). */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; arm?: (tool: 'aim' | 'spawn') => void } = {}) {
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -114,37 +81,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return grid;
   }
 
-  async function displaySection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
-    const { paintArtwork, paintDocument } = await import('../rendering/surfaces/artworks');
-    const section = el('section', {}, el('h3', {}, 'Affichage'));
-    section.append(el('p', { className: 'hint' }, 'Choisissez une œuvre ou un document : l’objet change dans la vue.'));
-    section.append(tiles(artworkIds, mechanism.content === 'artwork' ? mechanism.artwork : undefined,
-      value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value],
-      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), content: 'artwork', artwork: value as Artwork } }))));
-    section.append(el('h4', {}, 'Cadre'));
-    section.append(tiles(frameStyles, mechanism.frame, value => paintArtwork(mechanism.artwork ?? 'landscape', [1.4, 1], value, 56),
-      value => ({ none: 'Sans', thin: 'Fin', wood: 'Bois', metal: 'Métal', paper: 'Papier' })[value],
-      value => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), frame: value } }))));
-    section.append(el('h4', {}, 'Document'));
-    const title = el('input', { maxLength: 40, value: mechanism.document?.title ?? 'Note' });
-    const lines = el('textarea', { rows: 6, value: mechanism.document?.lines.join('\n') ?? '' });
-    const preview = el('div', { className: 'settings-preview' });
-    const refresh = () => preview.replaceChildren(paintDocument({ title: title.value || 'Note', lines: lines.value.split('\n') }, [0.21, 0.297], 160));
-    title.oninput = refresh;
-    lines.oninput = refresh;
-    refresh();
-    const apply = el('button', { type: 'button' }, 'Afficher ce document');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
-      ...(item.mechanism as typeof mechanism), content: 'document',
-      document: { title: title.value.trim() || 'Note', lines: lines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) },
-    } }));
-    section.append(field('Titre', title), field('Lignes (une par ligne, 12 au plus)', lines), preview, apply);
-    const clue = el('input', { type: 'checkbox', checked: mechanism.clue });
-    clue.onchange = () => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), clue: clue.checked } }));
-    section.append(el('label', { className: 'inline' }, clue, ' Indice nécessaire : jamais réduit ni masqué par la qualité graphique'));
-    return section;
-  }
-
+  const lightStyles = { bulb: 'Ampoule', ceiling: 'Plafonnier', wall: 'Applique', floor: 'Lampadaire', spot: 'Projecteur', strip: 'Réglette' } as const;
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
     const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -183,14 +120,49 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     } else {
       section.append(el('label', { className: 'inline' }, shadows, ' Ombres portées (selon le budget du profil ; recalculées quand un objet bouge)'));
     }
+    // Kind and look of the fixture; the direction of a spot (also set by « Viser une cible »).
+    const kind = el('select');
+    kind.add(new Option('Lumière ponctuelle', 'point'));
+    kind.add(new Option('Spot (faisceau orienté)', 'spot'));
+    kind.value = mechanism.kind;
+    kind.dataset.field = 'kind';
+    kind.onchange = () => update(entity.id, with_({ kind: kind.value as typeof mechanism.kind }));
+    const style = el('select');
+    for (const [value, label] of Object.entries(lightStyles)) style.add(new Option(label, value));
+    style.value = mechanism.style;
+    style.dataset.field = 'style';
+    style.onchange = () => update(entity.id, with_({ style: style.value as typeof mechanism.style }));
+    section.append(field('Type', kind), field('Luminaire', style));
+    if (mechanism.kind === 'spot') {
+      const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+      for (const [key, spec] of [
+        ['yaw', { kind: 'number', label: 'Direction', unit: '°', scale: 'degrees', min: -401, max: 401, step: 1 }],
+        ['pitch', { kind: 'number', label: 'Inclinaison', unit: '°', scale: 'degrees', min: -90, max: 90, step: 1 }],
+      ] as const) {
+        const control = mechanismField(entity, mechanism, key, spec);
+        if (control) fine.append(control);
+      }
+      section.append(fine);
+    }
     return section;
   }
 
   async function consoleSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'ai-console' }>) {
     const { paintFace } = await import('../rendering/console/face-painter');
-    const section = el('section', {}, el('h3', {}, 'Console AGI-R'), el('p', { className: 'hint' }, 'Cochez les visages que cette console peut afficher : seuls ceux-ci sont dessinés (16 au plus).'));
+    const section = el('section', {}, el('h3', {}, 'Console AGI-R'));
+    const power = checkbox('Allumée au départ', mechanism.power, on => withMechanism<typeof mechanism>(entity, { power: on }));
     const chosen = new Set<FaceId>(mechanism.faces);
+    const count = el('h4', {}, '');
+    const showCount = () => { count.textContent = `Visages possibles (${chosen.size} / 16)`; };
+    showCount();
     const grid = el('div', { className: 'settings-tiles' });
+    const idle = el('select');
+    for (const id of faceIds) idle.add(new Option(consoleFaces[id].label, id));
+    idle.value = mechanism.idle;
+    // The faces, the idle face (always drawable) and what the console accepts apply at once.
+    const save = () => update(entity.id, item => ({ ...item, mechanism: {
+      ...(item.mechanism as typeof mechanism), faces: [...new Set([...chosen, idle.value as FaceId])].slice(0, 16), idle: idle.value as FaceId,
+    } }));
     for (const id of faceIds) {
       const canvas = el('canvas', { width: 72, height: 54 });
       const g = canvas.getContext('2d');
@@ -203,61 +175,90 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       button.dataset.tile = id;
       button.setAttribute('aria-pressed', String(chosen.has(id)));
       button.onclick = () => {
-        if (chosen.has(id)) chosen.delete(id);
-        else if (chosen.size < 16) chosen.add(id);
+        if (chosen.has(id)) {
+          if (id === idle.value) {
+            editor.report('Le visage de repos reste toujours possible : choisissez-en un autre d’abord.');
+            return;
+          }
+          chosen.delete(id);
+        } else if (chosen.size < 16) chosen.add(id);
+        else {
+          editor.report('16 visages au plus par console.');
+          return;
+        }
         button.setAttribute('aria-pressed', String(chosen.has(id)));
+        showCount();
+        save();
       };
       grid.append(button);
     }
-    const idle = el('select');
-    for (const id of faceIds) idle.add(new Option(consoleFaces[id].label, id));
-    idle.value = mechanism.idle;
+    idle.onchange = () => {
+      chosen.add(idle.value as FaceId);
+      for (const button of grid.querySelectorAll<HTMLButtonElement>('button')) button.setAttribute('aria-pressed', String(chosen.has(button.dataset.tile as FaceId)));
+      showCount();
+      save();
+    };
     const greeting = el('input', { maxLength: 120, value: mechanism.greeting ?? '' });
+    greeting.onchange = () => withMechanism<typeof mechanism>(entity, { greeting: greeting.value.trim() || undefined });
     const disks = (editor.document?.entities ?? []).filter(item => item.mechanism?.type === 'item' && item.mechanism.disk);
-    const accepts = disks.map(disk => {
-      const box = el('input', { type: 'checkbox', checked: mechanism.accepts.includes(disk.id), value: disk.id });
-      return el('label', { className: 'inline' }, box, ` ${disk.label}`);
-    });
-    const apply = el('button', { type: 'button' }, 'Appliquer à la console');
-    apply.onclick = () => update(entity.id, item => ({ ...item, mechanism: {
-      ...(item.mechanism as typeof mechanism), faces: [...new Set([...chosen, idle.value as FaceId])].slice(0, 16), idle: idle.value as FaceId,
-      greeting: greeting.value.trim() || undefined,
-      accepts: accepts.flatMap(label => {
-        const box = label.querySelector('input')!;
-        return box.checked ? [box.value] : [];
-      }),
-    } }));
-    section.append(grid, field('Visage de repos', idle), field('Message d’accueil', greeting));
+    const accepts = disks.map(disk => checkbox(disk.label, mechanism.accepts.includes(disk.id), on => update(entity.id, item => {
+      const current = (item.mechanism as typeof mechanism).accepts.filter(id => id !== disk.id);
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), accepts: on ? [...current, disk.id] : current } };
+    })));
+    section.append(power, field('Visage de repos', idle), field('Message d’accueil', greeting), count, grid);
     if (accepts.length) section.append(el('h4', {}, 'Disquettes acceptées'), ...accepts);
-    section.append(apply);
     return section;
   }
 
   async function diskSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
     const { paintArtwork } = await import('../rendering/surfaces/artworks');
     const disk = mechanism.disk!;
-    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Contenu lu par une console AGI-R. Une image s’affiche à l’écran une fois lue (sauf disquette corrompue).'));
+    const section = el('section', {}, el('h3', {}, 'Disquette'), el('p', { className: 'hint' }, 'Lue par une console AGI-R ; son image s’affiche à l’écran (sauf disquette corrompue).'));
+    /** Applies the floppy fields at once; the rest of the item (a travelling key) is kept. */
+    const save = () => update(entity.id, item => {
+      const current = (item.mechanism as typeof mechanism).disk!;
+      const photo = kind.value === 'photo';
+      const code = photoCode.value.trim().toLowerCase();
+      const { photo: _photo, writeProtected: _protected, ...rest } = current;
+      void _photo;
+      void _protected;
+      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
+        ...rest, label: label.value.trim() || current.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+        face: (reaction.value || undefined) as FaceId | undefined,
+        image, colour: image && colour.checked ? true : undefined,
+        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
+        ...(photo && protect.checked ? { writeProtected: true } : {}),
+        grants: kind.value === 'capability' && grants.value ? grants.value as CapabilityId : undefined,
+      } } };
+    });
     const label = el('input', { maxLength: 24, value: disk.label });
     const kind = el('select');
     for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Photo (garde une photo, projetable)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
+    // The console's face when it reads the floppy (otherwise its idle face).
+    const reaction = el('select');
+    reaction.add(new Option('Aucune (visage de repos)', ''));
+    for (const id of faceIds) reaction.add(new Option(consoleFaces[id].label, id));
+    reaction.value = disk.face ?? '';
+    reaction.dataset.field = 'face';
     // Capability floppies (docs/30): the capability installed by a console that accepts the floppy.
     const grants = el('select', {});
     grants.add(new Option('Aucune (décorative)', ''));
     for (const id of capabilityIds) grants.add(new Option(capabilityLabels[id], id));
     grants.value = disk.grants ?? '';
     const grantsField = field('Capacité accordée', grants);
-    const syncGrants = () => { grantsField.hidden = kind.value !== 'capability'; };
-    kind.addEventListener('change', syncGrants);
-    syncGrants();
     let image: Artwork | undefined = disk.image;
     const colour = el('input', { type: 'checkbox', checked: disk.colour ?? false });
     const none = el('button', { type: 'button' }, 'Sans image');
-    const grid = tiles(artworkIds, disk.image, value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value], value => { image = value as Artwork; });
+    const grid = tiles(artworkIds, disk.image, value => paintArtwork(value, [1.4, 1], 'none', 72), value => artworkNames[value], value => {
+      image = value as Artwork;
+      save();
+    });
     none.onclick = () => {
       image = undefined;
       for (const button of grid.querySelectorAll('button')) button.setAttribute('aria-pressed', 'false');
+      save();
     };
     // Photo floppy (lot O1): a photo recorded by the author, its clue code, write protection.
     const photoImage = el('select');
@@ -269,62 +270,102 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const photoCode = el('input', { maxLength: 64, value: disk.photo?.code ?? '', placeholder: 'code d’un indice photo (facultatif)' });
     const protect = el('input', { type: 'checkbox', checked: disk.writeProtected ?? false });
     const photoFields = el('div', {}, el('h4', {}, 'Photo de la disquette'),
-      el('p', { className: 'hint' }, 'Une seule photo par disquette. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
+      el('p', { className: 'hint' }, 'Une seule photo. Le robot la projette tant qu’il la porte ; « Garder » la remplace, sauf si elle est protégée.'),
       field('Photo enregistrée', photoImage), field('Code lu par un lecteur photo', photoCode),
       el('label', { className: 'inline' }, protect, ' Protégée en écriture'));
-    const showPhoto = () => { photoFields.hidden = kind.value !== 'photo'; };
-    kind.onchange = showPhoto;
-    showPhoto();
-    const apply = el('button', { type: 'button' }, 'Appliquer à la disquette');
-    apply.onclick = () => update(entity.id, item => {
-      const photo = kind.value === 'photo';
-      const code = photoCode.value.trim().toLowerCase();
-      const { photo: _photo, writeProtected: _protected, ...rest } = disk;
-      void _photo;
-      void _protected;
-      // The rest of the item (a travelling key) is kept.
-      return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
-        ...rest, label: label.value.trim() || disk.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
-        image, colour: image && colour.checked ? true : undefined,
-        ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
-        ...(photo && protect.checked ? { writeProtected: true } : {}),
-        grants: kind.value === 'capability' && grants.value ? grants.value as CapabilityId : undefined,
-      } } };
-    });
-    section.append(field('Étiquette', label), field('Type', kind), photoFields, grantsField, field('Texte affiché', text), el('h4', {}, 'Image'), grid, none,
-      el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'), apply);
+    const imageFields = el('div', {}, el('h4', {}, 'Image'), grid, none, el('label', { className: 'inline' }, colour, ' Couleurs d’origine (quand une couleur est un indice)'));
+    // Only the fields of the chosen kind are shown.
+    const sync = () => {
+      grantsField.hidden = kind.value !== 'capability';
+      photoFields.hidden = kind.value !== 'photo';
+      imageFields.hidden = kind.value === 'photo' || kind.value === 'blank';
+    };
+    sync();
+    kind.onchange = () => {
+      sync();
+      save();
+    };
+    for (const control of [label, text, reaction, grants, colour, photoImage, photoCode, protect]) control.addEventListener('change', save);
+    section.append(field('Étiquette', label), field('Type', kind), grantsField, photoFields, field('Texte affiché', text), field('Réaction de la console', reaction), imageFields, ...carryFields(entity, mechanism));
     return section;
   }
 
   function terminalSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>) {
     const prompt = el('textarea', { rows: 2, value: mechanism.prompt });
-    const answers = el('textarea', { rows: 3, value: mechanism.answers.join('\n') });
     const hint = el('input', { maxLength: 240, value: mechanism.hint ?? '' });
     // Ghost Protocol (docs/31): decoy codes of a former installation, active when the level enables it.
     const decoys = el('textarea', { rows: 2, value: mechanism.ghost?.answers.join('\n') ?? '' });
     const decoyMessage = el('input', { maxLength: 240, value: mechanism.ghost?.message ?? '' });
-    const apply = el('button', { type: 'button' }, 'Appliquer au terminal');
     const lines = (area: HTMLTextAreaElement) => area.value.split('\n').map(line => line.trim()).filter(Boolean);
-    apply.onclick = () => update(entity.id, item => {
+    // Each field applies when it is left (one undo step); an empty question or answer list is refused by the schema.
+    prompt.onchange = () => withMechanism<typeof mechanism>(entity, { prompt: prompt.value.trim() });
+    hint.onchange = () => withMechanism<typeof mechanism>(entity, { hint: hint.value.trim() || undefined });
+    decoys.onchange = decoyMessage.onchange = () => {
       const ghostAnswers = lines(decoys);
       if (!ghostAnswers.length && decoyMessage.value.trim()) editor.report('Message Ghost Protocol ignoré : aucun ancien code saisi.');
-      return { ...item, mechanism: {
-        ...(item.mechanism as typeof mechanism), prompt: prompt.value.trim(),
-        answers: lines(answers), hint: hint.value.trim() || undefined,
-        ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined,
-      } };
-    });
+      withMechanism<typeof mechanism>(entity, { ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined });
+    };
+    // Accepted answers: one line each, removable; a new line is saved once it is filled.
+    const answers = el('div', { className: 'answer-list' });
+    answers.dataset.field = 'answers';
+    const saveAnswers = () => {
+      const values = [...answers.querySelectorAll<HTMLInputElement>('input')].map(input => input.value.trim()).filter(Boolean);
+      if (!values.length) {
+        editor.report('Le terminal garde au moins une réponse acceptée.');
+        return;
+      }
+      withMechanism<typeof mechanism>(entity, { answers: values });
+    };
+    const answerRow = (value: string, index: number) => {
+      const input = el('input', { value, maxLength: 80 });
+      input.setAttribute('aria-label', `Réponse acceptée ${index + 1}`);
+      input.onchange = saveAnswers;
+      const remove = el('button', { type: 'button', title: 'Retirer cette réponse' }, '×');
+      remove.setAttribute('aria-label', `Retirer la réponse ${index + 1}`);
+      remove.onclick = () => {
+        row.remove();
+        saveAnswers();
+      };
+      const row = el('div', { className: 'answer-row' }, input, remove);
+      return row;
+    };
+    mechanism.answers.forEach((answer, index) => answers.append(answerRow(answer, index)));
+    const add = el('button', { type: 'button', disabled: mechanism.answers.length >= 12 }, '+ Ajouter une réponse');
+    add.onclick = () => {
+      const row = answerRow('', answers.childElementCount);
+      answers.append(row);
+      row.querySelector('input')!.focus();
+      add.disabled = answers.childElementCount >= 12;
+    };
+    // Try an answer with the game's own rule (case, spaces and accents composition ignored).
+    const trial = el('input', { maxLength: 80, placeholder: 'tapez une réponse' });
+    const verdict = el('p', { className: 'answer-verdict' });
+    verdict.setAttribute('role', 'status');
+    verdict.dataset.answerVerdict = '';
+    trial.oninput = () => {
+      const current = editor.document?.entities.find(item => item.id === entity.id)?.mechanism;
+      const given = normalizeAnswer(trial.value);
+      if (!given || current?.type !== 'terminal') {
+        verdict.textContent = '';
+        return;
+      }
+      const ghostOn = editor.document?.settings?.ghostProtocol?.enabled === true;
+      verdict.textContent = current.answers.some(answer => normalizeAnswer(answer) === given) ? '✓ Acceptée : le terminal s’active.'
+        : ghostOn && current.ghost?.answers.some(answer => normalizeAnswer(answer) === given) ? '◐ Ancien code (Ghost Protocol) : message, rien ne s’ouvre.'
+          : '✗ Refusée.';
+    };
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
-    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint),
-      el('h4', {}, 'Ghost Protocol : anciens codes'),
-      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive (archives) : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
-      field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage), apply);
+    const ghost = el('details', { className: 'settings-advanced', open: Boolean(mechanism.ghost) },
+      el('summary', {}, 'Ghost Protocol : anciens codes'),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
+      field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
+      el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
+      field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
   }
 
-  /**
-   * What the player will see in the focus panel of a crank or lever (docs/22): the same dial or
-   * detent arc, read-only. Lever detents are edited here in degrees (a list, not a simple field).
-   */
+  /** The lever detent being edited, by lever (kept while the panel is drawn again). */
+  const chosenDetent = new Map<string, number>();
   async function stepSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'crank' | 'lever' }>) {
     // Same widgets as the game panels, loaded only when a crank or lever is selected.
     const { degrees, detentsWidget, dialWidget } = await import('./focus-widgets');
@@ -335,34 +376,66 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(dialWidget({ label: entity.label, stops: mechanism.stops, index: 0 }).element);
       return section;
     }
-    section.append(detentsWidget({ label: entity.label, angles: mechanism.detents, index: 0 }).element);
+    // The detent being edited: chosen in the preview (click, drag or arrows), then set with the slider.
+    const detents = mechanism.detents;
+    const chosen = Math.min(chosenDetent.get(entity.id) ?? 0, detents.length - 1);
+    const save = (next: readonly number[], index: number, focus: string) => {
+      chosenDetent.set(entity.id, index);
+      redraw(() => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: [...next] } })), focus);
+    };
+    const preview = detentsWidget({ label: `Cran à régler de ${entity.label}`, angles: detents, index: chosen, choose: index => {
+      chosenDetent.set(entity.id, index);
+      void render(true).then(() => container.querySelector<HTMLElement>('[data-detent-angle]')?.focus());
+    } });
+    const angle = el('input', { type: 'range', min: '-180', max: '180', step: '1', value: String(degrees(detents[chosen]!)) });
+    angle.dataset.detentAngle = '';
+    const shown = el('output', {}, `${degrees(detents[chosen]!)}°`);
+    angle.oninput = () => { shown.textContent = `${angle.value}°`; };
+    angle.onchange = () => save(moveDetent(detents, chosen, angle.valueAsNumber * Math.PI / 180), chosen, '[data-detent-angle]');
+    const add = el('button', { type: 'button', disabled: detents.length >= 12 }, '+ Cran après celui-ci');
+    add.dataset.detentAdd = '';
+    add.onclick = () => {
+      const next = addDetent(detents, chosen);
+      save(next.detents, next.index, '[data-detent-add]');
+    };
+    const remove = el('button', { type: 'button', disabled: detents.length <= 2 }, 'Retirer ce cran');
+    remove.dataset.detentRemove = '';
+    remove.onclick = () => {
+      const next = removeDetent(detents, chosen);
+      save(next.detents, next.index, '[data-detent-remove]');
+    };
+    section.append(preview.element,
+      el('label', { className: 'range-field' }, el('span', {}, `Cran ${chosen + 1} sur ${detents.length} : `, shown), angle),
+      el('div', { className: 'actions' }, add, remove));
+    // Every detent at once, typed (fast for a known setting).
     const list = el('input', { value: mechanism.detents.map(degrees).join(' ; ') });
     list.dataset.field = 'detents';
-    const apply = el('button', { type: 'button' }, 'Appliquer les crans');
-    apply.onclick = () => {
+    list.onchange = () => {
       const values = list.value.split(/[;\s]+/).filter(Boolean).map(value => Number(value.replace(',', '.')) * Math.PI / 180);
       if (values.some(value => !Number.isFinite(value))) {
         editor.report('Crans : des angles en degrés, séparés par des points-virgules.');
         return;
       }
       update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: values.map(value => Number(value.toFixed(4))) } }));
-      // The button keeps the focus, which normally keeps the panel: redraw the preview anyway.
+      // The field keeps the focus, which normally keeps the panel: redraw the preview anyway.
       void render(true);
     };
-    section.append(field('Crans (degrés, croissants, 2 à 12)', list), apply);
+    section.append(field('Crans (degrés, croissants, 2 à 12)', list));
+    section.querySelector('.hint')!.textContent = 'Aperçu du panneau ouvert avec E. Choisissez un cran (clic, glisser ou flèches), puis réglez-le au curseur.';
     return section;
   }
 
   /**
-   * Reading view of any entity (schema v6 `inspect`): a sharp text and/or picture the player
-   * opens with E within 2.5 m, in every graphics profile. Clue markings have one automatically.
+   * Reading view of an entity (schema v6 `inspect`): a sharp text and/or picture the player opens
+   * with E within 2.5 m, in every graphics profile. Folded unless the entity has one (docs/34
+   * § 5.6); each field applies when it is left. Clue displays are read already.
    */
   function readingFields(entity: Entity) {
-    const section = el('section', { className: 'reading-fields' }, el('h3', {}, 'Lecture (Inspecter)'));
+    const section = el('div', { className: 'reading-fields' });
     section.dataset.readingFields = '';
     const clue = entity.mechanism?.type === 'decal' && entity.mechanism.clue;
     section.append(el('p', { className: 'hint' }, clue
-      ? 'Marquage indice : le joueur le lit déjà en gros plan (E). Un texte ajouté ici le complète.'
+      ? 'Affichage indice : le joueur le lit déjà en gros plan (E). Un texte ajouté ici le complète.'
       : 'Texte ou image que le joueur lit en gros plan avec E, net dans tous les profils graphiques.'));
     const title = el('input', { maxLength: 40, value: entity.inspect?.title ?? '', placeholder: entity.label });
     const text = el('textarea', { rows: 3, maxLength: 600, value: entity.inspect?.text ?? '' });
@@ -371,8 +444,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     artwork.add(new Option('Sans image', ''));
     for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
     artwork.value = entity.inspect?.artwork ?? '';
-    const apply = el('button', { type: 'button' }, 'Appliquer la fiche de lecture');
-    apply.onclick = () => {
+    // Without a text or a picture, the entity has no reading view (the schema requires one of them).
+    title.onchange = text.onchange = artwork.onchange = () => {
       const inspect = {
         ...(title.value.trim() ? { title: title.value.trim() } : {}),
         ...(text.value.trim() ? { text: text.value.trim() } : {}),
@@ -384,7 +457,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         return (inspect.text || inspect.artwork ? { ...rest, inspect } : rest) as Entity;
       });
     };
-    section.append(field('Titre', title), field('Texte', text), field('Image', artwork), apply);
+    section.append(field('Titre', title), field('Texte', text), field('Image', artwork));
     return section;
   }
 
@@ -424,64 +497,86 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity) => {
+  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.', active = true) => {
     const room = editor.document;
-    const sources = room?.links.filter(link => link.to === entity.id).map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Signaux » ci-dessous.';
+    const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
+    return sources.length ? `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.` : none;
   };
+  /**
+   * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
+   * a lift, a controlled projector or filter, or what an angle-driven part follows. Doors and
+   * exits say it in their own section.
+   */
+  function drivenLine(entity: Entity, mechanism: Mechanism) {
+    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Connexions » ci-dessous.';
+    const wire = 'Rien ne le commande encore : reliez une commande dans « Connexions » ci-dessous.';
+    const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
+    const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
+    const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
+      : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
+        : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
+          : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
+            : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
+              : mechanism.type === 'compare' ? (sourceEntity
+                ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank'].includes(sourceEntity.mechanism?.type ?? ''))}.`
+                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Connexions » ci-dessous.')
+                : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
+                  : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
+                    : ['mirror', 'lens', 'splitter', 'prism', 'gear'].includes(mechanism.type) ? drivenBy(entity, 'Tourne selon le cran de', steps, false) : undefined;
+    if (!line) return undefined;
+    const element = el('p', { className: 'hint driven-line' }, line);
+    element.dataset.drivenLine = '';
+    return element;
+  }
 
-  /** Directions a door can open towards: its travel vector, by name. */
-  const doorDirections: Record<string, { label: string; axis: 0 | 1 | 2; sign: 1 | -1 }> = {
-    up: { label: 'Monte', axis: 1, sign: 1 }, down: { label: 'Descend', axis: 1, sign: -1 },
-    east: { label: 'Glisse vers +X', axis: 0, sign: 1 }, west: { label: 'Glisse vers −X', axis: 0, sign: -1 },
-    south: { label: 'Glisse vers +Z', axis: 2, sign: 1 }, north: { label: 'Glisse vers −Z', axis: 2, sign: -1 },
-  };
-  function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
-    const section = el('section', {}, el('h3', {}, 'Porte'));
-    const axis = mechanism.travel.findIndex(value => Math.abs(value) > 1e-9);
-    const current = Object.entries(doorDirections).find(([, item]) => item.axis === axis && Math.sign(mechanism.travel[axis] ?? 0) === item.sign)?.[0] ?? 'up';
-    const distance = Math.abs(mechanism.travel[Math.max(0, axis)] ?? entity.size[1]);
+  /** Direction and distance of a travel vector (door, slider): applies at once. */
+  function travelField(label: string, travel: readonly number[], fallback: number, change: (travel: [number, number, number]) => void) {
+    const current = readTravel(travel);
     const direction = el('select', {});
-    for (const [value, item] of Object.entries(doorDirections)) direction.add(new Option(item.label, value));
-    direction.value = current;
-    const length = el('input', { type: 'number', min: '0.05', max: '10', step: '0.05', value: String(Number(distance.toFixed(3))) });
-    const apply = () => {
-      const chosen = doorDirections[direction.value]!;
-      const travel: [number, number, number] = [0, 0, 0];
-      travel[chosen.axis] = chosen.sign * Math.max(0.05, length.valueAsNumber || distance);
-      withMechanism<typeof mechanism>(entity, { travel });
-    };
-    direction.onchange = apply;
-    length.onchange = apply;
-    section.append(field('Ouverture', direction), field('Distance d’ouverture (m)', length), el('p', { className: 'hint' }, drivenBy(entity)));
-    return section;
+    for (const [value, item] of Object.entries(travelDirections)) direction.add(new Option(item.label, value));
+    direction.value = current.direction;
+    direction.dataset.field = 'travel-direction';
+    const length = el('input', { type: 'number', min: '0.05', max: '10', step: '0.05', value: String(Number((current.distance || fallback).toFixed(3))) });
+    length.dataset.field = 'travel-distance';
+    direction.onchange = length.onchange = () => change(makeTravel(direction.value, Math.max(0.05, length.valueAsNumber || current.distance || fallback)));
+    return [field(label, direction), field('Distance d’ouverture (m)', length)];
+  }
+  function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
+    return el('section', {}, el('h3', {}, 'Porte'),
+      ...travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel })),
+      el('p', { className: 'hint' }, drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
+      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
   }
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
-      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Signaux).'));
+      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (Connexions).'));
   }
   function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
     return el('section', {}, el('h3', {}, 'Bouton temporisé'),
       rangeField('Reste actif', 0.5, 60, 0.5, mechanism.seconds, value => `${value} s`, seconds => withMechanism<typeof mechanism>(entity, { seconds })),
       el('p', { className: 'hint' }, 'E l’active pour cette durée, puis il se relâche.'));
   }
-  function itemSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
-    const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
-      el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'));
-    const travels = Boolean(mechanism.carry);
-    section.append(checkbox('Emporté d’une salle à l’autre (campagne)', travels, on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined })));
+  /** Travelling object (`carry`), shared by objects to collect and floppies. */
+  function carryFields(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const fields: HTMLElement[] = [checkbox('Emporté d’une salle à l’autre (campagne)', Boolean(mechanism.carry),
+      on => withMechanism<typeof mechanism>(entity, { carry: on ? { key: entity.id, home: true } : undefined }))];
     if (mechanism.carry) {
       const key = el('input', { value: mechanism.carry.key, maxLength: 64 });
       key.onchange = () => { if (/^[a-z][a-z0-9-]{0,63}$/.test(key.value)) withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, key: key.value } }); else editor.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.'); };
-      section.append(field('Identifiant partagé entre les salles', key),
+      fields.push(field('Identifiant partagé entre les salles', key),
         checkbox('Présent dans cette salle au départ', mechanism.carry.home, home => withMechanism<typeof mechanism>(entity, { carry: { ...mechanism.carry!, home } })));
     }
+    return fields;
+  }
+  function itemSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'item' }>) {
+    const section = el('section', {}, el('h3', {}, 'Objet à collecter'),
+      el('p', { className: 'hint' }, 'G le saisit, le robot l’emporte. Il se dépose dans un socle qui l’attend.'), ...carryFields(entity, mechanism));
     const sockets = editor.document?.entities.filter(item => item.mechanism?.type === 'socket' && item.mechanism.item === entity.id).map(item => item.label) ?? [];
     section.append(el('p', { className: 'hint' }, sockets.length ? `S’utilise dans : ${sockets.join(', ')}.` : 'Aucun socle ne l’attend dans cette salle.'));
     return section;
@@ -506,105 +601,376 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       rangeField('Seuil', 1, 200, 1, mechanism.threshold, value => `${value}`, threshold => withMechanism<typeof mechanism>(entity, { threshold })),
       el('p', { className: 'hint' }, 'Active quand le poids posé dessus (blocs, robot) atteint le seuil.'));
   }
-  /** A light prop the gripper may carry (non-solid, 24 cm at most). */
+  /** A light prop the gripper may carry (non-solid, 24 cm at most): shown only when it may. */
   function grabSection(entity: Entity) {
-    const eligible = !entity.solid && Math.max(...entity.size) <= 0.24;
-    const section = el('section', {}, el('h3', {}, 'Objet à saisir'));
-    if (!eligible) {
-      section.append(el('p', { className: 'hint' }, 'Décor fixe. Pour qu’il se saisisse à la pince, il doit être non solide et mesurer 24 cm au plus.'));
-      return section;
+    return el('section', {}, el('h3', {}, 'Objet à saisir'),
+      checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
+        const next = { ...item };
+        if (on) next.grippable = true;
+        else delete next.grippable;
+        return next;
+      })));
+  }
+
+  /**
+   * A change made with a button of the panel: the panel keeps itself while one of its controls
+   * has the focus, so it is drawn again at once, and the same button gets the focus back.
+   */
+  function redraw(change: () => void, focus: string) {
+    change();
+    void render(true).then(() => container.querySelector<HTMLElement>(focus)?.focus());
+  }
+
+  /** One field of a mechanism, from its descriptor (content/mechanism-fields.ts); applies at once. */
+  function mechanismField(entity: Entity, mechanism: Mechanism, key: string, spec: Field): HTMLElement | undefined {
+    const value = (mechanism as unknown as Record<string, unknown>)[key];
+    const apply = (next: unknown) => update(entity.id, item => {
+      const patched = { ...(item.mechanism as Mechanism) } as Record<string, unknown>;
+      if (next === undefined) delete patched[key];
+      else patched[key] = next;
+      return { ...item, mechanism: patched } as Entity;
+    });
+    const withHelp = <T extends HTMLElement>(node: T) => {
+      if ('help' in spec && spec.help) node.title = spec.help;
+      return node;
+    };
+    switch (spec.kind) {
+      case 'toggle': {
+        const box = el('input', { type: 'checkbox', checked: typeof value === 'boolean' ? value : spec.fallback ?? false });
+        box.dataset.field = key;
+        box.onchange = () => apply(box.checked);
+        return withHelp(el('label', { className: 'inline' }, box, ` ${spec.label}`));
+      }
+      case 'number': {
+        const stored = typeof value === 'number' ? value : spec.fallback;
+        const input = el('input', { type: 'number', min: String(spec.min), max: String(spec.max), step: String(spec.step), value: stored === undefined ? '' : String(shownNumber(spec, stored)) });
+        input.dataset.field = key;
+        if (spec.optional) input.placeholder = spec.fallback === undefined ? '' : String(shownNumber(spec, spec.fallback));
+        input.onchange = () => {
+          if (input.value === '' && spec.optional) {
+            apply(undefined);
+            return;
+          }
+          if (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber < spec.min || input.valueAsNumber > spec.max) {
+            editor.report(`${spec.label} : entre ${spec.min} et ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`);
+            input.value = stored === undefined ? '' : String(shownNumber(spec, stored));
+            return;
+          }
+          apply(storedNumber(spec, input.valueAsNumber));
+          // A crank's step count changes its dial preview.
+          if (mechanism.type === 'crank') void render(true);
+        };
+        return withHelp(field(`${spec.label}${spec.unit ? ` (${spec.unit})` : ''}`, input));
+      }
+      case 'choice': {
+        const select = el('select');
+        if (spec.none) select.add(new Option(spec.none, ''));
+        for (const [option, label] of spec.options) select.add(new Option(label, option));
+        select.value = typeof value === 'string' ? value : spec.fallback ?? '';
+        select.dataset.field = key;
+        select.onchange = () => {
+          apply(select.value || undefined);
+          // A choice may show or hide other fields (a cylindrical lens' power axis).
+          void render(true);
+        };
+        return withHelp(field(spec.label, select));
+      }
+      case 'text': {
+        const input = el('input', { value: typeof value === 'string' ? value : '', maxLength: spec.maxLength });
+        input.dataset.field = key;
+        if (spec.suggest === 'photo-clue-codes') {
+          const list = el('datalist', { id: `codes-${entity.id}` });
+          for (const item of editor.document?.entities ?? []) if (item.mechanism?.type === 'photo-clue') list.append(new Option(item.label, item.mechanism.code));
+          input.setAttribute('list', list.id);
+          input.after(list);
+          const label = withHelp(field(spec.label, input));
+          label.append(list);
+          input.onchange = () => apply(input.value.trim());
+          return label;
+        }
+        input.onchange = () => {
+          const text = input.value.trim();
+          if (spec.identifier && !/^[a-z][a-z0-9-]{0,63}$/.test(text)) {
+            editor.report(`${spec.label} : minuscules, chiffres et tirets, en commençant par une lettre.`);
+            return;
+          }
+          apply(text);
+        };
+        return withHelp(field(spec.label, input));
+      }
+      case 'sequence': {
+        const steps = Array.isArray(value) ? value as string[] : [];
+        const name = (step: string) => spec.options.find(([option]) => option === step)?.[1] ?? step;
+        const shown = el('p', { className: 'sequence-steps' }, steps.map(name).join(' → ') || '—');
+        shown.dataset.field = key;
+        const buttons = spec.options.map(([option, label]) => {
+          const add = el('button', { type: 'button', disabled: steps.length >= spec.max }, `+ ${label}`);
+          add.dataset.step = option;
+          add.onclick = () => redraw(() => apply([...steps, option]), `[data-step="${option}"]`);
+          return add;
+        });
+        const remove = el('button', { type: 'button', disabled: steps.length <= spec.min }, 'Retirer la dernière');
+        remove.dataset.step = 'remove';
+        remove.onclick = () => redraw(() => apply(steps.slice(0, -1)), '[data-step="remove"]');
+        return withHelp(el('div', { className: 'sequence-field' }, el('span', {}, spec.label), shown, el('div', { className: 'actions' }, ...buttons, remove)));
+      }
+      case 'travel':
+        return el('div', {}, ...travelField(spec.label, value as number[], 0.5, travel => apply(travel)));
+      case 'rgb': {
+        const rgb = Array.isArray(value) ? value as [number, number, number] : undefined;
+        const on = el('input', { type: 'checkbox', checked: Boolean(rgb) });
+        const sliders = (['Rouge', 'Vert', 'Bleu'] as const).map((name, channel) => {
+          const input = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round((rgb?.[channel] ?? 1) * 100)) });
+          const output = el('output', {}, `${input.value} %`);
+          input.oninput = () => { output.textContent = `${input.value} %`; };
+          return { input, label: el('label', { className: 'range-field' }, el('span', {}, `${name} `, output), input) };
+        });
+        const save = () => apply(on.checked ? sliders.map(slider => slider.input.valueAsNumber / 100) : undefined);
+        on.onchange = save;
+        for (const slider of sliders) slider.input.onchange = save;
+        const box = el('div', {}, withHelp(el('label', { className: 'inline' }, on, ` ${spec.label}`)), ...sliders.map(slider => slider.label));
+        box.dataset.field = key;
+        return box;
+      }
+      default:
+        return undefined;
     }
-    section.append(checkbox('Saisissable par la pince (G)', Boolean(entity.grippable), on => update(entity.id, item => {
-      const next = { ...item };
-      if (on) next.grippable = true;
-      else delete next.grippable;
-      return next;
-    })));
+  }
+
+  /**
+   * Every field of a mechanism that has no dedicated section, from its descriptor: French labels,
+   * units, degrees; fine settings folded under « Réglages fins ». Each change is validated by the
+   * room schema. Nothing to set (logic gates, presence plate, indicator): no section.
+   */
+  function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
+    const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
+    const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+    for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
+      if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;
+      const control = mechanismField(entity, mechanism, key, spec);
+      if (!control) continue;
+      if (spec.advanced) fine.append(control);
+      else section.append(control);
+    }
+    if (fine.childElementCount > 1) section.append(fine);
+    // Nothing to set: one line says what it does (its connections set the rest).
+    const hint = mechanismHints[mechanism.type];
+    if (section.childElementCount === 1 && hint) section.append(el('p', { className: 'hint' }, hint));
+    return section.childElementCount > 1 ? section : undefined;
+  }
+
+  /** Photosensitive matrix (lot O4): its sensitive face and its cells, clicked 1 → 0 → ? in turn. */
+  function matrixSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'photo-matrix' }>) {
+    const facing = el('select');
+    for (const [value, label] of facingChoices) facing.add(new Option(label, value));
+    facing.value = mechanism.facing;
+    facing.onchange = () => withMechanism<typeof mechanism>(entity, { facing: facing.value as typeof mechanism.facing });
+    const size = (label: string, value: number, change: (next: number) => void) => {
+      const input = el('input', { type: 'number', min: '2', max: '5', step: '1', value: String(value) });
+      input.onchange = () => {
+        const next = Math.round(input.valueAsNumber);
+        if (next >= 2 && next <= 5) change(next);
+        else editor.report(`${label} : de 2 à 5.`);
+      };
+      return field(label, input);
+    };
+    const resize = (columns: number, rows: number) => withMechanism<typeof mechanism>(entity, {
+      columns, rows, pattern: resizePattern(mechanism.pattern, mechanism.columns, mechanism.rows, columns, rows),
+    });
+    const grid = el('div', { className: 'matrix-grid' });
+    grid.style.gridTemplateColumns = `repeat(${mechanism.columns}, 2rem)`;
+    grid.dataset.field = 'pattern';
+    const names = { 1: 'allumée', 0: 'sombre', '?': 'libre' } as Record<string, string>;
+    [...mechanism.pattern].forEach((cell, index) => {
+      const button = el('button', { type: 'button', title: `Case ${index + 1} : ${names[cell]}` }, cell === '?' ? '?' : cell === '1' ? '●' : '○');
+      button.dataset.cell = cell;
+      button.dataset.cellIndex = String(index);
+      button.onclick = () => {
+        const next = cell === '1' ? '0' : cell === '0' ? '?' : '1';
+        const pattern = mechanism.pattern.slice(0, index) + next + mechanism.pattern.slice(index + 1);
+        if (!pattern.includes('1')) editor.report('Au moins une case allumée.');
+        else redraw(() => withMechanism<typeof mechanism>(entity, { pattern }), `[data-cell-index="${index}"]`);
+      };
+      grid.append(button);
+    });
+    return el('section', {}, el('h3', {}, 'Matrice photosensible'), field('Face sensible', facing),
+      el('div', { className: 'studio-dimensions' }, size('Colonnes', mechanism.columns, columns => resize(columns, mechanism.rows)), size('Lignes', mechanism.rows, rows => resize(mechanism.columns, rows))),
+      el('p', { className: 'hint' }, 'Clic sur une case : ● allumée, ○ sombre, ? libre.'), grid);
+  }
+
+  /**
+   * Superimposition screen (visual secrets): a photo of picture `image` projected on this display
+   * is the second transparency; with snap, a close enough projection is held exactly over it.
+   */
+  async function superpositionSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
+    const { listPictures } = await import('../loading/pictures');
+    const pictures = await listPictures().catch(() => []);
+    const match = mechanism.match;
+    const section = el('details', { className: 'settings-advanced', open: Boolean(match) }, el('summary', {}, 'Écran de superposition'));
+    section.dataset.superposition = '';
+    section.append(el('p', { className: 'hint' }, 'La photo de l’image attendue, projetée ici, révèle le secret visuel.'));
+    const image = el('select');
+    image.add(new Option('Aucune (pas un écran de superposition)', ''));
+    for (const picture of pictures) image.add(new Option(picture.label, picture.id));
+    if (match && !pictures.some(picture => picture.id === match.image)) image.add(new Option(`Image absente · ${match.image}`, match.image));
+    image.value = match?.image ?? '';
+    const snap = el('input', { type: 'checkbox', checked: match?.snap ?? true });
+    const through = el('input', { type: 'checkbox', checked: match?.through ?? false });
+    const save = () => withMechanism<typeof mechanism>(entity, {
+      match: image.value ? { image: image.value, snap: snap.checked, ...(through.checked ? { through: true } : {}) } : undefined,
+    });
+    image.onchange = snap.onchange = through.onchange = save;
+    section.append(field('Image attendue', image),
+      el('label', { className: 'inline' }, snap, ' Calage automatique d’une projection proche'),
+      el('label', { className: 'inline' }, through, ' Calage aussi à travers des miroirs'));
     return section;
   }
 
   /**
-   * Typed fields for the simple settings of any mechanism (booleans, numbers, short texts,
-   * closed choices): interactions, sensors, optics and logic. Lists and nested objects stay in
-   * the JSON section. Each change is validated by the room schema.
+   * Positions of a moved part (docs/35): where it is for each step it receives, regular (start,
+   * then so much per step) or one value per step; degrees for a turning part, percent for a
+   * slider or a diaphragm. Without a control, it rests at its first position.
    */
-  function genericSection(entity: Entity, mechanism: Mechanism) {
-    const title = families[mechanism.type] ?? 'Mécanisme';
-    const section = el('section', {}, el('h3', {}, title));
-    const keys = Object.entries({ ...optionalFields[mechanism.type], ...mechanism }).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
-    if (!keys.length) {
-      section.append(el('p', { className: 'hint' }, 'Aucun réglage simple : ce mécanisme se règle par ses liaisons (Signaux) ou en JSON.'));
-      return section;
+  function positionsSection(entity: Entity, mechanism: Mechanism, key: 'positions' | 'tiltPositions') {
+    const type = mechanism.type;
+    const unit = type === 'slider' || type === 'aperture' ? '%' : '°';
+    const fallback: Positions = type === 'slider' ? defaultPositions.slide : type === 'aperture' ? defaultPositions.open : defaultPositions.turn;
+    const declared = (mechanism as unknown as Record<string, Positions | undefined>)[key];
+    const current = declared ?? fallback;
+    const room = editor.document;
+    const link = room?.links.find(item => item.to === entity.id && item.input === (key === 'tiltPositions' ? 'tilt' : 'in'));
+    const source = link ? room?.entities.find(item => item.id === link.from) : undefined;
+    const steps = source?.mechanism?.type === 'lever' ? source.mechanism.detents.length : source?.mechanism?.type === 'crank' ? source.mechanism.stops : undefined;
+    const save = (next: Positions) => withMechanism(entity, { [key]: next } as Partial<Mechanism>);
+    const section = el('section', { className: 'positions-section' }, el('h3', {}, key === 'tiltPositions' ? 'Positions d’inclinaison' : 'Positions'));
+    section.dataset.positions = key;
+    section.append(el('p', { className: 'hint' }, source
+      ? `Selon le cran de « ${source.label} »${steps ? ` (${steps} crans)` : ''} : ${positionsText(current, unit)}.`
+      : declared ? `Sans commande : au repos sur sa première position (${positionsText(current, unit)}).` : `Selon le nombre reçu : ${positionsText(current, unit)}.`));
+    const table = 'table' in current;
+    const modes = el('div', { className: 'placement-mode' });
+    for (const [value, label] of [['regular', 'Régulières'], ['table', 'Une valeur par cran']] as const) {
+      const radio = el('input', { type: 'radio', name: `positions-${entity.id}-${key}`, value, checked: (value === 'table') === table });
+      radio.onchange = () => {
+        if (!radio.checked) return;
+        const count = steps ?? ('table' in current ? current.table.length : 3);
+        save(value === 'table' ? { table: Array.from({ length: Math.min(32, count) }, (_, index) => Number(positionAt(current, index + 1).toFixed(3))) }
+          : { start: positionAt(current, 1), step: Number((positionAt(current, 2) - positionAt(current, 1)).toFixed(3)) });
+        void render(true);
+      };
+      modes.append(el('label', { className: 'inline' }, radio, ` ${label}`));
     }
-    for (const [key, value] of keys) {
-      const name = fieldNames[key] ?? key;
-      const apply = (next: unknown) => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as Mechanism), [key]: next } }) as Entity);
-      if (typeof value === 'boolean') {
-        const box = el('input', { type: 'checkbox', checked: value });
-        box.dataset.field = key;
-        box.onchange = () => apply(box.checked);
-        section.append(el('label', { className: 'inline' }, box, ` ${name}`));
-      } else if (typeof value === 'number') {
-        const input = el('input', { type: 'number', step: 'any', value: String(value) });
-        input.dataset.field = key;
-        input.onchange = () => {
-          if (!Number.isFinite(input.valueAsNumber)) return;
-          apply(input.valueAsNumber);
-          // A crank's step count changes its dial preview.
-          if (mechanism.type === 'crank' && key === 'stops') void render(true);
-        };
-        section.append(field(name, input));
-      } else if (fieldChoices[key]) {
-        const select = el('select');
-        for (const choice of fieldChoices[key]) select.add(new Option(choice, choice));
-        select.value = String(value);
-        select.dataset.field = key;
-        select.onchange = () => apply(select.value);
-        section.append(field(name, select));
-      } else {
-        const input = el('input', { value: String(value), maxLength: 120 });
-        input.dataset.field = key;
-        input.onchange = () => apply(input.value.trim());
-        section.append(field(name, input));
-      }
+    section.append(modes);
+    const number = (label: string, value: number, change: (value: number) => void) => {
+      const input = el('input', { type: 'number', step: 'any', value: String(Number(value.toFixed(3))) });
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) change(input.valueAsNumber); };
+      return field(`${label} (${unit})`, input);
+    };
+    if ('table' in current) {
+      const rows = el('div', { className: 'studio-dimensions' });
+      current.table.forEach((value, index) => rows.append(number(`Cran ${index + 1}`, value, next => save({ table: current.table.map((item, i) => i === index ? next : item) }))));
+      const add = el('button', { type: 'button', disabled: current.table.length >= 32 }, '+ Cran');
+      add.dataset.positionAdd = '';
+      add.onclick = () => redraw(() => save({ table: [...current.table, current.table.at(-1)!] }), '[data-position-add]');
+      const remove = el('button', { type: 'button', disabled: current.table.length <= 1 }, '− Cran');
+      remove.dataset.positionRemove = '';
+      remove.onclick = () => redraw(() => save({ table: current.table.slice(0, -1) }), '[data-position-remove]');
+      section.append(rows, el('div', { className: 'actions' }, add, remove));
+    } else {
+      section.append(el('div', { className: 'studio-dimensions' },
+        number('Au cran 1', current.start, start => save({ start, step: current.step })),
+        number('Puis par cran', current.step, step => save({ start: current.start, step }))));
+    }
+    // A turning part can take exactly the angles of the lever's detents (as before v16).
+    if (unit === '°' && source?.mechanism?.type === 'lever') {
+      const detents = source.mechanism.detents;
+      const copy = el('button', { type: 'button', title: 'La pièce prend l’angle de chaque cran du levier' }, 'Suivre les crans du levier');
+      copy.onclick = () => save(positionsOfDetents(detents));
+      section.append(copy);
     }
     return section;
   }
 
-  /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
+  /** Comparator (docs/35): yes while the number received is equal to, at least, at most, between, or one of. */
+  function compareSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'compare' }>) {
+    const mode = el('select');
+    for (const [value, label] of [['equal', 'Égal à'], ['at-least', 'Au moins'], ['at-most', 'Au plus'], ['between', 'Entre'], ['one-of', 'L’un de']] as const) mode.add(new Option(label, value));
+    mode.value = mechanism.mode;
+    mode.dataset.field = 'mode';
+    const value = el('input', { type: 'number', step: '1', value: String(mechanism.value ?? mechanism.values?.[0] ?? 1) });
+    value.dataset.field = 'value';
+    const max = el('input', { type: 'number', step: '1', value: String(mechanism.max ?? (mechanism.value ?? 1) + 1) });
+    max.dataset.field = 'max';
+    const values = el('input', { value: (mechanism.values ?? [mechanism.value ?? 1]).join(', ') });
+    values.dataset.field = 'values';
+    const valueField = field(mechanism.mode === 'between' ? 'De' : 'Nombre', value);
+    const maxField = field('À', max);
+    const valuesField = field('Nombres (séparés par des virgules)', values);
+    valueField.hidden = mechanism.mode === 'one-of';
+    maxField.hidden = mechanism.mode !== 'between';
+    valuesField.hidden = mechanism.mode !== 'one-of';
+    const save = () => {
+      const chosen = mode.value as Comparison['mode'];
+      const list = values.value.split(/[,;\s]+/).map(Number).filter(Number.isFinite);
+      const next = chosen === 'one-of' ? { mode: chosen, values: list.length ? list : [value.valueAsNumber || 1] }
+        : chosen === 'between' ? { mode: chosen, value: value.valueAsNumber, max: Math.max(value.valueAsNumber, max.valueAsNumber) }
+          : { mode: chosen, value: value.valueAsNumber };
+      update(entity.id, item => ({ ...item, mechanism: { type: 'compare', ...next } }) as Entity);
+      void render(true);
+    };
+    mode.onchange = value.onchange = max.onchange = values.onchange = save;
+    return el('section', {}, el('h3', {}, 'Comparateur'), field('Actif quand le nombre reçu est', mode), valueField, maxField, valuesField);
+  }
+
+  const reading = actions.reading;
+  /** The entity whose reading view is shown: its fold is set again only for another entity. */
+  let readingOf: string | undefined;
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
     const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { size: roomSize(room), plan: room.floorPlan?.rooms.length, count: room.entities.length })}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
-    if (!force && container.contains(document.activeElement) && shown.split('|')[0] === key.split('|')[0]) return;
+    const using = container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement));
+    if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     shown = key;
     if (!room) {
       container.replaceChildren();
+      reading?.replaceChildren();
       return;
     }
     const body = el('div', { className: 'settings-body' });
+    let readingView: HTMLElement | undefined;
     if (!entity) {
       body.append(el('h2', {}, `Salle « ${room.title} »`), roomSection(room));
     } else {
-      // The name is the first field of the inspector (sandbox-editor.ts): no title here.
+      // The name and the type are at the top of the inspector (sandbox-editor.ts); a display's
+      // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
-      if (mechanism?.type === 'decal') body.append(await displaySection(entity, mechanism));
-      else if (mechanism?.type === 'light') body.append(lightSection(entity, mechanism));
-      else if (mechanism?.type === 'ai-console') body.append(await consoleSection(entity, mechanism));
-      else if (mechanism?.type === 'terminal') body.append(terminalSection(entity, mechanism));
-      else if (mechanism?.type === 'item' && mechanism.disk) body.append(await diskSection(entity, mechanism));
-      else if (mechanism?.type === 'item') body.append(itemSection(entity, mechanism));
-      else if (mechanism?.type === 'door') body.append(doorSection(entity, mechanism));
-      else if (mechanism?.type === 'exit') body.append(exitSection(entity, mechanism));
-      else if (mechanism?.type === 'switch') body.append(switchSection(entity, mechanism));
-      else if (mechanism?.type === 'timed-button') body.append(timedSection(entity, mechanism));
-      else if (mechanism?.type === 'socket') body.append(socketSection(entity, mechanism));
-      else if (mechanism?.type === 'push-block') body.append(pushBlockSection(entity, mechanism));
-      else if (mechanism?.type === 'weight-plate') body.append(weightPlateSection(entity, mechanism));
-      else if (mechanism) body.append(genericSection(entity, mechanism));
-      else if (!entity.structure) body.append(grabSection(entity));
+      let section: HTMLElement | undefined;
+      if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
+      else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
+      else if (mechanism?.type === 'compare') section = compareSection(entity, mechanism);
+      else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);
+      else if (mechanism?.type === 'ai-console') section = await consoleSection(entity, mechanism);
+      else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);
+      else if (mechanism?.type === 'item' && mechanism.disk) section = await diskSection(entity, mechanism);
+      else if (mechanism?.type === 'item') section = itemSection(entity, mechanism);
+      else if (mechanism?.type === 'door') section = doorSection(entity, mechanism);
+      else if (mechanism?.type === 'exit') section = exitSection(entity, mechanism);
+      else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
+      else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);
+      else if (mechanism?.type === 'socket') section = socketSection(entity, mechanism);
+      else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
+      else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
+      else if (mechanism) section = genericSection(entity, mechanism);
+      else if (grabEligible(entity)) section = grabSection(entity);
+      if (section) body.append(section);
+      const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
+      if (driven) (section ?? body).append(driven);
+      // Moved parts: their positions by step received (docs/35).
+      if (mechanism && ['mirror', 'lens', 'splitter', 'prism', 'aperture', 'slider', 'gear'].includes(mechanism.type)) body.append(positionsSection(entity, mechanism, 'positions'));
+      if (mechanism?.type === 'mirror' && mechanism.gimbal) body.append(positionsSection(entity, mechanism, 'tiltPositions'));
       // What points somewhere is aimed in the view: the next click gives the target.
       if (actions.arm && (mechanism?.type === 'projector' || (mechanism?.type === 'light' && mechanism.kind === 'spot'))) {
         const aim = el('button', { type: 'button', title: 'Cliquer ensuite le point visé dans la vue' }, 'Viser une cible');
@@ -612,10 +978,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         body.append(aim);
       }
       if (mechanism?.type === 'crank' || mechanism?.type === 'lever') body.append(await stepSection(entity, mechanism));
-      body.append(readingFields(entity));
+      if (inspectorProfile(entity).reading) readingView = readingFields(entity);
     }
     // The selection may have changed while pictures were loading.
-    if (shown === key) container.replaceChildren(body);
+    if (shown !== key) return;
+    container.replaceChildren(...(body.childElementCount ? [body] : []));
+    if (reading) {
+      reading.replaceChildren(...(readingView ? [readingView] : []));
+      // Folded unless the entity has a reading view (docs/34 § 5.6).
+      // Set when the selection changes only: an author who unfolds it keeps it open while editing.
+      const fold = reading.closest('details');
+      if (fold && entity && entity.id !== readingOf) fold.open = Boolean(entity.inspect);
+      readingOf = entity?.id;
+    } else if (readingView) container.append(readingView);
   }
   const stop = editor.onChange(() => void render());
   return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };

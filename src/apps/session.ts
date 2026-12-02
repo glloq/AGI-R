@@ -12,6 +12,7 @@ import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import { rayBox } from '../runtime/editor-pick';
 import type { Entity } from '../content/room';
+import type { Signal } from '../runtime/signals';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
@@ -37,6 +38,20 @@ import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type Mood
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+
+/**
+ * A signal change as the trace shows it (diagnostic, read by the e2e tests; docs/35): yes/no, the
+ * step of a lever or crank, the turn of a moved part in degrees, a slider's travel or a
+ * diaphragm's opening in percent, otherwise the number itself.
+ */
+function traceValue(entity: Entity | undefined, value: Signal) {
+  if (typeof value !== 'number') return value ? 'actif' : 'inactif';
+  const type = entity?.mechanism?.type;
+  if (type === 'lever' || type === 'crank') return `cran ${value}`;
+  if (type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism') return `${Number((value * 180 / Math.PI).toFixed(1))}°`;
+  if (type === 'slider' || type === 'aperture') return `${Math.round(value * 100)} %`;
+  return String(Number(value.toFixed(3)));
+}
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
@@ -206,7 +221,7 @@ export function startSession(
   // Sound cues by mechanism type (none in the editor, nor for a benchmark's autopilot).
   const sounds = new SoundPlayer(() => !options.editable && !options.autopilot && soundEnabled());
   const entityById = new Map(world.room.entities.map(item => [item.id, item]));
-  // R-01's moods (docs/34): played only where a player watches the robot in third person; never
+  // R-01's moods (docs/36): played only where a player watches the robot in third person; never
   // in the editor nor for a benchmark. Presentation only: the world and the replay ignore them.
   const seconds = () => performance.now() / 1000;
   const moods = !options.editable && !options.autopilot && !(options.continuous ?? false);
@@ -243,7 +258,7 @@ export function startSession(
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     const changed = entityById.get(entity);
     const type = changed?.mechanism?.type;
-    if (type === 'exit' && value === true) react('victory');
+    if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
     else if (changed && type && STARTLING.has(type)) {
       // A door, a light or a lift moving near the robot startles it; its head turns to look.
       const [x, , z] = world.position(changed);
@@ -254,7 +269,7 @@ export function startSession(
         react('surprise', Math.atan2(Math.sin(towards), Math.cos(towards)));
       }
     }
-    trace.unshift(`${entity} · ${typeof value === 'number' ? value.toFixed(2) + ' rad' : value ? 'actif' : 'inactif'}`);
+    trace.unshift(`${entity} · ${traceValue(entityById.get(entity), value)}`);
     trace.length = Math.min(trace.length, 12);
   });
 

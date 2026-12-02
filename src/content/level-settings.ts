@@ -82,7 +82,7 @@ export function resolveCapabilities(context: CapabilityContext): Readonly<Record
 
 /**
  * Seconds without any key or mouse input before R-01's waiting reactions (glances, sighs, sleep,
- * vertigo at an edge: docs/34-animations-robot.md § 5). Set per level in « Réglages niveau ».
+ * vertigo at an edge: docs/36-animations-robot.md § 5). Set per level in « Réglages niveau ».
  */
 export const IDLE_DELAY = { min: 10, max: 120, default: 30 } as const;
 

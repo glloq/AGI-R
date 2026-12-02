@@ -26,7 +26,8 @@ test('manivelle : le panneau décrit le cadran et choisit un cran précis, en av
   const world = new World(focusRoom());
   expect(world.affordance('crank')).toEqual({ kind: 'dial', axis: 'z', stops: 8, index: 0 });
   expect(world.apply({ type: 'set-step', entity: 'crank', index: 3 })).toBe(true);
-  expect(world.signalValue('crank')).toBeCloseTo(3 * Math.PI / 4, 9);
+  // v16: the crank sends its step (index + 1), not an angle (docs/35).
+  expect(world.signalValue('crank')).toBe(4);
   expect(world.active('crank-lamp')).toBe(true);
   expect(world.affordance('crank')).toMatchObject({ index: 3 });
   // Back one step directly: no full turn needed.
@@ -47,7 +48,7 @@ test('levier : choix direct d’un cran, puis E repart de ce cran', () => {
   expect(world.apply({ type: 'set-step', entity: 'lever', index: 2 })).toBe(true);
   expect(world.active('lever-lamp')).toBe(true);
   expect(world.apply({ type: 'interact', entity: 'lever' })).toBe(true);
-  expect(world.signalValue('lever')).toBe(0);
+  expect(world.signalValue('lever')).toBe(2);
   expect(world.apply({ type: 'set-step', entity: 'lever', index: 3 })).toBe(false);
   // The detent survives a snapshot round trip.
   const restored = World.restore(focusRoom(), JSON.parse(JSON.stringify(world.snapshot())))!;
@@ -59,7 +60,7 @@ test('hors de portée ou derrière un obstacle, le panneau et ses actions sont r
   at(world, 0, -1.5);
   expect(world.affordance('crank')).toBeUndefined();
   expect(world.apply({ type: 'set-step', entity: 'crank', index: 3 })).toBe(false);
-  expect(world.signalValue('crank')).toBe(0);
+  expect(world.signalValue('crank')).toBe(1);
 });
 
 test('une commande à portée mais pas la plus proche reste utilisable (choix de cible)', () => {
@@ -129,6 +130,6 @@ test('les actions des panneaux se rejouent à l’identique', () => {
   const a = replay(focusRoom(), entries, 30).snapshot();
   const b = replay(focusRoom(), entries, 30).snapshot();
   expect(a).toEqual(b);
-  expect(a.outputs.crank).toBeCloseTo(3 * Math.PI / 4, 9);
-  expect(a.outputs.lever).toBe(0.6);
+  expect(a.outputs.crank).toBe(4);
+  expect(a.outputs.lever).toBe(3);
 });

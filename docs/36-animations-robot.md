@@ -1,6 +1,6 @@
 # Petites animations de R‑01 : catalogue à prévoir
 
-Statut : **implémenté en partie** le 2026-12-02 (lots AR‑1 à AR‑3 et une partie d’AR‑4, voir § 11 et [ADR 0040](adr/0040-humeurs-du-robot.md)). Testé en unitaire et en e2e (rendu logiciel). **Non qualifié matériel.**
+Statut : **implémenté en partie** le 2026-12-02 (lots AR‑1 à AR‑3 et une partie d’AR‑4, voir § 11 et [ADR 0043](adr/0043-humeurs-du-robot.md)). Testé en unitaire et en e2e (rendu logiciel). **Non qualifié matériel.**
 
 Objectif : donner du caractère au robot (réussite, échec, ennui, sommeil, vertige, peur, étonnement…) sans toucher au gameplay ni au contrat de performance.
 
@@ -195,7 +195,7 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 | Module d’humeur, priorités, fondus de 0,18 s, poses fonction du temps seul | `runtime/robot-mood.ts` | Implémenté, testé |
 | Décalages sur les axes existants du low poly | `LowPolyRobot.express`, `View.draw` (`RobotLook.mood`) | Implémenté |
 | Vide devant le robot | `World.dropAhead()` (lecture seule) | Implémenté, testé |
-| Réglage du niveau `settings.idleReactions` (schéma v15) et onglet Robot | `content/room.ts`, `content/level-settings.ts`, `apps/level-dialog.ts` | Implémenté, testé, exporté |
+| Réglage du niveau `settings.idleReactions` (schéma v17) et onglet Robot | `content/room.ts`, `content/level-settings.ts`, `apps/level-dialog.ts` | Implémenté, testé, exporté |
 | « Animations réduites » (Réglages, Player et Lab) | `apps/layout.ts`, `apps/studio-shell.ts` | Implémenté, testé |
 | Scène Lab « Humeurs de R‑01 » (`scene=humeurs`) | `content/mood-lab.ts` | Implémenté |
 | Attente : I1 à I7 | | Implémenté |

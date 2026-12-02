@@ -29,7 +29,7 @@ const near = (a: MoodPose, b: MoodPose) => {
   return x.every((value, index) => Math.abs(value - y[index]!) < 1e-9);
 };
 
-describe('humeurs de R-01 (docs/34)', () => {
+describe('humeurs de R-01 (docs/36)', () => {
   it('attente : coup d’œil, regard vers le joueur, soupirs, somnolence puis sommeil, en multiples de D', () => {
     const mood = new RobotMood({ idleDelay: 10, reduced: false });
     expect(run(mood, 9.9).size).toBe(0);
@@ -203,11 +203,11 @@ describe('vide devant le robot (lecture seule)', () => {
   });
 });
 
-describe('réglage du niveau : réactions d’inactivité (schéma v15)', () => {
-  it('migre une salle v14 sans rien changer d’autre que la version', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(15);
-    const old = { ...fixture, schemaVersion: 14 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 15 });
+describe('réglage du niveau : réactions d’inactivité (schéma v17)', () => {
+  it('migre une salle v16 sans rien changer d’autre que la version', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(17);
+    const old = { ...fixture, schemaVersion: 16 };
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 17 });
   });
 
   it('délai par défaut 30 s, désactivable, borné de 10 à 120 s', () => {

@@ -22,8 +22,9 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
   await turnSteps(page, 1);
-  await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
-  await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
+  // v16: the crank sends its step; the mirror turns by its positions (60° per step).
+  await expect(page.locator('[data-trace]')).toContainText('crank · cran 2');
+  await expect(page.locator('[data-trace]')).toContainText('mirror · 60°');
 });
 
 test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
@@ -89,17 +90,17 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=alignment');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
-  await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
+  await expect(page.locator('[data-guide]')).toContainText('doit valoir 4');
   // The signal changes of the running room (diagnostic, never shown).
   const trace = page.locator('[data-trace]');
   await expect(trace).not.toContainText('indicator · actif');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Manivelle gauche');
   await turnSteps(page, 1);
-  await expect(trace).toContainText('sum · 0.79 rad');
+  await expect(trace).toContainText('sum · 3');
   await approachPrompt(page, east, 'Manivelle droite');
   await turnSteps(page, 1);
-  await expect(trace).toContainText('sum · 1.57 rad');
+  await expect(trace).toContainText('sum · 4');
   await expect(trace).toContainText('indicator · actif');
   // The scene starts again from its data when the page is reloaded.
   await page.reload();
@@ -223,7 +224,7 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
   await expect(status).toContainText('Levier à trois crans');
   await page.locator('canvas[data-robot-model]').focus();
   await turnSteps(page, 1);
-  await expect(trace).toContainText('transmission-1-gear · 0.20 rad');
+  await expect(trace).toContainText('transmission-1-lever · cran 2');
   await expect(trace).toContainText('transmission-1-door · actif');
   await turnSteps(page, 1);
   await expect(trace).toContainText('transmission-1-door · inactif');
@@ -559,15 +560,18 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
     await page.locator(`[data-catalog-item="${kind}"]`).click();
     await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
   }
-  await panel.getByLabel(/^Source/).selectOption('switch-1');
-  await panel.getByLabel(/^Destination/).selectOption('door-1/in');
-  await page.getByRole('button', { name: 'Relier les signaux' }).click();
-  const wires = panel.getByLabel(/^Connexion existante/);
-  await expect(wires).toContainText('switch-1 → door-1 / in');
+  // « Connexions » shows the wiring of the selection only, by name (docs/34 § 5.5).
+  await selectEntity(page, 'switch-1');
+  await panel.locator('[data-connections]').getByLabel(/^Relier la sortie/).selectOption('door-1/in');
+  const wire = panel.locator('[data-connections] [data-connection-target="door-1"]');
+  await expect(wire).toContainText('Porte');
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();
-  await expect(wires).not.toContainText('switch-1 → door-1 / in');
+  await expect(wire).toHaveCount(0);
   await page.getByRole('button', { name: 'Rétablir', exact: true }).click();
-  await expect(wires).toContainText('switch-1 → door-1 / in');
+  await expect(wire).toContainText('Porte');
+  // The door shows the same link from its side.
+  await selectEntity(page, 'door-1');
+  await expect(panel.locator('[data-connections] [data-connection-input="in"]')).toContainText('Interrupteur');
   await page.getByRole('button', { name: 'Tester' }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('.editor-topbar')).toBeHidden();
@@ -575,7 +579,8 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await selectEntity(page, 'materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
-  await expect(panel.getByLabel(/^Connexion existante/)).toContainText('switch-1 → door-1 / in');
+  await selectEntity(page, 'switch-1');
+  await expect(panel.locator('[data-connections] [data-connection-target="door-1"]')).toBeVisible();
 });
 
 test('démo à taille humaine : caméra proche, montée par la planche jusqu’à l’interrupteur hors de portée du sol', async ({ page }) => {

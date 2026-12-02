@@ -1,4 +1,5 @@
-import { ports, type Entity } from './room';
+import { kitAssets } from './asset-kit';
+import { ports, type Entity, type Mechanism } from './room';
 
 /**
  * Why an entity cannot carry a textured material, or undefined when it can. A material turns the
@@ -8,33 +9,79 @@ import { ports, type Entity } from './room';
  */
 export function materialRefusal(entity: Entity): string | undefined {
   if (entity.surface) return undefined;
-  if (entity.mechanism?.type === 'decal') return 'Un marquage se règle par son contenu, pas par un matériau.';
+  if (entity.mechanism?.type === 'decal') return 'Un affichage se règle par son contenu, pas par un matériau.';
   if (entity.shape === 'ramp' || entity.shape === 'stairs') return 'Une rampe ou un escalier garde ses marches du kit.';
   if (entity.model) return 'Cet objet garde son modèle du kit : réglez sa couleur.';
   if (entity.mechanism) return 'Un mécanisme garde son apparence du kit : réglez sa couleur.';
   return undefined;
 }
 
+/** Readable name of each mechanism type: the type line under the name in the inspector. */
+export const mechanismNames: Record<Mechanism['type'], string> = {
+  switch: 'Interrupteur', exit: 'Sortie', door: 'Porte', slider: 'Coulisse', terminal: 'Terminal',
+  'boolean-select': 'Sélecteur de signal', 'number-select': 'Sélecteur de nombre', 'to-number': 'Oui/non en nombre', lamp: 'Voyant',
+  'photo-clue': 'Indice photo', 'photo-reader': 'Lecteur photo', item: 'Objet à collecter', 'ai-console': 'Console AGI-R',
+  socket: 'Socle', not: 'Porte logique NON', and: 'Porte logique ET', or: 'Porte logique OU', xor: 'Porte logique OU exclusif',
+  sum: 'Somme', compare: 'Comparateur', plate: 'Plaque de présence', zone: 'Zone de présence',
+  'push-block': 'Bloc à pousser', 'weight-plate': 'Plaque de poids', 'facing-sensor': 'Balise à viser',
+  'signal-timer': 'Minuterie', latch: 'Bascule', 'tick-delay': 'Délai', sequence: 'Séquence', counter: 'Compteur',
+  'timed-button': 'Bouton temporisé', projector: 'Projecteur de rayon', receiver: 'Détecteur de rayon',
+  'optical-filter': 'Filtre optique', splitter: 'Séparateur de faisceau', prism: 'Prisme', aperture: 'Diaphragme',
+  'photo-matrix': 'Matrice photosensible', crank: 'Manivelle', lever: 'Levier',
+  gear: 'Transmission (× et +)', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',
+  'light-sensor': 'Capteur de lumière', decal: 'Affichage',
+};
+const structureNames: Record<NonNullable<Entity['structure']>, string> = {
+  wall: 'Mur du plan', floor: 'Sol du plan', ceiling: 'Plafond du plan', lintel: 'Linteau du plan', door: 'Porte du plan',
+  pillar: 'Pilier du plan', light: 'Lumière du plan', trigger: 'Déclencheur du plan',
+};
+const displayNames = { text: 'texte', symbol: 'symbole', texture: 'image', artwork: 'œuvre', document: 'document' } as const;
+
+/** What the selected entity is, in plain words (« Interrupteur », « Affichage · document », « Décor du kit · Table »). */
+export function entityKind(entity: Entity): string {
+  const mechanism = entity.mechanism;
+  if (mechanism?.type === 'decal') return `Affichage · ${displayNames[mechanism.content]}`;
+  if (mechanism?.type === 'item' && mechanism.disk) return 'Disquette';
+  if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';
+  if (mechanism) return mechanismNames[mechanism.type];
+  if (entity.structure) return structureNames[entity.structure];
+  if (entity.model) return `Décor du kit · ${kitAssets[entity.model].label}`;
+  if (entity.shape === 'ramp') return 'Rampe';
+  if (entity.shape === 'stairs') return 'Escalier';
+  return entity.surface ? 'Bloc à matériau' : 'Bloc';
+}
+
+/** A light prop the gripper may carry: not solid, 24 cm at most, no mechanism, not part of the plan. */
+export function grabEligible(entity: Entity): boolean {
+  return !entity.mechanism && !entity.structure && !entity.solid && Math.max(...entity.size) <= 0.24;
+}
+
 /** What the inspector shows for one selected entity: only the settings that apply to it. */
 export interface InspectorProfile {
   /** Textured material by face: texture, tint, pattern, roughness, emission, metal. */
   readonly material: boolean;
-  /** Plain body colour (kit models, mechanisms, boxes without a material). */
+  /** Plain body colour (kit models, mechanisms, boxes without a material, text and symbol of a display). */
   readonly color: boolean;
-  /** Painted marking: content, facing, reveal. */
+  /** Display content (text, symbol, picture, artwork, document) and its game settings (reveal, clue). */
   readonly marking: boolean;
   /** Signal wiring: the entity has an input or an output. */
   readonly signals: boolean;
+  /** Reading view (E): any entity but the floor-plan structure and lights. */
+  readonly reading: boolean;
 }
 
 export function inspectorProfile(entity: Entity): InspectorProfile {
-  const type = entity.mechanism?.type;
+  const mechanism = entity.mechanism;
+  const type = mechanism?.type;
   const descriptor = type ? ports[type] : undefined;
   return {
     material: materialRefusal(entity) === undefined,
-    // A light's colour is its light (light section); a marking's colour comes from its content.
-    color: type !== 'decal' && type !== 'light' && !entity.surface,
+    // A light's colour is its light (light section). A display's colour paints its text or
+    // symbol; pictures, artworks and documents carry their own colours.
+    color: mechanism?.type === 'decal' ? !entity.surface && (mechanism.content === 'text' || mechanism.content === 'symbol')
+      : type !== 'light' && !entity.surface,
     marking: type === 'decal',
     signals: Boolean(descriptor && (descriptor.output || Object.keys(descriptor.inputs ?? {}).length)),
+    reading: !entity.structure && type !== 'light',
   };
 }

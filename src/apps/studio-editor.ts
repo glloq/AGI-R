@@ -5,7 +5,7 @@ import { ports, roomSchema, type Room } from '../content/room';
 import { kitAssets } from '../content/asset-kit';
 import { createPiece } from '../content/pieces';
 import { mountPlan } from './studio-plan';
-import { entityFieldsMarkup, type Choice } from './entity-fields';
+import { collidersMarkup, displayBehaviourMarkup, entityFieldsMarkup, type Choice } from './entity-fields';
 
 export const editorMarkup = `
     <aside class="panel studio-shelf">
@@ -80,7 +80,9 @@ export const editorMarkup = `
         <label>Finition <select data-finish><option value="">Unie</option><option value="industrial-wall">Panneaux industriels</option></select></label>
         <label>Modèle low poly <select data-kit-model></select></label>
         <label>Couleur <input data-color type="color"></label>
+        ${collidersMarkup}
         ${entityFieldsMarkup}
+        ${displayBehaviourMarkup}
         <button type="submit">Appliquer les paramètres</button>
         <div class="actions"><button type="button" data-rotate title="Quart de tour autour de la verticale : la boîte de collision reste exacte">Tourner ¼</button><button type="button" data-clone>Dupliquer</button><button type="button" data-delete>Supprimer</button></div>
       </form>

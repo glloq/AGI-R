@@ -1,4 +1,5 @@
 import type { Entity } from '../../content/room';
+import { mirrorTilt } from '../signals';
 import { SPECTRA, type Rgb, type SpectrumName } from './spectrum';
 import { dot, sub, type ReadVec3, type Vec3 } from './vec';
 
@@ -122,7 +123,7 @@ export function opticalScene(
     if (mechanism?.type === 'mirror') {
       const curvature = Math.abs(mechanism.curvature ?? 0) >= 0.05 ? mechanism.curvature! : 0;
       const angle = Number(signal(entity.id) ?? 0);
-      const frame = mechanism.gimbal && mechanism.axis === 'y' ? gimbalFrame(angle, Number(input(entity.id, 'tilt') ?? 0)) : mirrorFrame(mechanism.axis, angle);
+      const frame = mechanism.gimbal && mechanism.axis === 'y' ? gimbalFrame(angle, mirrorTilt(mechanism, input(entity.id, 'tilt'))) : mirrorFrame(mechanism.axis, angle);
       elements.push({ kind: 'mirror', entity, centre, size: entity.size, frame, curvature, reflectance: mechanism.reflectance ?? 0.9 });
     } else if (mechanism?.type === 'lens') {
       const cylindrical = mechanism.form === 'cylindrical';
@@ -142,8 +143,9 @@ export function opticalScene(
       elements.push({ kind: 'prism', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, Number(signal(entity.id) ?? 0)), deviation: mechanism.deviation, dispersion: mechanism.dispersion });
     } else if (mechanism?.type === 'aperture') {
       const value = signal(entity.id);
-      // Linked to an angle: open at π/2, a tenth at 0; otherwise fully open.
-      const share = typeof value === 'number' ? Math.min(1, Math.max(0.1, value / (Math.PI / 2))) : 1;
+      // v16: the share of its opening comes from its positions (signal graph), a tenth at least;
+      // with neither a control nor positions it is fully open.
+      const share = typeof value === 'number' ? Math.min(1, Math.max(0.1, value)) : 1;
       elements.push({ kind: 'aperture', entity, centre, size: entity.size, frame: mirrorFrame(mechanism.axis, 0), opening: mechanism.diameter * share, round: mechanism.shape === 'circle' });
     } else if (mechanism?.type === 'receiver') {
       elements.push({ kind: 'receiver', entity, centre, size: entity.size, spectrum: mechanism.spectrum, ...(mechanism.threshold !== undefined ? { threshold: mechanism.threshold } : {}) });

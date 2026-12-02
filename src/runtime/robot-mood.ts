@@ -1,5 +1,5 @@
 /**
- * R-01's small moods (docs/34-animations-robot.md): what the robot does when the player waits,
+ * R-01's small moods (docs/36-animations-robot.md): what the robot does when the player waits,
  * succeeds, fails, falls or stands at an edge. Presentation only: it reads a few facts given by
  * the session and returns offsets for the existing joints of the low poly model (chassis, tracks,
  * neck, head). It never changes the world, the replay or the save; time is the page's clock.
@@ -395,7 +395,7 @@ export class RobotMood {
   }
 
   /**
-   * The waiting ladder (docs/34 § 5), in multiples of the level's delay D: at an edge, vertigo;
+   * The waiting ladder (docs/36 § 5), in multiples of the level's delay D: at an edge, vertigo;
    * elsewhere glances (D), a look at the player (1.5 D), sighs and taps (2 D); then dozing (3 D)
    * and sleep (4 D). Episodes are separated by still poses, so most of the time nothing is drawn.
    */

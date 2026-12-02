@@ -125,9 +125,9 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
   await page.getByLabel('Rechercher', { exact: true }).fill('tableau');
   await page.locator('[data-catalog-item="painting"]').dragTo(canvas, { targetPosition: { x: box.width * 0.5, y: box.height * 0.4 } });
   await expect(canvas).toHaveAttribute('data-edit-selection', 'painting-1');
-  // The right panel adapts to the selection: artwork pictures for a display.
+  // The right panel adapts to the selection: a display's content is its appearance (artwork pictures).
   const settings = page.locator('[data-object-settings]');
-  await settings.locator('[data-tile="map"]').click();
+  await page.locator('.image-picker[data-picker="decal-artwork"] button[data-value="map"]').click();
   // With nothing selected, the panel sums up the room and opens « Réglages niveau ».
   await selectEntity(page, '');
   await settings.getByRole('button', { name: 'Réglages niveau…' }).click();
@@ -248,8 +248,9 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Laboratoire optique');
   const panel = page.locator('[data-sandbox-editor]');
-  // Remove the model's receiver → indicator link, then draw it again in the view.
-  await panel.getByRole('button', { name: 'Déconnecter' }).click();
+  // Remove the model's receiver → indicator link (« Câblage de la salle », nothing selected), then draw it again in the view.
+  await panel.getByText(/^Câblage de la salle/).click();
+  await panel.locator('[data-room-wiring]').getByRole('button', { name: /^Déconnecter/ }).click();
   expect((await downloadRoom(page)).links).toEqual([]);
   await selectEntity(page, 'indicator');
   await frameSelection(page);
@@ -440,6 +441,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await page.getByRole('button', { name: 'Éditer' }).click();
   // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
+  // The editing tools load on « Éditer »: wait for them before reading their order.
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
   expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
   // « Garder les proportions » only shows with the scale tool.
@@ -502,6 +505,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await keep.click();
   await expect(keep).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-keep-axis][aria-pressed="true"]')).toHaveCount(3);
+  // « Place et taille » is folded by default: open it to type a size.
+  await panel.locator('[data-transform] > summary').click();
   await panel.getByLabel('Hauteur', { exact: true }).fill(String(h1 * 2));
   await panel.getByLabel('Hauteur', { exact: true }).press('Enter');
   await expect.poll(async () => Number(await panel.getByLabel('Largeur', { exact: true }).inputValue())).toBeCloseTo(w0! * 2, 3);
@@ -561,6 +566,8 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   expect(crate.parent).toBe('desk');
   // Moving the desk carries the note and the crate.
   await selectEntity(page, 'desk');
+  // « Place et taille » is folded by default (docs/34, Q1).
+  await page.locator('[data-transform] > summary').click();
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').fill(String(desk.position[0] + 0.5));
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').press('Enter');
   room = await downloadRoom(page);
@@ -933,15 +940,20 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await selectEntity(page, 'lever');
   const preview = settings.locator('[data-step-preview="lever"]');
   await expect(preview.locator('.step-mark')).toHaveCount(3);
+  // Every field applies on its own when it is left: no « Apply » button (docs/34).
   await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').fill('-40 ; 0 ; 20 ; 40');
-  await preview.getByRole('button', { name: 'Appliquer les crans' }).click();
+  await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').blur();
   await expect(settings.locator('[data-step-preview="lever"] .step-mark')).toHaveCount(4);
   await selectEntity(page, 'terminal');
-  const reading = settings.locator('[data-reading-fields]');
+  // The reading view (E) is folded until the author asks for one.
+  const reading = page.locator('[data-reading-fields]');
+  await expect(reading).toBeHidden();
+  await page.locator('[data-reading-group] > summary').click();
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
-  await reading.getByRole('button', { name: 'Appliquer la fiche de lecture' }).click();
+  await reading.getByLabel('Texte').blur();
+  await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(15);
+  expect(room.schemaVersion).toBe(17);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -982,12 +994,21 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   // Nothing selected: the room summary (its settings in « Réglages niveau ») and its wiring, no object fields.
   await expect(right.getByRole('button', { name: 'Réglages niveau…' })).toBeVisible();
   await expect(right.locator('[data-transform]')).toBeHidden();
-  await expect(signals).toBeVisible();
+  await expect(signals).toBeHidden();
+  await expect(right.locator('[data-room-wiring]')).toBeVisible();
   // A wall: textured material (roughness, emission, metal), no wiring.
   await selectEntity(page, 'north');
   await expect(material).toBeVisible();
+  // Finish is folded: the material gives right values already.
+  await expect(material.getByLabel('Rugosité')).toBeHidden();
+  await material.getByText('Finition (rugosité, émission, métal)').click();
   await expect(material.getByLabel('Rugosité')).toBeVisible();
   await expect(material.getByLabel('Émission')).toBeVisible();
+  // A wall block has nothing to set in « Fonctionnement »: not shown. Its reading view (E) is
+  // offered folded (only floor-plan structure and lights have none).
+  await expect(right.locator('[data-interactions]')).toBeHidden();
+  await expect(right.locator('[data-reading-group]')).not.toHaveAttribute('open', '');
+  await expect(right.locator('[data-entity-kind]')).toHaveText('Bloc à matériau');
   await expect(signals).toBeHidden();
   // A kit crate (added from the catalogue): colour only, and why.
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
@@ -995,7 +1016,10 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
   await expect(material).toBeHidden();
   await expect(color).toBeVisible();
-  await expect(right.locator('[data-material-refusal]')).toContainText('modèle du kit');
+  // Why there is no material: a tooltip on « Apparence », not a paragraph; no « not grippable » notice.
+  await expect(right.locator('[data-appearance] > summary')).toHaveAttribute('title', /modèle du kit/);
+  await expect(right.getByText('Décor fixe')).toHaveCount(0);
+  await expect(right.locator('[data-entity-kind]')).toHaveText(/^Décor du kit · /);
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
   // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
@@ -1256,3 +1280,214 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeEnabled();
 });
 
+
+test('inspecteur : champs de mécanisme en français, degrés, séquence, lentille cylindrique, matrice (INS-2)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=portes');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  // A counter: its own word for `presses`, applied when the field is left.
+  await selectEntity(page, 'plate-1-enable');
+  await settings.getByLabel('Nombre d’appuis').fill('4');
+  await settings.getByLabel('Nombre d’appuis').blur();
+  // A slider: its opening as a direction and a distance; how far it goes by step in « Positions » (docs/35).
+  await selectEntity(page, 'slider-1-gate');
+  await expect(settings.locator('[data-positions="positions"]')).toBeVisible();
+  await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('east');
+  let room = await downloadRoom(page);
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
+  expect(byId('plate-1-enable').presses).toBe(4);
+  expect(byId('slider-1-gate').travel[0]).toBeGreaterThan(0);
+  // A sequence: its expected order, one input at a time.
+  await page.goto('./?page=studio&scene=logique');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'sequence-1-code');
+  await expect(settings.locator('[data-field="steps"]')).toHaveText('A → C → B');
+  await settings.getByRole('button', { name: '+ A' }).click();
+  await expect(settings.locator('[data-field="steps"]')).toHaveText('A → C → B → A');
+  room = await downloadRoom(page);
+  expect(byId('sequence-1-code').steps).toEqual(['a', 'c', 'b', 'a']);
+  // A lens: the power axis only for a cylindrical lens.
+  await page.goto('./?page=studio&scene=lentilles');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'lens-convergent-1-lens');
+  await expect(settings.getByLabel('Puissance')).toHaveCount(0);
+  await settings.getByLabel('Forme').selectOption('cylindrical');
+  await expect(settings.getByLabel('Puissance')).toBeVisible();
+  // A photosensitive matrix: a click lights a cell.
+  await page.goto('./?page=studio&scene=photo-masques');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'photo-matrix-1-matrix');
+  await settings.locator('[data-field="pattern"] button').first().click();
+  room = await downloadRoom(page);
+  expect(byId('photo-matrix-1-matrix').pattern).toBe('000010000'.replace(/^0/, '?'));
+});
+
+test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », couleur et réglages fins (INS-4, schéma v15)', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
+  await page.locator('[data-catalog-item="decal"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'decal-1');
+  const appearance = page.locator('[data-appearance]');
+  await appearance.getByLabel('Contenu').selectOption('text');
+  // The text keeps something to show at once; its look has ready-made presets.
+  const text = appearance.getByLabel(/^Texte \(4 lignes/);
+  await expect(text).toHaveValue('Texte');
+  await text.fill('CASIER 4\nCode : 4 1 7');
+  await text.blur();
+  await appearance.getByRole('button', { name: 'Étiquette' }).click();
+  await expect(appearance.getByLabel('Police')).toHaveValue('mono');
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toHaveValue('#1c1c1c');
+  await appearance.getByLabel('Alignement').selectOption('center');
+  let room = await downloadRoom(page);
+  let decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
+  expect(room.schemaVersion).toBe(17);
+  expect(decal.mechanism.text).toBe('CASIER 4\nCode : 4 1 7');
+  expect(decal.mechanism.textStyle).toEqual({ font: 'mono', bold: false, align: 'center', size: 0.7, background: '#f4f1e8' });
+  expect(decal.color).toBe('#1c1c1c');
+  // « Peint » comes back to the plain look: no style is saved.
+  await appearance.getByRole('button', { name: 'Peint' }).click();
+  room = await downloadRoom(page);
+  decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
+  expect(decal.mechanism.textStyle).toBeUndefined();
+});
+
+test('fiches : terminal (réponses en liste, test de réponse), crans du levier un par un, mécanisme sans réglage (INS-5)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  await selectEntity(page, 'terminal');
+  // Its reading view (E) is offered, folded (it is filled after the selection).
+  await expect(page.locator('[data-reading-group]')).toBeVisible();
+  // A trial uses the game's rule: case and surrounding spaces do not matter.
+  const trial = settings.getByLabel('Tester une réponse');
+  await trial.fill('  HUIT ');
+  await expect(settings.locator('[data-answer-verdict]')).toContainText('Acceptée');
+  await trial.fill('neuf');
+  await expect(settings.locator('[data-answer-verdict]')).toContainText('Refusée');
+  // One more accepted answer, then the first one removed.
+  await settings.getByRole('button', { name: '+ Ajouter une réponse' }).click();
+  await settings.getByLabel('Réponse acceptée 3').fill('Neuf');
+  await settings.getByLabel('Réponse acceptée 3').blur();
+  await selectEntity(page, 'terminal');
+  await expect(settings.getByLabel('Réponse acceptée 3')).toHaveValue('Neuf');
+  await settings.getByRole('button', { name: 'Retirer la réponse 1' }).click();
+  // The lever: a detent added after the first one (chosen by default), then moved with the slider.
+  await selectEntity(page, 'lever');
+  const preview = settings.locator('[data-step-preview="lever"]');
+  await expect(preview.locator('.step-mark')).toHaveCount(3);
+  await preview.getByRole('button', { name: '+ Cran après celui-ci' }).click();
+  await expect(preview.locator('.step-mark')).toHaveCount(4);
+  await expect(preview).toContainText('Cran 2 sur 4');
+  const slider = preview.locator('[data-detent-angle]');
+  await slider.fill('-10');
+  await slider.dispatchEvent('change');
+  await expect(preview).toContainText('-10°');
+  // A mechanism without settings says what it does.
+  await selectEntity(page, 'crank-lamp');
+  await expect(settings).toContainText('S’allume quand son entrée est active.');
+  const room = await downloadRoom(page);
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
+  expect(byId('terminal').answers).toEqual(['huit', 'Neuf']);
+  expect(byId('lever').detents.map((value: number) => Math.round(value * 180 / Math.PI))).toEqual([-34, -10, 0, 34]);
+});
+
+test('surface : une seule couleur, motif répété ou image ajustée à la face (INS-3)', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.getByLabel('Rechercher', { exact: true }).fill('Bloc');
+  await page.locator('[data-catalog-item="block"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'block-1');
+  const appearance = page.locator('[data-appearance]');
+  // Without a material: the body colour only, no tint nor placement.
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toBeVisible();
+  await expect(appearance.getByLabel('Couleur du matériau')).toBeHidden();
+  await expect(appearance.getByRole('radio', { name: 'Motif répété' })).toBeHidden();
+  // With a material: its tint replaces the body colour; a repeated pattern by default.
+  await page.locator('.image-picker[data-picker="surface-material"] button[data-value="marble"]').click();
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toBeHidden();
+  await expect(appearance.getByLabel('Couleur du matériau')).toBeVisible();
+  await expect(appearance.getByRole('radio', { name: 'Motif répété' })).toBeChecked();
+  await expect(appearance.getByLabel('Motif (m)')).toBeVisible();
+  // One picture fitted to the face: the pattern size and turn no longer apply, so they are hidden.
+  await appearance.getByRole('radio', { name: 'Image ajustée à la face' }).check();
+  await expect(appearance.getByLabel('Motif (m)')).toBeHidden();
+  await expect(appearance.getByLabel('Rotation du motif')).toBeHidden();
+  let block = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'block-1');
+  expect(block.surface).toMatchObject({ material: 'marble', uv: { mode: 'fit' } });
+  await appearance.getByRole('radio', { name: 'Motif répété' }).check();
+  block = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'block-1');
+  expect(block.surface.uv).toBeUndefined();
+  await expect(appearance.getByLabel('Motif (m)')).toBeVisible();
+});
+
+test('connexions dans les fiches (INS-6)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  // The card says what drives the part, by name.
+  await selectEntity(page, 'crank-lamp');
+  await expect(settings.locator('[data-driven-line]')).toContainText('S’allume quand :');
+  // A comparator says, in words, which step of which control makes it active (docs/35).
+  await selectEntity(page, 'lever-threshold');
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Levier à trois crans » est au cran 3.');
+  // Links carry no ratio any more: the parts' positions do that.
+  await expect(page.locator('[data-connections] .link-factor')).toHaveCount(0);
+});
+
+test('crans et nombres : positions d’une pièce, comparateur, « au cran… » dans les connexions (SN-2)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  const connections = page.locator('[data-connections]');
+  // The comparator of the crank: equal to 4, set to « at least 5 ».
+  await selectEntity(page, 'crank-window');
+  await expect(settings.getByLabel('Actif quand le nombre reçu est')).toHaveValue('equal');
+  await settings.getByLabel('Actif quand le nombre reçu est').selectOption('at-least');
+  await settings.getByLabel('Nombre', { exact: true }).fill('5');
+  await settings.getByLabel('Nombre', { exact: true }).blur();
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Manivelle à huit crans » est au cran 5 ou plus.');
+  // A yes/no input follows a lever « at step… »: a comparator is added in between.
+  await selectEntity(page, 'lever-lamp');
+  await connections.getByRole('button', { name: /^Déconnecter/ }).click();
+  await connections.getByLabel(/commandée par/).selectOption('step:lever');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', /^compare/);
+  await settings.getByLabel('Nombre', { exact: true }).fill('2');
+  await settings.getByLabel('Nombre', { exact: true }).blur();
+  let room = await downloadRoom(page);
+  const comparator = room.entities.find((entity: { id: string; mechanism?: { type: string } }) => entity.mechanism?.type === 'compare' && entity.id.startsWith('compare'));
+  expect(comparator.mechanism).toEqual({ type: 'compare', mode: 'equal', value: 2 });
+  expect(room.links).toEqual(expect.arrayContaining([{ from: 'lever', to: comparator.id, input: 'in' }, { from: comparator.id, to: 'lever-lamp', input: 'in' }]));
+  // A lens turned by a lever: its positions, regular, then one value per step.
+  await page.goto('./?page=studio&scene=lentilles');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'lens-convergent-1-lens');
+  const positions = settings.locator('[data-positions="positions"]');
+  await expect(positions).toContainText('Selon le cran de « Levier de la lentille » (2 crans)');
+  await expect(settings.locator('[data-driven-line]')).toHaveText('Tourne selon le cran de : Levier de la lentille.');
+  await positions.getByRole('radio', { name: 'Une valeur par cran' }).check();
+  await expect(positions.getByLabel('Cran 2 (°)')).toHaveValue('0');
+  await positions.getByLabel('Cran 2 (°)').fill('10');
+  await positions.getByLabel('Cran 2 (°)').blur();
+  room = await downloadRoom(page);
+  const lens = room.entities.find((entity: { id: string }) => entity.id === 'lens-convergent-1-lens').mechanism;
+  expect(room.schemaVersion).toBe(17);
+  expect(lens.positions.table[1]).toBe(10);
+  expect(lens.positions.table[0]).toBeCloseTo(-90, 2);
+});

@@ -28,7 +28,7 @@ Ces limites sont **identiques dans tous les profils graphiques**. Une énigme r�
 | Disquette `photo` | `photo` (image d'auteur et code), `writeProtected` | Une photo par disquette, projetable tant qu'elle est portée |
 | Champ `mount` | L'identifiant d'une coulisse | L'optique suit le chariot sur son rail (banc optique) |
 
-L'orientation optique vient de `axis` et du signal d'angle, pas de la boîte de collision. Pour fixer un angle, liez une transmission (`gear`) sans entrée : sa `phase` devient l'angle.
+L'orientation optique vient de `axis` et des **positions** de la pièce pour le cran reçu (schéma v16, [docs/35](35-signaux-crans-et-nombres.md)), pas de la boîte de collision. Pour fixer un angle sans commande, donnez à la pièce des positions (par exemple `{ start: 45, step: 0 }`) : sans liaison, elle se tient à sa position du cran 1. Pour qu'elle suive exactement les crans d'un levier, « Suivre les crans du levier » dans l'inspecteur reprend l'angle de chaque cran.
 
 ## 3. Règles de conception
 

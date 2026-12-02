@@ -57,6 +57,36 @@ const symbols: Record<Symbol, (g: CanvasRenderingContext2D) => void> = {
  * Paints a text or symbol marking on a transparent canvas sized to the painted area (at most
  * `resolution` pixels on its long side), so letters keep their proportions on any surface.
  */
+/** System font families only: nothing is downloaded (docs/03). Sans stays the pre-v15 look. */
+const textFamilies = { sans: 'sans-serif', serif: 'Georgia, "Times New Roman", serif', mono: '"Courier New", Courier, monospace' } as const;
+const LINE_SPACING = 1.15;
+
+/**
+ * Text of a display (v15): up to 4 lines, as large as fits the face (times `size`), in the
+ * entity colour, over an optional plate. One line without a style is drawn as before v15.
+ */
+function paintText(g: CanvasRenderingContext2D, text: string, style: Decal['textStyle'], color: string, width: number, height: number) {
+  const lines = text.split('\n');
+  if (style?.background) {
+    g.fillStyle = style.background;
+    g.fillRect(0, 0, width, height);
+  }
+  const font = (size: number) => `${style?.bold === false ? 400 : 700} ${size}px ${textFamilies[style?.font ?? 'sans']}`;
+  let size = height * 0.8 / (lines.length * LINE_SPACING - (LINE_SPACING - 1));
+  g.font = font(size);
+  const widest = Math.max(...lines.map(line => g.measureText(line).width));
+  if (widest > width * 0.92) size *= width * 0.92 / widest;
+  size *= style?.size ?? 1;
+  g.font = font(size);
+  const align = style?.align ?? 'center';
+  g.textAlign = align;
+  g.textBaseline = 'middle';
+  g.fillStyle = color;
+  const x = align === 'left' ? width * 0.04 : align === 'right' ? width * 0.96 : width / 2;
+  const top = height / 2 - (lines.length - 1) * size * LINE_SPACING / 2;
+  lines.forEach((line, index) => g.fillText(line, x, top + index * size * LINE_SPACING));
+}
+
 export function paintMarking(marking: Decal, color: string, extent: [number, number], resolution = 256) {
   const aspect = extent[0] / extent[1];
   const width = Math.max(16, Math.round(aspect >= 1 ? resolution : resolution * aspect));
@@ -69,14 +99,7 @@ export function paintMarking(marking: Decal, color: string, extent: [number, num
   g.fillStyle = g.strokeStyle = color;
   g.lineJoin = g.lineCap = 'round';
   if (marking.content === 'text' && marking.text) {
-    let size = height * 0.8;
-    g.font = `700 ${size}px sans-serif`;
-    const measured = g.measureText(marking.text).width;
-    if (measured > width * 0.92) size *= width * 0.92 / measured;
-    g.font = `700 ${size}px sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillText(marking.text, width / 2, height / 2);
+    paintText(g, marking.text, marking.textStyle, color, width, height);
   } else if (marking.content === 'symbol' && marking.symbol) {
     const unit = Math.min(width, height) / 2;
     g.translate(width / 2, height / 2);

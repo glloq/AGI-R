@@ -53,8 +53,8 @@ const pieces = {
   // Mechanisms and logic with sensible defaults: every engine contract is reachable from the palette.
   lever: { label: 'Levier', solid: false, size: [0.1, 0.4, 0.1], y: 0.2, mechanism: { type: 'lever', axis: 'x', detents: [-0.6, 0, 0.6] } },
   crank: { label: 'Manivelle', solid: false, size: [0.3, 0.1, 0.1], y: 0.4, mechanism: { type: 'crank', axis: 'z', stops: 8 } },
-  gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, phase: 0 } },
-  slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], radians: Math.PI / 2, blocksLight: true } },
+  gear: { label: 'Engrenage', solid: false, size: [0.4, 0.4, 0.08], y: 0.5, mechanism: { type: 'gear', axis: 'z', ratio: 2, offset: 0 } },
+  slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
   'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
   counter: { label: 'Compteur', solid: false, size: [0.18, 0.14, 0.18], y: 0.4, mechanism: { type: 'counter', presses: 3 } },
   'push-block': { label: 'Bloc poussable', solid: true, size: [0.5, 0.5, 0.5], y: 0.25, model: 'cargo-crate', mechanism: { type: 'push-block', weight: 10 } },
@@ -68,6 +68,11 @@ const pieces = {
   latch: { label: 'Mémoire', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'latch', initial: false } },
   'signal-timer': { label: 'Minuterie', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'signal-timer', seconds: 3 } },
   sequence: { label: 'Séquence', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sequence', steps: ['a', 'b', 'c'] } },
+  // Numbers between objects (v16, docs/35): compare a step, add two, choose one, turn a yes/no into 0 or 1.
+  compare: { label: 'Comparateur', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'compare', mode: 'equal', value: 1 } },
+  sum: { label: 'Somme', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sum' } },
+  'number-select': { label: 'Sélecteur de nombre', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'number-select' } },
+  'to-number': { label: 'Oui/non en nombre', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'to-number' } },
   mirror: { label: 'Miroir fixe', solid: false, size: [0.5, 0.5, 0.05], y: 0.5, mechanism: { type: 'mirror', axis: 'y' } },
   'mirror-concave': { label: 'Miroir concave', solid: false, size: [0.5, 0.5, 0.06], y: 0.5, mechanism: { type: 'mirror', axis: 'y', curvature: 1.6 } },
   'mirror-convex': { label: 'Miroir convexe', solid: false, size: [0.5, 0.5, 0.06], y: 0.5, mechanism: { type: 'mirror', axis: 'y', curvature: -1.6 } },
@@ -75,7 +80,7 @@ const pieces = {
   'lens-concave': { label: 'Lentille divergente', solid: false, size: [0.3, 0.3, 0.05], y: 0.4, mechanism: { type: 'lens', axis: 'y', focal: -0.5, form: 'spherical', power: 'horizontal', transmission: 0.95 } },
   'beam-splitter': { label: 'Séparateur de faisceau', solid: false, size: [0.3, 0.3, 0.03], y: 0.4, mechanism: { type: 'splitter', axis: 'y', reflect: 0.5 } },
   prism: { label: 'Prisme', solid: false, size: [0.2, 0.25, 0.2], y: 0.4, mechanism: { type: 'prism', axis: 'x', deviation: 0.35, dispersion: 0.1 } },
-  'optical-carriage': { label: 'Chariot de rail (coulisse)', solid: false, size: [0.14, 0.08, 0.14], y: 0.84, mechanism: { type: 'slider', travel: [0.6, 0, 0], radians: 4.7124, blocksLight: false } },
+  'optical-carriage': { label: 'Chariot de rail (coulisse)', solid: false, size: [0.14, 0.08, 0.14], y: 0.84, mechanism: { type: 'slider', travel: [0.6, 0, 0], positions: { start: 0, step: 100 / 3 }, blocksLight: false } },
   'gimbal-mirror': { label: 'Miroir à cardan (deux axes)', solid: false, size: [0.22, 0.22, 0.03], y: 0.5, mechanism: { type: 'mirror', axis: 'y', gimbal: true } },
   'portable-lens': { label: 'Lentille à saisir', solid: false, grippable: true, size: [0.18, 0.18, 0.03], mechanism: { type: 'lens', axis: 'y', focal: 0.5, form: 'spherical', power: 'horizontal', transmission: 0.95 } },
   diaphragm: { label: 'Diaphragme', solid: false, size: [0.4, 0.4, 0.03], y: 0.4, mechanism: { type: 'aperture', axis: 'y', diameter: 0.25, shape: 'circle' } },
@@ -151,7 +156,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter',
-    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence'].includes(choice)) return 'any';
+    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';

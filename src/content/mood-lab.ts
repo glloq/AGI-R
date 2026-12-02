@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * R-01's moods (docs/34-animations-robot.md): the robot starts at the edge of a 50 cm crate,
+ * R-01's moods (docs/36-animations-robot.md): the robot starts at the edge of a 50 cm crate,
  * facing the drop; the level's waiting delay is 10 s. Wait without touching anything: vertigo.
  * Drive off the crate: a fall that stuns it. The terminal nods or hangs its head, the switch
  * opens the far door 5 s later (a surprise if nobody touches anything), the right answer

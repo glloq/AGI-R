@@ -39,7 +39,7 @@ const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
 
 /**
- * « Animations réduites » (docs/34): R-01 keeps its success and failure reactions only (no
+ * « Animations réduites » (docs/36): R-01 keeps its success and failure reactions only (no
  * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
  * « reduce motion » preference.
  */

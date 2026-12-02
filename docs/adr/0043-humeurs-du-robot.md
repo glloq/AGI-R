@@ -1,6 +1,6 @@
-# 0040 — Humeurs de R‑01 : petites animations de présentation
+# 0043 — Humeurs de R‑01 : petites animations de présentation
 
-Date : 2026-12-02. Statut : accepté. Catalogue et décisions du concepteur : [docs/34](../34-animations-robot.md).
+Date : 2026-12-02. Statut : accepté. Catalogue et décisions du concepteur : [docs/36](../36-animations-robot.md).
 
 ## Contexte
 
@@ -14,7 +14,7 @@ R‑01 n’avait aucune animation d’humeur. Le concepteur demande des réactio
 4. **Rendu à la demande** : la signature d’image de la session inclut `mood.signature()`. Elle change à chaque tick rendu pendant une animation ou un fondu, et reste fixe sur une pose tenue (au bord, somnolent, endormi, éteint) : aucune image n’est dessinée tant que rien ne bouge.
 5. **Où les humeurs jouent** : en 3e personne seulement, ni dans l’éditeur, ni pour un benchmark, ni en pause. En vue robot le corps est caché : rien n’est calculé. Lampe ou projecteur allumés, la tête et le cou ne bougent pas (leur faisceau part de la visée logique), le corps si.
 6. **Priorités** : panne > chute > réussite et échec > surprise et réveil > attente. Une entrée (touche, clic, molette, souris) arrête l’attente en un fondu de 0,18 s ; endormi ou somnolent, le robot se réveille en sursaut pendant que la commande s’exécute.
-7. **Réglage du niveau** (schéma v15) : `settings.idleReactions` `{ enabled, delay }`, délai entier de 10 à 120 s, défaut 30 s ; absent = activé, 30 s. Tous les paliers de l’attente sont des multiples du délai (D, 1,5 D, 2 D, 3 D, 4 D). Migration v14 → v15 sans changement de contenu.
+7. **Réglage du niveau** (schéma v17) : `settings.idleReactions` `{ enabled, delay }`, délai entier de 10 à 120 s, défaut 30 s ; absent = activé, 30 s. Tous les paliers de l’attente sont des multiples du délai (D, 1,5 D, 2 D, 3 D, 4 D). Migration v16 → v17 sans changement de contenu.
 8. **Réglage du joueur** : « Animations réduites » dans Réglages (Player et Lab), mémorisé par le navigateur, par défaut la préférence système « réduire les animations ». Il garde réussite, échec et panne.
 
 ## Conséquences

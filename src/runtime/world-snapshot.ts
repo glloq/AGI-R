@@ -14,7 +14,11 @@ const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
  * paths, visuals) are recomputed on restore, never stored.
  */
 export const worldSnapshotSchema = z.strictObject({
-  version: z.literal(1),
+  /**
+   * 2 (v16 rooms, docs/35): a lever or crank output is its step (1 to N). Version 1 held its
+   * angle; World converts it on restore (nearest detent or step).
+   */
+  version: z.union([z.literal(1), z.literal(2)]),
   room: id,
   time: positive,
   player: position,

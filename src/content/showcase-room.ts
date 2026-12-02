@@ -101,7 +101,8 @@ export function showcaseRoom(): Room {
       { id: 'beam-crank', label: 'Manivelle du miroir', position: [-1.8, 0.4, 1.5], size: [0.375, 0.08, 0.09], color: '#e2a65d', solid: false,
         mechanism: { type: 'crank', axis: 'z', stops: 16 } } as Entity,
       { id: 'beam-mirror', label: 'Miroir orientable', position: [-1.8, 0.5, 0.3], size: [0.7, 0.7, 0.06], color: '#75aea9', solid: false,
-        mechanism: { type: 'mirror', axis: 'y' } } as Entity,
+        // 45° per crank step (a sixteenth of a turn, doubled by the mirror's mount).
+        mechanism: { type: 'mirror', axis: 'y', positions: { start: 0, step: 45 } } } as Entity,
       { id: 'beam-projector', label: 'Projecteur de rayon', position: [-1.8, 0.5, 1.8], size: [0.1, 0.13, 0.15], color: '#b87944', solid: false,
         mechanism: { type: 'projector', radians: 0, range: 5 } } as Entity,
       { id: 'beam-receiver', label: 'Détecteur', position: [-0.55, 0.5, 0.3], size: [0.17, 0.21, 0.18], color: '#76da9b', solid: false,
@@ -148,7 +149,7 @@ export function showcaseRoom(): Room {
     links: [
       { from: 'ramp-switch', to: 'ramp-lamp' },
       { from: 'light-sensor', to: 'light-lamp' },
-      { from: 'beam-crank', to: 'beam-mirror', factor: 2 },
+      { from: 'beam-crank', to: 'beam-mirror' },
       { from: 'beam-receiver', to: 'beam-lamp' },
       { from: 'console', to: 'console-door' },
       { from: 'secret-terminal', to: 'secret-lamp' },

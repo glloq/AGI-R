@@ -1,5 +1,7 @@
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
-import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
+import { createPiece } from '../content/pieces';
+import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
+import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
@@ -47,6 +49,32 @@ const topBarMarkup = `
   <button type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
   <button type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
 
+/** Metres as an author reads them (« 0,16 »). */
+const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
+
+/**
+ * Folded or open sections marked `data-remember` keep their state in this browser (a viewer
+ * convenience: never required, and silently ignored where storage is unavailable).
+ */
+function rememberFolds(root: HTMLElement) {
+  for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    const key = `agi-r.inspector.${fold.dataset.remember}`;
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved !== null) fold.open = saved === 'open';
+    } catch {
+      // Private window or blocked storage: the default state stays.
+    }
+    fold.addEventListener('toggle', () => {
+      try {
+        localStorage.setItem(key, fold.open ? 'open' : 'closed');
+      } catch {
+        // Not remembered: nothing else depends on it.
+      }
+    });
+  }
+}
+
 export interface EditorHost {
   /** The running session (replaced by `rebuild`). */
   session(): Session;
@@ -71,10 +99,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Grid step: in the bar over the view (topBar, below).
   const gridStep = { get value() { return snapSelect.value; } };
   const message = q<HTMLElement>('[data-edit-message]');
-  const sources = q<HTMLSelectElement>('[data-edit-from]');
-  const destinations = q<HTMLSelectElement>('[data-edit-to]');
-  const existing = q<HTMLSelectElement>('[data-edit-links]');
-  const unlink = q<HTMLButtonElement>('[data-edit-unlink]');
+  const connections = q<HTMLElement>('[data-connections]');
+  const roomLinks = q<HTMLElement>('[data-room-links]');
+  const kind = q<HTMLElement>('[data-entity-kind]');
+  const transformSummary = q<HTMLElement>('[data-transform-summary]');
+  rememberFolds(panel);
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })));
@@ -273,7 +302,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     fields.load(current);
     if (editing()) highlightFace();
     for (const control of form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input')) {
-      if (!control.closest('[data-object-settings]')) control.disabled = !current;
+      if (!control.closest('[data-object-settings], [data-reading-slot], [data-room-wiring], [data-connections]')) control.disabled = !current;
     }
     showSections(current);
     undoButton.disabled = !past.length;
@@ -292,23 +321,29 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const profile = current ? inspectorProfile(current) : undefined;
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
-    q<HTMLElement>('[data-face-hint]').hidden = !profile?.material;
-    const refusal = q<HTMLElement>('[data-material-refusal]');
+    // Why there is no textured material: a tooltip on the section title, not a paragraph.
     const reason = current && !profile?.material && !profile?.marking ? materialRefusal(current) : undefined;
-    refusal.hidden = !reason;
-    refusal.textContent = reason ? `Pas de matériau texturé : ${reason}` : '';
-    appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking && q<HTMLElement>('[data-colliders-label]').hidden);
+    const appearanceTitle = appearance.querySelector('summary')!;
+    if (reason) appearanceTitle.title = `Pas de matériau texturé : ${reason}`;
+    else if (profile?.material) appearanceTitle.title = 'Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.';
+    else appearanceTitle.removeAttribute('title');
+    appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking);
+    kind.hidden = !current;
+    kind.textContent = current ? entityKind(current) : '';
     q<HTMLElement>('[data-transform]').hidden = !current;
     q<HTMLElement>('[data-name-field]').hidden = !current;
+    q<HTMLElement>('[data-room-wiring]').hidden = Boolean(current);
+    // Nothing selected: the room summary (object-panel.ts) sits above the room wiring; an object: its settings open « Fonctionnement ».
+    const settings = q<HTMLElement>('[data-object-settings]');
+    const home = current ? q<HTMLElement>('[data-interactions]') : q<HTMLElement>('[data-room-settings]');
+    if (settings.parentElement !== home) {
+      if (current) home.querySelector('summary')!.after(settings);
+      else home.append(settings);
+    }
     // Actions on the selection (bar over the view): greyed out while nothing is selected.
     for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin]')) control.disabled = !current;
     tools<HTMLButtonElement>('[data-edit-paste]').disabled = !clipboard;
     tools<HTMLButtonElement>('[data-edit-pin]').setAttribute('aria-pressed', String(Boolean(current) && group().every(item => pinned.has(item.id))));
-    // Nothing selected: the room panel and the room's wiring on top; an object: its interactions.
-    const body = q<HTMLElement>('[data-interactions-body]');
-    const home = current ? q<HTMLElement>('[data-interactions]') : q<HTMLElement>('[data-room-settings]');
-    if (body.parentElement !== home) home.append(body);
-    q<HTMLElement>('[data-interactions]').hidden = !current;
     // Structure: position, size and the actions that move or remove it belong to the plan.
     const fixed = Boolean(current && isFixed(current));
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
@@ -316,25 +351,141 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const still = Boolean(current && immovable(current));
     for (const control of panel.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[data-transform] input, [data-transform] button')) control.disabled = !current || still;
     tools<HTMLButtonElement>('[data-edit-delete]').disabled = !current || fixed;
-    panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
+    panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = !current || !profile?.signals;
+    transformSummary.textContent = current
+      ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' (plan d’étage)' : still ? ' (bloqué)' : ''}` : '';
+    syncFunction();
+    // The picture tiles follow their section, shown just now.
+    fields.refresh();
   }
 
-  /** Same wiring rules as the Studio: typed ports, one link per input. */
+  /**
+   * « Fonctionnement » only when it has something for the selection: the settings of its type
+   * (object-panel.ts, filled asynchronously), its kit colliders, its display rules or its wiring.
+   */
+  function syncFunction() {
+    const settings = q<HTMLElement>('[data-object-settings]');
+    const used = [q<HTMLElement>('[data-colliders-label]'), q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
+      .some(element => !element.hidden);
+    q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
+    // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
+    const current = entity();
+    q<HTMLElement>('[data-reading-group]').hidden = !current || !inspectorProfile(current).reading || !q<HTMLElement>('[data-reading-slot]').childElementCount;
+  }
+  new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-object-settings]'), { childList: true });
+  new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-reading-slot]'), { childList: true });
+
+  const button = (text: string, label: string, action: () => void) => {
+    const element = document.createElement('button');
+    element.type = 'button';
+    element.textContent = text;
+    element.setAttribute('aria-label', label);
+    element.title = label;
+    element.onclick = action;
+    return element;
+  };
+  const removeLink = (index: number) => { if (draft) commit({ ...draft, links: draft.links.filter((_, i) => i !== index) }); };
+  /** A name that selects its object (the other end of a link). */
+  const goTo = (id: string, label: string) => {
+    const link = button(label, `Choisir « ${label} »`, () => select(id));
+    link.className = 'connection-target';
+    return link;
+  };
+  /** One link as a line: its words (with the other end by name) on the left, × on the right. */
+  const linkRow = (tag: 'div' | 'li', parts: (Node | string)[], remove: HTMLButtonElement) => {
+    const row = document.createElement(tag);
+    row.className = 'connection-row';
+    const text = document.createElement('span');
+    text.append(...parts);
+    row.append(text, remove);
+    return row;
+  };
+
+  /**
+   * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
+   * destinations, by name; a list to link what is still free. Same rules as before: typed
+   * ports, one link per input, validated by the room schema. Nothing selected: every link of the
+   * room, folded in « Câblage de la salle ».
+   */
   function showLinks() {
-    sources.replaceChildren();
-    destinations.replaceChildren();
-    for (const item of draft?.entities ?? []) {
-      if (!item.mechanism) continue;
-      const descriptor = ports[item.mechanism.type];
-      if (descriptor.output) sources.add(new Option(item.label, item.id));
-      for (const [name, type] of Object.entries(descriptor.inputs ?? {})) {
-        if (!draft!.links.some(link => link.to === item.id && link.input === name)) {
-          destinations.add(new Option(`${item.label} / ${name} (${type})`, `${item.id}/${name}`));
+    const current = entity();
+    const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
+    const rows: HTMLElement[] = [];
+    for (const input of wiring?.inputs ?? []) {
+      const name = input.name === 'in' ? 'Entrée' : `Entrée « ${input.name} »`;
+      let row: HTMLElement;
+      if (input.source) {
+        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label)],
+          button('×', `Déconnecter ${input.source.label} → ${current!.label}`, () => removeLink(input.source!.index)));
+      } else {
+        row = document.createElement('div');
+        row.className = 'connection-row';
+        const choose = document.createElement('select');
+        // A yes/no input may also follow a number « at step… »: a comparator is added between them (docs/35).
+        const numbers = input.type === 'boolean' && draft
+          ? draft.entities.filter(item => item.id !== current!.id && item.mechanism && ports[item.mechanism.type].output === 'number') : [];
+        choose.add(new Option(input.candidates.length || numbers.length ? 'Choisir une source…' : 'Aucune source compatible', ''));
+        for (const candidate of input.candidates) choose.add(new Option(candidate.label, candidate.id));
+        if (numbers.length) {
+          const group = document.createElement('optgroup');
+          group.label = 'Quand un levier, une manivelle ou un nombre est au cran…';
+          for (const item of numbers) group.append(new Option(`${item.label} au cran…`, `step:${item.id}`));
+          choose.append(group);
         }
+        choose.disabled = !input.candidates.length && !numbers.length;
+        choose.onchange = () => {
+          if (!draft || !current || !choose.value) return;
+          if (choose.value.startsWith('step:')) {
+            const source = entity(choose.value.slice(5))!;
+            const comparator = { ...createPiece(draft, 'compare', current.position[0] + 0.25, current.position[2]), label: `${source.label} au cran 1` };
+            if (commit({ ...draft, entities: [...draft.entities, comparator], links: [...draft.links,
+              { from: source.id, to: comparator.id, input: 'in' }, { from: comparator.id, to: current.id, input: input.name }] }, comparator.id)) {
+              message.textContent = `Comparateur ajouté : choisissez le cran de « ${source.label} » qui active « ${current.label} ».`;
+            }
+            return;
+          }
+          commit({ ...draft, links: [...draft.links, { from: choose.value, to: current.id, input: input.name }] });
+        };
+        const label = document.createElement('label');
+        label.append(`${name} (${signalName(input.type)}) ← commandée par`, choose);
+        row.append(label);
       }
+      row.dataset.connectionInput = input.name;
+      rows.push(row);
     }
-    existing.replaceChildren(...(draft?.links ?? []).map((link, index) => new Option(`${link.from} → ${link.to} / ${link.input}`, String(index))));
-    unlink.disabled = !existing.options.length;
+    if (wiring?.output) {
+      const output = wiring.output;
+      for (const target of output.targets) {
+        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${target.input})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
+        row.dataset.connectionTarget = target.id;
+        rows.push(row);
+      }
+      const choose = document.createElement('select');
+      choose.add(new Option(output.candidates.length ? 'Choisir une destination…' : 'Aucune entrée libre compatible', ''));
+      for (const candidate of output.candidates) choose.add(new Option(candidate.label, candidate.value));
+      choose.disabled = !output.candidates.length;
+      choose.dataset.connectionAdd = '';
+      choose.onchange = () => {
+        const [to, port] = choose.value.split('/');
+        if (draft && current && to && port) commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
+      };
+      const label = document.createElement('label');
+      label.append(`Relier la sortie (${signalName(output.type)}) à`, choose);
+      rows.push(label);
+    }
+    connections.replaceChildren(...rows);
+    // Nothing selected: every link of the room, by name, each one removable.
+    const name = (id: string) => draft?.entities.find(item => item.id === id)?.label ?? id;
+    roomLinks.replaceChildren(...(draft?.links ?? []).map((link, index) => {
+      return linkRow('li', [goTo(link.from, name(link.from)), ' → ', goTo(link.to, link.input === 'in' ? name(link.to) : `${name(link.to)} (${link.input})`)], button('×', `Déconnecter ${name(link.from)} → ${name(link.to)}`, () => removeLink(index)));
+    }));
+    if (!roomLinks.childElementCount) {
+      const none = document.createElement('li');
+      none.className = 'hint';
+      none.textContent = 'Aucune liaison : choisissez un objet pour relier son signal.';
+      roomLinks.append(none);
+    }
+    q<HTMLElement>('[data-room-wiring]').querySelector('summary')!.textContent = `Câblage de la salle (${draft?.links.length ?? 0})`;
     // Wires in the view, from source to destination (hidden objects hide their wires).
     if (draft) {
       const at = new Map(draft.entities.map(item => [item.id, item.position]));
@@ -460,7 +611,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     cameraBar.show(true);
     toolBar.hidden = topBar.hidden = false;
     setTool(tool);
-    message.textContent = 'Mode édition : simulation en pause. Vue : glisser pour tourner, clic droit ou flèches pour déplacer, molette pour zoomer.';
+    message.textContent = '';
     select(undefined);
     const { listPictures } = await import('../loading/pictures');
     textures = await listPictures();
@@ -945,14 +1096,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   tools<HTMLButtonElement>('[data-edit-hide]').onclick = hideGroup;
   tools<HTMLButtonElement>('[data-edit-show-all]').onclick = showAll;
   tools<HTMLButtonElement>('[data-edit-pin]').onclick = pinSelection;
-  q<HTMLButtonElement>('[data-edit-link]').onclick = () => {
-    const [to, input] = destinations.value.split('/');
-    if (draft && sources.value && to && input) commit({ ...draft, links: [...draft.links, { from: sources.value, to, input }] });
-  };
-  unlink.onclick = () => {
-    const index = existing.selectedIndex;
-    if (draft && index >= 0) commit({ ...draft, links: draft.links.filter((_, i) => i !== index) });
-  };
   undoButton.onclick = () => travel(past, future);
   redoButton.onclick = () => travel(future, past);
 

@@ -1,4 +1,4 @@
-// Humeurs de R-01 (docs/34-animations-robot.md) : présentation seulement, jamais le jeu.
+// Humeurs de R-01 (docs/36-animations-robot.md) : présentation seulement, jamais le jeu.
 import { expect, test } from '@playwright/test';
 
 test('vertige au bord après le délai du niveau, sans bouger le robot ; une touche l’arrête', async ({ page }) => {

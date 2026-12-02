@@ -21,7 +21,7 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
   const on = typeof value === 'number' ? value !== 0 : value;
   switch (type) {
     case 'switch': case 'timed-button': case 'lever': case 'crank': case 'gear':
-    case 'boolean-select': case 'angle-select':
+    case 'boolean-select': case 'number-select':
       return 'click';
     case 'door': case 'slider':
       return on ? 'door-open' : 'door-close';

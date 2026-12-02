@@ -9,7 +9,7 @@ import { paintMarking } from '../rendering/surfaces/marking';
 import { paintSurface } from '../rendering/surfaces/procedural';
 import { imagePicker } from './image-picker';
 import { inspectorProfile } from '../content/inspector-profile';
-export { entityFieldsMarkup } from './studio-markup';
+export { collidersMarkup, displayBehaviourMarkup, entityFieldsMarkup } from './studio-markup';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -24,21 +24,69 @@ export const symbolNames: Record<(typeof markingSymbols)[number], string> = {
 const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', '-y': 'Vers le bas', '+z': 'Vers +Z', '-z': 'Vers −Z' };
 
 
+/** Ready-made looks of a text display, adapted to its use (docs/34 § 9, Q3). */
+const textPresets = {
+  painted: { font: 'sans', align: 'center', bold: true, size: 1, background: undefined, color: undefined },
+  sign: { font: 'sans', align: 'center', bold: true, size: 0.8, background: '#1f4e8c', color: '#ffffff' },
+  warning: { font: 'sans', align: 'center', bold: true, size: 0.8, background: '#f2c14e', color: '#111111' },
+  label: { font: 'mono', align: 'left', bold: false, size: 0.7, background: '#f4f1e8', color: '#1c1c1c' },
+  plaque: { font: 'serif', align: 'center', bold: true, size: 0.75, background: '#b08d57', color: '#2b2118' },
+  screen: { font: 'mono', align: 'left', bold: false, size: 0.75, background: '#06140a', color: '#a6ff3a' },
+} as const;
+
 export function mountEntityFields(root: HTMLElement, textures: () => readonly Choice[], lights: () => readonly Choice[]) {
   const q = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
   const face = q<HTMLSelectElement>('[data-surface-face]');
   const material = q<HTMLSelectElement>('[data-surface-material]');
   const tint = q<HTMLInputElement>('[data-surface-tint]');
+  // One colour on screen (INS-3): the body colour without a material, the material's tint with one.
+  const tintLabel = q<HTMLLabelElement>('[data-surface-tint-label]');
+  // Placement (INS-3): a repeated pattern (size, quarter turn) or one picture fitted to the face.
+  const placementModes = q<HTMLElement>('[data-placement-modes]');
+  const modeInputs = [...root.querySelectorAll<HTMLInputElement>('[data-placement-mode]')];
+  const tileFields = q<HTMLElement>('[data-tile-fields]');
   const scale = q<HTMLInputElement>('[data-surface-scale]');
   const rotation = q<HTMLSelectElement>('[data-surface-rotation]');
   const roughness = q<HTMLInputElement>('[data-surface-roughness]');
   const emission = q<HTMLInputElement>('[data-surface-emission]');
   const metalness = q<HTMLInputElement>('[data-surface-metalness]');
   const decalFields = q<HTMLFieldSetElement>('[data-decal-fields]');
+  /** Game settings of a display (reveal, clue): in « Fonctionnement », applied like the rest. */
+  const decalBehaviour = q<HTMLFieldSetElement>('[data-decal-behaviour]');
+  const docStyle = q<HTMLSelectElement>('[data-decal-style]');
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
-  const text = q<HTMLInputElement>('[data-decal-text]');
+  const text = q<HTMLTextAreaElement>('[data-decal-text]');
+  // Look of a text display (v15): presets, then family, alignment, weight, size and plate.
+  const textStyleFields = q<HTMLElement>('[data-decal-text-style]');
+  const textFont = q<HTMLSelectElement>('[data-text-font]');
+  const textAlign = q<HTMLSelectElement>('[data-text-align]');
+  const textBold = q<HTMLInputElement>('[data-text-bold]');
+  const textSize = q<HTMLInputElement>('[data-text-size]');
+  const textSizeOut = q<HTMLOutputElement>('[data-text-size-out]');
+  const textPlate = q<HTMLInputElement>('[data-text-plate]');
+  const textBackground = q<HTMLInputElement>('[data-text-background]');
+  /** The body colour field of the editor, when it has one: a preset sets the text colour too. */
+  const bodyColor = root.querySelector<HTMLInputElement>('[data-edit-color], [data-color]');
+  const showTextSize = () => { textSizeOut.textContent = `${textSize.value} %`; };
+  textSize.addEventListener('input', showTextSize);
+  textPlate.addEventListener('change', () => { textBackground.disabled = !textPlate.checked; });
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-text-preset]')) {
+    button.onclick = () => {
+      const preset = textPresets[button.dataset.textPreset as keyof typeof textPresets];
+      textFont.value = preset.font;
+      textAlign.value = preset.align;
+      textBold.checked = preset.bold;
+      textSize.value = String(preset.size * 100);
+      textPlate.checked = Boolean(preset.background);
+      textBackground.value = preset.background ?? textBackground.value;
+      textBackground.disabled = !textPlate.checked;
+      showTextSize();
+      if (preset.color && bodyColor) bodyColor.value = preset.color;
+      if (entity) form?.requestSubmit();
+    };
+  }
   const symbol = q<HTMLSelectElement>('[data-decal-symbol]');
   const texture = q<HTMLSelectElement>('[data-decal-texture]');
   const reveal = q<HTMLSelectElement>('[data-decal-reveal]');
@@ -143,9 +191,28 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     }
     uvSummary.textContent = describePlacement(placement);
     q<HTMLButtonElement>('[data-uv-open]').disabled = !entity || !material.value;
+    showPlacement();
     scale.placeholder = material.value && Object.hasOwn(surfaceMaterials, material.value)
       ? String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile) : '1';
     refreshPickers();
+  }
+
+  /** Shows the colour and placement fields that apply: no tint nor placement without a material. */
+  function showPlacement() {
+    const fit = placement?.mode === 'fit';
+    for (const input of modeInputs) input.checked = input.value === (fit ? 'fit' : 'tile');
+    tintLabel.hidden = placementModes.hidden = !material.value;
+    tileFields.hidden = !material.value || fit;
+    q<HTMLButtonElement>('[data-uv-open]').hidden = !material.value;
+  }
+  for (const input of modeInputs) {
+    // Runs before the fieldset's « apply at once »: the new placement goes with the submit.
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      placement = input.value === 'fit' ? { mode: 'fit' } : undefined;
+      uvSummary.textContent = describePlacement(placement);
+      showPlacement();
+    });
   }
 
   /**
@@ -198,15 +265,27 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (entity) form?.requestSubmit();
   };
 
+  /** The style of the text, or undefined when it is the default look (documents stay as before v15). */
+  function readTextStyle() {
+    const size = Math.min(1, Math.max(0.2, textSize.valueAsNumber / 100));
+    const style = {
+      font: textFont.value as 'sans' | 'serif' | 'mono', bold: textBold.checked, align: textAlign.value as 'left' | 'center' | 'right',
+      ...(size < 1 ? { size } : {}), ...(textPlate.checked ? { background: textBackground.value } : {}),
+    };
+    const plain = style.font === 'sans' && style.bold && style.align === 'center' && size >= 1 && !textPlate.checked;
+    return plain ? undefined : style;
+  }
+
   function syncDecal() {
     const kind = content.value;
-    q<HTMLLabelElement>('[data-decal-text-label]').hidden = kind !== 'text';
+    q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = kind !== 'text';
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
     q<HTMLLabelElement>('[data-decal-artwork-label]').hidden = kind !== 'artwork';
     q<HTMLLabelElement>('[data-decal-frame-label]').hidden = kind !== 'artwork';
     q<HTMLLabelElement>('[data-decal-title-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
+    q<HTMLLabelElement>('[data-decal-style-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
     refreshPickers();
   }
@@ -223,6 +302,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   };
   surfaceFields.addEventListener('change', instant);
   decalFields.addEventListener('change', instant);
+  decalBehaviour.addEventListener('change', instant);
   colliders.addEventListener('change', instant);
   material.onchange = () => {
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
@@ -239,13 +319,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       showSurface();
     },
     get face() { return face.value as Face | ''; },
+    /** Shows or hides the picture tiles again once their section is shown or hidden. */
+    refresh: () => refreshPickers(),
     /** Called when the author picks another face in the list. */
     onFaceChange(listener: (face: Face | '') => void) { onFace = listener; },
     load(next: Entity | undefined) {
       entity = next;
       const mechanism = next?.mechanism;
       const isDecal = mechanism?.type === 'decal';
-      decalFields.hidden = !isDecal;
+      decalFields.hidden = decalBehaviour.hidden = !isDecal;
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
       colliders.checked = Boolean(next?.colliders);
@@ -258,6 +340,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         facing.value = mechanism.facing;
         content.value = mechanism.content;
         text.value = mechanism.text ?? '';
+        const style = mechanism.textStyle;
+        textFont.value = style?.font ?? 'sans';
+        textAlign.value = style?.align ?? 'center';
+        textBold.checked = style?.bold ?? true;
+        textSize.value = String(Math.round((style?.size ?? 1) * 100));
+        textPlate.checked = Boolean(style?.background);
+        textBackground.value = style?.background ?? '#1f3b57';
+        textBackground.disabled = !textPlate.checked;
+        showTextSize();
         symbol.value = mechanism.symbol ?? 'arrow';
         if (mechanism.texture && ![...texture.options].some(option => option.value === mechanism.texture)) {
           texture.add(new Option(`Texture absente · ${mechanism.texture}`, mechanism.texture));
@@ -268,6 +359,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         frame.value = mechanism.frame;
         docTitle.value = mechanism.document?.title ?? 'Note';
         docLines.value = mechanism.document?.lines.join('\n') ?? '';
+        docStyle.value = mechanism.document?.style ?? 'note';
         light.value = mechanism.light ?? light.options[0]?.value ?? '';
         clue.checked = mechanism.clue;
       }
@@ -309,14 +401,20 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       }
       if (next.mechanism?.type === 'decal') {
         const kind = content.value as 'text' | 'symbol' | 'texture' | 'artwork' | 'document';
+        // Fields this panel does not show (the superimposition screen `match`) are kept.
         next.mechanism = {
-          type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
-          text: kind === 'text' ? text.value : undefined,
+          ...next.mechanism, type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
+          // Switching to a text keeps something to show (the schema needs a text).
+          text: kind === 'text' ? text.value.split('\n').slice(0, 4).map(line => line.slice(0, 40)).join('\n').trim() || 'Texte' : undefined,
+          textStyle: kind === 'text' ? readTextStyle() : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,
           frame: kind === 'artwork' ? frame.value as 'none' : 'none',
-          document: kind === 'document' ? { title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)) } : undefined,
+          document: kind === 'document' ? {
+            title: docTitle.value.trim() || 'Note', lines: docLines.value.split('\n').slice(0, 12).map(line => line.slice(0, 60)),
+            ...(docStyle.value === 'panel' ? { style: 'panel' as const } : {}),
+          } : undefined,
           clue: clue.checked,
           reveal: reveal.value as 'always' | 'robot-lamp' | 'light',
           light: reveal.value === 'light' ? light.value || undefined : undefined,

@@ -29,37 +29,40 @@ export const lightingPanelMarkup = `
       </dialog>`;
 
 /**
- * Surface and marking fields shared by the Studio inspector and the Sandbox edit panel: same
- * markup, same rules, so both editors produce identical documents.
+ * Surface and display fields shared by the Studio inspector and the Sandbox edit panel: same
+ * markup, same rules, so both editors produce identical documents. Appearance only: the game
+ * settings of a display (reveal, clue) are in `displayBehaviourMarkup`, the kit colliders in
+ * `collidersMarkup` (docs/34).
  */
 export const entityFieldsMarkup = `
-  <label class="inline" data-colliders-label hidden><input data-colliders type="checkbox"> Plateau et pieds : le robot passe dessous</label>
   <fieldset class="entity-surface" data-surface-fields>
-    <legend>Matériau (texture, teinte, rugosité, émission, métal)</legend>
+    <legend>Matériau</legend>
     <label>Faces <select data-surface-face></select></label>
     <label>Matériau <select data-surface-material></select></label>
-    <div class="studio-dimensions">
-      <label>Teinte <input data-surface-tint type="color" value="#ffffff"></label>
-      <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
+    <label data-surface-tint-label title="Teinte appliquée au matériau (blanc : ses couleurs d’origine)">Couleur du matériau <input data-surface-tint type="color" value="#ffffff"></label>
+    <div class="placement-mode" role="radiogroup" aria-label="Placement de la texture" data-placement-modes>
+      <label class="inline"><input type="radio" name="surface-placement" value="tile" data-placement-mode> Motif répété</label>
+      <label class="inline"><input type="radio" name="surface-placement" value="fit" data-placement-mode> Image ajustée à la face</label>
     </div>
-    <label>Rotation du motif <select data-surface-rotation>
-      <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
-    </select></label>
-    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : une image qui remplit la face, décalage, échelle, angle, miroir">Placer la texture…</button>
+    <div class="studio-dimensions" data-tile-fields>
+      <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
+      <label>Rotation du motif <select data-surface-rotation>
+        <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+      </select></label>
+    </div>
+    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : décalage, échelle, angle, miroir">Placer la texture…</button>
       <span class="hint" data-uv-summary></span></p>
+    <details class="finish-group" data-finish-group data-remember="finish"><summary>Finition (rugosité, émission, métal)</summary>
     <div class="finish-sliders">
-      <label>Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
-      <p class="hint">0 : brillant, reflets nets · 1 : mat, lumière diffuse.</p>
-      <label>Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
-      <p class="hint">La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.</p>
-      <label>Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
-      <p class="hint">Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Fluidité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.</p>
+      <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
+      <label title="La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.">Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
+      <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Fluidité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
       <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
     </div>
+    </details>
   </fieldset>
   <fieldset class="entity-decal" data-decal-fields hidden>
-    <legend>Marquage peint</legend>
-    <label>Orientation <select data-decal-facing></select></label>
+    <legend>Affichage</legend>
     <label>Contenu <select data-decal-content>
       <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Image (livrée ou importée)</option>
       <option value="artwork">Œuvre (affiche, tableau, photo, plan)</option><option value="document">Document</option>
@@ -69,47 +72,81 @@ export const entityFieldsMarkup = `
       <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
     </select></label>
     <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
-    <label data-decal-lines-label>Lignes du document <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
-    <label data-decal-text-label>Texte <input data-decal-text maxlength="24"></label>
+    <label data-decal-lines-label>Lignes du document (12 au plus) <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
+    <label data-decal-style-label>Style du document <select data-decal-style>
+      <option value="note">Note sur papier</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
+    </select></label>
+    <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
+    <div class="text-style" data-decal-text-style>
+      <div class="text-presets" role="group" aria-label="Styles prêts du texte">
+        <button type="button" data-text-preset="painted" title="Lettres peintes sur la surface, sans fond">Peint</button>
+        <button type="button" data-text-preset="sign" title="Panneau bleu, lettres blanches">Panneau</button>
+        <button type="button" data-text-preset="warning" title="Fond jaune, lettres noires">Danger</button>
+        <button type="button" data-text-preset="label" title="Étiquette claire, écriture machine">Étiquette</button>
+        <button type="button" data-text-preset="plaque" title="Plaque de laiton, lettres gravées">Plaque gravée</button>
+        <button type="button" data-text-preset="screen" title="Écran sombre, texte vert">Écran</button>
+      </div>
+      <div class="studio-dimensions">
+        <label>Police <select data-text-font><option value="sans">Sans empattement</option><option value="serif">Avec empattement</option><option value="mono">Machine à écrire</option></select></label>
+        <label>Alignement <select data-text-align><option value="left">À gauche</option><option value="center">Centré</option><option value="right">À droite</option></select></label>
+      </div>
+      <label class="inline"><input data-text-bold type="checkbox"> Gras</label>
+      <label class="text-size" title="100 % : le plus grand texte qui tient sur la face">Taille <input data-text-size type="range" min="20" max="100" step="5"><output data-text-size-out></output></label>
+      <div class="text-plate"><label class="inline"><input data-text-plate type="checkbox"> Plaque de fond</label> <input data-text-background type="color" aria-label="Couleur de la plaque" value="#1f3b57"></div>
+    </div>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
     <label data-decal-texture-label>Image <select data-decal-texture></select></label>
+    <label>Côté affiché <select data-decal-facing></select></label>
+  </fieldset>
+`;
+
+/** Game settings of a display: when the player sees it, and whether it is a needed clue. */
+export const displayBehaviourMarkup = `
+  <fieldset class="entity-decal" data-decal-behaviour hidden>
+    <legend>Visibilité et indice</legend>
     <label>Visibilité <select data-decal-reveal>
       <option value="always">Toujours visible</option>
       <option value="robot-lamp">Sous la lampe du robot</option>
       <option value="light">Sous une lampe de la salle</option>
     </select></label>
     <label data-decal-light-label>Lampe <select data-decal-light></select></label>
-    <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit)</label>
+    <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit ni masqué par la qualité graphique)</label>
   </fieldset>
+`;
+
+/** Collisions of a kit prop with a top and legs: a physical setting, not an appearance. */
+export const collidersMarkup = `
+  <label class="inline" data-colliders-label hidden><input data-colliders type="checkbox"> Plateau et pieds : le robot passe dessous</label>
 `;
 
 export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
       <form data-edit-form>
         <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
+        <p class="inspector-kind" data-entity-kind hidden></p>
         <div data-room-settings></div>
+        <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Câblage de la salle</summary>
+          <ul class="connection-list" data-room-links></ul>
+        </details>
         <details class="edit-group" open data-appearance><summary>Apparence</summary>
-        <p class="hint" data-face-hint>Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
-        <p class="hint" data-material-refusal hidden></p>
         ${entityFieldsMarkup}
         </details>
-        <details class="edit-group" open data-interactions><summary>Interactions</summary>
-        <div data-interactions-body>
+        <details class="edit-group" open data-interactions><summary>Fonctionnement</summary>
         <div class="object-settings" data-object-settings></div>
+        ${collidersMarkup}
+        ${displayBehaviourMarkup}
         <fieldset class="sandbox-links" data-signal-fields>
-          <legend>Signaux</legend>
+          <legend>Connexions</legend>
+          <div data-connections></div>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-          <label>Source <select data-edit-from></select></label>
-          <label>Destination <select data-edit-to></select></label>
-          <button type="button" data-edit-link>Relier les signaux</button>
-          <label>Connexion existante <select data-edit-links></select></label>
-          <button type="button" data-edit-unlink>Déconnecter</button>
         </fieldset>
-        </div>
         </details>
-        <details class="edit-group" open data-transform><summary>Emplacement et taille</summary>
-        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ». Son apparence se règle ici.</p>
+        <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
+        <div data-reading-slot></div>
+        </details>
+        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ».</p>
+        <details class="edit-group" data-transform data-remember="transform"><summary>Place et taille <span class="summary-detail" data-transform-summary></span></summary>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
           <label>Y (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
