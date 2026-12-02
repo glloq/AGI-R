@@ -16,12 +16,14 @@ import {
   BROWSER_STYLES, browserStyleLabels, clearGameCookies, createBrowserProtocol, gameCookies, gamePath,
   type BrowserCookie, type BrowserMessage, type BrowserProtocol,
 } from './browser-protocol';
+import { button, el, field, hint } from './dom';
+import { engineTab } from './level-engine-tab';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Settings = NonNullable<Room['settings']>;
 type Loading = NonNullable<Settings['loading']>;
 
-export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'checks';
+export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine' | 'checks';
 
 const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'general', label: 'Général' },
@@ -30,6 +32,7 @@ const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'ghost', label: 'Ghost Protocol' },
   { id: 'browser', label: 'Browser Protocol' },
   { id: 'loading', label: 'Chargement' },
+  { id: 'engine', label: 'Moteur & performances' },
   { id: 'checks', label: 'Vérification' },
 ];
 
@@ -46,19 +49,6 @@ export type LevelDialogActions = {
   view: { get(): EditLight; set(mode: EditLight): void };
 };
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-};
-const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
-const hint = (text: string) => el('p', { className: 'hint' }, text);
-const button = (label: string, click: () => void, title = '') => {
-  const node = el('button', { type: 'button', title }, label);
-  node.onclick = click;
-  return node;
-};
 /** Removes empty settings blocks so a level without settings stays without `settings`. */
 function withSettings(room: Room, patch: Partial<Settings>): Room {
   const settings: Settings = { ...room.settings, ...patch };
@@ -192,7 +182,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
-    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, ambience, robot, ghost, browser, loading, checks };
+    const engine = (level: Room) => engineTab(level, { commit: next => commit(withSettings(editor.document!, { engine: next })), canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') });
+    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, ambience, robot, ghost, browser, loading, engine, checks };
     panel.replaceChildren(...builders[current](room));
     if (current === 'ambience' && focusPart) {
       const part = panel.querySelector<HTMLElement>(`[data-light-part="${focusPart}"]`);
@@ -617,7 +608,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const issues = levelIssues(room);
     if (!issues.length) return [hint('Aucun problème détecté. Ces vérifications ne prouvent pas que le niveau est soluble : testez-le.')];
     const tabNames: Record<NonNullable<LevelIssue['tab']>, string> = {
-      general: 'Général', ambience: 'Ambiance', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement',
+      general: 'Général', ambience: 'Ambiance', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement', engine: 'Moteur & performances',
     };
     const list = el('ul', { className: 'level-issues' }, ...issues.map(issue => {
       const item = el('li', {}, el('span', { className: 'level-severity' }, issue.severity === 'error' ? 'Erreur' : 'Avertissement'), ` ${issue.text} `);

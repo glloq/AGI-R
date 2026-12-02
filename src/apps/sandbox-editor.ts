@@ -510,7 +510,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
-      JSON.stringify(before.settings) !== JSON.stringify(after.settings) ||
+      // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
+      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
       JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
       lightIds(before) !== lightIds(after);
   }
@@ -525,6 +526,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const edit = host.session().edit;
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
+    if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);
     const before = new Map(previous.entities.map(item => [item.id, JSON.stringify(item)]));
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
