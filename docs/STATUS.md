@@ -45,7 +45,7 @@ Base `cffdd00`, branche `claude/serene-carson-6qmlpi`, fusionnée avec `main` `2
 
 Tailles de build (Vite, gzip), `main` `272a5fd` → branche fusionnée : JavaScript de démarrage 4,47 → 4,65 Kio ; CSS de démarrage inchangé (8,39 Kio) ; Lab au jeu 17,53 → 17,58 Kio ; outils d'édition (chargés à « Éditer ») 52,92 → 52,13 Kio ; session 71,97 → 72,30 Kio ; modal 8,93 Kio JS + 1,23 Kio CSS à son ouverture ; Browser Protocol 0,86 Kio pour les niveaux qui le déclarent. Temps de démarrage et coût sur matériel non mesurés.
 
-Commandes : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 90 fichiers, 579 tests passés ; `npm run build` OK ; e2e : E2E_RESULT.
+Commandes : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 91 fichiers, 586 tests passés ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off` sur le code fusionné avec `main` : 126 scénarios passés (18,8 min, Chromium et SwiftShader), dont les nouveaux `tests/e2e/level-settings.spec.ts` (chargement du niveau au premier démarrage, journaux console, cookie, modal au clavier, annulation, export, test).
 
 Limites : pas d'export des archives fictives (GP-3) ; la vérification ne lit pas le manifeste de campagne ; pas de déclencheur `exit` pour le Browser Protocol ; le Player n'a pas de « Nouvelle partie » qui effacerait les cookies du jeu (durée bornée à 7 jours, bouton du Studio).
 
