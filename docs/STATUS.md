@@ -122,7 +122,7 @@ Décision : [ADR 0043](adr/0043-humeurs-du-robot.md). Catalogue, décisions du c
 - **Réglage du niveau** (schéma **v17**, migration v16 → v17) : `settings.idleReactions` dans l’onglet Robot des réglages, sous les capacités. **Réglage du joueur** : « Animations réduites » dans Réglages (garde réussite, échec et panne).
 - **Rendu** : une pose tenue (au bord, endormi) ne dessine aucune image ; une animation dessine à la cadence de rendu habituelle pendant sa durée.
 - **Scène Lab** « Humeurs de R‑01 » (`?page=sandbox&scene=humeurs`) : départ au bord d’une caisse de 50 cm, délai de 10 s, terminal, porte retardée et sortie.
-- **Vérification** : `npm run typecheck`, `npm run lint`, `npx vitest run` (92 fichiers, 603 tests) et `npm run build` passent ; `tests/e2e/robot-mood.spec.ts` (3 scénarios) passe avec Chromium SwiftShader (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`).
+- **Vérification** (arbre fusionné avec `main`, schéma v17) : `npm run typecheck`, `npm run lint`, `npx vitest run` (96 fichiers, 664 tests) et `npm run build` passent. E2e (Chromium 1243, SwiftShader, 3 workers, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium`) : 129/130, dont les 3 scénarios de `tests/e2e/robot-mood.spec.ts`. L’échec est « secret visuel cipher », un scénario de conduite qui a dépassé sa limite locale de 30 s sous la charge de 3 workers ; relancé seul, il passe 4/4 (cipher et moire, deux fois).
 - **Limites** : non qualifié matériel (coût par image et images par minute d’attente non mesurés) ; restent B1 à B3, T2, T5 à T10, R4, R5, E3 à E5, S2 à S4 et N1 du catalogue.
 
 ## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
