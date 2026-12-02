@@ -1,6 +1,6 @@
 import { writeStudioDraft } from './studio-draft';
 import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
-import { loadingMode, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
+import { loadingMode, nextPaint, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions } from './layout';
 import { studioLayout } from './studio-shell';
@@ -263,6 +263,13 @@ export function mount(host: HTMLElement) {
       return false;
     }
     if (token !== generation || !mounted) return false;
+    if (active) {
+      // The loading card is on screen before the running scene is freed and the next one built
+      // (docs/32 § 6, C1): both steps block the page for a while.
+      reportBoot(stage, { state: 'loading', text: 'Préparation de la scène…' });
+      await nextPaint();
+      if (token !== generation || !mounted) return false;
+    }
     const previous = active ? session.world.room.id : undefined;
     editor.cancel();
     pause.disabled = false;

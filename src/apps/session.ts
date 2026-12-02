@@ -1,3 +1,4 @@
+import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
@@ -164,6 +165,8 @@ export function startSession(
   let baselineLost = 0;
   const loadMs = started - loadingStarted;
   let firstPlayableMs: number | undefined;
+  /** One frame painted with the loading card before the first, heavy frame. */
+  let loadingPainted = false;
   let selectedLoadingMode = loadingMode();
   let governor: LoadingGovernor | undefined;
   const detailedRobot = robotDetail();
@@ -466,11 +469,32 @@ export function startSession(
     tickIndex++;
   }
 
+  /**
+   * Light sets the player can reach in this room: the lamp and the projector unless the level
+   * forbids them, and the projector's images in mirrors only where an optic can form one.
+   */
+  function warmPlan() {
+    const imaging = new Set(['mirror', 'lens', 'optical-filter', 'splitter', 'prism']);
+    const optics = [...world.room.entities, ...world.bodies].some(entity => imaging.has(entity.mechanism?.type ?? ''));
+    const projectorOn = world.capability('projector') !== 'off';
+    return {
+      lamp: world.capability('lamp') !== 'off',
+      spots: projectorOn ? 1 + (optics ? PHOTO_LIMITS.reflections : 0) : 0,
+    };
+  }
   function readyToSimulate() {
     return firstPlayableMs !== undefined && !unavailable && !awaitingRestore && !document.hidden;
   }
 
   function loop(time: number) {
+    // The loading card (or the start screen) is painted once before the first frame, whose shader
+    // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
+    // (docs/32 § 6, C1).
+    if (!loadingPainted) {
+      loadingPainted = true;
+      run();
+      return;
+    }
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
@@ -511,10 +535,15 @@ export function startSession(
           saveData: hints.connection?.saveData, firstRenderMs: performance.now() - begin,
         }));
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
-        reportBoot(host, { state: 'ready' });
-        if (!awaitingRestore) prepareRobot();
-        view.warmShaders();
-        focusPanel.preload();
+        // Ready once this first frame is on screen (the next frame callback), then the optional
+        // work: robot model, background shader warm-up, focused panels (docs/32 § 6, C2).
+        requestAnimationFrame(() => {
+          if (signal.aborted) return;
+          reportBoot(host, { state: 'ready' });
+          if (!awaitingRestore) prepareRobot();
+          if (!options.editable) view.warmShaders(warmPlan());
+          focusPanel.preload();
+        });
       }
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;

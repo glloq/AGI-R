@@ -75,3 +75,23 @@ export function saveRobotDetail(detailed: boolean) {
   localRobotDetail = detailed;
   try { localStorage.setItem(robotDetailKey, detailed ? 'detailed' : 'light'); } catch { /* storage unavailable */ }
 }
+
+/**
+ * Resolves once the browser has painted a frame (docs/32 § 6, C1): a loading card shown just
+ * before a long synchronous step (freeing a session, building a scene, compiling shaders) is then
+ * on screen during that step instead of being shown and hidden inside one frozen task. A hidden
+ * tab paints nothing: a short timer then lets the load go on.
+ */
+export function nextPaint(): Promise<void> {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve();
+    };
+    // The frame callback runs before the paint; the task after it runs once the frame is out.
+    requestAnimationFrame(() => setTimeout(finish, 0));
+    setTimeout(finish, document.hidden ? 0 : 250);
+  });
+}

@@ -299,3 +299,31 @@ Ces estimations additionnent des gains mesurés séparément. Elles seront à re
 2. C3 + C7 (premier rendu asynchrone, cascade de requêtes).
 3. C5 (renderer persistant, ADR à écrire), puis C8, C11.
 4. C9 et C10 : décisions de conception à valider avant d'écrire du code.
+
+## 7. Lot 1 appliqué : C1, C2, C4, C6 (2026-12-02)
+
+Décision : [ADR 0035](adr/0035-ecran-de-chargement-peint-et-prechauffage-progressif.md).
+
+- **C1** : la session laisse passer une image avant son premier rendu. Le Lab affiche « Préparation de la scène… » et attend une image peinte (`nextPaint()`) avant de libérer la scène courante.
+- **C2** : `ready` au rappel d'image suivant le premier rendu. Préchauffage progressif (un matériau par image), limité aux combinaisons atteignables (capacités `lamp` et `projector`, images dans les miroirs seulement si la salle a une optique), aucun en édition.
+- **C4** : vignettes du catalogue à sa première apparition (`IntersectionObserver`), entrées visibles d'abord, une par image.
+- **C6** : accents du logo écrits dans `index.html` par `tools/generate-boot-accents.mjs`.
+
+Mesures (même script, rendu logiciel, vitrine, `main` à `cd06f96` puis la branche) :
+
+| | main | lot 1 |
+|---|---:|---:|
+| Premier démarrage : plus longue image figée | 1817 ms | 917 ms |
+| Premier démarrage : tâches longues cumulées | 2800 ms | 1250 ms |
+| Premier démarrage : gel max dans les 3 s après « prêt » | 317 ms | 67 ms |
+| Changement de scène : images avec la carte visible | 1 (jamais peinte) | 4 |
+| Changement de scène : plus longue image figée | 1600 ms | 467 ms |
+| Retour à la vitrine : plus longue image figée | 967 ms | 667 ms |
+| « Éditer » : images avec la carte visible | 1 | 3 |
+| « Éditer » : plus longue image figée | 1017 ms | 717 ms |
+
+Enregistrement des images réellement produites (screencast) pendant un changement de scène : sur `main`, aucune image ne montre la carte ; avec le lot, la carte « Préparation de la scène… » puis « Validation de la salle… » reste à l'écran au-dessus de la vue assombrie, jusqu'à la nouvelle salle.
+
+Nouvel e2e (`tests/e2e/loading.spec.ts`) : au moins deux images avec la carte visible pendant un changement de scène, aucune vignette rendue en jeu, aucune image figée de plus de 600 ms dans les 2 s après « prêt ».
+
+Restent, dans l'ordre : C3 (premier rendu asynchrone), C7 (cascade de requêtes), C5 (renderer persistant, qui supprimera l'essentiel du gel restant aux changements de scène), C8, C11, puis les décisions C9 et C10.

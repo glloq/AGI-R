@@ -160,6 +160,44 @@ test('démarrage V5 : plein écran animé au premier chargement, carte compacte 
   }
 });
 
+test('la carte de chargement est réellement peinte et la page ne gèle pas après « prêt »', async ({ page }) => {
+  // Frame callbacks with the loading screen visible: shown then hidden inside one frozen task, it
+  // never reached the screen (docs/32 § 6, C1). The page then stays responsive (C2).
+  await page.addInitScript(() => {
+    const frames: [number, boolean][] = [];
+    (window as unknown as { bootFrames: typeof frames }).bootFrames = frames;
+    const loop = (time: number) => {
+      const boot = document.getElementById('boot');
+      frames.push([time, Boolean(boot && !boot.hidden)]);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  });
+  await page.goto('./?page=sandbox&scene=switch');
+  const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
+  await expect(boot).toBeHidden();
+  // The catalogue is not shown in play: no second WebGL context for its pictures (C4).
+  await expect(page.locator('[data-catalog-item] img[src]')).toHaveCount(0);
+  const start = await page.evaluate(() => performance.now());
+  await chooseScene(page, 'optique');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rayons, miroirs et filtres');
+  await expect(boot).toBeHidden();
+  const end = await page.evaluate(() => performance.now());
+  // Two seconds of play after « ready ».
+  await page.waitForTimeout(2000);
+  const { shown, freeze } = await page.evaluate(({ start, end }) => {
+    const frames = (window as unknown as { bootFrames: [number, boolean][] }).bootFrames;
+    const load = frames.filter(([time]) => time >= start && time <= end);
+    const after = frames.filter(([time]) => time > end);
+    let freeze = 0;
+    for (let i = 1; i < after.length; i++) freeze = Math.max(freeze, after[i]![0] - after[i - 1]![0]);
+    return { shown: load.filter(([, visible]) => visible).length, freeze };
+  }, { start, end });
+  expect(shown).toBeGreaterThanOrEqual(2);
+  // Software rendering on CI: a generous bound, far below the 1–2 s of the former warm-up.
+  expect(freeze).toBeLessThan(600);
+});
+
 test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./?page=sandbox&scene=switch');
