@@ -54,7 +54,11 @@ Base `700f988`, branche `claude/practical-hopper-6ico6k`, fusionnée avec `main`
   - le rapport des liaisons est retiré.
 - **Scènes TypeScript** réécrites au format v16 avec `positionsOfDetents` ; les scènes JSON et les salles de campagne passent par la migration.
 - **Tailles** (gzip -9, après fusion) : module d'édition 56,9 → 58,2 Kio, CSS 8,77 → 8,74 Kio, démarrage 4,67 Kio, page du Lab 11,2 Kio (inchangés). Coût en jeu non mesuré sur matériel.
-- **Vérification** (arbre fusionné avec `main`) : `npm run typecheck`, `npm run lint`, `npm test` (95 fichiers, 650 tests, dont 36 d'équivalence, 7 de signaux en nombres et le test de refus d'une salle intraduisible) et `npm run build` passent. E2e : voir la ligne suivante.
+- **Vérification** (arbre fusionné avec `main`) : `npm run typecheck`, `npm run lint`, `npm test` (95 fichiers, 650 tests, dont 36 d'équivalence, 7 de signaux en nombres et le test de refus d'une salle intraduisible) et `npm run build` passent.
+- **E2e** (Chromium 1243, SwiftShader, 3 workers) :
+  - avant la fusion : 127/127 ;
+  - après la fusion : 126/127. L'échec est « termine la campagne au clavier jusqu'au message final », dont la limite locale de 6 min a été dépassée sous la charge de 3 workers. Relancé seul, il passe 2/2 en 4,6 et 4,9 min ; la CI lui accorde 15 min.
+  - Nouveaux scénarios : SN-2 (positions, comparateur, « au cran… »).
 - **Reste** : SN-3 (sélecteur rotatif, bouton à N positions, clavier à chiffres), nombre d'appuis du compteur en sortie, compte de tours de la manivelle (option), docs/22 et docs/27 encore rédigés en angles.
 
 ## Inspecteur contextuel, lots INS-1 à INS-6 (2026-12-02)
