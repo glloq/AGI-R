@@ -28,23 +28,39 @@ test('salle des modules : lampe et saut attendent leur disquette, appareil photo
   await expect(status).toContainText('Appareil photo : désactivé dans cette salle');
 });
 
-test('Studio : le bouton Niveau règle une capacité, exportée et appliquée en jeu', async ({ page }) => {
+test('Studio : « Réglages niveau » règle une capacité, exportée et appliquée en jeu', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Niveau', exact: true }).click();
-  const block = page.locator('[data-level-capabilities]');
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Robot' }).click();
+  const block = dialog.locator('[data-level-capabilities]');
   await expect(block).toBeVisible();
   await block.getByLabel(/^Lampe/).selectOption('off');
+  await expect(block.locator('[data-capability-state="lamp"]')).toHaveText('Au départ : interdite');
   await block.getByLabel(/^Saut/).selectOption('disk');
+  await expect(block.locator('[data-capability-state="jump"]')).toHaveText('Au départ : à installer');
+  // The check tab warns: no floppy of the room grants the jump.
+  await expect(dialog.getByRole('tab', { name: /^Vérification \(\d+\)$/ })).toBeVisible();
+  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await expect(dialog.locator('.level-issues')).toContainText('Saut « par disquette » : aucune disquette de la salle ne l’accorde');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   expect(room.settings).toEqual({ capabilities: { lamp: 'off', jump: 'disk' } });
   // Back to « Défaut » removes the key; an empty block disappears.
+  // The modal reopens on the last tab used (« Vérification »).
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await expect(dialog.getByRole('tab', { name: /^Vérification/ })).toHaveAttribute('aria-selected', 'true');
+  await dialog.getByRole('tab', { name: 'Robot' }).click();
   await block.getByLabel(/^Saut/).selectOption('');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   expect((await downloadRoom(page)).settings).toEqual({ capabilities: { lamp: 'off' } });
-  // Play: the edited room forbids the lamp.
-  await page.getByRole('button', { name: 'Tester' }).click();
+  // Play from the modal: the edited room forbids the lamp.
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Tester le niveau' }).click();
+  await expect(dialog).toBeHidden();
   await canvas.focus();
   await page.keyboard.press('f');
   await expect(page.locator('[data-status]')).toContainText('Lampe : désactivé dans cette salle');

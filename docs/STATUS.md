@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (éditeur du Lab, ADR 0038). Précédemment 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (sections « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -34,7 +34,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
-Décision : [ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md). Détail de l’interface : [docs/20](20-agir-studio.md).
+Décision : [ADR 0039](adr/0039-editeur-barre-de-reglages-et-outils.md). Détail de l’interface : [docs/20](20-agir-studio.md).
 
 - **En-tête** : « AGI-R Lab », puis un bloc fichier encadré (nom de la scène avec Annuler / Rétablir en édition, Charger, Exporter, Nouvelle scène, statut). « Réinitialiser la scène » est retiré. Les autres boutons restent à droite.
 - **Fichiers** : ouverture JSON, « Plan 2D et fichiers » et textures importées dans « Charger » ; JSON, salle avec images, GLB et pack de kit dans « Exporter ».
@@ -44,6 +44,23 @@ Décision : [ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md). Détail
 - **Panneau Tests retiré** (pause et pas à pas, rejeu, couches de débogage, signaux, matrice de validation, `sandbox-checks.ts`) ; la vue prend toute la hauteur. Le moteur garde ces fonctions (tests unitaires) ; la trace des signaux reste masquée dans la page pour les e2e.
 - Limite : plus de commande pour la couche optique ni pour le rejeu dans le Lab (docs/27, docs/28, SB) ; à réintroduire dans la barre ou les Réglages si besoin.
 - Vérification : `npm run typecheck`, `npm run lint`, `npm test` (90 fichiers, 574 tests dont 2 pour l’échelle), `npm run build` passent. E2e (Chromium 1243, SwiftShader) : `tests/e2e/agir-studio.spec.ts` 27/27, dont le nouveau scénario des outils (main par défaut, échelle, proportions, barre grisée). Suite complète : voir ci-dessous.
+
+## Réglages niveau : modal à onglets, chargement et Browser Protocol par niveau (2026-12-02)
+
+Base `cffdd00`, branche `claude/serene-carson-6qmlpi`, fusionnée avec `main` `272a5fd` (outils d'édition chargés à la demande : le modal est monté par `lab-editing.ts`). Conception et décisions du concepteur : [docs/33](33-modal-reglages-niveau.md) ; décision : [ADR 0038](adr/0038-reglages-niveau-en-modal.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Modal « Réglages niveau »** (bouton de l'en-tête, édition seulement), au moins ¾ de la page : Général (titre, identifiant, taille, plan, style, résumé), Ambiance (une seule implémentation de l'ambiance, vue en édition, ombres par profil, « Sources lumineuses… »), Robot (capacités avec état au départ et disquettes qui les accordent, batterie et ses cinq consommations), Ghost Protocol (activation, message, terminaux, essai d'un code), Browser Protocol, Chargement, Vérification. Ctrl+Z / Ctrl+Y dans le modal, « Aperçu dans la vue », « Tester le niveau », « Exporter… ». Le bouton « Éclairage » quitte l'en-tête ; l'inspecteur sans sélection montre un résumé.
+- **Vérification** (`content/level-checks.ts`, pure) : départ du robot dans un objet solide (erreur) ; capacités par disquette sans disquette ou console, disquette décorative, capacité interdite attendue par un mécanisme, salle sombre sans lampe, Ghost sans terminal ou en sommeil, chargement vide (avertissements).
+- **Schéma v14** (migration identité, empreinte des anciennes salles inchangée) : `settings.loading` et `settings.browserProtocol`.
+- **Chargement par niveau dès le premier chargement** : étiquette et premier message du niveau affichés aussitôt (aussi au premier démarrage du document), puis dans l'ordre de l'auteur ; aucune attente ajoutée.
+- **Browser Protocol en écriture seule** : journaux fictifs dans la console (styles d'une liste fermée) et cookies `agi-r-…` limités au chemin du jeu, à l'entrée ou sur un signal ; rien en édition ni en Benchmark ; module chargé seulement par les niveaux qui le déclarent.
+- Scène Lab : « Archives fictives : journaux du navigateur » (`browser-logs`).
+
+Tailles de build (Vite, gzip), `main` `272a5fd` → branche fusionnée : JavaScript de démarrage 4,47 → 4,65 Kio ; CSS de démarrage inchangé (8,39 Kio) ; Lab au jeu 17,53 → 17,58 Kio ; outils d'édition (chargés à « Éditer ») 52,92 → 52,13 Kio ; session 71,97 → 72,30 Kio ; modal 8,93 Kio JS + 1,23 Kio CSS à son ouverture ; Browser Protocol 0,86 Kio pour les niveaux qui le déclarent. Temps de démarrage et coût sur matériel non mesurés.
+
+Commandes : `npm run typecheck` OK ; `npm run lint` OK ; `npm test` 91 fichiers, 586 tests passés ; `npm run build` OK ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off` sur le code fusionné avec `main` : 126 scénarios passés (18,8 min, Chromium et SwiftShader), dont les nouveaux `tests/e2e/level-settings.spec.ts` (chargement du niveau au premier démarrage, journaux console, cookie, modal au clavier, annulation, export, test).
+
+Limites : pas d'export des archives fictives (GP-3) ; la vérification ne lit pas le manifeste de campagne ; pas de déclencheur `exit` pour le Browser Protocol ; le Player n'a pas de « Nouvelle partie » qui effacerait les cookies du jeu (durée bornée à 7 jours, bouton du Studio).
 
 ## Audit du chargement de la scène de base (2026-12-01)
 

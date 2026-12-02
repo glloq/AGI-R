@@ -1,0 +1,98 @@
+import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
+import type { Entity, Room } from './room';
+
+/**
+ * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
+ * Computed from a valid room, never stored. `error`: the level is broken as it is (the robot
+ * cannot play); `warning`: a likely mistake, the author decides (it may be intended, or settled
+ * by another room of a campaign). Pure: no DOM, no rendering.
+ */
+export type LevelIssue = {
+  readonly severity: 'error' | 'warning';
+  readonly text: string;
+  /** Entity to select to fix it. */
+  readonly entity?: string;
+  /** Tab of the level settings to open to fix it. */
+  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading';
+};
+
+/** Whether a point lies inside an entity's box (its world box: quarter turns keep `size`). */
+const inside = (entity: Entity, point: readonly number[]) =>
+  entity.position.every((centre, axis) => Math.abs(point[axis]! - centre) < entity.size[axis]! / 2 - 1e-3);
+
+export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssue[] {
+  const issues: LevelIssue[] = [];
+  const settings = room.settings;
+  const source = (id: CapabilityId) => capabilitySource(id, settings?.capabilities, campaign);
+  const has = (type: string) => room.entities.filter(entity => entity.mechanism?.type === type);
+
+  // The robot starts inside a solid object: it cannot move (16 cm above its start point).
+  const start = [room.spawn[0], room.spawn[1] + 0.16, room.spawn[2]];
+  for (const entity of room.entities) {
+    if (entity.solid && !entity.shape && inside(entity, start)) {
+      issues.push({ severity: 'error', text: `Le départ du robot est dans « ${entity.label} » : déplacez le robot ou l’objet.`, entity: entity.id });
+    }
+  }
+
+  // Capabilities by floppy: a floppy that grants it, a console that accepts that floppy.
+  const disks = room.entities.filter(entity => entity.mechanism?.type === 'item' && entity.mechanism.disk);
+  const consoles = has('ai-console');
+  for (const disk of disks) {
+    const mechanism = disk.mechanism?.type === 'item' ? disk.mechanism.disk : undefined;
+    if (mechanism?.kind === 'capability' && !mechanism.grants) {
+      issues.push({ severity: 'warning', text: `La disquette de capacité « ${disk.label} » n’accorde aucune capacité : elle reste décorative.`, entity: disk.id });
+    }
+  }
+  for (const id of capabilityIds) {
+    if (source(id) !== 'disk') continue;
+    const granting = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.grants === id);
+    if (!granting.length) {
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} « par disquette » : aucune disquette de la salle ne l’accorde (elle peut venir d’une autre salle de la campagne).`, tab: 'robot' });
+      continue;
+    }
+    const accepted = granting.filter(disk => consoles.some(item => item.mechanism?.type === 'ai-console' && item.mechanism.accepts.includes(disk.id)));
+    if (!accepted.length) {
+      issues.push({ severity: 'warning', text: `${capabilityLabels[id]} : aucune console AGI-R de la salle n’accepte « ${granting[0]!.label} ».`, entity: granting[0]!.id });
+    }
+  }
+
+  // Mechanisms that need a capability the level forbids.
+  const needs: [CapabilityId, string, string][] = [
+    ['projector', 'photo-reader', 'un lecteur photo attend une projection'],
+    ['camera', 'photo-clue', 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
+  ];
+  for (const [capability, type, why] of needs) {
+    const first = has(type)[0];
+    if (first && source(capability) === 'off') {
+      issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id });
+    }
+  }
+  const photoDisk = disks.find(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
+  if (photoDisk && source('photoMemory') === 'off') {
+    issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id });
+  }
+  const grippable = room.entities.find(entity => entity.grippable);
+  if (grippable && source('gripper') === 'off') {
+    issues.push({ severity: 'warning', text: `Pince désactivée alors que « ${grippable.label} » se saisit à la pince.`, entity: grippable.id });
+  }
+  const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
+  if (source('lamp') === 'off' && (room.lighting?.ambient ?? 2) < 0.4 && !lit) {
+    issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience' });
+  }
+
+  // Ghost Protocol.
+  const decoys = room.entities.filter(entity => entity.mechanism?.type === 'terminal' && entity.mechanism.ghost);
+  if (settings?.ghostProtocol?.enabled && !decoys.length) {
+    issues.push({ severity: 'warning', text: 'Ghost Protocol activé, mais aucun terminal n’a d’ancien code.', tab: 'ghost' });
+  }
+  if (!settings?.ghostProtocol?.enabled && decoys.length) {
+    issues.push({ severity: 'warning', text: `Anciens codes en sommeil : Ghost Protocol est désactivé pour ce niveau (${decoys.map(entity => entity.label).join(', ')}).`, tab: 'ghost' });
+  }
+
+  // Loading screen.
+  const loading = settings?.loading;
+  if (loading?.mode === 'level' && !loading.transmissions.length) {
+    issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
+  }
+  return issues;
+}

@@ -720,3 +720,4 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .uv-quick button { padding: 4px 8px; font-size: .8rem; }
 .uv-flips { display: flex; gap: 12px; }
 .uv-summary { display: grid; gap: 4px; margin: 6px 0; }
+

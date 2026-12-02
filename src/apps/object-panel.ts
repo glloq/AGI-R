@@ -1,12 +1,9 @@
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
-import { resizeRoom, roomSize } from '../content/room-edit';
-import { applyRoomStyle, roomStyles, type RoomStyleId } from '../content/room-styles';
+import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, frameStyles, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { describeError } from '../content/validation-messages';
 import type { mountSandboxEditor } from './sandbox-editor';
-import { ambienceControls, type LightPart } from './lighting-panel';
-import { capabilityIds, capabilityLabels, DEFAULT_CAPABILITY_SOURCES, type CapabilityId, type CapabilitySource } from '../content/level-settings';
+import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -54,11 +51,11 @@ const families: Record<string, string> = {
  * Right panel of AGI-R Studio: the settings of the selected object, adapted to its type —
  * displays (artwork and frame pictures, documents), lights (live preview), AGI-R consoles (face
  * pictures), floppies, terminals, interactions and sensors (typed fields), any mechanism as
- * validated JSON — and, with nothing selected, the room itself (size, ambient light, battery).
+ * validated JSON — and, with nothing selected, a summary of the room.
  * Every change goes through the editor: schema validation and one undo step.
  */
-/** `openPlan`: opens « Plan d’étage… » on the room being edited (walls, floors and ceilings). */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: () => void; arm?: (tool: 'aim' | 'spawn') => void } = {}) {
+/** `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33). */
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openLevel?: () => void; arm?: (tool: 'aim' | 'spawn') => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
@@ -320,7 +317,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
     return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint),
       el('h4', {}, 'Ghost Protocol : anciens codes'),
-      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive (archives) : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (bouton « Niveau »).'}`),
+      el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive (archives) : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
       field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage), apply);
   }
 
@@ -391,122 +388,23 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
+  /** Nothing selected: a summary of the room; its settings are in « Réglages niveau » (docs/33). */
   function roomSection(room: Room) {
     const section = el('section', {}, el('h3', {}, 'Niveau'));
+    section.dataset.roomSummary = '';
     const size = roomSize(room);
-    if (size) {
-      const inputs = (['width', 'depth', 'height'] as const).map(key => el('input', {
-        type: 'number', min: '2', max: key === 'height' ? '4' : '12', step: '0.1', value: String(size[key]),
-      }));
-      const apply = el('button', { type: 'button' }, 'Redimensionner');
-      apply.onclick = () => {
-        try {
-          const [width, depth, height] = inputs.map(input => input.valueAsNumber) as [number, number, number];
-          editor.commit(resizeRoom(room, { width, depth, height }));
-        } catch (error) {
-          editor.report(describeError(error));
-        }
-      };
-      section.append(el('div', { className: 'studio-dimensions' }, field('Largeur (m)', inputs[0]!), field('Profondeur (m)', inputs[1]!), field('Hauteur (m)', inputs[2]!)), apply);
+    const mechanisms = room.entities.filter(entity => entity.mechanism).length;
+    section.append(el('p', { className: 'hint' }, [
+      size ? `Salle de ${size.width} × ${size.depth} m, ${size.height} m de haut.` : room.floorPlan ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s).` : '',
+      `${room.entities.length} objet(s), dont ${mechanisms} mécanisme(s).`,
+    ].filter(Boolean).join(' ')));
+    if (actions.openLevel) {
+      const open = el('button', { type: 'button', title: 'Général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification' }, 'Réglages niveau…');
+      open.onclick = () => actions.openLevel!();
+      section.append(open);
     }
-    // Where R-01 starts: the next click on a floor in the view.
-    if (actions.arm) {
-      const spawn = el('button', { type: 'button', title: 'Cliquer ensuite un sol dans la vue' }, 'Placer le départ du robot');
-      spawn.onclick = () => actions.arm!('spawn');
-      section.append(el('h4', {}, 'Départ du robot'), spawn);
-    }
-    // Structure: the floor plan rebuilds walls, floors and ceilings (they do not move in 3D).
-    if (actions.openPlan) {
-      const plan = el('button', { type: 'button', title: 'Pièces, murs et portes sur un plan 2D ; reconstruit la structure en gardant le contenu' }, 'Plan d’étage…');
-      plan.onclick = () => actions.openPlan!();
-      section.append(el('h4', {}, 'Structure'), el('p', { className: 'hint' }, room.floorPlan
-        ? `Plan d’étage : ${room.floorPlan.rooms.length} pièce(s), ${room.floorPlan.doors.length} porte(s). Murs, sols et plafonds se modifient dans le plan.`
-        : 'Construire ou reconstruire la salle avec un plan d’étage (pièces, murs, portes).'), plan);
-    }
-    // Style: floor, walls, ceiling, light and lamp colours in one undoable step (logic untouched).
-    const style = el('select', {});
-    for (const [id, preset] of Object.entries(roomStyles)) style.add(new Option(preset.label, id));
-    const dress = el('button', { type: 'button', title: 'Sol, murs, plafond, lumière et couleur des lampes ; mécanismes, marquages et images conservés' }, 'Appliquer le style');
-    dress.onclick = () => {
-      try {
-        if (editor.commit(applyRoomStyle(editor.document!, style.value as RoomStyleId))) editor.report(`Style « ${style.selectedOptions[0]!.text} » appliqué (Ctrl+Z pour revenir).`);
-      } catch (error) {
-        editor.report(describeError(error));
-      }
-    };
-    section.append(el('h4', {}, 'Style de salle'), field('Style de la salle', style), dress);
-    // Light: the same controls as the « Éclairage » panel (live preview, one undo step on release).
-    section.append(...ambienceControls(room, editor));
-    const battery = el('input', { type: 'checkbox', checked: Boolean(room.battery) });
-    const capacity = el('input', { type: 'number', min: '1', max: '1000', step: '1', value: String(room.battery?.capacity ?? 30) });
-    const batteryChange = () => {
-      const latest = editor.document!;
-      editor.commit(battery.checked ? { ...latest, battery: { ...latest.battery, capacity: capacity.valueAsNumber } } : { ...latest, battery: undefined });
-    };
-    battery.onchange = batteryChange;
-    capacity.onchange = batteryChange;
-    section.append(el('h4', {}, 'Batterie'), el('label', { className: 'inline' }, battery, ' Exploration à batterie limitée'), field('Capacité', capacity));
-    section.append(capabilitiesBlock(room), ghostBlock(room));
+    section.append(el('p', { className: 'hint' }, 'Choisissez un objet dans la vue ou l’arborescence pour le régler.'));
     return section;
-  }
-
-  /** Ghost Protocol of the level (docs/31): one switch, a default message, the terminals that use it. */
-  function ghostBlock(room: Room) {
-    const block = el('div', { className: 'level-ghost' });
-    block.dataset.levelGhost = '';
-    const current = room.settings?.ghostProtocol;
-    const enabled = el('input', { type: 'checkbox', checked: current?.enabled ?? false });
-    const message = el('input', { maxLength: 240, value: current?.message ?? '', placeholder: 'Message par défaut des anciens codes' });
-    const terminals = room.entities.filter(entity => entity.mechanism?.type === 'terminal' && entity.mechanism.ghost);
-    const commit = () => {
-      const latest = editor.document!;
-      const ghostProtocol = enabled.checked || message.value.trim()
-        ? { enabled: enabled.checked, message: message.value.trim() || undefined } : undefined;
-      const settings = { ...latest.settings, ghostProtocol };
-      const empty = Object.values(settings).every(entry => entry === undefined);
-      editor.commit({ ...latest, settings: empty ? undefined : settings });
-    };
-    enabled.onchange = commit;
-    message.onchange = commit;
-    block.append(el('h4', {}, 'Ghost Protocol'),
-      el('p', { className: 'hint' }, 'Anciens codes d’archives fictives reconnus par les terminaux : une réaction humoristique, jamais une solution ni une sanction.'),
-      el('label', { className: 'inline' }, enabled, ' Activer pour ce niveau'), field('Message par défaut', message),
-      el('p', { className: 'hint' }, terminals.length
-        ? `Terminaux configurés : ${terminals.map(entity => entity.label).join(', ')}.`
-        : 'Aucun terminal n’a d’ancien code : réglez-les dans l’inspecteur d’un terminal.'));
-    return block;
-  }
-
-  /**
-   * Level settings (docs/30): for each robot capability, available from the start, after its
-   * floppy, or off in this room. « Défaut » keeps the campaign's choice (engine default otherwise).
-   */
-  function capabilitiesBlock(room: Room) {
-    const block = el('div', { className: 'level-capabilities' });
-    block.dataset.levelCapabilities = '';
-    block.append(el('h4', {}, 'Capacités du robot'), el('p', { className: 'hint' },
-      '« Par disquette » : la capacité s’installe en insérant une disquette de capacité qui l’accorde dans une console AGI-R qui l’accepte.'));
-    const names: Record<CapabilitySource, string> = { start: 'Dès le début', disk: 'Par disquette', off: 'Désactivée' };
-    for (const id of capabilityIds) {
-      const select = el('select', {});
-      const fallback = DEFAULT_CAPABILITY_SOURCES[id];
-      select.add(new Option(`Défaut (${fallback === 'disk' ? 'disquette photo portée' : names[fallback].toLowerCase()})`, ''));
-      for (const value of ['start', 'disk', 'off'] as const) select.add(new Option(names[value], value));
-      select.value = room.settings?.capabilities?.[id] ?? '';
-      select.onchange = () => setCapability(id, select.value as CapabilitySource | '');
-      block.append(field(capabilityLabels[id], select));
-    }
-    return block;
-  }
-
-  function setCapability(id: CapabilityId, value: CapabilitySource | '') {
-    const latest = editor.document!;
-    const capabilities = { ...latest.settings?.capabilities };
-    if (value) capabilities[id] = value;
-    else delete capabilities[id];
-    const settings = { ...latest.settings, capabilities: Object.keys(capabilities).length ? capabilities : undefined };
-    const empty = Object.values(settings).every(entry => entry === undefined);
-    editor.commit({ ...latest, settings: empty ? undefined : settings });
   }
 
   // ---- Specialised sections (IA-6, docs/25 § 6): plain words, no raw fields. ----
@@ -673,15 +571,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return section;
   }
 
-  /** Global light part chosen in the scene tree (its inspector section is outlined). */
-  let lightPart: LightPart | undefined;
-
   /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
   async function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
     const entity = editor.selection;
-    if (entity) lightPart = undefined;
-    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { lighting: room.lighting, battery: room.battery, size: roomSize(room), plan: room.floorPlan })}` : '';
+    const key = room ? `${entity?.id ?? 'room'}|${JSON.stringify(entity ?? { size: roomSize(room), plan: room.floorPlan?.rooms.length, count: room.entities.length })}` : '';
     if (!force && key === shown) return;
     // A control being used keeps its panel: the next change of selection rebuilds it.
     if (!force && container.contains(document.activeElement) && shown.split('|')[0] === key.split('|')[0]) return;
@@ -722,24 +616,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }
     // The selection may have changed while pictures were loading.
     if (shown === key) container.replaceChildren(body);
-    showLightPart();
   }
-
-  /** A global light part chosen in the scene tree: its section, outlined and in view. */
-  function showLightPart() {
-    for (const section of container.querySelectorAll<HTMLElement>('[data-light-part]')) {
-      if (section.dataset.lightPart === lightPart) {
-        section.dataset.focused = 'true';
-        section.scrollIntoView({ block: 'nearest' });
-      } else delete section.dataset.focused;
-    }
-  }
-  async function focusLight(part: LightPart) {
-    lightPart = part;
-    if (editor.selection) editor.select(undefined);
-    await render(true);
-  }
-
   const stop = editor.onChange(() => void render());
-  return { render: () => render(true), focusLight, dispose: () => { stop(); container.replaceChildren(); } };
+  return { render: () => render(true), dispose: () => { stop(); container.replaceChildren(); } };
 }

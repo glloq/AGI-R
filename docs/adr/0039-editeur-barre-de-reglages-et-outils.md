@@ -1,4 +1,4 @@
-# 0038 — Éditeur du Lab : bloc fichier, barre de réglages, outils de vue et retrait du panneau Tests
+# 0039 — Éditeur du Lab : bloc fichier, barre de réglages, outils de vue et retrait du panneau Tests
 
 Date : 2026-12-02.
 
