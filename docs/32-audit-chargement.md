@@ -355,3 +355,59 @@ La part qui reste au premier dessin est surtout le rendu lui-même (carte d'ombr
 Depuis C6, `main.ts` lance les imports du jeu dès ~220 ms : le gain ne justifie pas un plugin de build et une copie de la logique des routes dans le HTML.
 
 Restent : C8 (moins de variantes de matériaux), C11 (outils d'édition et plan 2D sans Three.js), les décisions C9 (animation d'attente sur le compositeur) et C10 (service worker), et la qualification sur matériel réel.
+
+## 9. Chargement selon les besoins du niveau : état et plan (2026-12-02)
+
+Question : un niveau qui n'utilise ni les ombres, ni le projecteur photo, ni les lentilles et miroirs (ou un autre mécanisme coûteux) évite-t-il de charger le code et les ressources correspondants ?
+
+### 9.1 Ce qui est déjà chargé à la demande
+
+Routes (Lab, Player, plan 2D, banc de mesure), une salle par morceau (sauf les salles de présentation, voir 9.2), images des salles, GLB détaillé du robot (sur demande), chargeur et exporteur GLTF, vignettes du catalogue (à son ouverture), reflets d'environnement (profil fluide seulement), masque des lampes (salles avec plan d'étage seulement), écrans de console (salles avec console), contexte audio (premier son). Le kit ne construit que les objets présents dans la salle.
+
+### 9.2 Ce qui est chargé pour tous les niveaux sans être utile à tous
+
+Code (taille compressée estimée par module, build actuel) :
+
+| Famille | Ko gzip | Utile seulement si |
+|---|---:|---|
+| Outils d'édition du Lab (éditeur, inspecteur, plan, arbre, éclairage, modèles, objectifs) | **59** | on passe en édition |
+| Photo, projecteur, optique photo (lots O0–O7) | 15 | la salle a un mécanisme photo, ou le joueur utilise l'appareil |
+| Fabrique de tous les objets du kit (`kit/assets.ts`) | 10 | (chaque salle n'en utilise qu'une partie) |
+| Plan d'étage (pièces, masque des lampes) | 9 | la salle a un plan d'étage |
+| Couches de débogage du Lab | 4 | une couche est cochée |
+| Édition 3D dans la session | 4 | édition |
+| Consoles AGI-R | 4 | la salle a une console |
+| Lasers (traceur) | 3 | la salle a un émetteur de rayon |
+| Blocs poussables, ascenseurs, terrain | 3 | ces mécanismes sont présents |
+| Vue robot (HUD caméra) | 2 | capacité caméra |
+| **Total** | **~114** | sur ~380 Ko de JavaScript compressé au démarrage |
+
+Exemple : la salle simple « Portes et commandes » télécharge **383 Ko**, plus que la vitrine (371 Ko). Toutes les salles de présentation sont regroupées dans un seul morceau (`presentation-maps`, 15 Ko), lentilles et filtres compris.
+
+Exécution (GPU et CPU), à chaque niveau :
+- **Ombre du soleil toujours rendue**, même quand le niveau n'a aucune ombre fonctionnelle (le seul indice d'ombre garanti est le spot d'indice, `light.shadows`). Mesuré (§ 5) : sans elle, +37 % d'images en rendu logiciel, et des shaders plus courts à compiler au chargement.
+- **Préchauffage des variantes du projecteur** dès que la capacité n'est pas interdite, même dans une salle sans aucun mécanisme photo.
+- Les 3 spots de projection (sans mémoire tant qu'ils ne projettent pas) et le patch de shader des projections sont installés dans toutes les vues ; peu coûteux.
+
+### 9.3 Réponse courte
+
+Le chargement est modulaire **par route et par salle**, pas **par mécanisme** : la logique et le rendu de tous les mécanismes sont liés statiquement dans la session (`World` et `View` importent tout). En octets, les mécanismes pèsent peu (~45 Ko gzip). Le plus gros poste inutile pour jouer est l'éditeur du Lab (59 Ko). Le coût le plus important d'un mécanisme non utilisé est **à l'exécution** : ombres décoratives et préchauffage du projecteur.
+
+### 9.4 Plan proposé : « besoins du niveau »
+
+Une fonction pure `levelNeeds(room, capabilities)` (`src/content/`, testée) dit ce que la salle validée utilise : photo (lecteur, indice photo, capteur de projecteur, matrice, écrans de secret visuel, disquettes photo), images optiques (miroir, lentille, séparateur, prisme, filtre), lasers, consoles, plan d'étage, spot d'indice d'ombre, blocs, ascenseurs, terrain, capacités lampe, caméra et projecteur. La session et la vue s'en servent. La logique de validation et de rejeu reste complète.
+
+Lot N1 — exécution (gain principal, risque faible) :
+1. Profil éco : aucune ombre décorative si le niveau n'a pas d'indice d'ombre (`shadowMap` désactivé, shaders sans code d'ombre). Le spot d'indice garde la sienne dans tous les profils ; ombres du projecteur seulement pendant une projection. Test de lisibilité des indices obligatoire.
+2. Préchauffage : variantes du projecteur seulement si le niveau a un besoin photo (sinon compilées au premier usage de P).
+3. `PhotoProjection` créée à la première projection (prévu au lot LS-6).
+
+Lot N2 — téléchargement :
+1. Outils d'édition du Lab chargés à la première entrée en édition (C11) : −59 Ko pour jouer.
+2. Un morceau par salle de présentation : −10 à −13 Ko par salle.
+3. Rendu et HUD de la photo, plan d'étage, consoles, couches de débogage : modules chargés avant la construction de la vue quand le niveau en a besoin, ou au premier usage (couches de débogage), ou en tâche de fond après « prêt » (appareil photo du robot, utilisable partout) : ~30 Ko de moins sur une salle simple.
+4. Fabrique du kit découpée par famille d'objets, chargée selon les objets présents : à mesurer avant (10 Ko gzip).
+
+Non proposé pour l'instant : découper la logique de `World` en greffons par mécanisme. Le gain est faible en octets (~20 Ko), et la validation atomique, les instantanés et le rejeu supposent toute la logique présente. Le risque de régression est élevé. À reconsidérer si la campagne ajoute des mécanismes lourds.
+
+Estimation pour une salle simple jouée dans le Lab : ~380 → ~280 Ko de JavaScript compressé. En profil éco sans indice d'ombre, une cadence nettement meilleure (+37 % mesuré sur la vitrine en rendu logiciel) et moins de shaders à compiler au chargement.
