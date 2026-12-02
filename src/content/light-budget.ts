@@ -54,9 +54,13 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
     enabled.push(on);
     casting.push(cast);
   }
-  const sun = sunOn && slots > 0;
+  // Eco keeps the shadows the room's author asked for (clue spot, lights with `shadows`), not the
+  // default ones nobody asked for: the sun's and the robot lamp's. A room without authored shadows
+  // then renders no shadow map at all and its shaders carry no shadow code (docs/32 § 9, N1).
+  const decorative = profile !== 'eco';
+  const sun = decorative && sunOn && slots > 0;
   if (sun) slots--;
-  return { enabled, casting, culled, sun, robotLamp: slots > 0 };
+  return { enabled, casting, culled, sun, robotLamp: decorative && slots > 0 };
 }
 
 /**

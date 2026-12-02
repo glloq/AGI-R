@@ -13,7 +13,11 @@ import { acquireRenderer, releaseRenderer } from './renderer-pool';
 installProjectionClip();
 import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
-import { DebugOverlay, NO_DEBUG, opticReason, type DebugLayers } from './debug-layers';
+import type { DebugLayers } from './debug-layers';
+
+/** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
+type DebugModule = typeof import('./debug-layers');
+const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
 import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import type { RobotVisual } from './robot-visual';
@@ -122,7 +126,7 @@ export class View {
   private readonly contact = new ContactShadows();
   private contactDirty = true;
   /** Debug layers of the Studio (collision boxes, lights, zones); off by default. */
-  private readonly debug = new DebugOverlay();
+  private debug?: { module: DebugModule; overlay: InstanceType<DebugModule['DebugOverlay']> };
   private debugLayers: DebugLayers = NO_DEBUG;
   /** Entities whose contact shadow follows them (looked up by id every frame). */
   private get moving() {
@@ -164,6 +168,13 @@ export class View {
   /** True while the orbit camera is still easing towards its placement (frames continue). */
   settling = false;
   private shadowsDirty = true;
+  /**
+   * Lights whose shadow alone must be redrawn (the projector or the robot lamp moved): the others
+   * keep their cached map (docs/32 § 5, M4). `shadowsDirty` still redraws them all.
+   */
+  private readonly dirtyLights = new Set<T.Object3D>();
+  /** The shadow-casting lights of this view (all created with it), found once. */
+  private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
@@ -224,7 +235,7 @@ export class View {
     this.projection = new PhotoProjection(photo, this.scene);
     this.scene.background = new T.Color('#101d27');
     // Room lighting: ambient level and colour, optional overhead sun (closed rooms may omit it).
-    this.scene.add(this.hemisphere, this.fill, this.contact.group, this.debug.group);
+    this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
     this.roomMask = new RoomLightMask(world.room.floorPlan);
@@ -358,12 +369,28 @@ export class View {
   setDebug(layers: DebugLayers) {
     this.debugLayers = layers;
     this.changes++;
+    if (this.debug || !Object.values(layers).some(Boolean)) return;
+    // First layer ticked: the overlay's module (geometry of colliders, cones, zones, rays) loads now.
+    void import('./debug-layers').then(module => {
+      if (this.disposed || this.debug) return;
+      this.debug = { module, overlay: new module.DebugOverlay() };
+      this.scene.add(this.debug.overlay.group);
+      this.changes++;
+    });
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
-    this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
+    if (this.shadowsDirty || this.dirtyLights.size) {
+      this.castingLights ??= this.lights();
+      for (const light of this.castingLights) {
+        light.shadow.autoUpdate = false;
+        light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
+      }
+      this.renderer.shadowMap.needsUpdate = true;
+    } else this.renderer.shadowMap.needsUpdate = false;
     this.shadowsDirty = false;
+    this.dirtyLights.clear();
     this.renderer.info.reset();
     // View-space clip planes of the projector's mirror images (they follow the camera).
     this.camera.updateMatrixWorld();
@@ -391,14 +418,15 @@ export class View {
 
   /** The scene and camera as the next frame shows them (no GPU work). */
   private stage(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
-    if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debug.group.children.some(child => child.visible)) {
-      if (this.debug.update(world, this.debugLayers)) this.changes++;
-      const counts = this.debug.counts;
+    const debug = this.debug;
+    if (debug && (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || debug.overlay.group.children.some(child => child.visible))) {
+      if (debug.overlay.update(world, this.debugLayers)) this.changes++;
+      const counts = debug.overlay.counts;
       this.renderer.domElement.dataset.debugLayers = `${this.debugLayers.colliders ? counts.colliders : 0},${this.debugLayers.lights ? counts.lights : 0},${this.debugLayers.zones ? counts.zones : 0},${this.debugLayers.optics ? counts.optics : 0}`;
       // Why each beam ended (Lab): written when it changes, read by the debug panel.
       if (this.debugLayers.optics) {
         const label = (id: string) => world.room.entities.find(entity => entity.id === id)?.label ?? id;
-        const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${opticReason(end, label)}`).join('\n');
+        const reasons = world.opticalResult.ends.map(({ source, end }) => `${label(source)} : ${debug.module.opticReason(end, label)}`).join('\n');
         if (this.renderer.domElement.dataset.opticReasons !== reasons) this.renderer.domElement.dataset.opticReasons = reasons;
       }
     }
@@ -485,7 +513,7 @@ export class View {
       const key = lamp ? `${world.player.map(value => value.toFixed(3)).join(',')}|${world.heading.toFixed(3)}|${world.body.head.toFixed(3)}|${world.body.aim.join(',')}` : 'off';
       if (key !== this.lampShadowKey) {
         this.lampShadowKey = key;
-        this.shadowsDirty = true;
+        this.dirtyLights.add(this.lamp);
       }
     }
     if (this.contactDirty) {
@@ -566,8 +594,8 @@ export class View {
       }
     }
     const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
-    // The projector casts shadows: refresh shadow maps when it moves or switches.
-    if (moved) this.shadowsDirty = true;
+    // The projector casts shadows: refresh its maps (only theirs) when it moves or switches.
+    if (moved) for (const spot of this.projection.lights) this.dirtyLights.add(spot);
     this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
     this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
     this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
@@ -749,6 +777,12 @@ export class View {
     this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn);
     this.sun.castShadow = this.sunOn && this.shadowPlan.sun;
     this.lamp.castShadow = this.shadowPlan.robotLamp;
+    // A light that no longer casts gives its shadow map back (eco: no default shadows).
+    for (const light of [this.sun, this.lamp]) {
+      if (light.castShadow || !light.shadow.map) continue;
+      light.shadow.map.dispose();
+      light.shadow.map = null;
+    }
     this.lampShadowKey = '';
     const canvas = this.renderer.domElement;
     canvas.dataset.lightsCulled = String(this.roomLights.culled);
@@ -1159,13 +1193,22 @@ export class View {
     if (live()) this.renderer.domElement.dataset.shaderWarmup = 'done';
   }
 
+  /** Every light of the scene that has a shadow (lit or not, casting or not). */
+  private lights() {
+    const lights: (T.Object3D & { shadow: T.LightShadow })[] = [];
+    this.scene.traverse(object => {
+      if ((object as { shadow?: T.LightShadow }).shadow) lights.push(object as T.Object3D & { shadow: T.LightShadow });
+    });
+    return lights;
+  }
+
   invalidateShadows() {
     this.changes++;
     this.shadowsDirty = true;
   }
 
   dispose() {
-    this.debug.dispose();
+    this.debug?.overlay.dispose();
     this.disposed = true;
     this.visual?.dispose();
     this.lowPoly.dispose();

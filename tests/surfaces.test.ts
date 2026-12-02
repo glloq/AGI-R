@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { proceduralMaterialIds, surfaceMaterials } from '../src/content/surface-materials';
 import { roomSchema } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
-import { faceSurface, materialKey, parseMaterialKey, surfacePatches } from '../src/rendering/surfaces/geometry';
+import { faceSurface, materialKey, parseMaterialKey } from '../src/rendering/surfaces/geometry';
+import { surfacePatches } from '../src/rendering/surfaces/patches';
 
 const wall = {
   position: [0, 1.2, -2] as [number, number, number], size: [4, 2.4, 0.15] as [number, number, number],

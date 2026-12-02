@@ -37,9 +37,10 @@ it('le spot à ombre (indice) garde son ombre dans tous les profils, avant les a
   expect(room.setBudget('fluid', true)).toEqual({ sun: false, robotLamp: false, roomLights: 3 });
 });
 
-it('une salle sans lampe à ombre laisse la place au soleil puis à la lampe du robot', () => {
+it('une salle sans lampe à ombre laisse la place au soleil puis à la lampe du robot, sauf en économique', () => {
   const { room } = lights(light('plain', 'point', false));
-  expect(room.setBudget('eco', true)).toEqual({ sun: true, robotLamp: false, roomLights: 0 });
-  expect(room.setBudget('eco', false)).toEqual({ sun: false, robotLamp: true, roomLights: 0 });
+  // Eco keeps only the shadows the author asked for: none here, no shadow map at all (docs/32 § 9).
+  expect(room.setBudget('eco', true)).toEqual({ sun: false, robotLamp: false, roomLights: 0 });
+  expect(room.setBudget('eco', false)).toEqual({ sun: false, robotLamp: false, roomLights: 0 });
   expect(room.setBudget('normal', true)).toEqual({ sun: true, robotLamp: true, roomLights: 0 });
 });
