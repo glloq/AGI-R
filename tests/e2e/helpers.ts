@@ -221,10 +221,11 @@ export async function setProfile(page: Page, profile: 'eco' | 'normal' | 'fluid'
   await settings(page, dialog => dialog.locator('[data-profile]').selectOption(profile));
 }
 
-/** Shows the tests panel (simulation, replay, files), closed by default in play. */
-export async function openTests(page: Page) {
-  const toggle = page.getByRole('button', { name: 'Tests', exact: true });
-  if (await toggle.getAttribute('aria-pressed') !== 'true') await toggle.click();
+/** Opens a file dialog of the header (« Charger » or « Exporter »), where the file tools are. */
+export async function openFiles(page: Page, name: 'Charger' | 'Exporter') {
+  const dialog = page.getByRole('dialog', { name: name === 'Charger' ? 'Charger une scène' : 'Exporter la scène' });
+  if (!await dialog.isVisible()) await page.getByRole('button', { name, exact: true }).click();
+  return dialog;
 }
 
 /** Opens a scene, or a station of a presentation room (former scene keys), from the menus. */
@@ -307,23 +308,19 @@ export async function turnSteps(page: Page, steps: number, clock = false) {
   await expect(page.locator('canvas[data-robot-model]')).toBeFocused();
 }
 
-/** Opens the « ⋯ » menu of the editor's view tools (actions on the selection). */
-async function openEditorActions(page: Page) {
-  const menu = page.locator('[data-selection-actions]');
-  if (await menu.getAttribute('open') === null) await menu.locator('summary').click();
-  return menu;
-}
-
-/** Runs an action on the selection from the « ⋯ » menu (Dupliquer, Verrouiller, Centrer la vue…). */
+/** Runs an action on the selection from the bar over the view (Dupliquer, Verrouiller, Centrer la vue…). */
 export async function editorAction(page: Page, name: string) {
-  const menu = await openEditorActions(page);
-  await menu.getByRole('button', { name, exact: true }).click();
+  await page.locator('.editor-topbar').getByRole('button', { name, exact: true }).click();
 }
 
-/** Aligns the selection from the « ⋯ » menu. */
+/** Aligns the selection from the bar over the view. */
 export async function editorAlign(page: Page, value: string) {
-  const menu = await openEditorActions(page);
-  await menu.getByLabel('Aligner la sélection').selectOption(value);
+  await page.locator('.editor-topbar').getByLabel('Aligner la sélection').selectOption(value);
+}
+
+/** Chooses a tool of the view (Vue, Sélection, Déplacer, Tourner, Échelle). */
+export async function editorTool(page: Page, name: 'Vue' | 'Sélection' | 'Déplacer' | 'Tourner' | 'Échelle') {
+  await page.locator('.editor-tools').getByRole('button', { name, exact: true }).click();
 }
 
 /**

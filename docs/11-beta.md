@@ -43,8 +43,8 @@ Pour chaque salle : un indice nécessaire reste visible dans tous les profils ; 
 2. Glisser des éléments du catalogue dans la vue 3D, les régler dans le panneau de droite (dimensions, matériau par face, marquages, lumières, liaisons) ; annuler et rétablir.
 3. « Style de la salle » : habiller sol, murs, plafond et lumière en une étape.
 4. Secret visuel : importer les images A et B comme textures, puis les poser sur deux faces dans l’inspecteur.
-5. Désactiver « Éditer » pour jouer la salle, puis y revenir ; activer les couches de débogage (collisions, lumières, zones) dans le panneau Tests.
-6. **Échanger** : « Exporter la salle avec ses images » écrit un seul fichier JSON ; « Ouvrir une salle JSON » le rouvre ailleurs avec ses textures. Le même panneau exporte la salle en GLB pour Blender, puis réimporte le GLB remodelé : les liaisons et les collisions restent celles du JSON. Il exporte aussi le pack de kit et active un pack remodelé ; « Revenir au kit procédural » l’annule.
+5. Désactiver « Éditer » pour jouer la salle, puis y revenir ; dans la vue, essayer les outils (main, sélection, déplacer, tourner, échelle) et la barre de réglages (grille, rotation, actions sur la sélection).
+6. **Échanger** : « Exporter » puis « Exporter la salle avec ses images » écrit un seul fichier JSON ; « Charger » puis « Ouvrir une salle JSON » le rouvre ailleurs avec ses textures. La fenêtre « Exporter » exporte la salle en GLB pour Blender, puis réimporte le GLB remodelé : les liaisons et les collisions restent celles du JSON. Il exporte aussi le pack de kit et active un pack remodelé ; « Revenir au kit procédural » l’annule.
 
 À vérifier : rien ne se perd entre l’édition et le jeu ; un fichier modifié à la main est refusé avec un message clair ; la salle rouverte se joue à l’identique.
 
@@ -52,7 +52,6 @@ Pour chaque salle : un indice nécessaire reste visible dans tous les profils ; 
 
 Noter : le lien exact (avec `scene` et `station`), le navigateur et la machine (processeur, carte graphique, mémoire), le profil graphique, les étapes suivies, le résultat attendu et le résultat observé. Joindre si possible :
 
-- le **rejeu** (« Exporter l’état et le rejeu » dans le panneau Tests) : il rejoue les mêmes actions au même tick ;
 - la **salle** (« Exporter la salle avec ses images ») si elle a été modifiée ;
 - les **mesures** exportées depuis Benchmark pour un problème de lenteur.
 

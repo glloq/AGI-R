@@ -6,7 +6,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 
 ## Principes
 
-- **Pas de troisième éditeur.** Le Studio assemble les modules existants : moteur (`session.ts`), édition 3D (`sandbox-editor.ts`), champs communs (`entity-fields.ts`), palette (`content/pieces.ts`), prefabs, scènes de référence (`lab-catalog.ts`), validation (`sandbox-checks.ts`), textures (`studio-textures.ts`).
+- **Pas de troisième éditeur.** Le Studio assemble les modules existants : moteur (`session.ts`), édition 3D (`sandbox-editor.ts`), champs communs (`entity-fields.ts`), palette (`content/pieces.ts`), prefabs, scènes de référence (`lab-catalog.ts`), textures (`studio-textures.ts`).
 - **Une seule source de vérité** : le document de salle JSON (v6), validé par `roomSchema` à chaque modification. Toute édition est annulable.
 - **Ne jamais permettre ce que le moteur ne reproduit pas.** Les collisions sont des boîtes alignées sur les axes (AABB), plus des boîtes composées pour le mobilier. La rotation est donc limitée aux quarts de tour. Les autres pas de rotation apparaissent désactivés, avec leur raison, jusqu’à l’arrivée de collisions orientées testées (OBB).
 - **Indices garantis.** Le mode économique ne réduit jamais un indice : un marquage `clue` reste lisible, la lampe à ombre fonctionnelle est conservée.
@@ -18,34 +18,38 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | Élément | Rôle |
 |---|---|
 | AGI-R Lab | Nom de l’outil |
-| Nom de la scène, ↺ | Scène chargée ; ↺ la recommence depuis le début (« Réinitialiser la scène ») |
-| Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON |
-| Exporter | Fenêtre : salle JSON, ou salle avec ses images en un seul fichier |
-| Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| **Bloc fichier** (encadré) | Tout ce qui concerne le fichier de la salle, juste après « AGI-R Lab » : |
+| · Nom de la scène, ↶ ↷ | Scène ou fichier ouvert ; en édition, Annuler et Rétablir à côté du nom (<kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>). Le bouton « Réinitialiser la scène » est retiré : recharger la page relance la scène |
+| · Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images), « Plan 2D et fichiers », textures importées |
+| · Exporter | Fenêtre : salle JSON, salle avec ses images en un seul fichier, kit low poly et échanges Blender (GLB de la salle, pack de kit) |
+| · Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| · Statut | Une ligne sous le bloc après une ouverture ou un export (erreur de schéma, images importées) |
 | Plan | En édition seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
 | Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
 | Éclairage | En édition seulement. Panneau flottant de toutes les lumières, fermé quand on repasse en jeu |
 | ? | Aide (commandes, objectif) |
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
 
-- **Panneaux** : un bouton au bord gauche de la vue ouvre ou ferme le panneau de gauche (catalogue et arborescence). Un bouton au bord droit fait de même pour l’inspecteur, et l’onglet « Tests » en bas de la vue ouvre les outils de test. Les largeurs se règlent avec les séparateurs, et le choix est retenu par le navigateur.
-- **Outils de la vue** (en haut à droite, en colonne) : Sélection (pointeur), Déplacer (flèches), Tourner (anneau), Vue (main). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran. À leur gauche, deux curseurs verticaux :
-  - « Grille » règle le pas des déplacements et des poses : libre, 1 cm, 5 cm, 10 cm, 25 cm (par défaut), 50 cm ou 1 m ;
-  - « Rotation » règle le pas de l’anneau vertical et de <kbd>R</kbd> (<kbd>Maj</kbd>+<kbd>R</kbd> : sens inverse) : 1°, 5°, 15°, 45° ou 90°. Décor, mobilier et blocs tournent librement ; leurs collisions suivent l’empreinte tournée, découpée en tranches de 10 cm alignées sur les axes ([ADR 0023](adr/0023-rotation-libre-par-tranches.md)). Les mécanismes gardent les quarts de tour, car leurs directions (porte, rayon, capteur) suivent les axes : avec un pas plus fin, ils refusent en le disant. Coucher un objet sur le côté (anneaux X et Z) reste par quarts de tour.
+- **Panneaux** : un bouton au bord gauche de la vue ouvre ou ferme le panneau de gauche (catalogue et arborescence). Un bouton au bord droit fait de même pour l’inspecteur. Les largeurs se règlent avec les séparateurs, et le choix est retenu par le navigateur. La vue 3D occupe toute la hauteur sous l’en-tête : il n’y a plus de panneau « Tests » en dessous ([ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md)).
+- **Barre de réglages** (fine barre en haut de la vue, en édition) :
+  - « Grille » : pas des déplacements, des flèches, de l’échelle et des poses : libre, 1 cm, 5 cm (par défaut), 10 cm, 25 cm, 50 cm ou 1 m ;
+  - « Rotation » : pas de l’anneau vertical et de <kbd>R</kbd> (<kbd>Maj</kbd>+<kbd>R</kbd> : sens inverse) : 1°, 5°, 10° (par défaut), 15°, 30°, 45° ou 90°. Décor, mobilier et blocs tournent librement ; leurs collisions suivent l’empreinte tournée, découpée en tranches de 10 cm alignées sur les axes ([ADR 0023](adr/0023-rotation-libre-par-tranches.md)). Les mécanismes, rampes et objets couchés gardent les quarts de tour (leurs directions suivent les axes) : avec un pas plus fin, ils tournent d’un quart de tour et l’éditeur le dit ;
+  - les actions sur la sélection, grisées sans sélection : Supprimer, Dupliquer, Tourner du pas, Coucher ¼ X et ¼ Z, Aligner (liste), Lier et Délier, puis Centrer la vue, Masquer, Verrouiller, Isoler et Tout afficher (toujours actif). Le menu « ⋯ » qui ouvrait une fenêtre est retiré.
+- **Outils de la vue** (en haut à droite, en colonne, de haut en bas) : Vue (main, choisie par défaut : glisser tourne la vue, rien n’est choisi), Sélection (pointeur), Déplacer (flèches), Tourner (anneaux), Échelle (poignées à cube : glisser une poignée étire ou réduit la sélection sur son axe, au pas de la grille ; la face opposée reste en place, et le dessous en hauteur). Juste sous Échelle, « Garder les proportions » (chaîne) se coche ou se décoche d’un clic : l’échelle change alors les trois axes ensemble, et l’inspecteur aussi (ses trois boutons d’axes suivent). Ce sont des icônes, avec leur nom en info-bulle et pour les lecteurs d’écran.
 - **Outils qui visent dans la vue**, placés là où ils s’appliquent :
   - « Viser une cible » dans la section d’un spot ou d’un projecteur ;
   - « Relier dans la vue » dans la section Signaux ;
   - « Placer le départ du robot » dans le panneau de la salle (rien de sélectionné).
 - **Navigation** (en bas à droite) :
   - un cube suit l’orientation de la caméra. Un clic sur une face donne la vue de ce côté : Dessus, Sud (« Face »), Est, Nord, Ouest. Glisser le cube fait tourner la vue autour du point regardé ;
-  - des flèches tournent la vue de 45° à gauche ou à droite et l’inclinent vers le haut ou vers l’horizon ;
-  - deux boutons donnent la vue d’ensemble (¾) et la vue autour du départ du robot ;
-  - deux curseurs avec icônes règlent la distance (zoom, jusqu’à 60 m pour les grands plans d’étage) et la hauteur du point regardé.
-- **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages. En édition, il passe en haut à gauche.
+  - à gauche du cube, le curseur vertical du zoom : vers le haut, la caméra se rapproche (jusqu’à 0,4 m ; en bas, 60 m pour les grands plans d’étage) ;
+  - à droite du cube, le curseur vertical de la hauteur de la caméra (sol → plafond).
+  Les six boutons qui étaient sous le cube (tourner de 45°, incliner, vue d’ensemble, robot) sont retirés : le cube, la souris et le clavier font la même chose.
+- **Mesures en option** : le compteur (images par seconde, appels de rendu) n’apparaît que si « Afficher les mesures » est coché dans Réglages. En édition, il passe en haut à gauche, sous la barre de réglages.
 - **En jeu**, seule la vue du jeu reste, sur toute la largeur. L’objectif de la scène apparaît quelques secondes en bandeau. Une salle créée dans le Studio garde son propre message.
 - **Icônes** : SVG en ligne (`apps/icons.ts`), sans police ni fichier à charger. Elles prennent la couleur du bouton.
 
-Le **plan 2D** n’est plus un onglet séparé : « Plan 2D et fichiers » (panneau Tests) ouvre la salle en cours dans le plan 2D (GLB, packs Blender) et « Revenir au Studio 3D » la rapporte dans l’éditeur 3D. Les deux outils travaillent sur le même monde.
+Le **plan 2D** n’est plus un onglet séparé : « Plan 2D et fichiers » (fenêtre « Charger ») ouvre la salle en cours dans le plan 2D (GLB, packs Blender) et « Revenir au Studio 3D » la rapporte dans l’éditeur 3D. Les deux outils travaillent sur le même monde.
 
 ## Responsabilités des panneaux
 
@@ -54,7 +58,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 | Panneau | Rôle | Contenu |
 |---|---|---|
 | Gauche | **Choisir et ajouter** | Onglet Catalogue : ajouter un élément, en le glissant dans la vue ou d’un clic (posé au centre ou à la place libre la plus proche). Onglet Arborescence : choisir un objet, le lier, régler la Lumière globale, rechercher dans la salle, masquer. On choisit aussi un objet d’un clic dans la vue |
-| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir et les actions sur la sélection (menu « ⋯ ») sont dans la colonne d’outils de la vue, comme les curseurs Grille et Rotation ([docs/25](25-inspecteur-apparence.md)) |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir sont dans l’en-tête, à côté du nom de la scène ; les actions sur la sélection et les pas Grille et Rotation dans la barre en haut de la vue ([docs/25](25-inspecteur-apparence.md)) |
 
 Ce qui a changé :
 
@@ -224,7 +228,7 @@ Le menu « Scène » propose la vitrine, sept salles de présentation fermées (
 
 ## Couches de débogage
 
-Le panneau Tests propose trois couches dessinées par-dessus la salle. Les **boîtes de collision** sont celles qu’utilise le déplacement, y compris les portes, blocs et ascenseurs, à leur position du moment. Les **lumières** montrent le cône de chaque spot et la portée de chaque lampe. Les **zones** de déclenchement sont invisibles en jeu. Les couches restent actives quand on change de scène ou qu’on édite.
+Retirées de l’interface le 2026-12-02 avec le panneau Tests ([ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md)). Le moteur garde les couches (boîtes de collision, cônes des lumières, zones, optique : `session.setDebug`, chargées à la demande) ; aucune commande du Lab ne les active plus. De même, la pause et le pas à pas, la vérification et l’export du rejeu, les signaux en direct et la matrice de validation du Sandbox n’ont plus d’interface : leurs modules (`runtime/replay.ts`, `core/sandbox-check.ts`) restent testés en unitaire. La trace des signaux reste dans la page sans être affichée (`[data-trace]`, diagnostic des tests).
 
 ## Style de salle
 
@@ -232,7 +236,7 @@ Dans le panneau de la salle (aucun objet sélectionné), « Style de salle » pr
 
 ## Secret visuel en deux images
 
-La fenêtre « Secret visuel… » est retirée du Studio : un secret visuel se monte maintenant avec les textures des objets. On importe les images A et B (panneau Tests, « Textures importées »), puis on les pose comme matériau d’une face dans l’inspecteur. Le générateur (`content/visual-secret.ts`, partage aléatoire et moiré) et les scènes d’optique qui l’utilisent restent en place.
+La fenêtre « Secret visuel… » est retirée du Studio : un secret visuel se monte maintenant avec les textures des objets. On importe les images A et B (fenêtre « Charger », « Textures importées »), puis on les pose comme matériau d’une face dans l’inspecteur. Le générateur (`content/visual-secret.ts`, partage aléatoire et moiré) et les scènes d’optique qui l’utilisent restent en place.
 
 En jeu : photographier A en vue robot, se placer face à B à peu près à la même distance, puis projeter (P). La projection se cale sur l’écran et le code apparaît. Une image de la bibliothèque livrée (`img-…`) se choisit comme une texture dans « Apparence ».
 

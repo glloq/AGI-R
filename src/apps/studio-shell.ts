@@ -11,18 +11,24 @@ import { icon } from './icons';
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
  * browser (a convenience: nothing breaks without storage).
  */
-export function studioLayout(host: HTMLElement, title: string, inspector: string, tests: string) {
+export function studioLayout(host: HTMLElement, title: string, inspector: string, files: { load: string; export: string }) {
   const templates = Object.entries(roomTemplates).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
   host.innerHTML = `
     <section class="workspace studio-shell" data-studio>
       <div class="toolbar studio-top">
         <p class="studio-brand">AGI-R Lab</p>
-        <div class="studio-title"><h1></h1>
-          <button type="button" class="icon-button" data-reset aria-label="Réinitialiser la scène" title="Recommencer la scène depuis le début">${icon('reset')}</button></div>
-        <div class="studio-actions">
-          <button type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle">${icon('folder')}<span>Charger</span></button>
-          <button type="button" data-open-export title="Télécharger la salle en cours">${icon('download')}<span>Exporter</span></button>
+        <div class="studio-file" role="group" aria-label="Fichier de la salle">
+          <div class="studio-title"><h1></h1>
+            <span class="studio-history">
+              <button type="button" class="icon-button" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
+              <button type="button" class="icon-button" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
+            </span></div>
+          <button type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}<span>Charger</span></button>
+          <button type="button" data-open-export title="Télécharger la salle en cours, échanges avec Blender">${icon('download')}<span>Exporter</span></button>
           <button type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <output class="studio-file-status" data-edit-status role="status"></output>
+        </div>
+        <div class="studio-actions">
           <button type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <button type="button" data-open-level data-edit-only title="Réglages du niveau : taille, départ, style, ambiance, batterie, capacités du robot">${icon('robot')}<span>Niveau</span></button>
@@ -35,14 +41,18 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <h2>Charger une scène</h2>
         <label for="lab-scene">Scène</label> <select id="lab-scene" data-scene></select>
         <span class="studio-scene" data-station-wrap hidden><label for="lab-station">Station</label> <select id="lab-station" data-station></select></span>
-        <p><button type="button" data-load-file>Ouvrir un fichier de salle (JSON)…</button></p>
+        <label for="studio-room-file">Ouvrir une salle JSON (seule ou avec ses images)</label>
+        <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
+        <p><button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button></p>
+        ${files.load}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-export aria-label="Exporter la scène">
         <h2>Exporter la scène</h2>
         <p class="hint">La salle telle qu’elle est (éditée ou non), validée par le schéma.</p>
-        <p class="actions"><button type="button" data-export-json>Salle JSON</button>
-          <button type="button" data-export-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Salle avec ses images (un fichier)</button></p>
+        <p class="actions"><button type="button" data-room-export>Exporter la salle JSON</button>
+          <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button></p>
+        ${files.export}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-new-room aria-label="Nouvelle scène">
@@ -66,7 +76,7 @@ ${floorPlanMarkup}
         <p data-guide></p>
         ${controlsHelp}
         <h3>En édition</h3>
-        <p>Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · glisser l’objet : le déplacer · <kbd>R</kbd> : quart de tour · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>. Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer, barre Dessus / ¾ / Face / Robot.</p>
+        <p>Outils à droite de la vue : main (déplacer la vue, par défaut), sélection, déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic : plusieurs) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection. Vue : glisser dans le vide pour tourner, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour déplacer, molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
@@ -103,21 +113,20 @@ ${floorPlanMarkup}
         <div class="studio-center">
           <button type="button" class="studio-edge studio-edge-left" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue" title="Catalogue et arborescence">${icon('panelLeft')}</button>
           <button type="button" class="studio-edge studio-edge-right" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur" title="Inspecteur">${icon('panelRight')}</button>
-          <button type="button" class="studio-edge studio-edge-bottom" data-toggle-panel="tests" aria-pressed="false" aria-label="Tests" title="Outils de test : simulation pas à pas, rejeu, trace, fichiers">${icon('flask')}<span>Tests</span></button>
           <div class="stage">
             <span class="robot-aim" aria-hidden="true">+</span>
             <output data-hud>Initialisation WebGL 2…</output>
             <output data-status role="status"></output>
             <p class="stage-toast" data-toast hidden></p>
+            <output data-trace hidden></output>
           </div>
-          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : clic pour choisir, glisser l’objet pour le déplacer, <kbd>R</kbd> quart de tour ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, barre Dessus / ¾ / Face / Robot.</p>
+          <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
           ${inspector}
         </aside>
       </div>
-      <section class="studio-tests" data-panel="tests" aria-label="Outils de test">${tests}</section>
     </section>`;
   host.querySelector('h1')!.textContent = title;
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
@@ -158,8 +167,8 @@ ${floorPlanMarkup}
       shell.toggleAttribute(`data-hide-${name}`, !visible);
       toggle.setAttribute('aria-pressed', String(visible));
     };
-    // Catalogue and inspector open by default (edit mode only); the tests panel stays closed.
-    apply(name === 'tests' ? remember('tests-hidden') === 'false' : remember(`${name}-hidden`) !== 'true');
+    // Catalogue and inspector open by default (edit mode only).
+    apply(remember(`${name}-hidden`) !== 'true');
     toggle.onclick = () => {
       const visible = toggle.getAttribute('aria-pressed') !== 'true';
       apply(visible);

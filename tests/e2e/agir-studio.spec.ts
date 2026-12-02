@@ -1,6 +1,6 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
-import { approachPrompt, editorAction, editorAlign, entityCount, openTests, selectEntity, setProfile } from './helpers';
+import { approachPrompt, editorAction, editorAlign, editorTool, entityCount, openFiles, selectEntity, setProfile } from './helpers';
 
 /** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -46,7 +46,8 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
   const room = await downloadRoom(page);
   const crate = room.entities.find((entity: { id: string }) => entity.id === 'cargo-crate-1');
   expect(crate.position[1]).toBeCloseTo(0.25, 2);
-  expect(Math.abs(crate.position[0] / 0.25 - Math.round(crate.position[0] / 0.25))).toBeLessThan(1e-6);
+  // On the grid of the bar over the view (5 cm by default).
+  expect(Math.abs(crate.position[0] / 0.05 - Math.round(crate.position[0] / 0.05))).toBeLessThan(1e-6);
   const floor = room.entities.find((entity: { id: string }) => entity.id === 'floor');
   expect(floor.surface.faces.top.material).toBe('tiles');
   expect(floor.surface.material).toBe('concrete');
@@ -167,6 +168,8 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   };
   const [x2, y2] = await anchor();
   await selectEntity(page, 'cargo-crate-1');
+  // « Sélection »: a click in the view chooses (the default « Vue » only navigates).
+  await editorTool(page, 'Sélection');
   await page.keyboard.down('Shift');
   await page.mouse.click(x2, y2);
   await page.keyboard.up('Shift');
@@ -186,13 +189,14 @@ test('sélection multiple : Maj+clic, duplication et suppression du groupe ; ver
   await expect(canvas).not.toHaveAttribute('data-edit-selection', 'cargo-crate-2');
 });
 
-test('exporte la salle en JSON puis la rouvre en édition depuis le panneau Fichiers', async ({ page }) => {
+test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres de fichier de l’en-tête', async ({ page }) => {
   await page.goto('./?page=studio&scene=materials');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await openTests(page);
+  const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter la salle JSON' }).click();
+  await exporting.getByRole('button', { name: 'Exporter la salle JSON' }).click();
+  await exporting.getByRole('button', { name: 'Fermer' }).click();
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await (await pending).path())!, 'utf8');
   // « materials » is now a station of the « Lumières et marquages » room.
@@ -283,7 +287,7 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
   expect((await downloadRoom(page)).links).toEqual([{ from: 'receiver', to: 'indicator', input: 'in' }]);
 });
 
-test('caméra d’édition : vues prédéfinies, curseurs, déplacement au clic droit et au clavier, murs masqués', async ({ page }) => {
+test('caméra d’édition : cube de vue, curseurs du zoom et de la hauteur, déplacement au clic droit et au clavier, murs masqués', async ({ page }) => {
   await page.goto('./?page=studio&scene=demo');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
@@ -296,14 +300,25 @@ test('caméra d’édition : vues prédéfinies, curseurs, déplacement au clic 
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeGreaterThan(5);
   // The navigation cube turns with the camera: from above, its top face is towards the viewer.
   await expect(bar.locator('[data-view-cube]')).toHaveAttribute('style', /rotateX\(-1\.5/);
-  // The orbit arrows turn the view by 45° around the point looked at.
+  // Only the cube, the zoom (left) and the camera height (right): no row of buttons under it.
+  await expect(bar.getByRole('button', { name: 'Tourner la vue à droite' })).toHaveCount(0);
+  // Dragging the cube turns the view around the point looked at.
   const yaw = async () => Number(await canvas.getAttribute('data-orbit-yaw'));
   const yawBefore = await yaw();
-  await bar.getByRole('button', { name: 'Tourner la vue à droite' }).click();
-  await expect.poll(yaw).toBeCloseTo(yawBefore - Math.PI / 4, 1);
-  // The distance slider brings the camera closer.
-  await bar.getByLabel('Distance').fill('3');
+  const cube = (await bar.locator('.view-cube-wrap').boundingBox())!;
+  await page.mouse.move(cube.x + cube.width / 2, cube.y + cube.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(cube.x + cube.width / 2 + 60, cube.y + cube.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(yaw).toBeLessThan(yawBefore - 0.3);
+  // The zoom slider brings the camera closer upwards: at its top, the closest view.
+  const zoom = bar.getByLabel('Zoom');
+  const closest = Number(await zoom.getAttribute('max'));
+  await zoom.fill(String(closest));
+  await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(0.5);
+  await zoom.fill(String(closest - 2.6));
   await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeCloseTo(3, 1);
+  await expect(bar.getByLabel('Hauteur de la caméra')).toBeVisible();
   // Right drag and arrow keys slide the view: the selection anchor moves on screen.
   await selectEntity(page, 'work-table');
   const anchor = async () => {
@@ -398,6 +413,7 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await page.locator('[data-view="front"]').click();
+  await editorTool(page, 'Sélection');
   // Front view: the north wall faces the camera; its inner face is the south one. The canvas is
   // measured at each try: the edit panels may still be resizing it right after « Créer et éditer ».
   await expect.poll(async () => {
@@ -428,15 +444,24 @@ test('un clic sur une face la choisit dans « Apparence » et son matériau chan
   expect(placed.surface.faces.south.material).toBe('wallpaper');
 });
 
-test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode Vue sans sélection', async ({ page }) => {
+test('outils de la vue : main par défaut, flèche Y pour monter un objet, échelle, coucher un décor, mode Vue sans sélection', async ({ page }) => {
   await page.goto('./?page=studio&scene=demo');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
+  // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
-  await expect(tools.getByRole('button', { name: 'Déplacer' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
+  await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
+  // The bar over the view: grid 5 cm, rotation 10°, « Supprimer » greyed out without a selection.
+  const bar = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
+  await expect(bar.getByLabel('Grille')).toHaveValue('0.05');
+  await expect(bar.getByLabel('Rotation')).toHaveValue('10');
+  await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeDisabled();
   const panel = page.locator('[data-sandbox-editor]');
   await selectEntity(page, 'crate');
+  await expect(bar.getByRole('button', { name: 'Supprimer' })).toBeEnabled();
+  await editorTool(page, 'Déplacer');
   await editorAction(page, 'Centrer la vue');
   let previous = '';
   await expect.poll(async () => {
@@ -454,6 +479,42 @@ test('outils de la vue : flèche Y pour monter un objet, coucher un décor, mode
   await page.mouse.move(x, y - height * 0.3, { steps: 8 });
   await page.mouse.up();
   await expect.poll(async () => Number(await panel.getByLabel('Y (m)').inputValue())).toBeGreaterThan(before + 0.2);
+  // « Échelle »: the green handle stretches the crate upwards, its bottom staying where it was.
+  const [w0, h0, d0] = await Promise.all(['Largeur', 'Hauteur', 'Profondeur'].map(async name => Number(await panel.getByLabel(name, { exact: true }).inputValue())));
+  const bottom = Number(await panel.getByLabel('Y (m)').inputValue()) - h0! / 2;
+  await editorTool(page, 'Échelle');
+  await expect(canvas).toHaveAttribute('data-edit-tool', 'scale');
+  const scaleHandle = async () => {
+    let last = '';
+    await expect.poll(async () => {
+      const now = await canvas.getAttribute('data-edit-anchor') ?? '';
+      const stable = now === last && /^\d+,\d+$/.test(now);
+      last = now;
+      return stable;
+    }, { intervals: [700], timeout: 15_000 }).toBe(true);
+    return last.split(',').map(Number) as [number, number];
+  };
+  const [sx, sy] = await scaleHandle();
+  await page.mouse.move(sx, sy - height * 0.07);
+  await page.mouse.down();
+  await page.mouse.move(sx, sy - height * 0.2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await panel.getByLabel('Hauteur', { exact: true }).inputValue())).toBeGreaterThan(h0! + 0.05);
+  const h1 = Number(await panel.getByLabel('Hauteur', { exact: true }).inputValue());
+  expect(Math.abs((h1 - h0!) / 0.05 - Math.round((h1 - h0!) / 0.05))).toBeLessThan(1e-6);
+  expect(Number(await panel.getByLabel('Y (m)').inputValue()) - h1 / 2).toBeCloseTo(bottom, 3);
+  await expect(panel.getByLabel('Largeur', { exact: true })).toHaveValue(String(w0));
+  await expect(panel.getByLabel('Profondeur', { exact: true })).toHaveValue(String(d0));
+  // « Garder les proportions », under the scale tool, presses the three axes of the inspector.
+  const keep = tools.getByRole('button', { name: 'Garder les proportions' });
+  await keep.click();
+  await expect(keep).toHaveAttribute('aria-pressed', 'true');
+  await expect(panel.locator('[data-keep-axis][aria-pressed="true"]')).toHaveCount(3);
+  await panel.getByLabel('Hauteur', { exact: true }).fill(String(h1 * 2));
+  await panel.getByLabel('Hauteur', { exact: true }).press('Enter');
+  await expect.poll(async () => Number(await panel.getByLabel('Largeur', { exact: true }).inputValue())).toBeCloseTo(w0! * 2, 3);
+  await keep.click();
+  await expect(panel.locator('[data-keep-axis][aria-pressed="true"]')).toHaveCount(0);
   // Lay the crate on its side (props only) and see the refusal on a mechanism.
   await editorAction(page, 'Coucher ¼ X');
   let room = await downloadRoom(page);
@@ -533,23 +594,6 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
   expect(undone.entities.find((entity: { id: string }) => entity.id === 'floor').surface.material).not.toBe('tread-plate');
 });
 
-test('couches de débogage : boîtes de collision, lumières et zones par-dessus la salle', async ({ page }) => {
-  await page.goto('./?page=studio&scene=hauteurs');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await openTests(page);
-  await page.getByLabel(/Boîtes de collision/).check();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,0,0,0$/);
-  await page.getByLabel(/Lumières : cônes/).check();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0,0$/);
-  // The layers stay on when the scene restarts.
-  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^[1-9]\d*,[1-9]\d*,0,0$/);
-  await page.getByLabel(/Boîtes de collision/).uncheck();
-  await page.getByLabel(/Lumières : cônes/).uncheck();
-  await expect(canvas).toHaveAttribute('data-debug-layers', '0,0,0,0');
-});
-
 test('exporte la salle avec ses images en un fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
   await page.goto('./?page=studio');
   const canvas = page.locator('canvas[data-robot-model]');
@@ -558,8 +602,8 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   await page.getByLabel(/^Modèle de salle/).selectOption('empty');
   await page.getByRole('button', { name: 'Créer et éditer' }).click();
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
-  // Two imported textures, painted on the floor and on the north wall: the room uses them.
-  await openTests(page);
+  // Two imported textures (« Charger »), painted on the floor and on the north wall: the room uses them.
+  const loading = await openFiles(page, 'Charger');
   const picture = (colour: string) => page.evaluate(fill => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
@@ -576,14 +620,17 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   ]);
   await expect(page.locator('[data-texture-status]')).toContainText('2 texture(s) importée(s)');
   const ids = (await page.locator('[data-texture-list] li').allTextContents()).map(text => text.match(/tex-[0-9a-f]{16}/)![0]);
+  await loading.getByRole('button', { name: 'Fermer' }).click();
   for (const [entity, texture] of [['floor', ids[0]!], ['north', ids[1]!]] as const) {
     await selectEntity(page, entity);
     await page.locator('[data-surface-face]').selectOption('');
     await page.locator(`.image-picker[data-picker="surface-material"] button[data-value="${texture}"]`).click();
   }
+  const exporting = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter la salle avec ses images' }).click();
+  await exporting.getByRole('button', { name: 'Exporter la salle avec ses images' }).click();
   const download = await pending;
+  await exporting.getByRole('button', { name: 'Fermer' }).click();
   expect(download.suggestedFilename()).toMatch(/-avec-images\.json$/);
   const { readFileSync } = await import('node:fs');
   const text = readFileSync((await download.path())!, 'utf8');
@@ -591,6 +638,7 @@ test('exporte la salle avec ses images en un fichier, puis la rouvre dans un nav
   expect(bundle.format).toBe('agi-r-room-bundle');
   expect(bundle.images).toHaveLength(2);
   // The textures disappear from this browser…
+  await openFiles(page, 'Charger');
   const rows = page.locator('[data-texture-list] li');
   await expect(rows).toHaveCount(2);
   for (const left of [1, 0]) {
@@ -622,13 +670,13 @@ test('les textures résidentes estimées restent sous 128 Mio dans les salles de
   console.log('texture-bytes', JSON.stringify(measured));
 });
 
-test('panneau Fichiers : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
+test('fenêtre Exporter : exporte la salle et le pack de kit en GLB, active un pack et revient au kit procédural', async ({ page }) => {
   // A Blender round trip, two room exports and two room rebuilds: longer than a usual test.
   test.setTimeout(process.env.CI ? 240_000 : 90_000);
   await page.goto('./?page=studio&scene=portes');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await openTests(page);
+  await openFiles(page, 'Exporter');
   const status = page.locator('[data-studio-kit-status]');
   const room = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter la salle GLB (Blender)' }).click();
@@ -895,16 +943,15 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   const material = right.locator('[data-surface-fields]');
   const color = right.locator('[data-color-label]');
   const signals = right.locator('[data-signal-fields]');
-  // Grid and rotation steps are sliders beside the view tools, not in the inspector.
-  const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
+  // Grid and rotation steps are in the bar over the view, not in the inspector.
+  const tools = page.getByRole('toolbar', { name: 'Réglages et actions de l’éditeur' });
   await expect(right.getByRole('button', { name: 'Viser une cible' })).toHaveCount(0);
   await expect(right.getByLabel('Grille')).toHaveCount(0);
-  await tools.getByRole('slider', { name: 'Grille' }).fill('6');
-  await expect(tools.locator('[data-snap-label]')).toHaveText('1 m');
-  await tools.getByRole('slider', { name: 'Grille' }).fill('4');
-  // Finer turns stay on the slider: props turn freely, mechanisms keep quarter turns.
-  await tools.getByRole('slider', { name: 'Rotation' }).fill('2');
-  await expect(tools.locator('[data-turn-label]')).toHaveText('15°');
+  await tools.getByLabel('Grille').selectOption({ label: '1 m' });
+  await expect(tools.getByLabel('Grille')).toHaveValue('1');
+  await tools.getByLabel('Grille').selectOption({ label: '25 cm' });
+  // Props turn freely by the step; mechanisms keep quarter turns.
+  await tools.getByLabel('Rotation').selectOption({ label: '15°' });
   await expect(right.locator('[data-edit-message]')).toContainText('tournent librement');
   // Nothing selected: the room panel (robot start, structure) and its wiring, no object fields.
   await expect(right.getByRole('button', { name: 'Placer le départ du robot' })).toBeVisible();
@@ -925,20 +972,23 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(right.locator('[data-material-refusal]')).toContainText('modèle du kit');
   await expect(signals).toBeHidden();
   await expect(right.locator('[data-colliders-label]')).toBeHidden();
-  // R turns the crate by the slider step (15°) twice: a free angle of 30°.
+  // R turns the crate by the rotation step (15°) twice: a free angle of 30°.
   await canvas.focus();
   await page.keyboard.press('r');
   await page.keyboard.press('r');
   const turned = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'cargo-crate-1');
   expect(turned.angle).toBe(30);
-  // A switch: colour and wiring; it keeps quarter turns (R refuses 15° and says why).
+  // A switch: colour and wiring; it keeps quarter turns (R with 15° turns it by a quarter and says why).
   await page.getByLabel('Rechercher', { exact: true }).fill('Interrupteur');
   await page.locator('[data-catalog-item="switch"]').click();
   await expect(canvas).toHaveAttribute('data-edit-selection', 'switch-1');
   await canvas.focus();
   await page.keyboard.press('r');
   await expect(right.locator('[data-edit-message]')).toContainText('quarts de tour');
-  await tools.getByRole('slider', { name: 'Rotation' }).fill('4');
+  const quarter = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'switch-1');
+  expect(quarter.angle).toBeUndefined();
+  expect(quarter.yaw).toBe(1);
+  await tools.getByLabel('Rotation').selectOption({ label: '90°' });
   await expect(material).toBeHidden();
   await expect(signals).toBeVisible();
   // A spot: its own light section (colour, intensity), no appearance block.
@@ -1177,15 +1227,3 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeEnabled();
 });
 
-test('couche optique : axes et foyers dessinés, raison de fin de chaque rayon', async ({ page }) => {
-  await page.goto('./?page=studio&scene=optics');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
-  await openTests(page);
-  await page.getByLabel(/Optique : projections/).check();
-  // The mirror's axis is drawn; the beam says where it ended, in words.
-  await expect(canvas).toHaveAttribute('data-debug-layers', /^0,0,0,[1-9]\d*$/);
-  await expect(page.locator('[data-optic-reason-list]')).toHaveText(/ : (occulté par|portée atteinte|reçu par|trop de réflexions)/);
-  await page.getByLabel(/Optique : projections/).uncheck();
-  await expect(page.locator('[data-optic-reason-list]')).toHaveText('');
-});

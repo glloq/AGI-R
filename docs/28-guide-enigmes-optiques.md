@@ -41,7 +41,7 @@ L'orientation optique vient de `axis` et du signal d'angle, pas de la boîte de 
 
 ## 4. Diagnostiquer dans le Lab
 
-Dans « Tests », cochez la couche « Optique ». Elle dessine :
+La couche « Optique » (`session.setDebug({ optics: true })`) dessine ce qui suit. Depuis le 2026-12-02, le Lab n’a plus de commande pour l’activer (panneau Tests retiré, [ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md)) : le moteur la garde, et les attributs du canvas ci-dessous restent lisibles. Elle dessine :
 - le cône de chaque projection ;
 - l'axe de chaque élément ;
 - les foyers ;

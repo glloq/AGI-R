@@ -44,8 +44,8 @@ export const floorPlanMarkup = `
       <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
         ${PLAN_PRESET_LIST.map(preset => `<button type="button" data-plan-preset="${preset.id}" title="${preset.summary} (remplace le plan, annulable)">${preset.label}</button>`).join('')}
       </div>
-      <button type="button" class="icon-button" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('reset')}</button>
-      <button type="button" class="icon-button" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('orbitRight')}</button>
+      <button type="button" class="icon-button" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
+      <button type="button" class="icon-button" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
       <button type="button" class="icon-button" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
       <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
     </header>

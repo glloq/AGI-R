@@ -1,36 +1,6 @@
-// Sandbox : mécanismes, rejeu et contrôles.
+// Sandbox : mécanismes et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps, editorAction, untilPlayable } from './helpers';
-import { labEntries } from '../../src/content/lab-catalog';
-
-// The validation matrix lists every station and every scene without stations.
-const sceneCount = labEntries.length;
-
-test('rejoue à l’identique les actions du Sandbox et exporte l’état', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=switch');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toBeVisible();
-  await canvas.focus();
-  await approachPrompt(page, -Math.PI / 4, /E · Interrupteur$/);
-  await page.keyboard.press('e');
-  await expect(page.locator('[data-trace]')).toContainText('gate · actif');
-  await page.keyboard.down('d');
-  await page.waitForTimeout(300);
-  await page.keyboard.up('d');
-  await openTests(page);
-  await page.getByRole('button', { name: 'Vérifier le rejeu' }).click();
-  await expect(page.locator('[data-replay-result]')).toContainText(/Rejeu identique · \d+ ticks/);
-  const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter l’état et le rejeu' }).click();
-  const download = await pending;
-  expect(download.suggestedFilename()).toBe('agi-r-replay-switch.json');
-  const { readFile } = await import('node:fs/promises');
-  const data = JSON.parse(await readFile(await download.path(), 'utf8'));
-  // « switch » is a station of the « Portes et commandes » room: its ids are scoped.
-  expect(data).toMatchObject({ version: 1, room: 'presentation-doors', scene: 'portes', station: 'switch', truncated: false });
-  expect(data.entries.some((entry: { actions?: { type: string }[] }) => entry.actions?.some(action => action.type === 'interact'))).toBe(true);
-  expect(data.final.outputs['switch-1-control']).toBe(true);
-});
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openFiles, selectStation, stationFrame, turnSteps, editorAction, untilPlayable, editorTool } from './helpers';
 
 test('cesse de soumettre des images quand la scène est immobile puis reprend au mouvement', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=switch');
@@ -120,24 +90,23 @@ test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et aprè
   await page.goto('./?page=sandbox&scene=alignment');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
   await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
-  await openTests(page);
-  await page.getByText('Signaux en direct', { exact: true }).click();
-  const lamp = page.getByRole('row').filter({ hasText: 'Voyant d’alignement' });
-  const sum = page.getByRole('row').filter({ hasText: 'Somme angulaire' });
-  await expect(lamp).toContainText('inactif');
+  // The signal changes of the running room (diagnostic, never shown).
+  const trace = page.locator('[data-trace]');
+  await expect(trace).not.toContainText('indicator · actif');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Manivelle gauche');
   await turnSteps(page, 1);
-  await expect(sum).toContainText('0.79 rad');
+  await expect(trace).toContainText('sum · 0.79 rad');
   await approachPrompt(page, east, 'Manivelle droite');
   await turnSteps(page, 1);
-  await expect(sum).toContainText('1.57 rad');
-  await expect(lamp.getByRole('cell').last()).toHaveText('actif');
-  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
-  await expect(sum).toContainText('0.00 rad');
-  await expect(lamp.getByRole('cell').last()).toHaveText('inactif');
+  await expect(trace).toContainText('sum · 1.57 rad');
+  await expect(trace).toContainText('indicator · actif');
+  // The scene starts again from its data when the page is reloaded.
+  await page.reload();
+  await expect(trace).toBeEmpty();
   await selectStation(page, 'memory');
-  await expect(page.getByRole('link', { name: 'Lien direct vers la scène' })).toHaveAttribute('href', './?page=sandbox&scene=memory');
+  // The location bar keeps the direct link to the scene.
+  await expect(page).toHaveURL(/[?&]page=sandbox&scene=memory$/);
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mémoire et réinitialisation');
 });
@@ -347,9 +316,9 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   await expect(page.locator('body > header')).toHaveCount(0);
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   await expect(page.locator('.studio-brand')).toHaveText('AGI-R Lab');
-  // The 2D plan opens the room being played and brings it back into the 3D editor.
-  await openTests(page);
-  await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
+  // The 2D plan (« Charger ») opens the room being played and brings it back into the 3D editor.
+  const loading = await openFiles(page, 'Charger');
+  await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   // « socket » is a station of the « Objets, modules et console » room.
   await expect(page.locator('#room-data')).toHaveValue(/presentation-objects/);
@@ -363,76 +332,11 @@ test('ouvre AGI-R Studio et va-et-vient avec le plan 2D sur la même salle', asy
   await expect(page.locator('[data-studio]')).toHaveAttribute('data-mode', 'edit');
 });
 
-test('valide une scène par les signaux et l’observation puis exporte la couverture', async ({ page }) => {
-  await page.goto('./?page=sandbox&scene=optics');
-  await setProfile(page, 'eco');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-view-mode', 'orbit');
-  await canvas.focus();
-  await turnSteps(page, 1);
-  await openTests(page);
-  const checks = page.locator('[data-objectives]');
-  await checks.locator('summary').click();
-  await expect(checks.locator('[data-check-status]')).toContainText('2/3 étapes observées');
-  await page.getByLabel('Rechercher une scène').fill('reflexion');
-  const matrix = checks.locator('[data-check-matrix]');
-  await expect(matrix.getByRole('button', { name: 'Réflexion et détecteur' })).toBeVisible();
-  await expect(matrix.getByRole('button', { name: 'Module et socle' })).toHaveCount(0);
-  await page.getByLabel('Famille de qualification').selectOption('logic');
-  await expect(matrix.getByRole('button')).toHaveCount(0);
-  await page.getByLabel('Famille de qualification').selectOption('');
-  await page.getByLabel('Rechercher une scène').fill('');
-
-  await canvas.focus();
-  await turnSteps(page, 1);
-  await expect(checks.locator('[data-check-status]')).toContainText('À vérifier · 3/3');
-  await page.getByLabel('Contrôle visuel confirmé').check();
-  await expect(checks.locator('[data-check-count]')).toHaveText(`1/${sceneCount} scènes validées`);
-  await page.getByLabel('Échec signalé', { exact: true }).check();
-  await expect(checks.locator('[data-check-count]')).toHaveText(`0/${sceneCount} scènes validées`);
-  await page.getByLabel('Échec signalé', { exact: true }).uncheck();
-  await page.getByLabel('Observation ou écart').fill('Rayon lisible en mode économique.');
-  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
-  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
-  await selectStation(page, 'switch');
-  await expect(checks.locator('[data-check-status]')).toContainText('0/3');
-  const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exporter le rapport JSON' }).click();
-  const report = await pending;
-  expect(report.suggestedFilename()).toBe('agi-r-validation-sandbox.json');
-  const { readFile } = await import('node:fs/promises');
-  const data = JSON.parse(await readFile(await report.path(), 'utf8'));
-  expect(data.scenes).toHaveLength(sceneCount);
-  expect(data.scenes.find((entry: { scene: string }) => entry.scene === 'optics')).toMatchObject({
-    status: 'passed', manualConfirmed: true, note: 'Rayon lisible en mode économique.',
-    profiles: ['normal', 'eco'],
-  });
-});
-
-test('avance exactement un tick en pause puis ouvre la salle initiale dans Studio', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
-  await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
+test('ouvre la salle en cours dans le plan 2D depuis « Charger »', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=timed');
   await untilPlayable(page);
-  const canvas = page.locator('canvas[data-robot-model]');
-  await canvas.waitFor();
-  await page.clock.runFor(300);
-  await openTests(page);
-  await page.getByRole('button', { name: 'Pause simulation' }).click();
-  await page.clock.runFor(100);
-  const ticks = Number(await canvas.getAttribute('data-simulation-ticks'));
-  expect(ticks).toBeGreaterThan(0);
-  await page.clock.runFor(1700);
-  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks));
-  await page.getByRole('button', { name: 'Avancer d’un tick' }).click();
-  await page.clock.runFor(100);
-  await expect(canvas).toHaveAttribute('data-simulation-ticks', String(ticks + 1));
-  await page.getByRole('button', { name: 'Reprendre la simulation' }).click();
-  await page.clock.runFor(120);
-  const after = Number(await canvas.getAttribute('data-simulation-ticks'));
-  expect(after).toBeGreaterThan(ticks + 1);
-  expect(after).toBeLessThan(ticks + 7);
-  await page.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
+  const loading = await openFiles(page, 'Charger');
+  await loading.getByRole('button', { name: 'Plan 2D et fichiers' }).click();
   await expect(page.getByRole('heading', { name: 'Plan 2D et fichiers', level: 1 })).toBeVisible();
   await page.getByText('Fichiers, JSON et catalogue', { exact: true }).click();
   await expect(page.getByLabel('Salle JSON v4')).toHaveValue(/"timed-button"/);
@@ -609,8 +513,6 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await page.getByRole('button', { name: 'Éditer' }).click();
   const panel = page.locator('[data-sandbox-editor]');
   await expect(panel).toBeVisible();
-  await openTests(page);
-  await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeDisabled();
   const editCanvas = page.locator('canvas[data-robot-model]');
   // « materials » is a station of a presentation room: its ids are scoped.
   await selectEntity(page, 'materials-1-crate');
@@ -626,7 +528,8 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
     return stable;
   }, { intervals: [700], timeout: 15_000 }).toBe(true);
   const [x, y] = (await editCanvas.getAttribute('data-edit-anchor'))!.split(',').map(Number) as [number, number];
-  // The crate is already selected: pressing on it drags it on the horizontal grid.
+  // The crate is already selected: with « Déplacer », pressing on it drags it on the horizontal grid (5 cm).
+  await editorTool(page, 'Déplacer');
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 40, y, { steps: 4 });
@@ -635,8 +538,10 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   const crateX = panel.getByLabel('X (m)');
   await expect(crateX).not.toHaveValue('-1.6');
   const moved = Number(await crateX.inputValue());
-  expect(Math.abs(moved / 0.25 - Math.round(moved / 0.25))).toBeLessThan(1e-6);
+  expect(Math.abs(moved / 0.05 - Math.round(moved / 0.05))).toBeLessThan(1e-6);
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.9');
+  // A quarter turn: R turns by the rotation step of the bar over the view (10° by default).
+  await page.locator('.editor-topbar').getByLabel('Rotation').selectOption('90');
   await editCanvas.focus();
   await page.keyboard.press('r');
   await expect(panel.getByLabel('Largeur')).toHaveValue('0.6');
@@ -665,7 +570,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(wires).toContainText('switch-1 → door-1 / in');
   await page.getByRole('button', { name: 'Tester' }).click();
   await expect(panel).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Pause simulation' })).toBeEnabled();
+  await expect(page.locator('.editor-topbar')).toBeHidden();
   await page.getByRole('button', { name: 'Éditer' }).click();
   await selectEntity(page, 'materials-1-crate');
   await expect(panel.getByLabel('X (m)')).toHaveValue(String(moved));

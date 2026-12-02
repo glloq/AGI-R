@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { hitHorizontal, pickEntity, rayBox, snap } from '../src/runtime/editor-pick';
+import { hitHorizontal, MIN_SCALE_EXTENT, pickEntity, rayBox, scaleBoxes, scaleFactor, snap } from '../src/runtime/editor-pick';
 import { createPiece, pieceOptions } from '../src/content/pieces';
 import { materialsRoom } from '../src/content/materials-lab';
 import { roomSchema } from '../src/content/room';
@@ -91,4 +91,29 @@ test('poignées de l’outil : flèche visée, paramètre le long de l’axe, an
   // Ring about Y (horizontal circle of radius 1), seen from above.
   expect(ringAt([1, 6, 0], [0, -1, 0], center, 1, 0.05)).toBe('y');
   expect(ringAt([0.5, 6, 0], [0, -1, 0], center, 1, 0.05)).toBeUndefined();
+});
+
+test('les poignées d’échelle étirent un axe depuis la face opposée, posé au sol en hauteur', () => {
+  const crate = { position: [1, 0.25, 0], size: [0.5, 0.5, 0.4] };
+  const box = { min: [0.75, 0, -0.2], size: [0.5, 0.5, 0.4] };
+  // +10 cm in X: the west face stays, the east face follows the handle.
+  const [wider] = scaleBoxes([crate], box, 'x', scaleFactor(0.5, 0.1), false);
+  expect(wider!.size).toEqual([0.6, 0.5, 0.4]);
+  expect(wider!.position).toEqual([1.05, 0.25, 0]);
+  // Taller: the crate stays on the floor.
+  const [taller] = scaleBoxes([crate], box, 'y', scaleFactor(0.5, 0.5), false);
+  expect(taller!.size).toEqual([0.5, 1, 0.4]);
+  expect(taller!.position).toEqual([1, 0.5, 0]);
+  // Proportions kept: the three axes together, centred in X/Z beside the dragged axis.
+  const [uniform] = scaleBoxes([crate], box, 'z', 2, true);
+  expect(uniform!.size).toEqual([1, 1, 0.8]);
+  expect(uniform!.position).toEqual([1, 0.5, 0.2]);
+});
+
+test('une poignée d’échelle ne réduit jamais une boîte sous un centimètre', () => {
+  expect(scaleFactor(0.5, -2)).toBeCloseTo(MIN_SCALE_EXTENT / 0.5);
+  expect(scaleFactor(0, 1)).toBe(1);
+  const [flat] = scaleBoxes([{ position: [0, 0.5, 0], size: [1, 1, 1] }], { min: [-0.5, 0, -0.5], size: [1, 1, 1] }, 'y', scaleFactor(1, -5), false);
+  expect(flat!.size[1]).toBeCloseTo(MIN_SCALE_EXTENT);
+  expect(flat!.position[1]).toBeCloseTo(MIN_SCALE_EXTENT / 2);
 });

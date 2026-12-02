@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (éditeur du Lab, ADR 0038). Précédemment 2026-12-01. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +31,19 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
+
+Décision : [ADR 0038](adr/0038-editeur-barre-de-reglages-et-outils.md). Détail de l’interface : [docs/20](20-agir-studio.md).
+
+- **En-tête** : « AGI-R Lab », puis un bloc fichier encadré (nom de la scène avec Annuler / Rétablir en édition, Charger, Exporter, Nouvelle scène, statut). « Réinitialiser la scène » est retiré. Les autres boutons restent à droite.
+- **Fichiers** : ouverture JSON, « Plan 2D et fichiers » et textures importées dans « Charger » ; JSON, salle avec images, GLB et pack de kit dans « Exporter ».
+- **Barre de réglages** en haut de la vue : Grille (5 cm par défaut), Rotation (10° par défaut, 30° ajouté), actions sur la sélection grisées sans sélection. Menu « ⋯ » retiré. Un mécanisme tourne d’un quart de tour quand le pas est plus fin (au lieu d’un refus).
+- **Outils de vue** : Vue (main, par défaut), Sélection, Déplacer, Tourner, **Échelle** (poignées à cube, au pas de la grille, face opposée fixe, dessous au sol), « Garder les proportions » relié aux trois axes de l’inspecteur. Calcul pur et testé (`scaleBoxes`, `scaleFactor`).
+- **Navigation** : zoom vertical à gauche du cube (haut = plus proche), hauteur de la caméra à droite ; les six boutons sous le cube sont retirés.
+- **Panneau Tests retiré** (pause et pas à pas, rejeu, couches de débogage, signaux, matrice de validation, `sandbox-checks.ts`) ; la vue prend toute la hauteur. Le moteur garde ces fonctions (tests unitaires) ; la trace des signaux reste masquée dans la page pour les e2e.
+- Limite : plus de commande pour la couche optique ni pour le rejeu dans le Lab (docs/27, docs/28, SB) ; à réintroduire dans la barre ou les Réglages si besoin.
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (90 fichiers, 574 tests dont 2 pour l’échelle), `npm run build` passent. E2e (Chromium 1243, SwiftShader) : `tests/e2e/agir-studio.spec.ts` 27/27, dont le nouveau scénario des outils (main par défaut, échelle, proportions, barre grisée). Suite complète : voir ci-dessous.
 
 ## Audit du chargement de la scène de base (2026-12-01)
 

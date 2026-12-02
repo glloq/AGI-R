@@ -60,11 +60,10 @@ const FACES = [
 ] as const;
 
 /**
- * Navigation widget of the editor, over the 3D view: a cube that turns with the camera (click a
- * face to look from that side, drag it to orbit), arrows to turn by 45° and tilt, zoom and the
- * height of the point looked at, the overview and the robot start. Mouse and keyboard stay
- * available in the view: left drag turns, right/middle drag or Shift+drag or arrows slide, wheel
- * zooms.
+ * Navigation widget of the editor, over the 3D view (bottom right): a cube that turns with the
+ * camera (click a face to look from that side, drag it to orbit), the zoom on its left (up: closest)
+ * and the height of the camera on its right (up: higher). Mouse and keyboard stay available in the
+ * view: left drag turns, right/middle drag or Shift+drag or arrows slide, wheel zooms.
  */
 export function mountEditorCameraBar(stage: HTMLElement, session: () => Session, room: () => Room | undefined) {
   const bar = document.createElement('div');
@@ -72,35 +71,30 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   bar.hidden = true;
   bar.setAttribute('role', 'toolbar');
   bar.setAttribute('aria-label', 'Vue de l’éditeur');
+  // The zoom slider reads « closer » upwards: its value is the distance mirrored in its range.
   bar.innerHTML = `
+    <label class="view-slider" title="Zoom : vers le haut, la caméra se rapproche (molette dans la vue)">
+      <span class="view-slider-end" aria-hidden="true">${icon('zoomIn')}</span>
+      <input data-view-zoom type="range" aria-label="Zoom" min="${EDITOR_LIMITS.minDistance}" max="${EDITOR_LIMITS.maxDistance}" step="0.1">
+      <span class="view-slider-end" aria-hidden="true">${icon('zoomOut')}</span>
+    </label>
     <div class="view-cube-wrap" title="Glisser : tourner autour ; clic sur une face : voir de ce côté">
       <div class="view-cube" data-view-cube>
         ${FACES.map(face => `<button type="button" class="view-cube-face" data-view="${face.view}" aria-label="${face.name}" style="transform: ${face.transform} translateZ(var(--cube-half))">${face.label}</button>`).join('')}
         <span class="view-cube-face view-cube-bottom" aria-hidden="true"></span>
       </div>
     </div>
-    <div class="view-orbit">
-      <button type="button" data-orbit="left" aria-label="Tourner la vue à gauche" title="Tourner de 45° à gauche">${icon('orbitLeft')}</button>
-      <button type="button" data-orbit="up" aria-label="Incliner vers le haut" title="Voir davantage par-dessus">${icon('up')}</button>
-      <button type="button" data-orbit="right" aria-label="Tourner la vue à droite" title="Tourner de 45° à droite">${icon('orbitRight')}</button>
-      <button type="button" data-view="three-quarter" aria-label="Vue d’ensemble" title="Vue d’ensemble en trois-quarts">${icon('overview')}</button>
-      <button type="button" data-orbit="down" aria-label="Incliner vers l’horizon" title="Voir davantage de côté">${icon('down')}</button>
-      <button type="button" data-view="robot" aria-label="Robot" title="Autour du départ du robot">${icon('robot')}</button>
-    </div>
-    <label class="view-slider" title="Distance de la caméra (molette dans la vue)">
-      <span class="view-slider-end" aria-hidden="true">${icon('zoomIn')}</span>
-      <input data-view-distance type="range" aria-label="Distance" min="${EDITOR_LIMITS.minDistance}" max="${EDITOR_LIMITS.maxDistance}" step="0.1">
-      <span class="view-slider-end" aria-hidden="true">${icon('zoomOut')}</span>
-    </label>
-    <label class="view-slider" title="Hauteur du point regardé (sol → plafond)">
-      <span class="view-slider-end" aria-hidden="true">${icon('down')}</span>
-      <input data-view-height type="range" aria-label="Hauteur" min="0" max="4" step="0.05">
+    <label class="view-slider" title="Hauteur de la caméra : vers le haut, elle s’élève (sol → plafond)">
       <span class="view-slider-end" aria-hidden="true">${icon('up')}</span>
+      <input data-view-height type="range" aria-label="Hauteur de la caméra" min="0" max="4" step="0.05">
+      <span class="view-slider-end" aria-hidden="true">${icon('down')}</span>
     </label>`;
   stage.append(bar);
   const cube = bar.querySelector<HTMLElement>('[data-view-cube]')!;
   const height = bar.querySelector<HTMLInputElement>('[data-view-height]')!;
-  const distance = bar.querySelector<HTMLInputElement>('[data-view-distance]')!;
+  const zoom = bar.querySelector<HTMLInputElement>('[data-view-zoom]')!;
+  /** Slider value ↔ camera distance: the top of the slider is the closest view. */
+  const mirror = (value: number) => EDITOR_LIMITS.minDistance + EDITOR_LIMITS.maxDistance - value;
   const clampPitch = (pitch: number) => Math.min(EDITOR_LIMITS.maxPitch, Math.max(EDITOR_LIMITS.minPitch, pitch));
 
   function sync() {
@@ -109,7 +103,7 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     const { yaw, pitch } = current.orbit;
     // The cube shows the room as the camera sees it: its south face in front at yaw 0.
     cube.style.transform = `rotateX(${-pitch}rad) rotateY(${-yaw}rad)`;
-    distance.value = String(current.orbit.distance);
+    zoom.value = String(mirror(current.orbit.distance));
     const focus = current.edit.focusPoint;
     if (focus) height.value = String(focus[1]);
     const bounds = room();
@@ -156,16 +150,7 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
       if (event.detail === 0 || !button.classList.contains('view-cube-face')) preset(button.dataset.view as CameraPreset);
     });
   }
-  for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-orbit]')) {
-    button.onclick = () => {
-      const live = session();
-      const { yaw, pitch } = live.orbit;
-      const step = { left: [Math.PI / 4, 0], right: [-Math.PI / 4, 0], up: [0, 0.25], down: [0, -0.25] }[button.dataset.orbit as 'left'];
-      live.orbit = { ...live.orbit, yaw: yaw + step![0]!, pitch: clampPitch(pitch + step![1]!), tilt: 0 };
-      sync();
-    };
-  }
-  distance.oninput = () => { const live = session(); live.orbit = { ...live.orbit, distance: distance.valueAsNumber }; };
+  zoom.oninput = () => { const live = session(); live.orbit = { ...live.orbit, distance: mirror(zoom.valueAsNumber) }; };
   height.oninput = () => {
     const live = session();
     const focus = live.edit.focusPoint;

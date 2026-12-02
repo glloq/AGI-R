@@ -219,26 +219,32 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 /* !important: « label.inline » (display: flex) is more specific and showed hidden fields. */
 .sandbox-editor [hidden] { display: none !important; }
 
-/* AGI-R Studio: catalogue | 3D view | inspector, tests below. */
+/* AGI-R Studio: catalogue | 3D view | inspector. */
 main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-top { margin-bottom: 10px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .studio-actions [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
-/* Header, left to right: brand, scene name (and reset), Charger, Exporter, Nouvelle scène,
-   Éditer / Tester, Éclairage, Aide, Réglages. */
+/* Header, left to right: brand, the file box (scene name with Annuler / Rétablir in edit mode,
+   Charger, Exporter, Nouvelle scène), then Plan, Éditer / Tester, Niveau, Éclairage, Aide, Réglages. */
 .studio-top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .studio-brand { margin: 0; font-weight: 800; letter-spacing: .04em; color: var(--accent); white-space: nowrap; }
-.studio-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 12rem; }
+.studio-title { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 10rem; }
+.studio-file { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; flex: 0 1 auto;
+  padding: 5px 10px; border: 1px solid #49616d; border-radius: 7px; background: rgba(16, 28, 37, .7); }
+.studio-file .studio-title { flex: 0 1 auto; max-width: 26rem; }
+.studio-history { display: inline-flex; gap: 4px; flex: none; }
+.studio-file-status { position: absolute; left: 10px; right: 10px; top: 100%; z-index: 6; margin-top: 4px; padding: 4px 8px; border-radius: 5px;
+  background: rgba(12, 17, 21, .92); color: #d8e3e8; font-size: .8rem; }
+.studio-file-status:empty { display: none; }
 .studio-title h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .studio-actions { margin-left: auto; align-items: center; }
-/* Panel buttons on the edges of the view: left (catalogue and tree), right (inspector), bottom (tests). */
+/* Panel buttons on the edges of the view: left (catalogue and tree), right (inspector). */
 .studio-center { position: relative; }
 .studio-edge { position: absolute; z-index: 4; display: grid; place-items: center; padding: 0; background: #22343e; border: 1px solid #49616d; color: var(--muted); }
 .studio-edge[aria-pressed="true"] { color: #132129; background: #d7a464; border-color: #d7a464; }
 .studio-edge-left, .studio-edge-right { top: 50%; width: 22px; height: 64px; transform: translateY(-50%); }
 .studio-edge-left { left: -4px; border-radius: 0 8px 8px 0; }
 .studio-edge-right { right: -4px; border-radius: 8px 0 0 8px; }
-.studio-edge-bottom { left: 50%; bottom: -2px; transform: translateX(-50%); display: inline-flex; gap: 6px; height: 26px; padding: 0 12px; border-radius: 8px 8px 0 0; font-size: .8rem; }
 .studio-edge .icon { width: 16px; height: 16px; }
 .studio-modal[data-new-room] .studio-dimensions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .studio-body { --left: 260px; --right: 320px; display: grid; grid-template-columns: var(--left) 6px minmax(0, 1fr) 6px var(--right); gap: 0; align-items: start; }
@@ -246,8 +252,7 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-shell[data-hide-right] .studio-body { grid-template-columns: var(--left) 6px minmax(0, 1fr) 0 0; }
 .studio-shell[data-hide-left][data-hide-right] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-hide-left] [data-panel="left"], .studio-shell[data-hide-left] [data-splitter="left"],
-.studio-shell[data-hide-right] [data-panel="right"], .studio-shell[data-hide-right] [data-splitter="right"],
-.studio-shell[data-hide-tests] [data-panel="tests"] { display: none; }
+.studio-shell[data-hide-right] [data-panel="right"], .studio-shell[data-hide-right] [data-splitter="right"] { display: none; }
 .studio-left, .studio-right { max-height: calc(100vh - 86px); overflow: auto; padding: 12px; min-width: 0; }
 .studio-left h2, .studio-right h2 { margin: 0 0 8px; font-size: 1rem; }
 .studio-left label, .studio-right label { display: grid; gap: 3px; font-size: .85rem; }
@@ -255,7 +260,8 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-splitter { align-self: stretch; cursor: col-resize; background: transparent; border-radius: 3px; min-height: 120px; }
 .studio-splitter:hover, .studio-splitter:focus-visible { background: #3d535e; outline: none; }
 .studio-center { min-width: 0; padding: 0 6px; }
-.studio-center .stage { height: clamp(360px, calc(100vh - 166px), 980px); }
+/* The view takes the whole height under the header (no panel below it). */
+.studio-center .stage { height: max(360px, calc(100vh - 86px)); }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -263,7 +269,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .catalog-groups [hidden] { display: none !important; }
 .catalog-groups ul { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; }
 .catalog-groups button { width: 100%; text-align: left; font-size: .82rem; padding: 5px 7px; cursor: grab; }
-.studio-tests { margin-top: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
 .studio-right .sandbox-editor { padding: 0; border: 0; background: none; }
 .hint { color: var(--muted); font-size: .85rem; }
 @media (max-width: 900px) {
@@ -310,10 +315,10 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .image-picker.image-picker-large button { display: grid; gap: 2px; padding: 3px; min-height: 0; place-items: stretch; }
 .image-picker.image-picker-large img, .image-picker-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 3px; display: block; background: #12171b; }
 .image-picker-caption { font-size: .68rem; line-height: 1.1; text-align: center; }
-/* Editor navigation, over the 3D view (bottom right): cube turning with the camera, orbit
-   arrows, zoom and height sliders with their icons. */
-.editor-camera { --cube-half: 26px; position: absolute; right: 8px; bottom: 8px; z-index: 3; display: grid; justify-items: center; gap: 6px;
-  width: 132px; padding: 8px 6px; border-radius: 8px; background: rgba(12, 17, 21, .82); font-size: .72rem; }
+/* Editor navigation, over the 3D view (bottom right): the zoom slider, the cube turning with the
+   camera, the camera height slider. */
+.editor-camera { --cube-half: 26px; position: absolute; right: 8px; bottom: 8px; z-index: 3; display: flex; align-items: center; gap: 4px;
+  padding: 6px; border-radius: 8px; background: rgba(12, 17, 21, .82); font-size: .72rem; }
 .editor-camera[hidden] { display: none; }
 .view-cube-wrap { width: 76px; height: 76px; perspective: 260px; display: grid; place-items: center; cursor: grab; touch-action: none; }
 .view-cube-wrap:active { cursor: grabbing; }
@@ -323,12 +328,11 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .view-cube-face:hover, .view-cube-face:focus-visible { background: #d7a464; color: #132129; }
 .view-cube-face[data-view="plan"] { background: rgba(70, 98, 112, .96); }
 .view-cube-bottom { transform: rotateX(-90deg) translateZ(var(--cube-half)); background: rgba(30, 40, 46, .95); }
-.view-orbit { display: grid; grid-template-columns: repeat(3, 32px); gap: 3px; }
-.editor-camera button:not(.view-cube-face) { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; }
-.view-slider { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; gap: 2px; width: 100%; color: var(--muted); }
+.view-slider { display: grid; grid-template-rows: 16px 1fr 16px; justify-items: center; align-items: center; gap: 2px; height: 92px; color: var(--muted); cursor: pointer; }
 .view-slider-end { display: grid; place-items: center; }
 .view-slider-end .icon { width: 14px; height: 14px; }
-.editor-camera input[type="range"] { width: 100%; min-width: 0; }
+/* Vertical sliders: the bottom is the minimum, the top the maximum. */
+.editor-camera input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 100%; min-height: 0; margin: 0; }
 .object-settings .settings-tiles { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
 .object-settings .settings-tiles canvas, .object-settings .settings-swatch { width: 60px; height: 45px; }
 .object-settings section { margin-bottom: 8px; }
@@ -349,7 +353,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
 .studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
-.studio-shell[data-mode="play"] .studio-center .stage { height: clamp(360px, calc(100vh - 86px), 1400px); }
 .studio-top { align-items: center; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }
 .studio-scene { display: flex !important; align-items: center; gap: 6px; }
@@ -375,32 +378,35 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .visual-secret output { position: static; display: block; margin: 6px 0; padding: 0; background: none; color: #b9c9d1; font-size: .9rem; }
 .visual-secret .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .visual-secret-previews canvas { width: 100%; height: auto; max-height: 12rem; object-fit: contain; image-rendering: pixelated; background: #000; border: 1px solid #2f4450; }
-/* Editor tool modes, over the view (top right, from top to bottom), with the grid and rotation
-   steps as vertical sliders on their left. */
-.editor-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
-.editor-modes { display: flex; flex-direction: column; gap: 3px; }
-.editor-steps { display: flex; gap: 4px; }
-.editor-step { display: grid; justify-items: center; align-content: start; gap: 2px; width: 40px; font-size: .66rem; color: var(--muted); cursor: pointer; }
-.editor-step span { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.editor-step input[type="range"] { writing-mode: vertical-lr; direction: rtl; width: 22px; height: 104px; margin: 0; }
+/* Editor tool modes, over the view (top right, under the settings bar, from top to bottom): view,
+   selection, move, rotate, scale, then « Garder les proportions ». */
+.editor-tools { position: absolute; right: 8px; top: 44px; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
 .editor-tools[hidden] { display: none; }
 .editor-tools button { display: grid; place-items: center; width: 34px; height: 30px; padding: 0; }
 .editor-tools button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
-/* « ⋯ » : actions on the selection, out of the inspector (a menu under the view tools). */
-.editor-actions { position: relative; }
-.editor-actions[hidden] { display: none; }
-.editor-actions > summary { display: grid; place-items: center; width: 34px; height: 30px; list-style: none; cursor: pointer; border: 1px solid #3d535e; border-radius: 4px; font-weight: 700; }
-.editor-actions > summary::-webkit-details-marker { display: none; }
-.editor-actions-menu { position: absolute; right: 40px; top: 0; display: grid; gap: 4px; width: 210px; padding: 8px; border-radius: 6px; background: rgba(12, 17, 21, .95); box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
-.editor-actions-menu button { width: auto; height: auto; padding: 5px 8px; justify-items: start; font-size: .82rem; }
-.editor-actions-menu label { display: grid; gap: 3px; font-size: .78rem; }
+.editor-tools .editor-keep { margin-top: 4px; height: 26px; }
+.editor-tools .editor-keep[aria-pressed="true"] { background: #2f6e8a; border-color: #8fd0ea; color: #f2fbff; }
+/* Thin bar over the top of the view: grid and rotation steps, then actions on the selection. */
+.editor-topbar { position: absolute; left: 0; right: 0; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 8px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; background: rgba(12, 17, 21, .86); border-bottom: 1px solid #2f4450; font-size: .78rem; }
+.editor-topbar[hidden] { display: none; }
+.editor-topbar button { display: inline-flex; align-items: center; justify-content: center; gap: 2px; flex: none; min-width: 28px; height: 26px; padding: 0 4px; font-size: .72rem; font-weight: 700; }
+.editor-topbar button .icon { width: 16px; height: 16px; }
+.editor-topbar button:disabled { opacity: .38; cursor: default; }
+.editor-topbar select { flex: none; height: 26px; padding: 0 4px; font-size: .78rem; color: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 4px; }
+.editor-topbar select:disabled { opacity: .38; }
+.editor-topbar [data-edit-align] { width: 7.5rem; }
+.editor-setting { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); }
+.editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
+/* In edit mode the bar covers the top of the view: overlays there move under it. */
+.studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
 .inspector-name { display: grid; gap: 4px; margin-bottom: 8px; font-weight: 700; }
 .inspector-name[hidden] { display: none; }
 .inspector-name input { font-size: 1rem; font-weight: 600; }
 .finish-sliders label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; }
 .finish-sliders label input[type="range"] { grid-column: 1 / -1; grid-row: 2; width: 100%; }
-.finish-sliders output { font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.finish-sliders output { position: static; padding: 0; background: none; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .finish-sliders .hint { margin: 0 0 6px; font-size: .74rem; }
 .keep-proportions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: .78rem; }
 .keep-proportions span { flex-basis: 100%; color: var(--muted); }
@@ -691,7 +697,6 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .studio-modal[data-new-room] { width: min(52rem, calc(100% - 2rem)); }
 .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 700px) { .studio-modal[data-new-room] .image-picker.image-picker-large { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.editor-step-name { font-size: .6rem; color: #8fa2ad; }
 .scene-tree-eye .icon { width: 15px; height: 15px; }
 .scene-tree-group .scene-tree-label { font-weight: 600; }
 .scene-tree-filter { display: grid; gap: 3px; margin: 6px 0; font-size: .8rem; }

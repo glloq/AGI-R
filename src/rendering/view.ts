@@ -112,9 +112,9 @@ export class View {
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
-  /** Edit mode transform gizmo: three arrows (move) or three rings (quarter turns). */
+  /** Edit mode transform gizmo: three arrows (move), three rings (turns) or three cube handles (scale). */
   private readonly gizmo = new T.Group();
-  private gizmoMode: 'move' | 'rotate' | undefined;
+  private gizmoMode: 'move' | 'rotate' | 'scale' | undefined;
   private readonly gizmoParts = new Map<string, T.Mesh>();
   private cutKey = '';
   private readonly hemisphere = new T.HemisphereLight('#e8f8ff', '#445260', 2);
@@ -951,6 +951,8 @@ export class View {
     const shaft = new T.CylinderGeometry(0.025, 0.025, 0.8, 6).translate(0, 0.4, 0);
     const head = new T.ConeGeometry(0.08, 0.2, 10).translate(0, 0.9, 0);
     const ring = new T.TorusGeometry(RING_RADIUS, 0.022, 6, 48);
+    // Scale handles: the same shaft as the arrows, ended by a cube (drawn along +Y, then turned).
+    const knob = new T.BoxGeometry(0.15, 0.15, 0.15).translate(0, 0.88, 0);
     for (const axis of ['x', 'y', 'z'] as const) {
       const material = new T.MeshBasicMaterial({ color: colors[axis], depthTest: false, transparent: true, opacity: 0.95 });
       material.userData.base = colors[axis];
@@ -965,17 +967,21 @@ export class View {
       if (axis === 'x') torus.rotation.y = Math.PI / 2;
       if (axis === 'y') torus.rotation.x = Math.PI / 2;
       torus.name = `rotate-${axis}`;
+      const handle = new T.Group();
+      handle.add(new T.Mesh(shaft, material), new T.Mesh(knob, material));
+      handle.rotation.copy(arrow.rotation);
+      handle.name = `scale-${axis}`;
       this.gizmoParts.set(axis, torus);
-      for (const part of [arrow, torus]) part.renderOrder = 4;
-      arrow.children.forEach(child => { child.renderOrder = 4; });
-      this.gizmo.add(arrow, torus);
+      for (const part of [arrow, torus, handle]) part.renderOrder = 4;
+      for (const group of [arrow, handle]) group.children.forEach(child => { child.renderOrder = 4; });
+      this.gizmo.add(arrow, torus, handle);
     }
     this.gizmo.visible = false;
     this.scene.add(this.gizmo);
   }
 
-  /** Edit mode: shows the move arrows or rotation rings at `center` (undefined hides them); `hot` is highlighted. */
-  setGizmo(mode: 'move' | 'rotate' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
+  /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
+  setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') {
     this.gizmoMode = center ? mode : undefined;
     this.gizmo.visible = Boolean(this.gizmoMode);
     if (center) this.gizmo.position.set(center[0]!, center[1]!, center[2]!);

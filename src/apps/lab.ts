@@ -1,5 +1,4 @@
 import { writeStudioDraft } from './studio-draft';
-import { checksMarkup, mountSandboxChecks } from './sandbox-checks';
 import { loadingMode, nextPaint, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions } from './layout';
@@ -8,7 +7,6 @@ import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
 import { roomSchema } from '../content/room';
 import { describeError } from '../content/validation-messages';
-import { replay } from '../runtime/replay';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { sandboxEditorMarkup } from './studio-markup';
@@ -24,45 +22,8 @@ export function mount(host: HTMLElement) {
   const requested = resolveLabScene(params('scene')) ?? { scene: labCatalog[0]! };
   const initial = requested.scene;
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
-  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, `
-    <section class="panel">
-      <h2>Simulation</h2>
-      <a data-scene-link> Lien direct vers la scène</a>
-      <button type="button" data-pause aria-pressed="false">Pause simulation</button>
-      <button type="button" data-step disabled>Avancer d’un tick</button>
-      <button type="button" data-replay-check>Vérifier le rejeu</button>
-      <button type="button" data-replay-export>Exporter l’état et le rejeu</button>
-      <output data-replay-result></output>
-      <fieldset class="debug-layers" data-debug-layers>
-        <legend>Couches de débogage</legend>
-        <label><input type="checkbox" data-debug="colliders"> Boîtes de collision (les objets mobiles suivent)</label>
-        <label><input type="checkbox" data-debug="lights"> Lumières : cônes des spots, portée des lampes</label>
-        <label><input type="checkbox" data-debug="zones"> Zones de déclenchement</label>
-        <label><input type="checkbox" data-debug="optics"> Optique : projections, axes et foyers, raison de fin de chaque rayon</label>
-        <output class="optic-reasons" data-optic-reason-list aria-live="polite"></output>
-      </fieldset>
-      <p data-edit-status role="status"></p>
-      <h2>Trace des changements</h2>
-      <pre data-trace aria-label="Trace de propagation"></pre>
-      <details data-inspector>
-        <summary>Signaux en direct</summary>
-        <table>
-          <thead><tr><th scope="col">Composant</th><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead>
-          <tbody data-signals></tbody>
-        </table>
-      </details>
-    </section>
-    <section class="panel studio-files">
-      <h2>Fichiers</h2>
-      <label for="studio-room-file">Ouvrir une salle JSON (seule ou avec ses images)</label>
-      <input id="studio-room-file" type="file" accept=".json,application/json" data-room-file>
-      <button type="button" data-room-export>Exporter la salle JSON</button>
-      <button type="button" data-room-bundle title="Un seul fichier : la salle et les textures importées qu’elle utilise">Exporter la salle avec ses images</button>
-      <button type="button" data-edit-scene title="La salle en cours s’ouvre dans le plan 2D ; « Revenir au Studio 3D » la rapporte ici">Plan 2D et fichiers</button>
-      ${texturesMarkup}
-      ${studioKitMarkup}
-    </section>
-    ${checksMarkup}`);
+  // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
+  const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
@@ -74,11 +35,11 @@ export function mount(host: HTMLElement) {
   detail.onchange = () => saveRobotDetail(detail.value === 'detailed');
   const loadDetails = host.querySelector<HTMLOutputElement>('[data-load-details]')!;
   const title = host.querySelector('h1')!;
+  // Signal changes of the running room, never shown: a diagnostic for tests and tooling.
   const trace = host.querySelector<HTMLElement>('[data-trace]')!;
   const guide = host.querySelector<HTMLElement>('[data-guide]')!;
-  const link = host.querySelector<HTMLAnchorElement>('[data-scene-link]')!;
-  const inspector = host.querySelector<HTMLDetailsElement>('[data-inspector]')!;
-  const body = host.querySelector<HTMLTableSectionElement>('[data-signals]')!;
+  /** Address of the scene or station shown (kept in the location bar). */
+  let sceneUrl = location.href;
   fillSceneOptions(scene, labCatalog);
   scene.value = initial.key;
   // Stations of a presentation room: choosing one places the robot in front of it.
@@ -105,53 +66,10 @@ export function mount(host: HTMLElement) {
   };
   const kitLifetime = new AbortController();
   const activeKit = followActiveKit(stage, kitLifetime.signal, pack => { if (active) session.applyKitPack(pack); });
-  const checks = mountSandboxChecks(host, key => {
-    const target = resolveLabScene(key);
-    if (!target) return;
-    scene.value = target.scene.key;
-    currentStation = target.station;
-    fillStations(target.scene);
-    void reset().then(done => { if (done) history.replaceState(history.state, '', link.href); });
-  });
-  const pause = host.querySelector<HTMLButtonElement>('[data-pause]')!;
-  const step = host.querySelector<HTMLButtonElement>('[data-step]')!;
   const edit = host.querySelector<HTMLButtonElement>('[data-edit-scene]')!;
   const editStatus = host.querySelector('[data-edit-status]')!;
-  let paused = false;
   let active = false;
   let mounted = true;
-  pause.onclick = () => {
-    if (!active || editing?.editor.document) return;
-    paused = !paused;
-    session.setPaused(paused);
-    pause.textContent = paused ? 'Reprendre la simulation' : 'Pause simulation';
-    pause.setAttribute('aria-pressed', String(paused));
-    step.disabled = !paused;
-  };
-  step.onclick = () => { if (active) session.step(); };
-  const replayResult = host.querySelector<HTMLOutputElement>('[data-replay-result]')!;
-  host.querySelector<HTMLButtonElement>('[data-replay-check]')!.onclick = () => {
-    if (!active) return;
-    const recording = session.recording();
-    if (recording.truncated) {
-      replayResult.textContent = 'Journal tronqué : rejeu non vérifiable.';
-      return;
-    }
-    try {
-      const replayed = replay(session.world.room, recording.entries, recording.ticks, recording.initial).snapshot();
-      const same = JSON.stringify(replayed) === JSON.stringify(recording.final);
-      replayResult.textContent = same
-        ? `Rejeu identique · ${recording.ticks} ticks · ${recording.entries.length} entrées`
-        : `Rejeu divergent après ${recording.ticks} ticks`;
-    } catch (error) {
-      replayResult.textContent = error instanceof Error ? error.message : String(error);
-    }
-  };
-  host.querySelector<HTMLButtonElement>('[data-replay-export]')!.onclick = () => {
-    if (!active) return;
-    const recording = session.recording();
-    download(`agi-r-replay-${currentStation ?? scene.value}.json`, JSON.stringify({ ...recording, scene: scene.value, ...(currentStation ? { station: currentStation } : {}), exportedAt: new Date().toISOString() }, null, 2), 'application/json');
-  };
   edit.onclick = async () => {
     if (!active) return;
     edit.disabled = true;
@@ -163,17 +81,6 @@ export function mount(host: HTMLElement) {
       edit.disabled = false;
     }
   };
-  let cells: { id: string; cell: HTMLTableCellElement }[] = [];
-
-  function updateSignals() {
-    if (!inspector.open) return;
-    for (const { id, cell } of cells) {
-      const value = session.world.signalValue(id);
-      cell.textContent = typeof value === 'number' ? `${value.toFixed(2)} rad`
-        : value === undefined ? '—' : value ? 'actif' : 'inactif';
-    }
-  }
-
   // The objective of a scene appears over the view for a few seconds (also in « Aide »).
   const toast = host.querySelector<HTMLElement>('[data-toast]')!;
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -184,52 +91,16 @@ export function mount(host: HTMLElement) {
     toastTimer = setTimeout(() => { toast.hidden = true; }, 9000);
   }
   toast.onclick = () => { toast.hidden = true; };
-  // Debug layers stay on across scene changes and edits.
-  const debugInputs = [...host.querySelectorAll<HTMLInputElement>('[data-debug]')];
-  const debugLayers = () => ({
-    colliders: debugInputs.some(input => input.dataset.debug === 'colliders' && input.checked),
-    lights: debugInputs.some(input => input.dataset.debug === 'lights' && input.checked),
-    zones: debugInputs.some(input => input.dataset.debug === 'zones' && input.checked),
-    optics: debugInputs.some(input => input.dataset.debug === 'optics' && input.checked),
-  });
-  // The reasons written by the view on the canvas (optics layer), shown under the layer list.
-  const reasons = host.querySelector<HTMLOutputElement>('[data-optic-reason-list]');
-  const showReasons = () => {
-    const canvas = host.querySelector<HTMLCanvasElement>('canvas[data-robot-model]');
-    const optics = debugInputs.some(input => input.dataset.debug === 'optics' && input.checked);
-    const text = optics ? canvas?.dataset.opticReasons ?? '' : '';
-    if (reasons && reasons.textContent !== text) reasons.textContent = text;
-  };
-  const reasonWatch = new MutationObserver(showReasons);
-  for (const input of debugInputs) input.addEventListener('change', showReasons);
-  reasonWatch.observe(host, { subtree: true, attributes: true, attributeFilter: ['data-optic-reasons'] });
-  for (const input of debugInputs) input.onchange = () => { if (active) session.setDebug(debugLayers()); };
-
   function describe(selected: LabScene, stationKey = currentStation) {
-    session.setDebug(debugLayers());
     const station = selected.stations?.find(item => item.key === stationKey);
-    checks.start(station?.key ?? selected.key, session.world, profile.value);
     title.textContent = station?.label ?? selected.label;
     guide.textContent = station?.guide ?? selected.guide;
     showToast(station?.guide ?? selected.guide);
-    link.setAttribute('href', `./?page=sandbox&scene=${station?.key ?? selected.key}`);
-    body.replaceChildren();
-    const linked = new Set(session.world.room.links.flatMap(({ from, to }) => [from, to]));
-    cells = session.world.room.entities.flatMap(entity => {
-      if (!linked.has(entity.id) && entity.mechanism?.type !== 'receiver') return [];
-      const row = body.insertRow();
-      row.insertCell().textContent = entity.label;
-      row.insertCell().textContent = entity.mechanism?.type ?? '—';
-      return [{ id: entity.id, cell: row.insertCell() }];
-    });
-    updateSignals();
+    sceneUrl = `./?page=sandbox&scene=${station?.key ?? selected.key}`;
   }
 
-  inspector.ontoggle = updateSignals;
   profile.onchange = () => {
-    if (!active) return;
-    session.setProfile(profile.value);
-    checks.profile(profile.value);
+    if (active) session.setProfile(profile.value);
   };
   /**
    * Loads the selected scene chunk, then replaces the session. A newer selection or an unmount
@@ -263,8 +134,6 @@ export function mount(host: HTMLElement) {
     }
     const previous = active ? session.world.room.id : undefined;
     editing?.editor.cancel();
-    pause.disabled = false;
-    step.disabled = !paused;
     try {
       if (active) session.dispose();
       active = false;
@@ -276,9 +145,7 @@ export function mount(host: HTMLElement) {
       const pack = activeKit();
       if (pack) session.applyKitPack(pack);
       session.setProfile(profile.value);
-      session.setPaused(paused);
       trace.textContent = '';
-      replayResult.textContent = '';
       describe(selected, station);
       return true;
     } catch (error) {
@@ -299,17 +166,13 @@ export function mount(host: HTMLElement) {
     session = startSession(stage, room, roomModel?.model, undefined, undefined, { editable });
     active = true;
     if (editable) session.edit.lightingView(editLight);
-    session.setDebug(debugLayers());
     const pack = activeKit();
     if (pack) session.applyKitPack(pack);
     session.setProfile(profile.value);
-    session.setPaused(editable || paused);
+    session.setPaused(editable);
     if (orbit) session.orbit = orbit;
-    pause.disabled = step.disabled = editable;
     if (!editable) {
-      step.disabled = !paused;
       trace.textContent = '';
-      replayResult.textContent = '';
       // A room made in the Studio (model, floor plan) keeps its own title and guide when played.
       if (authored?.id === room.id) showToast(authored.guide);
       else {
@@ -444,22 +307,17 @@ export function mount(host: HTMLElement) {
       previous?.dispose();
     },
   });
-  // Header « Charger » and « Exporter »: the same file actions as the Files panel.
-  host.querySelector<HTMLButtonElement>('[data-load-file]')!.onclick = () => host.querySelector<HTMLInputElement>('[data-room-file]')!.click();
-  host.querySelector<HTMLButtonElement>('[data-export-json]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-export]')!.click();
-  host.querySelector<HTMLButtonElement>('[data-export-bundle]')!.onclick = () => host.querySelector<HTMLButtonElement>('[data-room-bundle]')!.click();
 
   scene.onchange = async () => {
     currentStation = undefined;
     authored = undefined;
     fillStations(findLabScene(scene.value));
-    if (await reset()) history.replaceState(history.state, '', link.href);
+    if (await reset()) history.replaceState(history.state, '', sceneUrl);
   };
   stationSelect.onchange = async () => {
     currentStation = stationSelect.value || undefined;
-    if (await reset()) history.replaceState(history.state, '', link.href);
+    if (await reset()) history.replaceState(history.state, '', sceneUrl);
   };
-  host.querySelector<HTMLButtonElement>('[data-reset]')!.onclick = () => void reset();
   reportBoot(stage, { state: 'loading', text: 'Chargement de la scène…' });
   // Back from the 2D plan: the room edited there comes straight back into the 3D editor (same
   // world); the default scene is not loaded first.
@@ -484,22 +342,18 @@ export function mount(host: HTMLElement) {
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
-    checks.model(stage.querySelector('canvas')?.dataset.robotModel ?? '');
     const metrics = session.diagnostics;
     if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('dialog')?.open) {
       loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms · ${metrics.pending} en attente · ${metrics.active} en cours`;
     }
-    updateSignals();
   });
   return () => {
-    reasonWatch.disconnect();
     mounted = false;
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
     roomModel?.model.dispose();
     textures.dispose();
     editing?.dispose();
-    checks.dispose();
     if (active) session.dispose();
   };
 }

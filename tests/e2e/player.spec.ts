@@ -12,7 +12,8 @@ test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ p
   await page.keyboard.press('e');
   await expect(page.locator('[data-trace]')).toContainText('gate · actif');
   await expect(page.locator('[data-trace]')).toContainText('indicator · actif');
-  await page.getByRole('button', { name: 'Réinitialiser la scène' }).click();
+  // The scene starts again from its data when the page is reloaded.
+  await page.reload();
   await expect(page.locator('[data-trace]')).toBeEmpty();
   await page.goto('./#/play');
   await expect(canvas).toHaveCount(1);

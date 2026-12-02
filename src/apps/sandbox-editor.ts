@@ -2,11 +2,11 @@ import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { inspectorProfile, materialRefusal } from '../content/inspector-profile';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
-import { tiltEntity, turnEntity } from '../content/room-edit';
+import { freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../runtime/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
-import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, snap, type Axis } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
@@ -18,40 +18,45 @@ export { sandboxEditorMarkup } from './studio-markup';
 type Session = ReturnType<typeof startSession>;
 type Vec3 = [number, number, number];
 
-/** Grid steps of the slider (m; 0 = free), and rotation steps (degrees; only 90° is reproduced). */
+/** Grid steps (m; 0 = free) and rotation steps (degrees) of the bar over the view, with their defaults. */
 const SNAPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
-const TURNS = [1, 5, 15, 45, 90] as const;
-
+const TURNS = [1, 5, 10, 15, 30, 45, 90] as const;
+const DEFAULT_SNAP = 0.05;
+const DEFAULT_TURN = 10;
+const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
 
 /**
- * Actions on the selection, out of the inspector: in a « ⋯ » menu of the view tools (keyboard:
- * Suppr, K, Maj+K, H, L, I, R). The inspector only shows settings.
+ * Thin bar over the top of the view: the grid and rotation steps, then the actions on the
+ * selection (keyboard: Suppr, R, K, Maj+K, H, L, I). Disabled while nothing is selected.
  */
-const selectionActionsMarkup = `
-  <details class="editor-actions" data-selection-actions>
-    <summary aria-label="Actions de la sélection" title="Actions de la sélection">⋯</summary>
-    <div class="editor-actions-menu">
-      <label>Aligner la sélection <select data-edit-align title="L’objet actif (dernier sélectionné) sert de référence">
-        <option value="">Choisir…</option>
-        <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
-        <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
-        <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
-        <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
-      </select></label>
-      <button type="button" data-edit-duplicate>Dupliquer</button>
-      <button type="button" data-edit-delete>Supprimer</button>
-      <button type="button" data-edit-rotate title="Tourne du pas du curseur Rotation (R)">Tourner du pas (R)</button>
-      <button type="button" data-edit-tilt="x" title="Coucher : quart de tour autour de X (décor et blocs)">Coucher ¼ X</button>
-      <button type="button" data-edit-tilt="z" title="Coucher : quart de tour autour de Z (décor et blocs)">Coucher ¼ Z</button>
-      <button type="button" data-edit-link-parent title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">Lier (K)</button>
-      <button type="button" data-edit-unlink-parent title="Détache la sélection de son parent (Maj+K)">Délier</button>
-      <button type="button" data-edit-center>Centrer la vue</button>
-      <button type="button" data-edit-hide title="Masquer dans l’éditeur (H)">Masquer</button>
-      <button type="button" data-edit-lock title="Verrouiller : ne se sélectionne plus dans la vue (L)">Verrouiller</button>
-      <button type="button" data-edit-isolate title="N’afficher que la sélection (I)">Isoler</button>
-      <button type="button" data-edit-show-all>Tout afficher</button>
-    </div>
-  </details>`;
+const topBarMarkup = `
+  <label class="editor-setting" title="Pas de la grille : déplacements, flèches, échelle et poses depuis le catalogue">Grille
+    <select data-edit-snap aria-label="Grille">${SNAPS.map(step => `<option value="${step}"${step === DEFAULT_SNAP ? ' selected' : ''}>${stepName(step)}</option>`).join('')}</select></label>
+  <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
+    <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
+  <span class="editor-topbar-sep" aria-hidden="true"></span>
+  <button type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
+  <button type="button" data-edit-duplicate aria-label="Dupliquer" title="Dupliquer la sélection et ce qui lui est lié">${icon('copy')}</button>
+  <span class="editor-topbar-sep" aria-hidden="true"></span>
+  <button type="button" data-edit-rotate aria-label="Tourner du pas (R)" title="Tourner du pas de rotation (R ; Maj+R : sens inverse)">${icon('rotate')}</button>
+  <button type="button" data-edit-tilt="x" aria-label="Coucher ¼ X" title="Coucher : quart de tour autour de X (décor et blocs)">${icon('layDown')}<span>X</span></button>
+  <button type="button" data-edit-tilt="z" aria-label="Coucher ¼ Z" title="Coucher : quart de tour autour de Z (décor et blocs)">${icon('layDown')}<span>Z</span></button>
+  <select data-edit-align aria-label="Aligner la sélection" title="Aligner ou poser la sélection : l’objet actif (dernier sélectionné) sert de référence">
+    <option value="">Aligner…</option>
+    <option value="min-x">Côtés ouest alignés (−X)</option><option value="centre-x">Centres alignés en X</option><option value="max-x">Côtés est alignés (+X)</option>
+    <option value="min-z">Côtés nord alignés (−Z)</option><option value="centre-z">Centres alignés en Z</option><option value="max-z">Côtés sud alignés (+Z)</option>
+    <option value="distribute-x">Répartir en X</option><option value="distribute-z">Répartir en Z</option>
+    <option value="drop">Poser sur la surface dessous</option><option value="wall">Coller à la paroi la plus proche</option>
+  </select>
+  <span class="editor-topbar-sep" aria-hidden="true"></span>
+  <button type="button" data-edit-link-parent aria-label="Lier (K)" title="Attache les objets sélectionnés à l’objet actif (le dernier choisi) : il les emporte (K)">${icon('chain')}</button>
+  <button type="button" data-edit-unlink-parent aria-label="Délier" title="Détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
+  <span class="editor-topbar-sep" aria-hidden="true"></span>
+  <button type="button" data-edit-center aria-label="Centrer la vue" title="Centrer la vue sur la sélection (sur la salle sans sélection)">${icon('focus')}</button>
+  <button type="button" data-edit-hide aria-label="Masquer" title="Masquer dans l’éditeur (H)">${icon('eyeOff')}</button>
+  <button type="button" data-edit-lock aria-label="Verrouiller" title="Verrouiller : ne se sélectionne plus dans la vue (L)">${icon('lock')}</button>
+  <button type="button" data-edit-isolate aria-label="Isoler" title="N’afficher que la sélection (I)">${icon('isolate')}</button>
+  <button type="button" data-edit-show-all aria-label="Tout afficher" title="Réafficher tout ce qui est masqué">${icon('eye')}</button>`;
 
 export interface EditorHost {
   /** The running session (replaced by `rebuild`). */
@@ -74,8 +79,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const positions = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-position]')];
   const sizes = [...panel.querySelectorAll<HTMLInputElement>('[data-edit-size]')];
   const color = q<HTMLInputElement>('[data-edit-color]');
-  // Grid step: a vertical slider beside the tool modes, over the view (toolBar, below).
-  const gridStep = { get value() { return String(SNAPS[Number(toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!.value)] ?? 0.25); } };
+  // Grid step: in the bar over the view (topBar, below).
+  const gridStep = { get value() { return snapSelect.value; } };
   const message = q<HTMLElement>('[data-edit-message]');
   const sources = q<HTMLSelectElement>('[data-edit-from]');
   const destinations = q<HTMLSelectElement>('[data-edit-to]');
@@ -117,68 +122,48 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   let drag: { pointer: number; id: string; offset: [number, number]; height: number; preview?: Vec3; members: Map<string, Vec3> } | undefined;
   /** Drag along one gizmo arrow: the selection slides along X, Y or Z, on the grid. */
   let axisDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; members: Map<string, Vec3>; delta: number } | undefined;
-  /** What a click in the view does: choose, move (arrows), turn (rings), or only navigate. */
-  let tool: 'select' | 'move' | 'rotate' | 'view' = 'move';
+  /** Drag along one scale handle: the selection grows or shrinks along X, Y or Z (or on all three). */
+  let scaleDrag: { pointer: number; axis: Axis; t0: number; center: Vec3; box: { min: Vec3; size: Vec3 }; members: Map<string, { position: Vec3; size: Vec3 }>; factor: number } | undefined;
+  /** What a click in the view does: only navigate (default), choose, move (arrows), turn (rings) or scale (handles). */
+  let tool: 'view' | 'select' | 'move' | 'rotate' | 'scale' = 'view';
   let hoverAxis: Axis | undefined;
+  // Tool modes, top right of the view, from top to bottom.
   const toolBar = document.createElement('div');
   toolBar.className = 'editor-tools';
   toolBar.hidden = true;
   toolBar.setAttribute('role', 'toolbar');
+  toolBar.setAttribute('aria-orientation', 'vertical');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <div class="editor-steps">
-      <label class="editor-step" title="Pas de la grille : déplacements, flèches et poses depuis le catalogue">
-        <span data-snap-label>25 cm</span>
-        <input type="range" data-edit-snap aria-label="Grille" min="0" max="${SNAPS.length - 1}" step="1" value="${SNAPS.indexOf(0.25)}">
-        <span class="editor-step-name" aria-hidden="true">Grille</span>
-      </label>
-      <label class="editor-step" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">
-        <span data-turn-label>90°</span>
-        <input type="range" data-edit-turn aria-label="Rotation" min="0" max="${TURNS.length - 1}" step="1" value="${TURNS.length - 1}">
-        <span class="editor-step-name" aria-hidden="true">Rotation</span>
-      </label>
-    </div>
-    <div class="editor-modes">
+    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
     <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
     <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
-    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas du curseur Rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
-    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, sans rien choisir">${icon('hand')}</button>
-    <button type="button" data-edit-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('reset')}</button>
-    <button type="button" data-edit-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('orbitRight')}</button>
-    ${selectionActionsMarkup}
-    </div>`;
+    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
+    <button type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
+    <button type="button" class="editor-keep" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions : l’échelle et les dimensions de l’inspecteur changent les trois axes ensemble">${icon('chain')}</button>`;
   stage.append(toolBar);
-  /** Controls of the view tools column (undo, redo, the « ⋯ » actions of the selection). */
-  const tools = <T extends Element>(selector: string) => toolBar.querySelector<T>(selector)!;
-  const undoButton = tools<HTMLButtonElement>('[data-edit-undo]');
-  const redoButton = tools<HTMLButtonElement>('[data-edit-redo]');
-  const actionsMenu = tools<HTMLDetailsElement>('[data-selection-actions]');
-  // An action closes the menu (the view stays clear).
-  actionsMenu.addEventListener('click', event => { if ((event.target as Element).closest('button')) actionsMenu.open = false; });
-  const snapSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-snap]')!;
-  const turnSlider = toolBar.querySelector<HTMLInputElement>('[data-edit-turn]')!;
-  const stepName = (metres: number) => metres === 0 ? 'Libre' : metres >= 1 ? `${metres} m` : `${Math.round(metres * 100)} cm`;
-  const showSnap = () => {
-    const name = stepName(SNAPS[snapSlider.valueAsNumber]!);
-    toolBar.querySelector('[data-snap-label]')!.textContent = name;
-    snapSlider.setAttribute('aria-valuetext', name);
-  };
-  snapSlider.oninput = showSnap;
-  showSnap();
-  const showTurn = () => {
-    const degrees = TURNS[turnSlider.valueAsNumber]!;
-    toolBar.querySelector('[data-turn-label]')!.textContent = `${degrees}°`;
-    turnSlider.setAttribute('aria-valuetext', `${degrees}°`);
-  };
-  turnSlider.oninput = showTurn;
+  // Settings and actions on the selection: a thin bar over the top of the view.
+  const topBar = document.createElement('div');
+  topBar.className = 'editor-topbar';
+  topBar.hidden = true;
+  topBar.setAttribute('role', 'toolbar');
+  topBar.setAttribute('aria-label', 'Réglages et actions de l’éditeur');
+  topBar.innerHTML = topBarMarkup;
+  stage.append(topBar);
+  /** Controls of the bar over the view (steps, actions on the selection). */
+  const tools = <T extends Element>(selector: string) => topBar.querySelector<T>(selector)!;
+  // Undo and redo sit in the page header.
+  const undoButton = root.querySelector<HTMLButtonElement>('[data-edit-undo]')!;
+  const redoButton = root.querySelector<HTMLButtonElement>('[data-edit-redo]')!;
+  const snapSelect = tools<HTMLSelectElement>('[data-edit-snap]');
+  const turnSelect = tools<HTMLSelectElement>('[data-edit-turn]');
   // The step of the vertical ring and of R. Under 90°, props (decor, furniture, blocks) turn
   // freely; mechanisms keep quarter turns (their directions follow the axes).
-  turnSlider.onchange = () => {
-    showTurn();
+  turnSelect.onchange = () => {
     if (turnStep() < 90) message.textContent = `Rotation par pas de ${turnStep()}° : décor, mobilier et blocs tournent librement ; les mécanismes restent aux quarts de tour.`;
   };
-  /** Degrees of one turn (the Rotation slider). */
-  const turnStep = () => TURNS[turnSlider.valueAsNumber]!;
+  /** Degrees of one turn (the Rotation setting). */
+  const turnStep = () => Number(turnSelect.value);
   function setTool(next: typeof tool) {
     tool = next;
     for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.setAttribute('aria-pressed', String(button.dataset.toolMode === next));
@@ -186,34 +171,40 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     updateGizmo();
   }
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
-  /** Shows the arrows or rings of the current tool at the centre of the selection. */
+  /** Tools that show a gizmo on the selection. */
+  const gizmoTool = () => tool === 'move' || tool === 'rotate' || tool === 'scale' ? tool : undefined;
   /** Walls, floors, ceilings and lintels of a floor plan: set in the plan, never moved here. */
   const structural = () => group().some(isFixed);
   function updateGizmo(hot?: Axis) {
     if (!editing()) return;
     const box = groupBox(group());
-    host.session().edit.gizmo((tool === 'move' || tool === 'rotate') && !structural() ? tool : undefined, box?.position, hot);
+    host.session().edit.gizmo(structural() ? undefined : gizmoTool(), box?.position, hot);
   }
   /** Gizmo handle under the pointer for the current tool. */
   function handleAt(x: number, y: number) {
     const box = groupBox(group());
-    if (!box || (tool !== 'move' && tool !== 'rotate') || structural()) return undefined;
+    if (!box || !gizmoTool() || structural()) return undefined;
     const { origin, direction } = host.session().edit.ray(x, y);
     const center = box.position as Vec3;
     const scale = Math.hypot(...center.map((value, k) => value - origin[k]!)) * GIZMO_SCALE;
-    const axis = tool === 'move'
+    const axis = tool !== 'rotate'
       ? arrowAt(origin as Vec3, direction as Vec3, center, scale, scale * 0.12)
       : ringAt(origin as Vec3, direction as Vec3, center, scale * RING_RADIUS, scale * 0.09);
     return axis ? { axis, origin: origin as Vec3, direction: direction as Vec3, center } : undefined;
   }
   /**
-   * Turns the selection about a world axis: about Y by `steps` steps of the Rotation slider (free
-   * angles for props), about X and Z by quarter turns (props lying on a side).
+   * Turns the selection about a world axis: about Y by `steps` steps of the Rotation setting (free
+   * angles for props; mechanisms, ramps and props lying on a side keep quarter turns), about X and
+   * Z by quarter turns (props lying on a side).
    */
   function turnSelection(axis: Axis, steps: number) {
     try {
-      const turned = new Map(group().map(item => [item.id, axis === 'y' ? turnEntity(item, steps * turnStep()) : tiltEntity(item, axis, steps)]));
-      if (draft) commitGroup({ ...draft, entities: draft.entities.map(item => turned.get(item.id) ?? item) });
+      const quarter = group().filter(item => axis === 'y' && turnStep() % 90 !== 0 && !freelyTurnable(item));
+      const turned = new Map(group().map(item => [item.id, axis !== 'y' ? tiltEntity(item, axis, steps)
+        : quarter.includes(item) ? turnEntity(item, Math.sign(steps) * 90) : turnEntity(item, steps * turnStep())]));
+      if (draft && commitGroup({ ...draft, entities: draft.entities.map(item => turned.get(item.id) ?? item) }) && quarter.length) {
+        message.textContent = `« ${quarter[0]!.label} » tourne par quarts de tour (ses directions suivent les axes) : quart de tour appliqué.`;
+      }
     } catch (error) {
       message.textContent = describeError(error);
     }
@@ -305,8 +296,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     appearance.hidden = !profile || (!profile.color && !profile.material && !profile.marking && q<HTMLElement>('[data-colliders-label]').hidden);
     q<HTMLElement>('[data-transform]').hidden = !current;
     q<HTMLElement>('[data-name-field]').hidden = !current;
-    actionsMenu.hidden = !current;
-    if (!current) actionsMenu.open = false;
+    // Actions on the selection (bar over the view): greyed out while nothing is selected.
+    for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-lock], [data-edit-isolate]')) control.disabled = !current;
     // Nothing selected: the room panel and the room's wiring on top; an object: its interactions.
     const body = q<HTMLElement>('[data-interactions-body]');
     const home = current ? q<HTMLElement>('[data-interactions]') : q<HTMLElement>('[data-room-settings]');
@@ -315,7 +306,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Structure: position, size and the actions that move or remove it belong to the plan.
     const fixed = Boolean(current && isFixed(current));
     q<HTMLElement>('[data-structure-hint]').hidden = !fixed;
-    for (const control of [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button'), ...toolBar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')]) {
+    for (const control of [...panel.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('[data-transform] input, [data-transform] button'), ...topBar.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-edit-rotate], [data-edit-tilt], [data-edit-duplicate], [data-edit-delete], [data-edit-align]')]) {
       control.disabled = !current || fixed;
     }
     panel.querySelector<HTMLElement>('[data-signal-fields]')!.hidden = Boolean(current && !profile?.signals);
@@ -459,7 +450,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     host.session().edit.focus(overview.focus);
     host.session().orbit = overview.orbit;
     cameraBar.show(true);
-    toolBar.hidden = false;
+    toolBar.hidden = topBar.hidden = false;
     setTool(tool);
     message.textContent = 'Mode édition : simulation en pause. Vue : glisser pour tourner, clic droit ou flèches pour déplacer, molette pour zoomer.';
     select(undefined);
@@ -475,8 +466,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     selected = undefined;
     panel.hidden = true;
     cameraBar.show(false);
-    toolBar.hidden = true;
-    axisDrag = undefined;
+    toolBar.hidden = topBar.hidden = true;
+    axisDrag = scaleDrag = undefined;
     for (const listener of listeners) listener();
     toggle.innerHTML = `${icon('edit')}<span>Éditer</span>`;
     toggle.setAttribute('aria-pressed', 'false');
@@ -505,6 +496,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }
       const start = rayAxis(handle.origin, handle.direction, handle.center, handle.axis);
       if (!start) return;
+      if (tool === 'scale') {
+        const members = group();
+        const box = groupBox(members)!;
+        scaleDrag = {
+          pointer: event.pointerId, axis: handle.axis, t0: start.t, center: handle.center, factor: 1,
+          box: { min: box.position.map((value, k) => value - box.size[k]! / 2) as Vec3, size: box.size as Vec3 },
+          members: new Map(members.map(item => [item.id, { position: [...item.position] as Vec3, size: [...item.size] as Vec3 }])),
+        };
+        event.target.setPointerCapture(event.pointerId);
+        return;
+      }
       axisDrag = {
         pointer: event.pointerId, axis: handle.axis, t0: start.t, center: handle.center, delta: 0,
         members: new Map(assembly().map(item => [item.id, [...item.position] as Vec3])),
@@ -553,6 +555,23 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }, { capture: true, signal });
 
   stage.addEventListener('pointermove', event => {
+    if (scaleDrag && event.pointerId === scaleDrag.pointer) {
+      event.stopPropagation();
+      const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
+      const hit = rayAxis(origin as Vec3, direction as Vec3, scaleDrag.center, scaleDrag.axis);
+      if (!hit) return;
+      const k = { x: 0, y: 1, z: 2 }[scaleDrag.axis];
+      scaleDrag.factor = scaleFactor(scaleDrag.box.size[k]!, snap(hit.t - scaleDrag.t0, Number(gridStep.value) || 0.01));
+      // Preview: the outline and a ghost of the new box; the room changes when the handle is released.
+      const scaled = scaledMembers(scaleDrag);
+      const box = groupBox(scaled);
+      host.session().edit.select(box);
+      host.session().edit.ghost(box, true);
+      host.session().edit.gizmo('scale', box?.position, scaleDrag.axis);
+      const main = scaled.find(item => item.id === selected);
+      if (main) sizes.forEach((field, i) => { field.value = String(main.size[i]); });
+      return;
+    }
     if (axisDrag && event.pointerId === axisDrag.pointer) {
       event.stopPropagation();
       const { origin, direction } = host.session().edit.ray(event.clientX, event.clientY);
@@ -576,7 +595,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     // Hovering a handle highlights it.
-    if (!drag && editing() && selected && (tool === 'move' || tool === 'rotate') && event.buttons === 0) {
+    if (!drag && editing() && selected && gizmoTool() && event.buttons === 0) {
       const hot = handleAt(event.clientX, event.clientY)?.axis;
       if (hot !== hoverAxis) {
         hoverAxis = hot;
@@ -607,7 +626,29 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     positions[2]!.value = String(drag.preview[2]);
   }, { capture: true, signal });
 
+  /** The selection as a scale drag leaves it (unchanged entities when the factor is 1). */
+  function scaledMembers(state: NonNullable<typeof scaleDrag>) {
+    const ids = [...state.members.keys()];
+    const boxes = scaleBoxes(ids.map(id => state.members.get(id)!), state.box, state.axis, state.factor, keepAll());
+    return ids.flatMap((id, index) => {
+      const item = entity(id);
+      return item ? [{ ...item, ...boxes[index]! } as Entity] : [];
+    });
+  }
+  const endScaleDrag = (event: PointerEvent, keep: boolean) => {
+    if (!scaleDrag || event.pointerId !== scaleDrag.pointer) return false;
+    event.stopPropagation();
+    const state = scaleDrag;
+    scaleDrag = undefined;
+    host.session().edit.ghost();
+    if (keep && state.factor !== 1 && draft) {
+      const scaled = new Map(scaledMembers(state).map(item => [item.id, item]));
+      commitGroup({ ...draft, entities: draft.entities.map(item => scaled.get(item.id) ?? item) });
+    } else showSelection();
+    return true;
+  };
   const endAxisDrag = (event: PointerEvent, keep: boolean) => {
+    if (endScaleDrag(event, keep)) return true;
     if (!axisDrag || event.pointerId !== axisDrag.pointer) return false;
     event.stopPropagation();
     const { members, axis, delta } = axisDrag;
@@ -784,8 +825,23 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Name, place and size apply as soon as a field changes (Entrée or leaving the field): no
   // « Appliquer » button. Sizes keep their proportions on the axes chosen below them.
   const keep = [...panel.querySelectorAll<HTMLButtonElement>('[data-keep-axis]')];
-  for (const button of keep) button.onclick = () => button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+  /**
+   * « Garder les proportions » under the scale tool: the three axes at once, for the scale
+   * handles and for the inspector's dimensions (it presses or releases the three axis buttons).
+   */
+  const keepToggle = toolBar.querySelector<HTMLButtonElement>('[data-keep-all]')!;
   const kept = () => keep.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => Number(button.dataset.keepAxis));
+  const keepAll = () => kept().length === 3;
+  const showKeep = () => keepToggle.setAttribute('aria-pressed', String(keepAll()));
+  keepToggle.onclick = () => {
+    const on = !keepAll();
+    for (const button of keep) button.setAttribute('aria-pressed', String(on));
+    showKeep();
+  };
+  for (const button of keep) button.onclick = () => {
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+    showKeep();
+  };
   sizes.forEach((input, axis) => input.addEventListener('change', () => {
     const current = entity();
     const linked = kept();
@@ -816,7 +872,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     replaceEntity(current.id, item => fields.apply({ ...item, label: label.value.trim() || item.label, position, size, color: color.value } as Entity));
   };
   tools<HTMLButtonElement>('[data-edit-rotate]').onclick = () => { if (selected) turnSelection('y', 1); };
-  for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
+  for (const button of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-tilt]')) {
     button.onclick = () => { if (selected) turnSelection(button.dataset.editTilt as 'x' | 'z', 1); };
   }
   const align = tools<HTMLSelectElement>('[data-edit-align]');
@@ -958,6 +1014,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       controller.abort();
       cameraBar.dispose();
       toolBar.remove();
+      topBar.remove();
     },
   };
 }

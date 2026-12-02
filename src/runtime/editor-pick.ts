@@ -118,3 +118,29 @@ export function ringAt(origin: Vec3, direction: Vec3, center: Vec3, radius: numb
   }
   return best?.axis;
 }
+
+/** Smallest extent the scale handles leave along an axis (m). */
+export const MIN_SCALE_EXTENT = 0.01;
+
+/**
+ * Scale handles (pure, tested): boxes of a selection scaled by `factor` along `axis`, or along all
+ * three axes when `uniform` (« Garder les proportions »). The common box keeps an anchor still: the
+ * face opposite the handle on the dragged axis, the floor side in height, the centre elsewhere.
+ * Sizes stay above a millimetre; values are rounded to the tenth of a millimetre.
+ */
+export function scaleBoxes(items: readonly { position: readonly number[]; size: readonly number[] }[], box: { min: readonly number[]; size: readonly number[] }, axis: Axis, factor: number, uniform: boolean) {
+  const k = { x: 0, y: 1, z: 2 }[axis];
+  const anchor = [0, 1, 2].map(j => j === k || j === 1 ? box.min[j]! : box.min[j]! + box.size[j]! / 2);
+  const scaled = (j: number) => uniform || j === k;
+  const round = (value: number) => Number(value.toFixed(4));
+  const each = (value: (j: number) => number): [number, number, number] => [value(0), value(1), value(2)];
+  return items.map(item => ({
+    position: each(j => scaled(j) ? round(anchor[j]! + (item.position[j]! - anchor[j]!) * factor) : item.position[j]!),
+    size: each(j => scaled(j) ? Math.max(0.001, round(item.size[j]! * factor)) : item.size[j]!),
+  }));
+}
+
+/** Factor of a scale-handle drag: the extent along the axis grows by `delta` (m), never below MIN_SCALE_EXTENT. */
+export function scaleFactor(extent: number, delta: number) {
+  return extent > 0 ? Math.max(MIN_SCALE_EXTENT, extent + delta) / extent : 1;
+}

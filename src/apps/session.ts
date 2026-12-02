@@ -877,7 +877,7 @@ export function startSession(
       ghost: (box?: Parameters<View['setGhost']>[0], valid?: boolean) => view.setGhost(box, valid),
       hide: (ids: ReadonlySet<string>) => view.setHidden(ids),
       links: (segments: Parameters<View['setLinks']>[0]) => view.setLinks(segments),
-      gizmo: (mode: 'move' | 'rotate' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
+      gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z') => view.setGizmo(mode, center, hot),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
