@@ -57,6 +57,9 @@ export class World {
   readonly room: Room;
   /** Entities by id (per-frame lookups of the view). */
   private readonly entities: Map<string, Entity>;
+  /** Sockets that take each item, and the source of each input port: asked for every entity and frame. */
+  private readonly sockets = new Map<string, Entity[]>();
+  private readonly inputs = new Map<string, Map<string, string>>();
   readonly player: Position;
   readonly events = new EventBus<{ entity: string; value: Signal }>();
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
@@ -133,6 +136,17 @@ export class World {
   constructor(input: unknown, options: WorldOptions = {}) {
     this.room = roomSchema.parse(input);
     this.entities = new Map(this.room.entities.map(entity => [entity.id, entity]));
+    for (const entity of this.room.entities) {
+      if (entity.mechanism?.type !== 'socket') continue;
+      const item = entity.mechanism.item;
+      this.sockets.set(item, [...this.sockets.get(item) ?? [], entity]);
+    }
+    for (const link of this.room.links) {
+      const ports = this.inputs.get(link.to) ?? new Map<string, string>();
+      // The first link of a port wins, as a search through the links in order would.
+      if (!ports.has(link.input)) ports.set(link.input, link.from);
+      this.inputs.set(link.to, ports);
+    }
     this.campaignCapabilities = options.campaign;
     this.acquired = options.acquired ?? new Set();
     this.player = [...this.room.spawn];
@@ -206,7 +220,7 @@ export class World {
 
   /** The floppy description of a photo floppy, if `id` is one. */
   private photoDisk(id: string) {
-    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const mechanism = this.entities.get(id)?.mechanism;
     return mechanism?.type === 'item' && mechanism.disk?.kind === 'photo' ? mechanism.disk : undefined;
   }
 
@@ -220,7 +234,7 @@ export class World {
    * (the same floppy from room to room), else the room and the entity.
    */
   photoDiskKey(id: string) {
-    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const mechanism = this.entities.get(id)?.mechanism;
     return mechanism?.type === 'item' && mechanism.carry ? mechanism.carry.key : `${this.room.id}.${id}`;
   }
 
@@ -265,7 +279,7 @@ export class World {
   release(): string[] {
     const keys: string[] = [];
     for (const id of [...this.inventory]) {
-      const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+      const mechanism = this.entities.get(id)?.mechanism;
       if (mechanism?.type !== 'item' || !mechanism.carry) continue;
       this.inventory.delete(id);
       this.away.add(id);
@@ -469,7 +483,7 @@ export class World {
       return this.changed(this.projector.change(change));
     }
     if (action.type === 'read-photo') {
-      const target = this.room.entities.find(entity => entity.id === action.entity);
+      const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
     return this.rotateGrip(action.direction);
@@ -525,7 +539,7 @@ export class World {
     if (!code) return;
     const frame = this.projectorFrame;
     const end = followRay(this.photoScene, frame.origin, frame.forward).hit;
-    const target = end ? this.room.entities.find(entity => entity.id === end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
+    const target = end ? this.entities.get(end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
     if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
   }
 
@@ -656,9 +670,8 @@ export class World {
     // A hidden marking is only painted while revealed (robot lamp or its light).
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (
-      !this.inventory.has(entity.id) && !this.away.has(entity.id) && this.consoles.holding(entity.id) === undefined && !this.room.entities.some(
-        socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === entity.id && this.active(socket.id),
-      )
+      !this.inventory.has(entity.id) && !this.away.has(entity.id) && this.consoles.holding(entity.id) === undefined &&
+      !this.sockets.get(entity.id)?.some(socket => this.active(socket.id))
     );
   }
 
@@ -701,14 +714,14 @@ export class World {
 
   /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`). */
   inputValue(id: string, port: string, values: ReadonlyMap<string, Signal> = this.signals): Signal | undefined {
-    const link = this.room.links.find(item => item.to === id && item.input === port);
-    return link ? values.get(link.from) : undefined;
+    const from = this.inputs.get(id)?.get(port);
+    return from === undefined ? undefined : values.get(from);
   }
 
   position(entity: Entity, values: ReadonlyMap<string, Signal> = this.signals): Position {
     // Optical bench: an entity mounted on a carriage moves with its slider.
     if (entity.mount !== undefined && !this.gripper.position(entity, this.player, this.heading)) {
-      const carrier = this.room.entities.find(item => item.id === entity.mount);
+      const carrier = this.entities.get(entity.mount);
       if (carrier) {
         const moved = this.position(carrier, values);
         return [entity.position[0] + moved[0] - carrier.position[0], entity.position[1] + moved[1] - carrier.position[1], entity.position[2] + moved[2] - carrier.position[2]];
@@ -1227,7 +1240,7 @@ export class World {
 
   /** Reaction of a terminal to a decoy code: its own message, the level's, or a generic one. */
   ghostMessage(id: string): string {
-    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const mechanism = this.entities.get(id)?.mechanism;
     const own = mechanism?.type === 'terminal' ? mechanism.ghost?.message : undefined;
     return own ?? this.room.settings?.ghostProtocol?.message ?? GHOST_MESSAGE;
   }
@@ -1351,7 +1364,7 @@ export class World {
   }
 
   private isDisk(id: string) {
-    const mechanism = this.room.entities.find(entity => entity.id === id)?.mechanism;
+    const mechanism = this.entities.get(id)?.mechanism;
     return mechanism?.type === 'item' && mechanism.disk !== undefined;
   }
 
@@ -1393,7 +1406,7 @@ export class World {
   private install(consoleId: string) {
     const disk = this.consoles.get(consoleId)?.disk;
     if (!disk || !this.consoles.output(consoleId)) return;
-    const mechanism = this.room.entities.find(entity => entity.id === disk)?.mechanism;
+    const mechanism = this.entities.get(disk)?.mechanism;
     const grants = mechanism?.type === 'item' && mechanism.disk?.kind === 'capability' ? mechanism.disk.grants : undefined;
     if (grants && !this.acquired.has(grants)) {
       this.acquired.add(grants);
