@@ -124,8 +124,8 @@ export const sandboxEditorMarkup = `
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>
         </details>
-        <details class="edit-group" data-transform data-remember="transform"><summary>Place et taille <span class="summary-detail" data-transform-summary></span></summary>
         <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ».</p>
+        <details class="edit-group" data-transform data-remember="transform"><summary>Place et taille <span class="summary-detail" data-transform-summary></span></summary>
         <div class="studio-dimensions">
           <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
           <label>Y (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>

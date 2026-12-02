@@ -244,6 +244,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       showSurface();
     },
     get face() { return face.value as Face | ''; },
+    /** Shows or hides the picture tiles again once their section is shown or hidden. */
+    refresh: () => refreshPickers(),
     /** Called when the author picks another face in the list. */
     onFaceChange(listener: (face: Face | '') => void) { onFace = listener; },
     load(next: Entity | undefined) {

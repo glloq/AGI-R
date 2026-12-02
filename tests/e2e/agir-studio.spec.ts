@@ -561,6 +561,8 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
   expect(crate.parent).toBe('desk');
   // Moving the desk carries the note and the crate.
   await selectEntity(page, 'desk');
+  // « Place et taille » is folded by default (docs/34, Q1).
+  await page.locator('[data-transform] > summary').click();
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').fill(String(desk.position[0] + 0.5));
   await page.locator('[data-sandbox-editor]').getByLabel('X (m)').press('Enter');
   room = await downloadRoom(page);

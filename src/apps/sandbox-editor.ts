@@ -353,6 +353,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     transformSummary.textContent = current
       ? `· ${current.size.map(metres).join(' × ')} m${fixed ? ' (plan d’étage)' : still ? ' (bloqué)' : ''}` : '';
     syncFunction();
+    // The picture tiles follow their section, shown just now.
+    fields.refresh();
   }
 
   /**
