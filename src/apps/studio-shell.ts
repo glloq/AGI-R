@@ -32,6 +32,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <button type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
+          <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>
@@ -70,6 +71,13 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       </dialog>
 ${lightingPanelMarkup}
 ${floorPlanMarkup}
+      <dialog class="studio-modal" data-why-dialog aria-label="Pourquoi ?">
+        <h2>Pourquoi ?</h2>
+        <p class="hint">État du niveau à l’ouverture de cette fenêtre. Ce qui bloque est marqué « à faire ».</p>
+        <label>Objet <select data-why-target></select></label>
+        <div data-why-live></div>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>

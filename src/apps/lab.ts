@@ -383,6 +383,11 @@ export function mount(host: HTMLElement) {
   }
   if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
   else void reset();
+  // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
+  host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {
+    const { openWhy } = await import('./why-dialog');
+    if (mounted && active) openWhy(host.querySelector<HTMLDialogElement>('[data-why-dialog]')!, session.world);
+  };
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');

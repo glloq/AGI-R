@@ -401,6 +401,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return row;
   };
 
+  const why = q<HTMLDetailsElement>('[data-why]');
+  const whyBody = q<HTMLElement>('[data-why-body]');
+  /** The diagnostic reads a world of its own, built from the draft: the edit view's is paused and partial. */
+  async function showWhy() {
+    const room = draft;
+    const id = selected;
+    if (why.hidden || !why.open || !room || !id) {
+      whyBody.replaceChildren();
+      return;
+    }
+    const [{ whyBlock }, { World }] = await Promise.all([import('./why-dialog'), import('../runtime/world')]);
+    if (draft !== room || selected !== id) return;
+    try {
+      whyBody.replaceChildren(whyBlock(new World(room), id, select));
+    } catch (error) {
+      whyBody.textContent = describeError(error);
+    }
+  }
+  why.ontoggle = () => { void showWhy(); };
+
   /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
@@ -474,6 +494,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       rows.push(label);
     }
     connections.replaceChildren(...rows);
+    // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
+    why.hidden = !wiring?.inputs.some(input => input.source);
+    void showWhy();
     // Nothing selected: every link of the room, by name, each one removable.
     const name = (id: string) => draft?.entities.find(item => item.id === id)?.label ?? id;
     roomLinks.replaceChildren(...(draft?.links ?? []).map((link, index) => {

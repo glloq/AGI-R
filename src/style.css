@@ -353,6 +353,7 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
 .studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
+.studio-shell[data-mode="edit"] [data-play-only] { display: none; }
 .studio-top { align-items: center; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }
 .studio-scene { display: flex !important; align-items: center; gap: 6px; }
@@ -416,6 +417,15 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .connection-row > label { grid-column: 1 / -1; }
 .connection-row button { padding: 1px 6px; min-height: 0; }
 .connection-row .connection-target { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0; }
+/* « Pourquoi ? » (docs/engine/18): the signal tree of one object, causes in amber. */
+.why-start { margin-top: 6px; font-size: .85rem; }
+.why-tree { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: .85rem; }
+.why-tree li { border-left: 3px solid transparent; padding-left: 6px; color: var(--muted); }
+.why-tree li[data-why-state="blocking"] { color: inherit; }
+.why-tree li[data-why-state="cause"] { color: #e6c15a; border-left-color: #e6c15a; }
+.why-tree button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.why-tree button:hover { text-decoration: underline; }
+[data-why-summary="blocking"] { color: #e6c15a; }
 /* Text of a display (docs/34, INS-4): presets, then the fine settings. */
 .text-style { display: grid; gap: 6px; }
 .text-presets { display: flex; flex-wrap: wrap; gap: 4px; }

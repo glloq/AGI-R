@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { lightingRoom } from '../src/content/lighting-lab';
-import { illuminates, lightDirection, robotLampEmitter } from '../src/runtime/lighting';
+import { illuminates, illumination, lightDirection, robotLampEmitter } from '../src/runtime/lighting';
 import { World } from '../src/runtime/world';
 
 test('direction des spots et lampe du robot suivent le cap', () => {
@@ -64,4 +64,24 @@ test('la lampe frontale suit la hauteur de la tête et garde sa visée', () => {
   expect(lowered.origin[1] - rest.origin[1]).toBeCloseTo(-0.06, 9);
   expect(raised.cone!.direction).toEqual(rest.cone!.direction);
   expect([raised.origin[0], raised.origin[2]]).toEqual([rest.origin[0], rest.origin[2]]);
+});
+
+test('l’éclairement donne la première raison qui échoue, la même règle que le capteur', () => {
+  const lamp = robotLampEmitter([0, 0, 0], Math.PI / 2);
+  expect(illumination(lamp, [-1.5, 0.1, 0], () => 1)).toBe('lit');
+  expect(illumination(lamp, [1.5, 0.1, 0], () => 1)).toBe('cone');
+  expect(illumination(lamp, [-1.5, 0.1, 0], () => 0.5)).toBe('blocked');
+  expect(illumination(lamp, [-500, 0.1, 0], () => 1)).toBe('range');
+  // Lab diagnostic: one reason per room light, never « lit » while the sensor is dark.
+  const world = new World(lightingRoom());
+  const before = JSON.stringify(world.snapshot());
+  const reasons = world.lightReasons('dark-sensor');
+  expect(reasons.length).toBeGreaterThan(2);
+  expect(world.active('dark-sensor')).toBe(false);
+  for (const item of reasons) {
+    expect(item.reason).not.toBe('lit');
+    expect(item.reason === 'off').toBe(!world.active(item.light));
+  }
+  expect(world.lightReasons('ceiling-light')).toEqual([]);
+  expect(JSON.stringify(world.snapshot())).toBe(before);
 });

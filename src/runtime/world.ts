@@ -19,7 +19,7 @@ import { clampAim, HEAD, RobotBody } from './robot-body';
 import { GRAVITY, groundAt, groundNormal, JUMP_HEIGHT, jumpHeight, rampTop, STEP_HEIGHT } from './terrain';
 import { sampleTracks } from './suspension';
 import { Elevators } from './elevators';
-import { illuminates, lightEmitter, robotLampEmitter } from './lighting';
+import { illuminates, illumination, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
 import { normalizeAnswer } from '../content/answers';
 import { capabilityAvailable, capabilityStatus, type CapabilityId, type CapabilityStatus, type CapabilitySources } from '../content/level-settings';
@@ -906,6 +906,22 @@ export class World {
         illuminates(robotLampEmitter(this.player, this.heading, this.body.head, this.body.aim), point, blocked)) return true;
     if (sensor.mechanism?.type === 'light-sensor' && sensor.mechanism.projector && this.projectorLights(sensor)) return true;
     return this.lights.some(light => this.active(light.id) && illuminates(lightEmitter(light, this.position(light)), point, blocked));
+  }
+
+  /**
+   * Why a light sensor is lit or dark, light by light (Lab diagnostic, never called by the tick):
+   * the same tests as `isLit`, with the first one that fails. `off`: the light is switched off.
+   */
+  lightReasons(id: string): { readonly light: string; readonly reason: Illumination | 'off' }[] {
+    const sensor = this.entities.get(id);
+    if (sensor?.mechanism?.type !== 'light-sensor') return [];
+    const point = this.position(sensor);
+    const blocked = (start: Position, end: Position, ignore?: string) =>
+      this.obstruction(start, end, 0, ignore ? [ignore, sensor.id] : sensor.id);
+    return this.lights.map(light => ({
+      light: light.id,
+      reason: this.active(light.id) ? illumination(lightEmitter(light, this.position(light)), point, blocked) : 'off' as const,
+    }));
   }
 
   /** In the air: rising from a hop or falling (the tracks hang at full travel). */
