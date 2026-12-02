@@ -23,7 +23,7 @@
 | # | Question | Proposition | Effet |
 |---|---|---|---|
 | V1 | Activer la résolution adaptative par défaut ? | Oui en Éco et Normal après qualification sur HD 4400 / HD 520 | Modifie docs/03 (« jamais imposée ») |
-| V2 | Garder le bord net des ombres en Normal ? | Oui ; comparer sur la scène d'indice d'ombre avant de fusionner dans `main` | Aspect du profil par défaut |
+| V2 | Garder le bord net des ombres en Normal ? | Oui ; écart mesuré à 0,01 % des pixels sur la scène d'indice en vue d'ensemble, à confirmer à l'œil en vue rapprochée | Aspect du profil par défaut |
 | V3 | Renommer le profil « Fluidité » en « Qualité » dans l'interface (M6 de docs/32) | Oui : il coûte le plus | Libellés, documentation |
 | V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
 | V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |

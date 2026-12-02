@@ -21,7 +21,7 @@ Deux voies existaient : le type d'ombre du renderer (`BasicShadowMap`), qui chan
 ## Conséquences
 
 - Mesuré en rendu logiciel, profil Normal : +32 à +48 % d'images par seconde sur B01, B02, B04, B06 ; Qualité inchangé ([docs/engine/11 § 2](../engine/11-benchmarks.md)).
-- Visuel : le bord d'ombre est net (filtré sur 2 × 2 texels) au lieu d'adouci et légèrement bruité. Sur la scène comparée automatiquement, moins de 2 % des pixels changent. La forme d'une ombre-indice ne change pas ; sa lisibilité sur la scène d'indice elle-même reste à comparer.
+- Visuel : le bord d'ombre est net (filtré sur 2 × 2 texels) au lieu d'adouci et légèrement bruité. Sur la scène d'indice d'ombre (`lighting`, toutes lampes allumées, vue d'ensemble), le passage d'un filtrage à l'autre touche 0,01 % des pixels et aucun de plus d'un dixième de l'échelle : la forme de l'ombre-indice est conservée. La comparaison en vue rapprochée et sur écran réel reste à faire.
 - La logique n'est pas concernée : aucune ombre n'est lue par un capteur (docs/27).
 - Un niveau qui a besoin du bord doux le demande (`softShadows: "required"`) et le Lab l'en avertit.
 - **Qualification** : Intel HD 4400 / HD 520, protocole complet de docs/03, Chromium et Firefox ; coût de l'ombre de la lampe en Éco dans « Une seule lampe » (B02). Non fait.

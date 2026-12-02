@@ -816,9 +816,10 @@ test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale e
   console.log('luminance', dark.toFixed(3), lit.toFixed(3));
   expect(dark).toBeLessThan(0.12);
   expect(lit).toBeGreaterThan(dark * 2.5);
-  // Eco keeps the bulb and its shadow (the robot lamp gives up its slot), fluid gives all.
+  // Eco keeps the bulb and its shadow; in this dark room the robot lamp casts too, in every
+  // profile, on top of the budget (ADR 0045 § 2, applied by ADR 0046).
   await setProfile(page, 'eco');
-  await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,0');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
   await expect(canvas).toHaveAttribute('data-lights-culled', '0');
   await setProfile(page, 'fluid');
   await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
@@ -837,7 +838,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
   const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
   await level.getByRole('tab', { name: 'Ambiance' }).click();
-  await expect(level.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale');
+  await expect(level.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale, lampe du robot');
   await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
   await expect(level).toBeHidden();
   const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
@@ -845,7 +846,7 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   // In edit mode: work light by default, the dark room stays readable.
   await expect(page.locator('[data-sandbox-editor]')).toBeVisible();
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-light', 'work');
-  await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale');
+  await expect(panel.locator('[data-shadow-profile="eco"]')).toHaveText('Économique : Lampe centrale, lampe du robot');
   await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : Lampe centrale, lampe du robot');
   // Intensity of the bulb, then its shadow off: the summary follows at once.
   const intensity = panel.getByLabel('Lampe centrale : intensité');

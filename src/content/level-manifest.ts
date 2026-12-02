@@ -3,7 +3,8 @@ import { fingerprint } from './fingerprint';
 import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
 import { LIGHT_BUDGET, planLights, plannedLights, type LightProfile } from './light-budget';
-import { ports, type Entity, type Room } from './room';
+import { ports, type Room } from './room';
+import { staticEntity } from './static-entity';
 
 /**
  * Level compiler (docs/engine/12-contrat-compilateur-niveau.md): everything the engine can know
@@ -16,11 +17,6 @@ import { ports, type Entity, type Room } from './room';
  * memory are measured by the renderer (`data-*` of the canvas, docs/engine/11).
  */
 export const LEVEL_MANIFEST_VERSION = 1;
-
-/** Static props never move, change state nor disappear: the view merges them into shared batches. */
-export function staticEntity(entity: Pick<Entity, 'mechanism' | 'grippable' | 'angle'>) {
-  return !entity.mechanism && !entity.grippable && !entity.angle;
-}
 
 /** Mechanisms whose body moves in the room (collisions, shadows and occlusion follow them). */
 const MOVING = new Set(['door', 'slider', 'elevator', 'push-block', 'articulated']);

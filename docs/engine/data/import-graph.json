@@ -1,10 +1,10 @@
 {
  "generated": "tools/engine-audit/import-graph.mjs",
- "modules": 221,
- "lines": 37629,
+ "modules": 222,
+ "lines": 37644,
  "edges": {
-  "static": 524,
-  "type": 167,
+  "static": 526,
+  "type": 168,
   "dynamic": 125
  },
  "folders": [
@@ -16,7 +16,7 @@
   {
    "folder": "apps",
    "modules": 50,
-   "lines": 12165
+   "lines": 12167
   },
   {
    "folder": "audio",
@@ -25,8 +25,8 @@
   },
   {
    "folder": "content",
-   "modules": 73,
-   "lines": 9181
+   "modules": 74,
+   "lines": 9188
   },
   {
    "folder": "core",
@@ -41,7 +41,7 @@
   {
    "folder": "rendering",
    "modules": 43,
-   "lines": 8873
+   "lines": 8879
   },
   {
    "folder": "runtime",
@@ -74,7 +74,7 @@
   {
    "from": "apps",
    "to": "content",
-   "static": 93,
+   "static": 94,
    "type": 22,
    "dynamic": 5
   },
@@ -194,7 +194,7 @@
   },
   {
    "file": "rendering/view.ts",
-   "lines": 1361,
+   "lines": 1367,
    "fanOut": 30,
    "fanIn": 1
   },
@@ -523,7 +523,7 @@
  "reach": {
   "player": {
    "modules": 117,
-   "lines": 20121,
+   "lines": 19838,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -552,7 +552,6 @@
     "content/fingerprint.ts",
     "content/floor-plan-data.ts",
     "content/image-library.ts",
-    "content/level-manifest.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
     "content/light-budget.ts",
@@ -564,6 +563,7 @@
     "content/room-styles.ts",
     "content/room.ts",
     "content/signal-migration.ts",
+    "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -647,7 +647,7 @@
   },
   "lab": {
    "modules": 121,
-   "lines": 20590,
+   "lines": 20307,
    "three": true,
    "files": [
     "apps/active-kit.ts",
@@ -681,7 +681,6 @@
     "content/floor-plan-preset-list.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
-    "content/level-manifest.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
     "content/light-budget.ts",
@@ -693,6 +692,7 @@
     "content/room-template-list.ts",
     "content/room.ts",
     "content/signal-migration.ts",
+    "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/uv.ts",
     "content/validation-messages.ts",
@@ -817,7 +817,7 @@
   },
   "benchmark": {
    "modules": 108,
-   "lines": 19485,
+   "lines": 19202,
    "three": true,
    "files": [
     "apps/benchmark-runner.ts",
@@ -842,7 +842,6 @@
     "content/floor-plan-data.ts",
     "content/image-library.ts",
     "content/lab-catalog.ts",
-    "content/level-manifest.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
     "content/light-budget.ts",
@@ -852,6 +851,7 @@
     "content/room-edit.ts",
     "content/room.ts",
     "content/signal-migration.ts",
+    "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -932,7 +932,7 @@
   },
   "session": {
    "modules": 104,
-   "lines": 18883,
+   "lines": 18600,
    "three": true,
    "files": [
     "apps/controls.ts",
@@ -954,7 +954,6 @@
     "content/fingerprint.ts",
     "content/floor-plan-data.ts",
     "content/image-library.ts",
-    "content/level-manifest.ts",
     "content/level-needs.ts",
     "content/level-settings.ts",
     "content/light-budget.ts",
@@ -964,6 +963,7 @@
     "content/room-edit.ts",
     "content/room.ts",
     "content/signal-migration.ts",
+    "content/static-entity.ts",
     "content/surface-materials.ts",
     "content/uv.ts",
     "content/visual-secret.ts",
@@ -1715,6 +1715,10 @@
    "imports": [
     {
      "to": "content/light-budget.ts",
+     "kind": "static"
+    },
+    {
+     "to": "content/engine-settings.ts",
      "kind": "static"
     },
     {
@@ -3241,6 +3245,10 @@
     {
      "to": "content/room.ts",
      "kind": "static"
+    },
+    {
+     "to": "content/static-entity.ts",
+     "kind": "static"
     }
    ]
   },
@@ -3815,6 +3823,15 @@
    ]
   },
   {
+   "file": "content/static-entity.ts",
+   "imports": [
+    {
+     "to": "content/room.ts",
+     "kind": "type"
+    }
+   ]
+  },
+  {
    "file": "content/surface-materials.ts",
    "imports": []
   },
@@ -4291,7 +4308,7 @@
      "kind": "static"
     },
     {
-     "to": "content/level-manifest.ts",
+     "to": "content/static-entity.ts",
      "kind": "static"
     },
     {

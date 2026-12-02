@@ -1,4 +1,5 @@
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
+import { lampShadowRule } from '../content/engine-settings';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
 export { lightingPanelMarkup } from './studio-markup';
@@ -99,7 +100,8 @@ export function shadowSummary(room: Room) {
   const lights = plannedLights(room.entities);
   const sunOn = room.lighting?.sun ?? true;
   return (['eco', 'normal', 'fluid'] as const).map(profile => {
-    const plan = planLights(lights, profile, sunOn);
+    // The same rule as the view: in a dark room the robot lamp casts in every profile (ADR 0045 § 2).
+    const plan = planLights(lights, profile, sunOn, lampShadowRule(room.lighting, room.settings?.engine));
     const names = lights.flatMap((item, index) => (plan.casting[index] ? [item.entity.label] : []));
     if (plan.sun) names.push('lumière principale');
     if (plan.robotLamp) names.push('lampe du robot');

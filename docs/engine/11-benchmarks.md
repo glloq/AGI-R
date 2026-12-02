@@ -71,4 +71,4 @@ Le temps ne bouge pas au-delà du bruit (±8 % d'une passe à l'autre). Le chang
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ (B02, scène « Une seule lampe », exigé par l'ADR 0045) |
 | 50 allers-retours de salles en navigateur, mémoire graphique | NON MESURÉ |
-| Comparaison visuelle systématique par profil | une seule scène comparée automatiquement (bascule du filtrage) |
+| Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

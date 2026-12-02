@@ -8,7 +8,7 @@ import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
-import { staticEntity } from '../../content/level-manifest';
+import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -20,7 +20,7 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
 );
 
-/** Merged into the static batches: the one rule of the level manifest (content/level-manifest.ts). */
+/** Merged into the static batches: the rule the level manifest counts with (content/static-entity.ts). */
 export const isStatic = staticEntity;
 
 export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;

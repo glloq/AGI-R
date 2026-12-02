@@ -83,7 +83,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   await page.waitForTimeout(400);
   const soft = await canvas.screenshot();
-  // Same picture but for the shadow edges: a few pixels move, the room does not change.
+  // The room itself does not change (the shadows of this view are compared in the clue test below).
   const changed = await difference(page, fast, soft);
   expect(changed).toBeLessThan(0.02);
   expect((await downloadRoom(page)).settings).toEqual({ engine: { softShadows: 'required' } });
@@ -120,4 +120,49 @@ test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous
   await expect(dialog.locator('[data-engine-alerts]')).toContainText('Résolution adaptative désactivée');
   await dialog.getByRole('button', { name: 'Fermer' }).click();
   expect((await downloadRoom(page)).settings).toEqual({ engine: { lampShadow: 'off', adaptiveResolution: 'off' } });
+});
+
+test('Lab : l’ombre d’indice garde sa forme avec une lecture comme avec cinq', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lighting');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 20_000 });
+  // The clue spot casts in every profile; Normal reads its map once per pixel.
+  await expect(canvas).toHaveAttribute('data-shadow-lights', /^1,/);
+  await expect(canvas).toHaveAttribute('data-shadow-filter', 'fast');
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  // The edit view's work light shows no shadow: light every lamp, so the clue's shadow is drawn.
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Ambiance' }).click();
+  await dialog.locator('select', { has: page.locator('option[value="lit"]') }).selectOption('lit');
+  await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await page.waitForTimeout(600);
+  const fast = await canvas.screenshot();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Moteur & performances' }).click();
+  await expect(dialog.getByText('Cette salle a un spot d’indice')).toBeVisible();
+  await dialog.locator('[data-engine-setting="softShadows"]').selectOption('required');
+  await expect(canvas).toHaveAttribute('data-shadow-filter', 'soft');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await page.waitForTimeout(600);
+  const soft = await canvas.screenshot();
+  // Only the edge of the shadows differs: the clue's outline stays where it was. The filter did
+  // change the picture (some pixels differ), by little (few differ by more than a tenth).
+  const touched = await difference(page, fast, soft, 2);
+  const changed = await difference(page, fast, soft);
+  console.log('ombre d’indice : pixels changés', `${(touched * 100).toFixed(2)} % (seuil 2)`, `${(changed * 100).toFixed(2)} % (seuil 24)`);
+  expect(touched).toBeGreaterThan(0);
+  expect(changed).toBeLessThan(0.03);
+});
+
+test('salle sombre : la lampe du robot projette une ombre même en Éco (ADR 0045)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await setProfile(page, 'eco');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', /,1$/);
+  await setProfile(page, 'normal');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', /,1$/);
 });

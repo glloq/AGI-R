@@ -27,7 +27,7 @@ Paquets produits (octets minifiés, gzip entre parenthèses) : `three` 594,6 ko 
 
 ## 3. Structure du code (graphe d'imports réel)
 
-`node tools/engine-audit/import-graph.mjs` → [data/import-graph.md](data/import-graph.md). Le tableau donne la référence à `dd2d13f` ; le fichier de données est régénéré à chaque passage et décrit la révision courante (221 modules, 0 frontière franchie après le lot L02).
+`node tools/engine-audit/import-graph.mjs` → [data/import-graph.md](data/import-graph.md). Le tableau donne la référence à `dd2d13f` ; le fichier de données est régénéré à chaque passage et décrit la révision courante (222 modules, 0 frontière franchie après le lot L02).
 
 | Mesure | Référence |
 |---|---:|

@@ -22,7 +22,7 @@
 | `tests/level-manifest.test.ts` | déterminisme et invalidation du manifeste ; même règle de fusion que la vue ; même plan de lumière que le moteur ; politiques ; dépendances des sorties ; **toutes les salles livrées dans les pires cas de docs/03** |
 | `tests/resolution-governor.test.ts` | régulateur sur horloge simulée : inaction, descente, plancher, saccade isolée, essais de remontée espacés, retour à 100 %, cible 30 img/s |
 | `tests/architecture.test.ts` | aucune couche n'importe une couche supérieure ; three seulement dans `rendering/` et `apps/` ; aucun cycle |
-| `tests/e2e/engine-settings.spec.ts` | onglet du Lab ; bascule du filtrage **sans aucun programme lié** ; image identique à moins de 2 % de pixels près (bords d'ombre) et retour à l'image d'origine ; ombre de la lampe selon la politique en Éco ; export v20 |
+| `tests/e2e/engine-settings.spec.ts` | onglet du Lab ; bascule du filtrage **sans aucun programme lié** ; retour à l'image d'origine ; scène d'indice d'ombre, lampes allumées : l'image change (0,01 % des pixels) sans qu'aucun pixel bouge de plus d'un dixième de l'échelle ; ombre de la lampe selon la politique en Éco ; lampe à ombre en Éco dans une salle sombre ; export v20 |
 | `tools/engine-audit/sim-bench.test.ts` | hors `npm test` : mêmes entrées, même état final dans chaque salle et chaque mode |
 
 ## Garanties existantes dont dépend ce chantier
@@ -38,7 +38,7 @@
 ## Manques, par priorité
 
 1. **50 allers-retours en navigateur** avec relevé du tas et du nombre de programmes : NON FAIT.
-2. **Comparaisons visuelles par profil** sur des scènes de référence (indice d'ombre, marquage révélé, projection) : une seule comparaison automatique existe (filtrage). Un outil de capture par profil reste à écrire.
-3. **Lisibilité des indices d'ombre avec une lecture** : couverte indirectement (image quasi identique sur la scène testée), pas sur la scène d'indice d'ombre elle-même.
+2. **Comparaisons visuelles par profil** sur des scènes de référence (marquage révélé, projection) : une seule comparaison automatique existe (filtrage, sur la scène d'indice d'ombre). Un outil de capture par profil reste à écrire.
+3. **Lisibilité des indices d'ombre avec une lecture** : comparée en vue d'ensemble seulement ; la vue rapprochée du robot et un écran réel restent à faire. Leçon de ce chantier : la vue d'édition sous « lumière de travail » ne dessine aucune ombre, une comparaison d'images y est vide de sens (première version du test, corrigée).
 4. **Firefox** : aucune exécution automatique.
 5. **Mesures sur matériel** : Intel HD 4400 / HD 520, protocole complet — seule voie de qualification.
