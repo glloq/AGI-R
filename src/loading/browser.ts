@@ -53,8 +53,14 @@ export function loadingSlot(signal: AbortSignal, economy: boolean): Promise<bool
   });
 }
 
+/**
+ * Loading screen of a level (`room.settings.loading`, docs/33 § 5): sent by the session as soon
+ * as the room is known, so it shows from the level's first load. Plain texts only.
+ */
+export type LevelLoading = { readonly title?: string; readonly mode: 'mix' | 'level'; readonly texts: readonly string[] };
+
 export type BootUpdate =
-  | { state: 'loading'; text: string }
+  | { state: 'loading'; text: string; level?: LevelLoading }
   | { state: 'ready' }
   | { state: 'error'; text: string };
 

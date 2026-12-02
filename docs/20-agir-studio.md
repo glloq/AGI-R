@@ -24,7 +24,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
 | Plan | En édition seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
 | Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
-| Éclairage | En édition seulement. Panneau flottant de toutes les lumières, fermé quand on repasse en jeu |
+| Réglages niveau | En édition seulement. Modal à onglets des réglages du niveau (voir « Réglages niveau » plus bas). Le panneau flottant des lumières s'ouvre depuis son onglet Ambiance ; le bouton « Éclairage » a été retiré (2026-12-02) |
 | ? | Aide (commandes, objectif) |
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
 
@@ -337,7 +337,23 @@ Statut : spécification uniquement, non implémentée. Contrat principal : [char
 - Catalogue de campagne partagé ; pour les salles autonomes, données locales exportables avec leurs dépendances. Export/import versionné, validation des références au chargement, édition annulable ; avertissement bloquant la publication si un fragment indispensable n'a pas de chemin d'accès garanti hors du chargement.
 - Ne présenter ces capacités comme disponibles dans l'interface qu'après implémentation et qualification du moteur (TR-01a à TR-01d).
 
-## Niveau : capacités du robot et Ghost Protocol (2026-12-01)
+## Réglages niveau (2026-12-02)
+
+Le bouton « Réglages niveau » de l'en-tête (édition) ouvre un modal d'au moins ¾ de la page, en onglets ([docs/33](33-modal-reglages-niveau.md), [ADR 0038](adr/0038-reglages-niveau-en-modal.md)) :
+
+| Onglet | Contenu |
+|---|---|
+| Général | titre, identifiant, taille, plan d'étage, style de salle, résumé (objets, liaisons, lumières, textures). Le départ du robot se place dans la scène. |
+| Ambiance | ciel et sol, soleils d'ambiance, soleil à ombre, ombres de contact, reflets ; vue en édition ; ombres par profil ; « Sources lumineuses de la salle… » (panneau flottant des lampes, qui remplace le bouton « Éclairage ») |
+| Robot | capacités (Défaut, Dès le début, Par disquette, Désactivée) avec leur état au départ et les disquettes qui les accordent ; batterie et ses cinq consommations |
+| Ghost Protocol | activation, message par défaut, terminaux de la salle, essai d'un code |
+| Browser Protocol | messages de la console du navigateur et cookies « agi-r-… » à l'entrée ou sur un signal, en écriture seule ; « Émettre maintenant », cookies présents, effacement |
+| Chargement | étiquette et messages du chargement de ce niveau, dès son premier chargement ; aperçu |
+| Vérification | erreurs et avertissements, avec « Sélectionner » ou « Ouvrir l'onglet » |
+
+Pied du modal : compteur de vérification, message de l'éditeur, « Aperçu dans la vue » (le modal devient un panneau latéral), « Tester le niveau », « Exporter… ». Ctrl+Z / Ctrl+Y annulent dans le modal. L'inspecteur sans sélection montre un résumé et « Réglages niveau… ».
+
+### Historique : bouton « Niveau » (2026-12-01)
 
 Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la section « Niveau » de l'inspecteur : taille, départ du robot, structure, style, ambiance, batterie, puis deux blocs.
 
@@ -345,3 +361,5 @@ Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la
 - **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/31](31-ghost-protocol.md).
 
 Scènes Lab de référence : « Modules du robot : lampe et saut » et « Archives fictives : anciens codes ».
+
+Proposition de regroupement de ces réglages dans un modal à onglets « Réglages niveau » (Général, Ambiance, Robot, Ghost Protocol, Browser Protocol, Chargement) : [docs/33](33-modal-reglages-niveau.md).

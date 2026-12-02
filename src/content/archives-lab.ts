@@ -27,3 +27,36 @@ export function archivesRoom(): Room {
     links: [{ from: 'terminal', to: 'indicator', input: 'in' }],
   });
 }
+
+/**
+ * Level settings of docs/33 on the same relay: the level's own loading screen (shown from its
+ * first load), and the Browser Protocol writing fictional logs to the console (F12) and a game
+ * cookie holding a former code. Nothing is required to solve the room: the real code stays the
+ * colour of the lamp.
+ */
+export function browserLogsRoom(): Room {
+  const room = archivesRoom();
+  return roomSchema.parse({
+    ...room,
+    id: 'browser-lab',
+    title: 'Archives fictives : journaux du navigateur',
+    settings: {
+      ...room.settings,
+      loading: {
+        title: 'ARCHIVES R-01 · SECTEUR B2',
+        mode: 'mix',
+        transmissions: [
+          { id: 'b2-index', text: 'Indexation des anciennes fiches de maintenance du relais B2…' },
+          { id: 'b2-replaced', text: 'Le relais B2 a été remplacé. Personne n’a prévenu les archives.' },
+        ],
+      },
+      browserProtocol: {
+        console: [
+          { id: 'legacy-boot', on: { type: 'enter' }, style: 'terminal', text: '[R-01/legacy] Relais B2 : code de maintenance migré vers R01-B2-ALPHA.' },
+          { id: 'legacy-open', on: { type: 'signal', entity: 'terminal' }, level: 'warn', style: 'glitch', text: '[R-01/legacy] Relais B2 ouvert sans l’ancien superviseur. Anomalie consignée.' },
+        ],
+        cookies: [{ id: 'legacy-code', on: { type: 'enter' }, name: 'agi-r-maintenance', value: 'R01-B2-ALPHA' }],
+      },
+    },
+  });
+}

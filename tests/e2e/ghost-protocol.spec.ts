@@ -41,15 +41,26 @@ test('un ancien code reçoit le message du niveau ; aucune requête vers les arc
   expect(await response.text()).toContain('R01-B2-ALPHA');
 });
 
-test('Studio : Ghost Protocol se règle dans Niveau et les anciens codes dans le terminal', async ({ page }) => {
+test('Studio : Ghost Protocol se règle dans « Réglages niveau » et les anciens codes dans le terminal', async ({ page }) => {
   await page.goto('./?page=studio&scene=archives');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.getByRole('button', { name: 'Éditer' }).click();
-  await page.getByRole('button', { name: 'Niveau', exact: true }).click();
-  const block = page.locator('[data-level-ghost]');
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await dialog.getByRole('tab', { name: 'Ghost Protocol' }).click();
+  const block = dialog.locator('[data-level-ghost]');
   await expect(block).toContainText('Terminaux configurés : Terminal du relais.');
+  // Trying a code in the modal: same normalisation as the terminal, nothing played.
+  await dialog.getByLabel('Code', { exact: true }).fill(' r01-b2-alpha ');
+  await expect(dialog.locator('[data-ghost-preview]')).toContainText('Ancien code');
+  await dialog.getByLabel('Code', { exact: true }).fill('VERT');
+  await expect(dialog.locator('[data-ghost-preview]')).toHaveText('Accepté : la sortie du terminal s’active.');
   await block.getByLabel('Activer pour ce niveau').uncheck();
+  // Decoys kept while the level is off: the check tab says they are dormant.
+  await dialog.getByRole('tab', { name: /^Vérification/ }).click();
+  await expect(dialog.locator('.level-issues')).toContainText('Anciens codes en sommeil');
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   const room = await downloadRoom(page);
   expect(room.settings.ghostProtocol.enabled).toBe(false);
   expect(room.entities.find((entity: { id: string }) => entity.id === 'terminal').mechanism.ghost.answers).toEqual(['R01-B2-ALPHA', 'RELAIS-7741']);

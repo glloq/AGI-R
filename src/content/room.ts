@@ -348,7 +348,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 13;
+export const ROOM_SCHEMA_VERSION = 14;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -415,6 +415,14 @@ function toV13(document: Record<string, unknown>) {
 }
 
 /**
+ * v13 → v14 only adds the optional loading screen of the level (`settings.loading`) and the
+ * Browser Protocol (`settings.browserProtocol`, docs/33-modal-reglages-niveau.md).
+ */
+function toV14(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 14 };
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -428,19 +436,21 @@ function toV13(document: Record<string, unknown>) {
  * v10 → v11 adds the optional optical fields (docs/27).
  * v11 → v12 adds the level `settings` (capabilities from the start, by floppy or forbidden).
  * v12 → v13 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
+ * v13 → v14 adds the loading screen of the level and the Browser Protocol.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 12) return toV13(document);
-  if (document.schemaVersion === 11) return toV13(toV12(document));
-  if (document.schemaVersion === 10) return toV13(toV12(toV11(document)));
-  if (document.schemaVersion === 9) return toV13(toV12(toV11(toV10(document))));
-  if (document.schemaVersion === 8) return toV13(toV12(toV11(toV10(toV9(document)))));
-  if (document.schemaVersion === 7) return toV13(toV12(toV11(toV10(toV9(toV8(document))))));
-  if (document.schemaVersion === 6) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))));
-  if (document.schemaVersion === 5) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))));
+  if (document.schemaVersion === 13) return toV14(document);
+  if (document.schemaVersion === 12) return toV14(toV13(document));
+  if (document.schemaVersion === 11) return toV14(toV13(toV12(document)));
+  if (document.schemaVersion === 10) return toV14(toV13(toV12(toV11(document))));
+  if (document.schemaVersion === 9) return toV14(toV13(toV12(toV11(toV10(document)))));
+  if (document.schemaVersion === 8) return toV14(toV13(toV12(toV11(toV10(toV9(document))))));
+  if (document.schemaVersion === 7) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))));
+  if (document.schemaVersion === 6) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))));
+  if (document.schemaVersion === 5) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -451,7 +461,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))));
+  return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -512,7 +522,17 @@ export type FloorPlan = z.output<typeof floorPlanSchema>;
 /** A plan as written (defaults not applied yet: an opening without `kind` is a passage). */
 export type FloorPlanInput = z.input<typeof floorPlanSchema>;
 
-/** Current document schema (v13), without migration: used for exports and JSON Schema. */
+/** Browser Protocol (v14): when a console message or a cookie is written. */
+const browserTrigger = z.union([
+  z.strictObject({ type: z.literal('enter') }),
+  z.strictObject({ type: z.literal('signal'), entity: id, value: z._default(z.boolean(), true) }),
+]);
+/** Console styles of the Browser Protocol: a closed list (free CSS could load a URL). */
+export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const;
+/** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
+const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+
+/** Current document schema (v14), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
@@ -558,6 +578,36 @@ export const roomDocumentSchema = z.strictObject({
      * is their default reaction (a terminal's own message comes first). Absent: off.
      */
     ghostProtocol: z.optional(z.strictObject({ enabled: z.boolean(), message: z.optional(text(1, 240)) })),
+    /**
+     * Loading screen of this level (v14): shown as soon as the level is known, from its first
+     * load. `title` replaces the transmission label; `mix` shows the level's texts first, then
+     * the game's; `level` only the level's. Never required to solve anything (no added wait).
+     */
+    loading: z.optional(z.strictObject({
+      title: z.optional(text(1, 60)),
+      mode: z._default(z.enum(['mix', 'level']), 'mix'),
+      transmissions: z._default(list(z.strictObject({ id, text: text(1, 160) }), 0, 12), []),
+    })),
+    /**
+     * Browser Protocol (v14): fictional logs written to the browser console and game cookies set
+     * when the room becomes playable (`enter`) or when an entity's boolean output takes `value`.
+     * Write only: the game never reads them back. Plain text, closed list of styles.
+     */
+    browserProtocol: z.optional(z.strictObject({
+      console: z._default(list(z.strictObject({
+        id, on: browserTrigger,
+        level: z._default(z.enum(['log', 'info', 'warn']), 'info'),
+        style: z._default(z.enum(browserStyles), 'terminal'),
+        text: text(1, 400),
+      }), 0, 12), []),
+      cookies: z._default(list(z.strictObject({
+        id, on: browserTrigger,
+        name: z.string().check(z.regex(/^agi-r-[a-z0-9-]{1,32}$/)),
+        value: z.string().check(z.minLength(1), z.maxLength(200), z.regex(COOKIE_VALUE)),
+        /** Lifetime in days; absent: until the browser closes. */
+        maxAgeDays: z.optional(z.int().check(z.gte(1), z.lte(7))),
+      }), 0, 4), []),
+    })),
   })),
   /** Optional robot battery: attempts end when it is empty (limited exploration). */
   battery: z.optional(z.strictObject({
@@ -658,6 +708,28 @@ export const roomDocumentSchema = z.strictObject({
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
+  }
+  // Browser Protocol: unique ids and cookie names, signals of real boolean outputs, and no cookie
+  // that gives away a real answer of a terminal (it is fiction, like the Ghost archives).
+  const browser = room.settings?.browserProtocol;
+  if (browser) {
+    const ids = [...browser.console, ...browser.cookies].map(item => item.id);
+    const names = browser.cookies.map(cookie => cookie.name);
+    if (new Set(ids).size !== ids.length || new Set(names).size !== names.length) {
+      context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol'], message: 'Browser Protocol : identifiants et noms de cookies uniques.' });
+    }
+    const answers = new Set(room.entities.flatMap(entity => entity.mechanism?.type === 'terminal' ? entity.mechanism.answers.map(normalizeAnswer) : []));
+    (['console', 'cookies'] as const).forEach(kind => browser[kind].forEach((item, index) => {
+      if (item.on.type === 'signal') {
+        const type = entities.get(item.on.entity)?.mechanism?.type;
+        if (!type || ports[type].output !== 'boolean') {
+          context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'on'], message: `Browser Protocol : « ${item.on.entity} » n’a pas de sortie booléenne dans la salle.` });
+        }
+      }
+      if (kind === 'cookies' && answers.has(normalizeAnswer((item as { value: string }).value))) {
+        context.addIssue({ code: 'custom', path: ['settings', 'browserProtocol', kind, index, 'value'], message: 'Browser Protocol : un cookie ne donne jamais la vraie réponse d’un terminal.' });
+      }
+    }));
   }
   // Ghost Protocol: decoys never match a real answer, nor each other, once normalised.
   room.entities.forEach((entity, index) => {

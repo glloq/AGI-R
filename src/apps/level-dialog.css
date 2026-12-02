@@ -1,0 +1,49 @@
+/* « Réglages niveau » (docs/33): at least three quarters of the page, tabs, footer. Loaded with
+   the dialog, not at the start. */
+.level-dialog { width: min(92vw, 1280px); height: min(88vh, 900px); max-height: none; padding: 0; display: none; overflow: hidden; }
+.level-dialog[open] { display: grid; grid-template-rows: auto auto 1fr auto; }
+@media (max-width: 900px) { .level-dialog { width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; border-radius: 0; } }
+.level-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px 4px; }
+.level-head h2 { margin: 0; font-size: 1.15rem; }
+.level-tabs { display: flex; gap: 2px; overflow-x: auto; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.level-tabs [role="tab"] { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: 8px 12px; white-space: nowrap; color: var(--muted); }
+.level-tabs [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
+.level-panel { overflow: auto; padding: 8px 20px 16px; }
+.level-panel:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.level-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 8px 32px; align-items: start; }
+.level-inline { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.level-inline > label { flex: 1 1 10rem; }
+.level-summary { margin: 4px 0; padding-left: 1.1rem; }
+.level-capability-grid { display: grid; grid-template-columns: minmax(12rem, 1fr) auto minmax(8rem, 1fr); align-items: end; gap: 0 12px; }
+.level-capability-grid > label { margin: 4px 0; }
+.level-state { padding-bottom: 10px; font-size: .85rem; color: var(--muted); }
+.level-state[data-state="ready"] { color: var(--accent); }
+.level-state[data-state="off"] { color: #ff9b8f; }
+.level-by { padding-bottom: 6px; font-size: .85rem; }
+.level-by button { padding: 1px 6px; font-size: .85rem; }
+.level-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 0 12px; }
+.level-row { margin: 8px 0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px 10px; }
+.level-row legend { font-size: .8rem; color: var(--muted); }
+.level-console-sample { display: inline-block; margin: 4px 0 8px; }
+.level-table { border-collapse: collapse; width: 100%; }
+.level-table th, .level-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.level-preview { display: block; min-height: 1.4em; color: var(--accent); }
+.level-loading-preview { display: grid; gap: 6px; max-width: 34rem; padding: 14px 16px; border-radius: 8px; background: #070e09; border: 1px solid #2c3d26; }
+.level-loading-preview strong { color: #c6ff18; font-family: monospace; }
+.level-loading-label { font: 10px ui-monospace, monospace; letter-spacing: .12em; color: #91a98d; }
+.level-loading-preview p { margin: 0; color: #c6ff18; line-height: 1.45; }
+.level-issues { list-style: none; padding: 0; margin: 8px 0; }
+.level-issues li { margin: 6px 0; padding: 8px 12px; border-left: 4px solid #e6c15a; background: #1d2f38; border-radius: 4px; }
+.level-issues li[data-severity="error"] { border-left-color: #ff7a6b; }
+.level-issues button { margin-left: 6px; padding: 1px 8px; font-size: .85rem; }
+.level-severity { font-weight: bold; }
+.level-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 20px; border-top: 1px solid var(--line); }
+.level-count { border: 0; background: none; padding: 4px 0; text-decoration: underline; color: var(--accent); }
+.level-count[data-severity="warning"] { color: #e6c15a; }
+.level-count[data-severity="error"] { color: #ff9b8f; }
+.level-message { flex: 1 1 12rem; color: var(--muted); font-size: .85rem; }
+.level-foot-actions { display: flex; gap: 8px; margin-left: auto; }
+.level-dialog.level-peek { width: min(400px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; border-radius: 0; }
+.level-dialog.level-peek::backdrop { background: transparent; }
+.level-dialog.level-peek .level-foot { justify-content: flex-start; }
+.level-dialog.level-peek .level-foot-actions { margin-left: 0; flex-wrap: wrap; }
