@@ -1,6 +1,6 @@
 // Panneaux d'interaction focalisés (docs/22).
 import { expect, test, type Page } from '@playwright/test';
-import { face, goTo } from './helpers';
+import { face, goTo, untilPlayable } from './helpers';
 
 const panel = (page: Page, name: string) => page.getByRole('dialog', { name });
 
@@ -10,6 +10,7 @@ async function openScene(page: Page, clock = false) {
     await page.clock.pauseAt(new Date('2026-12-01T12:00:01Z'));
   }
   await page.goto('./?page=sandbox&scene=focus');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     if (clock) await page.clock.runFor(100);

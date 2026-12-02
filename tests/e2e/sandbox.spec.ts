@@ -1,6 +1,6 @@
 // Sandbox : mécanismes, rejeu et contrôles.
 import { expect, test } from '@playwright/test';
-import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps, editorAction } from './helpers';
+import { entityCount, selectEntity, east, west, face, faceTowards, approachPrompt, goTo, robotPosition, setProfile, settings, openTests, selectStation, stationFrame, turnSteps, editorAction, untilPlayable } from './helpers';
 import { labEntries } from '../../src/content/lab-catalog';
 
 // The validation matrix lists every station and every scene without stations.
@@ -264,6 +264,7 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
   await page.goto('./#/lab');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(100);
@@ -293,6 +294,7 @@ test('pilote les chenilles indépendamment de la caméra et braque en roulant', 
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
   await page.goto('./#/lab');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(100);
@@ -411,6 +413,7 @@ test('avance exactement un tick en pause puis ouvre la salle initiale dans Studi
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=timed');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.waitFor();
   await page.clock.runFor(300);
@@ -477,6 +480,7 @@ test('monte la rampe au clavier puis passe tête baissée sous le linteau', asyn
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=terrain');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -511,6 +515,7 @@ test('monte sur l’ascenseur automatique et actionne l’interrupteur de la mez
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=elevators');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -540,6 +545,7 @@ test('allume le plafonnier puis éclaire le capteur du coin sombre avec la lampe
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=lighting');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -572,6 +578,7 @@ test('révèle la flèche sous le plafonnier et l’œil sous la lampe du robot,
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=materials');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -672,6 +679,7 @@ test('démo à taille humaine : caméra proche, montée par la planche jusqu’�
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=demo');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -703,6 +711,7 @@ test('console AGI-R : allumer, insérer la disquette d’accès, voir la réacti
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=console');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -747,6 +756,7 @@ test('salle des hauteurs : monte l’escalier au clavier jusqu’à la mezzanine
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=sandbox&scene=hauteurs');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -813,6 +823,7 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') pageErrors.push(message.text()); });
   await page.goto('./?page=sandbox&scene=materials');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);
@@ -941,6 +952,7 @@ test('terrain accidenté : chenille basse dans le dévers, châssis presque droi
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./?page=studio&scene=accidente');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect.poll(async () => {
     await page.clock.runFor(100);

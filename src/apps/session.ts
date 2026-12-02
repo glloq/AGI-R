@@ -538,7 +538,7 @@ export function startSession(
       }
       if (firstPlayableMs === undefined && !view.renderer.getContext().isContextLost()) {
         // The robot is on screen and the room playable: from now on the canvas carries its model
-        // state (tests and tools wait for `canvas[data-robot-model]`).
+        // state (tests and tools wait for `canvas[data-robot-model]` before acting).
         canvas.dataset.robotModel ||= 'loading';
         const hints = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
         firstPlayableMs = performance.now() - loadingStarted;
@@ -669,6 +669,9 @@ export function startSession(
         expose('drawCalls', String(latest.calls));
         expose('triangles', String(latest.triangles));
         expose('textureBytes', String(latest.textureMemory.total));
+        // Geometries and textures alive in the WebGL context, kept for the whole visit (C5): a leak
+        // between scenes would show here.
+        expose('gpuMemory', `${view.renderer.info.memory.geometries},${view.renderer.info.memory.textures}`);
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
@@ -837,6 +840,9 @@ export function startSession(
     run();
   }, { signal });
 
+  // Where the robot starts, readable before its first frame (which now waits for its shaders).
+  expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+  expose('robotHeading', world.heading.toFixed(3));
   clock.pause();
   run();
 

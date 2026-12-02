@@ -294,7 +294,11 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     await cdp.send('HeapProfiler.collectGarbage');
     const { usedSize } = await cdp.send('Runtime.getHeapUsage');
-    return { heap: usedSize, textures: Number(await canvas.getAttribute('data-texture-bytes')), canvases: await page.locator('canvas').count() };
+    // Geometries and textures alive in the WebGL context, now kept for the whole visit (docs/32
+    // § 6, C5), read once the room is settled: the series ends in the room it started from.
+    await expect(canvas).toHaveAttribute('data-gpu-memory', /^\d+,\d+$/, { timeout: 20_000 });
+    await page.waitForTimeout(1500);
+    return { heap: usedSize, textures: Number(await canvas.getAttribute('data-texture-bytes')), canvases: await page.locator('canvas').count(), gpu: await canvas.getAttribute('data-gpu-memory') };
   };
   await page.goto('./?page=studio&scene=portes');
   await expect(heading).toHaveText('Portes et commandes');
@@ -307,6 +311,7 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   test.info().annotations.push({ type: 'endurance', description: JSON.stringify({ before, after }) });
   expect(after.canvases).toBe(before.canvases);
   expect(after.textures).toBe(before.textures);
+  expect(after.gpu).toBe(before.gpu);
   // Growth after garbage collection stays under 16 Mio (heap noise, caches of a few kilobytes).
   expect(after.heap - before.heap).toBeLessThan(16 * 1024 * 1024);
 });

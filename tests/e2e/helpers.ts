@@ -325,3 +325,17 @@ export async function editorAlign(page: Page, value: string) {
   const menu = await openEditorActions(page);
   await menu.getByLabel('Aligner la sélection').selectOption(value);
 }
+
+/**
+ * With a paused clock (`page.clock`), frames only run when the test advances time: advances it
+ * until the room is playable (`canvas[data-robot-model]` is set at the first frame, after the
+ * shaders of that frame have compiled, docs/32 § 6, C3).
+ */
+export async function untilPlayable(page: Page) {
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect.poll(async () => {
+    if (await canvas.count()) return true;
+    await page.clock.runFor(50).catch(() => page.waitForTimeout(50));
+    return (await canvas.count()) > 0;
+  }, { timeout: 30_000 }).toBe(true);
+}

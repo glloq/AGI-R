@@ -1,6 +1,6 @@
 // Player et campagne.
 import { expect, test } from '@playwright/test';
-import { west, face, approachPrompt, driveUntil, goTo, faceTowards, turnSteps } from './helpers';
+import { west, face, approachPrompt, driveUntil, goTo, faceTowards, turnSteps, untilPlayable } from './helpers';
 
 test('joue la liaison et passe de Lab à Player avec un seul canvas', async ({ page }) => {
   await page.goto('./?page=studio&scene=switch');
@@ -34,10 +34,12 @@ test('termine la campagne au clavier jusqu’au message final', async ({ page })
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   const title = page.getByRole('heading', { level: 1 });
   const arrive = async (room: string) => {
     await expect(title).toHaveText(room);
+    await untilPlayable(page);
     await page.clock.runFor(300);
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await canvas.focus();
@@ -180,6 +182,7 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   const title = page.getByRole('heading', { level: 1 });
   await canvas.focus();
@@ -195,10 +198,12 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await driveUntil(page, 'Vers l’annexe');
   await page.keyboard.press('e');
   await expect(title).toHaveText('Annexe de liaison');
+  await untilPlayable(page);
   await face(page, 0, true);
   await driveUntil(page, 'Vers la salle des relais');
   await page.keyboard.press('e');
   await expect(title).toHaveText('Salle des relais');
+  await untilPlayable(page);
   await expect(page.locator('[data-progress]')).toContainText('Salle 3/7');
   await face(page, Math.atan2(2.2, 0.9), true);
   await driveUntil(page, 'Relais gauche');
@@ -212,6 +217,7 @@ test('joue au clavier de l’atelier jusqu’à la baie optique en ouvrant la po
   await driveUntil(page, 'Vers la baie optique', 6000);
   await page.keyboard.press('e');
   await expect(title).toHaveText('Baie optique');
+  await untilPlayable(page);
   await page.clock.runFor(600);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
 });
@@ -220,6 +226,7 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await page.clock.install({ time: new Date('2026-11-29T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-29T12:00:01Z'));
   await page.goto('./#/play');
+  await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   const status = page.locator('[data-status]');
   await canvas.focus();
@@ -240,18 +247,22 @@ test('visite l’annexe du Player et retraverse la porte déjà ouverte', async 
   await page.keyboard.up('w');
   await page.keyboard.press('e');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
+  await untilPlayable(page);
   await expect(canvas).toHaveCount(1);
   await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression sauvegardée.');
   await page.reload();
+  await untilPlayable(page);
   await expect(page.locator('[data-checkpoint]')).toHaveText('Progression restaurée.');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Annexe de liaison');
+  await untilPlayable(page);
   await canvas.focus();
   await page.clock.runFor(100);
   await expect(status).toContainText('Retour vers l’atelier');
   await page.keyboard.press('e');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier de référence');
+  await untilPlayable(page);
   await page.keyboard.down('w');
   await page.clock.runFor(700);
   await expect(status).toContainText('Vers l’annexe');
