@@ -346,6 +346,9 @@ export class LowPolyRobot {
   }
 
   dispose() {
+    // An instanced mesh owns its matrices on the GPU: only its own `dispose` frees that buffer
+    // (two of 1 KiB stayed per session, found by tools/engine-audit/room-cycles.mjs).
+    for (const grousers of this.grousers) grousers.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.group.removeFromParent();
