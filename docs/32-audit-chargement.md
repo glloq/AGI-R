@@ -327,3 +327,31 @@ Enregistrement des images réellement produites (screencast) pendant un changeme
 Nouvel e2e (`tests/e2e/loading.spec.ts`) : au moins deux images avec la carte visible pendant un changement de scène, aucune vignette rendue en jeu, aucune image figée de plus de 600 ms dans les 2 s après « prêt ».
 
 Restent, dans l'ordre : C3 (premier rendu asynchrone), C7 (cascade de requêtes), C5 (renderer persistant, qui supprimera l'essentiel du gel restant aux changements de scène), C8, C11, puis les décisions C9 et C10.
+
+## 8. Lot 2 appliqué : C3 et C5 ; C7 mesuré et abandonné (2026-12-02)
+
+**C3 — shaders de la première image compilés avant de la dessiner.** `View.stage()` prépare la scène ; `precompile()` compile ses programmes avec `compileAsync`, puis la session dessine. Avec `KHR_parallel_shader_compile` (Chrome sur la plupart des machines), la page reste réactive pendant la compilation, derrière la carte « Préparation des shaders… ». Sans l'extension (rendu logiciel, vieux pilotes), le premier dessin attend encore la liaison. Lier un programme par image a été essayé et mesuré : aucun gain, et une dizaine d'images de plus avant que la salle soit jouable. Envoyer les textures au GPU une par image : aucun gain, « prêt » 0,4 s plus tard. Les deux essais ont été retirés.
+
+`data-robot-model` n'est posé qu'au premier dessin, quand la salle est jouable : les e2e qui attendent ce canevas n'agissent plus pendant la préparation. Les 16 tests à horloge figée font avancer le temps jusque-là (`untilPlayable()`), au démarrage et après chaque changement de salle du Player.
+
+**C5 — moteur de rendu partagé pour la visite** ([ADR 0036](adr/0036-moteur-de-rendu-partage-pour-la-visite.md)). La libération d'une scène passe de 139–295 ms à 6–8 ms. Le nom du GPU et la taille maximale des textures sont lus une seule fois (relus à chaque vue, ils coûtaient ~300 ms d'attente du GPU). Le test d'endurance vérifie la mémoire du contexte : 38 géométries et 12 textures vivantes avant et après 50 changements de salle.
+
+Mesures de bout en bout (rendu logiciel, vitrine, `main` au lot 1 puis lot 2, 2 × 6 changements de scène) :
+
+| | lot 1 | lot 2 |
+|---|---:|---:|
+| Changement de scène, clic → prêt (médiane) | 669–711 ms | 585–591 ms |
+| Changement de scène, plus longue image figée | 417–750 ms | 367–733 ms |
+| Premier démarrage, plus longue image figée (2 essais) | 700–767 ms | 500–717 ms |
+| Premier démarrage, gel max dans les 3 s après « prêt » | 67 ms | 17–67 ms |
+
+La part qui reste au premier dessin est surtout le rendu lui-même (carte d'ombre du soleil et première passe), très coûteux en rendu logiciel et de l'ordre de quelques millisecondes sur un GPU réel ; à mesurer sur matériel.
+
+**C7 — préchargement des modules du jeu dans le HTML : mesuré, non retenu.** Un script en ligne déclarant des `modulepreload` selon la route a été essayé à 4 Mbit/s et 80 ms de latence :
+- déclarés avec le HTML : le code arrive plus tôt, mais le premier affichage de l'écran recule de 240 à 370 ms (bande passante prise à la feuille de style) ;
+- en priorité basse : premier affichage +50 ms, « prêt » −80 ms ;
+- au premier rappel d'image : premier affichage inchangé, mais seul le morceau de la salle par défaut arrive plus tôt (944 au lieu de 1186 ms), et « prêt » ne gagne que 30 à 100 ms.
+
+Depuis C6, `main.ts` lance les imports du jeu dès ~220 ms : le gain ne justifie pas un plugin de build et une copie de la logique des routes dans le HTML.
+
+Restent : C8 (moins de variantes de matériaux), C11 (outils d'édition et plan 2D sans Three.js), les décisions C9 (animation d'attente sur le compositeur) et C10 (service worker), et la qualification sur matériel réel.

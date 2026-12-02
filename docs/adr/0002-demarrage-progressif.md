@@ -10,7 +10,7 @@ Le mode de chargement est indépendant du sélecteur graphique. Le choix local e
 
 ## Limites
 
-Le décodage GLB et les premiers uploads restent des opérations indivisibles. Les opérations GPU et les GLB monolithiques peuvent encore créer des pics. Le téléchargement du GLB est dédupliqué et sa publication dans une vue fermée est empêchée. Le changement de scène libère le rendu courant avant d’ouvrir le suivant. En cas d’échec, l’URL de la scène précédente permet une nouvelle tentative.
+Le décodage GLB et les premiers uploads restent des opérations indivisibles. Les opérations GPU et les GLB monolithiques peuvent encore créer des pics. Le téléchargement du GLB est dédupliqué et sa publication dans une vue fermée est empêchée. Le changement de scène libère le rendu courant avant d’ouvrir le suivant (depuis l’[ADR 0036](0036-moteur-de-rendu-partage-pour-la-visite.md) : la vue est libérée, le contexte WebGL est gardé pour la suivante). En cas d’échec, l’URL de la scène précédente permet une nouvelle tentative.
 
 Les objectifs complets sont dans la [spécification du chargement adaptatif](../14-adaptive-loading.md).
 

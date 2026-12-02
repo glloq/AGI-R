@@ -7,6 +7,7 @@ import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+import { acquireRenderer, releaseRenderer } from './renderer-pool';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
@@ -194,20 +195,23 @@ export class View {
     // Imported textures arrive after the first frame: a loaded image asks for one more frame.
     let importedTextures = 0;
     this.kit = new KitLibrary(new SurfaceLibrary(textures, 256, () => {
+      // The canvas goes to the next view once this one is disposed.
+      if (this.disposed) return;
       this.changes++;
       // Diagnostic for tests and Studio: imported textures actually shown in this room.
       this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
     }));
-    const canvas = document.createElement('canvas');
+    // The visit's renderer (renderer-pool.ts): no new WebGL context for each scene.
+    // The context's facts come from the pool: a query here would wait for the GPU to finish
+    // freeing the previous scene (~300 ms measured).
+    const { renderer, gpuName, textureLimit } = acquireRenderer();
+    const canvas = renderer.domElement;
     canvas.setAttribute('aria-label', 'Vue 3D du robot et de la salle');
-    const context = canvas.getContext('webgl2', { antialias: false });
-    if (!context) throw new Error('WebGL 2 est requis pour afficher la salle.');
-    const debug = context.getExtension('WEBGL_debug_renderer_info');
-    this.gpuName = debug ? String(context.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : undefined;
+    this.gpuName = gpuName;
     this.software = this.gpuName === undefined ? undefined : /swiftshader|llvmpipe|software/i.test(this.gpuName);
-    this.textureLimit = context.getParameter(context.MAX_TEXTURE_SIZE);
+    this.textureLimit = textureLimit;
     this.interior = roomInterior(world.room);
-    this.renderer = new T.WebGLRenderer({ canvas, context });
+    this.renderer = renderer;
     if (editable) this.renderer.domElement.dataset.editLight = this.editLight;
     // Diagnostic: roots of a room GLB imported from Blender dressing this room.
     if (model) this.renderer.domElement.dataset.roomModel = String(model.nodes.size);
@@ -294,7 +298,8 @@ export class View {
       this.changes++;
     });
     this.observer.observe(host);
-    canvas.dataset.robotModel = 'loading';
+    // `data-robot-model` (loading, fallback, r01-v4-1) is set by the session at the first frame,
+    // once the room is playable: the canvas is in the page earlier, while its shaders compile.
   }
 
   async prepareRobot(signal: AbortSignal, economy: () => boolean) {
@@ -356,6 +361,36 @@ export class View {
   }
 
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
+    this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
+    this.shadowsDirty = false;
+    this.renderer.info.reset();
+    // View-space clip planes of the projector's mirror images (they follow the camera).
+    this.camera.updateMatrixWorld();
+    setProjectionClip(this.projection.clips, this.camera);
+    this.renderer.render(this.scene, this.camera);
+    // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
+    const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
+    if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
+  }
+
+  /**
+   * Prepares the first frame without drawing it: the scene in the state of that frame, then its
+   * shader programs compiled with `compileAsync` (docs/32 § 6, C3). Where the browser compiles in
+   * parallel (KHR_parallel_shader_compile) the page stays responsive until they are ready;
+   * elsewhere the first draw still waits for their link (linking them one per frame was measured:
+   * no gain, and ten more frames before the room is playable).
+   */
+  async precompile(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook): Promise<void> {
+    this.stage(world, orbit, zoom, scale, ticks, lamp, look);
+    this.camera.updateMatrixWorld();
+    // The lamps' room mask patches the lit materials before their programs are built.
+    this.roomMask.prepare(this.scene, this.camera);
+    await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+  }
+
+  /** The scene and camera as the next frame shows them (no GPU work). */
+  private stage(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     if (this.debugLayers.colliders || this.debugLayers.lights || this.debugLayers.zones || this.debugLayers.optics || this.debug.group.children.some(child => child.visible)) {
       if (this.debug.update(world, this.debugLayers)) this.changes++;
       const counts = this.debug.counts;
@@ -594,16 +629,6 @@ export class View {
       this.camera.fov = zoom;
       this.camera.updateProjectionMatrix();
     }
-    this.renderer.shadowMap.needsUpdate = this.shadowsDirty;
-    this.shadowsDirty = false;
-    this.renderer.info.reset();
-    // View-space clip planes of the projector's mirror images (they follow the camera).
-    this.camera.updateMatrixWorld();
-    setProjectionClip(this.projection.clips, this.camera);
-    this.renderer.render(this.scene, this.camera);
-    // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
-    const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
-    if (this.renderer.domElement.dataset.roomMask !== mask) this.renderer.domElement.dataset.roomMask = mask;
   }
 
   /**
@@ -1173,8 +1198,7 @@ export class View {
     this.scene.traverse(object => {
       if (object instanceof T.DirectionalLight) object.shadow.dispose();
     });
-    this.renderer.dispose();
-    this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
+    // The context stays for the next view (renderer-pool.ts); this view's resources are freed above.
+    releaseRenderer(this.renderer);
   }
 }
