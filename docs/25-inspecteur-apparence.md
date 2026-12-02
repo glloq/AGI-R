@@ -1,6 +1,6 @@
 # Inspecteur : ordre des sections, apparence, UV et objets spécialisés
 
-Audit et plan du 2026-12-01. Ce document fixe l’ordre de l’inspecteur, fait l’inventaire de l’apparence (matériaux, textures, finitions) et prévoit le placement des textures (UV) ainsi que les réglages des objets spécialisés. Le guide d’usage reste [AGI-R Studio](20-agir-studio.md).
+Audit et plan du 2026-12-01. Ce document fixe l’ordre de l’inspecteur, fait l’inventaire de l’apparence (matériaux, textures, finitions) et prévoit le placement des textures (UV) ainsi que les réglages des objets spécialisés. Le guide d’usage reste [AGI-R Studio](20-agir-studio.md). Suite : audit de l’inspecteur entier et proposition d’inspecteur contextuel (squelette unique, fiches par famille, connexions de l’objet) dans [docs/34](34-inspecteur-contextuel.md).
 
 ## 1. Ordre de l’inspecteur pour un objet (IA-1, livré)
 

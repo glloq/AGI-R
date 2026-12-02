@@ -58,7 +58,7 @@ Audit du 2026-12-01. Chaque panneau a une seule responsabilité.
 | Panneau | Rôle | Contenu |
 |---|---|---|
 | Gauche | **Choisir et ajouter** | Onglet Catalogue : ajouter un élément, en le glissant dans la vue ou d’un clic (posé au centre ou à la place libre la plus proche). Onglet Arborescence : choisir un objet, le lier, régler la Lumière globale, rechercher dans la salle, masquer. On choisit aussi un objet d’un clic dans la vue |
-| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir sont dans l’en-tête, à côté du nom de la scène ; les actions sur la sélection et les pas Grille et Rotation dans la barre en haut de la vue ([docs/25](25-inspecteur-apparence.md)) |
+| Droite | **Régler** la sélection, ou la salle si rien n’est choisi | Pour un objet, dans l’ordre : Nom, Apparence, Interactions (réglages du type, lecture, signaux), Emplacement et taille. Pour la salle : ses réglages et son câblage. Annuler/rétablir sont dans l’en-tête, à côté du nom de la scène ; les actions sur la sélection et les pas Grille et Rotation dans la barre en haut de la vue ([docs/25](25-inspecteur-apparence.md) ; refonte proposée : [docs/34](34-inspecteur-contextuel.md)) |
 
 Ce qui a changé :
 
