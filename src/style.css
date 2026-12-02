@@ -398,6 +398,9 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .editor-topbar [data-edit-align] { width: 7.5rem; }
 .editor-setting { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--muted); }
 .editor-topbar-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: #3d535e; }
+/* Edit mode is not play: the game overlays of the view (interaction prompt « E · … », photo slots
+   and exposure, robot view controls, aim, jump gauge, photo frame, touch button) are hidden. */
+.studio-shell[data-mode="edit"] .stage > :is([data-status], .photo-slots, .robot-view-controls, .robot-aim, .jump-charge, .photo-frame, .interact-button) { display: none !important; }
 /* In edit mode the bar covers the top of the view: overlays there move under it. */
 .studio-shell[data-mode="edit"] [data-hud] { top: 50px; }
 /* Inspector: the name first, proportions kept on the chosen axes. */
