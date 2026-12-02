@@ -58,8 +58,8 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
 | `npm test` | 102 fichiers, 706 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. **Nouvelle passe complète après ces corrections : EN COURS au moment de ce commit, résultat NON CONSIGNÉ.** |
+| `npm run build` | réussi (103 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB — 147,43 kB gzip ; `session` 221,68 kB — 78,17 kB gzip ; `play` 36,89 kB — 10,75 kB gzip) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. **Nouvelle passe complète après ces corrections, sur le code de `a6db493` (seule la documentation a changé depuis) : 138 réussis, 0 échec, en 8,2 min.** |
 | `npm run bench:sim` | 312 empreintes d'état final identiques à la référence |
 
 ## Risques ouverts
