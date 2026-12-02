@@ -1,5 +1,12 @@
 /** Shared Playwright helpers: robot orientation, approach and waypoint navigation. */
 import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+/**
+ * Current room schema version, read from the source (importing the schema module would load its
+ * JSON content, which the test runner cannot import): exports are checked against it.
+ */
+export const ROOM_SCHEMA_VERSION = Number(/ROOM_SCHEMA_VERSION = (\d+)/.exec(readFileSync('src/content/room.ts', 'utf8'))![1]);
 import { resolveLabScene } from '../../src/content/lab-catalog';
 
 export const east = -Math.PI / 2;
