@@ -57,7 +57,11 @@ Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du c
 - **Rendu** en 512 px pour un texte de plusieurs lignes.
 - **Inspecteur** : six styles prêts (Peint, Panneau, Danger, Étiquette, Plaque gravée, Écran), puis les réglages fins.
 - **Défaut corrigé** : la valeur d'un curseur flottait sur son libellé.
-- **Vérification** : `npm test` (93 fichiers, 604 tests), typecheck, lint et build passent. E2e : voir la ligne suivante. Rendu vérifié par capture (panneau, étiquette et écran sur deux lignes).
+- **Vérification** : `npm test` (93 fichiers, 604 tests), typecheck, lint et build passent. Rendu vérifié par capture (panneau, étiquette et écran sur deux lignes). E2e à 3 workers : 121/123.
+  - Échec 1 : un test de l'ancien atelier attendait `"schemaVersion": 14`. Il est corrigé en 15.
+  - Échec 2 : un test lisait la barre d'outils avant son chargement à la demande. Il attend désormais ses 5 boutons.
+  - Les deux passent ensuite 2/2. Le nouveau scénario INS-4 (texte sur deux lignes, style Étiquette, retour à Peint) passe.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 55,1 Kio, CSS 8,61 → 8,67 Kio, démarrage inchangé (4,67 Kio).
 - **Prochaines tâches** : INS-3, INS-5, INS-6.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)

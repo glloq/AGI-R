@@ -441,6 +441,8 @@ test('outils de la vue : main par défaut, flèche Y pour monter un objet, éche
   await page.getByRole('button', { name: 'Éditer' }).click();
   // Top right of the view, from top to bottom: the hand (selected), selection, move, rotate, scale.
   const tools = page.getByRole('toolbar', { name: 'Outil de la vue' });
+  // The editing tools load on « Éditer »: wait for them before reading their order.
+  await expect(tools.locator('[data-tool-mode]')).toHaveCount(5);
   expect(await tools.locator('[data-tool-mode]').evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')))).toEqual(['Vue', 'Sélection', 'Déplacer', 'Tourner', 'Échelle']);
   await expect(tools.getByRole('button', { name: 'Vue' })).toHaveAttribute('aria-pressed', 'true');
   // The bar over the view: grid 5 cm, rotation 10°, « Supprimer » greyed out without a selection.
