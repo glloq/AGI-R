@@ -47,3 +47,4 @@
 .level-dialog.level-peek::backdrop { background: transparent; }
 .level-dialog.level-peek .level-foot { justify-content: flex-start; }
 .level-dialog.level-peek .level-foot-actions { margin-left: 0; flex-wrap: wrap; }
+.level-idle { margin-top: 0.9rem; }

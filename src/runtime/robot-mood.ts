@@ -1,0 +1,486 @@
+/**
+ * R-01's small moods (docs/34-animations-robot.md): what the robot does when the player waits,
+ * succeeds, fails, falls or stands at an edge. Presentation only: it reads a few facts given by
+ * the session and returns offsets for the existing joints of the low poly model (chassis, tracks,
+ * neck, head). It never changes the world, the replay or the save; time is the page's clock.
+ * Pure: no DOM, no rendering, a local random sequence for the variations.
+ */
+
+/** Offsets added to the pose of the low poly robot (metres and radians). */
+export interface MoodPose {
+  /** Chassis height, front-up pitch, lean to the right and sideways shift. */
+  readonly lift: number;
+  readonly pitch: number;
+  readonly roll: number;
+  readonly shift: number;
+  /** Left and right tracks: height and front-up pitch. */
+  readonly tracks: readonly [MoodTrack, MoodTrack];
+  /** Neck height (never above the rest of the neck: the head must not rise into a ceiling). */
+  readonly neck: number;
+  /** Head turn (left positive), look up (positive) and lean to the right. */
+  readonly yaw: number;
+  readonly headPitch: number;
+  readonly headRoll: number;
+}
+
+export interface MoodTrack {
+  readonly lift: number;
+  readonly pitch: number;
+}
+
+export const NEUTRAL_MOOD: MoodPose = {
+  lift: 0, pitch: 0, roll: 0, shift: 0, tracks: [{ lift: 0, pitch: 0 }, { lift: 0, pitch: 0 }],
+  neck: 0, yaw: 0, headPitch: 0, headRoll: 0,
+};
+
+/** Reactions to what the player did or to what happened near the robot. */
+export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise';
+
+export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off';
+
+/** Seconds each animation lasts; held poses (`drowsy`, `sleep`, `edge`, `fall`, `off`) have none. */
+export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
+  yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6,
+  glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
+  vertigo: 2, dizzy: 1, shutdown: 1.5,
+};
+
+/** What each animation turns into once it is over (absent: back to neutral). */
+const AFTER: Partial<Record<MoodId, MoodId>> = {
+  doze: 'drowsy', 'fall-asleep': 'sleep', breathe: 'sleep', vertigo: 'edge', shutdown: 'off',
+};
+
+/** Held poses: still, no frame needed once reached. */
+const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off']);
+
+/** Moods of the waiting ladder: any input of the player ends them at once. */
+const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge']);
+
+/** The robot was asleep or dozing: an input wakes it with a start. */
+const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
+
+/** Reactions kept by « animations réduites » (the player still sees success and failure). */
+const ESSENTIAL = new Set<MoodId>(['yes', 'answer', 'victory', 'no', 'wrong', 'shutdown', 'off']);
+
+/** Priority: energy > terrain > success and failure > surprise > waiting. */
+const PRIORITY: Partial<Record<MoodId, number>> = {
+  shutdown: 5, off: 5, fall: 4, dizzy: 4, yes: 3, answer: 3, victory: 3, no: 3, wrong: 3, surprise: 2, wake: 2,
+};
+const priority = (id: MoodId | undefined) => (id ? PRIORITY[id] ?? 1 : 0);
+
+/** Time to blend from one mood to the next (s): an input ends a waiting mood in less than 0.2 s. */
+export const MOOD_BLEND = 0.18;
+
+/** Drop in front of the robot that makes it dizzy, and fall height that stuns it on landing (m). */
+export const EDGE_DROP = 0.3;
+const FALL_POSE = 0.2;
+const STUNNING_FALL = 0.3;
+/** Seconds without input before a nearby change can startle the robot. */
+const SURPRISE_QUIET = 1.5;
+
+export interface MoodSettings {
+  /** Seconds without input before the waiting moods (the level's `settings.idleReactions`); null: never. */
+  readonly idleDelay: number | null;
+  /** « Animations réduites »: only success, failure and the battery running out. */
+  readonly reduced: boolean;
+}
+
+/** Facts read by the session at each rendered tick. */
+export interface MoodFacts {
+  /** Page clock, seconds. */
+  readonly now: number;
+  /** A drop of more than EDGE_DROP just in front of the chassis. */
+  readonly edge: boolean;
+  readonly airborne: boolean;
+  /** Feet height of the robot (m). */
+  readonly height: number;
+  /** The battery is empty. */
+  readonly empty: boolean;
+}
+
+interface Playing {
+  readonly id: MoodId;
+  readonly start: number;
+  /** -1 or 1: side of a glance, a tap or a look over the shoulder. */
+  readonly side: number;
+  /** Surprise: head turn towards the source (radians, relative to the body). */
+  readonly towards?: number;
+}
+
+const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
+const smooth = (value: number) => {
+  const t = clamp01(value);
+  return t * t * (3 - 2 * t);
+};
+/** 0 → 1 → 0 over the animation. */
+const bell = (t: number) => Math.sin(Math.PI * clamp01(t));
+/** Up in `attack`, held, down in the last `release` (fractions of the animation). */
+const envelope = (t: number, attack: number, release: number) => Math.min(smooth(t / attack), smooth((1 - t) / release));
+
+function pose(partial: Partial<Omit<MoodPose, 'tracks'>> & { tracks?: readonly [MoodTrack, MoodTrack] }): MoodPose {
+  return { ...NEUTRAL_MOOD, ...partial };
+}
+
+const SLEEP_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.4 });
+const DROWSY_POSE = pose({ neck: -0.03, headPitch: -0.15 });
+const EDGE_POSE = pose({ pitch: 0.05, neck: -0.04, headPitch: -0.1, tracks: [{ lift: 0, pitch: 0.04 }, { lift: 0, pitch: 0.04 }] });
+const FALLING_POSE = pose({ neck: -0.04, headPitch: 0.2 });
+const OFF_POSE = pose({ lift: -0.02, neck: -0.08, headPitch: -0.5 });
+
+/**
+ * The pose of one mood at `seconds` from its start. `headYaw` is where the head looks now
+ * (radians, relative to the body): a surprise turns it towards the source from there.
+ */
+export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPose {
+  const duration = MOOD_DURATIONS[playing.id];
+  const t = duration ? clamp01(seconds / duration) : 1;
+  const side = playing.side;
+  switch (playing.id) {
+    case 'glance': {
+      // Left, right, back: one full turn of a sine, softened at both ends.
+      const env = envelope(t, 0.15, 0.15);
+      return pose({ yaw: side * 0.7 * Math.sin(2 * Math.PI * t) * env, headPitch: 0.05 * env });
+    }
+    case 'look-player': {
+      const env = envelope(t, 0.2, 0.2);
+      return pose({ yaw: side * 1.5 * env, headPitch: 0.25 * env, headRoll: side * 0.15 * env });
+    }
+    case 'sigh':
+      return pose({ lift: -0.015 * bell(t), neck: -0.01 * bell(t), headPitch: -0.2 * bell(t) });
+    case 'tap': {
+      // The front of one track lifts and drops three times (a foot tapping).
+      const tap = Math.max(0, Math.sin(2 * Math.PI * 3 * t));
+      const track = { lift: 0.004 * tap, pitch: 0.1 * tap };
+      return pose({ tracks: side < 0 ? [track, { lift: 0, pitch: 0 }] : [{ lift: 0, pitch: 0 }, track] });
+    }
+    case 'doze': {
+      // Two slow nods: the head sinks for 80 % of each half, then jerks back up.
+      const half = (t * 2) % 1;
+      const nod = half < 0.8 ? smooth(half / 0.8) : 1 - smooth((half - 0.8) / 0.2);
+      const settle = smooth(t / 0.1);
+      return pose({ neck: -0.03 * settle, headPitch: -0.45 * nod * settle + DROWSY_POSE.headPitch * smooth((t - 0.9) / 0.1) });
+    }
+    case 'drowsy':
+      return DROWSY_POSE;
+    case 'fall-asleep':
+      return mix(DROWSY_POSE, SLEEP_POSE, smooth(t));
+    case 'sleep':
+      return SLEEP_POSE;
+    case 'breathe': {
+      const breath = Math.sin(Math.PI * t) ** 2;
+      return { ...SLEEP_POSE, lift: SLEEP_POSE.lift - 0.006 * breath, headPitch: SLEEP_POSE.headPitch + 0.04 * breath };
+    }
+    case 'wake':
+      // A start: the hull jumps up a little (the blend brings the neck back up meanwhile).
+      return pose({ lift: 0.01 * bell(t), pitch: 0.03 * bell(t) });
+    case 'vertigo': {
+      // Looks down over the edge, recoils, shivers; then holds the edge pose.
+      const look = t < 0.4 ? smooth(t / 0.4) : 1 - smooth((t - 0.4) / 0.2);
+      const recoil = smooth((t - 0.4) / 0.2);
+      const shiver = 0.015 * Math.sin(2 * Math.PI * 9 * t) * bell(t);
+      const front = 0.04 * recoil;
+      return pose({
+        pitch: EDGE_POSE.pitch * recoil, roll: shiver, neck: -0.04 * recoil,
+        headPitch: -0.4 * look + EDGE_POSE.headPitch * recoil, tracks: [{ lift: 0, pitch: front }, { lift: 0, pitch: front }],
+      });
+    }
+    case 'edge':
+      return EDGE_POSE;
+    case 'fall':
+      return FALLING_POSE;
+    case 'dizzy': {
+      // The head draws two small circles, slowing down.
+      const env = 1 - smooth(t);
+      const angle = 4 * Math.PI * t;
+      return pose({ headPitch: 0.12 * Math.sin(angle) * env, headRoll: 0.15 * Math.cos(angle) * env, yaw: 0.1 * Math.sin(angle / 2) * env });
+    }
+    case 'yes':
+      return pose({ headPitch: -0.3 * bell(t) });
+    case 'answer':
+      return pose({ headPitch: -0.3 * Math.abs(Math.sin(2 * Math.PI * t)), lift: 0.012 * bell(t) });
+    case 'victory': {
+      // A little dance: tracks lifted in turn, the hull rocking, the head answering the other way.
+      const beat = Math.sin(2 * Math.PI * 3 * t);
+      const env = envelope(t, 0.1, 0.15);
+      return pose({
+        roll: 0.08 * beat * env, lift: 0.008 * Math.abs(beat) * env,
+        tracks: [{ lift: 0.015 * Math.max(0, beat) * env, pitch: 0 }, { lift: 0.015 * Math.max(0, -beat) * env, pitch: 0 }],
+        neck: -0.03 * Math.abs(Math.sin(2 * Math.PI * 2 * t)) * env, headRoll: -0.15 * beat * env, headPitch: 0.1 * env,
+      });
+    }
+    case 'no':
+      return pose({ yaw: 0.35 * Math.sin(2 * Math.PI * 2 * t) * envelope(t, 0.1, 0.2) });
+    case 'wrong': {
+      const env = envelope(t, 0.25, 0.3);
+      return pose({ headPitch: -0.35 * env, neck: -0.03 * env, lift: -0.012 * env });
+    }
+    case 'surprise': {
+      const env = envelope(t, 0.15, 0.35);
+      const turn = playing.towards === undefined ? 0 : playing.towards - headYaw;
+      return pose({ lift: 0.01 * bell(t / 0.4), pitch: 0.04 * bell(t / 0.4), yaw: turn * env, headPitch: 0.1 * env });
+    }
+    case 'shutdown': {
+      // Power goes: the neck sinks in four notches, the head drops, the hull settles.
+      const notches = Math.min(4, Math.floor(t * 4) + smooth((t * 4) % 1 / 0.4)) / 4;
+      return mix(NEUTRAL_MOOD, OFF_POSE, notches);
+    }
+    case 'off':
+      return OFF_POSE;
+  }
+}
+
+/** Blend of two poses (0: `a`, 1: `b`). */
+export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
+  const at = (x: number, y: number) => x + (y - x) * k;
+  return {
+    lift: at(a.lift, b.lift), pitch: at(a.pitch, b.pitch), roll: at(a.roll, b.roll), shift: at(a.shift, b.shift),
+    tracks: [
+      { lift: at(a.tracks[0].lift, b.tracks[0].lift), pitch: at(a.tracks[0].pitch, b.tracks[0].pitch) },
+      { lift: at(a.tracks[1].lift, b.tracks[1].lift), pitch: at(a.tracks[1].pitch, b.tracks[1].pitch) },
+    ],
+    neck: at(a.neck, b.neck), yaw: at(a.yaw, b.yaw), headPitch: at(a.headPitch, b.headPitch), headRoll: at(a.headRoll, b.headRoll),
+  };
+}
+
+/** Same pose without the head and the neck (lamp or projector on: they follow the aim exactly). */
+export function bodyOnly(value: MoodPose): MoodPose {
+  return { ...value, neck: 0, yaw: 0, headPitch: 0, headRoll: 0 };
+}
+
+/**
+ * Chooses and plays R-01's moods. The session calls `input` on every key, click, wheel or mouse
+ * move, `react` after an action or a nearby event, `update` once per rendered tick, then `pose`.
+ */
+export class RobotMood {
+  private playing: Playing | undefined;
+  private lastInput: number;
+  /** Blend from the pose shown when the mood changed. */
+  private from: { pose: MoodPose; start: number } | undefined;
+  private headYaw = 0;
+  private nextEpisode = 0;
+  private lookedAtPlayer = false;
+  private dozed = false;
+  private peak: number | undefined;
+  private seed: number;
+
+  constructor(public settings: MoodSettings, now = 0, seed = 1) {
+    this.lastInput = now;
+    this.seed = seed >>> 0 || 1;
+  }
+
+  /** The mood shown now (undefined: neutral). */
+  get current(): MoodId | undefined {
+    return this.playing?.id;
+  }
+
+  /**
+   * True while the pose changes from one frame to the next (an animation or a blend): the
+   * session keeps drawing; a held pose or neutral needs no frame.
+   */
+  animating(now: number) {
+    if (this.from && now - this.from.start < MOOD_BLEND) return true;
+    return Boolean(this.playing && !HELD.has(this.playing.id));
+  }
+
+  /** The player has not touched anything for the level's delay: the waiting moods may play. */
+  waiting(now: number) {
+    const delay = this.settings.idleDelay;
+    return delay !== null && !this.settings.reduced && now - this.lastInput >= delay;
+  }
+
+  /** A key, a click, the wheel or a mouse move: the waiting stops at once. */
+  input(now: number) {
+    this.lastInput = now;
+    this.lookedAtPlayer = false;
+    this.dozed = false;
+    const id = this.playing?.id;
+    if (!id || !IDLE.has(id)) return;
+    if (SLEEPY.has(id) && !this.settings.reduced) this.play('wake', now);
+    else this.stop(now);
+  }
+
+  /**
+   * A reaction (success, failure, surprise). `towards`: for a surprise, the head turn towards the
+   * source (radians, relative to the body). Ignored under a stronger mood or when reduced.
+   */
+  react(reaction: Reaction, now: number, towards?: number) {
+    if (this.settings.reduced && !ESSENTIAL.has(reaction)) return;
+    // A door the player just opened does not startle: only what happens while they wait.
+    if (reaction === 'surprise' && now - this.lastInput < SURPRISE_QUIET) return;
+    if (priority(this.playing?.id) > priority(reaction)) return;
+    // A surprise never cuts a success or a failure of the same moment.
+    if (reaction === 'surprise' && this.playing && priority(this.playing.id) >= priority('surprise')) return;
+    this.play(reaction, now, towards);
+  }
+
+  /** Advances the moods: ends finished animations, follows falls, the battery and the waiting. */
+  update(facts: MoodFacts) {
+    const { now } = facts;
+    const settings = this.settings;
+    // Settings changed to reduced: drop what is no longer allowed.
+    if (this.playing && settings.reduced && !ESSENTIAL.has(this.playing.id)) this.stop(now);
+    // Battery empty: the robot switches off and stays so; recharged (restart): it wakes up.
+    if (facts.empty) {
+      if (this.playing?.id !== 'shutdown' && this.playing?.id !== 'off') this.play('shutdown', now);
+      this.finish(now);
+      return;
+    }
+    if (this.playing?.id === 'off' || this.playing?.id === 'shutdown') this.play('wake', now);
+    // Falls: neck in while falling from high enough; stunned on a hard landing.
+    if (facts.airborne) {
+      this.peak = Math.max(this.peak ?? facts.height, facts.height);
+      if (!settings.reduced && this.peak - facts.height > FALL_POSE && priority(this.playing?.id) <= priority('fall') && this.playing?.id !== 'fall') this.play('fall', now);
+    } else if (this.peak !== undefined) {
+      const drop = this.peak - facts.height;
+      this.peak = undefined;
+      if (this.playing?.id === 'fall') this.stop(now);
+      if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+    }
+    this.finish(now);
+    this.wait(facts);
+  }
+
+  /** The offsets to draw now. `headYaw`: the head's current turn (a surprise aims from it). */
+  pose(now: number, headYaw = 0): MoodPose {
+    this.headYaw = headYaw;
+    if (this.from && now - this.from.start >= MOOD_BLEND) this.from = undefined;
+    return this.at(now);
+  }
+
+  /**
+   * The pose at `now`, blended from the previous mood. A function of time only, never of the
+   * frames drawn before: 20 and 30 Hz show the same pose at the same instant.
+   */
+  private at(now: number): MoodPose {
+    const playing = this.playing;
+    let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
+    if (this.from) {
+      const k = (now - this.from.start) / MOOD_BLEND;
+      if (k < 1) target = mix(this.from.pose, target, smooth(k));
+    }
+    // The neck never rises above its own height: the head must not go into a low ceiling.
+    return target.neck > 0 ? { ...target, neck: 0 } : target;
+  }
+
+  /** A short text that changes whenever the drawn pose may change (the session's frame signature). */
+  signature(now: number) {
+    return this.animating(now) ? `${this.playing?.id ?? 'blend'}@${now.toFixed(3)}` : this.playing?.id ?? '';
+  }
+
+  private play(id: MoodId, now: number, towards?: number) {
+    this.from = { pose: this.at(now), start: now };
+    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards };
+  }
+
+  private stop(now: number) {
+    if (!this.playing) return;
+    this.from = { pose: this.at(now), start: now };
+    this.playing = undefined;
+  }
+
+  private finish(now: number) {
+    const playing = this.playing;
+    if (!playing) return;
+    const duration = MOOD_DURATIONS[playing.id];
+    if (duration === undefined || now - playing.start < duration) return;
+    const next = AFTER[playing.id];
+    if (next) {
+      // A held pose continues the animation exactly: no blend needed.
+      this.playing = { ...playing, id: next, start: now };
+    } else {
+      this.playing = undefined;
+      this.from = { pose: this.at(now), start: now };
+    }
+  }
+
+  /**
+   * The waiting ladder (docs/34 § 5), in multiples of the level's delay D: at an edge, vertigo;
+   * elsewhere glances (D), a look at the player (1.5 D), sighs and taps (2 D); then dozing (3 D)
+   * and sleep (4 D). Episodes are separated by still poses, so most of the time nothing is drawn.
+   */
+  private wait(facts: MoodFacts) {
+    const delay = this.settings.idleDelay;
+    if (delay === null || this.settings.reduced) return;
+    const { now } = facts;
+    const idle = now - this.lastInput;
+    if (idle < delay) return;
+    const id = this.playing?.id;
+    // Something stronger is playing, or an episode is under way.
+    if (id && !HELD.has(id)) return;
+    if (id && priority(id) > 1) return;
+    // An episode starts at its planned instant when that was within the last frame, so the pose
+    // depends on time only (same at 20 and 30 Hz); later than that (after a reaction), now.
+    const at = (planned: number) => (planned <= now && planned > now - 0.1 ? planned : now);
+    const since = (multiple: number) => this.lastInput + multiple * delay;
+    if (idle >= 4 * delay) {
+      if (id !== 'sleep') {
+        if (id !== 'fall-asleep') this.play('fall-asleep', at(since(4)));
+        return;
+      }
+      if (now >= this.nextEpisode) {
+        const start = at(this.nextEpisode);
+        this.playing = { id: 'breathe', start, side: 1 };
+        this.nextEpisode = start + 10;
+      }
+      return;
+    }
+    if (idle >= 3 * delay) {
+      if (!this.dozed) {
+        this.dozed = true;
+        this.play('doze', at(since(3)));
+      }
+      return;
+    }
+    if (now < this.nextEpisode) return;
+    const start = at(Math.max(this.nextEpisode, since(idle >= 2 * delay ? 2 : idle >= 1.5 * delay && !this.lookedAtPlayer ? 1.5 : 1)));
+    // At an edge: vertigo again from time to time; the robot keeps its edge pose in between.
+    if (facts.edge) {
+      this.play('vertigo', start);
+      this.nextEpisode = start + 6 + this.random() * 4;
+      return;
+    }
+    if (id === 'edge') this.stop(now);
+    if (idle >= 1.5 * delay && !this.lookedAtPlayer) {
+      this.lookedAtPlayer = true;
+      this.play('look-player', start);
+    } else this.play(idle >= 2 * delay ? (this.random() < 0.5 ? 'sigh' : 'tap') : 'glance', start);
+    this.nextEpisode = start + 8 + this.random() * 7;
+  }
+
+  /** Small local random sequence (xorshift): variations only, never the game. */
+  private random() {
+    let x = this.seed;
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    this.seed = x >>> 0;
+    return this.seed / 0x100000000;
+  }
+}
+
+/**
+ * The reaction to a player action's result, like the sound cues (audio/cues.ts): a nod when a
+ * control, a console or the gripper did what was asked, a shake of the head when it refused,
+ * a little bounce for a right answer and a hung head for a wrong one.
+ */
+export function reactionForAction(action: { type: string; op?: string }, result: unknown, mechanism?: string): Reaction | undefined {
+  switch (action.type) {
+    case 'answer':
+      return result === 'accepted' ? 'answer' : result === 'incorrect' || result === 'ghost' ? 'wrong' : undefined;
+    case 'set-step':
+      return result ? undefined : 'no';
+    case 'console':
+      return !result ? 'no' : action.op === 'insert' ? 'yes' : undefined;
+    case 'interact':
+      // Pushing a block is effort, not a success to celebrate.
+      return mechanism === 'push-block' ? undefined : result ? 'yes' : 'no';
+    case 'grip':
+      return result === 'picked' || result === 'placed' ? 'yes' : result === 'blocked' || result === 'empty' ? 'no' : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** Changes that startle a robot standing nearby (doors, lights, lifts), by mechanism type. */
+export const STARTLING = new Set(['door', 'slider', 'light', 'lamp', 'elevator']);

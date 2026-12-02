@@ -1,0 +1,74 @@
+// Humeurs de R-01 (docs/34-animations-robot.md) : présentation seulement, jamais le jeu.
+import { expect, test } from '@playwright/test';
+
+test('vertige au bord après le délai du niveau, sans bouger le robot ; une touche l’arrête', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=humeurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+  const position = await canvas.getAttribute('data-robot-position');
+  // Nothing touched for the level's 10 s: vertigo at the edge of the crate, then the edge pose.
+  await expect(canvas).toHaveAttribute('data-robot-mood', /^(vertigo|edge)$/, { timeout: 20_000 });
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'edge', { timeout: 5_000 });
+  // A held pose: no frame is drawn while it lasts.
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle');
+  // The world never moved: no braking, no step back.
+  expect(await canvas.getAttribute('data-robot-position')).toBe(position);
+  await canvas.focus();
+  await page.keyboard.press('Shift');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 2_000 });
+  await expect(canvas).toHaveAttribute('data-render-state', 'idle');
+});
+
+test('animations réduites : ni attente ni vertige ; une mauvaise réponse fait toujours baisser la tête', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => localStorage.setItem('agi-r-reduced-motion', 'on'));
+  await page.goto('./?page=sandbox&scene=humeurs');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.waitForTimeout(12_000);
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none');
+  // The terminal of the archives room is within reach from the start.
+  await page.goto('./?page=sandbox&scene=archives');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await expect(page.locator('[data-status]')).toContainText('Terminal du relais');
+  await page.keyboard.press('e');
+  const terminal = page.getByRole('dialog', { name: 'Terminal du relais' });
+  await terminal.getByLabel('Réponse').fill('rouge');
+  await terminal.getByRole('button', { name: 'Valider' }).click();
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'wrong');
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'none', { timeout: 3_000 });
+  await terminal.getByLabel('Réponse').fill('vert');
+  await terminal.getByRole('button', { name: 'Valider' }).click();
+  await expect(canvas).toHaveAttribute('data-robot-mood', 'answer');
+});
+
+test('le délai d’inactivité se règle dans l’onglet Robot des réglages du niveau et s’exporte', async ({ page }) => {
+  await page.goto('./?page=studio&scene=archives');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Robot' }).click();
+  const delay = level.locator('[data-idle-delay]');
+  await expect(delay).toHaveValue('30');
+  await delay.fill('45');
+  await delay.press('Tab');
+  await expect(level.getByText(/Sans touche ni souris pendant 45 s/)).toBeVisible();
+  await level.getByRole('button', { name: 'Fermer' }).click();
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exporter', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Exporter la scène' });
+  await dialog.getByRole('button', { name: 'Salle JSON' }).click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  const { readFileSync } = await import('node:fs');
+  const room = JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
+  expect(room.settings.idleReactions).toEqual({ enabled: true, delay: 45 });
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await level.getByRole('tab', { name: 'Robot' }).click();
+  await level.locator('[data-idle-enabled]').uncheck();
+  await expect(level.locator('[data-idle-delay]')).toBeDisabled();
+});

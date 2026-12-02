@@ -1,0 +1,224 @@
+import { describe, expect, it } from 'vitest';
+import fixture from '../src/content/reference.json';
+import { idleDelay, IDLE_DELAY } from '../src/content/level-settings';
+import { migrateRoom, ROOM_SCHEMA_VERSION, roomSchema } from '../src/content/room';
+import {
+  EDGE_DROP, MOOD_BLEND, moodPose, NEUTRAL_MOOD, reactionForAction, RobotMood, type MoodFacts, type MoodId, type MoodPose,
+} from '../src/runtime/robot-mood';
+import { World } from '../src/runtime/world';
+
+const ground = (now: number, more: Partial<MoodFacts> = {}): MoodFacts => ({ now, edge: false, airborne: false, height: 0, empty: false, ...more });
+
+/** Runs a mood at `rate` updates per second up to `until` seconds; returns every mood seen. */
+function run(mood: RobotMood, until: number, rate = 20, facts: (now: number) => Partial<MoodFacts> = () => ({}), from = 0) {
+  const seen = new Set<MoodId>();
+  for (let frame = Math.round(from * rate); frame <= Math.round(until * rate); frame++) {
+    const now = frame / rate;
+    mood.update(ground(now, facts(now)));
+    mood.pose(now);
+    if (mood.current) seen.add(mood.current);
+  }
+  return seen;
+}
+
+const near = (a: MoodPose, b: MoodPose) => {
+  const values = (pose: MoodPose) => [pose.lift, pose.pitch, pose.roll, pose.shift, pose.neck, pose.yaw, pose.headPitch, pose.headRoll,
+    ...pose.tracks.flatMap(track => [track.lift, track.pitch])];
+  const x = values(a);
+  const y = values(b);
+  return x.every((value, index) => Math.abs(value - y[index]!) < 1e-9);
+};
+
+describe('humeurs de R-01 (docs/34)', () => {
+  it('attente : coup d’œil, regard vers le joueur, soupirs, somnolence puis sommeil, en multiples de D', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    expect(run(mood, 9.9).size).toBe(0);
+    const seen = run(mood, 50, 20, undefined, 10);
+    for (const id of ['glance', 'look-player', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe'] as const) expect(seen).toContain(id);
+    expect(seen.has('sigh') || seen.has('tap')).toBe(true);
+    expect(seen.has('vertigo')).toBe(false);
+  });
+
+  it('endormi : pose tenue sans image ; une entrée réveille en sursaut et rend la pose neutre en moins de 0,6 s', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    run(mood, 47);
+    expect(mood.current === 'sleep' || mood.current === 'breathe').toBe(true);
+    run(mood, 49, 20, undefined, 47.05);
+    if (mood.current === 'sleep') {
+      expect(mood.animating(49)).toBe(false);
+      expect(mood.signature(49)).toBe(mood.signature(49.05));
+    }
+    mood.input(49);
+    expect(mood.current).toBe('wake');
+    run(mood, 49.6, 20, undefined, 49.05);
+    expect(mood.current).toBeUndefined();
+    expect(near(mood.pose(49.8), NEUTRAL_MOOD)).toBe(true);
+    // The input restarted the waiting: nothing before D again.
+    expect(run(mood, 58.9, 20, undefined, 49.65).size).toBe(0);
+  });
+
+  it('une entrée arrête un coup d’œil en moins de 0,2 s', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    run(mood, 10.5);
+    expect(mood.current).toBe('glance');
+    mood.input(10.5);
+    expect(mood.current).toBeUndefined();
+    expect(near(mood.pose(10.5 + MOOD_BLEND), NEUTRAL_MOOD)).toBe(true);
+  });
+
+  it('vertige : seulement près d’un bord et après D sans entrée ; puis pose tenue au bord', () => {
+    const mood = new RobotMood({ idleDelay: 20, reduced: false });
+    expect(run(mood, 19.9, 20, () => ({ edge: true })).size).toBe(0);
+    const seen = run(mood, 25, 20, () => ({ edge: true }), 20);
+    expect(seen).toContain('vertigo');
+    expect(seen).toContain('edge');
+    expect(seen.has('glance')).toBe(false);
+    // The edge pose: hull leaning back, neck in.
+    const edge = moodPose({ id: 'edge', start: 0, side: 1 }, 0);
+    expect(edge.pitch).toBeGreaterThan(0);
+    expect(edge.neck).toBeLessThan(0);
+  });
+
+  it('animations réduites : ni attente, ni vertige, ni surprise ; réussite et échec restent', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: true });
+    expect(run(mood, 60, 20, () => ({ edge: true })).size).toBe(0);
+    expect(mood.waiting(60)).toBe(false);
+    mood.react('surprise', 60, 1);
+    expect(mood.current).toBeUndefined();
+    mood.react('wrong', 60);
+    expect(mood.current).toBe('wrong');
+    run(mood, 61.1, 20, undefined, 60.05);
+    mood.react('yes', 61.1);
+    expect(mood.current).toBe('yes');
+    // Turned on during a waiting mood: it stops.
+    const later = new RobotMood({ idleDelay: 10, reduced: false });
+    run(later, 10.2);
+    expect(later.current).toBe('glance');
+    later.settings = { ...later.settings, reduced: true };
+    later.update(ground(10.25));
+    expect(later.current).toBeUndefined();
+  });
+
+  it('priorités : la panne coupe tout et reste ; une réaction ne la remplace pas ; recharge = réveil', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    mood.react('victory', 1);
+    run(mood, 3.5, 20, () => ({ empty: true }), 1.05);
+    expect(mood.current).toBe('off');
+    mood.react('yes', 3.5);
+    expect(mood.current).toBe('off');
+    expect(mood.animating(3.5 + MOOD_BLEND)).toBe(false);
+    mood.update(ground(4));
+    expect(mood.current).toBe('wake');
+  });
+
+  it('chute de plus de 30 cm : tête rentrée en tombant, étourdi à l’atterrissage ; un petit saut ne fait rien', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    // Off a 50 cm crate: 0.32 s of fall.
+    const seen = run(mood, 1, 30, now => now < 0.32 ? { airborne: true, height: Math.max(0, 0.5 - 4.9 * now * now) } : { height: 0 });
+    expect(seen).toContain('fall');
+    expect(seen).toContain('dizzy');
+    const hop = new RobotMood({ idleDelay: 10, reduced: false });
+    const small = run(hop, 1, 30, now => now < 0.25 ? { airborne: true, height: 0.08 * Math.sin(Math.PI * now / 0.25) } : { height: 0 });
+    expect(small.size).toBe(0);
+  });
+
+  it('surprise : jamais juste après une entrée ; la tête se tourne vers la source', () => {
+    const mood = new RobotMood({ idleDelay: 10, reduced: false });
+    mood.input(5);
+    mood.react('surprise', 6, 1);
+    expect(mood.current).toBeUndefined();
+    mood.react('surprise', 7, 1);
+    expect(mood.current).toBe('surprise');
+    expect(moodPose({ id: 'surprise', start: 0, side: 1, towards: 1 }, 0.3, 0.2).yaw).toBeGreaterThan(0.5);
+    // A success is never cut by a surprise.
+    mood.react('yes', 7.1);
+    mood.react('surprise', 7.2, -1);
+    expect(mood.current).toBe('yes');
+  });
+
+  it('le cou ne monte jamais au-dessus de sa hauteur : la tête ne rentre pas dans un plafond bas', () => {
+    const ids: MoodId[] = ['yes', 'answer', 'victory', 'no', 'wrong', 'surprise', 'glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy',
+      'fall-asleep', 'sleep', 'breathe', 'wake', 'vertigo', 'edge', 'fall', 'dizzy', 'shutdown', 'off'];
+    for (const id of ids) {
+      for (let step = 0; step <= 40; step++) {
+        const pose = moodPose({ id, start: 0, side: step % 2 ? 1 : -1, towards: 1 }, step / 10);
+        expect(pose.neck, id).toBeLessThanOrEqual(1e-12);
+        expect(Math.abs(pose.lift), id).toBeLessThan(0.03);
+      }
+    }
+  });
+
+  it('mêmes poses à 20 et à 30 Hz aux mêmes instants', () => {
+    const facts = (now: number) => (now >= 12 ? { edge: true } : {});
+    const a = new RobotMood({ idleDelay: 10, reduced: false }, 0, 7);
+    const b = new RobotMood({ idleDelay: 10, reduced: false }, 0, 7);
+    for (let tenth = 0; tenth <= 600; tenth++) {
+      for (const [mood, rate] of [[a, 20], [b, 30]] as const) {
+        const per = rate / 10;
+        for (let frame = tenth * per - per + 1; frame <= tenth * per; frame++) {
+          if (frame < 0) continue;
+          const now = frame / rate;
+          if (frame === 30 * rate) mood.react('wrong', now);
+          mood.update(ground(now, facts(now)));
+          mood.pose(now);
+        }
+      }
+      const now = tenth / 10;
+      expect(a.current).toBe(b.current);
+      expect(near(a.pose(now), b.pose(now))).toBe(true);
+    }
+  });
+
+  it('réactions aux actions du joueur, comme les sons', () => {
+    expect(reactionForAction({ type: 'answer' }, 'accepted')).toBe('answer');
+    expect(reactionForAction({ type: 'answer' }, 'incorrect')).toBe('wrong');
+    expect(reactionForAction({ type: 'answer' }, 'ghost')).toBe('wrong');
+    expect(reactionForAction({ type: 'interact' }, true, 'switch')).toBe('yes');
+    expect(reactionForAction({ type: 'interact' }, false, 'switch')).toBe('no');
+    expect(reactionForAction({ type: 'interact' }, true, 'push-block')).toBeUndefined();
+    expect(reactionForAction({ type: 'grip' }, 'empty')).toBe('no');
+    expect(reactionForAction({ type: 'grip' }, 'picked')).toBe('yes');
+    expect(reactionForAction({ type: 'console', op: 'insert' }, true)).toBe('yes');
+    expect(reactionForAction({ type: 'console', op: 'power' }, false)).toBe('no');
+    expect(reactionForAction({ type: 'set-step' }, false)).toBe('no');
+    expect(reactionForAction({ type: 'jump' }, true)).toBeUndefined();
+  });
+});
+
+describe('vide devant le robot (lecture seule)', () => {
+  const crate = { id: 'crate', label: 'Caisse', position: [0, 0.2, 0], size: [0.8, 0.4, 0.8], color: '#a0a0a0', solid: true };
+
+  it('mesure un vide de 40 cm au bord d’une caisse, rien au milieu ni sur le sol', () => {
+    const edge = new World({ ...fixture, spawn: [0, 0.4, -0.2], entities: [...fixture.entities, crate] });
+    expect(edge.player[1]).toBeCloseTo(0.4);
+    expect(edge.dropAhead()).toBeGreaterThan(EDGE_DROP);
+    const position = [...edge.player];
+    const snapshot = JSON.stringify(edge.snapshot());
+    edge.dropAhead();
+    expect(edge.player).toEqual(position);
+    expect(JSON.stringify(edge.snapshot())).toBe(snapshot);
+    const middle = new World({ ...fixture, spawn: [0, 0.4, 0.3], entities: [...fixture.entities, crate] });
+    expect(middle.dropAhead()).toBeLessThan(EDGE_DROP);
+    expect(new World(fixture).dropAhead()).toBe(0);
+  });
+});
+
+describe('réglage du niveau : réactions d’inactivité (schéma v15)', () => {
+  it('migre une salle v14 sans rien changer d’autre que la version', () => {
+    expect(ROOM_SCHEMA_VERSION).toBe(15);
+    const old = { ...fixture, schemaVersion: 14 };
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 15 });
+  });
+
+  it('délai par défaut 30 s, désactivable, borné de 10 à 120 s', () => {
+    const parse = (idleReactions: unknown) => roomSchema.safeParse({ ...fixture, settings: { idleReactions } });
+    expect(idleDelay(undefined)).toBe(IDLE_DELAY.default);
+    expect(idleDelay(parse({}).data!.settings)).toBe(30);
+    expect(idleDelay(parse({ delay: 45 }).data!.settings)).toBe(45);
+    expect(idleDelay(parse({ enabled: false, delay: 45 }).data!.settings)).toBeNull();
+    expect(parse({ delay: 5 }).success).toBe(false);
+    expect(parse({ delay: 121 }).success).toBe(false);
+    expect(parse({ delay: 30.5 }).success).toBe(false);
+    expect(parse({ delay: 30, extra: 1 }).success).toBe(false);
+  });
+});

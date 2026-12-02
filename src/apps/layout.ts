@@ -35,6 +35,28 @@ export function soundEnabled(on?: boolean): boolean {
   return on ?? true;
 }
 
+const reducedKey = 'agi-r-reduced-motion';
+let reduced: boolean | undefined;
+
+/**
+ * « Animations réduites » (docs/34): R-01 keeps its success and failure reactions only (no
+ * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
+ * « reduce motion » preference.
+ */
+export function reducedAnimations(on?: boolean): boolean {
+  if (on !== undefined) {
+    reduced = on;
+    try { localStorage.setItem(reducedKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (reduced === undefined) {
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(reducedKey); } catch { /* storage refused */ }
+    reduced = saved ? saved === 'on' : typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  return reduced;
+}
+
 /**
  * Page of a playable view (Player, room test, benchmark): one bar with the title and the
  * buttons, the game view below over the whole height. Controls are in « Aide », the graphics
@@ -65,6 +87,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
         </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
+        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="stage">
@@ -85,6 +108,9 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
   sound.checked = soundEnabled();
   sound.onchange = () => soundEnabled(sound.checked);
+  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
+  motion.checked = reducedAnimations();
+  motion.onchange = () => reducedAnimations(motion.checked);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

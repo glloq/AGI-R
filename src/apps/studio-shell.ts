@@ -1,7 +1,7 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { controlsHelp, showMetrics, soundEnabled } from './layout';
+import { controlsHelp, reducedAnimations, showMetrics, soundEnabled } from './layout';
 import { icon } from './icons';
 
 /**
@@ -96,6 +96,7 @@ ${floorPlanMarkup}
         </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
+        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -192,6 +193,9 @@ ${floorPlanMarkup}
   const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
   sound.checked = soundEnabled();
   sound.onchange = () => soundEnabled(sound.checked);
+  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
+  motion.checked = reducedAnimations();
+  motion.onchange = () => reducedAnimations(motion.checked);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

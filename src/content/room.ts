@@ -3,7 +3,7 @@ import { kitAssetFits, kitAssetIds } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
-import { capabilityIds, capabilitySourcesSchema } from './level-settings';
+import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
 import { normalizeAnswer } from './answers';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
@@ -348,7 +348,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 14;
+export const ROOM_SCHEMA_VERSION = 15;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -422,6 +422,11 @@ function toV14(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 14 };
 }
 
+/** v14 → v15 only adds the optional waiting reactions of the robot (`settings.idleReactions`). */
+function toV15(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 15 };
+}
+
 /**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
@@ -437,20 +442,22 @@ function toV14(document: Record<string, unknown>) {
  * v11 → v12 adds the level `settings` (capabilities from the start, by floppy or forbidden).
  * v12 → v13 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
+ * v14 → v15 adds the robot's waiting reactions (delay before its moods, docs/34).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 13) return toV14(document);
-  if (document.schemaVersion === 12) return toV14(toV13(document));
-  if (document.schemaVersion === 11) return toV14(toV13(toV12(document)));
-  if (document.schemaVersion === 10) return toV14(toV13(toV12(toV11(document))));
-  if (document.schemaVersion === 9) return toV14(toV13(toV12(toV11(toV10(document)))));
-  if (document.schemaVersion === 8) return toV14(toV13(toV12(toV11(toV10(toV9(document))))));
-  if (document.schemaVersion === 7) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))));
-  if (document.schemaVersion === 6) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))));
-  if (document.schemaVersion === 5) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))));
+  if (document.schemaVersion === 14) return toV15(document);
+  if (document.schemaVersion === 13) return toV15(toV14(document));
+  if (document.schemaVersion === 12) return toV15(toV14(toV13(document)));
+  if (document.schemaVersion === 11) return toV15(toV14(toV13(toV12(document))));
+  if (document.schemaVersion === 10) return toV15(toV14(toV13(toV12(toV11(document)))));
+  if (document.schemaVersion === 9) return toV15(toV14(toV13(toV12(toV11(toV10(document))))));
+  if (document.schemaVersion === 8) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))));
+  if (document.schemaVersion === 7) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))));
+  if (document.schemaVersion === 6) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))));
+  if (document.schemaVersion === 5) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -461,7 +468,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))));
+  return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -593,6 +600,15 @@ export const roomDocumentSchema = z.strictObject({
      * when the room becomes playable (`enter`) or when an entity's boolean output takes `value`.
      * Write only: the game never reads them back. Plain text, closed list of styles.
      */
+    /**
+     * Waiting reactions of R-01 (v15, docs/34-animations-robot.md): after `delay` seconds without
+     * any key or mouse input the robot glances around, sighs, dozes off (and feels dizzy at an
+     * edge). Presentation only. Absent: on, 30 s.
+     */
+    idleReactions: z.optional(z.strictObject({
+      enabled: z._default(z.boolean(), true),
+      delay: z._default(z.int().check(z.gte(IDLE_DELAY.min), z.lte(IDLE_DELAY.max)), IDLE_DELAY.default),
+    })),
     browserProtocol: z.optional(z.strictObject({
       console: z._default(list(z.strictObject({
         id, on: browserTrigger,

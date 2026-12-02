@@ -15,12 +15,11 @@ const cookie = (value: string, on: unknown = { type: 'enter' }) => ({ id: 'cooki
 
 describe('schéma v14 : chargement et Browser Protocol du niveau', () => {
   it('migre une salle v13 sans rien changer d’autre que la version, empreinte comprise', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(14);
     const old = { ...fixture, schemaVersion: 13 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 14 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: ROOM_SCHEMA_VERSION });
     const parsed = roomSchema.parse(old);
     expect(parsed.settings).toBeUndefined();
-    expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: 14 })));
+    expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: ROOM_SCHEMA_VERSION })));
   });
 
   it('écran de chargement : 12 textes de 160 caractères au plus, identifiants valides', () => {
@@ -61,7 +60,7 @@ describe('schéma v14 : chargement et Browser Protocol du niveau', () => {
   });
 
   it('les réglages du niveau ne changent ni le monde ni son rejeu', () => {
-    const plain = roomSchema.parse({ ...fixture, schemaVersion: 14 });
+    const plain = roomSchema.parse({ ...fixture, schemaVersion: ROOM_SCHEMA_VERSION });
     const dressed = roomSchema.parse({ ...fixture, schemaVersion: 14, settings: {
       loading: { transmissions: [{ id: 'a', text: 'Bonjour' }] },
       browserProtocol: { console: [message({ type: 'enter' })], cookies: [cookie('R01')] },
@@ -132,7 +131,7 @@ describe('Browser Protocol : écriture seule', () => {
 });
 
 describe('vérification du niveau', () => {
-  const base = roomSchema.parse({ ...fixture, schemaVersion: 14 });
+  const base = roomSchema.parse({ ...fixture, schemaVersion: ROOM_SCHEMA_VERSION });
   const texts = (value: Room) => levelIssues(value).map(issue => `${issue.severity}:${issue.text}`);
 
   it('salle de référence : aucun problème', () => {

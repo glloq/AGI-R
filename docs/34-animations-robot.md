@@ -1,6 +1,6 @@
 # Petites animations de R‑01 : catalogue à prévoir
 
-Statut : **proposition** du 2026-12-02, décisions du concepteur intégrées (§ 2). Rien n’est implémenté au-delà de ce que liste la section 1. Aucune ligne de code n’accompagne ce document.
+Statut : **implémenté en partie** le 2026-12-02 (lots AR‑1 à AR‑3 et une partie d’AR‑4, voir § 11 et [ADR 0040](adr/0040-humeurs-du-robot.md)). Testé en unitaire et en e2e (rendu logiciel). **Non qualifié matériel.**
 
 Objectif : donner du caractère au robot (réussite, échec, ennui, sommeil, vertige, peur, étonnement…) sans toucher au gameplay ni au contrat de performance.
 
@@ -24,6 +24,7 @@ Le robot n’a aujourd’hui **aucune** animation d’humeur : ni inactivité, n
 3. **Pas d’yeux dessinés.** L’expression passe par la tête (quelques axes) et la hauteur du cou. Pas de clignement, pas de forme d’yeux, pas de luminosité variable.
 4. **Aucun changement de jeu.** Pas de freinage au bord du vide, pas de délai sur les commandes, pas de coût de batterie.
 5. **Vertige seulement quand le joueur est absent.** La peur du vide ne se joue que si le robot est près d’un bord **et** que le joueur n’a touché ni le clavier ni la souris depuis un délai réglable de quelques dizaines de secondes. Le délai se règle dans l’éditeur, onglet Robot du panneau Niveau, sous les capacités du robot (§ 5).
+6. **Seuil du vide : plus de 30 cm.** « Animations réduites » coupe aussi le vertige (décision du 2026-12-02).
 
 ## 3. Règles de conception
 
@@ -33,7 +34,7 @@ Le robot n’a aujourd’hui **aucune** animation d’humeur : ni inactivité, n
    - en vue 3e personne ;
    - lampe et projecteur éteints (sinon le cône de lumière et la tête divergeraient) ;
    - d’un décalage additif borné, qui revient à zéro.
-   En vue robot, seules les animations du **châssis** et des **chenilles** sont permises.
+   En vue robot, le corps est caché : aucune humeur n’y est calculée ni dessinée.
 4. **Rendu à la demande respecté.** Une animation demande des images pendant sa durée, comme les ressorts, puis le rendu revient à `idle`. Aucune boucle infinie : l’ennui et le sommeil sont des **épisodes** courts séparés de longues poses immobiles. Cadence 20 FPS, 30 au plus, interpolation indépendante des FPS.
 5. **Moteur, pas salle.** Les déclencheurs viennent d’événements génériques (signaux, résultats d’action, terrain, batterie, inactivité), jamais d’un identifiant de salle.
 6. **Lisibilité.** Aucune animation ne cache un indice ni ne fait croire à un état faux.
@@ -65,7 +66,7 @@ Tous existent déjà dans `robot-lowpoly.ts`.
 
 | Temps sans entrée | Près d’un bord ou en hauteur | Ailleurs |
 |---|---|---|
-| D | Vertige (T1) ou perché (T2) | Coup d’œil alentour (I1) |
+| D | Vertige (T1) | Coup d’œil alentour (I1) |
 | 1,5 D | — | Regarder le joueur (I2) |
 | 2 D | Vertige repris de temps en temps | Soupir (I3), tapoter (I4) |
 | 3 D | Somnolence (I5) | Somnolence (I5) |
@@ -103,7 +104,7 @@ Variantes P3 : bâillement (cou qui s’étire, tête en arrière), regarder ses
 
 | # | Animation | Déclencheur | Mouvement | Durée | Prio |
 |---|---|---|---|---|---|
-| T1 | Vertige | Inactivité ≥ D **et** sol devant (échantillon à environ 25 cm, dans le sens de la tête) plus bas de plus de 15 cm, soit plus que le saut maximal | Châssis penché en arrière, tête qui regarde en bas puis recule, cou rentré, chenille avant qui se soulève, petit frisson en roulis. Aucun freinage, aucun recul réel | 2 s, repris de temps en temps | P1 |
+| T1 | Vertige | Inactivité ≥ D **et** sol devant le châssis (échantillons à 25 et 40 cm du centre) plus bas de plus de 30 cm | Châssis penché en arrière, tête qui regarde en bas puis recule, cou rentré, chenille avant qui se soulève, petit frisson en roulis. Aucun freinage, aucun recul réel | 2 s, repris de temps en temps | P1 |
 | T2 | Perché | Inactivité ≥ D, robot sur un support à plus de 30 cm du sol de la pièce, sans vide juste devant | Cou rentré, regards rapides vers le bas | 2 s | P2 |
 | T3 | Chute | `airborne` en descente depuis plus de 20 cm | Cou rentré, tête relevée ; les chenilles pendent déjà | pendant la chute | P1 |
 | T4 | Atterrissage dur, étourdi | Atterrissage après une chute de plus de 30 cm | Rebond existant, puis tête qui décrit un petit cercle (tangage et roulis déphasés) | 0,8 s | P1 |
@@ -182,7 +183,30 @@ Déclencheurs : les mêmes que les sons (`cueForSignal`, `cueForAction`), plus l
 3. **AR‑3** : T1 (vertige), T3, T4, T6, N2.
 4. **AR‑4** : S1 à S3, puis le reste en P2 et P3.
 
-## 10. Questions ouvertes
+## 10. Questions tranchées
 
-- Seuil du bord pour le vertige : 15 cm (plus que le saut maximal) ou la hauteur du robot (38 cm) ?
-- Le réglage « animations réduites » du joueur doit-il aussi couper le vertige ?
+- Seuil du vertige : **plus de 30 cm**.
+- « Animations réduites » coupe aussi le vertige : **oui**.
+
+## 11. État de l’implémentation (2026-12-02)
+
+| Élément | Où | État |
+|---|---|---|
+| Module d’humeur, priorités, fondus de 0,18 s, poses fonction du temps seul | `runtime/robot-mood.ts` | Implémenté, testé |
+| Décalages sur les axes existants du low poly | `LowPolyRobot.express`, `View.draw` (`RobotLook.mood`) | Implémenté |
+| Vide devant le robot | `World.dropAhead()` (lecture seule) | Implémenté, testé |
+| Réglage du niveau `settings.idleReactions` (schéma v15) et onglet Robot | `content/room.ts`, `content/level-settings.ts`, `apps/level-dialog.ts` | Implémenté, testé, exporté |
+| « Animations réduites » (Réglages, Player et Lab) | `apps/layout.ts`, `apps/studio-shell.ts` | Implémenté, testé |
+| Scène Lab « Humeurs de R‑01 » (`scene=humeurs`) | `content/mood-lab.ts` | Implémenté |
+| Attente : I1 à I7 | | Implémenté |
+| Terrain : T1 vertige, T3 chute, T4 étourdi | | Implémenté |
+| Réussite et échec : R1 (aussi pour un objet saisi ou posé), R2, R3, E1, E2 | `reactionForAction`, sortie déverrouillée | Implémenté. Une fausse piste Ghost joue E2 |
+| Émotions : S1 étonnement (porte, coulisse, lumière, lampe, ascenseur à moins de 2 m, 1,5 s après la dernière entrée) | | Implémenté |
+| Énergie : N2 panne, N3 remise en marche (réveil) | | Implémenté |
+| B1 à B3, T2, T5 à T10, R4 (regard vers l’objet), R5, E3, E4, E5, S2 à S4, N1 | | À faire |
+
+Tests :
+- `tests/robot-mood.test.ts` : paliers de l’attente, réveil, interruption en moins de 0,2 s, vertige seulement au bord après D, animations réduites, priorités et panne, chute, surprise, cou jamais au-dessus de sa hauteur, mêmes poses à 20 et à 30 Hz, réactions aux actions, `dropAhead` sans effet sur l’état, schéma v15.
+- `tests/e2e/robot-mood.spec.ts` : vertige puis pose tenue sans image dessinée et sans déplacement, une touche l’arrête ; animations réduites (ni attente ni vertige, mais E2 et R2 au terminal) ; délai réglé dans l’onglet Robot et exporté.
+
+Limites : coût par image et nombre d’images dessinées par minute d’attente non mesurés sur machine cible. Le modèle GLB détaillé n’a pas d’humeur (il sera retiré).

@@ -2,6 +2,7 @@ import { Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, 
 import { robotDimensions } from '../runtime/robot';
 import { jumpPower } from '../runtime/terrain';
 import type { SuspensionPose } from '../runtime/suspension';
+import type { MoodPose } from '../runtime/robot-mood';
 import { Mesher, rgb } from './kit/mesher';
 
 /** Triangle budget of the default R-01: about an eighth of the detailed GLB (4 777). */
@@ -276,6 +277,21 @@ export class LowPolyRobot {
     this.chassis.position.y -= CROUCH * down;
     this.chassis.position.x = sway * 0.12;
     this.chassis.rotation.z += sway;
+  }
+
+  /**
+   * A mood (runtime/robot-mood.ts, after `setPose` and `crouch`): offsets on the existing joints
+   * of the chassis and the tracks. The neck and the head take theirs through `pointHead`.
+   */
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks'>) {
+    for (const index of [0, 1] as const) {
+      this.tracks[index].position.y += mood.tracks[index].lift;
+      this.tracks[index].rotation.x += mood.tracks[index].pitch;
+    }
+    this.chassis.position.y += mood.lift;
+    this.chassis.position.x += mood.shift;
+    this.chassis.rotation.x += mood.pitch;
+    this.chassis.rotation.z += mood.roll;
   }
 
   /** Neck height offset (metres, from the rest pose), head yaw, pitch and lean to the right (radians). */

@@ -867,6 +867,21 @@ export class World {
     return sampleTracks(this.bodies, entity => this.position(entity), this.player as [number, number, number], this.heading);
   }
 
+  /**
+   * Deepest drop just in front of the chassis (m; 0 on level ground or facing a wall), sampled
+   * at `distances` from the robot's centre along its heading. Read only: the robot's moods use it
+   * (vertigo at an edge), the movement never does.
+   */
+  dropAhead(distances: readonly number[] = [0.25, 0.4]) {
+    const [x, y, z] = this.player;
+    let drop = 0;
+    for (const distance of distances) {
+      const ground = groundAt(this.bodies, entity => this.position(entity), x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y);
+      drop = Math.max(drop, y - ground);
+    }
+    return drop;
+  }
+
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
     return groundNormal(this.bodies, entity => this.position(entity), this.player[0], this.player[2], this.player[1]);

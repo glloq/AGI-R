@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (sections « Humeurs de R‑01 », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +31,18 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Humeurs de R‑01 : petites animations de présentation (2026-12-02)
+
+Décision : [ADR 0040](adr/0040-humeurs-du-robot.md). Catalogue, décisions du concepteur et état détaillé : [docs/34](34-animations-robot.md).
+
+- **Module pur** `runtime/robot-mood.ts` : attente (coup d’œil, regard vers le joueur, soupir, chenille qui tapote, somnolence, sommeil, réveil en sursaut), vertige au bord d’un vide de plus de 30 cm après le délai d’inactivité, chute et étourdissement, petit « oui », bonne réponse, petite danse à la sortie déverrouillée, petit « non », mauvaise réponse, étonnement, panne et remise en marche.
+- **Modèle low poly seulement, axes existants** : châssis, chenilles, cou, tête. Ni yeux, ni bras, ni GLB détaillé. Présentation seulement : monde, rejeu et sauvegarde inchangés (`World.dropAhead` lit le sol sans rien modifier).
+- **Réglage du niveau** (schéma **v15**, migration v14 → v15) : `settings.idleReactions` dans l’onglet Robot des réglages, sous les capacités. **Réglage du joueur** : « Animations réduites » dans Réglages (garde réussite, échec et panne).
+- **Rendu** : une pose tenue (au bord, endormi) ne dessine aucune image ; une animation dessine à la cadence de rendu habituelle pendant sa durée.
+- **Scène Lab** « Humeurs de R‑01 » (`?page=sandbox&scene=humeurs`) : départ au bord d’une caisse de 50 cm, délai de 10 s, terminal, porte retardée et sortie.
+- **Vérification** : `npm run typecheck`, `npm run lint`, `npx vitest run` (92 fichiers, 603 tests) et `npm run build` passent ; `tests/e2e/robot-mood.spec.ts` (3 scénarios) passe avec Chromium SwiftShader (`AGI_R_CHROMIUM=/opt/pw-browsers/chromium`).
+- **Limites** : non qualifié matériel (coût par image et images par minute d’attente non mesurés) ; restent B1 à B3, T2, T5 à T10, R4, R5, E3 à E5, S2 à S4 et N1 du catalogue.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
