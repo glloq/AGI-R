@@ -1456,18 +1456,18 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   await selectEntity(page, 'crank-window');
   await expect(settings.getByLabel('Actif quand le nombre reçu est')).toHaveValue('equal');
   await settings.getByLabel('Actif quand le nombre reçu est').selectOption('at-least');
-  await settings.getByLabel('Nombre').fill('5');
-  await settings.getByLabel('Nombre').blur();
+  await settings.getByLabel('Nombre', { exact: true }).fill('5');
+  await settings.getByLabel('Nombre', { exact: true }).blur();
   await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Manivelle à huit crans » est au cran 5 ou plus.');
   // A yes/no input follows a lever « at step… »: a comparator is added in between.
   await selectEntity(page, 'lever-lamp');
   await connections.getByRole('button', { name: /^Déconnecter/ }).click();
   await connections.getByLabel(/commandée par/).selectOption('step:lever');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', /^compare/);
-  await settings.getByLabel('Nombre').fill('2');
-  await settings.getByLabel('Nombre').blur();
+  await settings.getByLabel('Nombre', { exact: true }).fill('2');
+  await settings.getByLabel('Nombre', { exact: true }).blur();
   let room = await downloadRoom(page);
-  const comparator = room.entities.find((entity: { label: string; mechanism?: { type: string } }) => entity.mechanism?.type === 'compare' && entity.label.startsWith('Levier'));
+  const comparator = room.entities.find((entity: { id: string; mechanism?: { type: string } }) => entity.mechanism?.type === 'compare' && entity.id.startsWith('compare'));
   expect(comparator.mechanism).toEqual({ type: 'compare', mode: 'equal', value: 2 });
   expect(room.links).toEqual(expect.arrayContaining([{ from: 'lever', to: comparator.id, input: 'in' }, { from: comparator.id, to: 'lever-lamp', input: 'in' }]));
   // A lens turned by a lever: its positions, regular, then one value per step.

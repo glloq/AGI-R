@@ -22,8 +22,9 @@ test('change de scène dans le Lab et observe la transmission d’angle', async 
   await expect(page.locator('[data-status]')).toContainText('Manivelle');
   await page.locator('canvas[data-robot-model]').focus();
   await turnSteps(page, 1);
-  await expect(page.locator('[data-trace]')).toContainText('crank · 0.52 rad');
-  await expect(page.locator('[data-trace]')).toContainText('mirror · 1.05 rad');
+  // v16: the crank sends its step; the mirror turns by its positions (60° per step).
+  await expect(page.locator('[data-trace]')).toContainText('crank · cran 2');
+  await expect(page.locator('[data-trace]')).toContainText('mirror · 60°');
 });
 
 test('ramasse le module et le dépose dans le socle du Lab', async ({ page }) => {
@@ -89,17 +90,17 @@ test('maintient la porte ouverte après l’impulsion puis efface la mémoire', 
 test('ouvre un lien direct du Lab et vérifie une somme angulaire avant et après reset', async ({ page }) => {
   await page.goto('./?page=sandbox&scene=alignment');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Somme de deux manivelles');
-  await expect(page.locator('[data-guide]')).toContainText('1,57 rad');
+  await expect(page.locator('[data-guide]')).toContainText('doit valoir 4');
   // The signal changes of the running room (diagnostic, never shown).
   const trace = page.locator('[data-trace]');
   await expect(trace).not.toContainText('indicator · actif');
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Manivelle gauche');
   await turnSteps(page, 1);
-  await expect(trace).toContainText('sum · 0.79 rad');
+  await expect(trace).toContainText('sum · 3');
   await approachPrompt(page, east, 'Manivelle droite');
   await turnSteps(page, 1);
-  await expect(trace).toContainText('sum · 1.57 rad');
+  await expect(trace).toContainText('sum · 4');
   await expect(trace).toContainText('indicator · actif');
   // The scene starts again from its data when the page is reloaded.
   await page.reload();
@@ -223,7 +224,7 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
   await expect(status).toContainText('Levier à trois crans');
   await page.locator('canvas[data-robot-model]').focus();
   await turnSteps(page, 1);
-  await expect(trace).toContainText('transmission-1-gear · 0.20 rad');
+  await expect(trace).toContainText('transmission-1-lever · cran 2');
   await expect(trace).toContainText('transmission-1-door · actif');
   await turnSteps(page, 1);
   await expect(trace).toContainText('transmission-1-door · inactif');

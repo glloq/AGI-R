@@ -69,7 +69,7 @@ test('souris : clic sur l’objet dans la vue, clic sur un cran, glisser sur le 
   // Graduation 7 (270°), clicked directly.
   await crank.locator('.step-mark').nth(6).click({ force: true });
   await expect(crank.getByRole('slider')).toHaveAttribute('aria-valuetext', 'Cran 7 sur 8 · 270°');
-  await expect(page.locator('[data-trace]')).toContainText('crank · 4.71 rad');
+  await expect(page.locator('[data-trace]')).toContainText('crank · cran 7');
   // Drag from the top round to the right: the needle snaps to the nearest step (90°).
   const dial = await crank.locator('svg').boundingBox();
   const cx = dial!.x + dial!.width / 2;
