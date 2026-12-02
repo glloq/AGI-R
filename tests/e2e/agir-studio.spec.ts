@@ -1274,3 +1274,52 @@ test('plan d’étage : modèles, piliers, styles avec lumières, lumière du ni
   await expect(page.locator('[data-transform]').getByLabel('Y (m)')).toBeEnabled();
 });
 
+
+test('inspecteur : champs de mécanisme en français, degrés, séquence, lentille cylindrique, matrice (INS-2)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=portes');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  // A counter: its own word for `presses`, applied when the field is left.
+  await selectEntity(page, 'plate-1-enable');
+  await settings.getByLabel('Nombre d’appuis').fill('4');
+  await settings.getByLabel('Nombre d’appuis').blur();
+  // A slider: degrees shown, radians stored; its opening as a direction and a distance.
+  await selectEntity(page, 'slider-1-gate');
+  const angle = settings.getByLabel('Angle d’entrée pour la course complète (°)');
+  await expect(angle).toHaveValue('90');
+  await angle.fill('45');
+  await angle.blur();
+  await settings.getByRole('combobox', { name: /^Ouverture/ }).selectOption('east');
+  let room = await downloadRoom(page);
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
+  expect(byId('plate-1-enable').presses).toBe(4);
+  expect(byId('slider-1-gate').radians).toBeCloseTo(Math.PI / 4, 4);
+  expect(byId('slider-1-gate').travel[0]).toBeGreaterThan(0);
+  // A sequence: its expected order, one input at a time.
+  await page.goto('./?page=studio&scene=logique');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'sequence-1-code');
+  await expect(settings.locator('[data-field="steps"]')).toHaveText('A → C → B');
+  await settings.getByRole('button', { name: '+ A' }).click();
+  await expect(settings.locator('[data-field="steps"]')).toHaveText('A → C → B → A');
+  room = await downloadRoom(page);
+  expect(byId('sequence-1-code').steps).toEqual(['a', 'c', 'b', 'a']);
+  // A lens: the power axis only for a cylindrical lens.
+  await page.goto('./?page=studio&scene=lentilles');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'lens-convergent-1-lens');
+  await expect(settings.getByLabel('Puissance')).toHaveCount(0);
+  await settings.getByLabel('Forme').selectOption('cylindrical');
+  await expect(settings.getByLabel('Puissance')).toBeVisible();
+  // A photosensitive matrix: a click lights a cell.
+  await page.goto('./?page=studio&scene=photo-masques');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await selectEntity(page, 'photo-matrix-1-matrix');
+  await settings.locator('[data-field="pattern"] button').first().click();
+  room = await downloadRoom(page);
+  expect(byId('photo-matrix-1-matrix').pattern).toBe('000010000'.replace(/^0/, '?'));
+});

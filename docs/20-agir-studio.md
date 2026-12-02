@@ -191,14 +191,14 @@ Le panneau droit regroupe, de haut en bas ([docs/34](34-inspecteur-contextuel.md
 | Type sélectionné | Fonctionnement |
 |---|---|
 | Rien | Résumé de la salle (taille, nombre d’objets), « Réglages niveau… », « Câblage de la salle » replié : chaque liaison par le nom de ses deux objets, supprimable (×), un nom choisit l’objet |
-| Affichage (texte, symbole, image, œuvre, document) | Visibilité (toujours, lampe du robot, lampe de la salle), indice nécessaire. Le contenu (onglet Contenu, œuvres et cadres en vignettes, document et son style Note ou Panneau, côté affiché) est dans « Apparence » |
-| Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat), viser |
+| Affichage (texte, symbole, image, œuvre, document) | Visibilité (toujours, lampe du robot, lampe de la salle), indice nécessaire, écran de superposition (image attendue, calage, à travers les miroirs). Le contenu (onglet Contenu, œuvres et cadres en vignettes, document et son style Note ou Panneau, côté affiché) est dans « Apparence » |
+| Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat), type (ponctuelle ou spot), luminaire, direction et inclinaison du spot (réglages fins), viser |
 | Console AGI-R | Allumée au départ, visage de repos, accueil, visages possibles en vignettes (compteur sur 16), disquettes acceptées |
-| Disquette | Étiquette, type, puis les champs du type (capacité, photo, texte, image), emportée d’une salle à l’autre |
+| Disquette | Étiquette, type, puis les champs du type (capacité, photo, texte, image), réaction de la console, emportée d’une salle à l’autre |
 | Terminal | Question, réponses, indice ; Ghost Protocol replié |
 | Porte, sortie, interrupteur, bouton temporisé, objet à collecter, socle, bloc, plaque de poids | Fiches typées |
 | Levier, manivelle | Champs du type et panneau du joueur (aperçu, crans du levier en degrés) |
-| Capteurs, optique, logique, ascenseur… | Champs typés du schéma (cases, nombres, listes fermées) ; rien pour ET, OU, NON, XOR, voyant et plaque de présence, que leurs connexions suffisent à régler |
+| Capteurs, optique, logique, ascenseur, coulisse, compteur… | Champs décrits par `content/mechanism-fields.ts` : libellés français, angles en degrés, parts en %, réglages fins repliés ; ouverture d’une coulisse comme une porte, ordre d’une séquence (+ A, + B, + C), grille cliquable d’une matrice photosensible. Rien pour ET, OU, NON, XOR, voyant et plaque de présence, que leurs connexions suffisent à régler |
 | Petit objet non solide (24 cm au plus) | Saisissable par la pince |
 | Mur, sol, décor | Pas de section Fonctionnement |
 

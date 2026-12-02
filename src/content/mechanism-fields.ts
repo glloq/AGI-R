@@ -1,0 +1,207 @@
+import type { Mechanism } from './room';
+
+/**
+ * How the inspector edits every field of every mechanism (docs/34 § 7, lot INS-2): a French
+ * label, a widget, units (degrees and percents shown, radians and fractions stored), and whether
+ * the field is a fine setting. A field edited by a dedicated section of the inspector is
+ * `custom`; one edited in another part of the panel is `elsewhere`, with that place. The type
+ * below lists every key of every mechanism: a field added to the schema without saying how it is
+ * edited does not compile (and tests/mechanism-fields.test.ts checks the schema itself).
+ */
+interface Base {
+  readonly label: string;
+  /** One line of help, shown as a tooltip. */
+  readonly help?: string;
+  /** Folded under « Réglages fins ». */
+  readonly advanced?: boolean;
+  /** Shown only when this holds (a cylindrical lens' power axis). */
+  readonly when?: (mechanism: Mechanism) => boolean;
+}
+export type Field =
+  | Base & { readonly kind: 'toggle'; readonly fallback?: boolean }
+  | Base & {
+    readonly kind: 'number'; readonly min: number; readonly max: number; readonly step: number; readonly unit?: string;
+    /** Shown in degrees (stored in radians) or in percent (stored as a fraction). */
+    readonly scale?: 'degrees' | 'percent'; readonly integer?: boolean;
+    /** Value an absent optional field stands for; with `optional`, an empty field removes it. */
+    readonly fallback?: number; readonly optional?: boolean;
+  }
+  | Base & { readonly kind: 'choice'; readonly options: readonly (readonly [string, string])[]; readonly none?: string; readonly fallback?: string }
+  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' }
+  | Base & { readonly kind: 'sequence'; readonly options: readonly (readonly [string, string])[]; readonly min: number; readonly max: number }
+  /** A travel vector, as a direction and a distance (doors, sliders). */
+  | Base & { readonly kind: 'travel' }
+  /** Optional transmission of each colour channel (0–1 each). */
+  | Base & { readonly kind: 'rgb' }
+  | { readonly kind: 'custom'; readonly section: string }
+  | { readonly kind: 'elsewhere'; readonly where: string };
+
+type Fields<M> = { readonly [K in Exclude<keyof M, 'type'>]-?: Field };
+export type MechanismFields = { readonly [T in Mechanism['type']]: Fields<Extract<Mechanism, { type: T }>> };
+
+export const axisChoices = [['x', 'X (gauche-droite)'], ['y', 'Y (verticale)'], ['z', 'Z (avant-arrière)']] as const;
+export const spectrumChoices = [['red', 'Rouge'], ['green', 'Vert'], ['blue', 'Bleu'], ['cyan', 'Cyan'], ['magenta', 'Magenta'], ['yellow', 'Jaune'], ['white', 'Blanc']] as const;
+export const facingChoices = [['+x', 'Vers +X'], ['-x', 'Vers −X'], ['+y', 'Vers le haut'], ['-y', 'Vers le bas'], ['+z', 'Vers +Z'], ['-z', 'Vers −Z']] as const;
+const axis = { kind: 'choice', label: 'Pivote autour de', options: axisChoices } as const;
+const custom = (section: string) => ({ kind: 'custom', section }) as const;
+const elsewhere = (where: string) => ({ kind: 'elsewhere', where }) as const;
+const display = elsewhere('Apparence › Affichage');
+const reveal = elsewhere('Fonctionnement › Visibilité et indice');
+type NumberExtra = Partial<Base> & { optional?: boolean; fallback?: number };
+const degrees = (label: string, min: number, max: number, extra: NumberExtra = {}) =>
+  ({ kind: 'number', label, unit: '°', scale: 'degrees', min, max, step: 1, ...extra }) as const;
+const metres = (label: string, min: number, max: number, extra: NumberExtra = {}) =>
+  ({ kind: 'number', label, unit: 'm', min, max, step: 0.05, ...extra }) as const;
+const percent = (label: string, min: number, max: number, extra: NumberExtra = {}) =>
+  ({ kind: 'number', label, unit: '%', scale: 'percent', min, max, step: 1, ...extra }) as const;
+const seconds = (label: string, min: number, max: number) => ({ kind: 'number', label, unit: 's', min, max, step: 0.1 }) as const;
+const startsOn = (label: string) => ({ kind: 'toggle', label }) as const;
+
+export const mechanismFields: MechanismFields = {
+  switch: { initial: custom('Interrupteur') },
+  exit: { locked: custom('Sortie') },
+  door: { travel: custom('Porte') },
+  slider: {
+    travel: { kind: 'travel', label: 'Ouverture' },
+    radians: degrees('Angle d’entrée pour la course complète', 1, 5729, { help: 'L’angle reçu en entrée qui ouvre la coulisse en entier.' }),
+    blocksLight: { kind: 'toggle', label: 'Arrête la lumière et les rayons' },
+  },
+  terminal: { prompt: custom('Terminal'), answers: custom('Terminal'), hint: custom('Terminal'), ghost: custom('Terminal') },
+  'boolean-select': {},
+  'angle-select': {},
+  lamp: {},
+  'photo-clue': { code: { kind: 'text', label: 'Code de l’indice', maxLength: 64, identifier: true, help: 'Un lecteur photo qui attend ce code s’active quand la photo de cet objet y est projetée.' } },
+  'photo-reader': { code: { kind: 'text', label: 'Code attendu', maxLength: 64, identifier: true, suggest: 'photo-clue-codes', help: 'Le code d’un indice photo de la salle.' } },
+  item: { carry: custom('Objet à collecter'), disk: custom('Disquette') },
+  'ai-console': { power: custom('Console AGI-R'), faces: custom('Console AGI-R'), idle: custom('Console AGI-R'), accepts: custom('Console AGI-R'), greeting: custom('Console AGI-R') },
+  socket: { item: custom('Socle') },
+  not: {},
+  and: {},
+  or: {},
+  xor: {},
+  'angle-sum': {},
+  'angle-window': {
+    target: degrees('Angle visé', -5729, 5729),
+    tolerance: degrees('Tolérance', 0.1, 180),
+  },
+  plate: {},
+  zone: {},
+  'push-block': { weight: custom('Bloc à pousser') },
+  'weight-plate': { threshold: custom('Plaque de poids') },
+  'facing-sensor': {
+    range: metres('Portée', 0.05, 20),
+    halfAngle: degrees('Demi-angle de visée', 0.1, 90),
+  },
+  'signal-timer': { seconds: seconds('Durée', 0.1, 120) },
+  latch: { initial: startsOn('Active au départ') },
+  'tick-delay': { initial: startsOn('Active au départ') },
+  sequence: { steps: { kind: 'sequence', label: 'Ordre attendu des entrées', options: [['a', 'A'], ['b', 'B'], ['c', 'C']], min: 2, max: 16 } },
+  counter: { presses: { kind: 'number', label: 'Nombre d’appuis', min: 2, max: 32, step: 1, integer: true } },
+  'timed-button': { seconds: custom('Bouton temporisé') },
+  projector: {
+    radians: degrees('Direction', -401, 401, { help: 'Autour de la verticale ; « Viser une cible » la règle d’un clic dans la vue.' }),
+    elevation: degrees('Inclinaison', -90, 90, { optional: true, fallback: 0 }),
+    range: metres('Portée', 0.05, 100),
+    controlled: { kind: 'toggle', label: 'Allumé seulement quand son entrée est active' },
+  },
+  receiver: {
+    spectrum: { kind: 'choice', label: 'Couleur détectée', options: spectrumChoices, none: 'Toutes les couleurs' },
+    threshold: { kind: 'number', label: 'Concentration minimale', min: 0, max: 16, step: 0.1, optional: true, fallback: 0, advanced: true,
+      help: '0 : toute lumière ; une lentille ou un miroir concave concentre le faisceau jusqu’à 16.' },
+  },
+  'optical-filter': {
+    spectrum: { kind: 'choice', label: 'Couleur laissée passer', options: spectrumChoices },
+    controlled: { kind: 'toggle', label: 'En place seulement quand son entrée est active' },
+    rgb: { kind: 'rgb', label: 'Transmission par canal (rouge, vert, bleu)', advanced: true, help: 'Remplace la couleur : densité neutre ou teinte sur mesure.' },
+  },
+  splitter: { axis, reflect: percent('Part réfléchie', 5, 95) },
+  prism: { axis, deviation: degrees('Déviation', -85, 85), dispersion: degrees('Dispersion des couleurs', 0, 28, { advanced: true }) },
+  aperture: {
+    axis, diameter: metres('Ouverture', 0.01, 2),
+    shape: { kind: 'choice', label: 'Forme de l’ouverture', options: [['circle', 'Ronde'], ['square', 'Carrée']] },
+  },
+  'photo-matrix': { facing: custom('Matrice photosensible'), columns: custom('Matrice photosensible'), rows: custom('Matrice photosensible'), pattern: custom('Matrice photosensible') },
+  threshold: { radians: degrees('Seuil d’angle', -5729, 5729) },
+  crank: { axis, stops: { kind: 'number', label: 'Nombre de crans', min: 2, max: 32, step: 1, integer: true } },
+  lever: { axis, detents: custom('Panneau du joueur') },
+  gear: {
+    axis,
+    ratio: { kind: 'number', label: 'Rapport', min: -16, max: 16, step: 0.1, help: 'Négatif : tourne en sens inverse.' },
+    phase: degrees('Décalage', -180, 180),
+  },
+  mirror: {
+    axis,
+    curvature: metres('Rayon de courbure', -20, 20, { optional: true, fallback: 0, advanced: true, help: '+ concave, − convexe, 0 plan.' }),
+    reflectance: percent('Réflexion', 5, 100, { optional: true, fallback: 0.9, advanced: true }),
+    gimbal: { kind: 'toggle', label: 'Cardan : l’entrée « tilt » l’incline', fallback: false },
+  },
+  lens: {
+    axis,
+    focal: metres('Focale', -20, 20, { help: '+ convergente, − divergente ; 5 cm au moins.' }),
+    form: { kind: 'choice', label: 'Forme', options: [['spherical', 'Sphérique'], ['cylindrical', 'Cylindrique']] },
+    power: { kind: 'choice', label: 'Puissance', options: [['horizontal', 'En travers (horizontale)'], ['vertical', 'En hauteur (verticale)']],
+      when: mechanism => mechanism.type === 'lens' && mechanism.form === 'cylindrical' },
+    transmission: percent('Transmission', 5, 100, { advanced: true }),
+  },
+  elevator: {
+    mode: { kind: 'choice', label: 'Fonctionnement', options: [['signal', 'Monte quand son entrée est active'], ['cycle', 'Va-et-vient permanent'], ['auto', 'Monte quand le robot est dessus']] },
+    travel: metres('Course', 0.05, 10),
+    speed: { kind: 'number', label: 'Vitesse', unit: 'm/s', min: 0.05, max: 5, step: 0.05 },
+    dwell: seconds('Pause en haut et en bas', 0, 30),
+  },
+  light: {
+    kind: custom('Éclairage'), style: custom('Éclairage'), intensity: custom('Éclairage'), range: custom('Éclairage'), angle: custom('Éclairage'),
+    yaw: custom('Éclairage'), pitch: custom('Éclairage'), on: custom('Éclairage'), shadows: custom('Éclairage'),
+  },
+  'light-sensor': {
+    robotLamp: { kind: 'toggle', label: 'Voit la lampe du robot' },
+    projector: { kind: 'toggle', label: 'Voit le projecteur du robot (direct ou par miroirs)', fallback: false },
+    spectrum: { kind: 'choice', label: 'Couleur détectée', options: spectrumChoices, none: 'Toutes les couleurs' },
+  },
+  decal: {
+    facing: display, content: display, text: display, symbol: display, texture: display, artwork: display, document: display, frame: display,
+    match: custom('Écran de superposition'), clue: reveal, reveal, light: reveal,
+  },
+};
+
+/** Value shown in a number field, from the stored value. */
+export function shownNumber(field: Extract<Field, { kind: 'number' }>, stored: number) {
+  const value = field.scale === 'degrees' ? stored * 180 / Math.PI : field.scale === 'percent' ? stored * 100 : stored;
+  return Number(value.toFixed(field.scale ? 1 : 4));
+}
+/** Stored value of a number field, from what the author typed. */
+export function storedNumber(field: Extract<Field, { kind: 'number' }>, shown: number) {
+  const value = field.scale === 'degrees' ? shown * Math.PI / 180 : field.scale === 'percent' ? shown / 100 : shown;
+  return field.integer ? Math.round(value) : Number(value.toFixed(field.scale === 'degrees' ? 5 : 4));
+}
+
+/** Directions a door or a slider can open towards: its travel vector, by name. */
+export const travelDirections: Record<string, { label: string; axis: 0 | 1 | 2; sign: 1 | -1 }> = {
+  up: { label: 'Monte', axis: 1, sign: 1 }, down: { label: 'Descend', axis: 1, sign: -1 },
+  east: { label: 'Glisse vers +X', axis: 0, sign: 1 }, west: { label: 'Glisse vers −X', axis: 0, sign: -1 },
+  south: { label: 'Glisse vers +Z', axis: 2, sign: 1 }, north: { label: 'Glisse vers −Z', axis: 2, sign: -1 },
+};
+/** A travel vector as a direction and a distance (the first non-zero axis). */
+export function readTravel(travel: readonly number[]) {
+  const axis = travel.findIndex(value => Math.abs(value) > 1e-9);
+  const direction = Object.entries(travelDirections).find(([, item]) => item.axis === axis && Math.sign(travel[axis] ?? 0) === item.sign)?.[0] ?? 'up';
+  return { direction, distance: axis < 0 ? 0 : Math.abs(travel[axis]!) };
+}
+export function makeTravel(direction: string, distance: number): [number, number, number] {
+  const chosen = travelDirections[direction] ?? travelDirections.up!;
+  const travel: [number, number, number] = [0, 0, 0];
+  travel[chosen.axis] = chosen.sign * distance;
+  return travel;
+}
+
+/**
+ * A photo-matrix pattern resized to new columns and rows: cells keep their place (row and
+ * column), new cells are free (?), and at least one cell stays lit.
+ */
+export function resizePattern(pattern: string, columns: number, rows: number, nextColumns: number, nextRows: number) {
+  let cells = '';
+  for (let row = 0; row < nextRows; row++) {
+    for (let column = 0; column < nextColumns; column++) cells += row < rows && column < columns ? pattern[row * columns + column] ?? '?' : '?';
+  }
+  return cells.includes('1') ? cells : `1${cells.slice(1)}`;
+}

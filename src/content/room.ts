@@ -263,6 +263,8 @@ const mechanisms = z.discriminatedUnion('type', [
   }),
 ]);
 
+/** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
+export const mechanismSchema = mechanisms;
 export type Mechanism = z.infer<typeof mechanisms>;
 type MechanismType = Mechanism['type'];
 type SignalType = 'boolean' | 'angle';

@@ -2,51 +2,13 @@ import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
-import { grabEligible, inspectorProfile } from '../content/inspector-profile';
+import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { facingChoices, makeTravel, mechanismFields, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
-
-/** Readable names of mechanism fields edited by the generic section. */
-const fieldNames: Record<string, string> = {
-  initial: 'Allumé au départ', locked: 'Verrouillée', radians: 'Angle (rad)', blocksLight: 'Bloque la lumière', code: 'Code',
-  axis: 'Axe', stops: 'Crans', threshold: 'Seuil', weight: 'Poids', seconds: 'Durée (s)', duration: 'Durée (s)', count: 'Nombre',
-  target: 'Cible', tolerance: 'Tolérance', range: 'Portée (m)', controlled: 'Commandé par signal', robotLamp: 'Voit la lampe du robot',
-  mode: 'Mode', speed: 'Vitesse', dwell: 'Pause (s)', phase: 'Phase', factor: 'Rapport', min: 'Minimum', max: 'Maximum',
-  ticks: 'Délai (ticks)', reset: 'Réinitialisation', item: 'Objet attendu', minimum: 'Minimum', maximum: 'Maximum', facing: 'Orientation',
-  color: 'Couleur', spectrum: 'Spectre', on: 'Allumée au départ', intensity: 'Intensité', angle: 'Angle', yaw: 'Lacet (rad)', pitch: 'Tangage (rad)',
-  projector: 'Voit le projecteur du robot (direct ou par miroirs)',
-  focal: 'Focale (m, + convergente, − divergente)', form: 'Forme', power: 'Axe de puissance (cylindrique)', transmission: 'Transmission (0–1)',
-  curvature: 'Rayon de courbure (m, + concave, − convexe, 0 plan)', reflectance: 'Réflexion (0–1)',
-  diameter: 'Ouverture (m)', gimbal: 'Cardan : entrée « tilt » pour incliner', reflect: 'Part réfléchie (0–1)', deviation: 'Déviation (rad)', dispersion: 'Dispersion des couleurs (rad)', shape: 'Forme de l’ouverture', columns: 'Colonnes', rows: 'Lignes', pattern: 'Motif (1 allumée, 0 sombre, ? libre)',
-};
-/**
- * Optional fields of the schema shown even when absent, with the value they stand for: an author
- * finds them in the panel instead of having to know them (optical lots O1–O7, docs/27).
- */
-export const optionalFields: Partial<Record<Mechanism['type'], Record<string, boolean | number | string>>> = {
-  'light-sensor': { projector: false },
-  mirror: { curvature: 0, reflectance: 0.9, gimbal: false },
-  receiver: { threshold: 0 },
-};
-/** Closed choices of the schema, shown as lists rather than free text. */
-const fieldChoices: Record<string, readonly string[]> = {
-  axis: ['x', 'y', 'z'], mode: ['signal', 'cycle', 'auto'], kind: ['point', 'spot'], style: ['bulb', 'ceiling', 'wall', 'floor', 'spot', 'strip'],
-  facing: ['+x', '-x', '+y', '-y', '+z', '-z'], glyph: ['4', '7'], form: ['spherical', 'cylindrical'], power: ['horizontal', 'vertical'], shape: ['circle', 'square'],
-  spectrum: ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'white'],
-};
-/** Section heading by family: the right panel adapts to what is selected. */
-const families: Record<string, string> = {
-  switch: 'Interaction', lever: 'Interaction', crank: 'Interaction', 'timed-button': 'Interaction', counter: 'Interaction', door: 'Interaction',
-  slider: 'Interaction', exit: 'Interaction', item: 'Interaction', socket: 'Interaction', 'push-block': 'Interaction', elevator: 'Interaction',
-  plate: 'Capteur', 'weight-plate': 'Capteur', 'light-sensor': 'Capteur', receiver: 'Capteur', 'facing-sensor': 'Capteur', zone: 'Capteur',
-  'photo-reader': 'Capteur', 'photo-matrix': 'Capteur', 'photo-clue': 'Indice', mirror: 'Optique', lens: 'Optique', aperture: 'Optique', splitter: 'Optique', prism: 'Optique', projector: 'Optique', 'optical-filter': 'Optique', gear: 'Transmission',
-  lamp: 'Voyant', and: 'Logique', or: 'Logique', xor: 'Logique', not: 'Logique', latch: 'Logique', 'signal-timer': 'Logique',
-  'tick-delay': 'Logique', sequence: 'Logique', threshold: 'Logique', 'angle-sum': 'Logique', 'angle-window': 'Logique',
-  'boolean-select': 'Logique', 'angle-select': 'Logique',
-};
 
 /**
  * « Fonctionnement » of the right panel (docs/34): the game settings of the selected object,
@@ -116,6 +78,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return grid;
   }
 
+  const lightStyles = { bulb: 'Ampoule', ceiling: 'Plafonnier', wall: 'Applique', floor: 'Lampadaire', spot: 'Projecteur', strip: 'Réglette' } as const;
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
     const section = el('section', {}, el('h3', {}, 'Éclairage'), el('p', { className: 'hint' }, 'Aperçu immédiat dans la vue. Un spot à ombre est fonctionnel (un par salle, actif dans tous les profils) ; une lampe ponctuelle à ombre dépend du budget du profil. Toutes les lumières : bouton « Éclairage ».'));
     const slider = (label: string, min: number, max: number, step: number, value: number, unit: (v: number) => string, change: (v: number) => Entity) => {
@@ -153,6 +116,30 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(el('label', { className: 'inline' }, shadows, ` Ombres portées (spot fonctionnel, garanti dans tous les profils)${shadows.disabled ? ` — déjà utilisées par « ${other!.label} »` : ''}`));
     } else {
       section.append(el('label', { className: 'inline' }, shadows, ' Ombres portées (selon le budget du profil ; recalculées quand un objet bouge)'));
+    }
+    // Kind and look of the fixture; the direction of a spot (also set by « Viser une cible »).
+    const kind = el('select');
+    kind.add(new Option('Lumière ponctuelle', 'point'));
+    kind.add(new Option('Spot (faisceau orienté)', 'spot'));
+    kind.value = mechanism.kind;
+    kind.dataset.field = 'kind';
+    kind.onchange = () => update(entity.id, with_({ kind: kind.value as typeof mechanism.kind }));
+    const style = el('select');
+    for (const [value, label] of Object.entries(lightStyles)) style.add(new Option(label, value));
+    style.value = mechanism.style;
+    style.dataset.field = 'style';
+    style.onchange = () => update(entity.id, with_({ style: style.value as typeof mechanism.style }));
+    section.append(field('Type', kind), field('Luminaire', style));
+    if (mechanism.kind === 'spot') {
+      const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+      for (const [key, spec] of [
+        ['yaw', { kind: 'number', label: 'Direction', unit: '°', scale: 'degrees', min: -401, max: 401, step: 1 }],
+        ['pitch', { kind: 'number', label: 'Inclinaison', unit: '°', scale: 'degrees', min: -90, max: 90, step: 1 }],
+      ] as const) {
+        const control = mechanismField(entity, mechanism, key, spec);
+        if (control) fine.append(control);
+      }
+      section.append(fine);
     }
     return section;
   }
@@ -234,6 +221,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       void _protected;
       return { ...item, mechanism: { ...(item.mechanism as typeof mechanism), disk: {
         ...rest, label: label.value.trim() || current.label, kind: kind.value as typeof disk.kind, text: text.value.trim() || undefined,
+        face: (reaction.value || undefined) as FaceId | undefined,
         image, colour: image && colour.checked ? true : undefined,
         ...(photo && photoImage.value ? { photo: { image: photoImage.value, ...(code ? { code } : {}) } } : {}),
         ...(photo && protect.checked ? { writeProtected: true } : {}),
@@ -245,6 +233,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     for (const [value, name] of Object.entries({ memory: 'Mémoire (image, texte)', capability: 'Capacité', system: 'Système', access: 'Accès', blank: 'Vierge', corrupt: 'Corrompue', photo: 'Photo (garde une photo, projetable)' })) kind.add(new Option(name, value));
     kind.value = disk.kind;
     const text = el('input', { maxLength: 240, value: disk.text ?? '' });
+    // The console's face when it reads the floppy (otherwise its idle face).
+    const reaction = el('select');
+    reaction.add(new Option('Aucune (visage de repos)', ''));
+    for (const id of faceIds) reaction.add(new Option(consoleFaces[id].label, id));
+    reaction.value = disk.face ?? '';
+    reaction.dataset.field = 'face';
     // Capability floppies (docs/30): the capability installed by a console that accepts the floppy.
     const grants = el('select', {});
     grants.add(new Option('Aucune (décorative)', ''));
@@ -288,8 +282,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       sync();
       save();
     };
-    for (const control of [label, text, grants, colour, photoImage, photoCode, protect]) control.addEventListener('change', save);
-    section.append(field('Étiquette', label), field('Type', kind), grantsField, photoFields, field('Texte affiché', text), imageFields, ...carryFields(entity, mechanism));
+    for (const control of [label, text, reaction, grants, colour, photoImage, photoCode, protect]) control.addEventListener('change', save);
+    section.append(field('Étiquette', label), field('Type', kind), grantsField, photoFields, field('Texte affiché', text), field('Réaction de la console', reaction), imageFields, ...carryFields(entity, mechanism));
     return section;
   }
 
@@ -427,31 +421,22 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.';
   };
 
-  /** Directions a door can open towards: its travel vector, by name. */
-  const doorDirections: Record<string, { label: string; axis: 0 | 1 | 2; sign: 1 | -1 }> = {
-    up: { label: 'Monte', axis: 1, sign: 1 }, down: { label: 'Descend', axis: 1, sign: -1 },
-    east: { label: 'Glisse vers +X', axis: 0, sign: 1 }, west: { label: 'Glisse vers −X', axis: 0, sign: -1 },
-    south: { label: 'Glisse vers +Z', axis: 2, sign: 1 }, north: { label: 'Glisse vers −Z', axis: 2, sign: -1 },
-  };
-  function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
-    const section = el('section', {}, el('h3', {}, 'Porte'));
-    const axis = mechanism.travel.findIndex(value => Math.abs(value) > 1e-9);
-    const current = Object.entries(doorDirections).find(([, item]) => item.axis === axis && Math.sign(mechanism.travel[axis] ?? 0) === item.sign)?.[0] ?? 'up';
-    const distance = Math.abs(mechanism.travel[Math.max(0, axis)] ?? entity.size[1]);
+  /** Direction and distance of a travel vector (door, slider): applies at once. */
+  function travelField(label: string, travel: readonly number[], fallback: number, change: (travel: [number, number, number]) => void) {
+    const current = readTravel(travel);
     const direction = el('select', {});
-    for (const [value, item] of Object.entries(doorDirections)) direction.add(new Option(item.label, value));
-    direction.value = current;
-    const length = el('input', { type: 'number', min: '0.05', max: '10', step: '0.05', value: String(Number(distance.toFixed(3))) });
-    const apply = () => {
-      const chosen = doorDirections[direction.value]!;
-      const travel: [number, number, number] = [0, 0, 0];
-      travel[chosen.axis] = chosen.sign * Math.max(0.05, length.valueAsNumber || distance);
-      withMechanism<typeof mechanism>(entity, { travel });
-    };
-    direction.onchange = apply;
-    length.onchange = apply;
-    section.append(field('Ouverture', direction), field('Distance d’ouverture (m)', length), el('p', { className: 'hint' }, drivenBy(entity)));
-    return section;
+    for (const [value, item] of Object.entries(travelDirections)) direction.add(new Option(item.label, value));
+    direction.value = current.direction;
+    direction.dataset.field = 'travel-direction';
+    const length = el('input', { type: 'number', min: '0.05', max: '10', step: '0.05', value: String(Number((current.distance || fallback).toFixed(3))) });
+    length.dataset.field = 'travel-distance';
+    direction.onchange = length.onchange = () => change(makeTravel(direction.value, Math.max(0.05, length.valueAsNumber || current.distance || fallback)));
+    return [field(label, direction), field('Distance d’ouverture (m)', length)];
+  }
+  function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
+    return el('section', {}, el('h3', {}, 'Porte'),
+      ...travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel })),
+      el('p', { className: 'hint' }, drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
@@ -519,52 +504,216 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
 
   /**
-   * Typed fields for the simple settings of any mechanism (booleans, numbers, short texts,
-   * closed choices): interactions, sensors, optics and logic. Lists and nested objects stay in
-   * the JSON section. Each change is validated by the room schema.
+   * A change made with a button of the panel: the panel keeps itself while one of its controls
+   * has the focus, so it is drawn again at once, and the same button gets the focus back.
    */
-  function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
-    const title = families[mechanism.type] ?? 'Mécanisme';
-    const section = el('section', {}, el('h3', {}, title));
-    const keys = Object.entries({ ...optionalFields[mechanism.type], ...mechanism }).filter(([key, value]) => key !== 'type' && ['boolean', 'number', 'string'].includes(typeof value));
-    // Nothing to set (logic gates, presence plate, indicator): its connections say it all.
-    if (!keys.length) return undefined;
-    for (const [key, value] of keys) {
-      const name = fieldNames[key] ?? key;
-      const apply = (next: unknown) => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as Mechanism), [key]: next } }) as Entity);
-      if (typeof value === 'boolean') {
-        const box = el('input', { type: 'checkbox', checked: value });
+  function redraw(change: () => void, focus: string) {
+    change();
+    void render(true).then(() => container.querySelector<HTMLElement>(focus)?.focus());
+  }
+
+  /** One field of a mechanism, from its descriptor (content/mechanism-fields.ts); applies at once. */
+  function mechanismField(entity: Entity, mechanism: Mechanism, key: string, spec: Field): HTMLElement | undefined {
+    const value = (mechanism as unknown as Record<string, unknown>)[key];
+    const apply = (next: unknown) => update(entity.id, item => {
+      const patched = { ...(item.mechanism as Mechanism) } as Record<string, unknown>;
+      if (next === undefined) delete patched[key];
+      else patched[key] = next;
+      return { ...item, mechanism: patched } as Entity;
+    });
+    const withHelp = <T extends HTMLElement>(node: T) => {
+      if ('help' in spec && spec.help) node.title = spec.help;
+      return node;
+    };
+    switch (spec.kind) {
+      case 'toggle': {
+        const box = el('input', { type: 'checkbox', checked: typeof value === 'boolean' ? value : spec.fallback ?? false });
         box.dataset.field = key;
         box.onchange = () => apply(box.checked);
-        section.append(el('label', { className: 'inline' }, box, ` ${name}`));
-      } else if (typeof value === 'number') {
-        const input = el('input', { type: 'number', step: 'any', value: String(value) });
-        input.dataset.field = key;
-        input.onchange = () => {
-          if (!Number.isFinite(input.valueAsNumber)) return;
-          apply(input.valueAsNumber);
-          // A crank's step count changes its dial preview.
-          if (mechanism.type === 'crank' && key === 'stops') void render(true);
-        };
-        section.append(field(name, input));
-      } else if (fieldChoices[key]) {
-        const select = el('select');
-        for (const choice of fieldChoices[key]) select.add(new Option(choice, choice));
-        select.value = String(value);
-        select.dataset.field = key;
-        select.onchange = () => apply(select.value);
-        section.append(field(name, select));
-      } else {
-        const input = el('input', { value: String(value), maxLength: 120 });
-        input.dataset.field = key;
-        input.onchange = () => apply(input.value.trim());
-        section.append(field(name, input));
+        return withHelp(el('label', { className: 'inline' }, box, ` ${spec.label}`));
       }
+      case 'number': {
+        const stored = typeof value === 'number' ? value : spec.fallback;
+        const input = el('input', { type: 'number', min: String(spec.min), max: String(spec.max), step: String(spec.step), value: stored === undefined ? '' : String(shownNumber(spec, stored)) });
+        input.dataset.field = key;
+        if (spec.optional) input.placeholder = spec.fallback === undefined ? '' : String(shownNumber(spec, spec.fallback));
+        input.onchange = () => {
+          if (input.value === '' && spec.optional) {
+            apply(undefined);
+            return;
+          }
+          if (!Number.isFinite(input.valueAsNumber) || input.valueAsNumber < spec.min || input.valueAsNumber > spec.max) {
+            editor.report(`${spec.label} : entre ${spec.min} et ${spec.max}${spec.unit ? ` ${spec.unit}` : ''}.`);
+            input.value = stored === undefined ? '' : String(shownNumber(spec, stored));
+            return;
+          }
+          apply(storedNumber(spec, input.valueAsNumber));
+          // A crank's step count changes its dial preview.
+          if (mechanism.type === 'crank') void render(true);
+        };
+        return withHelp(field(`${spec.label}${spec.unit ? ` (${spec.unit})` : ''}`, input));
+      }
+      case 'choice': {
+        const select = el('select');
+        if (spec.none) select.add(new Option(spec.none, ''));
+        for (const [option, label] of spec.options) select.add(new Option(label, option));
+        select.value = typeof value === 'string' ? value : spec.fallback ?? '';
+        select.dataset.field = key;
+        select.onchange = () => {
+          apply(select.value || undefined);
+          // A choice may show or hide other fields (a cylindrical lens' power axis).
+          void render(true);
+        };
+        return withHelp(field(spec.label, select));
+      }
+      case 'text': {
+        const input = el('input', { value: typeof value === 'string' ? value : '', maxLength: spec.maxLength });
+        input.dataset.field = key;
+        if (spec.suggest === 'photo-clue-codes') {
+          const list = el('datalist', { id: `codes-${entity.id}` });
+          for (const item of editor.document?.entities ?? []) if (item.mechanism?.type === 'photo-clue') list.append(new Option(item.label, item.mechanism.code));
+          input.setAttribute('list', list.id);
+          input.after(list);
+          const label = withHelp(field(spec.label, input));
+          label.append(list);
+          input.onchange = () => apply(input.value.trim());
+          return label;
+        }
+        input.onchange = () => {
+          const text = input.value.trim();
+          if (spec.identifier && !/^[a-z][a-z0-9-]{0,63}$/.test(text)) {
+            editor.report(`${spec.label} : minuscules, chiffres et tirets, en commençant par une lettre.`);
+            return;
+          }
+          apply(text);
+        };
+        return withHelp(field(spec.label, input));
+      }
+      case 'sequence': {
+        const steps = Array.isArray(value) ? value as string[] : [];
+        const name = (step: string) => spec.options.find(([option]) => option === step)?.[1] ?? step;
+        const shown = el('p', { className: 'sequence-steps' }, steps.map(name).join(' → ') || '—');
+        shown.dataset.field = key;
+        const buttons = spec.options.map(([option, label]) => {
+          const add = el('button', { type: 'button', disabled: steps.length >= spec.max }, `+ ${label}`);
+          add.dataset.step = option;
+          add.onclick = () => redraw(() => apply([...steps, option]), `[data-step="${option}"]`);
+          return add;
+        });
+        const remove = el('button', { type: 'button', disabled: steps.length <= spec.min }, 'Retirer la dernière');
+        remove.dataset.step = 'remove';
+        remove.onclick = () => redraw(() => apply(steps.slice(0, -1)), '[data-step="remove"]');
+        return withHelp(el('div', { className: 'sequence-field' }, el('span', {}, spec.label), shown, el('div', { className: 'actions' }, ...buttons, remove)));
+      }
+      case 'travel':
+        return el('div', {}, ...travelField(spec.label, value as number[], 0.5, travel => apply(travel)));
+      case 'rgb': {
+        const rgb = Array.isArray(value) ? value as [number, number, number] : undefined;
+        const on = el('input', { type: 'checkbox', checked: Boolean(rgb) });
+        const sliders = (['Rouge', 'Vert', 'Bleu'] as const).map((name, channel) => {
+          const input = el('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round((rgb?.[channel] ?? 1) * 100)) });
+          const output = el('output', {}, `${input.value} %`);
+          input.oninput = () => { output.textContent = `${input.value} %`; };
+          return { input, label: el('label', { className: 'range-field' }, el('span', {}, `${name} `, output), input) };
+        });
+        const save = () => apply(on.checked ? sliders.map(slider => slider.input.valueAsNumber / 100) : undefined);
+        on.onchange = save;
+        for (const slider of sliders) slider.input.onchange = save;
+        const box = el('div', {}, withHelp(el('label', { className: 'inline' }, on, ` ${spec.label}`)), ...sliders.map(slider => slider.label));
+        box.dataset.field = key;
+        return box;
+      }
+      default:
+        return undefined;
     }
+  }
+
+  /**
+   * Every field of a mechanism that has no dedicated section, from its descriptor: French labels,
+   * units, degrees; fine settings folded under « Réglages fins ». Each change is validated by the
+   * room schema. Nothing to set (logic gates, presence plate, indicator): no section.
+   */
+  function genericSection(entity: Entity, mechanism: Mechanism): HTMLElement | undefined {
+    const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
+    const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+    for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
+      if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;
+      const control = mechanismField(entity, mechanism, key, spec);
+      if (!control) continue;
+      if (spec.advanced) fine.append(control);
+      else section.append(control);
+    }
+    if (fine.childElementCount > 1) section.append(fine);
+    return section.childElementCount > 1 ? section : undefined;
+  }
+
+  /** Photosensitive matrix (lot O4): its sensitive face and its cells, clicked 1 → 0 → ? in turn. */
+  function matrixSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'photo-matrix' }>) {
+    const facing = el('select');
+    for (const [value, label] of facingChoices) facing.add(new Option(label, value));
+    facing.value = mechanism.facing;
+    facing.onchange = () => withMechanism<typeof mechanism>(entity, { facing: facing.value as typeof mechanism.facing });
+    const size = (label: string, value: number, change: (next: number) => void) => {
+      const input = el('input', { type: 'number', min: '2', max: '5', step: '1', value: String(value) });
+      input.onchange = () => {
+        const next = Math.round(input.valueAsNumber);
+        if (next >= 2 && next <= 5) change(next);
+        else editor.report(`${label} : de 2 à 5.`);
+      };
+      return field(label, input);
+    };
+    const resize = (columns: number, rows: number) => withMechanism<typeof mechanism>(entity, {
+      columns, rows, pattern: resizePattern(mechanism.pattern, mechanism.columns, mechanism.rows, columns, rows),
+    });
+    const grid = el('div', { className: 'matrix-grid' });
+    grid.style.gridTemplateColumns = `repeat(${mechanism.columns}, 2rem)`;
+    grid.dataset.field = 'pattern';
+    const names = { 1: 'allumée', 0: 'sombre', '?': 'libre' } as Record<string, string>;
+    [...mechanism.pattern].forEach((cell, index) => {
+      const button = el('button', { type: 'button', title: `Case ${index + 1} : ${names[cell]}` }, cell === '?' ? '?' : cell === '1' ? '●' : '○');
+      button.dataset.cell = cell;
+      button.dataset.cellIndex = String(index);
+      button.onclick = () => {
+        const next = cell === '1' ? '0' : cell === '0' ? '?' : '1';
+        const pattern = mechanism.pattern.slice(0, index) + next + mechanism.pattern.slice(index + 1);
+        if (!pattern.includes('1')) editor.report('Au moins une case allumée.');
+        else redraw(() => withMechanism<typeof mechanism>(entity, { pattern }), `[data-cell-index="${index}"]`);
+      };
+      grid.append(button);
+    });
+    return el('section', {}, el('h3', {}, 'Matrice photosensible'), field('Face sensible', facing),
+      el('div', { className: 'studio-dimensions' }, size('Colonnes', mechanism.columns, columns => resize(columns, mechanism.rows)), size('Lignes', mechanism.rows, rows => resize(mechanism.columns, rows))),
+      el('p', { className: 'hint' }, 'Clic sur une case : ● allumée, ○ sombre, ? libre.'), grid);
+  }
+
+  /**
+   * Superimposition screen (visual secrets): a photo of picture `image` projected on this display
+   * is the second transparency; with snap, a close enough projection is held exactly over it.
+   */
+  async function superpositionSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'decal' }>) {
+    const { listPictures } = await import('../loading/pictures');
+    const pictures = await listPictures().catch(() => []);
+    const match = mechanism.match;
+    const section = el('details', { className: 'settings-advanced', open: Boolean(match) }, el('summary', {}, 'Écran de superposition'));
+    section.dataset.superposition = '';
+    section.append(el('p', { className: 'hint' }, 'La photo de l’image attendue, projetée ici, révèle le secret visuel.'));
+    const image = el('select');
+    image.add(new Option('Aucune (pas un écran de superposition)', ''));
+    for (const picture of pictures) image.add(new Option(picture.label, picture.id));
+    if (match && !pictures.some(picture => picture.id === match.image)) image.add(new Option(`Image absente · ${match.image}`, match.image));
+    image.value = match?.image ?? '';
+    const snap = el('input', { type: 'checkbox', checked: match?.snap ?? true });
+    const through = el('input', { type: 'checkbox', checked: match?.through ?? false });
+    const save = () => withMechanism<typeof mechanism>(entity, {
+      match: image.value ? { image: image.value, snap: snap.checked, ...(through.checked ? { through: true } : {}) } : undefined,
+    });
+    image.onchange = snap.onchange = through.onchange = save;
+    section.append(field('Image attendue', image),
+      el('label', { className: 'inline' }, snap, ' Calage automatique d’une projection proche'),
+      el('label', { className: 'inline' }, through, ' Calage aussi à travers des miroirs'));
     return section;
   }
 
-  /** Rebuilds the panel for the current selection (or the room); keeps it while it is being used. */
   const reading = actions.reading;
   /** The entity whose reading view is shown: its fold is set again only for another entity. */
   let readingOf: string | undefined;
@@ -591,7 +740,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // content is in « Apparence » and its reveal rules beside this panel (entity-fields.ts).
       const mechanism = entity.mechanism;
       let section: HTMLElement | undefined;
-      if (mechanism?.type === 'decal') section = undefined;
+      if (mechanism?.type === 'decal') section = await superpositionSection(entity, mechanism);
+      else if (mechanism?.type === 'photo-matrix') section = matrixSection(entity, mechanism);
       else if (mechanism?.type === 'light') section = lightSection(entity, mechanism);
       else if (mechanism?.type === 'ai-console') section = await consoleSection(entity, mechanism);
       else if (mechanism?.type === 'terminal') section = terminalSection(entity, mechanism);

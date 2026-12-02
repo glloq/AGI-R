@@ -1,6 +1,6 @@
 # Inspecteur contextuel — audit et proposition
 
-Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1 implémenté et testé (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1 et INS-2 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [20 AGI-R Studio](20-agir-studio.md), [25 Inspecteur : apparence, UV et objets spécialisés](25-inspecteur-apparence.md) (lots IA-1 à IA-6), [22 Interactions focalisées](22-interactions-focalisees.md), [33 Réglages niveau](33-modal-reglages-niveau.md).
 
 Demande du concepteur : l'inspecteur (panneau de droite de l'éditeur du Lab) ne doit montrer **que ce qui sert à éditer la carte**. Il a deux sujets principaux :
@@ -313,7 +313,7 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 | Lot | Contenu | Tests |
 |---|---|---|
 | **INS-1 Nettoyage sans perte** ✅ | Connexions filtrées sur l'objet (avec noms et suppression par ligne) ; doublon Marquage/Affichage retiré ; « Objet à saisir » seulement si éligible ; refus et ligne d'état en info-bulles ; Lecture repliée et sur demande ; couleur du texte et du symbole réglable ; « passe dessous » dans Fonctionnement ; « Interactions » renommé « Fonctionnement » | e2e : pour un objet de chaque famille, seules les sections attendues sont visibles ; hauteur de l'interrupteur < 700 px |
-| **INS-2 Descripteurs de champs** | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
+| **INS-2 Descripteurs de champs** ✅ | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
 | **INS-3 Apparence Surface** | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
 | **INS-4 Affichage unifié** | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
 | **INS-5 Fiches spécialisées** | Terminal (réponses en liste, test de réponse) ; portes, coulisse, sortie et ascenseur homogènes ; levier (crans à glisser), compteur, plaques ; console ; disquette par type ; matrice en grille ; lecteur photo par indice ; tout sans bouton Appliquer | e2e terminal, porte et levier : modifier, changer de sélection, revenir, la valeur est gardée ; annulation en une étape |
@@ -344,7 +344,21 @@ Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
 | Console AGI-R | 2 786 px | 1 952 px |
 | Disquette | 1 723 px | 1 103 px |
 
-Reste : INS-2 (descripteurs de champs, libellés français et degrés, champs encore absents), INS-3 (couleur et teinte fusionnées, placement exclusif), INS-4 (texte enrichi des panneaux, schéma v15, écran de superposition éditable), INS-5 (fiches de terminal, portes et actionneurs), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
+**INS-2 livré (2026-12-02)** :
+- **`content/mechanism-fields.ts`** décrit chaque champ de chaque mécanisme : libellé français, unité, conversion (degrés affichés et radians stockés, pourcentages et fractions), réglage fin replié, condition d'affichage. Un champ peut aussi être réglé par une section dédiée (`custom`) ou ailleurs dans le panneau (`elsewhere`, avec l'endroit).
+- **La couverture est double.**
+  - Le type TypeScript exige une entrée pour chaque clé de chaque mécanisme.
+  - `tests/mechanism-fields.test.ts` compare aux clés du schéma zod lui-même. Il vérifie aussi que chaque valeur des scènes livrées tient dans la plage de son champ.
+- **Section générique réécrite sur les descripteurs** : cases, nombres avec unité et contrôle de plage, listes aux libellés français, textes et identifiants, ordre d'une séquence (+ A, + B, + C, retirer), ouverture d'une coulisse (direction et distance, comme la porte), transmission par canal d'un filtre. Le titre de section est le nom du type (« Lentille », « Compteur »), et non plus une famille.
+- **Sections dédiées complétées** :
+  - lumière : type ponctuelle ou spot, luminaire, direction et inclinaison du spot ;
+  - disquette : réaction de la console ;
+  - matrice photosensible : grille cliquable, colonnes et lignes qui gardent chaque case à sa place ;
+  - affichage : écran de superposition (image attendue, calage, à travers les miroirs). C'était prévu pour INS-4.
+- **Défaut corrigé** : un clic sur un bouton du panneau (séquence, case de matrice) ne redessinait pas le panneau, qui gardait l'ancien état tant que le bouton avait le focus.
+- Le rapport des liaisons d'angle (`factor`) reste pour INS-6.
+
+Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-4 (texte enrichi des panneaux, schéma v15), INS-5 (fiches de terminal avec test de réponse, crans du levier à glisser), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
 
 ## 9. Décisions du concepteur (2026-12-02)
 
