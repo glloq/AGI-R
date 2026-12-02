@@ -129,7 +129,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
     <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
     <button type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button type="button" class="editor-keep" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions : l’échelle et les dimensions de l’inspecteur changent les trois axes ensemble">${icon('chain')}</button>`;
+    <button type="button" class="editor-keep" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble"><span aria-hidden="true">1:1</span></button>`;
   stage.append(toolBar);
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
