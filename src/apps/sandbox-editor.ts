@@ -11,8 +11,9 @@ import { defaultOrbit } from '../runtime/orbit-camera';
 import { arrange, surfaceHit, type ArrangeMode } from '../runtime/placement';
 import type { Face } from '../content/surface-materials';
 import { cameraPreset, mountEditorCameraBar } from './editor-camera-bar';
-import { entityFieldsMarkup, mountEntityFields, type Choice } from './entity-fields';
+import { mountEntityFields, type Choice } from './entity-fields';
 import type { startSession } from './session';
+export { sandboxEditorMarkup } from './studio-markup';
 
 type Session = ReturnType<typeof startSession>;
 type Vec3 = [number, number, number];
@@ -21,51 +22,6 @@ type Vec3 = [number, number, number];
 const SNAPS = [0, 0.01, 0.05, 0.1, 0.25, 0.5, 1] as const;
 const TURNS = [1, 5, 15, 45, 90] as const;
 
-export const sandboxEditorMarkup = `
-    <section class="panel sandbox-editor" data-sandbox-editor hidden>
-      <form data-edit-form>
-        <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
-        <div data-room-settings></div>
-        <details class="edit-group" open data-appearance><summary>Apparence</summary>
-        <p class="hint" data-face-hint>Cliquez une face dans la vue : elle est choisie ici. Chaque réglage s’applique aussitôt.</p>
-        <label data-color-label>Couleur <input data-edit-color type="color"></label>
-        <p class="hint" data-material-refusal hidden></p>
-        ${entityFieldsMarkup}
-        </details>
-        <details class="edit-group" open data-interactions><summary>Interactions</summary>
-        <div data-interactions-body>
-        <div class="object-settings" data-object-settings></div>
-        <fieldset class="sandbox-links" data-signal-fields>
-          <legend>Signaux</legend>
-          <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
-          <label>Source <select data-edit-from></select></label>
-          <label>Destination <select data-edit-to></select></label>
-          <button type="button" data-edit-link>Relier les signaux</button>
-          <label>Connexion existante <select data-edit-links></select></label>
-          <button type="button" data-edit-unlink>Déconnecter</button>
-        </fieldset>
-        </div>
-        </details>
-        <details class="edit-group" open data-transform><summary>Emplacement et taille</summary>
-        <p class="hint" data-structure-hint hidden>Élément du plan d’étage : murs, sols et plafonds se déplacent et se redimensionnent dans « Plan d’étage… ». Son apparence se règle ici.</p>
-        <div class="studio-dimensions">
-          <label>X (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
-          <label>Y (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
-          <label>Z (m) <input data-edit-position type="number" step="any" min="-100" max="100"></label>
-          <label>Largeur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
-          <label>Hauteur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
-          <label>Profondeur <input data-edit-size type="number" step="any" min="0.001" max="100"></label>
-        </div>
-        <div class="keep-proportions" role="group" aria-label="Garder les proportions" data-keep-proportions>
-          <span>Garder les proportions</span>
-          <button type="button" data-keep-axis="0" aria-pressed="false" title="Largeur suit les autres axes cochés">Largeur</button>
-          <button type="button" data-keep-axis="1" aria-pressed="false" title="Hauteur suit les autres axes cochés">Hauteur</button>
-          <button type="button" data-keep-axis="2" aria-pressed="false" title="Profondeur suit les autres axes cochés">Profondeur</button>
-        </div>
-        </details>
-      </form>
-      <p data-edit-message role="status"></p>
-    </section>`;
 
 /**
  * Actions on the selection, out of the inspector: in a « ⋯ » menu of the view tools (keyboard:

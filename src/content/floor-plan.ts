@@ -1,3 +1,4 @@
+import { OPENING_DEFAULTS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type RoomTheme } from './floor-plan-data';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 
@@ -10,10 +11,10 @@ import { floorPlanSchema, ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Flo
  * slides into the wall), an arch (no lintel) or a low passage for the robot.
  */
 
+export { OPENING_DEFAULTS, ROOM_THEMES, roomRects, THEME_LIGHTS, type OpeningKind, type RoomTheme };
+
 type PlanRoom = FloorPlan['rooms'][number];
 type PlanDoor = FloorPlan['doors'][number];
-export type OpeningKind = PlanDoor['kind'];
-export type RoomTheme = NonNullable<PlanRoom['theme']>;
 type Finish = PlanRoom['walls'];
 type Vec3 = [number, number, number];
 
@@ -45,10 +46,7 @@ export interface Segment {
   readonly door?: PlanDoor;
 }
 
-/** The rectangles of a room: its main rectangle, then its parts. */
-export function roomRects(room: Pick<PlanRoom, 'x' | 'z' | 'width' | 'depth' | 'parts'>): Rect[] {
-  return [{ x: room.x, z: room.z, width: room.width, depth: room.depth }, ...(room.parts ?? [])];
-}
+
 
 /**
  * A room given new rectangles: merged where they can be, the largest as the main rectangle and
@@ -366,21 +364,7 @@ export function floorPlanEntities(input: FloorPlanInput): Entity[] {
 /** How far in front of a self-opening door the robot opens it (m, on each side). */
 const APPROACH = 0.9;
 
-/**
- * Lights of a theme: style, colour, power and reach of the ceiling lights a room gets when its
- * `lights` are on (an office has cool panels, a lounge warm bulbs, a technical room strips).
- */
-export const THEME_LIGHTS: Record<RoomTheme | 'none', { style: 'ceiling' | 'bulb' | 'strip'; color: string; intensity: number; range: number }> = {
-  office: { style: 'ceiling', color: '#eef4ff', intensity: 4, range: 5 },
-  corridor: { style: 'ceiling', color: '#f4f1e6', intensity: 3, range: 4.5 },
-  meeting: { style: 'ceiling', color: '#f6f3ec', intensity: 4, range: 5 },
-  break: { style: 'bulb', color: '#ffe2b8', intensity: 3, range: 4.5 },
-  technical: { style: 'strip', color: '#e8f2ff', intensity: 4, range: 5 },
-  lab: { style: 'ceiling', color: '#f2f8ff', intensity: 5, range: 5.5 },
-  storage: { style: 'bulb', color: '#fff0d0', intensity: 3, range: 4.5 },
-  lounge: { style: 'bulb', color: '#ffd9a8', intensity: 2.5, range: 4.5 },
-  none: { style: 'ceiling', color: '#f4f1ea', intensity: 3.5, range: 5 },
-};
+
 /** Floor area each generated light covers (m²). */
 const AREA_PER_LIGHT = 9;
 const FIXTURE_SIZE = { ceiling: [0.6, 0.05, 0.6], bulb: [0.22, 0.22, 0.22], strip: [1.2, 0.05, 0.12] } as const;
@@ -528,17 +512,7 @@ export function officeFloorPlan(): FloorPlan {
   });
 }
 
-/** Style presets of a room: its floor, ceiling and wall finishes (editable afterwards). */
-export const ROOM_THEMES: Record<RoomTheme, { readonly label: string; readonly floor: Finish; readonly ceiling: Finish; readonly walls: Finish }> = {
-  office: { label: 'Bureau', floor: finish('carpet', '#a9b6c6'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#e1ddd3') },
-  corridor: { label: 'Couloir', floor: finish('tiles', '#c9c4b8'), ceiling: finish('ceiling-tiles'), walls: finish('wallpaper', '#cfd6d2') },
-  meeting: { label: 'Salle de réunion', floor: finish('wood'), ceiling: finish('ceiling-tiles'), walls: finish('plaster', '#d7dde3') },
-  break: { label: 'Pause et cuisine', floor: finish('checker'), ceiling: finish('ceiling-tiles'), walls: finish('painted', '#d8e4d0') },
-  technical: { label: 'Local technique', floor: finish('tread-plate', '#9aa3a8'), ceiling: finish('panels', '#8d979c'), walls: finish('panels', '#a7b0b4') },
-  lab: { label: 'Laboratoire', floor: finish('tiles', '#e6ebee'), ceiling: finish('panels', '#eef1f2'), walls: finish('plaster', '#f1f4f5') },
-  storage: { label: 'Réserve', floor: finish('concrete'), ceiling: finish('panels'), walls: finish('brick') },
-  lounge: { label: 'Salon', floor: finish('wood', '#c9a77f'), ceiling: finish('plaster', '#f2efe8'), walls: finish('wallpaper', '#e8dcc8') },
-};
+
 
 /** Applies a style preset to a room of the plan (its finishes, and the theme it came from). */
 export function applyRoomTheme(input: FloorPlanInput, roomId: string, theme: RoomTheme): FloorPlan {
@@ -548,14 +522,7 @@ export function applyRoomTheme(input: FloorPlanInput, roomId: string, theme: Roo
     ? { ...room, theme, floor: preset.floor, ceiling: preset.ceiling, walls: preset.walls } : room) });
 }
 
-/** Default size of each kind of opening (width, height in metres). */
-export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; readonly width: number; readonly height: number }> = {
-  passage: { label: 'Passage', width: 0.9, height: 2.1 },
-  door: { label: 'Porte (monte)', width: 0.9, height: 2.1 },
-  sliding: { label: 'Porte coulissante', width: 1.2, height: 2.1 },
-  arch: { label: 'Arche (sans linteau)', width: 2, height: 2.5 },
-  crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
-};
+
 
 /**
  * A straight wall of the plan as the author sees it: every piece of wall and opening on one line

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { roomRects } from '../content/floor-plan';
+import { roomRects } from '../content/floor-plan-data';
 import type { FloorPlan } from '../content/room';
 
 /**

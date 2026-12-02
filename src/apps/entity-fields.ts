@@ -5,10 +5,11 @@ import { type UvPlacement } from '../content/uv';
 import { openUvDialog } from './uv-dialog';
 import { kitColliders } from '../content/asset-kit';
 import { paintArtwork } from '../rendering/surfaces/artworks';
-import { paintMarking } from '../rendering/surfaces/decal';
+import { paintMarking } from '../rendering/surfaces/marking';
 import { paintSurface } from '../rendering/surfaces/procedural';
 import { imagePicker } from './image-picker';
 import { inspectorProfile } from '../content/inspector-profile';
+export { entityFieldsMarkup } from './studio-markup';
 
 /** A selectable imported texture (E4) or room light (decal reveal). */
 export interface Choice { readonly id: string; readonly label: string }
@@ -22,60 +23,6 @@ export const symbolNames: Record<(typeof markingSymbols)[number], string> = {
 };
 const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', '-y': 'Vers le bas', '+z': 'Vers +Z', '-z': 'Vers −Z' };
 
-/**
- * Surface and marking fields shared by the Studio inspector and the Sandbox edit panel: same
- * markup, same rules, so both editors produce identical documents.
- */
-export const entityFieldsMarkup = `
-  <label class="inline" data-colliders-label hidden><input data-colliders type="checkbox"> Plateau et pieds : le robot passe dessous</label>
-  <fieldset class="entity-surface" data-surface-fields>
-    <legend>Matériau (texture, teinte, rugosité, émission, métal)</legend>
-    <label>Faces <select data-surface-face></select></label>
-    <label>Matériau <select data-surface-material></select></label>
-    <div class="studio-dimensions">
-      <label>Teinte <input data-surface-tint type="color" value="#ffffff"></label>
-      <label>Motif (m) <input data-surface-scale type="number" min="0.05" max="20" step="0.05"></label>
-    </div>
-    <label>Rotation du motif <select data-surface-rotation>
-      <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
-    </select></label>
-    <p class="uv-summary"><button type="button" data-uv-open title="Placer la texture sur la face : une image qui remplit la face, décalage, échelle, angle, miroir">Placer la texture…</button>
-      <span class="hint" data-uv-summary></span></p>
-    <div class="finish-sliders">
-      <label>Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
-      <p class="hint">0 : brillant, reflets nets · 1 : mat, lumière diffuse.</p>
-      <label>Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
-      <p class="hint">La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.</p>
-      <label>Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
-      <p class="hint">Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Fluidité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.</p>
-      <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
-    </div>
-  </fieldset>
-  <fieldset class="entity-decal" data-decal-fields hidden>
-    <legend>Marquage peint</legend>
-    <label>Orientation <select data-decal-facing></select></label>
-    <label>Contenu <select data-decal-content>
-      <option value="text">Texte</option><option value="symbol">Symbole</option><option value="texture">Image (livrée ou importée)</option>
-      <option value="artwork">Œuvre (affiche, tableau, photo, plan)</option><option value="document">Document</option>
-    </select></label>
-    <label data-decal-artwork-label>Œuvre <select data-decal-artwork></select></label>
-    <label data-decal-frame-label>Cadre <select data-decal-frame>
-      <option value="none">Sans</option><option value="thin">Fin</option><option value="wood">Bois</option><option value="metal">Métal</option><option value="paper">Papier</option>
-    </select></label>
-    <label data-decal-title-label>Titre du document <input data-decal-title maxlength="40"></label>
-    <label data-decal-lines-label>Lignes du document <textarea data-decal-lines rows="4" maxlength="740"></textarea></label>
-    <label data-decal-text-label>Texte <input data-decal-text maxlength="24"></label>
-    <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
-    <label data-decal-texture-label>Image <select data-decal-texture></select></label>
-    <label>Visibilité <select data-decal-reveal>
-      <option value="always">Toujours visible</option>
-      <option value="robot-lamp">Sous la lampe du robot</option>
-      <option value="light">Sous une lampe de la salle</option>
-    </select></label>
-    <label data-decal-light-label>Lampe <select data-decal-light></select></label>
-    <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit)</label>
-  </fieldset>
-`;
 
 export function mountEntityFields(root: HTMLElement, textures: () => readonly Choice[], lights: () => readonly Choice[]) {
   const q = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;

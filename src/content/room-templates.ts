@@ -1,3 +1,4 @@
+import { roomTemplates, type TemplateId } from './room-template-list';
 import { kitColliders } from './asset-kit';
 import { createClosedRoom } from './room-builder';
 import { roomSchema, type Entity, type Room } from './room';
@@ -13,18 +14,7 @@ export interface TemplateSize {
   readonly height: number;
 }
 
-export const roomTemplates = {
-  empty: { label: 'Salle vide', description: 'Base neutre pour une nouvelle énigme.' },
-  'tech-lab': { label: 'Laboratoire technique', description: 'Paillasses, panneaux et instruments.' },
-  workshop: { label: 'Atelier industriel', description: 'Machines, obstacles et mécanismes.' },
-  'optics-lab': { label: 'Laboratoire optique', description: 'Projection, miroirs, lumière et ombres.' },
-  office: { label: 'Bureau', description: 'Poste de travail, classeurs, tableau de liège.' },
-  'break-room': { label: 'Salle de pause', description: 'Cuisine, distributeur, table et chaises.' },
-  'living-room': { label: 'Salon', description: 'Canapé, tapis, table basse, bibliothèque.' },
-  storage: { label: 'Réserve', description: 'Rayonnages, cartons et palettes.' },
-} as const;
-
-export type TemplateId = keyof typeof roomTemplates;
+export { roomTemplates, type TemplateId };
 
 type Surface = NonNullable<Entity['surface']>;
 

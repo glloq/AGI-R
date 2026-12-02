@@ -411,3 +411,37 @@ Lot N2 — téléchargement :
 Non proposé pour l'instant : découper la logique de `World` en greffons par mécanisme. Le gain est faible en octets (~20 Ko), et la validation atomique, les instantanés et le rejeu supposent toute la logique présente. Le risque de régression est élevé. À reconsidérer si la campagne ajoute des mécanismes lourds.
 
 Estimation pour une salle simple jouée dans le Lab : ~380 → ~280 Ko de JavaScript compressé. En profil éco sans indice d'ombre, une cadence nettement meilleure (+37 % mesuré sur la vitrine en rendu logiciel) et moins de shaders à compiler au chargement.
+
+## 10. Lots N1 et N2 appliqués (2026-12-02)
+
+Décision : [ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md). Interface inchangée : même DOM au chargement, mêmes boutons et panneaux.
+
+**N1 — exécution.**
+- `levelNeeds()` (testée sur les salles de présentation et la vitrine).
+- En éco, ni le soleil ni la lampe du robot ne projettent d'ombre : seules restent les ombres demandées par l'auteur.
+- Préchauffage du projecteur seulement avec un besoin photo.
+- Cartes d'ombre invalidées par lumière (M4).
+- Couches de débogage chargées à la première case cochée.
+
+**N2 — téléchargement.**
+- Outils d'édition du Lab dans `lab-editing.ts` (46 Ko gzip), chargés au premier usage. Le morceau `lab` passe de 62 à 18 Ko gzip.
+- Textes HTML et données du plan séparés de leur code.
+- Une station par morceau pour les salles de présentation.
+- Peinture 2D des surfaces sans Three.js : le plan 2D passe de 211 à 73 Ko.
+
+Mesures (build statique, rendu logiciel) :
+
+| | main (`cffdd00`) | N1 + N2 |
+|---|---:|---:|
+| JS compressé, vitrine | 371 Ko | 310 Ko |
+| JS compressé, « Portes et commandes » | 383 Ko | 315 Ko |
+| JS compressé, Player | 290 Ko | 282 Ko |
+| JS compressé, plan 2D | 211 Ko | 73 Ko |
+| « Prêt », vitrine, 4 Mbit/s + 80 ms | 1967–2177 ms | 1782–1872 ms |
+| « Prêt », plan 2D, 4 Mbit/s + 80 ms | 789–803 ms | 496–509 ms |
+| Programmes de shaders au démarrage, « Portes et commandes » | 37 | 20 |
+| Ombres en éco, vitrine | soleil | aucune |
+
+En réseau local, le temps jusqu'à « prêt » est inchangé à la variance près. En éco, la cadence est au plafond de 20 img/s dans les deux cas sur cette machine ; le travail GPU retiré (l'ombre du soleil, ~37 % du temps d'image mesuré en § 5) reste à qualifier sur matériel.
+
+Non découpés, mesurés à ~10 Ko gzip au total : rendu des projections photo, écrans de console, masque des lampes, fabrique du kit. Les vues les utilisent pendant leur construction synchrone, y compris lors des reconstructions de l'éditeur : il faudrait un chargement préalable dans tous les chemins de démarrage d'une session, pour un gain faible.

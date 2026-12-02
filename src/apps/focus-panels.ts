@@ -5,7 +5,7 @@ import type { World } from '../runtime/world';
 import type { WorldAction } from '../runtime/world-snapshot';
 import { paintConsoleScreen } from '../rendering/console/paint';
 import { paintArtwork, paintDocument } from '../rendering/surfaces/artworks';
-import { decalExtent, paintMarking } from '../rendering/surfaces/decal';
+import { decalExtent, paintMarking } from '../rendering/surfaces/marking';
 import type { artworkIds } from '../content/surface-materials';
 import { detentsWidget, dialWidget, type StepWidget } from './focus-widgets';
 

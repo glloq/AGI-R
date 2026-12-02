@@ -4,22 +4,10 @@ import { icon } from './icons';
 import type { Entity, Room } from '../content/room';
 import { LIGHT_PARTS, type LightPart } from './lighting-panel';
 import type { mountSandboxEditor } from './sandbox-editor';
+export { sceneTreeMarkup } from './studio-markup';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 
-export const sceneTreeMarkup = `
-  <div class="scene-tree" data-scene-tree hidden>
-    <p class="hint" data-tree-hint>Passez en « Éditer » pour voir l’arborescence de la salle.</p>
-    <div class="scene-tree-actions" data-tree-actions hidden>
-      <button type="button" data-tree-infer title="Relie chaque objet libre à ce qui le porte : sol, table, mur, plafond">Lier par contact</button>
-      <button type="button" data-tree-expand>Tout déplier</button>
-      <button type="button" data-tree-collapse>Tout replier</button>
-      <button type="button" data-tree-ceilings title="Masque ou réaffiche tous les plafonds dans l’éditeur (le jeu les garde)">Masquer les plafonds</button>
-    </div>
-    <label class="scene-tree-filter" data-tree-filter-label hidden>Rechercher dans la salle <input type="search" data-tree-filter placeholder="nom ou identifiant"></label>
-    <p class="hint" data-tree-help hidden>Clic : choisir · Maj+clic : ajouter · <kbd>K</kbd> lie la sélection à l’objet actif (le dernier choisi), <kbd>Maj</kbd>+<kbd>K</kbd> la délie.</p>
-    <ul role="tree" aria-label="Arborescence de la salle" data-tree-root></ul>
-  </div>`;
 
 /** A short tag for the kind of an entity, shown before its name. */
 function kind(entity: Entity) {

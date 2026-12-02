@@ -15,7 +15,7 @@
 | Triangles principaux | 30k | 75k | 200k |
 | Draw calls principaux | 50 | 100 | 200 |
 | Lumières dynamiques | 2 | 3 | 6 |
-| Lumières avec ombres | 1 | 2 | 3 |
+| Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)) | 2 | 3 |
 | Shadow map | 512² | 1024² | 2048² |
 | Textures courantes | 512² | 1024² | 2048² |
 | Corps dynamiques | 5 | 15 | 30 |
