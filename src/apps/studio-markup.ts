@@ -72,7 +72,24 @@ export const entityFieldsMarkup = `
     <label data-decal-style-label>Style du document <select data-decal-style>
       <option value="note">Note sur papier</option><option value="panel">Panneau sombre, touches dessinées ([Z], [Page↑]…)</option>
     </select></label>
-    <label data-decal-text-label>Texte <input data-decal-text maxlength="24"></label>
+    <label data-decal-text-label>Texte (4 lignes de 40 caractères au plus) <textarea data-decal-text rows="2" maxlength="164"></textarea></label>
+    <div class="text-style" data-decal-text-style>
+      <div class="text-presets" role="group" aria-label="Styles prêts du texte">
+        <button type="button" data-text-preset="painted" title="Lettres peintes sur la surface, sans fond">Peint</button>
+        <button type="button" data-text-preset="sign" title="Panneau bleu, lettres blanches">Panneau</button>
+        <button type="button" data-text-preset="warning" title="Fond jaune, lettres noires">Danger</button>
+        <button type="button" data-text-preset="label" title="Étiquette claire, écriture machine">Étiquette</button>
+        <button type="button" data-text-preset="plaque" title="Plaque de laiton, lettres gravées">Plaque gravée</button>
+        <button type="button" data-text-preset="screen" title="Écran sombre, texte vert">Écran</button>
+      </div>
+      <div class="studio-dimensions">
+        <label>Police <select data-text-font><option value="sans">Sans empattement</option><option value="serif">Avec empattement</option><option value="mono">Machine à écrire</option></select></label>
+        <label>Alignement <select data-text-align><option value="left">À gauche</option><option value="center">Centré</option><option value="right">À droite</option></select></label>
+      </div>
+      <label class="inline"><input data-text-bold type="checkbox"> Gras</label>
+      <label class="text-size" title="100 % : le plus grand texte qui tient sur la face">Taille <input data-text-size type="range" min="20" max="100" step="5"><output data-text-size-out></output></label>
+      <div class="text-plate"><label class="inline"><input data-text-plate type="checkbox"> Plaque de fond</label> <input data-text-background type="color" aria-label="Couleur de la plaque" value="#1f3b57"></div>
+    </div>
     <label data-decal-symbol-label>Symbole <select data-decal-symbol></select></label>
     <label data-decal-texture-label>Image <select data-decal-texture></select></label>
     <label>Côté affiché <select data-decal-facing></select></label>

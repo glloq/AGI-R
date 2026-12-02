@@ -15,12 +15,12 @@ const cookie = (value: string, on: unknown = { type: 'enter' }) => ({ id: 'cooki
 
 describe('schéma v14 : chargement et Browser Protocol du niveau', () => {
   it('migre une salle v13 sans rien changer d’autre que la version, empreinte comprise', () => {
-    expect(ROOM_SCHEMA_VERSION).toBe(14);
+    expect(ROOM_SCHEMA_VERSION).toBe(15);
     const old = { ...fixture, schemaVersion: 13 };
-    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 14 });
+    expect(migrateRoom(old)).toEqual({ ...old, schemaVersion: 15 });
     const parsed = roomSchema.parse(old);
     expect(parsed.settings).toBeUndefined();
-    expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: 14 })));
+    expect(roomFingerprint(parsed)).toBe(roomFingerprint(roomSchema.parse({ ...fixture, schemaVersion: 15 })));
   });
 
   it('écran de chargement : 12 textes de 160 caractères au plus, identifiants valides', () => {

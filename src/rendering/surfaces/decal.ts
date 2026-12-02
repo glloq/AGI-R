@@ -16,7 +16,8 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture) {
   const extent = decalExtent(entity, marking.facing);
   const picture = marking.content === 'artwork' && marking.artwork ? paintArtwork(marking.artwork, extent, marking.frame)
     : marking.content === 'document' && marking.document ? paintDocument(marking.document, extent)
-      : marking.content === 'texture' ? undefined : paintMarking(marking, entity.color, extent);
+      // Several lines of text get a sharper picture, so a text clue stays readable in every profile.
+      : marking.content === 'texture' ? undefined : paintMarking(marking, entity.color, extent, marking.text?.includes('\n') ? 512 : 256);
   const ownedTexture = picture ? new CanvasTexture(picture) : undefined;
   if (ownedTexture) ownedTexture.colorSpace = SRGBColorSpace;
   const map = ownedTexture ?? (marking.texture && imported ? imported(marking.texture) : undefined);

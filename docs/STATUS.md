@@ -32,7 +32,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
-## Inspecteur contextuel, lots INS-1 et INS-2 (2026-12-02)
+## Inspecteur contextuel, lots INS-1, INS-2 et INS-4 (2026-12-02)
 
 Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
 
@@ -51,7 +51,14 @@ Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du c
 - **Défaut corrigé** : un bouton du panneau (séquence, matrice) ne redessinait pas le panneau tant qu'il gardait le focus.
 - **Tailles** (gzip -9) : module d'édition 51,8 → 55,1 Kio, CSS 8,52 → 8,61 Kio ; démarrage et jeu inchangés.
 - **Vérification** : typecheck, lint, `npm test` (92 fichiers, 601 tests) et build passent. E2e à 3 workers : 121/122. L'échec est « filtre partiel, diaphragme et matrice photosensible », un scénario de conduite en temps réel qui ne touche pas l'éditeur ; relancé seul, il passe 2/2. Le nouveau scénario INS-2 (compteur, degrés d'une coulisse, séquence, lentille cylindrique, matrice) passe.
-- **Prochaines tâches** : INS-4 (texte enrichi des panneaux, schéma v15), INS-3, INS-5, INS-6.
+
+**INS-4 (même jour), schéma v15** ([ADR 0041](adr/0041-texte-des-affichages-v15.md)) : texte d'affichage sur 4 lignes de 40 caractères et `textStyle` facultatif (police système, gras, alignement, taille, plaque de fond).
+- **Migration v14 → v15** neutre : ne change que la version, avec une empreinte de rejeu identique (testé).
+- **Rendu** en 512 px pour un texte de plusieurs lignes.
+- **Inspecteur** : six styles prêts (Peint, Panneau, Danger, Étiquette, Plaque gravée, Écran), puis les réglages fins.
+- **Défaut corrigé** : la valeur d'un curseur flottait sur son libellé.
+- **Vérification** : `npm test` (93 fichiers, 604 tests), typecheck, lint et build passent. E2e : voir la ligne suivante. Rendu vérifié par capture (panneau, étiquette et écran sur deux lignes).
+- **Prochaines tâches** : INS-3, INS-5, INS-6.
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 

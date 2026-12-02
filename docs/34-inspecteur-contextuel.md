@@ -1,6 +1,6 @@
 # Inspecteur contextuel — audit et proposition
 
-Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1 et INS-2 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1, INS-2 et INS-4 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [20 AGI-R Studio](20-agir-studio.md), [25 Inspecteur : apparence, UV et objets spécialisés](25-inspecteur-apparence.md) (lots IA-1 à IA-6), [22 Interactions focalisées](22-interactions-focalisees.md), [33 Réglages niveau](33-modal-reglages-niveau.md).
 
 Demande du concepteur : l'inspecteur (panneau de droite de l'éditeur du Lab) ne doit montrer **que ce qui sert à éditer la carte**. Il a deux sujets principaux :
@@ -11,7 +11,7 @@ Il doit s'adapter au type d'objet choisi, avec des cas particuliers pour le term
 
 ## 1. Méthode
 
-- Code lu : `apps/studio-markup.ts` (balisage de l'inspecteur), `apps/sandbox-editor.ts` (sections, nom, emplacement, signaux), `apps/entity-fields.ts` (matériau, marquage), `apps/object-panel.ts` (réglages par type, lecture, salle), `content/inspector-profile.ts` (quelles sections pour quel objet), `content/room.ts` (schéma v14).
+- Code lu : `apps/studio-markup.ts` (balisage de l'inspecteur), `apps/sandbox-editor.ts` (sections, nom, emplacement, signaux), `apps/entity-fields.ts` (matériau, marquage), `apps/object-panel.ts` (réglages par type, lecture, salle), `content/inspector-profile.ts` (quelles sections pour quel objet), `content/room.ts` (schéma v14 au moment de l'audit, v15 depuis INS-4).
 - **Relevé réel** : build statique et Chromium. Dans 8 scènes du Lab (vitrine, portes, logique, kit, lumières, plateformes, lentilles, photo-masques), on a choisi 44 objets, un par type d'objet du catalogue, puis on a relevé chaque section, champ et bouton visibles et fait une capture de l'inspecteur. Le script du relevé est jetable et n'est pas versionné.
 - Mesure : la hauteur de l'inspecteur à sa largeur par défaut (294 px), en pixels CSS. L'écran d'édition fait environ 900 px de haut.
 
@@ -315,7 +315,7 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 | **INS-1 Nettoyage sans perte** ✅ | Connexions filtrées sur l'objet (avec noms et suppression par ligne) ; doublon Marquage/Affichage retiré ; « Objet à saisir » seulement si éligible ; refus et ligne d'état en info-bulles ; Lecture repliée et sur demande ; couleur du texte et du symbole réglable ; « passe dessous » dans Fonctionnement ; « Interactions » renommé « Fonctionnement » | e2e : pour un objet de chaque famille, seules les sections attendues sont visibles ; hauteur de l'interrupteur < 700 px |
 | **INS-2 Descripteurs de champs** ✅ | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
 | **INS-3 Apparence Surface** | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
-| **INS-4 Affichage unifié** | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
+| **INS-4 Affichage unifié** ✅ | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
 | **INS-5 Fiches spécialisées** | Terminal (réponses en liste, test de réponse) ; portes, coulisse, sortie et ascenseur homogènes ; levier (crans à glisser), compteur, plaques ; console ; disquette par type ; matrice en grille ; lecteur photo par indice ; tout sans bouton Appliquer | e2e terminal, porte et levier : modifier, changer de sélection, revenir, la valeur est gardée ; annulation en une étape |
 | **INS-6 Connexions dans les fiches** | « S'ouvre quand », « Se déverrouille quand », « Allume » dans les fiches ; « Câblage de la salle » sans sélection | e2e : relier depuis une porte, puis voir la ligne côté source |
 | **INS-7 Documentation** | docs/20 et docs/25 mis à jour, STATUS, ADR « inspecteur par descripteurs » | — |
@@ -358,7 +358,25 @@ Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
 - **Défaut corrigé** : un clic sur un bouton du panneau (séquence, case de matrice) ne redessinait pas le panneau, qui gardait l'ancien état tant que le bouton avait le focus.
 - Le rapport des liaisons d'angle (`factor`) reste pour INS-6.
 
-Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-4 (texte enrichi des panneaux, schéma v15), INS-5 (fiches de terminal avec test de réponse, crans du levier à glisser), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
+**INS-4 livré (2026-12-02)**, texte enrichi des affichages ([ADR 0041](adr/0041-texte-des-affichages-v15.md)) :
+- **Schéma v15.**
+  - Le texte d'un affichage passe d'une ligne de 24 caractères à 4 lignes de 40 caractères.
+  - `textStyle` est facultatif : police (sans empattement, avec empattement, machine à écrire, toutes des polices système), gras, alignement, taille (20–100 % du plus grand texte qui tient), plaque de fond (couleur).
+  - La migration v14 → v15 ne change que la version. Les anciens textes sont dessinés à l'identique et l'empreinte de rejeu est inchangée (testé).
+- **Rendu** (`rendering/surfaces/marking.ts`) : lignes centrées verticalement, taille commune ajustée à la ligne la plus large, plaque sur toute la face. Un texte de plusieurs lignes est dessiné en 512 px au lieu de 256 pour rester lisible comme indice. La vue de lecture (E) garde le texte net et ses retours à la ligne.
+- **Inspecteur**, adapté à l'usage (Q3) : six styles prêts. Chacun règle la police, l'alignement, la taille, la plaque et la couleur du texte :
+  - Peint : le style d'origine, sans `textStyle` enregistré ;
+  - Panneau : fond bleu, lettres blanches ;
+  - Danger : fond jaune, lettres noires ;
+  - Étiquette : écriture machine sur fond clair ;
+  - Plaque gravée : laiton, avec empattement ;
+  - Écran : vert sur fond sombre.
+
+  Viennent ensuite les réglages fins (police, alignement, gras, taille, plaque) et la couleur du texte. Passer au contenu Texte propose « Texte » au lieu d'une erreur de schéma.
+- **Défaut corrigé** : la valeur des curseurs de l'inspecteur flottait par-dessus leur libellé (style global d'`output`).
+- Le contenu se choisit toujours dans une liste, et non dans des onglets. L'écran de superposition, la couleur et le style du document ont été livrés en INS-1 et INS-2.
+
+Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-5 (fiches de terminal avec test de réponse, crans du levier à glisser), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
 
 ## 9. Décisions du concepteur (2026-12-02)
 

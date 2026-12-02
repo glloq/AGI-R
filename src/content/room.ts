@@ -235,7 +235,21 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('decal'), facing: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']),
     content: z.enum(['text', 'symbol', 'texture', 'artwork', 'document']),
-    text: z.optional(z.string().check(z.minLength(1), z.maxLength(24))),
+    /** v15: up to 4 lines of 40 characters (one line of 24 before). */
+    text: z.optional(z.string().check(z.minLength(1), z.maxLength(164),
+      z.refine(text => text.split('\n').length <= 4 && text.split('\n').every(line => line.length <= 40), 'Texte : 4 lignes de 40 caractères au plus.'))),
+    /**
+     * Look of a `text` display (v15): family, weight, alignment, line height as a share of the
+     * largest that fits (1), and an optional plate behind the text. The text colour is the
+     * entity colour. Absent: bold sans-serif, centred, as large as fits, no plate (as before v15).
+     */
+    textStyle: z.optional(z.strictObject({
+      font: z._default(z.enum(['sans', 'serif', 'mono']), 'sans'),
+      bold: z._default(z.boolean(), true),
+      align: z._default(z.enum(['left', 'center', 'right']), 'center'),
+      size: z.optional(num(0.2, 1)),
+      background: z.optional(color),
+    })),
     symbol: z.optional(z.enum(markingSymbols)),
     /** Picture of a `texture` marking: imported texture (tex-…) or bundled image (img-…). */
     texture: z.optional(pictureId),
@@ -350,7 +364,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 14;
+export const ROOM_SCHEMA_VERSION = 15;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -425,6 +439,14 @@ function toV14(document: Record<string, unknown>) {
 }
 
 /**
+ * v14 → v15 only widens the text of a display (4 lines of 40 characters) and adds its optional
+ * `textStyle` (docs/34, INS-4): every v14 text stays valid and is drawn the same.
+ */
+function toV15(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 15 };
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -439,20 +461,22 @@ function toV14(document: Record<string, unknown>) {
  * v11 → v12 adds the level `settings` (capabilities from the start, by floppy or forbidden).
  * v12 → v13 adds the Ghost Protocol (decoy codes of terminals, enabled per level).
  * v13 → v14 adds the loading screen of the level and the Browser Protocol.
+ * v14 → v15 adds multi-line display texts and their style.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 13) return toV14(document);
-  if (document.schemaVersion === 12) return toV14(toV13(document));
-  if (document.schemaVersion === 11) return toV14(toV13(toV12(document)));
-  if (document.schemaVersion === 10) return toV14(toV13(toV12(toV11(document))));
-  if (document.schemaVersion === 9) return toV14(toV13(toV12(toV11(toV10(document)))));
-  if (document.schemaVersion === 8) return toV14(toV13(toV12(toV11(toV10(toV9(document))))));
-  if (document.schemaVersion === 7) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))));
-  if (document.schemaVersion === 6) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))));
-  if (document.schemaVersion === 5) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))));
+  if (document.schemaVersion === 14) return toV15(document);
+  if (document.schemaVersion === 13) return toV15(toV14(document));
+  if (document.schemaVersion === 12) return toV15(toV14(toV13(document)));
+  if (document.schemaVersion === 11) return toV15(toV14(toV13(toV12(document))));
+  if (document.schemaVersion === 10) return toV15(toV14(toV13(toV12(toV11(document)))));
+  if (document.schemaVersion === 9) return toV15(toV14(toV13(toV12(toV11(toV10(document))))));
+  if (document.schemaVersion === 8) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))));
+  if (document.schemaVersion === 7) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))));
+  if (document.schemaVersion === 6) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))));
+  if (document.schemaVersion === 5) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -463,7 +487,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))));
+  return toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -534,7 +558,7 @@ export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
 
-/** Current document schema (v14), without migration: used for exports and JSON Schema. */
+/** Current document schema (v15), without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,

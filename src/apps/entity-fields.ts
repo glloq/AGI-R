@@ -24,6 +24,16 @@ export const symbolNames: Record<(typeof markingSymbols)[number], string> = {
 const facingNames = { '+x': 'Vers +X', '-x': 'Vers −X', '+y': 'Vers le haut', '-y': 'Vers le bas', '+z': 'Vers +Z', '-z': 'Vers −Z' };
 
 
+/** Ready-made looks of a text display, adapted to its use (docs/34 § 9, Q3). */
+const textPresets = {
+  painted: { font: 'sans', align: 'center', bold: true, size: 1, background: undefined, color: undefined },
+  sign: { font: 'sans', align: 'center', bold: true, size: 0.8, background: '#1f4e8c', color: '#ffffff' },
+  warning: { font: 'sans', align: 'center', bold: true, size: 0.8, background: '#f2c14e', color: '#111111' },
+  label: { font: 'mono', align: 'left', bold: false, size: 0.7, background: '#f4f1e8', color: '#1c1c1c' },
+  plaque: { font: 'serif', align: 'center', bold: true, size: 0.75, background: '#b08d57', color: '#2b2118' },
+  screen: { font: 'mono', align: 'left', bold: false, size: 0.75, background: '#06140a', color: '#a6ff3a' },
+} as const;
+
 export function mountEntityFields(root: HTMLElement, textures: () => readonly Choice[], lights: () => readonly Choice[]) {
   const q = <T extends Element>(selector: string) => root.querySelector<T>(selector)!;
   const face = q<HTMLSelectElement>('[data-surface-face]');
@@ -41,7 +51,36 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const surfaceFields = q<HTMLFieldSetElement>('[data-surface-fields]');
   const facing = q<HTMLSelectElement>('[data-decal-facing]');
   const content = q<HTMLSelectElement>('[data-decal-content]');
-  const text = q<HTMLInputElement>('[data-decal-text]');
+  const text = q<HTMLTextAreaElement>('[data-decal-text]');
+  // Look of a text display (v15): presets, then family, alignment, weight, size and plate.
+  const textStyleFields = q<HTMLElement>('[data-decal-text-style]');
+  const textFont = q<HTMLSelectElement>('[data-text-font]');
+  const textAlign = q<HTMLSelectElement>('[data-text-align]');
+  const textBold = q<HTMLInputElement>('[data-text-bold]');
+  const textSize = q<HTMLInputElement>('[data-text-size]');
+  const textSizeOut = q<HTMLOutputElement>('[data-text-size-out]');
+  const textPlate = q<HTMLInputElement>('[data-text-plate]');
+  const textBackground = q<HTMLInputElement>('[data-text-background]');
+  /** The body colour field of the editor, when it has one: a preset sets the text colour too. */
+  const bodyColor = root.querySelector<HTMLInputElement>('[data-edit-color], [data-color]');
+  const showTextSize = () => { textSizeOut.textContent = `${textSize.value} %`; };
+  textSize.addEventListener('input', showTextSize);
+  textPlate.addEventListener('change', () => { textBackground.disabled = !textPlate.checked; });
+  for (const button of root.querySelectorAll<HTMLButtonElement>('[data-text-preset]')) {
+    button.onclick = () => {
+      const preset = textPresets[button.dataset.textPreset as keyof typeof textPresets];
+      textFont.value = preset.font;
+      textAlign.value = preset.align;
+      textBold.checked = preset.bold;
+      textSize.value = String(preset.size * 100);
+      textPlate.checked = Boolean(preset.background);
+      textBackground.value = preset.background ?? textBackground.value;
+      textBackground.disabled = !textPlate.checked;
+      showTextSize();
+      if (preset.color && bodyColor) bodyColor.value = preset.color;
+      if (entity) form?.requestSubmit();
+    };
+  }
   const symbol = q<HTMLSelectElement>('[data-decal-symbol]');
   const texture = q<HTMLSelectElement>('[data-decal-texture]');
   const reveal = q<HTMLSelectElement>('[data-decal-reveal]');
@@ -201,9 +240,20 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (entity) form?.requestSubmit();
   };
 
+  /** The style of the text, or undefined when it is the default look (documents stay as before v15). */
+  function readTextStyle() {
+    const size = Math.min(1, Math.max(0.2, textSize.valueAsNumber / 100));
+    const style = {
+      font: textFont.value as 'sans' | 'serif' | 'mono', bold: textBold.checked, align: textAlign.value as 'left' | 'center' | 'right',
+      ...(size < 1 ? { size } : {}), ...(textPlate.checked ? { background: textBackground.value } : {}),
+    };
+    const plain = style.font === 'sans' && style.bold && style.align === 'center' && size >= 1 && !textPlate.checked;
+    return plain ? undefined : style;
+  }
+
   function syncDecal() {
     const kind = content.value;
-    q<HTMLLabelElement>('[data-decal-text-label]').hidden = kind !== 'text';
+    q<HTMLLabelElement>('[data-decal-text-label]').hidden = textStyleFields.hidden = kind !== 'text';
     q<HTMLLabelElement>('[data-decal-symbol-label]').hidden = kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-texture-label]').hidden = kind !== 'texture';
     q<HTMLLabelElement>('[data-decal-artwork-label]').hidden = kind !== 'artwork';
@@ -265,6 +315,15 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         facing.value = mechanism.facing;
         content.value = mechanism.content;
         text.value = mechanism.text ?? '';
+        const style = mechanism.textStyle;
+        textFont.value = style?.font ?? 'sans';
+        textAlign.value = style?.align ?? 'center';
+        textBold.checked = style?.bold ?? true;
+        textSize.value = String(Math.round((style?.size ?? 1) * 100));
+        textPlate.checked = Boolean(style?.background);
+        textBackground.value = style?.background ?? '#1f3b57';
+        textBackground.disabled = !textPlate.checked;
+        showTextSize();
         symbol.value = mechanism.symbol ?? 'arrow';
         if (mechanism.texture && ![...texture.options].some(option => option.value === mechanism.texture)) {
           texture.add(new Option(`Texture absente · ${mechanism.texture}`, mechanism.texture));
@@ -320,7 +379,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         // Fields this panel does not show (the superimposition screen `match`) are kept.
         next.mechanism = {
           ...next.mechanism, type: 'decal', facing: facing.value as typeof next.mechanism.facing, content: kind,
-          text: kind === 'text' ? text.value : undefined,
+          // Switching to a text keeps something to show (the schema needs a text).
+          text: kind === 'text' ? text.value.split('\n').slice(0, 4).map(line => line.slice(0, 40)).join('\n').trim() || 'Texte' : undefined,
+          textStyle: kind === 'text' ? readTextStyle() : undefined,
           symbol: kind === 'symbol' ? symbol.value as (typeof markingSymbols)[number] : undefined,
           texture: kind === 'texture' ? texture.value || undefined : undefined,
           artwork: kind === 'artwork' ? artwork.value as (typeof artworkIds)[number] : undefined,

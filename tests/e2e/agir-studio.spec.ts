@@ -948,7 +948,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   await reading.getByLabel('Texte').blur();
   await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
   const room = await downloadRoom(page);
-  expect(room.schemaVersion).toBe(14);
+  expect(room.schemaVersion).toBe(15);
   expect(room.entities.find((item: { id: string }) => item.id === 'terminal').inspect).toEqual({ text: 'Réponse au dos du terminal : huit.' });
   expect(room.entities.find((item: { id: string }) => item.id === 'lever').mechanism.detents.length).toBe(4);
 });
@@ -1322,4 +1322,38 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
   await settings.locator('[data-field="pattern"] button').first().click();
   room = await downloadRoom(page);
   expect(byId('photo-matrix-1-matrix').pattern).toBe('000010000'.replace(/^0/, '?'));
+});
+
+test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », couleur et réglages fins (INS-4, schéma v15)', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
+  await page.locator('[data-catalog-item="decal"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'decal-1');
+  const appearance = page.locator('[data-appearance]');
+  await appearance.getByLabel('Contenu').selectOption('text');
+  // The text keeps something to show at once; its look has ready-made presets.
+  const text = appearance.getByLabel(/^Texte \(4 lignes/);
+  await expect(text).toHaveValue('Texte');
+  await text.fill('CASIER 4\nCode : 4 1 7');
+  await text.blur();
+  await appearance.getByRole('button', { name: 'Étiquette' }).click();
+  await expect(appearance.getByLabel('Police')).toHaveValue('mono');
+  await expect(appearance.getByLabel('Couleur', { exact: true })).toHaveValue('#1c1c1c');
+  await appearance.getByLabel('Alignement').selectOption('center');
+  let room = await downloadRoom(page);
+  let decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
+  expect(room.schemaVersion).toBe(15);
+  expect(decal.mechanism.text).toBe('CASIER 4\nCode : 4 1 7');
+  expect(decal.mechanism.textStyle).toEqual({ font: 'mono', bold: false, align: 'center', size: 0.7, background: '#f4f1e8' });
+  expect(decal.color).toBe('#1c1c1c');
+  // « Peint » comes back to the plain look: no style is saved.
+  await appearance.getByRole('button', { name: 'Peint' }).click();
+  room = await downloadRoom(page);
+  decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
+  expect(decal.mechanism.textStyle).toBeUndefined();
 });

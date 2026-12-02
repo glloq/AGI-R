@@ -191,7 +191,7 @@ Le panneau droit regroupe, de haut en bas ([docs/34](34-inspecteur-contextuel.md
 | Type sélectionné | Fonctionnement |
 |---|---|
 | Rien | Résumé de la salle (taille, nombre d’objets), « Réglages niveau… », « Câblage de la salle » replié : chaque liaison par le nom de ses deux objets, supprimable (×), un nom choisit l’objet |
-| Affichage (texte, symbole, image, œuvre, document) | Visibilité (toujours, lampe du robot, lampe de la salle), indice nécessaire, écran de superposition (image attendue, calage, à travers les miroirs). Le contenu (onglet Contenu, œuvres et cadres en vignettes, document et son style Note ou Panneau, côté affiché) est dans « Apparence » |
+| Affichage (texte, symbole, image, œuvre, document) | Visibilité (toujours, lampe du robot, lampe de la salle), indice nécessaire, écran de superposition (image attendue, calage, à travers les miroirs). Le contenu (liste Contenu ; texte sur 4 lignes de 40 caractères avec styles prêts Peint, Panneau, Danger, Étiquette, Plaque gravée, Écran, puis police, alignement, gras, taille et plaque de fond, schéma v15 ; œuvres et cadres en vignettes ; document et son style Note ou Panneau ; côté affiché) est dans « Apparence », avec la couleur du texte ou du symbole |
 | Lampe, spot | Éclairage : intensité, portée, angle, température en vignettes, allumée au départ, ombres fonctionnelles (aperçu immédiat), type (ponctuelle ou spot), luminaire, direction et inclinaison du spot (réglages fins), viser |
 | Console AGI-R | Allumée au départ, visage de repos, accueil, visages possibles en vignettes (compteur sur 16), disquettes acceptées |
 | Disquette | Étiquette, type, puis les champs du type (capacité, photo, texte, image), réaction de la console, emportée d’une salle à l’autre |
