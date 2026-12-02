@@ -59,7 +59,7 @@ Point ouvert relevé par l'audit structurel : le Player construit la session de 
 | Plus longue tâche | 0,44 à 0,60 s | 0,48 à 0,73 s | 1,77 à 1,84 s |
 
 - Le préchauffage progressif (ADR 0035), le rendu partagé de la visite (ADR 0036) et le plan selon les besoins du niveau (ADR 0037) sont en place et tiennent : cinq salles ne lient que 38 programmes.
-- B06 en Éco lie 59 programmes contre 23 dans les deux autres profils : **anomalie relevée, cause non établie** (ordre des profils dans la campagne et cache de programmes du navigateur à écarter d'abord). À instruire avant toute conclusion.
+- B06 en Éco lie 59 programmes contre 23 dans les deux autres profils : **anomalie relevée, cause non établie**. Une double compilation due au profil appliqué après la création de la session a été envisagée ; la lecture du code ne la confirme pas (`setProfile` est appelé dans le même tour que `startSession`, avant la première compilation). Reste à instrumenter : quelles variantes de programmes sont créées en Éco dans `showcase`, où le budget n'allume qu'une des lampes de la salle et la fait suivre le robot. À instruire avant toute conclusion, car ce coût de chargement toucherait d'abord les machines les plus lentes.
 - La tâche de 1,8 s du profil Qualité est à instruire (hypothèse : environnement de reflets).
 - Le changement de filtrage d'ombre ne lie aucun programme ; le changement de profil en lie, une fois, sur action explicite.
 

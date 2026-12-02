@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Audit du moteur, modularisation et premières optimisations (2026-12-02)
+
+Base `0ff6c45`, branche `claude/eloquent-shannon-py7f6e` (avec la branche documentaire de l'audit 38 et de l'ADR 0045). Dossier du chantier : [docs/engine](engine/README.md). Décisions : [ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md), [0047](adr/0047-compilateur-de-niveau.md), [0048](adr/0048-resolution-adaptative.md). **Implémenté et testé ; aucun lot qualifié sur matériel.**
+
+- **Audit (L00, L01).** Graphe d'imports réel (222 modules, 0 cycle), banc de simulation (78 salles, empreinte de l'état final), campagne de rendu B01–B06 par profil. Constat central : le JavaScript d'une image vaut 1 à 1,7 ms et un tick 4 à 44 µs ; le temps d'une image est du remplissage de pixels.
+- **Ombres à une lecture (L06, LO-1 de l'audit 38).** Branche sur l'uniforme `shadowRadius` dans le shader d'ombre de Three.js : une lecture matérielle en Éco et Normal, cinq en Qualité, sans compiler de shader pour passer de l'un à l'autre. Rendu logiciel, profil Normal : B01 12,7 → 18,8 img/s, B02 12,2 → 16,4, B04 10,5 → 14,5, B06 11,9 → 15,8.
+- **Ombre de la lampe du robot dans le noir (ADR 0045 § 2)**, dans tous les profils ; coût en Éco non mesuré.
+- **Réglages moteur du niveau, schéma v20** (`settings.engine` : bord doux des ombres, ombre de la lampe, résolution adaptative). Migration v19 → v20 sans autre changement ; les migrations sont une table d'étapes.
+- **Compilateur de niveau (L03)** : manifeste versionné recalculé à partir des données (besoins, plan de lumière par profil, pire cas avec les projections, éléments à garder en pleine qualité, dépendances des sorties, alertes). Les 78 salles livrées tiennent dans les pires cas de docs/03.
+- **Résolution adaptative (L14)** : option du joueur, désactivée par défaut ; régulateur pur testé sur horloge simulée. Rendu logiciel : Normal B04 14,5 → 18,1 img/s ; Qualité B06 7,7 → 13,4.
+- **Lab (L16)** : onglet « Moteur & performances » des réglages du niveau (tableaux par profil, trois politiques, mesures de la vue, alertes).
+- **Structure (L02, L10)** : frontières de couches vérifiées par `npm test` ; `collision-bodies` passe dans `content/` ; recherches par index dans `World` (312 états finals identiques à la référence, temps inchangé, allocations −10 %).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 102 fichiers, 706 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; e2e Chromium (rendu logiciel, 3 workers) à `666e656` : 135 réussis, 1 échec (ancienne attente contraire à l'ADR 0045 § 2, mise à jour ; les six tests concernés passent ensuite) ; nouvelle passe complète en cours au moment de ce commit, résultat non consigné ; `npm run bench:sim` : 312 empreintes identiques à la référence.
+- **Limites** : aucune mesure sur matériel réel ni dans Firefox ; mémoire graphique non mesurable ; lumières éteintes au coût plein et lumière cuite non faites (LO-2, LO-8) ; `session.ts`, `world.ts` et `view.ts` non découpés ; éditeur d'assemblages et d'animations, projecteur à disquette et diagnostic « pourquoi » non commencés ; deux anomalies de chargement à instruire (59 programmes liés en Éco sur B06, tâche de 1,8 s en Qualité).
+- **Prochaines tâches** : qualifier L06 et L14 sur HD 4400 / HD 520 (Chromium et Firefox, protocole complet) ; trancher les décisions V1 à V7 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md) ; LO-2 puis LO-8.
+
 ## Audit de l'éclairage, des ombres, des reflets et des voyants (2026-12-02)
 
 Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-audit-eclairage-ombres.md) : documentation seulement, **aucune correction appliquée, aucune mesure nouvelle** (chiffres repris de docs/32 et des ADR, rendu logiciel). Tests d'éclairage relancés : 7 fichiers, 34 tests, tous passent.
