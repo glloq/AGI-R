@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Audit de l'éclairage, des ombres, des reflets et des voyants (2026-12-02)
+
+Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-audit-eclairage-ombres.md) : documentation seulement, **aucune correction appliquée, aucune mesure nouvelle** (chiffres repris de docs/32 et des ADR, rendu logiciel). Tests d'éclairage relancés : 7 fichiers, 34 tests, tous passent.
+
+- **État des lieux** : ambiance (hémisphère et sonde SH), soleil, lampes et budgets par profil, lampe du robot, projecteur, ombres fixes (cartes en cache, pas de précalcul), dynamiques, de contact et indices, noir, témoins et écrans, matériaux et reflets, maillages vus par les ombres.
+- **Constats principaux** :
+  - filtrage PCF à 5 lectures (M1 non appliqué) ;
+  - lumières éteintes au coût plein ;
+  - lampes hors budget sans lumière de repli ;
+  - écarts entre logique et image (pénombre, portée, murs sans plan) ;
+  - pas de veilleuse dans le noir ;
+  - modèles importés sans proxy d'ombre ;
+  - spots du projecteur hors du tableau de budget ;
+  - reflets réservés au profil Fluidité.
+- **Propositions** : astuces A1–A7, B1–B6, C1–C4, D1–D6, E1–E5, règles F, groupées en lots LO-1 à LO-9. Le premier lot proposé est LO-1 (PCF à une lecture, +38 % mesuré) avec un test de lisibilité des ombres-indices. Quatre questions ouvertes pour le concepteur (§ 9).
+
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
 
 Base `d46a8a6`, branche `claude/magical-johnson-wfz100`, fusionnée avec `main` `cd5d950` (humeurs de R-01 en v17, commandes à crans en v18). Guide : [docs/37](37-modeles-importes.md) ; décision : [ADR 0044](adr/0044-modeles-importes.md). **Implémenté et testé (dont allers-retours dans Blender 5.3 réel), non qualifié matériel.**
