@@ -345,3 +345,5 @@ Le bouton « Niveau » de l'en-tête (édition) désélectionne tout et ouvre la
 - **Ghost Protocol** : activation pour le niveau et message par défaut ; la liste des terminaux qui ont d'anciens codes. Les anciens codes se règlent dans l'inspecteur du terminal. Contrat : [docs/31](31-ghost-protocol.md).
 
 Scènes Lab de référence : « Modules du robot : lampe et saut » et « Archives fictives : anciens codes ».
+
+Proposition de regroupement de ces réglages dans un modal à onglets « Réglages niveau » (Général, Ambiance, Robot, Ghost Protocol, Browser Protocol, Chargement) : [docs/33](33-modal-reglages-niveau.md).
