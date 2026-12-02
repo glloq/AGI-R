@@ -1001,9 +1001,10 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await material.getByText('Finition (rugosité, émission, métal)').click();
   await expect(material.getByLabel('Rugosité')).toBeVisible();
   await expect(material.getByLabel('Émission')).toBeVisible();
-  // A wall has nothing to set in « Fonctionnement » nor a reading view: neither is shown.
+  // A wall block has nothing to set in « Fonctionnement »: not shown. Its reading view (E) is
+  // offered folded (only floor-plan structure and lights have none).
   await expect(right.locator('[data-interactions]')).toBeHidden();
-  await expect(right.locator('[data-reading-group]')).toBeHidden();
+  await expect(right.locator('[data-reading-group]')).not.toHaveAttribute('open', '');
   await expect(right.locator('[data-entity-kind]')).toHaveText('Bloc à matériau');
   await expect(signals).toBeHidden();
   // A kit crate (added from the catalogue): colour only, and why.

@@ -32,7 +32,7 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
 
-## Inspecteur contextuel, lots INS-1, INS-2 et INS-4 (2026-12-02)
+## Inspecteur contextuel, lots INS-1, INS-2, INS-4 et INS-5 (2026-12-02)
 
 Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du concepteur (Q1–Q6 acceptées) et lots suivants : [docs/34](34-inspecteur-contextuel.md) ; décision : [ADR 0040](adr/0040-inspecteur-contextuel.md). **Implémenté et testé, non qualifié matériel.**
 
@@ -62,7 +62,19 @@ Base `018087a`, branche `claude/practical-hopper-6ico6k`. Audit, décisions du c
   - Échec 2 : un test lisait la barre d'outils avant son chargement à la demande. Il attend désormais ses 5 boutons.
   - Les deux passent ensuite 2/2. Le nouveau scénario INS-4 (texte sur deux lignes, style Étiquette, retour à Peint) passe.
 - **Tailles** (gzip -9) : module d'édition 55,1 → 55,1 Kio, CSS 8,61 → 8,67 Kio, démarrage inchangé (4,67 Kio).
-- **Prochaines tâches** : INS-3, INS-5, INS-6.
+
+**INS-5 (même jour)** : fiches spécialisées.
+- **Terminal** : réponses en liste (×, « + Ajouter ») et « Tester une réponse », qui donne le verdict du jeu avec `normalizeAnswer`, Ghost Protocol compris.
+- **Levier** : un cran choisi dans l'aperçu se règle au curseur, avec « + Cran après celui-ci » et « Retirer ce cran » (`moveDetent`, `addDetent` et `removeDetent` sont purs et testés).
+- **Portes** : « S'ouvre quand » et « Se déverrouille quand ».
+- **Mécanismes sans réglage** : une ligne d'usage chacun.
+- **Défaut corrigé** : « Lecture (E) » ne se réaffichait pas quand le panneau se remplissait après la sélection. En conséquence, un mur de salle fermée (bloc ordinaire, pas une structure du plan d'étage) propose désormais sa lecture, repliée, conformément à Q2. Le test d'INS-1 qui s'appuyait sur l'ancien défaut est corrigé.
+- **Tailles** (gzip -9) : module d'édition 55,1 → 56,3 Kio, CSS 8,67 → 8,71 Kio.
+- **Vérification** : `npm test` (93 fichiers, 607 tests), typecheck, lint et build passent. E2e à 3 workers : 121/124.
+  - Le test du mur est corrigé comme ci-dessus.
+  - Deux scénarios de jeu en temps réel ont échoué sous charge : « secret visuel moire » et « filtre partiel, diaphragme et matrice photosensible ». Relancés, puis comparés au commit de base `018087a` dans les mêmes conditions (3 workers), « moire » passe 9/9 sur la base comme sur la branche, et « filtre partiel » 4/4 sur la base. Ce sont des échecs de timing sous charge, qui existent indépendamment de l'éditeur.
+  - Le nouveau scénario INS-5 passe.
+- **Prochaines tâches** : INS-3 (couleur et teinte fusionnées, placement Motif répété / Image ajustée exclusif), INS-6 (connexions dans les fiches au-delà des portes, rapport des liaisons d'angle).
 
 ## Éditeur du Lab : bloc fichier, barre de réglages, outil Échelle, panneau Tests retiré (2026-12-02)
 
