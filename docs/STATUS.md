@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-Date : 2026-12-02 (sections « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
+Date : 2026-12-02 (sections « Signaux en crans et nombres », « Inspecteur contextuel », « Éditeur du Lab » et « Réglages niveau »), 2026-12-01 pour le reste. Base : `61b2f62`, puis branche `claude/zen-heisenberg-xhasfb`. Kit low poly, schéma de salle v10, panneaux d’interaction focalisés, fusion statique, packs Blender (kit et textures), Sandbox éditable dans la vue 3D.
 
 Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du sol et du plafond) : [suivi d’avancement](17-suivi-avancement.md).
 
@@ -31,6 +31,31 @@ Vue d’ensemble et prochaines étapes (Sandbox éditable, textures des murs, du
 **Anciens PC : NON QUALIFIÉ.** Les tests navigateur emploient le rendu logiciel. Le Benchmark affiche des statistiques sur les 301 derniers rendus soumis, avec percentiles d’intervalle, travail CPU, compteurs Three.js et ticks perdus. Le temps GPU, les estimations d’octets GPU et le protocole matériel B01–B06 ne sont pas disponibles. Une cadence simulée ou un test headless ne mesure pas le débit présenté sur la machine cible.
 
 Échantillon fonctionnel du dernier test Chromium 156 avec SwiftShader à 1238 × 452 : 10 rendus, 18,0 FPS observés pendant le démarrage, 25 appels et 300 triangles au dernier rendu, aucun tick perdu. Cette fenêtre courte ne correspond pas au protocole de qualification. Sur le build statique, Chromium charge environ 166 Kio de JavaScript minifié à l’ouverture du Studio sans GLB. Le passage au test charge environ 703 Kio supplémentaires pour les modules de rendu et de session, puis le GLB du R-01 de 250 Kio. Après retour au Studio, aucun canvas WebGL de jeu ne reste dans le document actif. Les tailles relevées sont celles des ressources décodées. La RAM réelle reste à mesurer sur les machines cibles.
+
+## Signaux en crans et nombres, lots SN-1 et SN-2 (2026-12-02)
+
+Base `700f988`, branche `claude/practical-hopper-6ico6k`, fusionnée avec `main` `707620c`. Conception et décisions du concepteur (Q1–Q6 acceptées) : [docs/35](35-signaux-crans-et-nombres.md) ; décision : [ADR 0042](adr/0042-signaux-crans-et-nombres.md). **Implémenté et testé, non qualifié matériel.**
+
+- **Schéma v16.**
+  - Deux types de signal : oui/non et nombre. Un levier ou une manivelle envoie son cran (1 à N).
+  - Les pièces qui bougent déclarent leurs `positions` : régulières ou une valeur par cran, en degrés ou en pourcentage. Sans commande, elles se tiennent à la position du cran 1.
+  - Nouveaux mécanismes : `compare` (égal, au moins, au plus, entre, l'un de), `sum`, `number-select`, `to-number`. La transmission devient « × et + ».
+  - Disparaissent : le seuil et la fenêtre d'angle, la somme et le sélecteur d'angle, le rapport `factor` des liaisons, `slider.radians` et `gear.phase`.
+- **Migration v15 → v16 exacte ou refusée** (`content/signal-migration.ts`). Une référence enregistrée avec le moteur à angles avant tout changement (commit `94b1918`, 35 salles, 472 positions des commandes) est rejouée par `tests/signal-equivalence.test.ts`. Les états de tous les mécanismes, les places des portes et coulisses, les orientations des pièces optiques, les inclinaisons des cardans, les ouvertures des diaphragmes et les détecteurs éclairés sont **identiques**.
+- **Instantanés v2** : un instantané v1 (angles) est converti au cran le plus proche (testé).
+- **Panneau du joueur** : inchangé.
+- **Trace des signaux** (diagnostic) : en crans, degrés et pourcentages.
+- **Inspecteur (SN-2)** :
+  - fiche « Positions » (régulières ou une valeur par cran, « Suivre les crans du levier ») ;
+  - fiche « Comparateur », avec la phrase « Actif quand « Levier » est au cran 3 » ;
+  - « *Levier* au cran… » dans les connexions d'une entrée oui/non, qui ajoute et relie un comparateur ;
+  - lignes « Tourne selon le cran de » ;
+  - catalogue complété (Comparateur, Somme, Sélecteur de nombre, Oui/non en nombre) ;
+  - le rapport des liaisons est retiré.
+- **Scènes TypeScript** réécrites au format v16 avec `positionsOfDetents` ; les scènes JSON et les salles de campagne passent par la migration.
+- **Tailles** (gzip -9, après fusion) : module d'édition 56,9 → 58,2 Kio, CSS 8,77 → 8,74 Kio, démarrage 4,67 Kio, page du Lab 11,2 Kio (inchangés). Coût en jeu non mesuré sur matériel.
+- **Vérification** (arbre fusionné avec `main`) : `npm run typecheck`, `npm run lint`, `npm test` (95 fichiers, 650 tests, dont 36 d'équivalence, 7 de signaux en nombres et le test de refus d'une salle intraduisible) et `npm run build` passent. E2e : voir la ligne suivante.
+- **Reste** : SN-3 (sélecteur rotatif, bouton à N positions, clavier à chiffres), nombre d'appuis du compteur en sortie, compte de tours de la manivelle (option), docs/22 et docs/27 encore rédigés en angles.
 
 ## Inspecteur contextuel, lots INS-1 à INS-6 (2026-12-02)
 
