@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mechanismSchema, roomSchema, type Mechanism } from '../src/content/room';
-import { makeTravel, mechanismFields, readTravel, resizePattern, shownNumber, storedNumber, type Field } from '../src/content/mechanism-fields';
+import { addDetent, makeTravel, mechanismFields, mechanismHints, moveDetent, readTravel, removeDetent, resizePattern, shownNumber, storedNumber, type Field } from '../src/content/mechanism-fields';
 import { loadLabScenes } from './lab-scenes';
 
 type Shape = { _zod: { def: { shape?: Record<string, unknown>; options?: readonly Shape[] } } };
@@ -77,5 +77,34 @@ describe('descripteurs des champs de mécanisme (INS-2)', () => {
     expect(resizePattern('000010000', 3, 3, 2, 2)).toBe('0001');
     // At least one lit cell (schema rule): the first one when the lit cells were cut off.
     expect(resizePattern('000000001', 3, 3, 2, 2)).toBe('1000');
+  });
+});
+
+describe('crans du levier édités un par un (INS-5)', () => {
+  const deg = (value: number) => value * Math.PI / 180;
+  const three = [deg(-30), 0, deg(30)];
+
+  it('un cran se déplace entre ses voisins, à 1° au moins, dans ±180°', () => {
+    expect(moveDetent(three, 1, deg(10))[1]).toBeCloseTo(deg(10), 4);
+    expect(moveDetent(three, 1, deg(50))[1]).toBeCloseTo(deg(29), 3);
+    expect(moveDetent(three, 0, deg(-400))[0]).toBeCloseTo(-Math.PI, 4);
+    expect(moveDetent(three, 2, deg(-80))[2]).toBeCloseTo(deg(1), 3);
+  });
+
+  it('un cran s’ajoute à mi-chemin après le cran choisi ; 2 à 12 crans', () => {
+    expect(addDetent(three, 0)).toEqual({ detents: [three[0], Number(deg(-15).toFixed(4)), 0, three[2]], index: 1 });
+    // After the last one: halfway before it.
+    expect(addDetent(three, 2).index).toBe(2);
+    const twelve = Array.from({ length: 12 }, (_, i) => deg(i * 10 - 60));
+    expect(addDetent(twelve, 3).detents).toHaveLength(12);
+    expect(removeDetent(three, 1)).toEqual({ detents: [three[0], three[2]], index: 0 });
+    expect(removeDetent([0, 1], 0).detents).toHaveLength(2);
+  });
+
+  it('chaque mécanisme sans réglage dit ce qu’il fait', () => {
+    for (const [type, fields] of Object.entries(mechanismFields)) {
+      const editable = Object.values(fields as Record<string, Field>).some(field => field.kind !== 'elsewhere');
+      if (!editable) expect(mechanismHints[type as Mechanism['type']], type).toMatch(/^[A-ZÉS]/);
+    }
   });
 });

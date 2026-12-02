@@ -205,3 +205,43 @@ export function resizePattern(pattern: string, columns: number, rows: number, ne
   }
   return cells.includes('1') ? cells : `1${cells.slice(1)}`;
 }
+
+/** Smallest gap between two lever detents (radians), so they stay strictly increasing. */
+const DETENT_GAP = Math.PI / 180;
+const roundAngle = (value: number) => Number(value.toFixed(4));
+
+/**
+ * Lever detents edited one at a time (INS-5): a detent moves between its neighbours (1° apart at
+ * least, within ±180°), a new one goes halfway after the chosen one (or before the last one), and
+ * a lever keeps 2 to 12 detents. Pure, so the inspector and the tests share it.
+ */
+export function moveDetent(detents: readonly number[], index: number, angle: number) {
+  const low = index > 0 ? detents[index - 1]! + DETENT_GAP : -Math.PI;
+  const high = index < detents.length - 1 ? detents[index + 1]! - DETENT_GAP : Math.PI;
+  return detents.map((value, i) => i === index ? roundAngle(Math.min(high, Math.max(low, angle))) : value);
+}
+export function addDetent(detents: readonly number[], after: number) {
+  if (detents.length >= 12) return { detents: [...detents], index: after };
+  const index = Math.min(after, detents.length - 2);
+  const angle = roundAngle((detents[index]! + detents[index + 1]!) / 2);
+  if (angle - detents[index]! < DETENT_GAP) return { detents: [...detents], index: after };
+  return { detents: [...detents.slice(0, index + 1), angle, ...detents.slice(index + 1)], index: index + 1 };
+}
+export function removeDetent(detents: readonly number[], index: number) {
+  if (detents.length <= 2) return { detents: [...detents], index };
+  return { detents: detents.filter((_, i) => i !== index), index: Math.max(0, index - 1) };
+}
+
+/** What a mechanism without settings does, in one line (its section is then this line only). */
+export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
+  plate: 'Active tant que le robot ou un bloc est posé dessus.',
+  zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
+  lamp: 'S’allume quand son entrée est active.',
+  and: 'Active quand ses deux entrées A et B le sont.',
+  or: 'Active quand au moins une de ses entrées A ou B l’est.',
+  xor: 'Active quand une seule de ses entrées A ou B l’est.',
+  not: 'Active quand son entrée ne l’est pas.',
+  'angle-sum': 'Sortie : la somme des angles reçus en A et en B.',
+  'boolean-select': 'Sortie : l’entrée A, ou B quand « select » est active.',
+  'angle-select': 'Sortie : l’angle A, ou B quand « select » est active.',
+};

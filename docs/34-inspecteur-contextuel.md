@@ -1,6 +1,6 @@
 # Inspecteur contextuel — audit et proposition
 
-Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1, INS-2 et INS-4 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
+Statut : décisions du concepteur prises le 2026-12-02 (§ 9, toutes les propositions acceptées) ; INS-1, INS-2, INS-4 et INS-5 implémentés et testés (voir [STATUS](STATUS.md), [ADR 0040](adr/0040-inspecteur-contextuel.md)). Audit sur `018087a` (2026-12-02).
 Contrats en vigueur, que ce document ne remplace pas : [20 AGI-R Studio](20-agir-studio.md), [25 Inspecteur : apparence, UV et objets spécialisés](25-inspecteur-apparence.md) (lots IA-1 à IA-6), [22 Interactions focalisées](22-interactions-focalisees.md), [33 Réglages niveau](33-modal-reglages-niveau.md).
 
 Demande du concepteur : l'inspecteur (panneau de droite de l'éditeur du Lab) ne doit montrer **que ce qui sert à éditer la carte**. Il a deux sujets principaux :
@@ -316,7 +316,7 @@ Repliée par défaut. Résumé sur une ligne quand elle est repliée : « 0,16 �
 | **INS-2 Descripteurs de champs** ✅ | `mechanism-fields.ts`, libellés français, degrés, fin des noms JSON ; champs manquants (§ 3.3) : `presses`, `ratio`, `travel`, `halfAngle`, spectres, `style`, `power`, `disk.face`, `carry` des disquettes, `document.style`, `slider.travel`, `sequence.steps`, `factor` | Unitaire : couverture du schéma ; conversions degrés ↔ radians à l'aller et au retour |
 | **INS-3 Apparence Surface** | Couleur et teinte fusionnées ; placement Motif répété / Image ajustée exclusif ; finition repliée ; sélecteur de faces | Unitaire : couleur sans matériau ↔ teinte ; e2e : placement fit et export |
 | **INS-4 Affichage unifié** ✅ | Onglets de contenu, couleur, style du document, écran de superposition (`match`) ; selon Q3, texte enrichi (police, taille, fond, alignement, lignes : **schéma v15** avec migration) | Unitaire : migration ; e2e : un texte coloré exporté et rejoué ; la superposition d'une salle d'optique est inchangée (test de rejeu) |
-| **INS-5 Fiches spécialisées** | Terminal (réponses en liste, test de réponse) ; portes, coulisse, sortie et ascenseur homogènes ; levier (crans à glisser), compteur, plaques ; console ; disquette par type ; matrice en grille ; lecteur photo par indice ; tout sans bouton Appliquer | e2e terminal, porte et levier : modifier, changer de sélection, revenir, la valeur est gardée ; annulation en une étape |
+| **INS-5 Fiches spécialisées** ✅ | Terminal (réponses en liste, test de réponse) ; portes, coulisse, sortie et ascenseur homogènes ; levier (crans à glisser), compteur, plaques ; console ; disquette par type ; matrice en grille ; lecteur photo par indice ; tout sans bouton Appliquer | e2e terminal, porte et levier : modifier, changer de sélection, revenir, la valeur est gardée ; annulation en une étape |
 | **INS-6 Connexions dans les fiches** | « S'ouvre quand », « Se déverrouille quand », « Allume » dans les fiches ; « Câblage de la salle » sans sélection | e2e : relier depuis une porte, puis voir la ligne côté source |
 | **INS-7 Documentation** | docs/20 et docs/25 mis à jour, STATUS, ADR « inspecteur par descripteurs » | — |
 
@@ -376,7 +376,17 @@ Hauteur mesurée de l'inspecteur, avant → après, à 294 px de large :
 - **Défaut corrigé** : la valeur des curseurs de l'inspecteur flottait par-dessus leur libellé (style global d'`output`).
 - Le contenu se choisit toujours dans une liste, et non dans des onglets. L'écran de superposition, la couleur et le style du document ont été livrés en INS-1 et INS-2.
 
-Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-5 (fiches de terminal avec test de réponse, crans du levier à glisser), INS-6 (connexions dans les fiches, rapport des liaisons d'angle).
+**INS-5 livré (2026-12-02)** :
+- **Terminal** :
+  - une ligne par réponse acceptée, avec ×, et « + Ajouter une réponse » (12 au plus, une au moins) ;
+  - « Tester une réponse » donne aussitôt le verdict du jeu (même règle `normalizeAnswer` : casse, espaces et composition Unicode ignorés) : acceptée, ancien code Ghost Protocol (si le niveau l'active), ou refusée ;
+  - Ghost Protocol reste replié.
+- **Levier** : dans l'aperçu du panneau du joueur, on choisit un cran (clic, glisser ou flèches), puis on le règle au curseur, en degrés. « + Cran après celui-ci » et « Retirer ce cran » complètent l'édition. Les crans restent strictement croissants, à 1° au moins l'un de l'autre, entre 2 et 12, dans ±180° (`moveDetent`, `addDetent`, `removeDetent`, purs et testés). La saisie de tous les crans à la fois reste possible.
+- **Portes** : « S'ouvre quand : … » pour une porte, « Se déverrouille quand : … » pour une sortie verrouillée, avec le nom de la commande.
+- **Mécanismes sans réglage** (plaque, zone, voyant, portes logiques, sélecteurs, somme d'angles) : une ligne dit ce qu'ils font. Un test vérifie que chacun en a une.
+- **Défaut corrigé** : « Lecture (E) » pouvait rester masquée quand le panneau se remplissait après la sélection (elle ne se réaffichait jamais).
+
+Reste : INS-3 (couleur et teinte fusionnées, placement exclusif), INS-6 (connexions dans les fiches au-delà des portes, rapport des liaisons d'angle).
 
 ## 9. Décisions du concepteur (2026-12-02)
 

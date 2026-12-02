@@ -3,7 +3,8 @@ import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
-import { facingChoices, makeTravel, mechanismFields, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
+import { normalizeAnswer } from '../content/answers';
+import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 
@@ -289,7 +290,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
 
   function terminalSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'terminal' }>) {
     const prompt = el('textarea', { rows: 2, value: mechanism.prompt });
-    const answers = el('textarea', { rows: 3, value: mechanism.answers.join('\n') });
     const hint = el('input', { maxLength: 240, value: mechanism.hint ?? '' });
     // Ghost Protocol (docs/31): decoy codes of a former installation, active when the level enables it.
     const decoys = el('textarea', { rows: 2, value: mechanism.ghost?.answers.join('\n') ?? '' });
@@ -297,25 +297,73 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const lines = (area: HTMLTextAreaElement) => area.value.split('\n').map(line => line.trim()).filter(Boolean);
     // Each field applies when it is left (one undo step); an empty question or answer list is refused by the schema.
     prompt.onchange = () => withMechanism<typeof mechanism>(entity, { prompt: prompt.value.trim() });
-    answers.onchange = () => withMechanism<typeof mechanism>(entity, { answers: lines(answers) });
     hint.onchange = () => withMechanism<typeof mechanism>(entity, { hint: hint.value.trim() || undefined });
     decoys.onchange = decoyMessage.onchange = () => {
       const ghostAnswers = lines(decoys);
       if (!ghostAnswers.length && decoyMessage.value.trim()) editor.report('Message Ghost Protocol ignoré : aucun ancien code saisi.');
       withMechanism<typeof mechanism>(entity, { ghost: ghostAnswers.length ? { answers: ghostAnswers, message: decoyMessage.value.trim() || undefined } : undefined });
     };
+    // Accepted answers: one line each, removable; a new line is saved once it is filled.
+    const answers = el('div', { className: 'answer-list' });
+    answers.dataset.field = 'answers';
+    const saveAnswers = () => {
+      const values = [...answers.querySelectorAll<HTMLInputElement>('input')].map(input => input.value.trim()).filter(Boolean);
+      if (!values.length) {
+        editor.report('Le terminal garde au moins une réponse acceptée.');
+        return;
+      }
+      withMechanism<typeof mechanism>(entity, { answers: values });
+    };
+    const answerRow = (value: string, index: number) => {
+      const input = el('input', { value, maxLength: 80 });
+      input.setAttribute('aria-label', `Réponse acceptée ${index + 1}`);
+      input.onchange = saveAnswers;
+      const remove = el('button', { type: 'button', title: 'Retirer cette réponse' }, '×');
+      remove.setAttribute('aria-label', `Retirer la réponse ${index + 1}`);
+      remove.onclick = () => {
+        row.remove();
+        saveAnswers();
+      };
+      const row = el('div', { className: 'answer-row' }, input, remove);
+      return row;
+    };
+    mechanism.answers.forEach((answer, index) => answers.append(answerRow(answer, index)));
+    const add = el('button', { type: 'button', disabled: mechanism.answers.length >= 12 }, '+ Ajouter une réponse');
+    add.onclick = () => {
+      const row = answerRow('', answers.childElementCount);
+      answers.append(row);
+      row.querySelector('input')!.focus();
+      add.disabled = answers.childElementCount >= 12;
+    };
+    // Try an answer with the game's own rule (case, spaces and accents composition ignored).
+    const trial = el('input', { maxLength: 80, placeholder: 'tapez une réponse' });
+    const verdict = el('p', { className: 'answer-verdict' });
+    verdict.setAttribute('role', 'status');
+    verdict.dataset.answerVerdict = '';
+    trial.oninput = () => {
+      const current = editor.document?.entities.find(item => item.id === entity.id)?.mechanism;
+      const given = normalizeAnswer(trial.value);
+      if (!given || current?.type !== 'terminal') {
+        verdict.textContent = '';
+        return;
+      }
+      const ghostOn = editor.document?.settings?.ghostProtocol?.enabled === true;
+      verdict.textContent = current.answers.some(answer => normalizeAnswer(answer) === given) ? '✓ Acceptée : le terminal s’active.'
+        : ghostOn && current.ghost?.answers.some(answer => normalizeAnswer(answer) === given) ? '◐ Ancien code (Ghost Protocol) : message, rien ne s’ouvre.'
+          : '✗ Refusée.';
+    };
     const enabled = editor.document?.settings?.ghostProtocol?.enabled === true;
     const ghost = el('details', { className: 'settings-advanced', open: Boolean(mechanism.ghost) },
       el('summary', {}, 'Ghost Protocol : anciens codes'),
       el('p', { className: 'hint' }, `Codes d’une ancienne installation fictive : le terminal répond par un message sans rien ouvrir. ${enabled ? 'Activé pour ce niveau.' : 'Inactif tant que le niveau ne l’active pas (« Réglages niveau », onglet Ghost Protocol).'}`),
       field('Anciens codes (un par ligne, 4 au plus)', decoys), field('Message (sinon celui du niveau)', decoyMessage));
-    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt), field('Réponses acceptées (une par ligne)', answers), field('Indice facultatif', hint), ghost);
+    return el('section', {}, el('h3', {}, 'Terminal'), field('Question', prompt),
+      el('div', { className: 'answers-field' }, el('span', {}, 'Réponses acceptées'), answers, add),
+      field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
   }
 
-  /**
-   * What the player will see in the focus panel of a crank or lever (docs/22): the same dial or
-   * detent arc, read-only. Lever detents are edited here in degrees (a list, not a simple field).
-   */
+  /** The lever detent being edited, by lever (kept while the panel is drawn again). */
+  const chosenDetent = new Map<string, number>();
   async function stepSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'crank' | 'lever' }>) {
     // Same widgets as the game panels, loaded only when a crank or lever is selected.
     const { degrees, detentsWidget, dialWidget } = await import('./focus-widgets');
@@ -326,7 +374,38 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       section.append(dialWidget({ label: entity.label, stops: mechanism.stops, index: 0 }).element);
       return section;
     }
-    section.append(detentsWidget({ label: entity.label, angles: mechanism.detents, index: 0 }).element);
+    // The detent being edited: chosen in the preview (click, drag or arrows), then set with the slider.
+    const detents = mechanism.detents;
+    const chosen = Math.min(chosenDetent.get(entity.id) ?? 0, detents.length - 1);
+    const save = (next: readonly number[], index: number, focus: string) => {
+      chosenDetent.set(entity.id, index);
+      redraw(() => update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as typeof mechanism), detents: [...next] } })), focus);
+    };
+    const preview = detentsWidget({ label: `Cran à régler de ${entity.label}`, angles: detents, index: chosen, choose: index => {
+      chosenDetent.set(entity.id, index);
+      void render(true).then(() => container.querySelector<HTMLElement>('[data-detent-angle]')?.focus());
+    } });
+    const angle = el('input', { type: 'range', min: '-180', max: '180', step: '1', value: String(degrees(detents[chosen]!)) });
+    angle.dataset.detentAngle = '';
+    const shown = el('output', {}, `${degrees(detents[chosen]!)}°`);
+    angle.oninput = () => { shown.textContent = `${angle.value}°`; };
+    angle.onchange = () => save(moveDetent(detents, chosen, angle.valueAsNumber * Math.PI / 180), chosen, '[data-detent-angle]');
+    const add = el('button', { type: 'button', disabled: detents.length >= 12 }, '+ Cran après celui-ci');
+    add.dataset.detentAdd = '';
+    add.onclick = () => {
+      const next = addDetent(detents, chosen);
+      save(next.detents, next.index, '[data-detent-add]');
+    };
+    const remove = el('button', { type: 'button', disabled: detents.length <= 2 }, 'Retirer ce cran');
+    remove.dataset.detentRemove = '';
+    remove.onclick = () => {
+      const next = removeDetent(detents, chosen);
+      save(next.detents, next.index, '[data-detent-remove]');
+    };
+    section.append(preview.element,
+      el('label', { className: 'range-field' }, el('span', {}, `Cran ${chosen + 1} sur ${detents.length} : `, shown), angle),
+      el('div', { className: 'actions' }, add, remove));
+    // Every detent at once, typed (fast for a known setting).
     const list = el('input', { value: mechanism.detents.map(degrees).join(' ; ') });
     list.dataset.field = 'detents';
     list.onchange = () => {
@@ -340,6 +419,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       void render(true);
     };
     section.append(field('Crans (degrés, croissants, 2 à 12)', list));
+    section.querySelector('.hint')!.textContent = 'Aperçu du panneau ouvert avec E. Choisissez un cran (clic, glisser ou flèches), puis réglez-le au curseur.';
     return section;
   }
 
@@ -415,10 +495,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity) => {
+  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.') => {
     const room = editor.document;
     const sources = room?.links.filter(link => link.to === entity.id).map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    return sources.length ? `Commandée par : ${sources.join(', ')}.` : 'Rien ne la commande encore : reliez un interrupteur, une plaque ou un terminal dans « Connexions » ci-dessous.';
+    return sources.length ? `${lead} : ${sources.join(' ou ')} est actif.` : none;
   };
 
   /** Direction and distance of a travel vector (door, slider): applies at once. */
@@ -441,6 +521,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     return el('section', {}, el('h3', {}, 'Sortie'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
+      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Connexions » ci-dessous.'))] : []),
       el('p', { className: 'hint' }, 'Le robot quitte la salle en la franchissant ; dans une campagne, elle mène à la salle suivante.'));
   }
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
@@ -644,6 +725,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else section.append(control);
     }
     if (fine.childElementCount > 1) section.append(fine);
+    // Nothing to set: one line says what it does (its connections set the rest).
+    const hint = mechanismHints[mechanism.type];
+    if (section.childElementCount === 1 && hint) section.append(el('p', { className: 'hint' }, hint));
     return section.childElementCount > 1 ? section : undefined;
   }
 

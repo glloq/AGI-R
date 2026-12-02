@@ -337,7 +337,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (current) home.querySelector('summary')!.after(settings);
       else home.append(settings);
     }
-    q<HTMLElement>('[data-reading-group]').hidden = !profile?.reading;
     // Actions on the selection (bar over the view): greyed out while nothing is selected.
     for (const control of topBar.querySelectorAll<HTMLButtonElement>('[data-edit-copy], [data-edit-link-parent], [data-edit-unlink-parent], [data-edit-hide], [data-edit-pin]')) control.disabled = !current;
     tools<HTMLButtonElement>('[data-edit-paste]').disabled = !clipboard;
@@ -366,7 +365,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const used = [q<HTMLElement>('[data-colliders-label]'), q<HTMLElement>('[data-decal-behaviour]'), q<HTMLElement>('[data-signal-fields]')]
       .some(element => !element.hidden);
     q<HTMLElement>('[data-interactions]').hidden = !entity() || (!used && !settings.childElementCount);
-    q<HTMLElement>('[data-reading-group]').hidden ||= !q<HTMLElement>('[data-reading-slot]').childElementCount;
+    // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
+    const current = entity();
+    q<HTMLElement>('[data-reading-group]').hidden = !current || !inspectorProfile(current).reading || !q<HTMLElement>('[data-reading-slot]').childElementCount;
   }
   new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-object-settings]'), { childList: true });
   new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-reading-slot]'), { childList: true });

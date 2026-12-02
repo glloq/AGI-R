@@ -1359,3 +1359,44 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   decal = room.entities.find((entity: { id: string }) => entity.id === 'decal-1');
   expect(decal.mechanism.textStyle).toBeUndefined();
 });
+
+test('fiches : terminal (réponses en liste, test de réponse), crans du levier un par un, mécanisme sans réglage (INS-5)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=focus');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  const settings = page.locator('[data-object-settings]');
+  await selectEntity(page, 'terminal');
+  // Its reading view (E) is offered, folded (it is filled after the selection).
+  await expect(page.locator('[data-reading-group]')).toBeVisible();
+  // A trial uses the game's rule: case and surrounding spaces do not matter.
+  const trial = settings.getByLabel('Tester une réponse');
+  await trial.fill('  HUIT ');
+  await expect(settings.locator('[data-answer-verdict]')).toContainText('Acceptée');
+  await trial.fill('neuf');
+  await expect(settings.locator('[data-answer-verdict]')).toContainText('Refusée');
+  // One more accepted answer, then the first one removed.
+  await settings.getByRole('button', { name: '+ Ajouter une réponse' }).click();
+  await settings.getByLabel('Réponse acceptée 3').fill('Neuf');
+  await settings.getByLabel('Réponse acceptée 3').blur();
+  await selectEntity(page, 'terminal');
+  await expect(settings.getByLabel('Réponse acceptée 3')).toHaveValue('Neuf');
+  await settings.getByRole('button', { name: 'Retirer la réponse 1' }).click();
+  // The lever: a detent added after the first one (chosen by default), then moved with the slider.
+  await selectEntity(page, 'lever');
+  const preview = settings.locator('[data-step-preview="lever"]');
+  await expect(preview.locator('.step-mark')).toHaveCount(3);
+  await preview.getByRole('button', { name: '+ Cran après celui-ci' }).click();
+  await expect(preview.locator('.step-mark')).toHaveCount(4);
+  await expect(preview).toContainText('Cran 2 sur 4');
+  const slider = preview.locator('[data-detent-angle]');
+  await slider.fill('-10');
+  await slider.dispatchEvent('change');
+  await expect(preview).toContainText('-10°');
+  // A mechanism without settings says what it does.
+  await selectEntity(page, 'crank-lamp');
+  await expect(settings).toContainText('S’allume quand son entrée est active.');
+  const room = await downloadRoom(page);
+  const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
+  expect(byId('terminal').answers).toEqual(['huit', 'Neuf']);
+  expect(byId('lever').detents.map((value: number) => Math.round(value * 180 / Math.PI))).toEqual([-34, -10, 0, 34]);
+});
