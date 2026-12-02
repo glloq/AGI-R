@@ -334,17 +334,24 @@ Chaque lot :
 |---|---|---|
 | **LO-1** | A1 (PCF une lecture) et test de lisibilité des ombres-indices en éco, normal et Qualité | Gain mesuré le plus fort, faible risque |
 | **LO-2** | B2 (alignement logique/image) et test de parité d'éclairage ; E5 | Cohérence de jeu, coût de rendu nul |
-| **LO-3** | C1, C2, D1, D2, D3 : veilleuses, plancher de noir, témoins non tone-mappés, langage lumineux, clignotement synchronisé, règles `level-checks` | Game design du noir et des témoins, coût nul |
+| **LO-3** | C1, C2, C4, D1, D2, D3 : veilleuses, plancher de noir, ombre de la lampe du robot dans le noir, témoins non tone-mappés, langage lumineux réglable dans le modal du niveau, clignotement synchronisé, règles `level-checks`, total du budget affiché (projecteur compris) | Game design du noir et des témoins, coût nul |
 | **LO-4** | B1 (flaques peintes) et A7 (contact orienté) | Fin de la « salle éteinte » en éco pour le prix d'un appel |
 | **LO-5** | A4 (calques d'ombre), A6 (proxys `SHADOW_`), règles F | Moins de travail par passe, contrat d'import |
 | **LO-6** | E1 (spéculaire analytique), E2 (environnement ciblé), E3 (miroirs) | Matériaux homogènes entre profils |
-| **LO-7** | A2 (ombre planaire : indice et robot), C4 | Indice net partout, une carte en moins |
-| **LO-8** | B5 et B6 (lumière cuite par pièce et sonde) | Plus gros gain structurel pour les salles à plan, plus gros lot |
+| **LO-7** | A2 (ombre planaire : indice et robot) | Indice net partout, une carte en moins |
+| **LO-8** | B5 et B6 (lumière cuite par pièce et sonde), lumières fixes déduites par le moteur (ADR 0045) | Plus gros gain structurel pour les salles à plan, plus gros lot |
 | **LO-9** | A3, A5, B3, B4, D4, D5, E4, selon mesures | Gains à confirmer sur GPU réel |
 
-## 9. Questions ouvertes
+## 9. Décisions du concepteur (2026-12-02)
 
-1. Le **budget de docs/03** doit-il intégrer explicitement les spots du projecteur (§ 4.3), ou garder le plafond séparé de docs/27 ?
-2. **C4** : la lampe du robot doit-elle obtenir une ombre en éco dans une salle sombre ? Cela fait une carte 512² de plus, mais c'est le cœur du jeu dans le noir.
-3. **Langage lumineux (D2)** : palette imposée aux auteurs, ou seulement proposée par défaut ?
-4. **B5** : déclarer explicitement une lampe « fixe » (cuite), ou déduire « jamais commutée, rien de mobile dans sa portée » ?
+Consignées dans l'[ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md) et dans le tableau de [docs/03](03-performance.md).
+
+1. **Budget** : les spots du projecteur **sont comptés** dans le total par profil, avec des créneaux réservés (plafond de docs/27 inchangé). Ils ne prennent pas ceux des lampes de salle.
+2. **C4 accepté** : dans une salle sombre (pas de soleil, ambiance sous 0,4), la lampe du robot projette une ombre dans tous les profils, éco compris. Cela donne un créneau de plus, décidé au chargement.
+3. **Langage lumineux (D2)** : proposé par défaut, réglable par niveau dans le modal « Réglages du niveau » (onglet Ambiance, section « Langage lumineux » : couleurs, motifs de clignotement, intensité des veilleuses).
+4. **Lumières fixes (B5)** : pas de champ pour l'auteur. Le moteur déduit le rendu des paramètres de la lumière. Spot d'indice, lampe à `shadows` et lampe portée par un objet mobile restent dynamiques. Toute autre lampe, commutée ou non, devient fixe : lumière cuite et sonde par pièce, commutation par un facteur allumé/éteint.
+
+**Lots mis à jour** :
+- LO-3 comprend C4, les réglages du modal et le champ facultatif du schéma ;
+- LO-7 se limite à A2 ;
+- LO-8 applique la classification de la décision 4.

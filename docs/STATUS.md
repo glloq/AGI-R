@@ -14,7 +14,11 @@ Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-a
   - modèles importés sans proxy d'ombre ;
   - spots du projecteur hors du tableau de budget ;
   - reflets réservés au profil Fluidité.
-- **Propositions** : astuces A1–A7, B1–B6, C1–C4, D1–D6, E1–E5, règles F, groupées en lots LO-1 à LO-9. Le premier lot proposé est LO-1 (PCF à une lecture, +38 % mesuré) avec un test de lisibilité des ombres-indices. Quatre questions ouvertes pour le concepteur (§ 9).
+- **Propositions** : astuces A1–A7, B1–B6, C1–C4, D1–D6, E1–E5, règles F, groupées en lots LO-1 à LO-9. Le premier lot proposé est LO-1 (PCF à une lecture, +38 % mesuré) avec un test de lisibilité des ombres-indices. Décisions du concepteur prises le même jour, sans implémentation ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md), § 9 de l'audit) :
+  - spots du projecteur comptés dans le budget de docs/03 (créneaux réservés) ;
+  - ombre de la lampe du robot dans les salles sombres, dans tous les profils ;
+  - langage lumineux proposé par défaut, réglable dans le modal « Réglages du niveau » ;
+  - lumières fixes déduites par le moteur, sans champ pour l'auteur.
 
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
 
