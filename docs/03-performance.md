@@ -16,6 +16,7 @@
 | Draw calls principaux | 50 | 100 | 200 |
 | Lumières dynamiques | 2 | 3 | 6 |
 | Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)), sauf la lampe du robot dans une salle sombre : +1 ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 2 | 3 |
+| Lampes de salle éclairées au sommet, hors budget dynamique : sans ombre ni reflet, aucune lumière du moteur de rendu ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md)) | 8 | 8 | 8 |
 | Spots du projecteur photo (créneaux réservés, avec ombre, comptés dans le total, [ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 3 | 3 | 3 |
 | **Total lumières dynamiques, pire cas** | 5 | 6 | 9 |
 | **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 5 | 6 |

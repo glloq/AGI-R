@@ -75,6 +75,6 @@ L'audit complet est docs/38 ; les décisions du concepteur sont dans l'ADR 0045.
 | LO-2 (B2) | Alignement de la logique et de l'image, test de parité d'éclairage | Documenté uniquement |
 | B3 (LO-9) | Saut des lumières sans effet dans le shader | **Essayé, écarté sur mesure** (ADR 0049) |
 | LO-3 (D2) | Langage lumineux réglable par niveau | Documenté uniquement |
-| LO-8 (B5, B6) | Lumières fixes cuites par pièce | Documenté uniquement ; c'est le plus gros gain restant côté pixels |
+| LO-8 (B5, B6) | Lumières fixes | **Fait le 2026-12-03 sous une autre forme** : lampes sans ombre calculées au sommet ([22](22-lampes-fixes-au-sommet.md)) ; gain par pixel à mesurer sur matériel |
 
 Hybride statique / variable / dynamique : aujourd'hui toutes les lampes de salle sont dynamiques, plafonnées par le budget du profil ; le classement « fixe » déduit par le moteur (ADR 0045 § 4) n'est pas implémenté. Le compilateur de niveau porte déjà les données nécessaires pour le faire (lampes, demandes d'ombre, corps mobiles) ; il ne le fait pas encore.

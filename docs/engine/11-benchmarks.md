@@ -234,6 +234,24 @@ Question de l'audit structurel ([01 § 10](01-audit-structurel.md)) : `View` por
 
 Détail et tableau : [21 § 5](21-profil-graphique-initial.md). Player, première salle, robot tournant sur place, rendu logiciel (**NON QUALIFIÉ**) : en 1920×1080, « Normal » tient 12,8 à 13,5 images par seconde, « Économique » 20,0 ; une visite sans choix gardé commence en « Économique » si le rendu logiciel est annoncé, y passe après environ 7 s de dessin sinon. En 1280×720 la cadence est tenue en « Normal » : aucune bascule.
 
+## 13. Lampes sans ombre éclairées au sommet (LO-8, D29)
+
+Détail, variantes et tableaux : [22 § 6](22-lampes-fixes-au-sommet.md). `tools/engine-audit/draw-calls.mjs`, 1280×720, robot tournant sur place 6 s, deux passes alternées entre `05d5e62` et la variante, rendu logiciel (**NON QUALIFIÉ**). Données : `data/draw-calls-lo8*.json` (`lo8` : borne haute ; `lo8b` : par pixel et sommet sans découpe ; `lo8c` : découpe de tout le décor ; `lo8e` : état final).
+
+| Mesure | Résultat |
+|---|---|
+| Borne haute (lampes sans ombre retirées) | Normal +8 à +25 %, Qualité +9 à +28 % : c'est ce que ces lampes coûtent par pixel |
+| Diffus par pixel sans reflet | Normal −31 à −38 % : écarté |
+| Au sommet sans découpe | Normal +1 à +18 %, mais taches de lumière perdues sur les sols et les murs : écarté |
+| Au sommet, tout le décor découpé | Normal −3 à +9 %, Qualité −3 à −13 %, jusqu'à huit fois plus de triangles : écarté |
+| **État final** (faces atteintes seulement, profils concernés seulement) | Économique 0 à +2 % (plafonné à 20) ; Normal −6 à +11 % ; Qualité −9 à −3 %, dont −3 à −4 % sur trois scènes au plan inchangé (bruit de la passe) |
+| Triangles par image, état final | × 2 à × 5 dans les scènes à lampes (au plus 9 308, pour un budget de 30 000 en Économique) |
+| Lampes éteintes par le budget | 6 sur 7 (`lumieres`, Économique), 3 sur 4 (`hauteurs`, Économique), 2 sur 4 (`hauteurs`, Normal) → **0** partout |
+| Programmes liés quand une lampe au sommet s'allume | 0 (test navigateur) |
+| Fuite à travers un mur mitoyen | 0,000 de luminance d'écart avec la lampe par pixel (0,030 avant la lecture de la pièce au centre de la cellule) |
+
+Lecture : aucun gain de cadence établi en rendu logiciel, qui paie les sommets au prix des pixels ; le gain mesuré est que toutes les lampes éclairent, à coût égal. L'économie par pixel sur carte graphique reste à mesurer.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -248,6 +266,7 @@ Détail et tableau : [21 § 5](21-profil-graphique-initial.md). Player, premièr
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |
 | Boucle au repos sur un ancien PC et dans Firefox | NON MESURÉ (§ 9) |
+| Lampes au sommet sur une vraie carte : économie par pixel, coût des sommets, durée de la reconstruction du décor au changement de profil | NON MESURÉ (§ 13) |
 | Coût d'un appel de dessin sur une vraie carte | NON MESURÉ (§ 10 : fusion des corps immobiles sans gain de temps en rendu logiciel) |
 | Coût d'un projecteur à disquette allumé sur une vraie carte | NON MESURÉ ([20 § 7](20-projecteur-a-disquette.md) : ≈ −30 % d'images/s en Normal en rendu logiciel) |
 | Seuils du profil initial sur HD 4400 / HD 520 | NON MESURÉ (§ 12 : réglés en rendu logiciel ; à vérifier : ni bascule à tort, ni machine lente laissée en « Normal ») |

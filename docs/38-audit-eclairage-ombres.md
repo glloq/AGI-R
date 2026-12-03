@@ -218,7 +218,7 @@ Le reste (tone mapping, contact, émissif, sonde, masque) pèse moins de 5 %. **
 | H1 | **Pénombre** : la logique utilise un cône net (`illuminates`). L'image passe à pleine lumière seulement dans `angle × (1 − pénombre)` : 12° sur les 30° de la lampe du robot, 65 % de l’angle pour les spots de salle (pénombre 0,35). | Un capteur au bord du cône est actif sans paraître éclairé. | Moyenne |
 | H2 | **Portée** : la logique éclaire jusqu'à `range`. Three atténue par `(1 − (d/range)⁴)²` : 35 % à 0,8 × range, 12 % à 0,9 × range. | Même effet en bout de portée. | Moyenne |
 | H3 | **Murs sans plan** : dans une salle écrite à la main, la lumière traverse les murs à l'image (pas de masque), mais pas dans la logique (occlusion). | Une pièce voisine éclairée « à travers » le mur ; un capteur derrière le mur reste éteint. | Faible à moyenne |
-| H4 | **Lampes hors budget** : luminaire brillant, aucune lumière émise. La logique la voit allumée (capteurs). | En éco, une salle à trois lampes semble éteinte aux deux tiers ; un capteur réagit à une lampe « qui n'éclaire rien ». | Moyenne |
+| H4 | **Lampes hors budget** : luminaire brillant, aucune lumière émise. La logique la voit allumée (capteurs). | En éco, une salle à trois lampes semble éteinte aux deux tiers ; un capteur réagit à une lampe « qui n'éclaire rien ». **Corrigé le 2026-12-03** : les lampes sans créneau éclairent au sommet, 8 à la fois ([docs/engine/22](engine/22-lampes-fixes-au-sommet.md)) ; il ne reste que les salles de plus de 8 lampes sans ombre. | Moyenne |
 | H5 | **Soleil et capteurs** : le soleil éclaire un capteur à l'image, mais la logique ne le compte pas. | Un capteur en plein soleil reste éteint. Les ADR le documentent, mais rien ne le montre au joueur. | Faible |
 | H6 | **Noir sans repère** : les commandes inactives ne sont pas émissives. | Dans le noir, on ne trouve pas l'interrupteur qui rallume. | **Forte** pour le game design |
 | H7 | **Langage lumineux non formalisé** : la couleur des témoins est celle de l'entité ; l'état se lit à l'intensité seulement ; aucun clignotement, aucune forme. | Pas de grammaire lisible d'un niveau à l'autre. Le daltonisme est couvert par la luminance seule. | Moyenne |
@@ -254,7 +254,7 @@ Gain **mesuré** = déjà chiffré en rendu logiciel. **Estimé** = à mesurer.
 
 | ID | Astuce | Gain | Risque, coût d'intégration |
 |---|---|---|---|
-| **B1** | **Flaques de lumière peintes** : pour toute lampe sans créneau dynamique (hors budget, lumières du plan), un disque additif au sol (ellipse pour un spot) et une bande sur les murs proches, fusionnés en un appel. L'opacité suit l'état on/off. | Estimé : une salle éco garde l'allure d'une salle éclairée pour le prix des ombres de contact (1 %) | Corrige H4. Couleur de la lampe, intensité bornée. Faible. |
+| **B1** | **Flaques de lumière peintes** : pour toute lampe sans créneau dynamique (hors budget, lumières du plan), un disque additif au sol (ellipse pour un spot) et une bande sur les murs proches, fusionnés en un appel. L'opacité suit l'état on/off. | Estimé : une salle éco garde l'allure d'une salle éclairée pour le prix des ombres de contact (1 %) | Corrige H4. Couleur de la lampe, intensité bornée. Faible. **Sans objet depuis le 2026-12-03** : une lampe sans créneau éclaire réellement sol, murs et objets, au sommet (ADR 0056). |
 | **B2** | **Alignement de la logique et de l'image** : dériver l'angle Three de l'angle logique pour que le bord logique tombe au milieu de la pénombre (`angle_three = angle_logique / (1 − pénombre / 2)`). Faire de même pour la portée (portée visuelle = portée / 0,8). Ajouter un **test de parité d'éclairage** (sur le modèle de `optics-parity`) : sur des points échantillonnés, état logique contre atténuation Three au-dessus d'un seuil. | Aucun coût de rendu | Corrige H1 et H2. Changement visuel léger des salles existantes : contraste à revérifier. Faible. |
 | **B3** | **Saut des lumières inutiles dans le shader** : dans le patch du masque, tester la pièce **avant** la BRDF, et ajouter un test de portée (`d > range` → suivant). Les branches sont cohérentes par pièce. | Estimé : élevé dans les salles à plan à plusieurs lampes | Dépend du texte de `lights_fragment_begin`, déjà verrouillé par un test. À mesurer sur HD 4400 (branchement dynamique). Moyen. |
 | **B4** | **Masque de pièce pour les salles écrites à la main** : générer une grille depuis les murs solides quand il n'y a pas de plan, ou proposer « convertir en plan ». | Aucun coût supplémentaire (le masque existe) | Corrige H3. Moyen. |
@@ -339,7 +339,7 @@ Chaque lot :
 | **LO-5** | A4 (calques d'ombre), A6 (proxys `SHADOW_`), règles F | Moins de travail par passe, contrat d'import |
 | **LO-6** | E1 (spéculaire analytique), E2 (environnement ciblé), E3 (miroirs) | Matériaux homogènes entre profils |
 | **LO-7** | A2 (ombre planaire : indice et robot) | Indice net partout, une carte en moins |
-| **LO-8** | B5 et B6 (lumière cuite par pièce et sonde), lumières fixes déduites par le moteur (ADR 0045) | Plus gros gain structurel pour les salles à plan, plus gros lot |
+| **LO-8** | B5 et B6 (lumière cuite par pièce et sonde), lumières fixes déduites par le moteur (ADR 0045) | Plus gros gain structurel pour les salles à plan, plus gros lot. **Fait le 2026-12-03 sous une autre forme** ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md), [docs/engine/22](engine/22-lampes-fixes-au-sommet.md)) : lampes sans ombre calculées au sommet à chaque image, 8 à la fois, sans donnée cuite ni sonde ; toutes les lampes éclairent dans tous les profils ; cadence inchangée en rendu logiciel, économie par pixel non mesurée sur matériel |
 | **LO-9** | A3, A5, B3, B4, D4, D5, E4, selon mesures | Gains à confirmer sur GPU réel |
 
 ## 9. Décisions du concepteur (2026-12-02)
@@ -354,4 +354,4 @@ Consignées dans l'[ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.
 **Lots mis à jour** :
 - LO-3 comprend C4, les réglages du modal et le champ facultatif du schéma ;
 - LO-7 se limite à A2 ;
-- LO-8 applique la classification de la décision 4.
+- LO-8 applique la classification de la décision 4. Fait le 2026-12-03 : la classification est appliquée par `planLights` ; la lumière n'est pas cuite mais calculée au sommet (ADR 0056), et B6 n'a plus d'objet (les objets mobiles sont éclairés par les mêmes lampes).

@@ -798,6 +798,73 @@ test('lampes et murs : le plafonnier d’une pièce n’éclaire pas la pièce v
   expect(east).toBeLessThan(west * 0.4);
 });
 
+/** Mean luminance of each cell of a 6 × 3 grid laid over the game view. */
+async function gridLuminance(page: Page) {
+  const shot = (await page.locator('canvas[data-robot-model]').screenshot()).toString('base64');
+  return page.evaluate(async data => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const width = Math.floor(image.width / 6);
+    const height = Math.floor(image.height / 3);
+    const cells: number[] = [];
+    for (let row = 0; row < 3; row++) {
+      for (let column = 0; column < 6; column++) {
+        const pixels = context.getImageData(column * width, row * height, width, height).data;
+        let sum = 0;
+        for (let i = 0; i < pixels.length; i += 4) sum += (0.2126 * pixels[i]! + 0.7152 * pixels[i + 1]! + 0.0722 * pixels[i + 2]!) / 255;
+        cells.push(sum / (pixels.length / 4));
+      }
+    }
+    return cells;
+  }, shot);
+}
+
+test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièce comme la lampe par pixel', async ({ page }) => {
+  // The fixture, the robot moved next to the shared wall of the east room: ahead of it, the wall
+  // whose first cell starts on the axis of that wall. The lamp hangs in the west room, 60 cm
+  // behind. Without a shadow, « Normal » lights it at the vertices of the cut decor
+  // (docs/engine/22); with a shadow it is a light of the renderer, tested at every fragment.
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/lampe-et-mur.json', 'utf8'));
+  const variant = (shadows: boolean) => ({
+    name: 'lampe-et-mur.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({
+      ...fixture,
+      spawn: [0.9, 0, 0.6],
+      entities: fixture.entities.map((entity: { id: string; mechanism?: object }) =>
+        entity.id === 'plafonnier' ? { ...entity, mechanism: { ...entity.mechanism, shadows } } : entity),
+    })),
+  });
+  const canvas = page.locator('canvas[data-robot-model]');
+  const seen = async (shadows: boolean) => {
+    await page.goto('./?page=studio');
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+    await page.getByRole('button', { name: 'Charger' }).click();
+    await page.locator('[data-room-file]').setInputFiles(variant(shadows));
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Lampe et mur');
+    await page.getByRole('button', { name: 'Tester', exact: true }).click();
+    await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    await expect(canvas).toHaveAttribute('data-fixed-lights', shadows ? '0' : '1');
+    await expect(canvas).toHaveAttribute('data-lights-culled', '0');
+    await expect(canvas).toHaveAttribute('data-robot-position', /^0\.9/);
+    await page.waitForTimeout(1500);
+    return gridLuminance(page);
+  };
+  const perPixel = await seen(true);
+  const fixed = await seen(false);
+  const worst = Math.max(...fixed.map((value, index) => Math.abs(value - perPixel[index]!)));
+  console.log(`lampe-et-mur en jeu ${JSON.stringify({ worst: Number(worst.toFixed(3)), fixed: fixed.map(value => Number(value.toFixed(3))) })}`);
+  // Looked up at the vertex, the room of that first cell was the lamp's: the cell was lit.
+  expect(worst).toBeLessThan(0.02);
+});
+
 test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale et ses ombres, dans chaque profil', async ({ page }) => {
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');
@@ -823,6 +890,65 @@ test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale e
   await expect(canvas).toHaveAttribute('data-lights-culled', '0');
   await setProfile(page, 'fluid');
   await expect(canvas).toHaveAttribute('data-shadow-lights', '1,0,1');
+});
+
+test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans compiler de shader, par pixel en Qualité', async ({ page }) => {
+  // Counts the shader programs linked by the page.
+  await page.addInitScript(() => {
+    const counter = window as unknown as { agiLinks: number };
+    counter.agiLinks = 0;
+    const link = WebGL2RenderingContext.prototype.linkProgram;
+    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+      counter.agiLinks++;
+      return link.call(this, program);
+    };
+  });
+  const links = () => page.evaluate(() => (window as unknown as { agiLinks: number }).agiLinks);
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // With its shadow the bulb is a light of the renderer, in every profile.
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
+  // The author takes its shadow away.
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.getByRole('button', { name: 'Sources lumineuses de la salle…' }).click();
+  const panel = page.getByRole('dialog', { name: 'Sources lumineuses' });
+  await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
+  await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();
+  // In the editor the lamp stays a light of the renderer (objects are kept apart, uncut).
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
+  await page.getByRole('button', { name: 'Tester', exact: true }).click();
+  await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+  // In play, « Normal » lights it at the vertices: no light of the renderer, nothing put out.
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '1');
+  await expect(canvas).toHaveAttribute('data-lights-culled', '0');
+  await expect(canvas).toHaveAttribute('data-shadow-lights', '0,0,1');
+  await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 30_000 });
+  await canvas.focus();
+  await approachPrompt(page, 1.107, 'Interrupteur de la lampe');
+  await page.waitForTimeout(600);
+  const dark = await viewLuminance(page);
+  const before = await links();
+  await page.keyboard.press('e');
+  await expect(page.locator('[data-trace]')).toContainText('centre-lamp · actif');
+  await page.waitForTimeout(800);
+  const lit = await viewLuminance(page);
+  const after = await links();
+  console.log(`lampe au sommet ${JSON.stringify({ dark: Number(dark.toFixed(3)), lit: Number(lit.toFixed(3)), links: after - before })}`);
+  expect(dark).toBeLessThan(0.12);
+  expect(lit).toBeGreaterThan(dark * 2.5);
+  // Switching a lamp of the fixed path writes uniforms: no program is built.
+  expect(after - before).toBe(0);
+  await setProfile(page, 'eco');
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '1');
+  await expect(canvas).toHaveAttribute('data-lights-culled', '0');
+  // « Qualité » has the budget to compute it per pixel, with its highlight.
+  await setProfile(page, 'fluid');
+  await expect(canvas).toHaveAttribute('data-fixed-lights', '0');
+  await expect(canvas).toHaveAttribute('data-lights-culled', '0');
 });
 
 test('sources lumineuses : toutes les lumières, ombres par profil, réglage immédiat et vue d’édition', async ({ page }) => {
@@ -852,7 +978,8 @@ test('sources lumineuses : toutes les lumières, ombres par profil, réglage imm
   const intensity = panel.getByLabel('Lampe centrale : intensité');
   await intensity.fill('9');
   await panel.getByLabel('Lampe centrale : ombre portée').uncheck();
-  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot');
+  // Without a shadow, the bulb is lit at the vertices in « Normal » (docs/engine/22).
+  await expect(panel.locator('[data-shadow-profile="normal"]')).toHaveText('Normal : lampe du robot · 1 lampe(s) éclairée(s) au sommet, sans reflet ni ombre');
   await panel.getByRole('button', { name: 'Fermer les sources lumineuses' }).click();
   await expect(panel).toBeHidden();
   // The edit view lighting is a tool of the tab « Ambiance ».

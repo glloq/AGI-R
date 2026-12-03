@@ -35,6 +35,7 @@ import type { KitPack } from './kit/pack';
 import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
+import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
@@ -155,6 +156,21 @@ export class View {
   }
   private movingIndex: { room: World['room'] | undefined; byId: Map<string, World['room']['entities'][number]> } | undefined;
   /** Which lights got a shadow slot in the current profile (sun, robot lamp, room lights). */
+  /** The static decor was built cut for the lamps lit at the vertices (docs/engine/22). */
+  private staticCut = false;
+
+  /**
+   * Builds the merged static decor. When the profile lights lamps at the vertices, the large
+   * faces those lamps reach are cut into a grid; otherwise the decor keeps its few triangles.
+   */
+  private buildStatics() {
+    for (const mesh of this.staticMeshes) this.kit.release(mesh);
+    const lamps = this.roomLights.fixable;
+    this.staticCut = lamps.length > 0;
+    this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
+    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+  }
+
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
   /** Pose of the robot when its lamp's shadow was last drawn. */
   private lampShadowKey = 'init';
@@ -258,7 +274,10 @@ export class View {
     this.roomLights = new RoomLights(this.scene, world);
     this.roomMask = new RoomLightMask(world.room.floorPlan);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
-    this.scene.onBeforeRender = (_renderer, scene, camera) => this.roomMask.prepare(scene as T.Scene, camera);
+    this.scene.onBeforeRender = (_renderer, scene, camera) => {
+      this.roomMask.prepare(scene as T.Scene, camera);
+      this.roomLights.prepare(scene as T.Scene);
+    };
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
@@ -283,8 +302,7 @@ export class View {
     this.wires.frustumCulled = false;
     this.scene.add(this.wires);
     this.statics = statics;
-    this.staticMeshes = this.kit.buildStatic(statics);
-    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    this.buildStatics();
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
@@ -437,6 +455,7 @@ export class View {
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
     this.roomMask.prepare(this.scene, this.camera);
+    this.roomLights.prepare(this.scene);
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
   }
 
@@ -794,10 +813,8 @@ export class View {
       count++;
     }
     if (kept.length !== this.statics.length) {
-      for (const mesh of this.staticMeshes) this.kit.release(mesh);
       this.statics = kept;
-      this.staticMeshes = this.kit.buildStatic(kept);
-      for (const mesh of this.staticMeshes) this.scene.add(mesh);
+      this.buildStatics();
     }
     this.shadowsDirty = true;
     this.contactDirty = true;
@@ -855,7 +872,13 @@ export class View {
    * per frame: changing which lights cast recompiles the shaders once.
    */
   private applyShadowPlan() {
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine));
+    // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
+    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine), !this.editable);
+    // The decor is cut for the lamps lit at the vertices only in the profiles that have some.
+    if (this.staticMeshes.length && this.staticCut !== this.roomLights.fixable.length > 0) {
+      this.buildStatics();
+      this.contactDirty = true;
+    }
     this.sun.castShadow = this.sunOn && this.shadowPlan.sun;
     this.lamp.castShadow = this.shadowPlan.robotLamp;
     // A light that no longer casts gives its shadow map back (eco: no default shadows).
@@ -867,6 +890,7 @@ export class View {
     this.lampShadowKey = '';
     const canvas = this.renderer.domElement;
     canvas.dataset.lightsCulled = String(this.roomLights.culled);
+    canvas.dataset.fixedLights = String(this.roomLights.fixedCount);
     canvas.dataset.shadowLights = `${this.shadowPlan.roomLights},${this.sun.castShadow ? 1 : 0},${this.lamp.castShadow ? 1 : 0}`;
     this.applyShadowFilter();
     this.shadowsDirty = true;

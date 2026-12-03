@@ -2,6 +2,7 @@ import * as T from 'three';
 import type { Entity } from '../content/room';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
+import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
 import type { LampShadowRule } from '../content/engine-settings';
@@ -22,7 +23,9 @@ export interface ShadowPlan {
  * physical units (candela) with distance decay; these factors map one onto the other.
  */
 const CANDELA_PER_POWER = { point: 9, spot: 16 } as const;
-const DECAY = 1.2;
+const DECAY = FIXED_DECAY;
+/** Soft edge of a spot's cone (share of its angle). */
+const PENUMBRA = 0.35;
 
 interface RoomLight {
   readonly entity: Entity;
@@ -35,6 +38,10 @@ interface RoomLight {
   readonly group: string;
   /** Room of the floor plan it hangs in (index + 1, 0 outside or without a plan). */
   readonly room: number;
+  /** Its description for the fixed path (the colour follows the Three.js light). */
+  readonly still: FixedLight;
+  /** Lit by the fixed path: not a Three.js light of the scene. */
+  fixed: boolean;
   on?: boolean;
 }
 
@@ -47,9 +54,14 @@ export class RoomLights {
   private readonly lights: RoomLight[] = [];
   /** Lights left out by the budget: their fixture still glows, the logic is unaffected. */
   culled = 0;
+  /** Lamps lit by the fixed path (docs/engine/22). */
+  fixedCount = 0;
+  /** Materials given the fixed path so far (for the diagnostics). */
+  patched = 0;
+  private stills: readonly FixedLight[] = [];
   private readonly grid?: RoomGrid;
   /** The budget as applied by `setBudget` (document order), and where `follow` last chose. */
-  private base?: Pick<LightPlan, 'enabled' | 'casting'>;
+  private base?: Pick<LightPlan, 'enabled' | 'casting' | 'fixed'>;
   private map = 512;
   private followed?: { room: number; x: number; z: number };
 
@@ -61,15 +73,18 @@ export class RoomLights {
       if (mechanism?.type !== 'light') continue;
       const color = new T.Color(entity.color);
       let light: T.PointLight | T.SpotLight;
+      let spot: FixedLight['spot'];
       if (mechanism.kind === 'spot') {
-        const spot = new T.SpotLight(color, 0, mechanism.range, mechanism.angle, 0.35, DECAY);
+        const lamp = new T.SpotLight(color, 0, mechanism.range, mechanism.angle, PENUMBRA, DECAY);
         const [dx, dy, dz] = lightDirection(mechanism);
-        spot.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
-        spot.shadow.bias = -0.0005;
-        spot.shadow.normalBias = 0.02;
-        spot.shadow.camera.near = 0.05;
-        scene.add(spot.target);
-        light = spot;
+        lamp.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
+        lamp.shadow.bias = -0.0005;
+        lamp.shadow.normalBias = 0.02;
+        lamp.shadow.camera.near = 0.05;
+        scene.add(lamp.target);
+        light = lamp;
+        // The cone as the renderer gives it to its shaders (WebGLLights: coneCos, penumbraCos).
+        spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(mechanism.angle), penumbraCos: Math.cos(mechanism.angle * (1 - PENUMBRA)) };
       } else {
         const point = new T.PointLight(color, 0, mechanism.range, DECAY);
         // A point light's shadow is a cube (six views): rendered only when something moved.
@@ -84,10 +99,12 @@ export class RoomLights {
       light.position.set(entity.position[0], entity.position[1] - drop, entity.position[2]);
       light.visible = false;
       scene.add(light);
+      const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2]) : 0;
       this.lights.push({
-        entity, light, intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
+        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: mechanism.range, spot, room },
+        intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
         wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
-        group: `${mechanism.kind}|${mechanism.shadows}`, room: this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2]) : 0,
+        group: `${mechanism.kind}|${mechanism.shadows}`,
       });
     }
   }
@@ -99,18 +116,20 @@ export class RoomLights {
    * that ask for one, then the sun (when the room has it), then the robot lamp. Changing the
    * budget recompiles shaders once, on an explicit user action.
    */
-  setBudget(profile: Profile, sunOn: boolean, lamp: LampShadowRule = 'budget'): ShadowPlan {
+  setBudget(profile: Profile, sunOn: boolean, lamp: LampShadowRule = 'budget', fixedPath = true): ShadowPlan {
     const budget = LIGHT_BUDGET[profile];
-    const plan = planLights(this.lights, profile, sunOn, lamp);
+    const plan = planLights(this.lights, profile, sunOn, lamp, fixedPath);
     this.culled = plan.culled;
     this.map = budget.map;
     this.base = plan;
     this.followed = undefined;
     this.lights.forEach((item, index) => {
       item.light.visible = plan.enabled[index]!;
+      item.fixed = plan.fixed[index]!;
       this.cast(item, plan.casting[index]!);
       item.on = undefined;
     });
+    this.writeFixed();
     return { sun: plan.sun, robotLamp: plan.robotLamp, roomLights: plan.casting.filter(Boolean).length };
   }
 
@@ -152,7 +171,12 @@ export class RoomLights {
         this.cast(item, next.casting[index]!);
         changed = true;
       }
+      if (item.fixed !== next.fixed[index]) {
+        item.fixed = next.fixed[index]!;
+        changed = true;
+      }
     });
+    if (changed) this.writeFixed();
     return changed;
   }
 
@@ -168,7 +192,10 @@ export class RoomLights {
       changed = true;
     }
     // A lamp switched on or off: the slots are shared again at the next `follow`.
-    if (changed) this.followed = undefined;
+    if (changed) {
+      this.followed = undefined;
+      this.writeFixed();
+    }
     return changed;
   }
 
@@ -178,8 +205,8 @@ export class RoomLights {
    */
   towardsNearestLit(position: readonly number[]) {
     let best: { light: T.Light; distance: number } | undefined;
-    for (const { light } of this.lights) {
-      if (!light.visible || light.intensity <= 0) continue;
+    for (const { light, fixed } of this.lights) {
+      if (!(light.visible || fixed) || light.intensity <= 0) continue;
       const distance = Math.hypot(light.position.x - position[0]!, light.position.y - position[1]!, light.position.z - position[2]!);
       const range = (light as T.PointLight).distance || Infinity;
       if (distance <= range && (!best || distance < best.distance)) best = { light, distance };
@@ -187,6 +214,32 @@ export class RoomLights {
     if (!best) return undefined;
     const { x, y, z } = best.light.position;
     return new T.Vector3(x - position[0]!, y - position[1]!, z - position[2]!).normalize();
+  }
+
+  /** Gives the lamps of the fixed path, in their current state, to the shaders. */
+  private writeFixed() {
+    const fixed = this.lights.filter(item => item.fixed);
+    this.fixedCount = fixed.length;
+    for (const item of fixed) item.still.color.copy(item.light.color).multiplyScalar(item.light.intensity);
+    this.stills = fixed.map(item => item.still);
+    writeFixedLights(this.stills);
+  }
+
+  /**
+   * Before each render of the scene: lit materials not seen yet learn the fixed path (only in a
+   * room that uses it), and the shared arrays are those of this view.
+   */
+  prepare(scene: T.Scene) {
+    if (this.fixedCount) this.patched += patchScene(scene);
+    writeFixedLights(this.stills);
+  }
+
+  /**
+   * The lamps the decor is cut for, when the profile lights some by the fixed path: every lamp
+   * that may take a place there as the robot moves (all but the clue spots).
+   */
+  get fixable(): readonly FixedLight[] {
+    return this.fixedCount ? this.lights.filter(item => !item.clue).map(item => item.still) : [];
   }
 
   get count() {

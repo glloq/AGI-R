@@ -195,7 +195,8 @@ Mesures de la branche, sur 97 assets aux dimensions de référence : 11 144 → 
 | Ombre planaire analytique (A2), plafonnier en spot (A3), ombres amorties (A5, M5) | Documentée uniquement | — |
 | Sonde SH pour les soleils d'ambiance | Implémentée et testée | `rendering/fill-light.ts`, ADR 0018 |
 | Masque de pièce des lampes | Implémentée et testée | `rendering/room-mask.ts`, ADR 0022 ; coût non isolé |
-| Lightmaps, vertex lighting cuit, AO cuite, lumière fixe déduite (B5, B6, ADR 0045 § 4) | Documentée uniquement | Aucun `lightMap`, `aoMap` ni attribut cuit dans `src/` |
+| Lightmaps, vertex lighting cuit, AO cuite | Documentée uniquement | Aucun `lightMap`, `aoMap` ni attribut cuit dans `src/` |
+| Lumière fixe déduite (ADR 0045 § 4) | **Implémentée et testée le 2026-12-03**, non qualifiée sur matériel | Lampes sans ombre calculées au sommet, 8 à la fois, sans donnée cuite (`rendering/fixed-lights.ts`, [22](22-lampes-fixes-au-sommet.md), ADR 0056) |
 | Flaques de lumière (B1), alignement logique/image (B2), saut de lumière dans le shader (B3) | Documentée uniquement | — |
 | Veilleuses, langage lumineux, clignotement synchronisé (C1, C2, D1 à D6) | Documentée uniquement | Témoin inactif : couleur × 0,4, non émissif (`kit/scene.ts:218`). `toneMapped: false` seulement pour la batterie et les écrans |
 | Ombre de la lampe du robot dans le noir en éco (C4, ADR 0045 § 2) | Documentée uniquement | `planLights` : `decorative = profile !== 'eco'` |

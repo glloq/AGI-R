@@ -1,6 +1,6 @@
 import { DEFAULT_ENGINE_SETTINGS, type EnginePolicy, type EngineSettings } from '../content/engine-settings';
 import { BODY_BUDGET, compileLevel, profileLabels, PROJECTION_SLOTS, WORST_CASE, type LevelAlert } from '../content/level-manifest';
-import { LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
+import { FIXED_LIGHTS, LIGHT_BUDGET, type LightProfile } from '../content/light-budget';
 import type { Room } from '../content/room';
 import { el, field, hint } from './dom';
 
@@ -68,7 +68,8 @@ function live(canvas: HTMLCanvasElement | null) {
     ['Mémoire graphique (estimation)', data.gpuMemory ?? 'NON MESURÉ'],
     ['Cartes d’ombre actives (salle, soleil, lampe)', `${roomShadows} + ${sunShadow} + ${lampShadow}`],
     ['Filtrage des ombres', data.shadowFilter === 'soft' ? 'doux (5 lectures)' : 'rapide (1 lecture)'],
-    ['Lampes éteintes par le budget', data.lightsCulled ?? '0'],
+    ['Lampes éclairées au sommet', data.fixedLights ?? '0'],
+    ['Lampes gardant leur seul luminaire', data.lightsCulled ?? '0'],
     ['Résolution dessinée', `${Math.round(Number(data.renderScale ?? 1) * 100)} % de celle du profil`],
     ['Shaders', data.shaderWarmup === 'done' ? 'préparés' : data.shaderWarmup ?? 'NON MESURÉ'],
   ];
@@ -114,11 +115,12 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
     el('h3', {}, 'Éclairage'),
     table('Lumières calculées par pixel, par profil', ['', ...names], [
       ['Budget (lampe du robot comprise)', ...perProfile(profile => LIGHT_BUDGET[profile].dynamic)],
-      [`Lampes de la salle allumées (sur ${counts.lights})`, ...perProfile(profile => plans[profile].roomLights)],
+      [`Lampes de la salle calculées par pixel (sur ${counts.lights})`, ...perProfile(profile => plans[profile].roomLights)],
+      ['Lampes éclairées au sommet, hors budget', ...perProfile(profile => plans[profile].fixedLights)],
       ['Lampes gardant leur seul luminaire', ...perProfile(profile => plans[profile].culled)],
       ['Pire cas avec les projections', ...perProfile(profile => `${plans[profile].worstLights} / ${WORST_CASE[profile].lights}`)],
     ], 'lights'),
-    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance sous 0,4) : ${yes(lighting.dark)}. Les lampes allumées suivent le robot ; une lampe éteinte par le budget garde son luminaire, et la logique (capteurs, révélations) l’ignore.`),
+    hint(`Soleil de la salle : ${yes(lighting.sun)}. Salle sombre (sans soleil, ambiance sous 0,4) : ${yes(lighting.dark)}. Une lampe sans ombre éclaire « au sommet » en « Éco » et « Normal » : lumière diffuse calculée aux sommets, sans reflet ni ombre, hors du budget par pixel (${FIXED_LIGHTS} à la fois ; « Qualité » garde ses reflets dans son budget et y met le reste). Au-delà, une lampe garde son seul luminaire ; les places suivent le robot. La logique (capteurs, révélations) ignore ce partage.`),
 
     el('h3', {}, 'Ombres'),
     el('div', { className: 'level-columns' },

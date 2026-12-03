@@ -48,14 +48,22 @@ describe('compilateur de niveau', () => {
       const entry = manifest.lighting.profiles[profile];
       expect(entry.roomLights).toBe(plan.enabled.filter(Boolean).length);
       expect(entry.culled).toBe(plan.culled);
+      expect(entry.fixedLights).toBe(plan.fixed.filter(Boolean).length);
       expect(entry.dynamicLights).toBeLessThanOrEqual(LIGHT_BUDGET[profile].dynamic);
       expect(entry.lampShadow).toBe(plan.robotLamp);
       expect(entry.worstLights).toBe(entry.dynamicLights + 3);
       expect(entry.worstLights).toBeLessThanOrEqual(WORST_CASE[profile].lights);
     }
-    // Eco lights one room lamp of six: the author is told, the logic does not depend on it.
-    expect(manifest.lighting.profiles.eco.culled).toBe(5);
-    expect(manifest.alerts.some(alert => alert.section === 'lighting' && alert.text.startsWith('Éco'))).toBe(true);
+    // Eco computes one room lamp of six per pixel (the one that asks for a shadow); the five
+    // others are lit at the vertices, outside the budget (docs/engine/22): none is left dark.
+    expect(manifest.lighting.profiles.eco).toMatchObject({ roomLights: 1, fixedLights: 5, culled: 0 });
+    expect(manifest.lighting.profiles.normal).toMatchObject({ roomLights: 1, fixedLights: 5, culled: 0 });
+    expect(manifest.lighting.profiles.fluid).toMatchObject({ roomLights: 5, fixedLights: 1, culled: 0 });
+    expect(manifest.alerts.some(alert => alert.section === 'lighting' && alert.text.includes('luminaire'))).toBe(false);
+    // Beyond the lamps lit at the vertices at once, a lamp keeps its fixture only: the author is told.
+    const crowded = compileLevel(withRoom({}, Array.from({ length: 12 }, (_, index) => lamp(`m${index}`))));
+    expect(crowded.lighting.profiles.eco).toMatchObject({ roomLights: 0, fixedLights: 8, culled: 4 });
+    expect(crowded.alerts.some(alert => alert.section === 'lighting' && alert.text.startsWith('Éco'))).toBe(true);
     // The point light with a shadow is drawn in six views where it casts.
     expect(manifest.counts.pointShadowLights).toBe(1);
     expect(manifest.lighting.profiles.normal.shadowViews).toBe(manifest.lighting.profiles.normal.shadowMaps + 5);

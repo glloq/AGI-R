@@ -15,6 +15,12 @@ export const LIGHT_BUDGET: Record<LightProfile, { dynamic: number; shadows: numb
   fluid: { dynamic: 6, shadows: 3, map: 1024 },
 };
 
+/**
+ * Lamps the fixed path lights at once, in every profile: the size of its uniform arrays, so
+ * that switching or swapping one never compiles a shader.
+ */
+export const FIXED_LIGHTS = 8;
+
 export interface PlannedLight {
   /** A spot with a shadow: the room's shadow clue, always lit and casting. */
   readonly clue: boolean;
@@ -26,6 +32,11 @@ export interface PlannedLight {
 export interface LightPlan {
   readonly enabled: readonly boolean[];
   readonly casting: readonly boolean[];
+  /**
+   * Lights lit by the fixed path (docs/engine/22): diffuse light without highlight nor shadow,
+   * outside the dynamic budget. Never a light that is `enabled`.
+   */
+  readonly fixed: readonly boolean[];
   /** Lights left out by the budget: their fixture still glows, the logic is unaffected. */
   readonly culled: number;
   readonly sun: boolean;
@@ -36,28 +47,42 @@ export interface LightPlan {
  * Shares the profile's dynamic lights and shadow slots between the room lights, the sun and the
  * robot lamp. `lamp` is the level's rule for the head lamp's shadow (content/engine-settings.ts):
  * `always` gives it a slot on top of the budget (dark rooms, ADR 0045 § 2), `never` none.
+ *
+ * `fixedPath` (docs/engine/22): the lamps without a dynamic slot are lit at the vertices, up to
+ * `FIXED_LIGHTS`, and in Éco and Normal a lamp without a shadow takes no dynamic slot. Without
+ * it (the editor's view, whose objects are not merged nor cut into a grid), every lamp competes
+ * for the dynamic budget and the others keep their fixture only.
  */
-export function planLights(lights: readonly PlannedLight[], profile: LightProfile, sunOn: boolean, lamp: LampShadowRule = 'budget'): LightPlan {
+export function planLights(lights: readonly PlannedLight[], profile: LightProfile, sunOn: boolean, lamp: LampShadowRule = 'budget', fixedPath = true): LightPlan {
   const budget = LIGHT_BUDGET[profile];
   const clues = lights.filter(item => item.clue).length;
   let dynamic = budget.dynamic - 1 - clues;
   let slots = budget.shadows - clues;
   let culled = 0;
+  let fixedLeft = fixedPath ? FIXED_LIGHTS : 0;
   const enabled: boolean[] = [];
   const casting: boolean[] = [];
+  const fixed: boolean[] = [];
   for (const item of lights) {
     if (item.clue) {
       enabled.push(true);
       casting.push(true);
+      fixed.push(false);
       continue;
     }
-    const on = dynamic > 0;
+    // A lamp without a shadow never moves a shadow: Éco and Normal light it by the fixed path
+    // (ADR 0045 § 4). Qualité keeps its highlights, within its dynamic budget.
+    const on = dynamic > 0 && (item.wantsShadow || profile === 'fluid' || !fixedPath);
     if (on) dynamic--;
-    else culled++;
+    // Any lamp without a dynamic slot is lit by the fixed path rather than left out.
+    const still = !on && fixedLeft > 0;
+    if (still) fixedLeft--;
+    if (!on && !still) culled++;
     const cast = on && item.wantsShadow && slots > 0;
     if (cast) slots--;
     enabled.push(on);
     casting.push(cast);
+    fixed.push(still);
   }
   // Eco keeps the shadows the room's author asked for (clue spot, lights with `shadows`), not the
   // default ones nobody asked for: the sun's and the robot lamp's. A room without authored shadows
@@ -65,7 +90,7 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
   const decorative = profile !== 'eco';
   const sun = decorative && sunOn && slots > 0;
   if (sun) slots--;
-  return { enabled, casting, culled, sun, robotLamp: lamp === 'always' || (lamp === 'budget' && decorative && slots > 0) };
+  return { enabled, casting, fixed, culled, sun, robotLamp: lamp === 'always' || (lamp === 'budget' && decorative && slots > 0) };
 }
 
 /**
@@ -74,7 +99,7 @@ export function planLights(lights: readonly PlannedLight[], profile: LightProfil
  * cast as in `base`, given to the lights of lowest `priority` (its room first, then the nearest).
  * Counts per group never change, so swapping lights recompiles no shader; clue spots keep theirs.
  */
-export function followPlan(lights: readonly (PlannedLight & { readonly group: string })[], base: Pick<LightPlan, 'enabled' | 'casting'>, priority: readonly number[]) {
+export function followPlan(lights: readonly (PlannedLight & { readonly group: string })[], base: Pick<LightPlan, 'enabled' | 'casting' | 'fixed'>, priority: readonly number[]) {
   const enabled = [...base.enabled];
   const casting = [...base.casting];
   const groups = new Map<string, number[]>();
@@ -93,7 +118,14 @@ export function followPlan(lights: readonly (PlannedLight & { readonly group: st
       casting[index] = rank < cast;
     });
   }
-  return { enabled, casting };
+  // The fixed path has one array for every kind of lamp: its places go to the lamps of lowest
+  // priority among those left without a dynamic slot, whatever their group.
+  let places = base.fixed.filter(Boolean).length;
+  const fixed = lights.map(() => false);
+  lights.map((_, index) => index).filter(index => !lights[index]!.clue && !enabled[index])
+    .sort((a, b) => priority[a]! - priority[b]! || a - b)
+    .forEach(index => { fixed[index] = places-- > 0; });
+  return { enabled, casting, fixed };
 }
 
 /** The lights of a room as the planner sees them, in document order. */

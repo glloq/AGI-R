@@ -32,6 +32,7 @@
 | D26 | Ne pas fusionner le corps des mécanismes immobiles dans les lots statiques | Essai complet (`c531d7b`) : appels de dessin −8 à −16 % en moyenne et −14 à −25 % au pic, image identique, mais ni images par seconde ni script par image en baisse, plus de triangles par image, un chemin de plus dans le remplacement des visuels | [11 § 10](11-benchmarks.md) |
 | D27 | Ne pas sortir les outils d'édition de `View` pour alléger le Player | Borne haute mesurée : en vidant les onze méthodes d'édition de `view.ts` (7,3 ko de source), `session` passe de 232,66 à 228,83 kB (−3,83 kB, −1,6 % ; gzip 81,48 → 80,27 kB), `play` inchangé. Un découpage réel gagnerait moins (les champs et leurs appels restent) et ajouterait une classe et un point d'injection | [11 § 11](11-benchmarks.md) |
 | D28 | Profil graphique d'un premier lancement du Player : le choix du joueur gardé ; sinon « Économique » en rendu logiciel annoncé ; sinon « Normal » observé, une seule descente, gardée 7 jours pour cette taille de vue ; le Lab ne choisit pas ; pas de remontée automatique | 1920×1080, rendu logiciel : première visite 12,8–13,5 → 20,0 images/s, immédiatement ou après ≈ 7 s de dessin ; 1280×720 : rien ne change ; `play` +0,80 kB | [21](21-profil-graphique-initial.md), ADR 0055 |
+| D29 | Lampes sans ombre éclairées au sommet (LO-8) : 8 à la fois hors du budget par pixel, dans tous les profils ; décor découpé à 0,5 m là où une lampe l'atteint ; aucune lumière cuite, aucune sonde par pièce ; vue d'édition laissée au budget par pixel | Toutes les lampes des scènes livrées éclairent dans tous les profils (avant : jusqu'à 6 éteintes sur 7 en « Économique »), sans shader compilé à l'allumage. Variantes mesurées et écartées : diffus par pixel (−31 à −38 % en « Normal »), sans découpe (taches de lumière perdues), découpe de tout le décor (jusqu'à huit fois plus de triangles). Cadence en rendu logiciel : aucun changement établi ; économie par pixel sur carte NON MESURÉE ([22](22-lampes-fixes-au-sommet.md), ADR 0056) |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -49,7 +50,7 @@
 
 - **Aucune qualification matérielle.** Toutes les mesures de rendu viennent d'un Chromium sans tête en rendu logiciel. Firefox n'a pas été exécuté.
 - **Mémoire graphique réelle** non mesurable ; seule l'estimation des textures existe.
-- **Lumières sans effet au coût plein** : le saut dans le shader (B3) a été essayé et écarté sur mesure en rendu logiciel (ADR 0049) ; il reste à mesurer sur matériel. **Pas de lumière cuite** (LO-8) : le plus gros gain structurel restant côté pixels, non commencé.
+- **Lumières sans effet au coût plein** : le saut dans le shader (B3) a été essayé et écarté sur mesure en rendu logiciel (ADR 0049) ; il reste à mesurer sur matériel. **Lampes au sommet** (LO-8, D29) : faites sans cuisson ; ni reflet ni ombre pour ces lampes, dégradé à 0,5 m, vue d'édition au budget par pixel, gain par pixel non mesuré sur matériel ([22 § 9](22-lampes-fixes-au-sommet.md)).
 - **Les trois fichiers concentrés** (`session.ts` 1 070 lignes, `world.ts` 1 450, `view.ts` 1 360) ne sont pas découpés.
 - **`View` embarque les outils d'édition** dans le Player (gizmo, coupe des murs) : mesuré, 1,6 % du paquet `session` au plus, laissé en l'état (D27).
 - **Profil initial** : seuils de l'observateur réglés en rendu logiciel ; pas de remontée automatique vers « Normal » ; le Lab ne mesure pas ([21 § 7](21-profil-graphique-initial.md)).
@@ -71,7 +72,7 @@
 | L03 | Compilation des niveaux | **Partiel** : manifeste implémenté et testé ; pas de classement des lumières ni de zones | [12](12-contrat-compilateur-niveau.md) |
 | L04 | Visibilité | **Écarté sur mesure** | [06 § 4](06-audit-geometrie.md) |
 | L05 | Géométrie et assets | **Audit ; fusion des corps de mécanismes immobiles essayée, mesurée, non gardée** (D26) ; appels de dessin réels mesurés en jeu | [06](06-audit-geometrie.md), [11 § 10](11-benchmarks.md) |
-| L06 | Éclairage et ombres | **Partiel** : une lecture, ombre de la lampe dans le noir ; lumières fixes non faites | ADR 0046 |
+| L06 | Éclairage et ombres | **Implémenté et testé, non qualifié** : une lecture, ombre de la lampe dans le noir, lampes sans ombre éclairées au sommet (D29) | ADR 0046, ADR 0056, [22](22-lampes-fixes-au-sommet.md) |
 | L07 | Matériaux | **Audit seul** | [02 § 2](02-etat-des-fonctionnalites.md) |
 | L08 | Mémoire et compression | **Partiel** : allers-retours mesurés, deux fuites corrigées et testées (robot bas-polygone ; environnement de reflets, 4,0 Mio par salle en Qualité) ; compression écartée sur mesure | [11 § 6 et § 8](11-benchmarks.md), [04 § 4](04-audit-cpu-gpu-memoire.md) |
 | L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; préchauffage réduit d'un tiers ; environnement de reflets construit une fois par visite ; mesurés et testés | [11 § 7 et § 8](11-benchmarks.md), [04 § 5](04-audit-cpu-gpu-memoire.md) |
@@ -87,7 +88,7 @@
 ## 5. Feuille de route proposée
 
 1. **Qualifier L06 et L14 sur matériel** (HD 4400, HD 520 ; Chromium et Firefox ; protocole complet) et trancher V1, V2 ; vérifier au passage les seuils du profil initial (D28 : ni bascule à tort, ni machine lente laissée en « Normal »).
-2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
+2. ~~**LO-8** : lumières fixes~~ fait le 2026-12-03 sous une autre forme (D29 : lampes sans ombre calculées au sommet, sans cuisson). Reste à mesurer sur matériel avec le point 1 : économie par pixel, coût des sommets, aspect du dégradé ; la campagne dira aussi si B3 vaut d'être repris.
 3. **Première salle en Qualité** : mesurer la construction de l'environnement sur une vraie carte, puis décider entre le garder, le réduire à 128 px ou le livrer précalculé (les deux derniers changent l'image ou le poids du téléchargement).
 4. **Allers-retours dans le Player et en édition** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
 5. ~~**V6** : projecteur à disquette~~ fait (D25), à qualifier sur matériel avec le point 1 (V7, les objectifs dans les données, est fait ; les raisons détaillées des lecteurs photo, matrices, plaques de poids et séquences aussi) ; décider si le joueur voit les objectifs.

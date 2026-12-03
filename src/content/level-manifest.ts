@@ -2,7 +2,7 @@ import { adaptiveResolutionAllowed, darkRoom, lampShadowRule, shadowFilter, type
 import { fingerprint } from './fingerprint';
 import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
-import { LIGHT_BUDGET, planLights, plannedLights, type LightProfile } from './light-budget';
+import { FIXED_LIGHTS, planLights, plannedLights, type LightProfile } from './light-budget';
 import { ports, type Room } from './room';
 import { staticEntity } from './static-entity';
 
@@ -16,7 +16,7 @@ import { staticEntity } from './static-entity';
  * and it holds no figure it cannot derive from the data: triangles, draw calls and texture
  * memory are measured by the renderer (`data-*` of the canvas, docs/engine/11).
  */
-export const LEVEL_MANIFEST_VERSION = 1;
+export const LEVEL_MANIFEST_VERSION = 2;
 
 /** Mechanisms whose body moves in the room (collisions, shadows and occlusion follow them). */
 const MOVING = new Set(['door', 'slider', 'elevator', 'push-block', 'articulated']);
@@ -40,6 +40,8 @@ export interface ProfilePlan {
   /** Room lights lit by the budget, and those left as a glowing fixture only. */
   readonly roomLights: number;
   readonly culled: number;
+  /** Room lamps lit at the vertices, outside the per-pixel budget (docs/engine/22). */
+  readonly fixedLights: number;
   /** Lights computed per pixel without the projector: room lights and the head lamp. */
   readonly dynamicLights: number;
   /** Shadow maps without the projector: room lights, sun, head lamp. */
@@ -155,7 +157,7 @@ function compile(room: LevelData): LevelManifest {
     const shadowMaps = casting + Number(plan.sun) + Number(plan.robotLamp);
     const reserved = projector ? PROJECTION_SLOTS : 0;
     const entry: ProfilePlan = {
-      roomLights, culled: plan.culled, dynamicLights: roomLights + 1, shadowMaps,
+      roomLights, culled: plan.culled, fixedLights: plan.fixed.filter(Boolean).length, dynamicLights: roomLights + 1, shadowMaps,
       shadowViews: shadowMaps + pointCasting * 5,
       sunShadow: plan.sun, lampShadow: plan.robotLamp, filter: shadowFilter(profile, engine),
       worstLights: roomLights + 1 + reserved, worstShadowMaps: shadowMaps + reserved,
@@ -253,7 +255,7 @@ function alerts(room: LevelData, counts: LevelManifest['counts'], profiles: Reco
     const name = profileLabels[profile];
     if (plan.culled) {
       found.push({ severity: 'info', section: 'lighting',
-        text: `${name} : ${plan.culled} lampe${plan.culled > 1 ? 's' : ''} de la salle sur ${counts.lights} garde${plan.culled > 1 ? 'nt' : ''} son luminaire allumé sans éclairer (budget de ${LIGHT_BUDGET[profile].dynamic} lumières, lampe du robot comprise). La logique n’en dépend pas.` });
+        text: `${name} : ${plan.culled} lampe${plan.culled > 1 ? 's' : ''} de la salle sur ${counts.lights} garde${plan.culled > 1 ? 'nt' : ''} son luminaire allumé sans éclairer (${FIXED_LIGHTS} lampes éclairent à la fois hors du budget par pixel ; elles suivent le robot). La logique n’en dépend pas.` });
     }
     if (plan.worstShadowMaps > WORST_CASE[profile].shadowMaps) {
       found.push({ severity: 'warning', section: 'shadows',

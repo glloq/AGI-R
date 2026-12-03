@@ -12,7 +12,7 @@ Calculer une fois, à partir des données validées d'un niveau, tout ce que le 
 
 | Champ | Contenu | Utilisé par |
 |---|---|---|
-| `version` | version du format du manifeste (1) | invalidation |
+| `version` | version du format du manifeste (2 depuis le 2026-12-03 : `fixedLights` par profil, [22](22-lampes-fixes-au-sommet.md)) | invalidation |
 | `source` | empreinte des données dont il dépend | invalidation |
 | `needs`, `modules` | ce que le niveau utilise : photo, images des optiques, lasers, consoles, plan d'étage, ombre d'indice | plan de préchauffage de la session, onglet « Chargement » |
 | `counts` | objets, décor fusionnable, objets séparés, corps mobiles, saisissables, actionnables, liens, lampes, marquages (dont cachés), capteurs, optiques, lasers, modèles importés | onglets « Géométrie » et « Optique » |
@@ -35,7 +35,7 @@ Calculer une fois, à partir des données validées d'un niveau, tout ce que le 
 
 | Capacité demandée | État |
 |---|---|
-| Classement des lumières en fixes / variables / dynamiques (ADR 0045 § 4) et lumière cuite | Absent |
+| Classement des lumières (ADR 0045 § 4) | **Fait** : `planLights` range chaque lampe par profil (par pixel, au sommet, luminaire seul) et le manifeste le porte (`dynamicLights`, `fixedLights`, lampes en trop) ; aucune lumière cuite ([22](22-lampes-fixes-au-sommet.md)) |
 | Découpage du décor par zone de visibilité | Absent — écarté tant que les salles tiennent dans 6 000 triangles ([06 § 4](06-audit-geometrie.md)) |
 | Budget de triangles et de textures avant affichage | Absent : demande la géométrie du kit, donc le rendu ; mesuré par la vue |
 | Manifeste écrit sur disque à la construction | Absent : le calcul coûte moins d'une milliseconde par salle (non chronométré séparément) |

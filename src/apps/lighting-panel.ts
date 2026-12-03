@@ -105,8 +105,10 @@ export function shadowSummary(room: Room) {
     const names = lights.flatMap((item, index) => (plan.casting[index] ? [item.entity.label] : []));
     if (plan.sun) names.push('lumière principale');
     if (plan.robotLamp) names.push('lampe du robot');
-    const culled = plan.culled ? ` · ${plan.culled} lampe(s) sans éclairage dynamique` : '';
-    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${culled}` };
+    const still = plan.fixed.filter(Boolean).length;
+    const fixed = still ? ` · ${still} lampe(s) éclairée(s) au sommet, sans reflet ni ombre` : '';
+    const culled = plan.culled ? ` · ${plan.culled} lampe(s) réduite(s) à leur luminaire` : '';
+    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${fixed}${culled}` };
   });
 }
 

@@ -14,6 +14,8 @@ import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
 import { buildKitAsset } from './build';
 import type { Mesher } from './mesher';
+import { subdivide, type FaceTest } from '../subdivide';
+import { FIXED_CELL } from '../fixed-lights';
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
@@ -33,6 +35,12 @@ interface Parts {
   light?: BufferGeometry;
   /** The whole visual acts as indicator (plain blocks such as photo readers). */
   whole: boolean;
+}
+
+/** How the static decor is cut for the lamps lit at the vertices (docs/engine/22). */
+export interface StaticGrid {
+  readonly maxEdge: number;
+  readonly wanted?: FaceTest;
 }
 
 class BatchBuffer {
@@ -75,13 +83,17 @@ class BatchBuffer {
     this.uvs.push(...patch.uvs);
   }
 
-  geometry() {
+  /** `grid`: the large flat faces it wants are cut into cells of that size (lamps lit at the vertices). */
+  geometry(grid?: StaticGrid) {
     if (!this.positions.length) return undefined;
+    const soup = grid ? subdivide(this, grid.maxEdge, grid.wanted) : this;
     const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('normal', new Float32BufferAttribute(this.normals, 3));
-    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3));
-    if (this.uvs.length) geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute('position', new Float32BufferAttribute(soup.positions, 3));
+    geometry.setAttribute('normal', new Float32BufferAttribute(soup.normals, 3));
+    geometry.setAttribute('color', new Float32BufferAttribute(soup.colors, 3));
+    if (soup.uvs.length) geometry.setAttribute('uv', new Float32BufferAttribute(soup.uvs, 2));
+    // Where each vertex looks up its room of the floor plan (rendering/fixed-lights.ts).
+    if ('cells' in soup) geometry.setAttribute(FIXED_CELL, new Float32BufferAttribute(soup.cells, 3));
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -284,7 +296,7 @@ export class KitLibrary {
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
    */
-  buildStatic(entities: readonly Entity[]) {
+  buildStatic(entities: readonly Entity[], grid?: StaticGrid) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -315,7 +327,7 @@ export class KitLibrary {
     }
     const meshes: Mesh[] = [];
     for (const [key, buffer] of batches) {
-      const geometry = buffer.geometry();
+      const geometry = buffer.geometry(grid);
       if (!geometry) continue;
       this.owned.add(geometry);
       const [kind, cast, surface] = key.split('|');
