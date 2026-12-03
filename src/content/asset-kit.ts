@@ -391,7 +391,7 @@ export const kitAssets = {
   'calibration-target': { label: 'Mire de calibration sur pied', size: [0.6, 1.4, 0.3], category: 'décor', mechanisms: [], decor: true },
   // Lot 10 : sanitaires et structure (docs/38).
   toilet: { label: 'WC au sol', size: [0.4, 0.8, 0.7], category: 'décor', mechanisms: [], decor: true },
-  urinal: { label: 'Urinoir mural', size: [0.4, 0.6, 0.35], category: 'décor', mechanisms: [], decor: true },
+  urinal: { label: 'Urinoir mural', size: [0.4, 0.8, 0.35], category: 'décor', mechanisms: [], decor: true },
   'sink-counter': { label: 'Meuble vasque double', size: [1.4, 0.95, 0.55], category: 'décor', mechanisms: [], decor: true },
   'toilet-cubicle': { label: 'Cabine de WC', size: [0.9, 2, 1.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'hand-dryer': { label: 'Sèche-mains mural', size: [0.3, 0.3, 0.2], category: 'décor', mechanisms: [], decor: true },
@@ -435,7 +435,7 @@ export const kitAssets = {
   cobweb: { label: 'Toile d’araignée', size: [0.6, 0.6, 0.04], category: 'décor', mechanisms: [], decor: true },
   'broken-glass': { label: 'Éclats de verre', size: [0.6, 0.03, 0.5], category: 'décor', mechanisms: [], decor: true },
   puddle: { label: 'Flaque d’eau', size: [1, 0.01, 0.7], category: 'décor', mechanisms: [], decor: true },
-  'scattered-papers': { label: 'Papiers éparpillés', size: [0.8, 0.01, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'scattered-papers': { label: 'Papiers éparpillés', size: [0.8, 0.04, 0.6], category: 'décor', mechanisms: [], decor: true },
   'weeds-tuft': { label: 'Herbes dans une fissure', size: [0.5, 0.25, 0.4], category: 'décor', mechanisms: [], decor: true },
   'hanging-neon': { label: 'Néon décroché', size: [1.2, 0.8, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'leaking-barrel': { label: 'Fût renversé qui fuit', size: [0.9, 0.6, 0.6], category: 'décor', mechanisms: [], decor: true },

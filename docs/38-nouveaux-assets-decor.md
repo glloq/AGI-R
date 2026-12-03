@@ -358,14 +358,14 @@ Limites du lot 9 :
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
 - Robots et drone sont immobiles : aucune animation ni articulation pilotée.
 
-## Lot 10 : sanitaires et structure, validé, deux modèles refaits (second passage)
+## Lot 10 : sanitaires et structure, validé sauf le WC (quatrième passage)
 
-Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)).
+Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)). Second passage : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Au second passage, les deux sont jugés « pas assez réalistes » ([compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json)) ; troisième passage : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`). Urinoir « OK » ; WC à alléger ([compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json)) ; quatrième passage : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 190 | décor | Socle, cuvette, abattant fermé, réservoir et bouton de chasse, robinet d’arrêt | 🟡 second passage |
-| Urinoir mural (`urinal`) | 0,40 × 0,60 × 0,35 | 104 | décor | Mural : dosseret, joues, fond clair et bonde, robinet de chasse chromé | 🟡 second passage |
+| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 298 | décor | WC à réservoir attenant : cuvette galbée sur pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible | 🟡 quatrième passage |
+| Urinoir mural (`urinal`) | 0,40 × 0,80 × 0,35 | 342 | décor | Mural à capot : cuve galbée, grande ouverture en façade, lèvre, fond et bonde, robinet de chasse apparent sortant du mur | ✅ |
 | Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence | ✅ |
 | Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme | ✅ |
 | Sèche-mains mural (`hand-dryer`) | 0,30 × 0,30 × 0,20 | 62 | décor | Capot à ouïes, fenêtre du capteur, buse de sortie | ✅ |
@@ -385,7 +385,7 @@ Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes «
 | Colonne sèche (`dry-riser`) | 0,50 × 0,60 × 0,30 | 218 | décor | Coffret rouge ouvert, colonne et collecteur, deux raccords laiton bouchés, plaque | ✅ |
 | Fenêtre d’atelier (`industrial-window`) | 1,50 × 1,20 × 0,12 | 142 | décor | Châssis acier à douze carreaux dépolis, un ouvrant basculé, appui | ✅ |
 
-Total du lot : 2 855 triangles pour vingt modèles, 143 en moyenne ; le plus lourd est l’échelle à crinoline (464, sous le budget de 600).
+Total du lot : 3 201 triangles pour vingt modèles, 160 en moyenne ; le plus lourd est l’échelle à crinoline (464, sous le budget de 600).
 
 Placement dans le Studio :
 
@@ -453,9 +453,9 @@ Limites du lot 11 :
 - Le volant, les taquets et le cadran sont figés ; seule la porte entière bouge.
 - Verres opaques et dépolis.
 
-## Lot 12 : abandon et ruine, validé en partie, papiers repris (second passage)
+## Lot 12 : abandon et ruine, validé
 
-Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus le néon décroché de la liste à créer) ; sans doublon du tas de gravats, de la dalle de plafond tombée ni des câbles pendants. Règle d’auteur : jamais devant un indice. Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (verdicts dans la collection `verdicts-decor-12`). Huit « OK » ; papiers éparpillés à reprendre, sans note ; onze retirés : fenêtre condamnée, mur percé, panneau tagué, feuilles mortes, matelas, étagère et chaise renversées, écran fissuré, poutre effondrée, fauteuil sous un drap, conduite rompue ([compte rendu](reviews/2026-12-03-lot-12-nouveaux-modeles.json)).
+Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus le néon décroché de la liste à créer) ; sans doublon du tas de gravats, de la dalle de plafond tombée ni des câbles pendants. Règle d’auteur : jamais devant un indice. Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (verdicts dans la collection `verdicts-decor-12`). Huit « OK » ; papiers éparpillés à reprendre, sans note ; onze retirés : fenêtre condamnée, mur percé, panneau tagué, feuilles mortes, matelas, étagère et chaise renversées, écran fissuré, poutre effondrée, fauteuil sous un drap, conduite rompue ([compte rendu](reviews/2026-12-03-lot-12-nouveaux-modeles.json)). Second passage des papiers : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Papiers « OK ».
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
@@ -463,13 +463,13 @@ Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus l
 | Toile d’araignée (`cobweb`) | 0,60 × 0,60 × 0,04 | 248 | décor | Six rayons, quatre spirales de soie, petite araignée ; coin haut d’un mur | ✅ |
 | Éclats de verre (`broken-glass`) | 0,60 × 0,03 × 0,50 | 128 | décor | Seize éclats plats de deux teintes ; plat, sans bloquer le robot | ✅ |
 | Flaque d’eau (`puddle`) | 1,00 × 0,01 × 0,70 | 23 | décor | Flaque sombre au reflet clair ; plat | ✅ |
-| Papiers éparpillés (`scattered-papers`) | 0,80 × 0,01 × 0,60 | 90 | décor | Neuf feuilles écrites tournées en tous sens ; plat | 🟡 second passage |
+| Papiers éparpillés (`scattered-papers`) | 0,80 × 0,04 × 0,60 | 176 | décor | Chemise ouverte, petite pile, feuilles éparses tournées en tous sens, deux boulettes ; plat | ✅ |
 | Herbes dans une fissure (`weeds-tuft`) | 0,50 × 0,25 × 0,40 | 52 | décor | Fissure sombre en zigzag et trois touffes d’herbe ; plat | ✅ |
 | Néon décroché (`hanging-neon`) | 1,20 × 0,80 × 0,12 | 78 | voyant (`lamp`) | Le tube s’allume sur signal ; réglette pendue à une chaîne, l’autre cassée, fil qui pend | ✅ |
 | Fût renversé qui fuit (`leaking-barrel`) | 0,90 × 0,60 × 0,60 | 186 | décor | Fût couché, cerclages rouillés, bonde ouverte, filet et flaque verte | ✅ |
 | Caisse éventrée (`smashed-crate`) | 0,60 × 0,45 × 0,60 | 181 | décor | Caisse en bois aux planches cassées ou manquantes, paille, planche tombée dedans | ✅ |
 
-Total du lot : 1 346 triangles pour neuf modèles, 150 en moyenne ; le plus lourd est le lierre (360, sous le budget de 600).
+Total du lot : 1 432 triangles pour neuf modèles, 159 en moyenne ; le plus lourd est le lierre (360, sous le budget de 600).
 
 Placement dans le Studio :
 
@@ -487,7 +487,7 @@ Limites du lot 12 :
 
 ## Lot 13 : les robots d’avant, validé en partie, chenille de rechange en second passage
 
-Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les robots qui ont précédé R-01, leurs traces, celles des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`). Neuf « OK » ; la chenille de rechange n’a pas reçu de verdict ; dix retirés : les trois prototypes, banc d’essai, bras sur tréteaux, gabarit de montage, table à dessin, tableau d’évolution, plaque et vitrine ([compte rendu](reviews/2026-12-03-lot-13-nouveaux-modeles.json)).
+Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les robots qui ont précédé R-01, leurs traces, celles des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`). Neuf « OK » ; la chenille de rechange n’a pas reçu de verdict ; dix retirés : les trois prototypes, banc d’essai, bras sur tréteaux, gabarit de montage, table à dessin, tableau d’évolution, plaque et vitrine ([compte rendu](reviews/2026-12-03-lot-13-nouveaux-modeles.json)). La chenille est présentée de nouveau, inchangée : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|

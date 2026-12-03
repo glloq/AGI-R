@@ -29,6 +29,63 @@ Base `d331ac9` (`main`, qui contient déjà l'atelier d'animation fusionné), br
 - **Limites et observations non traitées.** Revue faite sans utilisateur humain et sur une seule scène d'essai pour les parcours manuels. La vue d'édition de `lampe` est très sombre sous la lumière de travail (antérieur au mode). La barre du haut du Studio passe sur deux lignes à 1366 px et moins (antérieur). À 1024 × 600, la barre d'outils de la timeline passe sur deux lignes et la poignée de repli de la bibliothèque mord sur le bord gauche de la barre de lecture (visible sur `taille-1024x600.jpg`) : utilisable, mais serré. Les têtes de piste ne marquent pas un conflit entre deux pistes ; l'onglet Diagnostic le liste. Le vocabulaire du Diagnostic reste technique. La capture de pose ne tourne qu'autour de l'axe vertical. Non mesuré : temps GPU, matériel ancien, Firefox.
 - **Prochaines tâches** : essai par un auteur humain (les dix parcours du guide, chronométrés) ; marque de conflit sur les têtes de piste ; fusion de ces corrections dans `main` sur décision ; qualification matérielle inchangée.
 
+## WC allégé, `main` avancée (2026-12-03)
+
+Base `6ef08d6`, branche `claude/eloquent-volta-838q3s`. Troisième passage : [compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json). Page de revue : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).
+
+**État : urinoir et papiers validés ; WC allégé, en attente de verdict ; chenille de rechange toujours sans verdict. Rien n’est qualifié sur matériel.**
+
+- **Troisième passage.** Urinoir « OK ». WC : « réduire polygones ».
+- **WC allégé.** Dix côtés au lieu de seize, un anneau du pied en moins, charnières et cache-vis retirés, bouton de chasse en une pièce. 548 → 310 triangles, 298 après faces cachées ; même silhouette.
+- **Vérification sur ce commit.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - `npm run test:e2e` (`--workers 3`) : 151 réussis en 8,7 min.
+- **Synchronisation avec `main`.** `main` avait reçu l’atelier d’animation (`d331ac9`) ; fusion `c4303f8`, seul conflit dans ce fichier (deux entrées en tête, toutes deux gardées). Sur l’arbre fusionné :
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent ;
+  - `npm test` : 1 805 réussis, 2 ignorés (125 fichiers) ;
+  - `npm run test:e2e` (`--workers 3`) : 159 réussis en 8,8 min.
+- **`main`.** Avancée en avance rapide à la demande du concepteur. Le WC (forme allégée) et la chenille de rechange y restent marqués 🟡 dans docs/38.
+
+## WC et urinoir : troisième passage (2026-12-03)
+
+Base `b2b0656`, branche `claude/eloquent-volta-838q3s`. Page de revue : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`), ancienne forme à côté de la nouvelle. Second passage : [compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json).
+
+**État : implémenté et testé, en attente des verdicts ; pas encore sur `main`.**
+
+- **Second passage.** Papiers éparpillés « OK ». WC et urinoir « pas assez réalistes ». Chenille de rechange toujours sans verdict.
+- **WC refait.** Modèle à réservoir attenant :
+  - cuvette galbée sur un pied évasé, avec l’intérieur jusqu’à l’eau ;
+  - lunette, abattant relevé et appuyé contre le réservoir ;
+  - double chasse, robinet d’arrêt et flexible, cache-vis.
+  - 274 → 526 triangles (sous 600).
+- **Urinoir refait.** Modèle mural à capot :
+  - cuve galbée fermée en haut, grande ouverture en façade, lèvre, fond et bonde ;
+  - robinet de chasse apparent qui sort du mur.
+  - Hauteur 0,60 → 0,80 m pour loger le robinet ; 170 → 342 triangles.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (deux modèles seulement).
+
+## Lots 10 à 13 : second passage (2026-12-03)
+
+Base `e2a0eec` (= `main`), branche `claude/eloquent-volta-838q3s`. Page de revue : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle.
+
+**État : implémenté et testé, en attente des verdicts ; pas encore sur `main`.**
+
+- **Cuvette refaite.** Modèle public sans abattant : cuvette ovale, lunette ouverte, eau visible, réservoir posé sur la cuvette. 190 → 274 triangles.
+- **Urinoir refait.** Coque creusée, joues hautes qui descendent vers une lèvre basse, chasse chromée. 104 → 170 triangles.
+- **Papiers repris.** Chemise ouverte, pile, feuilles éparses, deux boulettes. Chaque feuille sur son propre niveau. Hauteur 0,01 → 0,04 m ; 90 → 176 triangles.
+- **Chenille de rechange.** Présentée de nouveau, inchangée (pas de verdict au premier passage).
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (trois modèles seulement).
+
 ## Atelier d'animation, de séquences et de cinématiques : lots AN-00 à AN-16 (2026-12-03)
 
 Base `5e831ec` (`main`), branche `claude/focused-turing-67w9dv`. Commits : `798915e` (schéma v25, registre, moteur de lecture), `b80c7cb` (liaisons visuelles, convoyeur, caméra de cinématique, session), `66ac960` (mode « Animer » du Studio), `f4d2baf` (scènes ANIM-01 à ANIM-07), `50f73c3` (chemins chauds sans allocation, bancs de mesure, tests du Studio), puis le commit de documentation qui porte cette entrée. Architecture : [docs/39](39-atelier-animation.md) ; guide d'utilisation : [docs/40](40-guide-animations.md) ; décision : [ADR 0062](adr/0062-atelier-animation.md), D39 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
@@ -1919,7 +1976,6 @@ Consulter le [guide d’assemblage des mécanismes](10-mecanismes.md) pour ajout
 
 Consulter [l’audit initial et le guide de construction](13-audit-construction.md).
 
-
 ## Chargement adaptatif
 
 Le [document de conception](14-adaptive-loading.md) et son [ADR](adr/0002-demarrage-progressif.md) décrivent la tranche livrée. Le choix Économique, Automatique ou Rapide reste accessible pendant le démarrage et, pour la prochaine scène, dans les réglages du Sandbox. En cas de stockage refusé, il est conservé en mémoire dans le document. L’éditeur 2D reste sans contexte WebGL.
@@ -1929,7 +1985,6 @@ Dans les réglages du Sandbox, le modèle Léger s’applique à la prochaine sc
 [B07](https://glloq.github.io/AGI-R/#/benchmark) expose les durées, les réservations, les tailles HTTP, le retard de la boucle d’événements et les tâches longues quand elles sont disponibles. Le bouton de redémarrage permet de comparer les trois modes sans modifier les mécanismes.
 
 Restent l’application du budget à un ensemble d’assets de salle, la mesure de la mémoire décodée et GPU, le préchargement et les variantes de salles, ainsi que l’endurance et la qualification sur anciens PC. Le décodage GLB en cours reste indivisible.
-
 
 ### Mesures B07 locales
 
@@ -1950,11 +2005,9 @@ Pic de réservation de 256 220 octets par essai. Resource Timing rapporte une ta
 
 Essai d’endurance fonctionnel sous Chromium avec SwiftShader. Cinquante allers-retours entre « Interrupteur et porte » et « Réflexion et détecteur » ont effectué 100 changements de scène, avec un seul canvas actif à chaque contrôle, une seule requête GLB et aucune erreur JavaScript. La mémoire résidente n’a pas été mesurée.
 
-
 ## Validation technique du Sandbox
 
 Les 23 scènes ont des objectifs qui observent des valeurs du graphe moteur dans l’ordre attendu. Les contrôles visuels et physiques restent à confirmer manuellement. Le Sandbox exporte la couverture locale, les preuves et les observations au format JSON v1. Les résultats restent disponibles en mémoire pendant la visite. Les tests matériels, le pipeline Blender et les mesures B07 ont leurs propres protocoles. [Guide des objectifs](16-validation-sandbox.md)
-
 
 **SB‑01/SB‑08, état et rejeu (2026-11-30).** `World.snapshot()` produit un état logique complet, versionné et sérialisable : temps, robot, traction, sorties, compteurs, crans, minuteries, séquences, inventaire, pince et blocs. Le minuteur de signal ne garde plus son état dans une fermeture. `World.restore()` valide un instantané et construit un nouveau monde, ou le refuse sans application partielle : autre salle, sorties incohérentes, objets inconnus ou robot dans un solide. Les touches E, G, R et T produisent des actions typées consommées au début du tick suivant. La lecture d’une photo projetée est aussi une action. Les réponses au terminal restent immédiates pour la boîte de dialogue et sont journalisées avant le tick suivant, là où le rejeu les applique. La session journalise les ticks non vides, au plus 20 000 entrées. Le Sandbox propose « Vérifier le rejeu », qui rejoue le journal depuis l’état initial et compare l’état final, et « Exporter l’état et le rejeu » en JSON v1 avec l’empreinte de la salle. Tests : rejeu identique, poursuite identique après instantané et restauration dans les 24 scènes, refus des instantanés invalides, e2e de vérification et d’export. La caméra, la tête et la visée restent hors du journal : une photo dépend de la vue au moment de la capture.
 

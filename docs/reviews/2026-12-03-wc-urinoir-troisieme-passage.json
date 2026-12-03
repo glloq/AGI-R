@@ -1,0 +1,18 @@
+{
+  "batch": "decor-10-13c",
+  "round": 3,
+  "date": "2026-12-03",
+  "commit": "6ef08d6",
+  "source": "https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu (collection verdicts-decor-10-13c)",
+  "models": {
+    "kit-toilet": {
+      "status": "rework",
+      "note": "reduire polygones",
+      "answer": "Dix côtés au lieu de seize, un anneau du pied en moins, charnières et cache-vis retirés, bouton de chasse en une pièce : 548 → 298 triangles (526 → 298 après faces cachées). Quatrième passage."
+    },
+    "kit-urinal": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}
