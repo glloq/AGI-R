@@ -244,6 +244,29 @@ Données nécessaires : `explain` (C) pour l'arbre, `why` (D) pour la dernière 
 | 9 | Tolérance facultative du comparateur `equal` | `signal-migration.ts:255`, `room.ts:139` | Énigmes à valeurs continues | Faible | Test d'équivalence des signaux |
 | 10 | **Ne pas faire** : phase large, moteur physique, second système de validation | — | — | — | Rouvrir si tick > 2 ms sur matériel réel |
 
+### 6.1 État au 2026-12-03 : ce qui a été fait, ce qui est écarté sur mesure
+
+Profil du tick au repos (150 000 ticks à chaud sous Node, puis la page elle-même par `tools/engine-audit/idle-loop.mjs --dev`), avant toute modification :
+
+| Salle | Tick au repos (Node, à chaud) | Où va le temps |
+|---|---:|---|
+| `showcase` | 15,9 µs | `position` 23 %, `obstruction` 18 %, tests de lumière (`isLit`, `isRevealed` et leurs fermetures) ≈ 15 %, terrain (`surfaceUnder`, `groundAt`, `settle`) ≈ 14 % |
+| `plateformes` | 13,0 µs | `position` 20 %, `refreshSignals` 12 %, `commitOutputs` 8 %, `opticalScene` 7 % |
+| `hauteurs` | 19,6 µs | `position` 21 %, `refreshSignals` 14 %, `opticalScene` 7 %, `commitOutputs` 7 %, collision de la plateforme 7 % |
+
+Dans la page (Vitrine, Normal, au repos), toute la simulation pèse ≈ 1,8 ms par seconde sur 5,8 ms de script, dont ≈ 0,5 ms pour les tests de lumière.
+
+| # | Décision | Raison mesurée |
+|---|---|---|
+| 3 | **Fait** ([11 § 9](11-benchmarks.md)) | Requêtes par image au repos, sommées sur 78 salles : 549 → 210 µs ; clé = révision **et** position du robot |
+| 4 | **Fait** ([18](18-diagnostic-pourquoi.md)) | — |
+| 1 | **Écarté** | Le « repos » de `hauteurs` et de `plateformes` n'en est pas un : une plateforme en mode cycle y bouge presque à chaque tick, et son déplacement doit rafraîchir les signaux et la scène optique. Il n'y a rien à sauter. L'estimation « 26,7 → ≈ 9 µs » reposait sur une lecture fausse. |
+| 2, 7 | **Écarté** | Gain plafonné à ≈ 0,5 ms par seconde de repos dans la page, soit 8 % du script, sous le seuil de 15 % en dessous duquel une mesure n'est pas établie ([11 § 5](11-benchmarks.md)). La clé d'invalidation devrait couvrir la pose du robot, la tête, la lampe, le projecteur, chaque bloc, porte, glissière et plateforme : la clé bien plus simple des cibles d'interaction était déjà fausse au premier essai. Risque sans gain mesurable. |
+| 6, 8 | **Écarté** | `evaluate` (graphe) : 1,7 % du tick de la salle la plus chargée en signaux ; aucun `find` linéaire n'apparaît dans les seize premières fonctions d'aucun profil. |
+| 5, 9 | À faire dans les lots d'objectifs et de diagnostic | Fonctions, pas optimisations |
+
+La décision D2 tient : le tick le plus cher mesure 20 µs pour un pas de 33 333 µs. `position()` est la seule fonction qui domine partout ; la rendre moins chère demanderait de rendre ses résultats partagés (aujourd'hui chaque appel rend un tableau neuf, que certains appelants modifient) : refonte à risque pour un gain de l'ordre de 4 µs par tick, non engagée.
+
 ## 7. Ce qui reste non mesuré
 
 - Tout coût sur un ancien PC réel.

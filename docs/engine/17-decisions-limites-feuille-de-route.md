@@ -25,6 +25,7 @@
 | D19 | L'environnement de reflets appartient au moteur de rendu de la visite, pas à la vue | Reconstruit et fui à chaque salle en Qualité : tâches longues d'un aller-retour 3,3–3,5 s → 1,2–1,3 s, 36 cibles et 4,0 Mio de moins par salle, image inchangée | [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [11 § 8](11-benchmarks.md) |
 | D20 | Au repos, garder en mémoire ce que la boucle a écrit et ce que le monde a répondu, au lieu de le relire ou de le recalculer | Script au repos −23 à −29 % ; la clé du cache des cibles est prouvée par comparaison systématique | [11 § 9](11-benchmarks.md), `tests/interactables-cache.test.ts` |
 | D21 | Au repos, la boucle dort jusqu'à la passe suivante ; une entrée la réveille ; en dessin, rien ne change | Réveils 60 → ≈ 20 par seconde, travail natif −19 à −31 % ; 141 tests navigateur inchangés | [11 § 9](11-benchmarks.md), `tests/e2e/rest.spec.ts` |
+| D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-simulation.md) |
 
 ## 2. Décisions à valider par le concepteur
 
