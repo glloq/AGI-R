@@ -18,6 +18,8 @@ Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et répo
 - **Vérification.**
   - `npm run typecheck` et `npm run lint` passent.
   - `npm test` : 1 091 réussis, 2 ignorés (100 fichiers) ; neuf tests de moins avec les trois modèles retirés.
+  - `npm run build` passe.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `fcd400f` : 131 réussis sur 131 (9,7 min).
 - **Suite.**
   1. Second verdict sur les cinq modèles repris.
   2. Lot 4 (mécaniques ou rendus nouveaux, voir la section suivante).
