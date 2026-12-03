@@ -1,8 +1,7 @@
 /**
- * Collects every 3D model shipped with the game (procedural kit, low-poly R-01, detailed R-01 GLB)
+ * Collects every 3D model shipped with the game (procedural kit, low-poly R-01)
  * through the production builders, and audits each one (tools/model-audit/geometry.ts).
  */
-import { readFileSync } from 'node:fs';
 import { InstancedMesh, Matrix4, Mesh, Vector3, type BufferGeometry } from 'three';
 import { kitAssetFor, kitAssetIds, kitAssets, kitColors, kitFinish, type KitAssetId } from '../../src/content/asset-kit';
 import { labCatalog } from '../../src/content/lab-catalog';
@@ -138,97 +137,9 @@ function lowPolyRobot(): ModelRecord {
   };
 }
 
-interface Gltf {
-  nodes: { children?: number[]; mesh?: number; matrix?: number[]; translation?: number[]; rotation?: number[]; scale?: number[]; extras?: Record<string, unknown> }[];
-  meshes: { primitives: { attributes: { POSITION: number }; indices?: number; material?: number }[] }[];
-  materials?: { name?: string; pbrMetallicRoughness?: { baseColorFactor?: number[] }; emissiveFactor?: number[] }[];
-  accessors: { bufferView: number; byteOffset?: number; componentType: number; count: number; type: string }[];
-  bufferViews: { byteOffset?: number; byteLength: number; byteStride?: number }[];
-  scenes: { nodes: number[] }[];
-  scene?: number;
-}
-
-/** Reads the triangles of a self-contained GLB (no three.js loader needed in Node). */
-function glbModel(path: string): { soups: Soup[]; meshes: number; materials: number; instancedHidden: number } {
-  const file = readFileSync(path);
-  const jsonLength = file.readUInt32LE(12);
-  const gltf = JSON.parse(file.subarray(20, 20 + jsonLength).toString('utf8')) as Gltf;
-  const bin = file.subarray(20 + jsonLength + 8);
-  const read = (index: number) => {
-    const accessor = gltf.accessors[index]!;
-    const view = gltf.bufferViews[accessor.bufferView]!;
-    const width = { SCALAR: 1, VEC3: 3 }[accessor.type as 'SCALAR' | 'VEC3'];
-    const offset = (view.byteOffset ?? 0) + (accessor.byteOffset ?? 0);
-    const bytes = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 }[accessor.componentType as 5121 | 5123 | 5125 | 5126];
-    const stride = view.byteStride ?? width * bytes;
-    const out = new Float64Array(accessor.count * width);
-    for (let i = 0; i < accessor.count; i++) for (let k = 0; k < width; k++) {
-      const at = offset + i * stride + k * bytes;
-      out[i * width + k] = accessor.componentType === 5126 ? bin.readFloatLE(at) : accessor.componentType === 5125 ? bin.readUInt32LE(at) : accessor.componentType === 5123 ? bin.readUInt16LE(at) : bin.readUInt8(at);
-    }
-    return out;
-  };
-  const soups: Soup[] = [];
-  let meshes = 0;
-  let instancedHidden = 0;
-  const visit = (index: number, parent: Matrix4, visible: boolean) => {
-    const node = gltf.nodes[index]!;
-    const local = new Matrix4();
-    if (node.matrix) local.fromArray(node.matrix);
-    else {
-      local.compose(
-        new Vector3(...(node.translation ?? [0, 0, 0]) as V3),
-        { x: node.rotation?.[0] ?? 0, y: node.rotation?.[1] ?? 0, z: node.rotation?.[2] ?? 0, w: node.rotation?.[3] ?? 1 } as never,
-        new Vector3(...(node.scale ?? [1, 1, 1]) as V3),
-      );
-    }
-    const world = parent.clone().multiply(local);
-    const shown = visible && node.extras?.visibleInPreview !== false;
-    if (node.mesh !== undefined) {
-      for (const primitive of gltf.meshes[node.mesh]!.primitives) {
-        const vertices = read(primitive.attributes.POSITION);
-        const indices = primitive.indices !== undefined ? read(primitive.indices) : Float64Array.from({ length: vertices.length / 3 }, (_, i) => i);
-        if (!shown) {
-          instancedHidden += indices.length / 3;
-          continue;
-        }
-        meshes++;
-        const positions = new Float64Array(indices.length * 3);
-        const point = new Vector3();
-        indices.forEach((vertex, i) => {
-          point.set(vertices[vertex * 3]!, vertices[vertex * 3 + 1]!, vertices[vertex * 3 + 2]!).applyMatrix4(world);
-          positions.set([point.x, point.y, point.z], i * 3);
-        });
-        const material = gltf.materials?.[primitive.material ?? -1];
-        const base = material?.pbrMetallicRoughness?.baseColorFactor ?? [0.6, 0.6, 0.6];
-        const emissive = material?.emissiveFactor ?? [0, 0, 0];
-        soups.push({
-          group: soups.length, part: material?.name ?? 'sans matériau', positions, prims: [],
-          color: [Math.min(1, base[0]! + emissive[0]!), Math.min(1, base[1]! + emissive[1]!), Math.min(1, base[2]! + emissive[2]!)],
-        });
-      }
-    }
-    for (const child of node.children ?? []) visit(child, world, shown);
-  };
-  for (const root of gltf.scenes[gltf.scene ?? 0]!.nodes) visit(root, new Matrix4(), true);
-  return { soups, meshes, materials: gltf.materials?.length ?? 0, instancedHidden };
-}
-
-function detailedRobot(): ModelRecord {
-  const { soups, meshes, materials, instancedHidden } = glbModel('public/models/robot/r01-v4-1.glb');
-  const result = audit(soups);
-  const size = [0, 1, 2].map(k => Math.round((result.bounds.max[k]! - result.bounds.min[k]!) * 1000) / 1000);
-  return {
-    id: 'robot-r01-v4-1', label: 'R-01 détaillé (GLB v4.1, facultatif)', family: 'robot', source: 'public/models/robot/r01-v4-1.glb (256 Ko)',
-    size, mechanisms: [], uses: { entities: 1, rooms: 0 }, meshes,
-    note: `Fichier GLB : ${meshes} maillages affichés, ${materials} matériaux, ${instancedHidden} triangles dans des nœuds masqués à l’aperçu. En jeu, les patins des chenilles sont instanciés (≈ 4 777 triangles dessinés d’après robot-lowpoly.ts). Maillages quelconques : pas de recherche automatique de faces cachées, la réduction passe par une décimation ou un remodelage dans Blender.`,
-    audit: result,
-  };
-}
-
 export async function collect() {
   instrument();
   const { counts, rooms } = await usage();
-  const models = [...kitModels(counts), lowPolyRobot(), detailedRobot()];
+  const models = [...kitModels(counts), lowPolyRobot()];
   return { rooms, models };
 }

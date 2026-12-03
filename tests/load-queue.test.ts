@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { LoadQueue } from '../src/core/load-queue';
 import { fetchAsset } from '../src/loading/bounded-fetch';
-import manifest from '../src/content/robot-assets.json';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,9 +49,4 @@ it('vérifie la taille réelle du flux sans se fier à Content-Length', async ()
   await expect(fetchAsset('/asset', 2, signal)).rejects.toThrow('manifeste');
   await expect(fetchAsset('/asset', 4, signal)).rejects.toThrow('incomplète');
   expect(new Uint8Array(await fetchAsset('/asset', 3, signal))).toEqual(new Uint8Array([1, 2, 3]));
-});
-
-it('vérifie la taille inscrite au manifeste du R-01', () => {
-  const asset = new URL(`../public/${manifest.detailed.path}`, import.meta.url);
-  expect(readFileSync(asset).byteLength).toBe(manifest.detailed.bytes);
 });

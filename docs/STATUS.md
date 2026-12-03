@@ -1,43 +1,46 @@
 # État du prototype AGI-R
 
-## Revue des modèles 3D : kit allégé et modèles repris (2026-12-03)
+## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 
-Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décision : [ADR 0045](adr/0045-faces-cachees-du-kit.md). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
+Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0045](adr/0045-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0046](adr/0046-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
 
-**État : implémenté et testé ; les nouvelles versions attendent la validation du concepteur (deuxième passage de revue) ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; le ventilateur, repris une seconde fois, et le levier attendent encore un verdict ; rien n’est qualifié sur matériel.**
 
-- **Revue.** 107 modèles sur 108 ont reçu un verdict : 69 OK, 31 à retravailler, 5 à refaire, 2 à retirer (`shadow-glyph`, R‑01 détaillé GLB). Le R‑01 low poly n’a pas de verdict et n’est pas modifié.
+- **Revue.** Premier passage : 107 modèles sur 108 ont reçu un verdict (69 OK, 31 à retravailler, 5 à refaire, 2 à retirer). Deuxième passage, sur les 55 modèles modifiés ou nouveaux : 53 OK, le ventilateur encore à retravailler, le levier sans verdict. Le R‑01 low poly n’a pas de verdict et n’est pas modifié.
 - **Faces cachées retirées à la construction.** `buildKitAsset` retire les faces entièrement dans l’union des autres volumes du modèle (`src/rendering/kit/solids.ts`, partagé avec l’audit). Ni l’image ni les ombres ne changent. Le voyant ne cache jamais le corps, qui reste fermé quand le voyant est dessiné à part. `Mesher` garde les plages de ses primitives et gagne `face()` (détail plat en 2 triangles) et `remove()`.
 - **Faces superposées.** Plus aucune dans le kit (182 zones dans 33 modèles avant). Sur les 16 modèles OK concernés, la forme ne change pas : le détail dépasse de 2 mm ou devient une face à plat. Deux défauts trouvés en passant sont corrigés : le fût flottait à 2 cm du sol, les livres à 1 cm de leurs étagères.
-- **Modèles repris** d’après les remarques (36) : pièces flottantes reliées (chaise, fauteuil de bureau, terminal, établi, projecteur) ; formes refaites (engrenage, disquette, palette, cône, vanne, serrure à vrai trou, imprimante, fontaine à eau, manivelle, levier, interrupteur à bascule, module logique, ventilateur, distributeur, porte-manteau, plante) ; écran et panneau laissés vierges pour recevoir une image ou un texte ; porte industrielle réduite à une dalle, un panneau et une bande de danger.
+- **Modèles repris** d’après les remarques (36) : pièces flottantes reliées (chaise, fauteuil de bureau, terminal, établi, projecteur) ; formes refaites (engrenage, disquette, palette, cône, vanne, serrure à vrai trou, imprimante, fontaine à eau, manivelle, levier, interrupteur à bascule, module logique, ventilateur, distributeur, porte-manteau, plante) ; écran et panneau laissés vierges pour recevoir une image ou un texte ; porte industrielle réduite à une dalle, un panneau et une bande de danger. Le ventilateur est repris une seconde fois après le deuxième passage : quatre pales larges à bout arrondi.
 - **Nouveaux modèles** : `mug` (la tasse sortie de la machine à café, posée dans le modèle de salle de pause), `plant-snake`, `plant-cactus`.
+- **Retrait de `shadow-glyph`.** Le modèle quitte le kit. Schéma de salle **v20** : la migration v19 → v20 remplace `shadow-glyph` par `gear` (`retiredKitAssets`, `src/content/asset-kit.ts`) ; un ancien pack de kit qui le contient s’importe sans lui. La scène Lab « Lampes, ombres et capteurs » prend l’engrenage comme silhouette à ombre.
+- **Retrait du R‑01 détaillé** ([ADR 0046](adr/0046-retrait-du-r01-detaille.md)). GLB (256 Ko), `rig.json`, manifeste, `robot-loading.ts`, `robot-visual.ts` et réglage « Modèle du robot » supprimés. `data-robot-model` vaut `loading` puis `lowpoly`. La file de chargement (`load-queue.ts`, `bounded-fetch.ts`, `loadingSlot`) reste dans le code avec ses tests unitaires, sans utilisateur en jeu : décision du concepteur. Le visualiseur autonome `public/robot/r01-v4-1-preview.html` reste.
 - **Mesures** (taille de catalogue, triangles livrés au GPU).
 
   | Mesure | Avant | Maintenant |
   |---|---|---|
-  | Les 106 modèles revus | 12 052 | 9 365 (−22 %) |
+  | Les 105 modèles revus et gardés | 11 980 | 9 321 (−22 %) |
   | dont les 69 OK | 8 180 | 6 181 (−24 %) |
   | dont les 31 à retravailler | 2 944 | 2 624 (−11 %) |
-  | dont les 5 à refaire | 856 | 494 (−42 %) |
+  | dont les 5 à refaire | 856 | 516 (−40 %) |
   | Porte industrielle (48 poses dans 19 salles) | 168 | 20 |
-  | Kit entier (109 modèles avec les 3 nouveaux) | | 9 685 |
-  | Médiane par modèle ; maximum | 78 ; 364 | 78 ; 336 (console IA) |
+  | Kit entier (108 modèles avec les 3 nouveaux) | | 9 641 |
+  | Maximum par modèle | 364 | 336 (console IA) |
   | Zones de faces superposées visibles | 182 dans 33 modèles | 0 |
-  | Coût de la passe au chargement | | 0,42 ms par modèle distinct (Node, machine de développement) |
+  | Coût de la passe au chargement | | 0,42 ms par modèle distinct (Node, machine de développement, mesuré avant les retraits) |
 
-  Quatorze modèles repris sont plus lourds qu’avant, parce que la remarque demandait des pièces en plus : fontaine à eau 76 → 142, microscope 60 → 104, levier 52 → 80, perceuse 96 → 120, palette 168 → 186, manivelle 60 → 76, projecteur 120 → 136, fauteuil de bureau 128 → 142, module logique 96 → 106, ventilateur 124 → 134, et quatre autres de 2 triangles.
-- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 804 réussis, 2 ignorés (100 fichiers). Nouveaux tests : `tests/kit-geometry.test.ts` (112 tests : `face`, `remove`, voyant, puis chaque modèle à deux tailles : triangles livrés égaux à ceux de l’audit, même boîte, aucune superposition visible). Les tests existants de boîte d’entité et de rotation ont attrapé trois dépassements de 0,5 à 1 mm pendant la reprise, corrigés. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 134 réussis sur 134 (8,5 min), dont l’endurance de 50 changements de salle et la lisibilité mesurée des indices (contraste 8,57 au plus bas en profil normal).
-- **Outil de revue.** `node tools/model-audit/run.mjs dossier --review docs/reviews/2026-12-03-modeles-3d.json --baseline review-data.json` produit la page du deuxième passage : pour chaque modèle modifié, vue « Avant » et « Maintenant », verdict et remarque précédents, ce qui a été fait. `--baseline` est le `review-data.json` du premier passage, qui n’est pas versionné : pour le refaire, lancer l’outil sur le commit `6cd0115`.
+  Quatorze modèles repris sont plus lourds qu’avant, parce que la remarque demandait des pièces en plus : fontaine à eau 76 → 142, microscope 60 → 104, ventilateur 124 → 156, levier 52 → 80, perceuse 96 → 120, palette 168 → 186, manivelle 60 → 76, projecteur 120 → 136, fauteuil de bureau 128 → 142, module logique 96 → 106, et quatre autres de 2 triangles.
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 803 réussis, 2 ignorés (100 fichiers). Nouveaux tests : `tests/kit-geometry.test.ts` (`face`, `remove`, voyant, puis chaque modèle à deux tailles : triangles livrés égaux à ceux de l’audit, même boîte, aucune superposition visible) ; migration v19 → v20 (`tests/room-migration.test.ts`) ; ancien pack avec un asset retiré (`tests/kit-pack.test.ts`). Les tests existants de boîte d’entité et de rotation ont attrapé trois dépassements de 0,5 à 1 mm pendant la reprise, corrigés. `npm run test:e2e` : en cours au moment de ce commit, résultat noté au commit suivant.
+- **Outil de revue.** `node tools/model-audit/run.mjs dossier --review docs/reviews/2026-12-03-modeles-3d.json --baseline review-data.json` produit la page du deuxième passage : pour chaque modèle modifié, vue « Avant » et « Maintenant », verdict et remarque précédents, ce qui a été fait. `--baseline` est le `review-data.json` du premier passage, qui n’est pas versionné : pour le refaire, lancer l’outil sur le commit `6cd0115`. L’outil ne lit plus de GLB.
 - **Limites.**
   - Les faces partiellement cachées restent entières.
   - Le coût de la passe n’est pas mesuré sur un ancien PC, ni le gain en images par seconde.
   - L’écran et le panneau sont vierges : l’affichage d’une image ou d’un texte sur leur surface reste à brancher dans le moteur.
   - La plante n’a pas de champ « variante » : les variantes sont trois modèles du catalogue.
-  - Aucune des 33 salles livrées n’a été rejouée à la main avec les nouveaux modèles.
+  - Aucune des 33 salles livrées n’a été rejouée à la main avec les nouveaux modèles ; l’ombre de l’engrenage dans la scène Lab d’éclairage n’a pas été regardée à l’œil.
+  - Plus aucun test navigateur ne couvre un téléchargement lent, annulé ou en échec : trois tests sont partis avec le GLB ; la file n’est plus vérifiée que par ses tests unitaires.
 - **Suite.**
-  1. Deuxième passage de revue par le concepteur sur les 55 modèles modifiés ou nouveaux.
-  2. Retrait de `shadow-glyph` : il est la silhouette de la scène Lab « Lampes, ombres et capteurs » ; il faut un remplaçant et une migration des salles enregistrées qui le citent. En attente de la décision du concepteur.
-  3. Retrait du R‑01 détaillé (GLB, option « robot détaillé ») : il porte les tests du chargement progressif (`tests/e2e/loading.spec.ts`), le benchmark de chargement et `robot-loading.ts` ; son `rig.json` reste, le R‑01 low poly le lit. En attente de la décision du concepteur.
+  1. Verdict du concepteur sur le ventilateur repris et sur le levier.
+  2. Brancher l’affichage d’une image ou d’un texte sur l’écran et le panneau.
+  3. Ramener des tests de bout en bout du chargement avec le premier asset téléchargé (contrat de [docs/14](14-adaptive-loading.md)).
   4. Allègements supplémentaires possibles sur les modèles OK les plus lourds (console IA 336, bibliothèque 254, rayonnage 250, cuve 194), qui changeraient leur aspect : à proposer.
 
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)

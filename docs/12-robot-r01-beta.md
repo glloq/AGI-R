@@ -1,4 +1,6 @@
-# Robot AGI-R R-01 — asset bêta V4.1 (retenu)
+# Robot AGI-R R-01 — asset bêta V4.1 (retiré du jeu)
+
+> **Retiré le 3 décembre 2026** ([ADR 0046](adr/0046-retrait-du-r01-detaille.md)). Le jeu n’affiche plus que le R‑01 low poly (`src/rendering/robot-lowpoly.ts`). Le GLB, son `rig.json`, l’option « robot détaillé » et le code qui l’affichait sont supprimés ; ils restent dans l’historique Git (dernier commit qui les contient : `7cd9bfa`). Le visualiseur autonome `public/robot/r01-v4-1-preview.html` reste, comme référence de forme. La suite de ce document décrit l’état d’avant le retrait.
 
 Le modèle V4.1 est validé visuellement par le créateur pour la bêta. Le modèle est chargé dans le moteur partagé par Player, Lab, Studio et Benchmark. Le robot en boîtes sert de secours si le chargement échoue.
 

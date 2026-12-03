@@ -1,5 +1,7 @@
 # 0002 — Démarrage progressif de la session
 
+> **Mise à jour du 3 décembre 2026** ([ADR 0046](0046-retrait-du-r01-detaille.md)). Le GLB du R‑01, seul asset téléchargé par la file, est retiré du jeu. La file (`src/core/load-queue.ts`), le téléchargement borné (`src/loading/bounded-fetch.ts`) et `loadingSlot` restent, couverts par leurs tests unitaires, sans utilisateur en jeu. Le démarrage dans le document HTML, le premier rendu et le mode de chargement décrits ici ne changent pas ; ce qui concerne le GLB, son manifeste et ses mesures B07 n’a plus cours.
+
 ## Décision
 
 L’interface de démarrage est dans le document HTML. Les routes continuent de charger leurs modules à la demande. Le Sandbox, le Player, le Benchmark et l’essai Studio réutilisent la session de jeu et son seul contexte WebGL. Le Studio 2D ferme l’écran dès que l’éditeur est monté.

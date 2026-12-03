@@ -125,7 +125,7 @@
   "kit-fan": {
    "status": "redo",
    "note": "helices tres moche a refaire ",
-   "answer": "Hélice refaite : cinq pales vrillées, plus larges en bout qu'au moyeu ; le moyeu est tenu au cadre par une croix à l'arrière."
+   "answer": "Repris deux fois. Après le deuxième passage (encore « à retravailler ») : quatre pales larges à bout arrondi, posées sur les diagonales, calage constant ; moyeu plus gros qui traverse la croix du moteur. 156 triangles au lieu de 124."
   },
   "kit-filing-cabinet": {
    "status": "rework",
@@ -383,7 +383,7 @@
   "kit-shadow-glyph": {
    "status": "remove",
    "note": "",
-   "answer": "Pas encore retiré : il sert de silhouette à ombre dans la scène Lab d'éclairage. Proposition de remplacement dans la conversation."
+   "answer": "Retiré du kit (schéma v20) : l'engrenage le remplace dans la scène Lab d'éclairage et, par migration, dans les salles enregistrées qui le citaient. Un ancien pack de kit qui le contient s'importe sans lui."
   },
   "kit-shelf": {
    "status": "ok",
@@ -493,7 +493,73 @@
   "robot-r01-v4-1": {
    "status": "remove",
    "note": "",
-   "answer": "Pas encore retiré : il sert de cas d'essai au chargement progressif. Plan de retrait dans la conversation."
+   "answer": "Retiré du jeu (ADR 0046) : GLB, fichier rig, option « robot détaillé » et code d'affichage supprimés. La file de chargement progressif reste dans le code, sans utilisateur, sur décision du concepteur."
   }
+ },
+ "secondPass": {
+  "date": "2026-12-03",
+  "commit": "f8f258b",
+  "note": "Deuxième passage du concepteur sur les 55 modèles modifiés ou nouveaux, sans remarque écrite.",
+  "ok": [
+   "kit-armchair",
+   "kit-barrel",
+   "kit-beacon",
+   "kit-blast-door",
+   "kit-bookcase",
+   "kit-cable-tray",
+   "kit-cardboard-box",
+   "kit-chair",
+   "kit-coat-rack",
+   "kit-coffee-machine",
+   "kit-coffee-table",
+   "kit-conveyor",
+   "kit-crank",
+   "kit-drill-press",
+   "kit-filing-cabinet",
+   "kit-floppy",
+   "kit-fridge",
+   "kit-gear",
+   "kit-generator",
+   "kit-keyhole",
+   "kit-lamp-spot",
+   "kit-laser-emitter",
+   "kit-lift-platform",
+   "kit-locker",
+   "kit-logic-unit",
+   "kit-microscope",
+   "kit-microwave",
+   "kit-module",
+   "kit-monitor",
+   "kit-mug",
+   "kit-office-chair",
+   "kit-optical-table",
+   "kit-pallet",
+   "kit-plant",
+   "kit-plant-cactus",
+   "kit-plant-snake",
+   "kit-platform-block",
+   "kit-printer",
+   "kit-rug",
+   "kit-server-rack",
+   "kit-sign",
+   "kit-sofa",
+   "kit-stairs",
+   "kit-switch-panel",
+   "kit-terminal",
+   "kit-toolbox",
+   "kit-traffic-cone",
+   "kit-tv-stand",
+   "kit-valve",
+   "kit-vending-machine",
+   "kit-water-cooler",
+   "kit-whiteboard",
+   "kit-workbench"
+  ],
+  "rework": [
+   "kit-fan"
+  ],
+  "withoutVerdict": [
+   "kit-lever"
+  ]
  }
 }
