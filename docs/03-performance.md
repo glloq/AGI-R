@@ -15,13 +15,19 @@
 | Triangles principaux | 30k | 75k | 200k |
 | Draw calls principaux | 50 | 100 | 200 |
 | Lumières dynamiques | 2 | 3 | 6 |
-| Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)) | 2 | 3 |
+| Lumières avec ombres | 1, demandée par l'auteur (spot d'indice, lampe à `shadows`) ; ni soleil ni lampe du robot ([ADR 0037](adr/0037-chargement-selon-les-besoins-du-niveau.md)), sauf la lampe du robot dans une salle sombre : +1 ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 2 | 3 |
+| Lampes de salle éclairées au sommet, hors budget dynamique : sans ombre ni reflet, aucune lumière du moteur de rendu ([ADR 0056](adr/0056-lampes-fixes-au-sommet.md)) | 8 | 8 | 8 |
+| Spots du projecteur photo (créneaux réservés, avec ombre, comptés dans le total, [ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md)) | 3 | 3 | 3 |
+| **Total lumières dynamiques, pire cas** | 5 | 6 | 9 |
+| **Total cartes d'ombre, pire cas** | 5 (salle sombre) | 5 | 6 |
 | Shadow map | 512² | 1024² | 2048² |
 | Textures courantes | 512² | 1024² | 2048² |
 | Corps dynamiques | 5 | 15 | 30 |
 | Particules | 50 | 200 | 1000 |
 
 Cible normal : 150 appels totaux max indicatifs (inclure passes supplémentaires), textures résidentes estimées <128 MiB, total CPU/GPU estimé à surveiller ; téléchargement initial Player <10 Mo compressés ; cible RAM machine 4–8 Go. Mesurer et ajuster budgets via ADR, jamais le contrat FPS sans accord utilisateur. Le nombre de passes est plus important que le seul nombre de triangles.
+
+Filtrage des ombres ([ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md)) : une lecture de la carte par pixel en Éco et en Normal, cinq (bord doux) en Qualité ; un niveau peut l'imposer ou l'interdire. Résolution adaptative ([ADR 0048](adr/0048-resolution-adaptative.md)) : option du joueur, désactivée par défaut, jamais dans le test normal. Mesures et état de qualification : [docs/engine/11](engine/11-benchmarks.md).
 
 ## Rendu
 Baked lightmaps/AO pour décors, matériaux simples non éclairés si approprié, instancing et fusion par matériau des éléments statiques sans indice critique ni interaction séparée. Frustum culling, LOD taille écran tenant compte du FOV jumelles. Limiter transparence, overdraw, matériaux, taille render targets. KTX2/Meshopt en option après mesure ; pas de compression destructrice des indices. DPR plafonné, aucun post-traitement obligatoire, pas de GI temps réel, point lights avec ombres à éviter (six faces). Lumière d’ambiance orientée : une sonde de lumière (harmoniques sphériques, trois soleils sans ombre, ADR 0018) plutôt que plusieurs lumières directionnelles. Shadow map sur invalidation des casters/lumières ; shadow camera locale, proxies validés. Reflets planaires à la demande, profondeur de récursion 0. Écrans CanvasTexture actualisés seulement lors d'un changement. Précharger shaders et assets avant contrôle joueur si possible.

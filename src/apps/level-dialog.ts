@@ -16,12 +16,17 @@ import {
   BROWSER_STYLES, browserStyleLabels, clearGameCookies, createBrowserProtocol, gameCookies, gamePath,
   type BrowserCookie, type BrowserMessage, type BrowserProtocol,
 } from './browser-protocol';
+import { button, el, field, hint, tabStep } from './dom';
+import { darkRoom } from '../content/engine-settings';
+import { blinks, LANGUAGE_COLORS, NIGHT_GLOW, nightGlow } from '../content/light-language';
+import { engineTab } from './level-engine-tab';
+import { objectivesTab, without } from './level-objectives-tab';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Settings = NonNullable<Room['settings']>;
 type Loading = NonNullable<Settings['loading']>;
 
-export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'checks';
+export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'checks';
 
 const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'general', label: 'Général' },
@@ -30,6 +35,8 @@ const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'ghost', label: 'Ghost Protocol' },
   { id: 'browser', label: 'Browser Protocol' },
   { id: 'loading', label: 'Chargement' },
+  { id: 'engine', label: 'Moteur & performances' },
+  { id: 'objectives', label: 'Objectifs' },
   { id: 'checks', label: 'Vérification' },
 ];
 
@@ -46,19 +53,6 @@ export type LevelDialogActions = {
   view: { get(): EditLight; set(mode: EditLight): void };
 };
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-};
-const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
-const hint = (text: string) => el('p', { className: 'hint' }, text);
-const button = (label: string, click: () => void, title = '') => {
-  const node = el('button', { type: 'button', title }, label);
-  node.onclick = click;
-  return node;
-};
 /** Removes empty settings blocks so a level without settings stays without `settings`. */
 function withSettings(room: Room, patch: Partial<Settings>): Room {
   const settings: Settings = { ...room.settings, ...patch };
@@ -118,10 +112,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   // Arrows move between tabs (WAI-ARIA tabs pattern).
   tablist.addEventListener('keydown', event => {
     const order = TABS.map(tab => tab.id);
-    const index = order.indexOf(current);
-    const next = event.key === 'ArrowRight' ? order[(index + 1) % order.length]
-      : event.key === 'ArrowLeft' ? order[(index + order.length - 1) % order.length]
-        : event.key === 'Home' ? order[0] : event.key === 'End' ? order[order.length - 1] : undefined;
+    const step = tabStep(event.key, order.indexOf(current), order.length);
+    const next = step === undefined ? undefined : order[step];
     if (!next) return;
     event.preventDefault();
     show(next);
@@ -192,7 +184,12 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     }
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
-    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, ambience, robot, ghost, browser, loading, checks };
+    const engine = (level: Room) => engineTab(level, { commit: next => commit(withSettings(editor.document!, { engine: next })), canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') });
+    const objectives = (level: Room) => objectivesTab(level, next => {
+      const rest = without(editor.document!, 'objectives');
+      return commit(next ? { ...rest, objectives: next } : rest);
+    });
+    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, objectives, ambience, robot, ghost, browser, loading, engine, checks };
     panel.replaceChildren(...builders[current](room));
     if (current === 'ambience' && focusPart) {
       const part = panel.querySelector<HTMLElement>(`[data-light-part="${focusPart}"]`);
@@ -283,8 +280,49 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
           hint('L’ombre du spot fonctionnel est un indice : elle reste dans tous les profils.'),
           el('h3', {}, 'Sources lumineuses'),
           hint(`${lights} lumière(s) dans la salle : intensité, portée, couleur et ombre de chacune.`),
-          button('Sources lumineuses de la salle…', () => { dialog.close(); actions.openLights(); }))),
+          button('Sources lumineuses de la salle…', () => { dialog.close(); actions.openLights(); }),
+          languageBlock(room))),
     ];
+  }
+
+  /** « Langage lumineux » (docs/engine/24): night glow of the controls, blink of temporary states. */
+  function languageBlock(room: Room) {
+    const language = room.settings?.lightLanguage;
+    const glow = el('input', {
+      type: 'range', min: String(NIGHT_GLOW.min), max: String(NIGHT_GLOW.max), step: String(NIGHT_GLOW.step), value: String(nightGlow(language)),
+    });
+    glow.dataset.nightGlow = '';
+    glow.setAttribute('aria-label', 'Veilleuse des commandes');
+    const shown = el('output', {}, nightGlow(language).toFixed(2).replace('.', ','));
+    const blink = el('input', { type: 'checkbox', checked: blinks(language) });
+    blink.dataset.blink = '';
+    const change = () => {
+      const value = Number(glow.value);
+      // Defaults are written as nothing: a level that changes nothing keeps no block.
+      const next = { ...(value === NIGHT_GLOW.default ? {} : { nightGlow: value }), ...(blink.checked ? {} : { blink: false }) };
+      commit(withSettings(editor.document!, { lightLanguage: Object.keys(next).length ? next : undefined }));
+    };
+    glow.oninput = () => { shown.textContent = Number(glow.value).toFixed(2).replace('.', ','); };
+    glow.onchange = change;
+    blink.onchange = change;
+    const dark = darkRoom(room.lighting);
+    const swatches = el('p', { className: 'hint level-language-colors' }, 'Couleurs proposées pour les témoins : ',
+      ...LANGUAGE_COLORS.flatMap(({ label, color }, index) => {
+        const swatch = el('span', { className: 'level-swatch' });
+        swatch.style.background = color;
+        return [index ? ' · ' : '', swatch, ` ${label} ${color}`];
+      }));
+    const block = el('div', { className: 'level-language' },
+      el('h3', {}, 'Langage lumineux'),
+      field('Veilleuse des commandes', el('span', { className: 'inline' }, glow, ' ', shown)),
+      hint(dark
+        ? 'Lueur du témoin éteint des commandes que le robot actionne (interrupteurs, boutons, terminaux, serrures) : on les trouve dans le noir. 0 : aucune. Les marquages et les indices ne luisent jamais.'
+        : 'Sans effet ici : la veilleuse ne s’allume que dans une salle sombre (sans soleil, ambiance sous 0,4).'),
+      el('label', { className: 'inline' }, blink, ' Un bouton temporisé clignote tant que son délai court'),
+      hint('Une fois par seconde, tous ensemble. Fixe avec « animations réduites ».'),
+      swatches);
+    block.dataset.lightLanguage = '';
+    return block;
   }
 
   // ---- Robot ----
@@ -617,7 +655,7 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     const issues = levelIssues(room);
     if (!issues.length) return [hint('Aucun problème détecté. Ces vérifications ne prouvent pas que le niveau est soluble : testez-le.')];
     const tabNames: Record<NonNullable<LevelIssue['tab']>, string> = {
-      general: 'Général', ambience: 'Ambiance', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement',
+      general: 'Général', ambience: 'Ambiance', robot: 'Robot', ghost: 'Ghost Protocol', browser: 'Browser Protocol', loading: 'Chargement', engine: 'Moteur & performances',
     };
     const list = el('ul', { className: 'level-issues' }, ...issues.map(issue => {
       const item = el('li', {}, el('span', { className: 'level-severity' }, issue.severity === 'error' ? 'Erreur' : 'Avertissement'), ` ${issue.text} `);

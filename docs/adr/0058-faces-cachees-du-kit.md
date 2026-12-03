@@ -1,6 +1,9 @@
-# 0045 — Kit : faces cachées retirées à la construction, détails à plat
+# 0058 — Kit : faces cachées retirées à la construction, détails à plat
 
 Date : 2026-12-03. Compte rendu de la revue des modèles : [docs/reviews/2026-12-03-modeles-3d.json](../reviews/2026-12-03-modeles-3d.json).
+
+
+> Numéro : cette décision portait le numéro 0045 sur la ligne principale ; elle a été renumérotée à la fusion avec la branche du moteur, qui avait déjà une ADR 0045 (budget de lumière complet).
 
 ## Contexte
 

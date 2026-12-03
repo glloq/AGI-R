@@ -3,7 +3,7 @@ import { firstPhotoSurface, photoFrame, projectedImageSize, projectorConeAngle }
 import { PHOTO_LIMITS, slideRay, type SlidePoint, type VirtualProjector } from '../runtime/optics/photo-path';
 import { installProjectionClip, OPTIC_LAYER } from './projection-clip';
 import { snapProjection, type Snap } from '../runtime/photo-match';
-import type { World } from '../runtime/world';
+import type { PhotoSource, World } from '../runtime/world';
 import type { PhotoContent } from '../runtime/robot-projector';
 
 type Vec3 = [number, number, number];
@@ -288,10 +288,8 @@ class SlideSpot {
   key = '';
   pose = '';
 
-  constructor(scene: Scene, direct: boolean) {
+  constructor(scene: Scene) {
     this.slide.width = this.slide.height = 512;
-    // Only the projector itself is stopped by the lenses (their images pass through them).
-    if (direct) this.light.shadow.camera.layers.enable(OPTIC_LAYER);
     this.texture = new CanvasTexture(this.slide);
     this.texture.colorSpace = SRGBColorSpace;
     this.light.map = this.texture;
@@ -357,6 +355,13 @@ class SlideSpot {
     this.light.visible = true;
   }
 
+  /** Whether the lenses and mirrors stop this light (a projector itself) or let it through (its image in one of them). */
+  stoppedByOptics(stopped: boolean) {
+    const layers = this.light.shadow.camera.layers;
+    if (stopped) layers.enable(OPTIC_LAYER);
+    else layers.disable(OPTIC_LAYER);
+  }
+
   setShadowSize(size: number) {
     if (this.light.shadow.mapSize.x === size) return;
     this.light.shadow.mapSize.set(size, size);
@@ -403,7 +408,7 @@ export class PhotoProjection {
 
   constructor(private readonly photo: RobotPhoto, scene: Scene) {
     installProjectionClip();
-    this.spots = Array.from({ length: PHOTO_LIMITS.reflections + 1 }, (_, index) => new SlideSpot(scene, index === 0));
+    this.spots = Array.from({ length: PHOTO_LIMITS.reflections + 1 }, () => new SlideSpot(scene));
   }
 
   /** The direct spot (shader warm-up, tests). */
@@ -435,6 +440,14 @@ export class PhotoProjection {
     for (const spot of this.spots) spot.setShadowSize(size);
   }
 
+  /** The pixels of the photo a source projects: the robot's chosen photo, or the floppy of a fixed projector. */
+  private slideOf(world: World, source: PhotoSource, robot: PhotoSlot | undefined): PhotoSlot | undefined {
+    if (source.entity === undefined) return robot;
+    const key = source.disk ? world.photoDiskKey(source.disk) : undefined;
+    const stored = key ? this.photo.disk(key) : undefined;
+    return stored ? { image: stored.canvas, key: `disk:${key}:${stored.revision}` } : undefined;
+  }
+
   /** Paints a spot's slide when what it shows changed. */
   private paintOnce(spot: SlideSpot, key: string, paint: () => SlidePaint) {
     if (spot.key === key) return;
@@ -443,31 +456,44 @@ export class PhotoProjection {
   }
 
   /**
-   * Places the projections for this frame. Returns whether the photo is projected and whether a
-   * spot moved or changed (shadow maps then need a refresh).
+   * Places the projections for this frame: those of the robot (when `enabled`) and of the fixed
+   * projectors, as the logic shares them (`World.sharedProjections`), each with the photo of its
+   * source. Returns whether a photo is projected and whether a spot moved or changed (shadow
+   * maps then need a refresh).
    */
   place(world: World, enabled: boolean, adjust: SlideAdjust = NO_ADJUST) {
     const wasOn = this.spots.map(spot => spot.light.visible);
     for (const spot of this.spots) spot.light.visible = false;
     this.clips = [];
     this.drawn = [];
-    const slide = this.photo.projected;
-    const projections = enabled && slide ? world.projections : [];
-    if (!projections.length || !slide) {
+    const robotSlide = enabled ? this.photo.projected : undefined;
+    // A projection whose picture is not loaded yet is not drawn (the logic already has it).
+    const entries = world.sharedProjections.flatMap(({ source, projection }) => {
+      const slide = this.slideOf(world, source, robotSlide);
+      return slide ? [{ source, projection, slide }] : [];
+    }).slice(0, this.spots.length);
+    if (!entries.length) {
       this.snapped = undefined;
       return { lit: false, moved: wasOn.some(Boolean) };
     }
-    const images = world.projector.projected?.images ?? [];
-    const aspect = slide.image.width / slide.image.height;
-    const adjustKey = `${adjust.keystone.map(value => value.toFixed(2)).join(',')}|${adjust.flip.map(Number).join('')}`;
     const poses: string[] = [];
     let snapped: Snap | undefined;
-    projections.forEach((projection, index) => {
+    entries.forEach(({ source, projection, slide }, index) => {
       const spot = this.spots[index]!;
+      const fromRobot = source.entity === undefined;
+      const direct = projection.via.length === 0;
+      // Only a projector itself is stopped by the lenses (their images pass through them).
+      spot.stoppedByOptics(direct);
+      const images = source.content.images;
+      const aspect = slide.image.width / slide.image.height;
+      // The corrections of the picture are the robot's; a fixed projector shows the photo as it is.
+      const corrections = fromRobot ? adjust : NO_ADJUST;
+      const adjustKey = `${corrections.keystone.map(value => value.toFixed(2)).join(',')}|${corrections.flip.map(Number).join('')}`;
       const turn = slideTurn(projection.forward, projection.up);
-      // Auto-alignment: straight from the projector, or through mirrors for screens asking for it.
-      const snap = index === 0 || !snapped
-        ? snapProjection(world, { aspect, throwRatio: projection.throwRatio, images }, projection.origin, projection.forward, this.snapped, { up: projection.up, through: index > 0 })
+      // Auto-alignment, for the robot only (a fixed projector is aimed by the author): straight
+      // from the projector, or through mirrors for screens asking for it.
+      const snap = fromRobot && (direct || !snapped)
+        ? snapProjection(world, { aspect, throwRatio: projection.throwRatio, images }, projection.origin, projection.forward, this.snapped, { up: projection.up, through: !direct })
         : undefined;
       if (snap && !snapped) {
         snapped = snap;
@@ -483,14 +509,14 @@ export class PhotoProjection {
         }));
         spot.aim(origin, forward, projectorConeAngle(screenAspect, snapThrow), PROJECTOR_POWER * projection.intensity, 0.05, 7);
         this.footprint = snap.width;
-        poses.push(`${snap.entity}|${snap.distance.toFixed(3)}`);
+        poses.push(`${snap.entity}|${snap.distance.toFixed(3)}|${slide.key}`);
         this.clips.push(undefined);
       } else {
         // A real projector: the picture grows with distance, spills past the object aimed at and
         // leaves its shadow on what lies behind. Brightness falls with the square of the distance.
         const clip = projection.clip;
         this.paintOnce(spot, `plain|${slide.key}|${projection.throwRatio}|${projection.aspect}|${turn.toFixed(3)}|${projection.mirrored}|${adjustKey}|${projection.tint?.join(',') ?? ''}|${clip?.map(point => point.map(value => value.toFixed(4)).join(',')).join(';') ?? ''}`, () => ({
-          image: slide.image, aspect: projection.aspect, throwRatio: projection.throwRatio, turn, mirrored: projection.mirrored, adjust, clip,
+          image: slide.image, aspect: projection.aspect, throwRatio: projection.throwRatio, turn, mirrored: projection.mirrored, adjust: corrections, clip,
           ...(projection.tint ? { tint: projection.tint as [number, number, number] } : {}),
         }));
         // A mirror image starts at its mirror: nothing between it and the mirror casts a shadow.
@@ -501,14 +527,15 @@ export class PhotoProjection {
           const surface = firstPhotoSurface(world, projection.origin, projection.forward);
           this.footprint = surface ? projectedImageSize(surface.distance, aspect, projection.throwRatio).width : 0;
         }
-        poses.push(`${projection.origin.map(value => value.toFixed(4))}|${projection.forward.map(value => value.toFixed(4))}|${spot.key}`);
+        poses.push(`${projection.origin.map(value => value.toFixed(4))}|${projection.forward.map(value => value.toFixed(4))}|${direct}|${spot.key}`);
         this.clips.push(projection.plane);
       }
-      this.drawn = [...this.drawn, projection.via.join('>')];
+      // « direct », mirror paths; a fixed projector is named before its path.
+      this.drawn = [...this.drawn, [...(fromRobot ? [] : [source.entity]), ...projection.via].join('>')];
     });
     this.snapped = snapped?.entity;
     this.mode = snapped ? 'snapped' : 'plain';
-    const full = `${poses.join(';')}|${slide.key}|${adjustKey}`;
+    const full = poses.join(';');
     const moved = full !== this.lastPose || this.spots.some((spot, index) => spot.light.visible !== wasOn[index]);
     this.lastPose = full;
     return { lit: true, moved };

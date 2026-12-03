@@ -1,0 +1,157 @@
+{
+ "label": "courant",
+ "commit": "27bd93b",
+ "date": "2026-12-03T14:44:28.511Z",
+ "viewport": "1280×720",
+ "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ)",
+ "view": "robot au départ de la scène, au repos",
+ "rows": [
+  {
+   "scene": "lumieres",
+   "profile": "normal",
+   "luminance": 0.0929
+  },
+  {
+   "scene": "lumieres",
+   "profile": "eco",
+   "luminance": 0.0921,
+   "correlation": 0.9897,
+   "meanGap": 0.0027,
+   "farPixels": 0.004
+  },
+  {
+   "scene": "lumieres",
+   "profile": "fluid",
+   "luminance": 0.1021,
+   "correlation": 0.9441,
+   "meanGap": 0.0096,
+   "farPixels": 0.0313
+  },
+  {
+   "scene": "lampe",
+   "profile": "normal",
+   "luminance": 0.0257
+  },
+  {
+   "scene": "lampe",
+   "profile": "eco",
+   "luminance": 0.0256,
+   "correlation": 0.9998,
+   "meanGap": 0.0001,
+   "farPixels": 0.0001
+  },
+  {
+   "scene": "lampe",
+   "profile": "fluid",
+   "luminance": 0.0269,
+   "correlation": 0.9977,
+   "meanGap": 0.0013,
+   "farPixels": 0
+  },
+  {
+   "scene": "photo-masques",
+   "profile": "normal",
+   "luminance": 0.1761
+  },
+  {
+   "scene": "photo-masques",
+   "profile": "eco",
+   "luminance": 0.2325,
+   "correlation": 0.8105,
+   "meanGap": 0.0603,
+   "farPixels": 0.3334
+  },
+  {
+   "scene": "photo-masques",
+   "profile": "fluid",
+   "luminance": 0.1882,
+   "correlation": 0.9224,
+   "meanGap": 0.0123,
+   "farPixels": 0.0486
+  },
+  {
+   "scene": "miroirs-courbes",
+   "profile": "normal",
+   "luminance": 0.0516
+  },
+  {
+   "scene": "miroirs-courbes",
+   "profile": "eco",
+   "luminance": 0.0642,
+   "correlation": 0.9623,
+   "meanGap": 0.0143,
+   "farPixels": 0.0322
+  },
+  {
+   "scene": "miroirs-courbes",
+   "profile": "fluid",
+   "luminance": 0.062,
+   "correlation": 0.9498,
+   "meanGap": 0.0105,
+   "farPixels": 0.0392
+  },
+  {
+   "scene": "separateur-prisme",
+   "profile": "normal",
+   "luminance": 0.0471
+  },
+  {
+   "scene": "separateur-prisme",
+   "profile": "eco",
+   "luminance": 0.0603,
+   "correlation": 0.9324,
+   "meanGap": 0.0151,
+   "farPixels": 0.0326
+  },
+  {
+   "scene": "separateur-prisme",
+   "profile": "fluid",
+   "luminance": 0.056,
+   "correlation": 0.9455,
+   "meanGap": 0.009,
+   "farPixels": 0.0332
+  },
+  {
+   "scene": "demo",
+   "profile": "normal",
+   "luminance": 0.4846
+  },
+  {
+   "scene": "demo",
+   "profile": "eco",
+   "luminance": 0.4841,
+   "correlation": 0.9898,
+   "meanGap": 0.0088,
+   "farPixels": 0.0184
+  },
+  {
+   "scene": "demo",
+   "profile": "fluid",
+   "luminance": 0.5058,
+   "correlation": 0.9833,
+   "meanGap": 0.0298,
+   "farPixels": 0.0584
+  },
+  {
+   "scene": "hauteurs",
+   "profile": "normal",
+   "luminance": 0.4136
+  },
+  {
+   "scene": "hauteurs",
+   "profile": "eco",
+   "luminance": 0.4344,
+   "correlation": 0.9851,
+   "meanGap": 0.0257,
+   "farPixels": 0.0392
+  },
+  {
+   "scene": "hauteurs",
+   "profile": "fluid",
+   "luminance": 0.4365,
+   "correlation": 0.9933,
+   "meanGap": 0.0263,
+   "farPixels": 0.0173
+  }
+ ]
+}

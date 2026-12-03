@@ -1,0 +1,83 @@
+{
+  "label": "spec-cur-1",
+  "commit": "6329ecd",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-cur",
+  "date": "2026-12-03T12:58:09.691Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 27.4,
+      "reportedCalls": 19,
+      "triangles": 3250,
+      "imagesPerSecond": 13.28,
+      "scriptMsPerImage": 2.01
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 45,
+      "callsPerImage": 32.3,
+      "reportedCalls": 28,
+      "triangles": 2006,
+      "imagesPerSecond": 11.83,
+      "scriptMsPerImage": 3.036
+    },
+    {
+      "scene": "showcase",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 79,
+      "callsPerImage": 42.5,
+      "reportedCalls": 27,
+      "triangles": 1792,
+      "imagesPerSecond": 12.59,
+      "scriptMsPerImage": 2.552
+    },
+    {
+      "scene": "demo",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 24.7,
+      "reportedCalls": 22,
+      "triangles": 2052,
+      "imagesPerSecond": 18.29,
+      "scriptMsPerImage": 1.915
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.8,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 12.25,
+      "scriptMsPerImage": 2.193
+    },
+    {
+      "scene": "materials",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 51,
+      "callsPerImage": 26.1,
+      "reportedCalls": 40,
+      "triangles": 4072,
+      "imagesPerSecond": 12.72,
+      "scriptMsPerImage": 2.191
+    }
+  ]
+}

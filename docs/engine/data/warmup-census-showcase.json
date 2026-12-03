@@ -1,0 +1,214 @@
+{
+ "label": "showcase",
+ "date": "2026-12-02T23:20:08.986Z",
+ "commit": "dad1e36",
+ "qualification": "NON QUALIFIÉ pour les temps (rendu logiciel, sans tête)",
+ "rows": [
+  {
+   "scene": "showcase",
+   "profile": "eco",
+   "linked": 55,
+   "distinctSources": 55,
+   "lastLinkMs": 6092,
+   "readMs": 6112,
+   "groups": [
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 7,
+     "repeated": 0,
+     "firstMs": 394,
+     "lastMs": 433,
+     "types": {}
+    },
+    {
+     "lights": "1/0/1/0 · 0/0/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 404,
+     "lastMs": 432,
+     "types": {}
+    },
+    {
+     "lights": "1/1/1/0 · 0/0/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 1238,
+     "lastMs": 1960,
+     "types": {}
+    },
+    {
+     "lights": "1/1/1/0 · 0/1/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 1977,
+     "lastMs": 2642,
+     "types": {}
+    },
+    {
+     "lights": "1/2/1/0 · 0/1/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 2660,
+     "lastMs": 3343,
+     "types": {}
+    },
+    {
+     "lights": "1/2/1/0 · 0/2/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 3360,
+     "lastMs": 4042,
+     "types": {}
+    },
+    {
+     "lights": "1/3/1/0 · 0/2/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 4059,
+     "lastMs": 4726,
+     "types": {}
+    },
+    {
+     "lights": "1/3/1/0 · 0/3/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 4743,
+     "lastMs": 5410,
+     "types": {}
+    },
+    {
+     "lights": "1/4/1/0 · 0/3/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 5426,
+     "lastMs": 6092,
+     "types": {}
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "normal",
+   "linked": 56,
+   "distinctSources": 56,
+   "lastLinkMs": 6207,
+   "readMs": 6223,
+   "groups": [
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 8,
+     "repeated": 0,
+     "firstMs": 324,
+     "lastMs": 455,
+     "types": {}
+    },
+    {
+     "lights": "2/0/1/0 · 0/0/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 330,
+     "lastMs": 349,
+     "types": {}
+    },
+    {
+     "lights": "2/1/1/0 · 0/1/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 1314,
+     "lastMs": 2757,
+     "types": {}
+    },
+    {
+     "lights": "2/2/1/0 · 0/2/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 2773,
+     "lastMs": 4125,
+     "types": {}
+    },
+    {
+     "lights": "2/3/1/0 · 0/3/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 4141,
+     "lastMs": 5489,
+     "types": {}
+    },
+    {
+     "lights": "2/4/1/0 · 0/4/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 5512,
+     "lastMs": 6207,
+     "types": {}
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "fluid",
+   "linked": 62,
+   "distinctSources": 62,
+   "lastLinkMs": 8050,
+   "readMs": 8068,
+   "groups": [
+    {
+     "lights": "1/0/0/0 · 0/0/0/0",
+     "programs": 3,
+     "repeated": 0,
+     "firstMs": 403,
+     "lastMs": 443,
+     "types": {}
+    },
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 11,
+     "repeated": 0,
+     "firstMs": 468,
+     "lastMs": 2161,
+     "types": {}
+    },
+    {
+     "lights": "2/0/1/0 · 0/0/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 2063,
+     "lastMs": 2086,
+     "types": {}
+    },
+    {
+     "lights": "2/1/1/0 · 0/1/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 3080,
+     "lastMs": 4601,
+     "types": {}
+    },
+    {
+     "lights": "2/2/1/0 · 0/2/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 4617,
+     "lastMs": 5968,
+     "types": {}
+    },
+    {
+     "lights": "2/3/1/0 · 0/3/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 5985,
+     "lastMs": 7366,
+     "types": {}
+    },
+    {
+     "lights": "2/4/1/0 · 0/4/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 7383,
+     "lastMs": 8050,
+     "types": {}
+    }
+   ]
+  }
+ ]
+}

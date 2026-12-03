@@ -12,7 +12,7 @@ export interface LabScene {
   readonly load: (station?: string) => Promise<unknown>;
 }
 
-export const labCatalog: readonly LabScene[] = [
+const scenes: readonly LabScene[] = [
   // First entry: the public link opens the project showcase.
   { key: 'showcase', label: 'Vitrine AGI-R', roomId: 'showcase', guide: 'Bienvenue ! Le grand panneau en face donne les commandes. Chaque station présente une mécanique, expliquée sur son panneau : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et console AGI-R.',
     load: () => import('./showcase-room').then(module => module.showcaseRoom()) },
@@ -32,8 +32,8 @@ export const labCatalog: readonly LabScene[] = [
   { key: 'photo', label: 'Photo et secrets visuels', roomId: 'presentation-photo', guide: 'Vue robot (A), photo (E), projection (P) : un lecteur à code, un moiré et un secret en deux images, chacun derrière sa porte.',
     stations: [{ key: 'photo-lock', label: 'Indice photographique', guide: 'En vue robot (A), visez la plaque cyan et prenez-la en photo (E). Orientez-vous vers le lecteur orange sur la droite, puis projetez la photo (P).' }, { key: 'moire', label: 'Moiré en deux trames', guide: 'En vue robot (A), photographiez la trame A en face (E). Tournez-vous vers l’écran B à droite, à la même distance, et projetez (P) : les deux trames se superposent et un chiffre apparaît. Saisissez-le au terminal.' }, { key: 'cipher', label: 'Secret visuel en deux images', guide: 'En vue robot (A), photographiez l’image A en face (E). Tournez-vous vers l’écran B à droite, à la même distance, et projetez (P) : les deux images se superposent et un chiffre apparaît. Saisissez-le au terminal.' }],
     load: station => import('./presentation-maps').then(module => module.presentationRoom('photo', station)) },
-  { key: 'photo-optique', label: 'Photo : supports et projections', roomId: 'presentation-photo-optics', guide: 'Optique photographique (docs/27) : disquettes photo (une photo par disquette, protection, annulation), photo d’une projection. Chaque panneau donne la marche à suivre.',
-    stations: [{ key: 'photo-floppy', label: 'Disquettes photo', guide: 'Ramassez la disquette ARCHIVE (protégée) : sa photo, projetée [P] sur le lecteur orange, ouvre la porte ; « Garder » y est refusé. Ramassez VIERGE, choisissez-la (« Disquette ▸ »), prenez une photo [E en vue robot] et « Garder » : une seule photo par disquette, « ↶ Disquette » rend la précédente.' }, { key: 'photo-recursive', label: 'Photo d’une projection', guide: 'Photographiez l’image A, projetez-la sur l’écran B : le chiffre apparaît. Photographiez la projection (la photo garde l’image A), puis projetez cette photo sur l’écran C : elle s’y cale. « Expo fixe » garde les niveaux d’une photo à l’autre.' }],
+  { key: 'photo-optique', label: 'Photo : supports et projections', roomId: 'presentation-photo-optics', guide: 'Optique photographique (docs/27) : disquettes photo (une photo par disquette, protection, annulation), photo d’une projection, projecteur fixe à disquette. Chaque panneau donne la marche à suivre.',
+    stations: [{ key: 'photo-floppy', label: 'Disquettes photo', guide: 'Ramassez la disquette ARCHIVE (protégée) : sa photo, projetée [P] sur le lecteur orange, ouvre la porte ; « Garder » y est refusé. Ramassez VIERGE, choisissez-la (« Disquette ▸ »), prenez une photo [E en vue robot] et « Garder » : une seule photo par disquette, « ↶ Disquette » rend la précédente.' }, { key: 'photo-recursive', label: 'Photo d’une projection', guide: 'Photographiez l’image A, projetez-la sur l’écran B : le chiffre apparaît. Photographiez la projection (la photo garde l’image A), puis projetez cette photo sur l’écran C : elle s’y cale. « Expo fixe » garde les niveaux d’une photo à l’autre.' }, { key: 'photo-projector', label: 'Projecteur à disquette', guide: 'Ramassez la disquette ARCHIVE [E], approchez du projecteur jaune et insérez-la [E] : il projette sa photo sur le lecteur, la porte s’ouvre et le voyant s’allume. [E] à nouveau rend la disquette. La disquette VIERGE ne projette rien. Le projecteur du robot ne sert pas ici.' }],
     load: station => import('./presentation-maps').then(module => module.presentationRoom('photoOptics', station)) },
   { key: 'photo-miroirs', label: 'Photo : miroirs', roomId: 'presentation-photo-mirrors', guide: 'La photo projetée passe par des miroirs plans (docs/27, lot O2) : image retournée, limitée au contour du miroir, rien n’est éclairé derrière. Chaque panneau donne la marche à suivre.',
     stations: [{ key: 'photo-mirror', label: 'Photo et miroir', guide: 'Photographiez la plaque cyan à l’est. Le lecteur est derrière la cloison : réglez le levier du miroir (cran du milieu), regardez le miroir au nord et projetez [P]. La photo réfléchie, retournée et limitée au contour du miroir, atteint le lecteur.' }, { key: 'photo-double-mirror', label: 'Deux miroirs', guide: 'Prenez une photo, réglez le levier du miroir B (cran du milieu), regardez le miroir A au nord et projetez [P]. Après deux réflexions, l’image est de nouveau à l’endroit ; le capteur jaune la voit et ouvre la porte.' }, { key: 'optical-combination', label: 'Combinaison optique', guide: 'Prenez une photo, tournez le miroir avec son levier (second cran) et projetez au nord : la photo part à l’est à travers le filtre rouge. Le capteur n’accepte que la lumière rouge du projecteur : il ouvre la porte.' }],
@@ -81,6 +81,19 @@ export const labCatalog: readonly LabScene[] = [
   { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
     load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
 ];
+
+/**
+ * A scene without stations carries its objectives in its document (docs/engine/19), added when
+ * it is loaded, with the table in its own chunk. A room of stations has none: each station keeps
+ * its own suite, checked on its standalone setup (tests/sandbox-check.test.ts).
+ */
+export const labCatalog: readonly LabScene[] = scenes.map(scene => scene.stations ? scene : {
+  ...scene,
+  load: async () => {
+    const [room, { withLabObjectives }] = await Promise.all([scene.load(), import('./sandbox-objectives')]);
+    return withLabObjectives(scene.key, room);
+  },
+});
 
 export function findLabScene(key: string | null | undefined) {
   return labCatalog.find(scene => scene.key === key);

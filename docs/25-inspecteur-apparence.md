@@ -31,7 +31,7 @@ Sans sélection, l’inspecteur montre la salle (dimensions, ambiance, lumière 
 | Couleur | Couleur du corps pour les modèles du kit et les mécanismes | — | Inchangé |
 | Marquage | Texte, symbole, texture, œuvre, document ; visibilité ; indice | Mélange décor et énigme ; pas de mise en page du texte | Panneau d’affichage dédié (IA-6) |
 
-**À quoi sert le métal.** Un métal renvoie son environnement plutôt que la lumière des lampes. Avec les reflets (profil Fluidité), il brille et reflète la salle. Sans reflets (profils Économique et Normal), il n’a presque rien à refléter et paraît plus sombre. On le garde pour l’acier, l’inox, la tôle. Pour la peinture, le bois et le plastique, il reste à 0. Une option moins coûteuse pour les anciens PC serait une image d’environnement fixe par salle, calculée une seule fois. Elle est à étudier et à mesurer avant de la proposer.
+**À quoi sert le métal.** Un métal renvoie son environnement plutôt que la lumière des lampes. Avec les reflets (profil Qualité), il brille et reflète la salle. Sans reflets (profils Économique et Normal), il n’a presque rien à refléter et paraît plus sombre. On le garde pour l’acier, l’inox, la tôle. Pour la peinture, le bois et le plastique, il reste à 0. Une option moins coûteuse pour les anciens PC serait une image d’environnement fixe par salle, calculée une seule fois. Elle est à étudier et à mesurer avant de la proposer.
 
 ## 3. Textures adaptées (IA-3, IA-4)
 

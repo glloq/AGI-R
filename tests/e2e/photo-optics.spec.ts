@@ -1,6 +1,6 @@
 // Optique photographique (docs/27) : disquettes photo, photo d'une projection.
 import { expect, test, type Page } from '@playwright/test';
-import { aim, approachPrompt, east, face, robotPosition, selectEntity, stationFrame, turnSteps, west, ROOM_SCHEMA_VERSION } from './helpers';
+import { aim, approachPrompt, east, face, followSignals, robotPosition, selectEntity, signalState, stationFrame, turnSteps, west, ROOM_SCHEMA_VERSION } from './helpers';
 
 /** Heading from the robot towards a floor point. */
 async function headingTo(page: Page, x: number, z: number) {
@@ -260,13 +260,16 @@ test('filtre partiel, diaphragme et matrice photosensible', async ({ page }) => 
   await expect(page.locator('[data-trace]')).toContainText('door · actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-filter.png` });
   await page.goto('./#/lab?scene=photo-matrix');
+  // While the robot aims, its beam sweeps the sensors of the station next door: their lines fill
+  // the twelve-line trace and push the door's line out (one run in four). Follow each state instead.
+  await followSignals(page);
   await photoNorth();
   const at = await stationFrame(page, [0, 1.0]);
   await face(page, await headingTo(page, ...at(0.6, 0.7)));
   await expect(page.locator('[data-status]')).toContainText('Levier du diaphragme');
   await turnSteps(page, 1);
   await aim(page, 0, 0.03);
-  await expect(page.locator('[data-trace]')).toContainText('door · actif');
+  await expect.poll(() => signalState(page, 'matrix-1-door')).toBe('actif');
   if (process.env.AGI_R_SAVE_PHOTOS) await page.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/photo-matrix.png` });
   expect(gpuErrors).toEqual([]);
 });

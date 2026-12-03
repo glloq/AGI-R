@@ -49,7 +49,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   function lockButton(name: string, ids: () => readonly string[]) {
     const lock = document.createElement('button');
     lock.type = 'button';
-    lock.className = 'scene-tree-lock';
+    lock.className = 'scene-tree-lock has-icon';
     const locked = ids().some(id => editor.isLocked(id));
     lock.dataset.locked = String(locked);
     lock.innerHTML = icon(locked ? 'moveOff' : 'move');
@@ -69,7 +69,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
   function eyeButton(name: string, ids: () => readonly string[]) {
     const eye = document.createElement('button');
     eye.type = 'button';
-    eye.className = 'scene-tree-eye';
+    eye.className = 'scene-tree-eye has-icon';
     const hidden = ids().every(id => editor.isHidden(id));
     eye.dataset.hidden = String(hidden);
     eye.innerHTML = icon(hidden ? 'eyeOff' : 'eye');

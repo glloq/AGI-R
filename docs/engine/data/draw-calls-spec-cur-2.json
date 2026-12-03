@@ -1,0 +1,83 @@
+{
+  "label": "spec-cur-2",
+  "commit": "6329ecd",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-cur",
+  "date": "2026-12-03T13:00:40.256Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 48,
+      "callsPerImage": 26.9,
+      "reportedCalls": 19,
+      "triangles": 3250,
+      "imagesPerSecond": 12.71,
+      "scriptMsPerImage": 1.955
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 45,
+      "callsPerImage": 32.6,
+      "reportedCalls": 23,
+      "triangles": 1470,
+      "imagesPerSecond": 12.52,
+      "scriptMsPerImage": 2.665
+    },
+    {
+      "scene": "showcase",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 79,
+      "callsPerImage": 41.7,
+      "reportedCalls": 33,
+      "triangles": 2048,
+      "imagesPerSecond": 12.57,
+      "scriptMsPerImage": 2.697
+    },
+    {
+      "scene": "demo",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 24.3,
+      "reportedCalls": 22,
+      "triangles": 2052,
+      "imagesPerSecond": 18.63,
+      "scriptMsPerImage": 1.701
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.7,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 13.42,
+      "scriptMsPerImage": 1.798
+    },
+    {
+      "scene": "materials",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 51,
+      "callsPerImage": 26.2,
+      "reportedCalls": 32,
+      "triangles": 3668,
+      "imagesPerSecond": 11.98,
+      "scriptMsPerImage": 2.161
+    }
+  ]
+}

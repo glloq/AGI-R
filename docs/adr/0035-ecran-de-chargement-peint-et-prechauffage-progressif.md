@@ -15,3 +15,7 @@ Mesures de l'[audit de chargement](../32-audit-chargement.md) § 6 : l'écran V5
 ## Conséquences
 
 Une à trois images de plus avant le premier rendu (~50 à 150 ms selon la cadence), en échange d'un écran visible. Un usage de F ou P avant la fin du préchauffage compile encore sa combinaison à ce moment-là. Le premier rendu reste synchrone (C3 de l'audit), le renderer n'est pas encore partagé entre sessions (C5) : la page peut encore se figer 0,5 à 0,9 s en rendu logiciel, mais derrière un écran de chargement déjà affiché.
+
+## Complément (2026-12-02) : matériaux éclairés seulement
+
+Le préchauffage des combinaisons de lumières à venir ne passe plus que les matériaux dont le programme dépend des lumières (`src/rendering/lit-material.ts`, même règle que `materialNeedsLights` de Three.js r187). Pour les autres, Three.js liait un programme au code identique sous une nouvelle clé de cache, qu'aucune image n'utiliserait : 28 liaisons par salle dans la Vitrine (83 → 55 programmes en Éco). Leur programme d'usage est compilé par `precompile`, avant la première image. Mesures et recensement : docs/engine/11 § 7.

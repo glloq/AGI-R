@@ -7,6 +7,7 @@ import { KINDS, kindOptions, materialOptions, themeOptions, TOOLS, type Panel, t
 import { History } from './plan/history';
 import { drawPlan } from './plan/render';
 import { fitView, panBy, toGround, toScreen, zoomAt, type PlanView } from './plan/view';
+import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
 type Side = 'floor' | 'ceiling' | 'walls';
@@ -17,11 +18,6 @@ const LEAF_KINDS: readonly OpeningKind[] = ['door', 'sliding'];
 const slug = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').replace(/^(?![a-z])/, 'salle-').slice(0, 60) || 'plan';
 const snapTo = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);
 const fixed = (value: number) => Number(value.toFixed(3));
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
 
 /**
  * « Plan » : the rooms of a level on a 2D plan (docs/24). One tool per thing to create — a

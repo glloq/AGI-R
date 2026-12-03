@@ -217,8 +217,21 @@ const mirror: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const bar = Math.min(0.08 * Math.min(w, h), 0.03);
   frame(body, [w, h, d], 2, bar, darkSteel);
-  body.box([0, 0, 0.12 * d], [w - 2 * bar, h - 2 * bar, 0.76 * d], mix(glass, c.light, 0.25));
+  const face = mix(glass, c.light, 0.25);
+  body.box([0, 0, 0.09 * d], [w - 2 * bar, h - 2 * bar, 0.7 * d], face);
   body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
+  // Painted glint: two slanted bands of light across the glass, the drawn sign of a mirror. A flat
+  // pale panel read as a board or a screen in every profile (docs/38 H11); no reflection is
+  // rendered, and the optics stay analytic. The glass is sunk in its frame so that the bands
+  // stay inside the box of the entity.
+  const [gw, gh] = [w - 2 * bar, h - 2 * bar];
+  const z = 0.5 * d;
+  const glint = mix(face, white, 0.7);
+  for (const [from, width] of [[0.18, 0.16], [0.42, 0.06]] as const) {
+    const x = (from - 0.5) * gw;
+    const lean = 0.3 * gw;
+    body.quad([x, -gh / 2, z], [x + width * gw, -gh / 2, z], [x + width * gw + lean, gh / 2, z], [x + lean, gh / 2, z], glint, [0, 0, 1]);
+  }
 };
 
 /**
@@ -326,6 +339,27 @@ const projector: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const lens = Math.min(0.34 * Math.min(w, h), 0.5 * w);
   body.prism([0, y0 + 0.55 * h, 0], 2, -0.26 * d, -0.4 * d, lens, 8, black);
   light.prism([0, y0 + 0.55 * h, 0], 2, -0.4 * d, -0.5 * d, 0.8 * lens, 8, glass);
+};
+
+/**
+ * Photo projector with a floppy slot (docs/engine/20), modelled pointing -Z like the emitter: a
+ * body on feet, the slot on top where the floppy goes in, a wide lens. The lens and the pilot
+ * light are the indicator: lit while it projects.
+ */
+const slideProjector: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+  const c = shades(color);
+  const y0 = -h / 2;
+  for (const x of [-0.34, 0.34]) body.box([x * w, y0 + 0.05 * h, 0.04 * d], [0.14 * w, 0.1 * h, 0.8 * d], darkSteel);
+  body.box([0, y0 + 0.5 * h, 0.08 * d], [0.94 * w, 0.8 * h, 0.76 * d], c.base);
+  // Cooling slats on both sides.
+  for (const x of [-0.48, 0.48]) for (const z of [0, 0.14, 0.28]) body.box([x * w, y0 + 0.45 * h, z * d], [0.04 * w, 0.4 * h, 0.06 * d], c.dark);
+  // The floppy slot: a raised lip around a dark slit, across the top.
+  body.box([0, y0 + 0.93 * h, 0.12 * d], [0.62 * w, 0.06 * h, 0.2 * d], steel);
+  body.box([0, y0 + 0.97 * h, 0.12 * d], [0.5 * w, 0.06 * h, 0.06 * d], black);
+  const lens = Math.min(0.32 * h, 0.3 * w);
+  body.prism([0, y0 + 0.52 * h, 0], 2, -0.3 * d, -0.44 * d, 1.2 * lens, 8, black);
+  light.prism([0, y0 + 0.52 * h, 0], 2, -0.44 * d, -0.5 * d, lens, 8, glass);
+  light.box([0.34 * w, y0 + 0.93 * h, 0.36 * d], [0.1 * w, 0.06 * h, 0.08 * d], c.light);
 };
 
 const receiver: Builder = ({ body, light }, { size: [w, h, d], color }) => {
@@ -2581,7 +2615,7 @@ const deskGlobe: Builder = ({ body }, { size, color }) => {
 export const kitBuilders: Record<KitAssetId, Builder> = {
   lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism, 'optical-rail': opticalRail, 'optical-carriage': opticalCarriage,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
-  'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector,
+  'signal-lamp': signalLamp, 'blast-door': blastDoor, shutter, crank, lever, gear, mirror, projector, 'slide-projector': slideProjector,
   receiver, 'filter-frame': filterFrame, module: moduleCartridge, socket, 'floor-plate': floorPlate,
   'cargo-crate': cargoCrate, terminal, 'ai-console': aiConsole, floppy, 'exit-hatch': exitHatch, beacon, barrel, pillar,
   'pipe-vertical': pipe(1), 'pipe-horizontal': ({ body, light }, spec) =>

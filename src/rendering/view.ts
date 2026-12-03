@@ -1,16 +1,26 @@
 import { fillHarmonics } from './fill-light';
-import { DEFAULT_REFLECTIONS } from '../content/room';
+import { DEFAULT_REFLECTIONS, operated } from '../content/room';
+import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
+import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
+import { needsLights } from './lit-material';
+import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
+import { applyReflections, installSpecularReflections } from './reflections';
+import { releaseLinkedShaders } from './shader-release';
+import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
+installShadowFilter();
+installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import type { DebugLayers } from './debug-layers';
 
@@ -22,13 +32,13 @@ import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { RoomModel } from './glb';
 import type { KitPack } from './kit/pack';
 import type { ImportedModels, ModelRig } from './imported-model';
 import { ResourceLease } from './lease';
 import { RoomLights, type ShadowPlan } from './room-lights';
+import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
@@ -104,7 +114,8 @@ export class View {
   private readonly roomLights: RoomLights;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
-  private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
+  // Wider than the logical cone and range of the head lamp (content/light-shape.ts).
+  private readonly lamp = new T.SpotLight(0xe0faff, 0, visualRange(ROBOT_LAMP.range), visualAngle(ROBOT_LAMP.angle, HEAD_LAMP_PENUMBRA), HEAD_LAMP_PENUMBRA);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
@@ -146,6 +157,22 @@ export class View {
   }
   private movingIndex: { room: World['room'] | undefined; byId: Map<string, World['room']['entities'][number]> } | undefined;
   /** Which lights got a shadow slot in the current profile (sun, robot lamp, room lights). */
+  /** The static decor was built cut for the lamps lit at the vertices (docs/engine/22). */
+  private staticCut = false;
+
+  /**
+   * Builds the merged static decor. When the profile lights lamps at the vertices, the large
+   * faces those lamps reach are cut into a grid; otherwise the decor keeps its few triangles.
+   */
+  private buildStatics() {
+    for (const mesh of this.staticMeshes) this.kit.release(mesh);
+    const lamps = this.roomLights.fixable;
+    this.staticCut = lamps.length > 0;
+    this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
+    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    this.reflectionsDirty = true;
+  }
+
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
   /** Pose of the robot when its lamp's shadow was last drawn. */
   private lampShadowKey = 'init';
@@ -157,6 +184,7 @@ export class View {
   private sunOn = true;
   private environment: T.Texture | undefined;
   private profile: 'eco' | 'normal' | 'fluid' = 'normal';
+  private engine: EngineSettings | undefined;
   private world: World | undefined;
   private lighting: World['room']['lighting'];
   private cutIds = new Set<string>();
@@ -185,6 +213,17 @@ export class View {
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
+  /** Strength of the environment reflections (0: none) and whether materials wait for them. */
+  private reflections = 0;
+  private reflectionsDirty = false;
+  private readonly nightGlow: number;
+  private readonly blinking: boolean;
+  /** Night glow now applied: the level's in a dark room, none in a room its ambience lights. */
+  private idleGlow = 0;
+  /** Indicators of imported controls, whose night glow follows the room's lighting. */
+  private readonly glows: { setIdle(glow: number): void }[] = [];
+  /** « Animations réduites » : blinking indicators stay steady (set by the session). */
+  steadyIndicators = false;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
   get revision() { return this.changes; }
   /** Run of the background shader warm-up; a new run or dispose() stops the previous one. */
@@ -220,6 +259,10 @@ export class View {
       // Diagnostic for tests and Studio: imported textures actually shown in this room.
       this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
     }));
+    // Light language of the level (content/light-language.ts): read once, a change rebuilds the view.
+    const language = world.room.settings?.lightLanguage;
+    this.nightGlow = nightGlow(language);
+    this.blinking = blinks(language);
     // The visit's renderer (renderer-pool.ts): no new WebGL context for each scene.
     // The context's facts come from the pool: a query here would wait for the GPU to finish
     // freeing the previous scene (~300 ms measured).
@@ -248,10 +291,14 @@ export class View {
     this.roomLights = new RoomLights(this.scene, world);
     this.roomMask = new RoomLightMask(world.room.floorPlan);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
-    this.scene.onBeforeRender = (_renderer, scene, camera) => this.roomMask.prepare(scene as T.Scene, camera);
+    this.scene.onBeforeRender = (_renderer, scene, camera) => {
+      this.roomMask.prepare(scene as T.Scene, camera);
+      this.roomLights.prepare(scene as T.Scene);
+    };
     sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.normalBias = 0.025;
     this.scene.add(sun, sun.target);
+    this.engine = world.room.settings?.engine;
     this.setLighting(world.room.lighting, world);
 
     const statics = [];
@@ -272,8 +319,7 @@ export class View {
     this.wires.frustumCulled = false;
     this.scene.add(this.wires);
     this.statics = statics;
-    this.staticMeshes = this.kit.buildStatic(statics);
-    for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    this.buildStatics();
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
     this.placeholder.add(this.lowPoly.group);
@@ -338,7 +384,6 @@ export class View {
     const lamp = robotLampEmitter([0, 0, 0], 0, head, aim);
     this.lamp.position.set(...lamp.origin);
     this.lamp.target.position.set(...lamp.origin.map((value, axis) => value + lamp.cone!.direction[axis]! * 2) as [number, number, number]);
-    this.lamp.angle = ROBOT_LAMP.angle;
   }
 
   /** Edit view lighting (work light, every lamp lit, or the room as it starts). */
@@ -367,7 +412,12 @@ export class View {
   draw(world: World, orbit: Orbit, zoom: number, scale: number, ticks: number, lamp: boolean, look: RobotLook) {
     this.stage(world, orbit, zoom, scale, ticks, lamp, look);
     if (this.shadowsDirty || this.dirtyLights.size) {
-      this.castingLights ??= this.lights();
+      if (!this.castingLights) {
+        this.castingLights = this.lights();
+        // Lights created since the last plan (projection spots) take the level's filter too.
+        const radius = SHADOW_RADIUS[shadowFilter(this.profile, this.engine)];
+        for (const light of this.castingLights) light.shadow.radius = radius;
+      }
       for (const light of this.castingLights) {
         light.shadow.autoUpdate = false;
         light.shadow.needsUpdate = this.shadowsDirty || this.dirtyLights.has(light);
@@ -380,6 +430,7 @@ export class View {
     // View-space clip planes of the projector's mirror images (they follow the camera).
     this.camera.updateMatrixWorld();
     setProjectionClip(this.projection.clips, this.camera);
+    if (this.reflectionsDirty) this.applyReflections();
     this.renderer.render(this.scene, this.camera);
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
@@ -398,7 +449,11 @@ export class View {
     this.camera.updateMatrixWorld();
     // The lamps' room mask patches the lit materials before their programs are built.
     this.roomMask.prepare(this.scene, this.camera);
+    this.roomLights.prepare(this.scene);
+    if (this.reflectionsDirty) this.applyReflections();
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    // A view that never plays (edit mode) has no warm-up to release them later.
+    if (!this.disposed && !this.renderer.getContext().isContextLost()) releaseLinkedShaders(this.renderer);
   }
 
   /** The scene and camera as the next frame shows them (no GPU work). */
@@ -427,6 +482,7 @@ export class View {
       this.camera.updateProjectionMatrix();
     }
     let posed = false;
+    let indicators = false;
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -464,20 +520,24 @@ export class View {
         }
       }
       if (item.indicator) {
-        const lit = world.active(entity.id);
+        // A temporary state blinks on the common clock (the frame signature holds its phase).
+        const lit = world.active(entity.id) && (!this.blinks || !world.temporary(entity.id) || blinkOn(world.seconds));
         if (lit !== item.lit) {
           item.lit = lit;
           item.indicator(lit);
+          indicators = true;
         }
       }
     }
+    // Diagnostic for tests: the indicators lit in the last frame drawn, written when one changes.
+    if (indicators) this.renderer.domElement.dataset.indicatorsLit = this.dynamic.filter(item => item.lit).map(item => item.entity.id).join(',');
     // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
     if (posed || (this.renderer.domElement.dataset.modelParts === undefined && this.dynamic.some(item => item.rig))) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
     for (const { entity, screen } of this.screens.values()) {
       const view = this.screenView(world, entity);
       if (view && screen.update(view)) this.changes++;
     }
-    if (this.screens.size) this.renderer.domElement.dataset.consoleScreens = this.consoleKey(world);
+    if (this.screens.size) this.expose('consoleScreens', this.consoleKey(world));
     if (this.lastOptics !== world.opticalResult) {
       this.lastOptics = world.opticalResult;
       this.beam.geometry.dispose();
@@ -494,7 +554,7 @@ export class View {
     const pose = this.suspension.update(world);
     this.lowPoly.setPose(pose);
     if (this.suspension.moving) this.changes++;
-    this.renderer.domElement.dataset.suspension = [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(',');
+    this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
     // The lamp is in the head, on the camera and projector axis (same emitter as the game logic).
     this.placeLamp(world.body.aim, world.body.head);
@@ -567,7 +627,7 @@ export class View {
     const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
-    this.renderer.domElement.dataset.viewMode = look.firstPerson ? 'robot' : 'orbit';
+    this.expose('viewMode', look.firstPerson ? 'robot' : 'orbit');
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
       const type = entity.mechanism?.type;
@@ -590,12 +650,12 @@ export class View {
     const { lit, moved } = this.projection.place(world, look.projecting, look.adjust);
     // The projector casts shadows: refresh its maps (only theirs) when it moves or switches.
     if (moved) for (const spot of this.projection.lights) this.dirtyLights.add(spot);
-    this.renderer.domElement.dataset.projection = lit ? 'visible' : 'off';
-    this.renderer.domElement.dataset.projectionMode = lit ? this.projection.mode : 'off';
-    this.renderer.domElement.dataset.projectionWidth = lit ? this.projection.footprint.toFixed(2) : '0';
-    this.renderer.domElement.dataset.projectionSnap = lit ? this.projection.snapped ?? '' : '';
+    this.expose('projection', lit ? 'visible' : 'off');
+    this.expose('projectionMode', lit ? this.projection.mode : 'off');
+    this.expose('projectionWidth', lit ? this.projection.footprint.toFixed(2) : '0');
+    this.expose('projectionSnap', lit ? this.projection.snapped ?? '' : '');
     // The projector and its images in mirrors (lot O2), as drawn: « direct », then mirror paths.
-    this.renderer.domElement.dataset.projections = lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '';
+    this.expose('projections', lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '');
     if (look.firstPerson) {
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
@@ -636,14 +696,14 @@ export class View {
       if (this.editable) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       if (this.gizmo.visible) this.gizmo.scale.setScalar(this.camera.position.distanceTo(this.gizmo.position) * GIZMO_SCALE);
-      this.renderer.domElement.dataset.orbitDistance = placed.distance.toFixed(2);
+      this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
       // Eased glide from the pose before the switch to the pose of the new view.
       const eased = progress * progress * (3 - 2 * progress);
       this.camera.position.lerpVectors(this.transition.position, this.camera.position.clone(), eased);
       this.camera.quaternion.slerpQuaternions(this.transition.quaternion, this.camera.quaternion.clone(), eased);
-      this.renderer.domElement.dataset.viewTransition = progress < 1 ? (this.transition.toRobot ? 'to-robot' : 'to-orbit') : 'done';
+      this.expose('viewTransition', progress < 1 ? (this.transition.toRobot ? 'to-robot' : 'to-orbit') : 'done');
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
@@ -709,12 +769,14 @@ export class View {
       item.own = own;
       item.rig = made.rig;
       if (item.indicator) {
-        const glow = glbIndicator(replacement, item.entity.color);
+        const glow = glbIndicator(replacement, item.entity.color, operated(item.entity) ? this.idleGlow : 0);
         this.imported.push(glow);
+        if (operated(item.entity)) this.glows.push(glow);
         item.indicator = glow.indicator;
         item.lit = undefined;
       }
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       count++;
     }
     // Props already drawn by a pack may still get their imported model.
@@ -729,6 +791,7 @@ export class View {
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       packed.push({ entity: item.entity, object: replacement, own });
       count++;
     }
@@ -744,13 +807,12 @@ export class View {
       replacement.position.set(...entity.position);
       this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       count++;
     }
     if (kept.length !== this.statics.length) {
-      for (const mesh of this.staticMeshes) this.kit.release(mesh);
       this.statics = kept;
-      this.staticMeshes = this.kit.buildStatic(kept);
-      for (const mesh of this.staticMeshes) this.scene.add(mesh);
+      this.buildStatics();
     }
     this.shadowsDirty = true;
     this.contactDirty = true;
@@ -808,7 +870,13 @@ export class View {
    * per frame: changing which lights cast recompiles the shaders once.
    */
   private applyShadowPlan() {
-    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn);
+    // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
+    this.shadowPlan = this.roomLights.setBudget(this.profile, this.sunOn, lampShadowRule(this.lighting, this.engine), !this.editable);
+    // The decor is cut for the lamps lit at the vertices only in the profiles that have some.
+    if (this.staticMeshes.length && this.staticCut !== this.roomLights.fixable.length > 0) {
+      this.buildStatics();
+      this.contactDirty = true;
+    }
     this.sun.castShadow = this.sunOn && this.shadowPlan.sun;
     this.lamp.castShadow = this.shadowPlan.robotLamp;
     // A light that no longer casts gives its shadow map back (eco: no default shadows).
@@ -820,8 +888,31 @@ export class View {
     this.lampShadowKey = '';
     const canvas = this.renderer.domElement;
     canvas.dataset.lightsCulled = String(this.roomLights.culled);
+    canvas.dataset.fixedLights = String(this.roomLights.fixedCount);
     canvas.dataset.shadowLights = `${this.shadowPlan.roomLights},${this.sun.castShadow ? 1 : 0},${this.lamp.castShadow ? 1 : 0}`;
+    this.applyShadowFilter();
     this.shadowsDirty = true;
+  }
+
+  /**
+   * Engine settings of the level (`room.settings.engine`): the head lamp's shadow rule and the
+   * shadow filter. Applied on load and when the author edits them, never per frame.
+   */
+  setEngineSettings(settings: EngineSettings | undefined) {
+    if (JSON.stringify(settings ?? {}) === JSON.stringify(this.engine ?? {})) return;
+    this.engine = settings;
+    this.applyShadowPlan();
+    this.changes++;
+  }
+
+  /**
+   * One read or five per shadowed pixel (shadow-filter.ts): a uniform of each light, so neither
+   * a profile change nor a light created later (projection spots) compiles a shader for it.
+   */
+  private applyShadowFilter() {
+    const filter = shadowFilter(this.profile, this.engine);
+    this.renderer.domElement.dataset.shadowFilter = filter;
+    if (applyShadowFilter(this.scene, filter)) this.changes++;
   }
 
   /**
@@ -830,8 +921,17 @@ export class View {
    * environment reflections. The environment is built once, the first time it is asked for.
    */
   setLighting(lighting: World['room']['lighting'], world: World) {
+    const lampWas = lampShadowRule(this.lighting, this.engine);
     this.lighting = lighting;
     this.world = world;
+    // Night glow of the controls: a dark room only (read from its data, like the lamp's shadow).
+    const idleGlow = darkRoom(lighting) ? this.nightGlow : 0;
+    if (idleGlow !== this.idleGlow) {
+      this.idleGlow = idleGlow;
+      this.kit.setNightGlow(idleGlow);
+      for (const glow of this.glows) glow.setIdle(idleGlow);
+    }
+    this.renderer.domElement.dataset.nightGlow = String(idleGlow);
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
     this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
     const ambient = lighting?.ambient ?? 2;
@@ -841,7 +941,8 @@ export class View {
     this.sunOn = lighting?.sun ?? true;
     this.sun.visible = this.sunOn;
     // Switching the sun frees or takes a shadow slot (the robot lamp may get it).
-    if (sunWas !== this.sunOn || this.lampShadowKey === 'init') this.applyShadowPlan();
+    // So does a room made dark or lit again by its author (ADR 0045 § 2), in the editor only.
+    if (sunWas !== this.sunOn || this.lampShadowKey === 'init' || lampWas !== lampShadowRule(lighting, this.engine)) this.applyShadowPlan();
     this.sun.intensity = lighting?.key?.intensity ?? 2.4;
     this.sun.color.set(lighting?.key?.color ?? '#fff1db');
     if (lighting?.fill) fillHarmonics(lighting.fill, this.fill.sh);
@@ -849,19 +950,25 @@ export class View {
     this.renderer.domElement.dataset.fillLight = lighting?.fill ? lighting.fill.intensity.toFixed(2) : 'off';
     this.fitShadow(world);
     this.contact.group.visible = lighting?.contact ?? true;
-    // Environment reflections only in the « Fluidité » profile, at the room's strength (default
+    // Environment reflections only in the « Qualité » profile (`fluid`), at the room's strength (default
     // DEFAULT_REFLECTIONS): measured in software rendering, they cost every pixel of every frame
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
-    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? DEFAULT_REFLECTIONS : 0;
+    // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
+    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
-      const generator = new T.PMREMGenerator(this.renderer);
-      this.environment = generator.fromScene(new RoomEnvironment(), 0.04).texture;
-      generator.dispose();
+      // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
+      // here is the time to issue the commands: the graphics process filters afterwards, and the
+      // page waits for it at the next presentation (docs/engine/11 § 8).
+      const first = !hasReflectionEnvironment(this.renderer);
+      const started = performance.now();
+      this.environment = reflectionEnvironment(this.renderer);
+      this.expose('environmentMs', first ? (performance.now() - started).toFixed(0) : 'shared');
     }
-    this.scene.environment = reflections > 0 ? this.environment ?? null : null;
-    this.scene.environmentIntensity = reflections;
+    this.scene.environment = null;
+    this.reflections = reflections;
+    this.reflectionsDirty = true;
     this.shadowsDirty = true;
     this.changes++;
   }
@@ -917,9 +1024,10 @@ export class View {
         node.receiveShadow = true;
       });
       if (clue) {
-        const glow = glbIndicator(object, entity.color);
+        const glow = glbIndicator(object, entity.color, operated(entity) ? this.idleGlow : 0);
         indicator = glow.indicator;
         this.imported.push(glow);
+        if (operated(entity)) this.glows.push(glow);
       }
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
@@ -934,6 +1042,7 @@ export class View {
     }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}) });
     this.scene.add(object);
+    this.reflectionsDirty = true;
     return true;
   }
 
@@ -1106,6 +1215,8 @@ export class View {
         }
       }
     }
+    // Replaced attributes keep their GPU buffers until the geometry is disposed (as for the beams).
+    this.wires.geometry.dispose();
     this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
     this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     this.wires.visible = segments.length > 0;
@@ -1142,6 +1253,30 @@ export class View {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
     return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+  }
+
+  /**
+   * Reflections of the « Qualité » profile, on the reflective materials only (reflections.ts).
+   * Done before the next frame once something that holds materials entered the scene or the
+   * lighting changed; the materials shared between views are reset by the next view the same way.
+   */
+  private applyReflections() {
+    this.reflectionsDirty = false;
+    const reading = applyReflections(this.scene, this.reflections > 0 ? this.environment ?? null : null, this.reflections);
+    this.expose('reflectiveMaterials', String(reading));
+  }
+
+  /** Indicators of temporary states blink, unless the level or « animations réduites » says steady. */
+  private get blinks() {
+    return this.blinking && !this.steadyIndicators;
+  }
+
+  /**
+   * Phase of the common blink clock while a temporary state runs, nothing otherwise: part of the
+   * frame signature, so a blink costs two frames a second and a room at rest stays at rest.
+   */
+  blinkKey(world: World) {
+    return this.blinks && world.countingDown ? blinkPhase(world.seconds) : '';
   }
 
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
@@ -1202,12 +1337,16 @@ export class View {
         sets.push([withLamp, count]);
       }
     }
-    // One mesh per material (and per kind of mesh: instancing changes the program).
+    // One mesh per material (and per kind of mesh: instancing changes the program). Lit
+    // materials only: Three.js gives an unlit material a new program for another set of lights
+    // only if it is compiled under it, never when the lights change in play. Warming them linked
+    // 12 to 16 programs of 83 to 90 that no frame would ever use (docs/engine/11 § 7).
     const meshes = new Map<string, T.Mesh>();
     this.scene.traverse(object => {
       const mesh = object as T.Mesh;
       if (!mesh.isMesh) return;
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!needsLights(material)) continue;
         const key = `${material.uuid}|${(mesh as T.InstancedMesh).isInstancedMesh ? 'i' : ''}${(mesh as T.SkinnedMesh).isSkinnedMesh ? 's' : ''}`;
         if (!meshes.has(key)) meshes.set(key, mesh);
       }
@@ -1232,7 +1371,15 @@ export class View {
         await pending.catch(() => undefined);
       }
     }
-    if (live()) this.renderer.domElement.dataset.shaderWarmup = 'done';
+    if (!live()) return;
+    releaseLinkedShaders(this.renderer);
+    this.renderer.domElement.dataset.shaderWarmup = 'done';
+  }
+
+  /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
+  private expose(key: string, value: string) {
+    const data = this.renderer.domElement.dataset;
+    if (data[key] !== value) data[key] = value;
   }
 
   /** Every light of the scene that has a shadow (lit or not, casting or not). */
@@ -1275,7 +1422,6 @@ export class View {
       }
     });
     this.contact.dispose();
-    this.environment?.dispose();
     this.wires.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();

@@ -23,7 +23,7 @@ Charger · Exporter · Nouvelle scène · Plan · Éditer · **Niveau** · **Éc
 | Style de salle | Inspecteur | `applyRoomStyle` |
 | Ambiance (ciel/sol, soleils d'ambiance, soleil à ombre, contact, reflets) | **Deux fois** : inspecteur et panneau flottant « Éclairage » | `ambienceControls` monté deux fois |
 | Vue en édition (travail / toutes lampes / départ) | Panneau « Éclairage » | `EditLight` (outil éditeur) |
-| Ombres par profil (Eco / Normal / Fluidité) | Panneau « Éclairage » | `shadowSummary` |
+| Ombres par profil (Eco / Normal / Qualité) | Panneau « Éclairage » | `shadowSummary` |
 | Liste des lumières de la salle | Panneau « Éclairage » | `lightRow` |
 | Batterie | Inspecteur : activée + capacité **seulement** | `room.battery` (les 5 consommations du schéma ne sont pas éditables) |
 | Capacités du robot (8) | Inspecteur, bloc `data-level-capabilities` | `room.settings.capabilities` |
@@ -110,9 +110,10 @@ Pas de départ du robot dans cet onglet (décision du 2026-12-02) : le robot se 
 | Contenu | Origine |
 |---|---|
 | Ciel et sol (intensité, couleurs), soleils d'ambiance, soleil à ombre (intensité, couleur, azimut, hauteur), ombres de contact, reflets | E (`ambienceControls`, monté une seule fois ici) |
-| Ombres portées par profil Eco / Normal / Fluidité, avec la lumière qui porte l'ombre fonctionnelle | E (`shadowSummary`) |
+| Ombres portées par profil Eco / Normal / Qualité, avec la lumière qui porte l'ombre fonctionnelle | E (`shadowSummary`) |
 | Vue en édition : travail / toutes lampes / départ (outil d'éditeur, sans effet en jeu) | E |
 | Bouton « Sources lumineuses de la salle… » : ouvre le panneau flottant (liste, sélection, réglages par lampe) | E |
+| **Langage lumineux** (schéma v23, [docs/engine/24](engine/24-langage-lumineux.md)) : veilleuse des commandes (0 à 0,30, sans effet hors d'une salle sombre), clignotement d'un bouton temporisé, rappel des quatre couleurs proposées | `settings.lightLanguage` |
 | Synchronisation avec `floorPlan.ambience` (niveau du plan) | Correctif docs/30 § 4 à vérifier : un changement d'ambiance ne doit pas être écrasé à la reconstruction du plan |
 
 Aucun bouton « couper toutes les ombres » : l'ombre du spot fonctionnel est un indice (docs/30 § 4). Pas de réglage FPS ni résolution ici (préférences du joueur).
@@ -155,6 +156,14 @@ Messages affichés pendant le chargement **de ce niveau**. Contrat au § 5.
 ### 3.7 Vérification (onglet calculé, proposé en plus des six)
 
 Pas demandé, mais c'est le LS-4 de docs/30, et le modal sert à « tester puis exporter » : erreurs de schéma, avertissements de capacités, de Ghost, de Browser Protocol et de chargement, chacun avec un lien « Sélectionner » ou « Ouvrir le réglage ». Rien n'est stocké. Le compteur du pied de modal en est le résumé. On peut aussi le réduire à ce compteur et à une liste dans le pied si l'on veut garder six onglets.
+
+### 3.8 Moteur & performances (ajouté par l'audit du moteur, schéma v20)
+
+Huitième onglet, entre « Chargement » et « Vérification » : ce que le moteur fera du niveau dans chaque profil (lumières, cartes d'ombre, pire cas avec les projections, décor fusionné), trois politiques facultatives (`settings.engine` : bord doux des ombres, ombre de la lampe du robot, résolution adaptative) et les mesures de la vue en cours. Aucun de ces réglages ne change la logique d'une énigme. Détail : [docs/engine/15](engine/15-reglages-moteur-lab.md) ; décision : [ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md).
+
+### 3.9 Objectifs (schéma v21)
+
+Avant-dernier onglet, juste avant « Vérification » : ce que le niveau résolu doit avoir montré. Chaque étape désigne un objet de la salle qui donne un signal et la valeur attendue (oui/non, ou un nombre avec sa tolérance) ; l'ordre est imposé ou libre ; une note dit ce qui reste à vérifier à l'œil. En essai, « Pourquoi ? » montre les étapes obtenues et explique celle qui est attendue. Un objectif n'ouvre rien : ce qui ouvre une porte reste dans le câblage. Format, règles et limites : [docs/engine/19](engine/19-objectifs-de-niveau.md).
 
 ## 4. Browser Protocol — proposition de contrat
 

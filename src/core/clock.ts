@@ -29,6 +29,11 @@ export class EngineClock {
     this.ticks++;
   }
 
+  /** Milliseconds until the next render pass is due (0 when it is, or when none is planned yet). */
+  untilRender(now: number) {
+    return this.deadline === undefined ? 0 : Math.max(0, this.deadline - now);
+  }
+
   advance(now: number, rate: RenderRate, tick: (seconds: number) => void, simulate = true): boolean {
     const elapsed = this.previous === undefined ? 0 : Math.max(0, now - this.previous);
     this.previous = now;

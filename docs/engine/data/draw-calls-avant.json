@@ -1,0 +1,83 @@
+{
+  "label": "avant",
+  "commit": "62dafa5",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-avant",
+  "date": "2026-12-03T02:49:38.602Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "showcase",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 80,
+      "callsPerImage": 43.6,
+      "reportedCalls": 33,
+      "triangles": 2436,
+      "imagesPerSecond": 19.96,
+      "scriptMsPerImage": 1.862
+    },
+    {
+      "scene": "logique",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 15,
+      "mostCalls": 63,
+      "callsPerImage": 33.5,
+      "reportedCalls": 15,
+      "triangles": 950,
+      "imagesPerSecond": 19.97,
+      "scriptMsPerImage": 1.684
+    },
+    {
+      "scene": "optique",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 60,
+      "callsPerImage": 33.3,
+      "reportedCalls": 16,
+      "triangles": 684,
+      "imagesPerSecond": 19.98,
+      "scriptMsPerImage": 1.636
+    },
+    {
+      "scene": "portes",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 17,
+      "mostCalls": 49,
+      "callsPerImage": 31,
+      "reportedCalls": 17,
+      "triangles": 1012,
+      "imagesPerSecond": 19.8,
+      "scriptMsPerImage": 1.492
+    },
+    {
+      "scene": "kit",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 53,
+      "callsPerImage": 33.9,
+      "reportedCalls": 28,
+      "triangles": 4428,
+      "imagesPerSecond": 19.98,
+      "scriptMsPerImage": 1.637
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "eco",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 36,
+      "callsPerImage": 25.3,
+      "reportedCalls": 19,
+      "triangles": 1806,
+      "imagesPerSecond": 19.97,
+      "scriptMsPerImage": 1.716
+    }
+  ]
+}

@@ -383,7 +383,7 @@
   "kit-shadow-glyph": {
    "status": "remove",
    "note": "",
-   "answer": "Retiré du kit (schéma v20) : l'engrenage le remplace dans la scène Lab d'éclairage et, par migration, dans les salles enregistrées qui le citaient. Un ancien pack de kit qui le contient s'importe sans lui."
+   "answer": "Retiré du kit (schéma v24, v20 de la ligne principale avant fusion) : l'engrenage le remplace dans la scène Lab d'éclairage et, par migration, dans les salles enregistrées qui le citaient. Un ancien pack de kit qui le contient s'importe sans lui."
   },
   "kit-shelf": {
    "status": "ok",
@@ -493,7 +493,7 @@
   "robot-r01-v4-1": {
    "status": "remove",
    "note": "",
-   "answer": "Retiré du jeu (ADR 0046) : GLB, fichier rig, option « robot détaillé » et code d'affichage supprimés. La file de chargement progressif reste dans le code, sans utilisateur, sur décision du concepteur."
+   "answer": "Retiré du jeu (ADR 0059) : GLB, fichier rig, option « robot détaillé » et code d'affichage supprimés. La file de chargement progressif reste dans le code, sans utilisateur, sur décision du concepteur."
   }
  },
  "secondPass": {

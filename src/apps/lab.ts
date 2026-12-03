@@ -1,7 +1,8 @@
+import type { GraphicsProfile } from '../core/profile-advisor';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
-import { download, fillSceneOptions } from './layout';
+import { download, fillSceneOptions, graphicsProfile } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
@@ -27,6 +28,10 @@ export function mount(host: HTMLElement) {
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup + modelsMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
+  // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
+  // chooses a profile for the author: it shows « Normal » until told otherwise.
+  const keptProfile = graphicsProfile();
+  if (keptProfile?.source === 'manual') profile.value = keptProfile.profile;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
   nextLoading.value = loadingMode();
@@ -105,6 +110,7 @@ export function mount(host: HTMLElement) {
   }
 
   profile.onchange = () => {
+    graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     if (active) session.setProfile(profile.value);
   };
   /**
@@ -213,6 +219,7 @@ export function mount(host: HTMLElement) {
     return editingLoad;
   }
   // The first click on a control of the editing tools loads them, then reaches the control.
+  // The host outlives the Lab (the page element): both listeners leave with it.
   const intents = '[data-edit-mode], [data-open-new]';
   host.addEventListener('click', event => {
     const control = (event.target as Element | null)?.closest<HTMLElement>(intents);
@@ -220,11 +227,11 @@ export function mount(host: HTMLElement) {
     event.preventDefault();
     event.stopImmediatePropagation();
     void ensureEditing().then(() => { if (mounted) control.click(); });
-  }, { capture: true });
+  }, { capture: true, signal: kitLifetime.signal });
   // Pointing at them already starts the download (no wait at the click).
   host.addEventListener('pointerover', event => {
     if (!editing && (event.target as Element | null)?.closest(intents)) void ensureEditing();
-  }, { capture: true });
+  }, { capture: true, signal: kitLifetime.signal });
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
@@ -380,6 +387,11 @@ export function mount(host: HTMLElement) {
   }
   if (fromPlan) void openDraft().then(opened => { if (!opened && mounted) void reset(); });
   else void reset();
+  // « Pourquoi ? » while testing: read from the live world on demand, loaded when first asked.
+  host.querySelector<HTMLButtonElement>('[data-open-why]')!.onclick = async () => {
+    const { openWhy } = await import('./why-dialog');
+    if (mounted && active) openWhy(host.querySelector<HTMLDialogElement>('[data-why-dialog]')!, session.world);
+  };
   stage.addEventListener('diagnostic', () => {
     if (!active) return;
     trace.textContent = session.trace.join('\n');
@@ -390,6 +402,7 @@ export function mount(host: HTMLElement) {
   });
   return () => {
     mounted = false;
+    host.closest('main')?.classList.remove('is-studio');
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
     roomModel?.model.dispose();

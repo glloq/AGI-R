@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { Box3, type Mesh } from 'three';
+import { Box3, InstancedMesh, type Mesh } from 'three';
 import { GROUSERS, loopCorners, LOWPOLY_ROBOT_BUDGET, LowPolyRobot, TRACK_LOOP, TRACK_PERIMETER, trackLoopPoint } from '../src/rendering/robot-lowpoly';
 import { robotDimensions } from '../src/runtime/robot';
 
@@ -62,4 +62,16 @@ test('chenilles : les crampons avancent avec le robot, en sens contraires quand 
   expect(moved(0)).toBeCloseTo(TRACK_PERIMETER - 0.034, 6);
   expect(moved(1)).toBeCloseTo(0.034, 6);
   robot.dispose();
+});
+
+test('libère les matrices de ses chenilles instanciées', () => {
+  const robot = new LowPolyRobot();
+  const instanced: InstancedMesh[] = [];
+  robot.group.traverse(object => { if (object instanceof InstancedMesh) instanced.push(object); });
+  expect(instanced).toHaveLength(2);
+  // Three.js frees an instanced mesh's matrix buffer on its own « dispose » event only.
+  const freed = new Set<InstancedMesh>();
+  for (const mesh of instanced) mesh.addEventListener('dispose', () => freed.add(mesh));
+  robot.dispose();
+  expect(freed.size).toBe(2);
 });

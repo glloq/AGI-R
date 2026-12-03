@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pickEntity } from '../src/runtime/editor-pick';
-import { collisionBodies, turnedFootprint, turnedSlices, worldBox } from '../src/runtime/collision-bodies';
+import { collisionBodies, turnedFootprint, turnedSlices, worldBox } from '../src/content/collision-bodies';
 import { turnEntity } from '../src/content/room-edit';
 import { roomSchema, type Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';

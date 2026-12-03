@@ -1,6 +1,6 @@
 import type { Entity, Room } from '../content/room';
 import type { Face } from '../content/surface-materials';
-import { collisionBodies } from './collision-bodies';
+import { collisionBodies } from '../content/collision-bodies';
 import { rayBox, snap } from './editor-pick';
 import { rotateEntity } from '../content/room-edit';
 

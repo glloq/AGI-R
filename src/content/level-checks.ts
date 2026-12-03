@@ -1,5 +1,8 @@
 import { capabilityIds, capabilityLabels, capabilitySource, type CapabilityId, type CapabilitySources } from './level-settings';
-import type { Entity, Room } from './room';
+import { compileLevel } from './level-manifest';
+import { operated, type Entity, type Room } from './room';
+import { darkRoom } from './engine-settings';
+import { BLACK_FLOOR, nightGlow } from './light-language';
 
 /**
  * Author checks of a level (« Vérification » of the level settings, docs/30 § 7 and docs/33 § 3.7).
@@ -13,7 +16,7 @@ export type LevelIssue = {
   /** Entity to select to fix it. */
   readonly entity?: string;
   /** Tab of the level settings to open to fix it. */
-  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading';
+  readonly tab?: 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine';
 };
 
 /** Whether a point lies inside an entity's box (its world box: quarter turns keep `size`). */
@@ -61,14 +64,29 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     ['projector', 'photo-reader', 'un lecteur photo attend une projection'],
     ['camera', 'photo-clue', 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
   ];
+  const fixed = has('photo-projector');
   for (const [capability, type, why] of needs) {
     const first = has(type)[0];
+    // A fixed projector projects whatever the robot may do.
+    if (capability === 'projector' && fixed.length) continue;
     if (first && source(capability) === 'off') {
       issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id });
     }
   }
+
+  // Fixed projectors: a photo floppy to put in, and power when they ask for it.
+  const photoDisks = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
+  for (const projector of fixed) {
+    if (!photoDisks.length) {
+      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : la salle n’en contient aucune (elle peut venir d’une autre salle de la campagne).`, entity: projector.id });
+    }
+    if (projector.mechanism?.type === 'photo-projector' && projector.mechanism.controlled && !room.links.some(link => link.to === projector.id && link.input === 'in')) {
+      issues.push({ severity: 'warning', text: `« ${projector.label} » ne s’allume que par son entrée, et rien n’y est relié : il ne projettera jamais.`, entity: projector.id });
+    }
+  }
   const photoDisk = disks.find(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
-  if (photoDisk && source('photoMemory') === 'off') {
+  // A fixed projector reads a photo floppy whatever the robot can do with it.
+  if (photoDisk && source('photoMemory') === 'off' && !fixed.length) {
     issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id });
   }
   const grippable = room.entities.find(entity => entity.grippable);
@@ -78,6 +96,19 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const lit = room.entities.some(entity => entity.mechanism?.type === 'light' && entity.mechanism.on);
   if (source('lamp') === 'off' && (room.lighting?.ambient ?? 2) < 0.4 && !lit) {
     issues.push({ severity: 'warning', text: 'Salle sombre (ambiance faible, aucune lumière allumée au départ) et lampe du robot désactivée.', tab: 'ambience' });
+  }
+  // Dark room (docs/engine/24): the controls are found by their night glow or by the robot's lamp.
+  if (darkRoom(room.lighting)) {
+    const controls = room.entities.filter(operated);
+    if (controls.length && nightGlow(settings?.lightLanguage) === 0 && source('lamp') !== 'start') {
+      issues.push({
+        severity: 'warning', tab: 'ambience',
+        text: `Salle sombre, veilleuse des commandes à 0 et lampe du robot ${source('lamp') === 'off' ? 'désactivée' : 'à installer'} : ${controls.length} commande(s) ne se voient pas dans le noir.`,
+      });
+    }
+    if ((room.lighting?.ambient ?? 2) < BLACK_FLOOR) {
+      issues.push({ severity: 'warning', tab: 'ambience', text: `Ambiance sous ${String(BLACK_FLOOR).replace('.', ',')} : hors des lampes, les murs et le sol ne se distinguent plus. Une ambiance bleutée d’au moins ${String(BLACK_FLOOR).replace('.', ',')} garde les volumes lisibles.` });
+    }
   }
 
   // Ghost Protocol.
@@ -93,6 +124,11 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
   const loading = settings?.loading;
   if (loading?.mode === 'level' && !loading.transmissions.length) {
     issues.push({ severity: 'warning', text: 'Écran de chargement « messages du niveau seulement » sans message : ceux du jeu s’affichent.', tab: 'loading' });
+  }
+
+  // Engine and performance: what the level compiler warns about (budgets, forced policies).
+  for (const alert of compileLevel(room).alerts) {
+    if (alert.severity === 'warning') issues.push({ severity: 'warning', text: alert.text, tab: 'engine', ...(alert.entity ? { entity: alert.entity } : {}) });
   }
   return issues;
 }

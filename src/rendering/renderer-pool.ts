@@ -1,4 +1,5 @@
 import { WebGLRenderer } from 'three';
+import { disposeReflectionEnvironment } from './reflection-environment';
 
 /**
  * One WebGL renderer (canvas, context, renderer) kept for the whole visit (docs/32 § 6, C5).
@@ -24,6 +25,7 @@ const busy = new Map<WebGLRenderer, Entry>();
 
 function destroy({ renderer }: Entry) {
   renderer.domElement.remove();
+  disposeReflectionEnvironment(renderer);
   renderer.dispose();
   renderer.forceContextLoss();
 }
@@ -62,6 +64,7 @@ export function releaseRenderer(renderer: WebGLRenderer) {
   if (!entry || free || entry.context.isContextLost()) {
     if (entry) destroy(entry);
     else {
+      disposeReflectionEnvironment(renderer);
       renderer.dispose();
       renderer.forceContextLoss();
     }

@@ -5,7 +5,7 @@ import { entityConnections, signalName } from '../content/connections';
 import { structureChange } from '../content/floor-plan';
 import { icon } from './icons';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
-import { worldBox } from '../runtime/collision-bodies';
+import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, inferParents } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
 import { arrowAt, GIZMO_SCALE, hitHorizontal, pickEntity, rayAxis, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
@@ -38,16 +38,16 @@ const topBarMarkup = `
   <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
     <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
-  <button type="button" data-edit-paste aria-label="Coller" title="Coller la copie, décalée de 25 cm (Ctrl+V)" disabled>${icon('paste')}</button>
-  <button type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
+  <button class="has-icon" type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
+  <button class="has-icon" type="button" data-edit-paste aria-label="Coller" title="Coller la copie, décalée de 25 cm (Ctrl+V)" disabled>${icon('paste')}</button>
+  <button class="has-icon" type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-link-parent aria-label="Lier" title="Lier : attache les objets sélectionnés à l’objet actif (le dernier choisi), qui les emporte (K)">${icon('chain')}</button>
-  <button type="button" data-edit-unlink-parent aria-label="Libérer" title="Libérer : détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
+  <button class="has-icon" type="button" data-edit-link-parent aria-label="Lier" title="Lier : attache les objets sélectionnés à l’objet actif (le dernier choisi), qui les emporte (K)">${icon('chain')}</button>
+  <button class="has-icon" type="button" data-edit-unlink-parent aria-label="Libérer" title="Libérer : détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
-  <button type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
-  <button type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
+  <button class="has-icon" type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
+  <button class="has-icon" type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
+  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
 
 /** Metres as an author reads them (« 0,16 »). */
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
@@ -153,12 +153,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('aria-orientation', 'vertical');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
-    <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
-    <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
-    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
-    <button type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button type="button" class="editor-keep" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
+    <button class="has-icon" type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
+    <button class="has-icon" type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
+    <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
+    <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
+    <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
+    <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
@@ -401,6 +401,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     return row;
   };
 
+  const why = q<HTMLDetailsElement>('[data-why]');
+  const whyBody = q<HTMLElement>('[data-why-body]');
+  /** The diagnostic reads a world of its own, built from the draft: the edit view's is paused and partial. */
+  async function showWhy() {
+    const room = draft;
+    const id = selected;
+    if (why.hidden || !why.open || !room || !id) {
+      whyBody.replaceChildren();
+      return;
+    }
+    const [{ whyBlock }, { World }] = await Promise.all([import('./why-dialog'), import('../runtime/world')]);
+    if (draft !== room || selected !== id) return;
+    try {
+      whyBody.replaceChildren(whyBlock(new World(room), id, select));
+    } catch (error) {
+      whyBody.textContent = describeError(error);
+    }
+  }
+  why.ontoggle = () => { void showWhy(); };
+
   /**
    * Wiring of the selection only (docs/34 § 5.5): each input with its source, the output with its
    * destinations, by name; a list to link what is still free. Same rules as before: typed
@@ -474,6 +494,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       rows.push(label);
     }
     connections.replaceChildren(...rows);
+    // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
+    why.hidden = !wiring?.inputs.some(input => input.source);
+    void showWhy();
     // Nothing selected: every link of the room, by name, each one removable.
     const name = (id: string) => draft?.entities.find(item => item.id === id)?.label ?? id;
     roomLinks.replaceChildren(...(draft?.links ?? []).map((link, index) => {
@@ -510,7 +533,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function needsRebuild(before: Room, after: Room) {
     const lightIds = (room: Room) => room.entities.filter(item => item.mechanism?.type === 'light').map(item => JSON.stringify(item)).join();
     return JSON.stringify(before.battery) !== JSON.stringify(after.battery) ||
-      JSON.stringify(before.settings) !== JSON.stringify(after.settings) ||
+      // Engine settings are applied live (shadow filter, lamp shadow): no new view for them.
+      JSON.stringify({ ...before.settings, engine: undefined }) !== JSON.stringify({ ...after.settings, engine: undefined }) ||
       JSON.stringify(before.spawn) !== JSON.stringify(after.spawn) ||
       lightIds(before) !== lightIds(after);
   }
@@ -525,6 +549,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const edit = host.session().edit;
     // Room light is applied live: sliders preview without rebuilding the view.
     if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
+    if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);
     const before = new Map(previous.entities.map(item => [item.id, JSON.stringify(item)]));
     const after = new Set(next.entities.map(item => item.id));
     for (const id of before.keys()) if (!after.has(id)) edit.remove(id);
@@ -637,6 +662,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
   }
 
+  toggle.classList.add('has-icon');
   toggle.onclick = () => { if (editing()) leave(); else void enter(); };
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
@@ -964,6 +990,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           (item.mechanism?.type === 'decal' && item.mechanism.light === current.id))));
     if (referenced) {
       message.textContent = `« ${referenced.label} » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.`;
+      return;
+    }
+    const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
+    if (watched) {
+      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
       return;
     }
     commit({ ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)) }, undefined);

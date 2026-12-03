@@ -1,0 +1,118 @@
+{
+  "label": "v6",
+  "commit": "f2683d8",
+  "date": "2026-12-03T02:10:43.955Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ)",
+  "seconds": 8,
+  "rows": [
+    {
+      "profile": "eco",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 19.89,
+      "scriptMsPerImage": 1.4,
+      "drawCallsPerImage": 25.9
+    },
+    {
+      "profile": "eco",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 19.21,
+      "scriptMsPerImage": 1.647,
+      "drawCallsPerImage": 25
+    },
+    {
+      "profile": "eco",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 19.93,
+      "scriptMsPerImage": 1.219,
+      "drawCallsPerImage": 26.1
+    },
+    {
+      "profile": "eco",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 19.91,
+      "scriptMsPerImage": 1.456,
+      "drawCallsPerImage": 27
+    },
+    {
+      "profile": "normal",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 16.02,
+      "scriptMsPerImage": 1.446,
+      "drawCallsPerImage": 25.3
+    },
+    {
+      "profile": "normal",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 11.21,
+      "scriptMsPerImage": 1.653,
+      "drawCallsPerImage": 25.2
+    },
+    {
+      "profile": "normal",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 15.72,
+      "scriptMsPerImage": 1.361,
+      "drawCallsPerImage": 25.2
+    },
+    {
+      "profile": "normal",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 11.02,
+      "scriptMsPerImage": 1.571,
+      "drawCallsPerImage": 27.2
+    },
+    {
+      "profile": "fluid",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 7.93,
+      "scriptMsPerImage": 1.531,
+      "drawCallsPerImage": 25.1
+    },
+    {
+      "profile": "fluid",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 6.51,
+      "scriptMsPerImage": 1.916,
+      "drawCallsPerImage": 27.2
+    },
+    {
+      "profile": "fluid",
+      "state": "disquette dehors",
+      "projection": "off",
+      "projections": "",
+      "imagesPerSecond": 7.81,
+      "scriptMsPerImage": 1.669,
+      "drawCallsPerImage": 26.3
+    },
+    {
+      "profile": "fluid",
+      "state": "disquette dedans",
+      "projection": "visible",
+      "projections": "photo-projector-1-slide",
+      "imagesPerSecond": 6.5,
+      "scriptMsPerImage": 1.713,
+      "drawCallsPerImage": 24.6
+    }
+  ]
+}

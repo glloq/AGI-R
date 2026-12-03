@@ -48,3 +48,14 @@
 .level-dialog.level-peek .level-foot { justify-content: flex-start; }
 .level-dialog.level-peek .level-foot-actions { margin-left: 0; flex-wrap: wrap; }
 .level-idle { margin-top: 0.9rem; }
+
+/* « Moteur & performances » : tableaux par profil. */
+.level-engine-table { width: 100%; margin: 6px 0 10px; border-collapse: collapse; font-size: .9rem; }
+.level-engine-table caption { text-align: left; padding: 2px 0 4px; color: #9fc3cf; }
+.level-engine-table th, .level-engine-table td { padding: 3px 10px 3px 0; border-bottom: 1px solid #27414c; text-align: left; font-weight: normal; }
+.level-engine-table thead th { color: #9fc3cf; }
+.level-engine-table td { font-variant-numeric: tabular-nums; }
+.level-issues li[data-severity="info"] { border-left-color: #5aa9c9; }
+.level-language { margin-top: 0.9rem; }
+.level-language output { display: inline-block; min-width: 2.4em; font-variant-numeric: tabular-nums; }
+.level-swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35); vertical-align: -0.05em; }

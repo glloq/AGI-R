@@ -1,5 +1,6 @@
 import type { Face } from '../content/surface-materials';
 import { compactPlacement, faceUv, FILL, fitWithoutStretch, mirrored, type UvPlacement } from '../content/uv';
+import { el } from './dom';
 
 const faceNames: Record<Face, string> = { top: 'Dessus', bottom: 'Dessous', north: 'Nord', south: 'Sud', east: 'Est', west: 'Ouest' };
 
@@ -28,11 +29,6 @@ const fixed = (value: number) => Number(value.toFixed(3));
  * one undo step in the editor.
  */
 export function openUvDialog(options: UvDialogOptions) {
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-    const node = Object.assign(document.createElement(tag), props);
-    node.append(...children);
-    return node;
-  };
   const dialog = el('dialog', { className: 'studio-modal uv-dialog' });
   dialog.setAttribute('aria-label', 'Placement de la texture');
   const [w, h] = options.size;

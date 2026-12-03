@@ -1,0 +1,107 @@
+{
+ "note": "A/B/A/B du saut des lumières sans effet (B3) : images par seconde, rendu logiciel, NON QUALIFIÉ",
+ "runs": [
+  "sans1",
+  "avec1",
+  "sans2",
+  "avec2"
+ ],
+ "rows": [
+  {
+   "name": "normal B01",
+   "sans1": 16,
+   "avec1": 17.56,
+   "sans2": 18.2,
+   "avec2": 17.77,
+   "sans": 17.1,
+   "avec": 17.66,
+   "ecart": 3.3,
+   "bruitSans": 12.9,
+   "bruitAvec": 1.2
+  },
+  {
+   "name": "normal B02",
+   "sans1": 14.6,
+   "avec1": 16.9,
+   "sans2": 15.13,
+   "avec2": 16.7,
+   "sans": 14.87,
+   "avec": 16.8,
+   "ecart": 13,
+   "bruitSans": 3.6,
+   "bruitAvec": 1.2
+  },
+  {
+   "name": "normal B04",
+   "sans1": 12.86,
+   "avec1": 13.27,
+   "sans2": 12.72,
+   "avec2": 12.36,
+   "sans": 12.79,
+   "avec": 12.81,
+   "ecart": 0.2,
+   "bruitSans": 1.1,
+   "bruitAvec": 7.1
+  },
+  {
+   "name": "normal B06",
+   "sans1": 14,
+   "avec1": 13.47,
+   "sans2": 14.8,
+   "avec2": 13.78,
+   "sans": 14.4,
+   "avec": 13.63,
+   "ecart": -5.4,
+   "bruitSans": 5.6,
+   "bruitAvec": 2.3
+  },
+  {
+   "name": "fluid B01",
+   "sans1": 7.15,
+   "avec1": 7.4,
+   "sans2": 7.6,
+   "avec2": 7.27,
+   "sans": 7.38,
+   "avec": 7.33,
+   "ecart": -0.5,
+   "bruitSans": 6.1,
+   "bruitAvec": 1.8
+  },
+  {
+   "name": "fluid B02",
+   "sans1": 7.48,
+   "avec1": 7.27,
+   "sans2": 7.14,
+   "avec2": 7.36,
+   "sans": 7.31,
+   "avec": 7.31,
+   "ecart": 0.1,
+   "bruitSans": 4.7,
+   "bruitAvec": 1.2
+  },
+  {
+   "name": "fluid B04",
+   "sans1": 6.1,
+   "avec1": 5.91,
+   "sans2": 6.24,
+   "avec2": 6.11,
+   "sans": 6.17,
+   "avec": 6.01,
+   "ecart": -2.6,
+   "bruitSans": 2.3,
+   "bruitAvec": 3.3
+  },
+  {
+   "name": "fluid B06",
+   "sans1": 7.7,
+   "avec1": 7.05,
+   "sans2": 7.71,
+   "avec2": 6.82,
+   "sans": 7.71,
+   "avec": 6.94,
+   "ecart": -10,
+   "bruitSans": 0.1,
+   "bruitAvec": 3.3
+  }
+ ]
+}
