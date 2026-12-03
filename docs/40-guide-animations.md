@@ -18,8 +18,8 @@ Ouvrez AGI-R Lab, chargez une salle, puis cliquez sur **Animer** dans la barre d
 |---|---|
 | À gauche | La **bibliothèque** : les animations de la salle par dossier, les caméras, l'import et l'export |
 | Au centre | La vue d'édition. L'aperçu s'y joue, sans rien changer à la salle |
-| En bas | Le panneau « Animer » : lecture, puis quatre onglets — **Comportements**, **Timeline**, **Logique**, **Diagnostic** |
-| À droite | L'**inspecteur** : réglages de l'animation, de la piste ou de la clé choisie |
+| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les quatre onglets — **Comportements**, **Timeline**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait |
+| À droite | L'**inspecteur** : réglages de la clé, de la piste ou de l'animation choisie |
 
 Trois règles à garder en tête :
 
@@ -27,7 +27,7 @@ Trois règles à garder en tête :
 2. **Visuel ou fonctionnel.** Une rotation, une couleur, une lueur ne changent que l'image. Un objet *solide* qui se déplace, une *lumière allumée*, un *convoyeur* et un *signal* comptent pour le jeu. L'inspecteur le dit pour chaque propriété.
 3. **Un indice ne doit dépendre que du fonctionnel.** Si le joueur doit voir une chose pour réussir, allumez une vraie lumière (« Lumière allumée »), pas seulement une lueur.
 
-Raccourcis : Espace (lire/pause), Entrée (poser la clé en attente), Échap (abandonner la pose), Suppr (supprimer les clés choisies), Ctrl+C / Ctrl+V / Ctrl+D (copier, coller, dupliquer), flèches gauche/droite (décaler les clés choisies), Ctrl+molette (zoom de la timeline).
+Raccourcis : Espace (lire/pause), Début et Fin (aller au début, à la fin), Entrée (poser la clé en attente), Échap (abandonner la pose), Suppr (supprimer les clés choisies), Ctrl+C / Ctrl+V / Ctrl+D (copier, coller, dupliquer), flèches gauche/droite (décaler les clés choisies), Ctrl+molette (zoom de la timeline).
 
 ---
 
@@ -37,9 +37,15 @@ But : un tube qui grésille, comme dans ANIM-01.
 
 1. Sélectionnez le tube (un décor, ou une lumière) dans la vue.
 2. Onglet **Comportements** → famille *Éclairage* → **Néon défectueux**.
-3. Une animation est créée et s'ouvre ; elle tourne en boucle et démarre avec le niveau.
-4. Dans l'inspecteur, réglez **Fréquence des pannes**, **Niveau en panne** et **Variante** (un autre tirage, toujours le même d'une partie à l'autre).
-5. **Lire** (Espace) pour voir. **Arrêter** pour rendre l'objet à son état.
+3. Une animation est créée, s'ouvre et **se joue aussitôt** ; elle tourne en boucle et démarre avec le niveau. La ligne d'état le confirme.
+4. Juste à droite de la liste, sous **Réglages**, ajustez **Fréquence des pannes**, **Niveau en panne** et **Variante** (un autre tirage, toujours le même d'une partie à l'autre). L'aperçu continue de jouer avec la nouvelle valeur. Les mêmes réglages sont dans l'inspecteur.
+5. **Arrêter** rend l'objet à son état ; **Lire** (Espace) relance.
+
+Deux repères dans la liste :
+- La **couleur** à gauche de chaque comportement donne son coût : vert *économe* (quelques images par seconde), jaune *modéré*, orange *continu* (la vue est redessinée sans arrêt tant qu'il joue), bleu *ponctuel* (plus rien après la fin). L'info-bulle le dit en toutes lettres.
+- Un comportement **grisé** ne convient pas à l'objet choisi ; son info-bulle dit pourquoi.
+
+Si l'objet est une **lampe** et que la vue est en lumière de travail, la vue passe en « Lampes allumées » pour que l'effet se voie. Ce réglage (bibliothèque → *Aides visuelles* → **Éclairage de la vue**) ne change que la vue d'édition, pas le niveau.
 
 À savoir :
 - Sur un décor, le néon fait varier l'**émission** : une lueur, sans lumière ni ombre de plus. C'est le moins cher.
@@ -51,7 +57,7 @@ But : un tube qui grésille, comme dans ANIM-01.
 
 1. Sélectionnez les pales (un décor sans mécanisme).
 2. **Comportements** → *Rotation* → **Ventilateur**.
-3. Inspecteur : **Axe** (X, Y ou Z) et **Vitesse** en degrés par seconde ; une vitesse négative inverse le sens.
+3. Sous **Réglages**, à droite de la liste : **Axe** (X, Y ou Z) et **Vitesse** en degrés par seconde ; une vitesse négative inverse le sens.
 4. Si les pales ne tournent pas autour de leur centre, réglez le **Pivot** de la piste (décalage en mètres depuis le centre de l'objet). L'aide visuelle « pivots » le montre dans la vue.
 
 À savoir : la rotation est **visuelle**. Un ventilateur ne pousse rien et sa collision ne tourne pas. Pour un ventilateur qui s'arrête sur un signal, voir § 7.
@@ -85,7 +91,7 @@ But : animer un objet en le plaçant à la main, instant par instant.
 
 ![Une pose attend sa clé](assets/animer/02-pose-en-attente.jpg)
 
-« Clé auto » pose la clé à chaque manipulation, sans confirmation. Elle est désactivée par défaut, pour qu'un geste malheureux n'écrive rien.
+La case **Auto** pose la clé à chaque manipulation, sans confirmation. Elle est désactivée par défaut, pour qu'un geste malheureux n'écrive rien.
 
 Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent, se copient, s'inversent et s'étirent. L'inspecteur règle la valeur exacte et l'**interpolation** d'une clé (linéaire, amortie, par palier, rebond…).
 
@@ -127,10 +133,10 @@ La scène **ANIM-04** enchaîne les trois : attente d'un interrupteur de sécuri
 
 ## 7. Déclencher une animation par un signal
 
-1. Ouvrez l'animation. Si elle vient d'un comportement prêt à l'emploi, décochez **Démarre avec le niveau** dans ses réglages (sinon elle joue déjà).
+1. Ouvrez l'animation.
 2. Onglet **Logique** → **Ajouter un contrôleur**. Un bloc « Animation » est posé dans la salle.
-3. Sur la ligne **Démarrer**, choisissez la source : un bouton, une plaque, un capteur, un bloc logique.
-4. Au besoin, reliez aussi **Arrêter**, **Remettre au début**, **Pause**, **Autoriser**, **Sens inverse**, **Vitesse**, **Avancement**.
+3. Sur la ligne **Démarrer**, choisissez la source : un bouton, une plaque, un capteur, un bloc logique. Si l'animation démarrait avec le niveau, **Démarre avec le niveau** est décoché du même geste (sinon elle jouerait déjà) ; la ligne d'état le signale et **Annuler** défait les deux.
+4. Au besoin, reliez aussi **Arrêter** et **Remettre au début**. **Autres commandes** déplie Pause, Autoriser, Sens inverse, Vitesse et Avancement.
 
 ![Onglet Logique : un contrôleur relié à un interrupteur](assets/animer/04-logique.jpg)
 
@@ -144,7 +150,7 @@ Le contrôleur a une sortie (vrai tant que l'animation joue) : reliez-la à une 
 
 ## 8. Construire une cinématique
 
-1. **Caméras.** Placez la vue de l'éditeur là où la caméra doit être, puis bibliothèque → **Caméra depuis la vue**. Recommencez pour chaque plan. Dans l'inspecteur : champ, roulis, **Suit du regard** (un objet ou le robot), **Tourne autour de sa cible**.
+1. **Caméras.** Placez la vue de l'éditeur là où la caméra doit être, puis bibliothèque → **Caméra depuis la vue**. Recommencez pour chaque plan. Une caméra prise depuis la vue d'ensemble est souvent **hors de la salle** : la bibliothèque l'indique, car en jeu elle verrait les murs de dehors. Dans l'inspecteur : champ, roulis, **Suit du regard** (un objet ou le robot), **Tourne autour de sa cible**.
 2. **Animation.** Créez une animation, puis dans ses réglages ouvrez **Cinématique** : choisissez ce qui est verrouillé pendant la lecture (déplacement, ou tout), et si le joueur peut la **passer** (touche Entrée).
 3. **Plans.** *Ajouter une piste* → **Caméra (plans)**. Chaque plan a un instant, une caméra et une transition ; « par palier » fait une coupe franche. **Vue caméra** montre l'aperçu par l'œil de la cinématique.
 4. **Robot** (facultatif). *Ajouter une piste* → **Robot** : aller à un point, se tourner, regarder, allumer sa lampe, sauter, actionner un objet, saisir, réagir. R-01 roule vraiment, en ligne droite vers le point demandé : il est arrêté par un mur, l'animation l'attend, et s'il n'arrive pas elle continue ou s'arrête après le délai réglé. Il ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
@@ -159,7 +165,7 @@ Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va acti
 
 ## 9. Tester et diagnostiquer une séquence
 
-**Dans l'aperçu** (mode Animer) : *Aperçu isolé* joue l'animation ouverte seule ; *Aperçu synchronisé* joue avec elle celles qui démarrent avec le niveau. **Tick suivant** avance d'un trentième de seconde. Le sélecteur *Aperçu* ralentit ou accélère.
+**Dans l'aperçu** (mode Animer) : l'animation ouverte joue seule ; le bouton à bascule en forme de maillon, à droite de la barre des onglets, passe en *aperçu synchronisé* et joue avec elle celles qui démarrent avec le niveau. **Tick suivant** avance d'un trentième de seconde. Le sélecteur de vitesse (× 0,1 à × 4) ralentit ou accélère.
 
 **Dans le vrai jeu** : cliquez **Tester**. Le panneau reste ouvert sur le niveau qui joue.
 
@@ -196,6 +202,7 @@ Les contrôleurs et leurs liens ne voyagent pas avec l'animation : ils appartien
 
 ## Garder un niveau léger
 
+- Regardez la **couleur** des comportements : vert et bleu ne coûtent presque rien, orange redessine la vue en continu. Un niveau peut en porter plusieurs, mais gardez les « continus » pour ce que le joueur regarde.
 - Préférez une **lueur** (émission) à une lumière, et une **texture qui défile** à une géométrie qui bouge.
 - Une animation **finie** qui tient sa pose ne coûte plus rien. Une boucle coûte tant qu'elle tourne.
 - Un **clignotement** ne redessine l'image qu'à ses changements ; une pulsation douce la redessine en continu.

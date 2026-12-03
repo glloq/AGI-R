@@ -238,6 +238,17 @@ Quatorze comportements procéduraux, évalués depuis le temps seul (aucun état
 
 Vingt et un **comportements prêts à l'emploi** (`presets.ts`) les assemblent pour l'auteur : clignotement, pulsation, scintillement, néon défectueux, chenillard, gyrophare, alternance de couleurs, montée en puissance, urgence, ventilateur, engrenages, plateau indexé, balancier, va-et-vient, vibration, porte coulissante, vérin, plateforme élévatrice, barrière levante, défilement de texture, disparition en fondu. Un préréglage crée de vraies pistes, que l'auteur peut ensuite modifier ; ce n'est pas une boîte noire.
 
+**Classe de coût.** La vue ne se redessine qu'à la demande (20 images par seconde au plus). Chaque préréglage porte donc une classe, affichée dans le Studio par la couleur de son bouton et par son info-bulle, et **vérifiée par un test** (`tests/animation-preset-cost.test.ts` : le préréglage est appliqué à un décor et à une lampe, on compte les images qu'il demande ; la classe déclarée doit être la classe mesurée).
+
+| Classe | Critère mesuré | Préréglages (images demandées par seconde, sur 20) |
+|---|---|---|
+| Économe | moins de 5 images par seconde | alternance de couleurs 1,3 ; clignotement 2,0 ; chenillard 2,5 ; néon défectueux 3,9 |
+| Modéré | de 5 à 13 | scintillement 8,0 ; plateau indexé 8,5 ; vibration 12,0 |
+| Continu | plus de 13 | balancier 19,3 ; pulsation 19,8 ; urgence 19,8 ; va-et-vient 19,8 ; gyrophare 20,0 ; ventilateur 20,0 ; engrenages 20,0 ; défilement de texture 20,0 |
+| Ponctuel | joue une fois, 0 image après la fin | disparition en fondu 5,3 ; porte coulissante 7,8 ; barrière levante 8,3 ; vérin 8,5 ; montée en puissance 8,8 ; plateforme élévatrice 15,3 (moyennes sur la fenêtre de mesure, 4 s au moins, mouvement compris) |
+
+Aucun préréglage ne demande de mise à jour des ombres (0 par seconde pour les 21). Ces chiffres comptent des images demandées, pas un temps de processeur graphique : voir § 12.7.
+
 « Animations réduites » (réglage du jeu, ou préférence du système) remplace les clignotements rapides par une valeur stable. Cela ne touche que les propriétés visuelles.
 
 ## 7. Animations et logique
@@ -349,13 +360,15 @@ Pas de second éditeur : le mode ajoute un panneau sous la vue d'édition, une b
 
 | Zone | Contenu |
 |---|---|
-| Transport | Lecture, pause, arrêt, tick suivant, vitesse, tête de lecture, enregistrement, « Poser une clé », « Clé auto » |
-| Comportements | Les 21 préréglages, grisés avec la raison quand l'objet sélectionné ne les accepte pas |
+| Barre de lecture | Choix de l'animation, nouvelle animation, lecture, pause, arrêt, tick suivant, début et fin, tête de lecture en secondes, vitesse de l'aperçu, repli du panneau |
+| Barre d'édition | Les quatre onglets, « Enregistrer », « Auto », « Poser une clé », abandon de la pose, vue caméra, aperçu isolé ou synchronisé (bouton à bascule) |
+| Ligne d'état | Sous le panneau, sur toute la largeur : ce que le dernier geste a fait et ce qu'il reste à faire |
+| Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
 | Timeline | Canvas 2D : pistes, clés, repères ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes |
-| Logique | Création et liaison des contrôleurs et des blocs de lecture ; signaux forcés |
+| Logique | « Démarre avec le niveau », création et liaison des contrôleurs et des blocs de lecture (Démarrer, Arrêter, Remettre au début ; les autres entrées sous « Autres commandes ») ; signaux forcés |
 | Diagnostic | État des clips, remarques, conflits, compteurs (pas simulés et au repos, évaluations, visuels écrits ou inchangés), signaux forcés, journal borné et filtrable |
-| Bibliothèque | Animations par dossier, caméras, import/export `agi-r-animations` |
-| Inspecteur | Champs générés depuis le registre des propriétés et la définition des comportements |
+| Bibliothèque | Animations par dossier, caméras (avec un avertissement quand une caméra est hors de la salle), aides visuelles et éclairage de la vue, import/export `agi-r-animations` |
+| Inspecteur | Champs générés depuis le registre des propriétés et la définition des comportements ; dans l'ordre : clé ou plan choisi, piste (comportement et paramètres d'abord, organisation en dernier), objet sélectionné, animation |
 
 **Aperçu non destructif.** L'aperçu est une seconde instance du moteur du jeu (`AnimationEngine` en mode `preview`) qui rejoue le document édité. Il n'écrit rien dans la salle : quitter le mode ou arrêter la lecture rend chaque objet à sa pose. Deux modes : *isolé* (le clip ouvert seul) et *synchronisé* (tous les clips du niveau). L'aperçu avance sur la boucle de la session ; il n'a pas de minuteur et ne dépasse pas la cadence de rendu.
 
@@ -370,13 +383,19 @@ flowchart TB
   prev -. "n'écrit jamais" .-> doc
 ```
 
-**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture ; « Poser une clé » l'écrit (ou « Clé auto », désactivée par défaut).
+**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
 
 **« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal.
 
 **Aides visuelles** (trajectoires, pivots, poses fantômes, caméras) : tracées dans la vue d'édition seulement, jamais dans le jeu.
 
-**Fenêtres étroites.** Sous 1 200 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 46 % de la hauteur.
+**Modifier pendant la lecture.** Changer un réglage reconstruit l'aperçu depuis le document ; si l'aperçu jouait, il reprend au même instant avec la nouvelle valeur.
+
+**Éclairage de la vue.** La vue d'édition a trois éclairages (« Lumière de travail », « Lampes allumées », « Comme au départ »), réglables depuis les aides visuelles. Sous la lumière de travail, une lampe éteinte ne montre rien : appliquer un comportement à une lampe fait donc passer la vue en « Lampes allumées », et la ligne d'état le dit. Ce réglage ne change que la vue d'édition.
+
+**Démarrage et déclencheur.** Relier l'entrée « Démarrer » d'un contrôleur à une source décoche « Démarre avec le niveau » dans le même pas d'historique : sans cela l'animation jouerait déjà et le déclencheur ne se verrait pas.
+
+**Fenêtres étroites.** Sous 1 300 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 46 % de la hauteur. Sous 700 px de panneau, les boutons « début » et « fin » disparaissent (touches Début et Fin) et « Poser une clé » se réduit à son icône : les deux barres tiennent chacune sur une ligne aux quatre tailles testées.
 
 ![Mode « Animer » dans une fenêtre de 1024 × 600](assets/animer/taille-1024x600.jpg)
 
@@ -568,7 +587,7 @@ Aucun écart au-delà de la variation d'un passage à l'autre. Les 76 et 78 appe
 |---|---:|---:|---|
 | `session` (moteur de jeu) | 224,3 ko (78,2) | 244,3 ko (84,5) | Tout le monde : +20 ko (+6,3 compressés) pour le moteur d'animation, les liaisons et le convoyeur |
 | `lab-editing` (Studio) | 177,1 ko (60,6) | 195,4 ko (66,1) | Le Studio, en édition |
-| `animation-editor` (mode « Animer ») | — | 102,5 ko (35,4) | À la première ouverture du mode seulement |
+| `animation-editor` (mode « Animer ») | — | 108,2 ko (37,3) | À la première ouverture du mode seulement |
 
 **Scènes de référence**, pour comparer (µs par tick, même banc) :
 
@@ -607,9 +626,10 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 | Opérations d'édition | `tests/animation-edit.test.ts` | 18 |
 | Aperçu, aides visuelles | `tests/animation-preview.test.ts` | 4 |
 | Scènes de référence | `tests/animation-scenes.test.ts` | 11 |
-| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 8 |
+| Coût des 21 préréglages (classe déclarée = classe mesurée) | `tests/animation-preset-cost.test.ts` | 1 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 9 |
 
-Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Il est rejoué à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080).
+Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres sur une ligne, ligne d'état visible, panneau repliable.
 
 Commandes et résultats exacts : [STATUS](STATUS.md).
 
