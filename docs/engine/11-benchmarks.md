@@ -258,7 +258,11 @@ Détail : [23 § 5](23-parite-lumiere-logique-image.md). Parité, sans rendu (`t
 
 ## 15. Veilleuses et salle noire (LO-3, D32)
 
-Détail : [24 § 6](24-langage-lumineux.md). `tools/engine-audit/night-glow.mjs`, 1280×720, salle noire d'essai (`tests/e2e/fixtures/veilleuse.json`), rendu logiciel, **NON QUALIFIÉ**, `data/night-glow-lo3.json`. Luminance du témoin éteint d'un interrupteur, sans veilleuse puis avec la veilleuse par défaut : « Économique » 0,008 → 0,222, « Normal » 0,011 → 0,277, « Qualité » 0,126 → 0,310, pour un reste de l'image à 0,013 (0,037 en « Qualité »). Interrupteur allumé : 0,522, 0,651, 0,685. Salle éclairée : image identique avec et sans le réglage. Salle noire en « Qualité » : 0,135 avant (reflets à 0,3), 0,037 après (reflets selon l'ambiance). Appels de dessin inchangés dans la salle d'essai.
+Détail : [24 § 6](24-langage-lumineux.md). `tools/engine-audit/night-glow.mjs`, 1280×720, salle noire d'essai (`tests/e2e/fixtures/veilleuse.json`), rendu logiciel, **NON QUALIFIÉ**, `data/night-glow-lo3.json`. Luminance du témoin éteint d'un interrupteur, sans veilleuse puis avec la veilleuse par défaut : « Économique » 0,008 → 0,222, « Normal » et « Qualité » 0,011 → 0,277, pour un reste de l'image à 0,013 (0,019 en « Qualité »). Interrupteur allumé : 0,522, 0,651, 0,651. Salle éclairée : image identique avec et sans le réglage. Salle noire en « Qualité » : 0,135 à l'origine (reflets à 0,3), 0,037 avec les reflets selon l'ambiance, 0,019 avec les reflets ciblés (§ 16). Appels de dessin inchangés dans la salle d'essai.
+
+## 16. Reflets sur les seuls matériaux lisses ou métalliques (E2, D33)
+
+Détail : [25 § 4](25-reflets-cibles.md). `draw-calls.mjs`, 1280×720, « Qualité », robot tournant sur place 6 s, deux passes alternées entre la construction d'avant et celle du lot, rendu logiciel, **NON QUALIFIÉ**, `data/draw-calls-e2-*.json`. Images par seconde : `lumieres` 9,2 · 8,5 → 12,0 · 13,3 (+43 %) ; `hauteurs` 9,6 · 8,3 → 12,1 · 12,0 (+34 %) ; `showcase` 9,7 · 9,5 → 13,3 · 12,8 (+36 %) ; `demo` 9,8 · 11,9 → 17,8 · 19,4 (+72 %) ; `lighting` 8,6 · 8,4 → 13,1 · 13,7 (+58 %). Luminance moyenne de l'image : −7 % dans les salles éclairées, −32 à −49 % dans les salles peu éclairées ; « Qualité » se rapproche de « Normal ». 4 à 6 matériaux par scène lisent l'environnement. « Économique » et « Normal » : chemin inchangé, non remesurés.
 
 ## Ce qui reste à mesurer
 

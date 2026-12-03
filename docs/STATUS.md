@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Reflets de « Qualité » sur les seuls matériaux lisses ou métalliques (E2) (2026-12-03)
+
+Base `4111081`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0061](adr/0061-reflets-cibles.md). Détail : [docs/engine/25](engine/25-reflets-cibles.md). Proposition E2 de [docs/38](38-audit-eclairage-ombres.md) (lot LO-6).
+
+**État : implémenté et testé ; gain mesuré en rendu logiciel seulement (NON QUALIFIÉ) ; aspect de « Qualité » changé, à valider à l'œil.**
+
+- **Défaut** : en « Qualité », l'environnement de reflets était donné à toute la scène ; chaque pixel éclairé le lisait, pour un reflet visible sur les seules faces lisses ou métalliques.
+- **Règle** : un matériau lit l'environnement si sa rugosité est ≤ 0,45 ou sa métallicité ≥ 0,4 (`src/rendering/reflections.ts`). Finitions « métal » et « brillant » du kit, sept surfaces du catalogue (métaux, marbre, terrazzo), R‑01. Appliquée avant l'image suivante quand la salle, l'éclairage ou le profil change, ou quand un objet entre dans la scène ; rien par image. Aucune donnée ne change.
+- **Cadence** (`tools/engine-audit/draw-calls.mjs`, 1280×720, « Qualité », deux passes alternées avant / après, SwiftShader) : `lumieres` +43 %, `hauteurs` +34 %, `showcase` +36 %, `demo` +72 %, `lighting` +58 % d'images par seconde. Données : `docs/engine/data/draw-calls-e2-*.json`.
+- **Image** : luminance moyenne −7 à −8 % dans les salles éclairées, −19 % (`kit`), −32 à −49 % dans les salles peu éclairées. « Qualité » passe de 1,13–3,22 fois à 1,06–1,64 fois la luminance de « Normal ». Salle noire d'essai : 2,8 → 1,4 fois celle des autres profils. 4 à 6 matériaux par scène lisent l'environnement.
+- **« Économique » et « Normal »** : chemin de rendu inchangé, non remesurés.
+- **Écarté** : compenser la lumière perdue par plus d'ambiance en « Qualité » ; un drapeau par matériau dans les données ; reflets en « Normal » (non mesurable ici).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 116 fichiers, 931 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,8 min). Mesure de salle noire refaite : `node tools/engine-audit/night-glow.mjs lo3`.
+- **Limites** : mesuré en rendu logiciel, où la lecture de l'environnement pèse plus que sur une carte ; seuil net à 0,45 de rugosité ; un matériau qui change d'état est recompilé (changement de profil ou de salle).
+- **Prochaines tâches** : tri mesuré des propositions d'éclairage restantes de docs/38 ; qualification matérielle (bloquée : aucun matériel) ; fusion sur `main` une fois le chantier fini.
+
 ## Synchronisation avec la ligne principale ; langage lumineux du niveau (LO-3), schéma v24 (2026-12-03)
 
 Base `76f96da`, branche `claude/eloquent-shannon-py7f6e`, `main` (`7ec4b61`) ramenée dans la branche. Décision : [ADR 0060](adr/0060-langage-lumineux-et-salle-noire.md). Détail : [docs/engine/24](engine/24-langage-lumineux.md). Lot LO-3 de [docs/38](38-audit-eclairage-ombres.md).

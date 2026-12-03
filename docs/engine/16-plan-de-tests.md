@@ -14,6 +14,7 @@
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
 | `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité et Éco, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
 | `node tools/engine-audit/first-launch.mjs` | profil de départ d'une visite du Player sans choix gardé, délai de la bascule mesurée | 1920×1080 : « Normal » 12,8 à 13,5 images/s, « Économique » 20,0, bascule après ≈ 7 s de dessin ([21 § 5](21-profil-graphique-initial.md)) |
+| `node tools/engine-audit/draw-calls.mjs <label> --profiles fluid --passes 2 --dist <copie>` | cadence de « Qualité » avant et après les reflets ciblés | +34 à +72 % sur cinq scènes ([25 § 4](25-reflets-cibles.md)) |
 | `node tools/engine-audit/draw-calls.mjs` | appels de dessin par image en jeu | Vitrine : 23 à 80, 41 à 44 en moyenne ([11 § 10](11-benchmarks.md)) |
 | `node tools/engine-audit/idle-loop.mjs` | script, travail natif et réveils par seconde de repos | 6,5 à 7,7 ms/s de script, 23 à 36 réveils ([11 § 9](11-benchmarks.md)) |
 | `node tools/engine-audit/load-trace.mjs` | composition des plus longues tâches d'un chargement, par profil | première salle en Qualité : 1,5 s d'attente du processus graphique ([11 § 8](11-benchmarks.md)) |

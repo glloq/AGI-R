@@ -13,6 +13,7 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
+import { applyReflections } from './reflections';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
@@ -167,6 +168,7 @@ export class View {
     this.staticCut = lamps.length > 0;
     this.staticMeshes = this.kit.buildStatic(this.statics, this.staticCut ? { maxEdge: FIXED_GRID, wanted: reachedByLamps(lamps) } : undefined);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
+    this.reflectionsDirty = true;
   }
 
   private shadowPlan: ShadowPlan = { sun: true, robotLamp: false, roomLights: 0 };
@@ -209,6 +211,9 @@ export class View {
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
+  /** Strength of the environment reflections (0: none) and whether materials wait for them. */
+  private reflections = 0;
+  private reflectionsDirty = false;
   private readonly nightGlow: number;
   private readonly blinking: boolean;
   /** Night glow now applied: the level's in a dark room, none in a room its ambience lights. */
@@ -423,6 +428,7 @@ export class View {
     // View-space clip planes of the projector's mirror images (they follow the camera).
     this.camera.updateMatrixWorld();
     setProjectionClip(this.projection.clips, this.camera);
+    if (this.reflectionsDirty) this.applyReflections();
     this.renderer.render(this.scene, this.camera);
     // Diagnostics: lit materials that keep lamps in their room (« off » without a floor plan).
     const mask = this.roomMask.active ? String(this.roomMask.patched) : 'off';
@@ -442,6 +448,7 @@ export class View {
     // The lamps' room mask patches the lit materials before their programs are built.
     this.roomMask.prepare(this.scene, this.camera);
     this.roomLights.prepare(this.scene);
+    if (this.reflectionsDirty) this.applyReflections();
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
   }
 
@@ -765,6 +772,7 @@ export class View {
         item.lit = undefined;
       }
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       count++;
     }
     // Props already drawn by a pack may still get their imported model.
@@ -779,6 +787,7 @@ export class View {
       const replacement = prepare(item.entity, made.object);
       replacement.position.set(...item.entity.position);
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       packed.push({ entity: item.entity, object: replacement, own });
       count++;
     }
@@ -794,6 +803,7 @@ export class View {
       replacement.position.set(...entity.position);
       this.packed.push({ entity, object: replacement, own });
       this.scene.add(replacement);
+      this.reflectionsDirty = true;
       count++;
     }
     if (kept.length !== this.statics.length) {
@@ -940,6 +950,7 @@ export class View {
     // DEFAULT_REFLECTIONS): measured in software rendering, they cost every pixel of every frame
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
+    // In « Qualité » only the reflective materials read it (reflections.ts): the others never showed it.
     const reflections = this.profile === 'fluid' ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
@@ -951,8 +962,9 @@ export class View {
       this.environment = reflectionEnvironment(this.renderer);
       this.expose('environmentMs', first ? (performance.now() - started).toFixed(0) : 'shared');
     }
-    this.scene.environment = reflections > 0 ? this.environment ?? null : null;
-    this.scene.environmentIntensity = reflections;
+    this.scene.environment = null;
+    this.reflections = reflections;
+    this.reflectionsDirty = true;
     this.shadowsDirty = true;
     this.changes++;
   }
@@ -1026,6 +1038,7 @@ export class View {
     }
     this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}) });
     this.scene.add(object);
+    this.reflectionsDirty = true;
     return true;
   }
 
@@ -1236,6 +1249,17 @@ export class View {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
     return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+  }
+
+  /**
+   * Reflections of the « Qualité » profile, on the reflective materials only (reflections.ts).
+   * Done before the next frame once something that holds materials entered the scene or the
+   * lighting changed; the materials shared between views are reset by the next view the same way.
+   */
+  private applyReflections() {
+    this.reflectionsDirty = false;
+    const reading = applyReflections(this.scene, this.reflections > 0 ? this.environment ?? null : null, this.reflections);
+    this.expose('reflectiveMaterials', String(reading));
   }
 
   /** Indicators of temporary states blink, unless the level or « animations réduites » says steady. */

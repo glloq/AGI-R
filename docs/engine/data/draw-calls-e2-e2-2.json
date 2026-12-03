@@ -1,0 +1,71 @@
+{
+  "label": "e2-e2-2",
+  "commit": "4111081",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-e2",
+  "date": "2026-12-03T11:34:15.532Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 27.3,
+      "reportedCalls": 17,
+      "triangles": 3192,
+      "imagesPerSecond": 13.27,
+      "scriptMsPerImage": 2.249
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 25,
+      "mostCalls": 44,
+      "callsPerImage": 32.7,
+      "reportedCalls": 28,
+      "triangles": 2006,
+      "imagesPerSecond": 11.96,
+      "scriptMsPerImage": 2.812
+    },
+    {
+      "scene": "showcase",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 79,
+      "callsPerImage": 42.9,
+      "reportedCalls": 33,
+      "triangles": 2048,
+      "imagesPerSecond": 12.84,
+      "scriptMsPerImage": 2.441
+    },
+    {
+      "scene": "demo",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 24.6,
+      "reportedCalls": 22,
+      "triangles": 2052,
+      "imagesPerSecond": 19.39,
+      "scriptMsPerImage": 1.675
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.9,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 13.69,
+      "scriptMsPerImage": 1.844
+    }
+  ]
+}

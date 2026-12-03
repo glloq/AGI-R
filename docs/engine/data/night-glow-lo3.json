@@ -369,17 +369,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.126,
+   "switch": 0.0105,
    "switchColour": [
-    43,
-    32,
-    1
+    3,
+    3,
+    0
    ],
-   "switchSaturation": 0.977,
-   "button": 0.1227,
-   "rest": 0.0373,
+   "switchSaturation": 1,
+   "button": 0.0135,
+   "rest": 0.0186,
    "drawCalls": 18,
-   "contrast": 3.38
+   "contrast": 0.56
   },
   {
    "profile": "fluid",
@@ -394,17 +394,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.3099,
+   "switch": 0.2773,
    "switchColour": [
-    101,
-    79,
-    11
+    92,
+    71,
+    5
    ],
-   "switchSaturation": 0.891,
-   "button": 0.2871,
-   "rest": 0.0373,
+   "switchSaturation": 0.946,
+   "button": 0.2558,
+   "rest": 0.0186,
    "drawCalls": 18,
-   "contrast": 8.31
+   "contrast": 14.91
   },
   {
    "profile": "fluid",
@@ -419,17 +419,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.4621,
+   "switch": 0.4399,
    "switchColour": [
-    149,
-    118,
-    31
+    142,
+    112,
+    26
    ],
-   "switchSaturation": 0.792,
-   "button": 0.4224,
-   "rest": 0.0373,
+   "switchSaturation": 0.817,
+   "button": 0.4014,
+   "rest": 0.0186,
    "drawCalls": 18,
-   "contrast": 12.39
+   "contrast": 23.65
   },
   {
    "profile": "fluid",
@@ -444,17 +444,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.6847,
+   "switch": 0.651,
    "switchColour": [
-    215,
-    173,
-    68
+    205,
+    165,
+    61
    ],
-   "switchSaturation": 0.684,
-   "button": 0.2871,
-   "rest": 0.0373,
+   "switchSaturation": 0.702,
+   "button": 0.2558,
+   "rest": 0.0186,
    "drawCalls": 18,
-   "contrast": 18.36
+   "contrast": 35
   },
   {
    "profile": "fluid",
@@ -469,17 +469,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.5279,
+   "switch": 0.3835,
    "switchColour": [
-    166,
-    134,
-    52
+    123,
+    98,
+    19
    ],
-   "switchSaturation": 0.687,
-   "button": 0.5639,
-   "rest": 0.2305,
+   "switchSaturation": 0.846,
+   "button": 0.4422,
+   "rest": 0.1618,
    "drawCalls": 21,
-   "contrast": 2.29
+   "contrast": 2.37
   },
   {
    "profile": "fluid",
@@ -494,17 +494,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.5279,
+   "switch": 0.3835,
    "switchColour": [
-    166,
-    134,
-    52
+    123,
+    98,
+    19
    ],
-   "switchSaturation": 0.687,
-   "button": 0.5639,
-   "rest": 0.2305,
+   "switchSaturation": 0.846,
+   "button": 0.4422,
+   "rest": 0.1618,
    "drawCalls": 21,
-   "contrast": 2.29
+   "contrast": 2.37
   },
   {
    "profile": "fluid",
@@ -519,17 +519,17 @@
     "y0": 225,
     "y1": 240
    },
-   "switch": 0.828,
+   "switch": 0.7982,
    "switchColour": [
-    249,
-    209,
-    121
+    244,
+    202,
+    100
    ],
-   "switchSaturation": 0.514,
-   "button": 0.5639,
-   "rest": 0.2305,
+   "switchSaturation": 0.59,
+   "button": 0.4422,
+   "rest": 0.1618,
    "drawCalls": 21,
-   "contrast": 3.59
+   "contrast": 4.93
   }
  ]
 }
