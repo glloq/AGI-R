@@ -565,9 +565,9 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 
 | Groupe | Assets | Mécanique |
 |---|---|---|
-| Ceux d’avant | Blouse et casque sur une patère (blouse : 🟡 lot 7), mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
+| Ceux d’avant | Blouse et casque sur une patère (blouse : ✅ lot 7), mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
 | Supports d’indices | Autocollants de danger, tube à plans | décor |
-| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote : 🟡 lot 7 | décor ; vitres en cadres seuls ou opaques |
+| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote : ✅ lot 7 | décor ; vitres en cadres seuls ou opaques |
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
@@ -590,7 +590,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
 | Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ✅ lot 3 |
 | Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | ✅ lot 3 |
-| Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | 🟡 lot 12 |
+| Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | ✅ lot 12 |
 | Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 ; badge retiré | ✅ lot 3 |
 | Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | ✅ lot 3 |
 | Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | ✅ lot 3 |
