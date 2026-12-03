@@ -1,5 +1,22 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 1 : bureau, technique, signalétique (2026-12-03)
+
+Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Onze modèles procéduraux** ajoutés au kit : pointeuse (104 triangles), casier de cartes de pointage (146), poste radio à ondes courtes (134), magnétophone à cassette (128), dictaphone (62), boîte à clés murale (296), manomètre à aiguille (154), radiateur en fonte (268), climatiseur mural (32), bande de marquage au sol (38), arrêt d’urgence sous capot (124, tête rouge allumée par l’interrupteur). 1 486 triangles pour les onze ; kit à 119 modèles.
+- **Studio.** Les six modèles muraux se posent au mur ; le climatiseur est placé à 2 m ; la bande au sol n’est pas solide, comme le tapis (`src/content/pieces.ts`). Aucun changement de schéma : ajouter un identifiant au kit ne demande pas de migration.
+- **Outil de revue.** `tools/model-audit/run.mjs` accepte `--only` (une liste de modèles), `--batch` (collection de verdicts à part) et `--title` ; la page affiche alors le total de triangles, la moyenne et le modèle le plus lourd face au budget.
+- **Test adapté.** `tests/editor.test.ts` posait toute la palette dans une seule salle, qui dépasse maintenant 150 entités : le test continue dans une nouvelle salle quand la précédente est pleine.
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 825 réussis, 2 ignorés (100 fichiers) ; le test de géométrie couvre les onze modèles à deux tailles (aucune face superposée), les tests de boîte d’entité, de rotation et de pack à cinq tailles extrêmes.
+- **Limites.** Indices figés dans la géométrie (heure, poches et crochets vides, aiguille) faute de variante par entité ; aiguille du manomètre non pilotée par un signal ; pas de porte sur la boîte à clés ; aucun son ; aucun modèle n’est encore utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du concepteur sur le lot 1, puis reprises.
+  2. Lot 2 d’après la liste de docs/38.
+  3. Une scène Lab de présentation des nouveaux modèles.
+
 ## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 
 Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0045](adr/0045-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0046](adr/0046-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).

@@ -1679,6 +1679,292 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.face([0, 0.34 * h, z1], [0.3 * w, 0.05 * h, 2 * skin], 2, 1, c.light);
 };
 
+/* ---------- Bureau, technique et signalétique (docs/38) ---------- */
+
+const paper = rgb('#efe6c8');
+const alarm = rgb('#c0392b');
+
+/** A flat bar in the plane z = `z`, from the centre along the clock angle `angle` (clockwise from up). */
+function hand(m: Mesher, center: Vec3, angle: number, length: number, width: number, thick: number, color: RGB) {
+  const u: Vec3 = [Math.sin(angle), Math.cos(angle), 0];
+  const v: Vec3 = [-Math.cos(angle), Math.sin(angle), 0];
+  m.orientedBox([center[0] + u[0] * length / 2, center[1] + u[1] * length / 2, center[2] + thick / 2], [u, v, [0, 0, 1]],
+    [length / 2, width / 2, thick / 2], color);
+}
+
+/** Time clock: a wall cabinet with its dial (twenty past seven), a card in the top slot and a punch slot. */
+const timeClock: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  put(body, [-0.5, 0.5], [0, 0.86], [-0.5, 0.2], c.base);
+  body.frustum([0, y0 + 0.9 * h, -0.15 * d], [w, 0.08 * h, 0.7 * d], [0.9 * w, 0.6 * d], c.dark);
+  body.face([0, y0 + 0.94 * h + skin, -0.15 * d], [0.36 * w, 0, 0.1 * d], 1, 1, black);
+  put(body, [-0.13, 0.13], [0.72, 1], [-0.17, -0.13], paper);
+  // Dial on a bezel standing out of the front.
+  const r = 0.3 * Math.min(w, h);
+  const dial: Vec3 = [0, y0 + 0.6 * h, 0];
+  body.prism(dial, 2, 0.2 * d, 0.4 * d, r, 12, darkSteel);
+  body.disc([dial[0], dial[1], 0.4 * d + skin], 2, 0.86 * r, 12, white, 1);
+  hand(body, [dial[0], dial[1], 0.4 * d + 2 * skin], 7.33 / 12 * 2 * Math.PI, 0.5 * r, 0.08 * r, 0.004, black);
+  hand(body, [dial[0], dial[1], 0.4 * d + 2 * skin], 20 / 60 * 2 * Math.PI, 0.78 * r, 0.06 * r, 0.004, black);
+  // Punch slot and its ready light.
+  body.face([0, y0 + 0.22 * h, 0.2 * d + skin], [0.5 * w, 0.03 * h, 0], 2, 1, black);
+  light.face([0.36 * w, y0 + 0.22 * h, 0.2 * d + skin], [0.06 * w, 0.04 * h, 0], 2, 1, rgb('#5bd16b'));
+};
+
+/** Time card rack: a board with five pocket rows; eight cards, two pockets empty (a clue by absence). */
+const timecardRack: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const lip = skin / d;
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.1], c.base);
+  const empty = new Set([3, 6]);
+  for (let row = 0; row < 5; row++) {
+    const y = 0.04 + 0.19 * row;
+    put(body, [-0.48, 0.48], [y, y + 0.06], [-0.1, 0.5 - lip], c.dark);
+    for (let column = 0; column < 2; column++) {
+      const x = column ? 0.24 : -0.24;
+      body.face([x * w, (y + 0.03 - 0.5) * h, 0.5 * d], [0.2 * w, 0.03 * h, 0], 2, 1, white);
+      const index = row * 2 + column;
+      if (empty.has(index)) continue;
+      const top = y + 0.06 + [0.1, 0.12, 0.08, 0.11, 0.09][(index * 3) % 5]!;
+      put(body, [x - 0.19, x + 0.19], [y + 0.01, top], [-0.1, 0.1], index === 5 ? rgb('#f2b8b8') : paper);
+    }
+  }
+};
+
+/** Shortwave radio: speaker grille, lit tuning scale with its needle, two knobs, carry handle, folded aerial. */
+const shortwaveRadio: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  const front = 0.44 * d;
+  put(body, [-0.5, 0.5], [0, 0.8], [-0.5, 0.44], c.base);
+  body.face([0, y0 + 0.4 * h, front + skin], [0.94 * w, 0.72 * h, 0], 2, 1, steel);
+  body.face([-0.24 * w, y0 + 0.4 * h, front + 2 * skin], [0.4 * w, 0.6 * h, 0], 2, 1, black);
+  for (const y of [0.22, 0.34, 0.46, 0.58]) body.face([-0.24 * w, y0 + y * h, front + 3 * skin], [0.36 * w, 0.025 * h, 0], 2, 1, darkSteel);
+  light.face([0.24 * w, y0 + 0.58 * h, front + 2 * skin], [0.4 * w, 0.2 * h, 0], 2, 1, rgb('#f4e2a1'));
+  body.face([0.2 * w, y0 + 0.58 * h, front + 3 * skin], [0.008 * w, 0.18 * h, 0], 2, 1, alarm);
+  const k = Math.min(w, h, d);
+  for (const x of [0.14, 0.34]) body.prism([x * w, y0 + 0.24 * h, 0], 2, front, 0.5 * d, 0.1 * Math.min(w, h), 8, black);
+  // Handle on two posts, aerial folded along the back.
+  for (const x of [-0.42, 0.37]) put(body, [x, x + 0.05], [0.8, 0.92], [-0.15, -0.05], c.dark);
+  put(body, [-0.44, 0.44], [0.92, 0.98], [-0.17, -0.03], c.dark);
+  body.prism([0, y0 + 0.83 * h, -0.4 * d], 0, -0.32 * w, 0.48 * w, 0.03 * k, 6, steel);
+  body.prism([0, y0 + 0.83 * h, -0.4 * d], 0, 0.5 * w - 0.12 * k, 0.5 * w - skin, 0.065 * k, 6, darkSteel);
+};
+
+/** Cassette recorder: cassette window with two reels, a row of piano keys (record in red, play pressed), carry handle. */
+const cassetteRecorder: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  const top = y0 + 0.7 * h;
+  put(body, [-0.5, 0.5], [0, 0.7], [-0.5, 0.5], c.base);
+  body.face([-0.17 * w, top + skin, -0.12 * d], [0.6 * w, 0, 0.5 * d], 1, 1, black);
+  body.face([-0.17 * w, top + 2 * skin, -0.12 * d], [0.44 * w, 0, 0.22 * d], 1, 1, rgb('#4a5560'));
+  for (const x of [-0.3, -0.04]) body.disc([x * w, top + 3 * skin, -0.12 * d], 1, 0.07 * Math.min(w, d), 8, white, 1);
+  // Speaker grille on the right.
+  body.face([0.3 * w, top + skin, -0.12 * d], [0.32 * w, 0, 0.5 * d], 1, 1, darkSteel);
+  for (const z of [-0.3, -0.18, -0.06, 0.06]) body.face([0.3 * w, top + 2 * skin, z * d], [0.28 * w, 0, 0.04 * d], 1, 1, black);
+  // Six keys along the front edge.
+  for (let i = 0; i < 6; i++) {
+    const x = -0.44 + i * 0.09;
+    put(body, [x, x + 0.075], [0.55, i === 1 ? 0.8 : 0.9], [0.24, 0.46], i === 0 ? alarm : steel);
+  }
+  light.face([0.36 * w, top + skin, 0.35 * d], [0.05 * w, 0, 0.06 * d], 1, 1, alarm);
+  // Handle at the back.
+  for (const x of [-0.36, 0.31]) put(body, [x, x + 0.05], [0.7, 0.92], [-0.46, -0.38], c.dark);
+  put(body, [-0.38, 0.38], [0.92, 1], [-0.47, -0.37], c.dark);
+};
+
+/** Dictaphone lying on its back: microphone grille, mini-cassette window, three keys and the record light. */
+const dictaphone: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  const top = y0 + 0.75 * h;
+  body.frustum([0, y0 + 0.375 * h, 0], [w, 0.75 * h, d], [0.9 * w, 0.96 * d], c.base);
+  body.face([0, top + skin, -0.34 * d], [0.7 * w, 0, 0.18 * d], 1, 1, black);
+  for (const z of [-0.39, -0.34, -0.29]) body.face([0, top + 2 * skin, z * d], [0.6 * w, 0, 0.015 * d], 1, 1, c.dark);
+  body.face([0, top + skin, -0.04 * d], [0.66 * w, 0, 0.3 * d], 1, 1, rgb('#4a5560'));
+  for (const x of [-0.16, 0.16]) body.disc([x * w, top + 2 * skin, -0.04 * d], 1, 0.12 * Math.min(w, d), 6, white, 1);
+  for (const [x, tint] of [[-0.25, alarm], [0, steel], [0.25, steel]] as const) put(body, [x - 0.1, x + 0.1], [0.6, 1], [0.22, 0.34], tint);
+  light.face([0, top + skin, 0.42 * d], [0.12 * w, 0, 0.04 * d], 1, 1, alarm);
+};
+
+/** Key cabinet without its door: twelve numbered hooks on three rows, eight keys with coloured tags. */
+const keyCabinet: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const back = -0.35;
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, back], c.dark);
+  put(body, [-0.5, -0.45], [0, 1], [back, 0.5], c.base);
+  put(body, [0.45, 0.5], [0, 1], [back, 0.5], c.base);
+  put(body, [-0.45, 0.45], [0.93, 1], [back, 0.5], c.base);
+  put(body, [-0.45, 0.45], [0, 0.07], [back, 0.5], c.base);
+  const tags = [alarm, hazard, rgb('#2a6f97'), rgb('#3f8f4a')];
+  const missing = new Set([2, 5, 9, 11]);
+  for (let row = 0; row < 3; row++) {
+    const hy = 0.8 - row * 0.27;
+    for (let column = 0; column < 4; column++) {
+      const x = -0.3 + column * 0.2;
+      const index = row * 4 + column;
+      body.face([x * w, (hy + 0.06 - 0.5) * h, back * d + skin], [0.1 * w, 0.04 * h, 0], 2, 1, white);
+      put(body, [x - 0.012, x + 0.012], [hy - 0.015, hy + 0.015], [back, 0.05], steel);
+      if (missing.has(index)) continue;
+      // Blade hanging from the hook, tag below it.
+      body.face([x * w, (hy - 0.07 - 0.5) * h, -0.08 * d], [0.035 * w, 0.11 * h, 0], 2, 1, rgb('#c9b26a'));
+      put(body, [x - 0.05, x + 0.05], [hy - 0.22, hy - 0.11], [-0.2, -0.04], tags[index % tags.length]!);
+    }
+  }
+};
+
+/** Pressure gauge on its stem and nut: white dial, ticks, red zone and a needle in the safe range. */
+const pressureGauge: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const r = 0.5 * Math.min(w, h);
+  const y0 = -h / 2;
+  const dial: Vec3 = [0, h / 2 - r, 0];
+  // The dial face leaves room in front for the needle and its cap, whatever the depth.
+  const face = Math.min(0.4 * d, 0.5 * d - 4 * skin - 0.006);
+  body.prism(dial, 2, -0.5 * d, 0.5 * face, r, 12, c.base);
+  body.prism(dial, 2, 0.5 * face, face, r, 12, steel);
+  body.disc([dial[0], dial[1], face + skin], 2, 0.86 * r, 12, white, 1);
+  const at = (angle: number, radius: number, z: number): Vec3 => [dial[0] + Math.sin(angle) * radius, dial[1] + Math.cos(angle) * radius, z];
+  const sweep = 0.75 * Math.PI;
+  // Red zone: the last quarter of the scale, in two facets.
+  for (let i = 0; i < 2; i++) {
+    const a = sweep * (0.5 + i * 0.25);
+    const b = sweep * (0.75 + i * 0.25);
+    body.quad(at(a, 0.6 * r, face + 2 * skin), at(a, 0.8 * r, face + 2 * skin), at(b, 0.8 * r, face + 2 * skin), at(b, 0.6 * r, face + 2 * skin), alarm, [0, 0, 1]);
+  }
+  for (let i = 0; i <= 4; i++) {
+    const a = -sweep + i * sweep / 2;
+    const s = 0.025;
+    body.quad(at(a - s, 0.66 * r, face + 3 * skin), at(a - s, 0.8 * r, face + 3 * skin), at(a + s, 0.8 * r, face + 3 * skin), at(a + s, 0.66 * r, face + 3 * skin), black, [0, 0, 1]);
+  }
+  hand(body, [dial[0], dial[1], face + 4 * skin], 0.15 * Math.PI, 0.72 * r, 0.06 * r, 0.003, black);
+  body.prism(dial, 2, face + 4 * skin, face + 4 * skin + 0.005, 0.1 * r, 6, black);
+  // Stem and hexagon nut below the dial.
+  body.prism([0, 0, -0.1 * d], 1, y0 + 0.2 * h, dial[1] - 0.8 * r, Math.min(0.12 * r, 0.15 * d), 6, steel);
+  body.prism([0, 0, -0.1 * d], 1, y0, y0 + 0.2 * h, Math.min(0.26 * r, 0.35 * d), 6, rgb('#b08d3a'));
+};
+
+/** Cast-iron radiator: rounded sections on two feet, joined by hidden hubs, its pipe going into the floor. */
+const castIronRadiator: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  const count = Math.max(4, Math.round(w / 0.08));
+  const pitch = 0.92 / count;
+  const half = 0.36 * pitch;
+  const centers = Array.from({ length: count }, (_, i) => -0.46 + (i + 0.5) * pitch);
+  put(body, [centers[0]!, centers[count - 1]!], [0.14, 0.22], [-0.25, 0.25], c.dark);
+  put(body, [centers[0]!, centers[count - 1]!], [0.8, 0.88], [-0.25, 0.25], c.dark);
+  for (const x of centers) {
+    put(body, [x - half, x + half], [0.08, 0.92], [-0.42, 0.42], c.base);
+    body.frustum([x * w, y0 + 0.96 * h, 0], [2 * half * w, 0.08 * h, 0.84 * d], [2 * half * w, 0.4 * d], c.base);
+  }
+  for (const x of [centers[1]!, centers[count - 2]!]) put(body, [x - 0.6 * half, x + 0.6 * half], [0, 0.08], [-0.3, 0.3], c.dark);
+  const pipe = Math.min(0.018, 0.04 * w, 0.2 * d, 0.05 * h);
+  const px = 0.5 * w - 1.2 * pipe;
+  body.prism([px, 0, -0.1 * d], 1, y0, y0 + 0.2 * h, pipe, 6, steel);
+  body.prism([0, y0 + 0.17 * h, -0.1 * d], 0, px - 2.4 * pipe, px, 0.8 * pipe, 6, steel);
+};
+
+/** Split air conditioner: a wall unit with a slanted lower face, its air outlet and two vanes, a display. */
+const wallAc: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const y0 = -h / 2;
+  const front = 0.5 * d - skin;
+  const split = 0.32 * h;
+  body.box([0, (y0 + split + h / 2 - skin) / 2, (front - 0.5 * d) / 2], [w, h / 2 - skin - y0 - split, front + 0.5 * d], c.base);
+  // Lower part, slanted from 0.05 d at the bottom to the front.
+  const bottomFront = 0.05 * d;
+  body.frustum([0, y0 + split / 2, (bottomFront - 0.5 * d) / 2], [w, split, bottomFront + 0.5 * d], [w, front + 0.5 * d],
+    c.base, [0, (front - bottomFront) / 2]);
+  const dy = split;
+  const dz = front - bottomFront;
+  const length = Math.hypot(dy, dz);
+  const n: Vec3 = [0, -dz / length, dy / length];
+  const onSlope = (x: number, s: number, lift: number): Vec3 => [x, y0 + s * dy + n[1] * lift, bottomFront + s * dz + n[2] * lift];
+  const outlet = (s0: number, s1: number, x: number, lift: number, tint: RGB) =>
+    body.quad(onSlope(-x, s0, lift), onSlope(x, s0, lift), onSlope(x, s1, lift), onSlope(-x, s1, lift), tint, n);
+  outlet(0.15, 0.75, 0.44 * w, skin, darkSteel);
+  outlet(0.3, 0.36, 0.42 * w, 2 * skin, c.dark);
+  outlet(0.52, 0.58, 0.42 * w, 2 * skin, c.dark);
+  // Top intake grille, front crease and display.
+  body.face([0, h / 2 - skin, -0.1 * d], [0.9 * w, skin, 0.5 * d], 1, 1, c.dark);
+  body.face([0, y0 + 0.62 * h, front], [w - 0.01, 0.02 * h, skin], 2, 1, c.dark);
+  light.face([0.34 * w, y0 + 0.46 * h, front], [0.08 * w, 0.05 * h, skin], 2, 1, rgb('#6fd4e8'));
+};
+
+/** Floor marking tape: black base with yellow chevrons (the entity colour) at 45°. */
+const floorTape: Builder = ({ body }, { size, color }) => {
+  const c = shades(color);
+  const long: Axis = size[0] >= size[2] ? 0 : 2;
+  const across: Axis = long === 0 ? 2 : 0;
+  const L = size[long];
+  const t = size[across];
+  const h = size[1];
+  const base: Vec3 = [...size];
+  base[1] = h - skin;
+  body.box([0, -skin / 2, 0], base, black);
+  // A short or wide tape keeps its chevrons inside: slant and stripe shrink with the length.
+  const slant = Math.min(t, 0.4 * L);
+  const stripe = Math.min(t / 2, 0.2 * L);
+  const count = Math.floor((0.96 * L - stripe - slant) / (2 * stripe)) + 1;
+  const span = (count - 1) * 2 * stripe + stripe + slant;
+  const point = (a: number, b: number): Vec3 => {
+    const p: Vec3 = [0, h / 2, 0];
+    p[long] = a;
+    p[across] = b;
+    return p;
+  };
+  for (let i = 0; i < count; i++) {
+    const x = -span / 2 + i * 2 * stripe;
+    body.quad(point(x, -t / 2), point(x + stripe, -t / 2), point(x + stripe + slant, t / 2), point(x + slant, t / 2), c.base, [0, 1, 0]);
+  }
+};
+
+/** Emergency stop: yellow housing, red mushroom head (the indicator), clear guard lifted on its hinge. */
+const emergencyStop: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const y0 = -h / 2;
+  const front = -0.05 * d;
+  put(body, [-0.5, 0.5], [0, 0.78], [-0.5, -0.05], hazard);
+  const k = Math.min(w, h);
+  const at: Vec3 = [0, y0 + 0.45 * h, 0];
+  body.prism(at, 2, front, 0.05 * d, 0.3 * k, 10, black);
+  body.prism(at, 2, 0.05 * d, 0.15 * d, 0.18 * k, 8, steel);
+  light.prism(at, 2, 0.15 * d, 0.35 * d, 0.4 * k, 10, c.base, 0.3 * k);
+  body.face([0, y0 + 0.1 * h, front + skin], [0.7 * w, 0.06 * h, 0], 2, 1, black);
+  // Guard lifted 30° above horizontal from the top front edge.
+  const hinge: Vec3 = [0, y0 + 0.78 * h, front];
+  const angle = Math.PI / 6;
+  const v: Vec3 = [0, Math.sin(angle), Math.cos(angle)];
+  const n: Vec3 = [0, Math.cos(angle), -Math.sin(angle)];
+  const length = Math.min(0.38 * h, (0.48 * d - front) / Math.cos(angle));
+  const thick = Math.min(0.004, 0.02 * h);
+  body.orientedBox([0, hinge[1] + v[1] * length / 2 + n[1] * thick / 2, hinge[2] + v[2] * length / 2 + n[2] * thick / 2],
+    [[1, 0, 0], v, n], [0.46 * w, length / 2, thick / 2], glass);
+  const rod = Math.min(0.008, 0.04 * k);
+  body.prism([0, hinge[1] - rod, hinge[2] - 0.75 * rod], 0, -0.48 * w, 0.48 * w, rod, 6, darkSteel);
+};
+
 export const kitBuilders: Record<KitAssetId, Builder> = {
   lens, 'mirror-concave': curvedMirror(true), 'mirror-convex': curvedMirror(false), 'optical-diaphragm': diaphragm, 'photodiode-array': photodiodeArray, 'beam-splitter': beamSplitter, prism, 'optical-rail': opticalRail, 'optical-carriage': opticalCarriage,
   block, 'switch-panel': switchPanel, 'push-button': pushButton, 'logic-unit': logicUnit,
@@ -1700,4 +1986,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'cardboard-box': cardboardBox, fridge, 'kitchen-counter': kitchenCounter, 'coffee-machine': coffeeMachine, mug, microwave,
   'vending-machine': vendingMachine, armchair, 'coffee-table': coffeeTable, rug, 'tv-stand': tvStand,
   'storage-rack': storageRack, 'stacked-boxes': stackedBoxes,
+  'time-clock': timeClock, 'timecard-rack': timecardRack, 'shortwave-radio': shortwaveRadio, 'cassette-recorder': cassetteRecorder,
+  dictaphone, 'key-cabinet': keyCabinet, 'pressure-gauge': pressureGauge, 'cast-iron-radiator': castIronRadiator, 'wall-ac': wallAc,
+  'floor-tape': floorTape, 'emergency-stop': emergencyStop,
 };

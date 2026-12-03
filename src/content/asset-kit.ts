@@ -32,6 +32,9 @@ export const kitColors: Readonly<Record<string, string>> = {
   'vending-machine': '#8c2f39', armchair: '#9c4a3a', 'coffee-table': '#6e5033', rug: '#8c2f39', 'storage-rack': '#3d4a52',
   'kitchen-counter': '#9fb0b8', shelf: '#6c7a83', 'coat-rack': '#8a6440', plant: '#3f8f4a', 'plant-snake': '#3f8f4a', 'plant-cactus': '#3f8f4a', mug: '#e8eef0', fan: '#5b666d',
   'platform-block': '#7d8f99', 'platform-plate': '#7d8f99', girder: '#c98b12', 'cable-tray': '#5b666d', pillar: '#8b9399',
+  'time-clock': '#8f8a7a', 'timecard-rack': '#6e5033', 'shortwave-radio': '#3a3f44', 'cassette-recorder': '#2c343a', dictaphone: '#9aa3a9',
+  'key-cabinet': '#6c7a83', 'pressure-gauge': '#2c343a', 'cast-iron-radiator': '#c8bfae', 'wall-ac': '#e8eef0', 'floor-tape': '#e2b13c',
+  'emergency-stop': '#c0392b',
 };
 
 const logic: MechanismType[] = [
@@ -148,6 +151,18 @@ export const kitAssets = {
   'tv-stand': { label: 'Meuble télé', size: [1.2, 1, 0.4], category: 'décor', mechanisms: [], decor: true },
   'storage-rack': { label: 'Rayonnage lourd', size: [1.8, 2, 0.6], category: 'décor', mechanisms: [], decor: true },
   'stacked-boxes': { label: 'Pile de cartons', size: [0.8, 0.9, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
+  // Bureau, technique et signalétique (docs/38).
+  'time-clock': { label: 'Pointeuse', size: [0.3, 0.4, 0.18], category: 'décor', mechanisms: [], decor: true },
+  'timecard-rack': { label: 'Casier de cartes de pointage', size: [0.36, 0.6, 0.06], category: 'décor', mechanisms: [], decor: true },
+  'shortwave-radio': { label: 'Poste radio à ondes courtes', size: [0.42, 0.26, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'cassette-recorder': { label: 'Magnétophone à cassette', size: [0.3, 0.09, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  dictaphone: { label: 'Dictaphone', size: [0.06, 0.022, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
+  'key-cabinet': { label: 'Boîte à clés murale', size: [0.4, 0.45, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'pressure-gauge': { label: 'Manomètre à aiguille', size: [0.16, 0.22, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'cast-iron-radiator': { label: 'Radiateur en fonte', size: [0.8, 0.6, 0.16], category: 'décor', mechanisms: [], decor: true },
+  'wall-ac': { label: 'Climatiseur mural', size: [0.8, 0.28, 0.22], category: 'décor', mechanisms: [], decor: true },
+  'floor-tape': { label: 'Bande de marquage au sol', size: [1.2, 0.004, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'emergency-stop': { label: 'Arrêt d’urgence sous capot', size: [0.16, 0.24, 0.2], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -254,6 +269,8 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', 'plant-snake': 'matte', 'plant-cactus': 'matte', bookcase: 'matte',
   'cardboard-box': 'matte', 'stacked-boxes': 'matte', corkboard: 'matte', 'coat-rack': 'matte', table: 'matte', desk: 'matte',
   'coffee-table': 'matte', workbench: 'matte', shelf: 'matte', 'traffic-cone': 'matte',
+  'key-cabinet': 'metal', 'pressure-gauge': 'metal', 'cast-iron-radiator': 'paint', 'timecard-rack': 'matte', 'floor-tape': 'matte',
+  'shortwave-radio': 'gloss', 'cassette-recorder': 'gloss', dictaphone: 'gloss', 'wall-ac': 'gloss', 'time-clock': 'paint',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

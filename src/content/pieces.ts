@@ -107,7 +107,9 @@ export type PieceKind = keyof typeof pieces;
 export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
-const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1 };
+const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2 };
+/** Flat floor covers: the robot drives over them. */
+const flat: readonly KitAssetId[] = ['rug', 'floor-tape'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -131,7 +133,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     const info = kitAssets[asset];
     if (!info) throw new Error(`Élément inconnu : ${choice}`);
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
-    const solid = raised[asset] === undefined && asset !== 'rug';
+    const solid = raised[asset] === undefined && !flat.includes(asset);
     const colliders = solid ? kitColliders(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
@@ -169,7 +171,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
-  if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard'].includes(choice)) return 'wall';
+  if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
+    'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';
   return 'floor';
 }

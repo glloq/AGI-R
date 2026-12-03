@@ -28,8 +28,11 @@ test('le glisser suit le plan horizontal de l’objet et s’aligne sur la grill
 });
 
 test('chaque élément de la palette commune donne une salle valide, avec un identifiant libre', () => {
-  let room = createClosedRoom('p', 'P', { width: 4, depth: 4, height: 2.4 });
+  const fresh = () => createClosedRoom('p', 'P', { width: 4, depth: 4, height: 2.4 });
+  let room = fresh();
   for (const [choice] of pieceOptions()) {
+    // The palette outgrows one room (150 entities at most): carry on in a new one.
+    if (room.entities.length >= 140) room = fresh();
     const piece = createPiece(room, choice, 0.5, 0.5);
     const parsed = roomSchema.safeParse({ ...room, entities: [...room.entities, piece] });
     expect(parsed.success, choice).toBe(true);
