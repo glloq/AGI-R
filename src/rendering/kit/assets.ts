@@ -28,6 +28,9 @@ const glass = rgb('#b4e3ee');
 const wood = rgb('#8a6440');
 const white = rgb('#e8eef0');
 
+/** A detail sits this far proud of the face it decorates: two faces on one plane flicker (z-fighting). */
+const skin = 0.002;
+
 const shades = (color: string) => ({ base: rgb(color), dark: rgb(color, 0.5), light: rgb(color, 1.35) });
 
 /** Indices of the two axes other than `axis`, longest first. */
@@ -35,8 +38,6 @@ function planar(size: Vec3, axis: Axis): [Axis, Axis] {
   const [a, b] = ([0, 1, 2] as Axis[]).filter(k => k !== axis) as [Axis, Axis];
   return size[a] >= size[b] ? [a, b] : [b, a];
 }
-
-const unit = (axis: Axis): Vec3 => [axis === 0 ? 1 : 0, axis === 1 ? 1 : 0, axis === 2 ? 1 : 0];
 
 function along(axis: Axis, value: number, rest: Vec3 = [0, 0, 0]): Vec3 {
   const point: Vec3 = [...rest];
@@ -49,6 +50,16 @@ function sized(axis: Axis, length: number, other: number, otherAxis: Axis, third
   size[axis] = length;
   size[otherAxis] = other;
   return size;
+}
+
+/**
+ * Boxes placed by their extents in fractions of the entity box: x and z from −0.5 to 0.5, y from 0
+ * (floor) to 1 (top). Parts that must touch then share a figure, which is easy to check by eye.
+ */
+function fitted([w, h, d]: Vec3) {
+  return (m: Mesher, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], color: RGB) =>
+    m.box([(x[0] + x[1]) / 2 * w, ((y[0] + y[1]) / 2 - 0.5) * h, (z[0] + z[1]) / 2 * d],
+      [(x[1] - x[0]) * w, (y[1] - y[0]) * h, (z[1] - z[0]) * d], color);
 }
 
 /** Square frame of four bars in the plane perpendicular to `normal`, filling width × height. */
@@ -75,16 +86,20 @@ function frame(m: Mesher, size: Vec3, normal: Axis, bar: number, color: RGB, dep
 
 const block: Builder = ({ body }, { size, color }) => body.box([0, 0, 0], size, rgb(color));
 
+/** Switch box: a rocker in its bezel, one end pressed down, on a housing screwed at the corners. */
 const switchPanel: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  body.box([0, y0 + 0.15 * h, 0], [w, 0.3 * h, d], darkSteel);
-  body.frustum([0, y0 + 0.525 * h, 0], [0.86 * w, 0.45 * h, 0.86 * d], [0.7 * w, 0.7 * d], c.base);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    body.box([x * 0.4 * w, y0 + 0.32 * h, z * 0.4 * d], [0.07 * w, 0.04 * h, 0.07 * d], steel);
-  }
-  body.box([0, y0 + 0.78 * h, 0], [0.4 * w, 0.06 * h, 0.5 * d], black);
-  light.frustum([0, y0 + 0.9 * h, 0.06 * d], [0.22 * w, 0.2 * h, 0.3 * d], [0.18 * w, 0.2 * d], c.light, [0, 0.08 * d]);
+  body.box([0, y0 + 0.1 * h, 0], [w, 0.2 * h, d], darkSteel);
+  body.frustum([0, y0 + 0.4 * h, 0], [0.9 * w, 0.4 * h, 0.9 * d], [0.8 * w, 0.8 * d], c.base);
+  body.box([0, y0 + 0.64 * h, 0], [0.5 * w, 0.08 * h, 0.66 * d], black);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.disc([x * 0.32 * w, y0 + 0.6 * h + skin / 2, z * 0.32 * d], 1, 0.04 * Math.min(w, d), 6, steel, 1);
+  // Rocker. Corner index: +x (1), top (2), +z (4): low at the back, high at the front.
+  light.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => [
+    (index & 1 ? 0.19 : -0.19) * w,
+    y0 + (index & 2 ? (index & 4 ? 1 : 0.76) : 0.66) * h,
+    (index & 4 ? 0.27 : -0.27) * d,
+  ]), c.light);
 };
 
 const pushButton: Builder = ({ body, light }, { size: [w, h, d], color }) => {
@@ -97,16 +112,20 @@ const pushButton: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.prism([0, 0, 0], 1, y0 + 0.68 * h, y0 + h, 0.66 * r, 8, c.light, 0.5 * r);
 };
 
-const logicUnit: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+/** Logic module: a chip on its six legs, with a lit window and a pin-one dot on top. */
+const logicUnit: Builder = ({ body, light }, { size, color }) => {
   const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
   const y0 = -h / 2;
-  body.box([0, y0 + 0.35 * h, 0], [0.84 * w, 0.7 * h, 0.84 * d], c.base);
-  body.frustum([0, y0 + 0.78 * h, 0], [0.84 * w, 0.16 * h, 0.84 * d], [0.6 * w, 0.6 * d], c.dark);
-  for (const x of [-1, 1]) {
-    for (const z of [-0.22, 0.22]) body.box([x * 0.46 * w, y0 + 0.4 * h, z * d], [0.08 * w, 0.14 * h, 0.12 * d], steel);
+  put(body, [-0.36, 0.36], [0.26, 0.74], [-0.46, 0.46], c.base);
+  body.frustum([0, y0 + 0.8 * h, 0], [0.72 * w, 0.12 * h, 0.92 * d], [0.6 * w, 0.8 * d], c.dark);
+  for (const z of [-0.3, 0, 0.3]) {
+    put(body, [-0.5, -0.36], [0, 0.5], [z - 0.07, z + 0.07], steel);
+    put(body, [0.36, 0.5], [0, 0.5], [z - 0.07, z + 0.07], steel);
   }
-  body.box([0, y0 + 0.4 * h, 0.43 * d], [0.5 * w, 0.12 * h, 0.04 * d], white);
-  light.box([0, y0 + 0.92 * h, 0], [0.3 * w, 0.16 * h, 0.3 * d], c.light);
+  put(light, [-0.16, 0.16], [0.8, 1], [-0.2, 0.3], c.light);
+  body.disc([-0.19 * w, y0 + 0.86 * h + skin / 2, -0.3 * d], 1, 0.05 * Math.min(w, d), 6, white, 1);
 };
 
 const signalLamp: Builder = ({ body, light }, { size: [w, h, d], color }) => {
@@ -123,6 +142,7 @@ const signalLamp: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   }
 };
 
+/** Industrial door: one plain slab, an inset panel and a hazard band on each side. */
 const blastDoor: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const h = size[1];
@@ -130,23 +150,13 @@ const blastDoor: Builder = ({ body }, { size, color }) => {
   const wide: Axis = thin === 0 ? 2 : 0;
   const t = size[thin];
   const span = size[wide];
-  const panel: Vec3 = [...size];
-  panel[thin] = 0.72 * t;
-  body.box([0, 0, 0], panel, c.base);
-  for (const fraction of [0.08, 0.36, 0.64]) {
-    body.box([0, -h / 2 + fraction * h + 0.04 * h, 0], sized(wide, span, t, thin, 0.06 * h), c.dark);
+  const lip = Math.min(skin, 0.05 * t);
+  body.box([0, 0, 0], sized(wide, span, t - 2 * lip, thin, h), c.base);
+  const margin = 0.07 * Math.min(span, h);
+  for (const side of [-1, 1] as const) {
+    body.face([0, 0.06 * h, 0], sized(wide, span - 2 * margin, t, thin, 0.88 * h - 2 * margin), thin, side, c.dark);
+    body.face([0, -0.44 * h, 0], sized(wide, span, t, thin, 0.08 * h), thin, side, hazard);
   }
-  body.box([0, h / 2 - 0.04 * h, 0], sized(wide, span, t, thin, 0.08 * h), c.dark);
-  const stripes = 8;
-  for (let i = 0; i < stripes; i++) {
-    const center = along(wide, -span / 2 + (i + 0.5) * span / stripes, [0, -h / 2 + 0.03 * h, 0]);
-    body.box(center, sized(wide, span / stripes, t, thin, 0.06 * h), i % 2 ? black : hazard);
-  }
-  const window: Vec3 = [0, 0, 0];
-  window[wide] = 0.3 * span;
-  window[1] = 0.1 * h;
-  window[thin] = 0.8 * t;
-  body.box([0, 0.24 * h, 0], window, black);
 };
 
 const shutter: Builder = ({ body }, { size, color }) => {
@@ -164,51 +174,58 @@ const shutter: Builder = ({ body }, { size, color }) => {
   }
 };
 
+/** Crank: a flanged shaft, a tapered arm and a grip standing at its end. */
 const crank: Builder = ({ body }, { size, color, mechanism }) => {
   const c = shades(color);
   const axis: Axis = mechanism && 'axis' in mechanism ? ({ x: 0, y: 1, z: 2 } as const)[mechanism.axis] : 1;
   const [long, third] = planar(size, axis);
-  const L = size[long];
-  const hub = 0.45 * Math.min(size[long], size[third]);
-  body.prism([0, 0, 0], axis, -0.3 * size[axis], 0.3 * size[axis], hub, 8, darkSteel);
-  const arm: Vec3 = [0, 0, 0];
-  arm[long] = 0.52 * L;
-  arm[third] = 0.4 * size[third];
-  arm[axis] = 0.36 * size[axis];
-  body.box(along(long, 0.16 * L, along(axis, 0.2 * size[axis])), arm, c.base);
-  const grip = Math.min(0.08 * L, 0.3 * size[third]);
-  const handle: Vec3 = [0, 0, 0];
-  handle[long] = 0.42 * L;
-  body.prism(handle, axis, 0.05 * size[axis], 0.5 * size[axis], grip, 6, c.light);
+  const [L, T, A] = [size[long], size[third], size[axis]];
+  const hub = Math.min(0.48 * T, 0.2 * L);
+  body.prism([0, 0, 0], axis, -0.5 * A, -0.22 * A, hub, 8, darkSteel);
+  body.prism([0, 0, 0], axis, -0.22 * A, 0.3 * A, 0.5 * hub, 6, steel);
+  // Arm: wide around the shaft, narrow under the grip. Corner index: grip end (1), far edge (2), top (4).
+  body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
+    const point: Vec3 = [0, 0, 0];
+    point[long] = index & 1 ? 0.48 * L : -0.8 * hub;
+    point[third] = (index & 2 ? 1 : -1) * (index & 1 ? 0.34 : 0.62) * hub;
+    point[axis] = (index & 4 ? 0.2 : 0.02) * A;
+    return point;
+  }), c.base);
+  const grip = Math.min(0.07 * L, 0.42 * hub);
+  body.prism(along(long, 0.4 * L), axis, 0.2 * A, 0.5 * A, grip, 6, c.light, 0.8 * grip);
 };
 
+/** Lever: a pivot drum, a tapered stick and a faceted knob. */
 const lever: Builder = ({ body }, { size, color, mechanism }) => {
   const c = shades(color);
   const axis: Axis = mechanism && 'axis' in mechanism ? ({ x: 0, y: 1, z: 2 } as const)[mechanism.axis] : 2;
   const [long, third] = planar(size, axis);
-  const L = size[long];
-  body.prism([0, 0, 0], axis, -0.5 * size[axis], 0.5 * size[axis], 0.4 * Math.min(size[third], L), 8, darkSteel);
-  const bar: Vec3 = [0, 0, 0];
-  bar[long] = 0.42 * L;
-  bar[third] = 0.3 * size[third];
-  bar[axis] = 0.4 * size[axis];
-  body.box(along(long, 0.24 * L), bar, steel);
-  const knob: Vec3 = [0, 0, 0];
-  knob[long] = 0.12 * L;
-  knob[third] = 0.7 * size[third];
-  knob[axis] = 0.8 * size[axis];
-  body.box(along(long, 0.44 * L), knob, c.base);
+  const [L, T, A] = [size[long], size[third], size[axis]];
+  const drum = Math.min(0.42 * T, 0.2 * L);
+  body.prism([0, 0, 0], axis, -0.5 * A, 0.5 * A, drum, 8, darkSteel);
+  // Stick. Corner index: knob end (1), far edge (2), far side (4).
+  body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
+    const point: Vec3 = [0, 0, 0];
+    point[long] = index & 1 ? 0.38 * L : 0;
+    point[third] = (index & 2 ? 1 : -1) * (index & 1 ? 0.2 : 0.36) * drum;
+    point[axis] = (index & 4 ? 1 : -1) * (index & 1 ? 0.1 : 0.2) * A;
+    return point;
+  }), steel);
+  const knob = 0.34 * Math.min(T, A);
+  body.prism([0, 0, 0], long, 0.34 * L, 0.42 * L, 0.55 * knob, 8, c.base, knob);
+  body.prism([0, 0, 0], long, 0.42 * L, 0.5 * L, knob, 8, c.base, 0.55 * knob);
 };
 
+/** Gear: tapered teeth, wider at the root than at the tip, each centred on a flat of the wheel. */
 const gear: Builder = ({ body }, { size, color, mechanism }) => {
   const c = shades(color);
   const axis: Axis = mechanism && 'axis' in mechanism ? ({ x: 0, y: 1, z: 2 } as const)[mechanism.axis] : 1;
   const [u, v] = planar(size, axis);
   const R = Math.min(size[u], size[v]) / 2;
   const t = size[axis];
-  body.prism([0, 0, 0], axis, -0.4 * t, 0.4 * t, 0.76 * R, 12, c.base);
-  body.prism([0, 0, 0], axis, -0.5 * t, 0.5 * t, 0.24 * R, 6, darkSteel);
   const teeth = 10;
+  body.prism([0, 0, 0], axis, -0.36 * t, 0.36 * t, 0.76 * R, teeth, c.base);
+  body.prism([0, 0, 0], axis, -0.5 * t, 0.5 * t, 0.24 * R, 6, darkSteel);
   for (let i = 0; i < teeth; i++) {
     const angle = i * 2 * Math.PI / teeth;
     const radial: Vec3 = [0, 0, 0];
@@ -217,8 +234,14 @@ const gear: Builder = ({ body }, { size, color, mechanism }) => {
     const tangent: Vec3 = [0, 0, 0];
     tangent[u] = -Math.sin(angle);
     tangent[v] = Math.cos(angle);
-    const center: Vec3 = [radial[0] * 0.86 * R, radial[1] * 0.86 * R, radial[2] * 0.86 * R];
-    body.orientedBox(center, [radial, tangent, unit(axis)], [0.13 * R, 0.13 * R, 0.4 * t], c.dark);
+    // Corner index: tip (1), far flank (2), far side of the wheel (4).
+    body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
+      const [r, half] = index & 1 ? [0.99 * R, 0.07 * R] : [0.7 * R, 0.17 * R];
+      const s = (index & 2 ? 1 : -1) * half;
+      const point: Vec3 = [radial[0] * r + tangent[0] * s, radial[1] * r + tangent[1] * s, radial[2] * r + tangent[2] * s];
+      point[axis] = (index & 4 ? 1 : -1) * 0.36 * t;
+      return point;
+    }), c.base);
   }
 };
 
@@ -385,7 +408,7 @@ const moduleCartridge: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, y0 + 0.32 * h, 0], [0.92 * w, 0.64 * h, 0.92 * d], c.base);
   body.frustum([0, y0 + 0.7 * h, 0], [0.92 * w, 0.12 * h, 0.92 * d], [0.76 * w, 0.76 * d], c.dark);
   body.box([0, y0 + 0.32 * h, 0], [w, 0.14 * h, d], c.light);
-  for (const x of [-0.25, 0.25]) body.box([x * w, y0 + 0.86 * h, 0], [0.08 * w, 0.2 * h, 0.12 * d], steel);
+  for (const x of [-0.25, 0.25]) body.box([x * w, y0 + 0.84 * h, 0], [0.08 * w, 0.16 * h, 0.12 * d], steel);
   body.box([0, y0 + 0.96 * h, 0], [0.58 * w, 0.08 * h, 0.12 * d], black);
 };
 
@@ -417,6 +440,7 @@ const cargoCrate: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, 0, 0], [0.3 * w, 0.12 * h, d * 0.94], hazard);
 };
 
+/** Terminal: the screen housing stands in the desk, leaning back, with the keyboard in front. */
 const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -428,11 +452,13 @@ const terminal: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   // Screen leans back so its face (third axis) looks up towards the robot approaching from +Z.
   const axes: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, Math.cos(tilt), -Math.sin(tilt)], [0, Math.sin(tilt), Math.cos(tilt)]];
   // Screen extents follow the smallest dimension so the tilted box always stays in the entity box.
-  const half: Vec3 = [0.46 * w, Math.min(0.17 * h, 0.22 * d), 0.07 * Math.min(d, h)];
-  const center: Vec3 = [0, y0 + 0.79 * h, -0.2 * d];
+  const half: Vec3 = [0.34 * w, Math.min(0.2 * h, 0.3 * d), 0.07 * Math.min(d, h)];
+  // Its lower edge is sunk in the desk top: nothing floats.
+  const center: Vec3 = [0, y0 + 0.6 * h + 0.9 * half[1] * Math.cos(tilt), -0.2 * d];
   body.orientedBox(center, axes, half, c.base);
-  const front: Vec3 = [center[0], center[1] + axes[2][1] * half[2], center[2] + axes[2][2] * half[2]];
-  light.orientedBox(front, axes, [0.84 * half[0], 0.78 * half[1], 0.02 * d], c.light);
+  const corner = (a: number, b: number): Vec3 => [0, 1, 2].map(k =>
+    center[k]! + axes[0][k]! * a * 0.86 * half[0] + axes[1][k]! * b * 0.8 * half[1] + axes[2][k]! * (half[2] + skin)) as Vec3;
+  light.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), c.light, axes[2]);
 };
 
 
@@ -486,12 +512,15 @@ const aiConsole: Builder = ({ body, light }, { size: [w, h, d] }) => {
   light.prism([0.3 * w, by, baseFront], 2, 0.02 * d, 0.035 * d, 0.035 * Math.min(w, h), 8, rgb('#7cff3a'));
 };
 
-/** 3.5" floppy: flat case in the disk colour, metal shutter at the front, white label at the back. */
+/** 3.5-inch disk: the metal shutter wraps one edge, the label fills the other half. */
 const floppy: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  body.box([0, 0, 0], [w, 0.8 * h, d], c.base);
-  body.box([-0.08 * w, 0.42 * h, 0.3 * d], [0.5 * w, 0.1 * h, 0.36 * d], steel);
-  body.box([0, 0.42 * h, -0.22 * d], [0.76 * w, 0.1 * h, 0.44 * d], white);
+  const lip = Math.min(skin, 0.02 * d, 0.1 * h);
+  body.box([0, 0, -lip / 2], [w, 0.8 * h, d - lip], c.base);
+  body.box([-0.06 * w, 0, 0.33 * d], [0.5 * w, h - 2 * lip, 0.34 * d], steel);
+  body.face([-0.16 * w, 0, 0.33 * d], [0.14 * w, h, 0.24 * d], 1, 1, black);
+  body.face([0, 0, -0.24 * d], [0.8 * w, 0.8 * h + 2 * lip, 0.48 * d], 1, 1, white);
+  body.disc([0, -0.4 * h - lip, -0.02 * d], 1, 0.15 * Math.min(w, d), 8, steel, -1);
 };
 
 const exitHatch: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -516,7 +545,7 @@ const beacon: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const r = 0.45 * Math.min(w, h);
   const y = 0.05 * h;
   body.box([0, -h / 2 + 0.08 * h, 0], [0.6 * w, 0.16 * h, d], darkSteel);
-  body.prism([0, y, 0], 2, -0.5 * d, 0.2 * d, r, 10, c.dark);
+  body.prism([0, y, 0], 2, -0.5 * d + skin, 0.2 * d, r, 10, c.dark);
   light.prism([0, y, 0], 2, 0.2 * d, 0.36 * d, r * 0.96, 10, c.light);
   body.prism([0, y, 0], 2, 0.36 * d, 0.46 * d, r * 0.5, 10, white);
   body.prism([0, y, 0], 2, 0.46 * d, 0.5 * d, r * 0.22, 8, black);
@@ -525,10 +554,12 @@ const beacon: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 const barrel: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const r = Math.min(w, d) / 2;
-  body.prism([0, 0, 0], 1, -0.47 * h, 0.47 * h, 0.94 * r, 10, c.base);
-  for (const y of [-0.47, -0.05, 0.37]) body.prism([0, 0, 0], 1, y * h, (y + 0.1) * h, r, 10, c.dark);
-  body.prism([0, 0, 0], 1, 0.47 * h, 0.5 * h, 0.8 * r, 10, darkSteel);
-  body.prism([0.4 * r, 0, 0.2 * r], 1, 0.5 * h - 0.001, 0.5 * h, 0.12 * r, 6, steel);
+  // The shell ends inside the outer hoops, which stand on the floor and carry the lid.
+  body.prism([0, 0, 0], 1, -0.46 * h, 0.46 * h, 0.94 * r, 10, c.base);
+  for (const y of [-0.5, -0.05, 0.37]) body.prism([0, 0, 0], 1, y * h, (y + 0.1) * h, r, 10, c.dark);
+  const lip = Math.min(2 * skin, 0.01 * h);
+  body.prism([0, 0, 0], 1, 0.47 * h, 0.5 * h - lip, 0.8 * r, 10, darkSteel);
+  body.prism([0.4 * r, 0, 0.2 * r], 1, 0.5 * h - lip, 0.5 * h, 0.12 * r, 6, steel);
 };
 
 const pillar: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -568,39 +599,47 @@ const shelf: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
-const workbench: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Workbench: the drawer unit hangs under the top; a steel plate is let into it. */
+const workbench: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
   const y0 = -h / 2;
-  body.box([0, h / 2 - 0.04 * h, 0], [w, 0.08 * h, d], wood);
+  const lip = Math.min(skin, 0.01 * h);
+  body.box([0, y0 + 0.96 * h - lip / 2, 0], [w, 0.08 * h - lip, d], wood);
   const leg = 0.07 * Math.min(w, d);
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     body.box([x * (w / 2 - leg), y0 + 0.46 * h, z * (d / 2 - leg)], [leg, 0.92 * h, leg], c.dark);
   }
   body.box([0, y0 + 0.18 * h, 0], [w - 2 * leg, 0.04 * h, d - 2 * leg], c.base);
-  body.box([0.3 * w, y0 + 0.75 * h, 0.3 * d], [0.3 * w, 0.18 * h, 0.3 * d], c.base);
-  body.box([0.3 * w, y0 + 0.75 * h, 0.46 * d], [0.12 * w, 0.06 * h, 0.06 * d], steel);
-  body.box([-0.28 * w, h / 2 - 0.02 * h, -0.1 * d], [0.22 * w, 0.04 * h, 0.3 * d], steel);
+  put(body, [0.12, 0.42], [0.72, 0.92], [-0.05, 0.42], c.base);
+  put(body, [0.14, 0.4], [0.75, 0.89], [0.42, 0.44], c.light);
+  put(body, [0.22, 0.32], [0.8, 0.84], [0.44, 0.47], steel);
+  body.face([-0.28 * w, h / 2 - 0.02 * h, -0.1 * d], [0.22 * w, 0.04 * h, 0.3 * d], 1, 1, steel);
 };
 
 const locker: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   body.box([0, 0, -0.02 * d], [w, h, 0.96 * d], c.base);
-  body.box([0, 0, 0.48 * d], [0.02 * w, 0.96 * h, 0.04 * d], c.dark);
+  body.box([0, 0.02 * h, 0.48 * d], [0.02 * w, 0.92 * h, 0.04 * d], c.dark);
   for (const x of [-0.25, 0.25]) {
     for (let i = 0; i < 4; i++) body.box([x * w, 0.32 * h + i * 0.04 * h, 0.48 * d], [0.3 * w, 0.015 * h, 0.04 * d], c.dark);
     body.box([x * w + (x < 0 ? 0.18 : -0.18) * w, 0, 0.48 * d], [0.03 * w, 0.1 * h, 0.04 * d], steel);
   }
-  body.box([0, -h / 2 + 0.03 * h, 0.47 * d], [w, 0.06 * h, 0.06 * d], darkSteel);
+  body.box([0, -h / 2 + 0.03 * h, 0.48 * d], [w, 0.06 * h, 0.04 * d], darkSteel);
 };
 
+/** Server rack: unit fronts just short of the box, status LEDs proud of them. */
 const serverRack: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   body.box([0, 0, -0.03 * d], [w, h, 0.94 * d], darkSteel);
   const units = 8;
+  const lip = Math.min(2 * skin, 0.01 * d);
   for (let i = 0; i < units; i++) {
     const y = -h / 2 + (i + 0.5) * h / units;
-    body.box([0, y, 0.47 * d], [0.88 * w, 0.8 * h / units, 0.06 * d], i % 3 === 0 ? c.dark : black);
-    body.box([0.32 * w, y, 0.49 * d], [0.08 * w, 0.2 * h / units, 0.02 * d], i % 2 ? rgb('#5df08f') : c.light);
+    body.box([0, y, 0.47 * d - lip / 2], [0.88 * w, 0.8 * h / units, 0.06 * d - lip], i % 3 === 0 ? c.dark : black);
+    body.face([0.32 * w, y, 0.49 * d], [0.08 * w, 0.2 * h / units, 0.02 * d], 2, 1, i % 2 ? rgb('#5df08f') : c.light);
+    body.face([0.2 * w, y, 0.49 * d], [0.04 * w, 0.2 * h / units, 0.02 * d], 2, 1, i % 3 ? rgb('#5df08f') : hazard);
   }
 };
 
@@ -638,23 +677,28 @@ const cableReel: Builder = ({ body }, { size, color }) => {
   body.prism([0, 0, 0], axis, -0.4 * t, 0.4 * t, 0.2 * r, 6, darkSteel);
 };
 
+/** Traffic cone with its two white reflective bands. */
 const trafficCone: Builder = ({ body }, { size: [w, h, d] }) => {
   const r = Math.min(w, d) / 2;
   const orange = rgb('#f07a2a');
   body.box([0, -h / 2 + 0.04 * h, 0], [w, 0.08 * h, d], black);
-  body.prism([0, 0, 0], 1, -h / 2 + 0.08 * h, -0.05 * h, 0.7 * r, 8, orange, 0.48 * r);
-  body.prism([0, 0, 0], 1, -0.05 * h, 0.12 * h, 0.48 * r, 8, white, 0.38 * r);
-  body.prism([0, 0, 0], 1, 0.12 * h, h / 2, 0.38 * r, 8, orange, 0.08 * r);
+  const levels = [0.08, 0.32, 0.44, 0.58, 0.7, 1];
+  const radius = (level: number) => (0.7 - 0.62 * (level - 0.08) / 0.92) * r;
+  for (let i = 0; i + 1 < levels.length; i++) {
+    const [low, high] = [levels[i]!, levels[i + 1]!];
+    body.prism([0, 0, 0], 1, (low - 0.5) * h, (high - 0.5) * h, radius(low), 8, i % 2 ? white : orange, radius(high));
+  }
 };
 
 const toolbox: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  body.box([0, y0 + 0.3 * h, 0], [w, 0.6 * h, d], c.base);
-  body.frustum([0, y0 + 0.7 * h, 0], [w, 0.2 * h, d], [0.86 * w, 0.8 * d], c.dark);
-  for (const x of [-0.3, 0.3]) body.box([x * w, y0 + 0.88 * h, 0], [0.06 * w, 0.16 * h, 0.1 * d], steel);
+  // The front stops just short of the latch.
+  body.box([0, y0 + 0.3 * h, -skin / 2], [w, 0.6 * h, d - skin], c.base);
+  body.frustum([0, y0 + 0.7 * h, -skin / 2], [w, 0.2 * h, d - skin], [0.86 * w, 0.8 * d], c.dark);
+  for (const x of [-0.3, 0.3]) body.box([x * w, y0 + 0.86 * h, 0], [0.06 * w, 0.12 * h, 0.1 * d], steel);
   body.box([0, y0 + 0.96 * h, 0], [0.66 * w, 0.08 * h, 0.1 * d], black);
-  body.box([0, y0 + 0.4 * h, 0.5 * d - 0.01 * d], [0.14 * w, 0.12 * h, 0.02 * d], steel);
+  body.face([0, y0 + 0.4 * h, 0.49 * d], [0.14 * w, 0.12 * h, 0.02 * d], 2, 1, steel);
 };
 
 const girder: Builder = ({ body }, { size, color }) => {
@@ -680,16 +724,21 @@ const table: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
-const chair: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Chair: the rear legs carry on upwards as the posts of the backrest. */
+const chair: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
-  const y0 = -h / 2;
+  const [w, h, d] = size;
+  const put = fitted(size);
   const leg = 0.08 * Math.min(w, d);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) {
-    body.box([x * (w / 2 - leg), y0 + 0.24 * h, z * (d / 2 - leg)], [leg, 0.48 * h, leg], darkSteel);
+  const [lx, lz] = [leg / w, leg / d];
+  for (const x of [-1, 1]) {
+    body.box([x * (w / 2 - leg), -0.265 * h, -(d / 2 - leg)], [leg, 0.47 * h, leg], darkSteel);
+    body.box([x * (w / 2 - leg), 0, d / 2 - leg], [leg, h, leg], darkSteel);
   }
-  body.box([0, y0 + 0.5 * h, 0], [w, 0.06 * h, d], c.base);
-  body.box([0, y0 + 0.78 * h, d / 2 - 0.06 * d], [w, 0.44 * h, 0.12 * d], c.base);
-  body.box([0, y0 + 0.6 * h, d / 2 - 0.04 * d], [0.9 * w, 0.06 * h, 0.08 * d], c.dark);
+  put(body, [-0.5, 0.5], [0.47, 0.53], [-0.5, 0.5], c.base);
+  // Backrest and lower rail, held between the two posts.
+  put(body, [-0.5 + lx, 0.5 - lx], [0.66, 0.97], [0.5 - 1.3 * lz, 0.5 - 0.7 * lz], c.base);
+  put(body, [-0.5 + lx, 0.5 - lx], [0.56, 0.6], [0.5 - 1.2 * lz, 0.5 - 0.8 * lz], c.dark);
 };
 
 const ladder: Builder = ({ body }, { size, color }) => {
@@ -724,16 +773,16 @@ const deskLamp: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.prism([0, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.72 * h, 0.22 * r, 6, rgb('#fff2b0'));
 };
 
+/** Screen: a bezel around a recessed panel left blank, ready to show an image or a text. */
 const monitor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
+  const bar = 0.05 * Math.min(w, h);
   body.box([0, y0 + 0.03 * h, 0], [0.5 * w, 0.06 * h, 0.8 * d], darkSteel);
   body.box([0, y0 + 0.2 * h, -0.1 * d], [0.1 * w, 0.3 * h, 0.2 * d], darkSteel);
-  body.box([0, y0 + 0.66 * h, -0.05 * d], [w, 0.68 * h, 0.4 * d], c.dark);
-  // A lit screen (emissive, no texture): a window and a few lines of text.
-  light.box([0, y0 + 0.66 * h, 0.17 * d], [0.9 * w, 0.58 * h, 0.04 * d], rgb('#17324a'));
-  light.box([-0.2 * w, y0 + 0.8 * h, 0.2 * d], [0.4 * w, 0.06 * h, 0.02 * d], rgb('#4fa3d1'));
-  for (let i = 0; i < 3; i++) light.box([-0.1 * w + (i % 2) * 0.05 * w, y0 + (0.68 - i * 0.09) * h, 0.2 * d], [0.6 * w - i * 0.1 * w, 0.03 * h, 0.02 * d], rgb('#8fd3f0'));
+  body.box([0, y0 + 0.66 * h, -0.1 * d], [w, 0.68 * h, 0.3 * d], c.dark);
+  frame(body, [w, 0.68 * h, 0.1 * d], 2, bar, c.base, 0.1 * d, [0, y0 + 0.66 * h, 0.1 * d]);
+  light.face([0, y0 + 0.66 * h, 0.05 * d], [w - 2 * bar, 0.68 * h - 2 * bar, 2 * skin], 2, 1, rgb('#17324a'));
 };
 
 const keypad: Builder = ({ body }, { size, color }) => {
@@ -756,25 +805,44 @@ const keypad: Builder = ({ body }, { size, color }) => {
   }
 };
 
+/** Fan: pitched blades widening towards the tip, on a hub held by a cross brace in its frame. */
 const fan: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const axis = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
   const [u, v] = planar(size, axis);
   const R = Math.min(size[u], size[v]) / 2;
   const t = size[axis];
-  const frameSize: Vec3 = [...size];
-  frame(body, frameSize, axis, 0.08 * Math.min(size[u], size[v]), darkSteel);
-  body.prism([0, 0, 0], axis, -0.3 * t, 0.3 * t, 0.18 * R, 8, steel);
+  const bar = 0.08 * Math.min(size[u], size[v]);
+  frame(body, [...size], axis, bar, darkSteel);
+  // Motor cross at the back, hub through it.
+  for (const spoke of [u, v]) {
+    const brace: Vec3 = [0, 0, 0];
+    brace[spoke] = size[spoke] - 2 * bar;
+    brace[spoke === u ? v : u] = 0.12 * R;
+    brace[axis] = 0.12 * t;
+    body.box(along(axis, -0.36 * t), brace, darkSteel);
+  }
+  body.prism([0, 0, 0], axis, -0.46 * t, 0.3 * t, 0.24 * R, 8, steel);
+  // Four broad paddles at rest on the diagonals: narrow at the hub, widest at two thirds, rounded
+  // tip, swept and pitched at a constant angle (each face stays flat).
+  const stations = [[0.16, 0.11, 0], [0.58, 0.34, 0.05], [0.82, 0.2, 0.1]] as const;
+  const pitch = 0.22 * t / (0.34 * R);
   for (let i = 0; i < 4; i++) {
-    const angle = i * Math.PI / 2 + Math.PI / 8;
-    const radial: Vec3 = [0, 0, 0];
-    radial[u] = Math.cos(angle);
-    radial[v] = Math.sin(angle);
-    const tangent: Vec3 = [0, 0, 0];
-    tangent[u] = -Math.sin(angle);
-    tangent[v] = Math.cos(angle);
-    const center: Vec3 = [radial[0] * 0.5 * R, radial[1] * 0.5 * R, radial[2] * 0.5 * R];
-    body.orientedBox(center, [radial, tangent, unit(axis)], [0.3 * R, 0.12 * R, 0.1 * t], c.base);
+    const angle = Math.PI / 4 + i * Math.PI / 2;
+    const point = (station: readonly [number, number, number], edge: number, skinSide: number): Vec3 => {
+      const [reach, chord, sweep] = station;
+      const across = (sweep + edge * chord) * R;
+      const p: Vec3 = [0, 0, 0];
+      p[u] = Math.cos(angle) * reach * R - Math.sin(angle) * across;
+      p[v] = Math.sin(angle) * reach * R + Math.cos(angle) * across;
+      p[axis] = pitch * edge * chord * R + skinSide * 0.035 * t;
+      return p;
+    };
+    for (let k = 0; k < 2; k++) {
+      // Corner index: outer station (1), trailing edge (2), back skin (4).
+      body.hexahedron(Array.from({ length: 8 }, (_, index) =>
+        point(stations[k + (index & 1)]!, index & 2 ? 1 : -1, index & 4 ? -1 : 1)), c.light);
+    }
   }
 };
 
@@ -784,8 +852,8 @@ const generator: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], darkSteel);
   body.box([0, y0 + 0.5 * h, 0], [0.86 * w, 0.8 * h, 0.86 * d], c.base);
   for (let i = 0; i < 5; i++) body.box([-0.3 * w + i * 0.15 * w, y0 + 0.5 * h, 0], [0.04 * w, 0.82 * h, 0.9 * d], c.dark);
-  body.box([0.3 * w, y0 + 0.6 * h, 0.45 * d], [0.2 * w, 0.3 * h, 0.1 * d], black);
-  body.box([0.3 * w, y0 + 0.66 * h, 0.48 * d], [0.12 * w, 0.06 * h, 0.04 * d], hazard);
+  body.box([0.3 * w, y0 + 0.6 * h, 0.45 * d - skin / 2], [0.2 * w, 0.3 * h, 0.1 * d - skin], black);
+  body.face([0.3 * w, y0 + 0.66 * h, 0.48 * d], [0.12 * w, 0.06 * h, 0.04 * d], 2, 1, hazard);
   body.prism([-0.32 * w, 0, -0.3 * d], 1, y0 + 0.9 * h, y0 + h, 0.1 * Math.min(w, d), 6, darkSteel);
 };
 
@@ -801,45 +869,47 @@ const tank: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0, y0 + 0.45 * h, 0.96 * r - 0.02 * r], [0.3 * r, 0.12 * h, 0.06 * r], hazard);
 };
 
+/** Valve: an octagonal handwheel of mitred segments on two crossed spokes, over the valve body. */
 const valve: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const axis = ([0, 1, 2] as Axis[]).reduce((a, b) => size[b] < size[a] ? b : a);
   const [u, v] = planar(size, axis);
   const R = Math.min(size[u], size[v]) / 2;
   const t = size[axis];
-  body.prism([0, 0, 0], axis, -0.5 * t, 0, 0.3 * R, 8, darkSteel);
-  body.prism([0, 0, 0], axis, 0, 0.3 * t, 0.16 * R, 6, steel);
-  const spokes = 8;
-  for (let i = 0; i < spokes; i++) {
-    const angle = i * 2 * Math.PI / spokes;
-    const radial: Vec3 = [0, 0, 0];
-    radial[u] = Math.cos(angle);
-    radial[v] = Math.sin(angle);
-    const tangent: Vec3 = [0, 0, 0];
-    tangent[u] = -Math.sin(angle);
-    tangent[v] = Math.cos(angle);
-    const rim: Vec3 = [radial[0] * 0.88 * R, radial[1] * 0.88 * R, radial[2] * 0.88 * R];
-    rim[axis] = 0.35 * t;
-    body.orientedBox(rim, [radial, tangent, unit(axis)], [0.1 * R, 0.36 * R, 0.15 * t], c.base);
-    if (i % 2 === 0) {
-      const spoke: Vec3 = [radial[0] * 0.45 * R, radial[1] * 0.45 * R, radial[2] * 0.45 * R];
-      spoke[axis] = 0.35 * t;
-      body.orientedBox(spoke, [radial, tangent, unit(axis)], [0.35 * R, 0.05 * R, 0.08 * t], c.dark);
-    }
+  body.prism([0, 0, 0], axis, -0.5 * t, 0, 0.34 * R, 8, darkSteel);
+  body.prism([0, 0, 0], axis, 0, 0.5 * t, 0.14 * R, 6, steel);
+  const sides = 8;
+  const corner = (index: number, radius: number, level: number): Vec3 => {
+    const angle = (index + 0.5) * 2 * Math.PI / sides;
+    const point: Vec3 = [0, 0, 0];
+    point[u] = Math.cos(angle) * radius;
+    point[v] = Math.sin(angle) * radius;
+    point[axis] = level;
+    return point;
+  };
+  for (let i = 0; i < sides; i++) {
+    // Corner index: outer edge (1), next corner of the octagon (2), front (4).
+    body.hexahedron(Array.from({ length: 8 }, (_, index) =>
+      corner(i + (index & 2 ? 1 : 0), index & 1 ? R : 0.78 * R, (index & 4 ? 0.46 : 0.2) * t)), c.base);
+  }
+  for (const spoke of [u, v]) {
+    const bar: Vec3 = [0, 0, 0];
+    bar[spoke] = 1.5 * R;
+    bar[spoke === u ? v : u] = 0.14 * R;
+    bar[axis] = 0.12 * t;
+    body.box(along(axis, 0.33 * t), bar, c.dark);
   }
 };
 
+/** Sign: a blank board on a post, framed, ready to show a text or an image on either side. */
 const sign: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
+  const rim = 0.06 * Math.min(w, h);
   body.box([0, y0 + 0.02 * h, 0], [0.6 * w, 0.04 * h, d], darkSteel);
-  body.box([0, y0 + 0.35 * h, 0], [0.06 * w, 0.7 * h, 0.3 * d], steel);
-  body.box([0, y0 + 0.82 * h, 0], [w, 0.36 * h, 0.5 * d], c.base);
-  const stripes = 5;
-  for (let i = 0; i < stripes; i++) {
-    body.box([-w / 2 + (i + 0.5) * w / stripes, y0 + 0.68 * h, 0], [w / stripes, 0.06 * h, 0.6 * d], i % 2 ? black : hazard);
-  }
-  body.box([0, y0 + 0.86 * h, 0], [0.12 * w, 0.18 * h, 0.6 * d], black);
+  body.box([0, y0 + 0.28 * h, 0], [0.06 * w, 0.48 * h, 0.3 * d], steel);
+  body.box([0, y0 + 0.75 * h, 0], [w, 0.5 * h, 0.5 * d - 2 * skin], c.base);
+  for (const side of [-1, 1] as const) body.face([0, y0 + 0.75 * h, 0], [w - 2 * rim, 0.5 * h - 2 * rim, 0.5 * d], 2, side, white);
 };
 
 const cableTray: Builder = ({ body }, { size, color }) => {
@@ -848,6 +918,7 @@ const cableTray: Builder = ({ body }, { size, color }) => {
   const cross: Axis = axis === 0 ? 2 : 0;
   const plate: Vec3 = [...size];
   plate[1] = 0.12 * size[1];
+  plate[cross] = 0.84 * size[cross];
   body.box([0, -0.44 * size[1], 0], plate, steel);
   for (const s of [-1, 1]) {
     const side: Vec3 = [...size];
@@ -862,11 +933,14 @@ const cableTray: Builder = ({ body }, { size, color }) => {
   });
 };
 
-const pallet: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Pallet: deck boards, three stringer boards across them, nine blocks. */
+const pallet: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
-  for (let i = 0; i < 5; i++) body.box([0, h / 2 - 0.15 * h, -d / 2 + (i + 0.5) * d / 5], [w, 0.3 * h, 0.7 * d / 5], c.base);
-  for (const x of [-0.42, 0, 0.42]) {
-    for (const z of [-0.4, 0, 0.4]) body.box([x * w, -0.2 * h, z * d], [0.14 * w, 0.6 * h, 0.16 * d], c.dark);
+  const put = fitted(size);
+  for (let i = 0; i < 5; i++) put(body, [-0.5, 0.5], [0.8, 1], [-0.5 + (i + 0.15) / 5, -0.5 + (i + 0.85) / 5], c.base);
+  for (const x of [-0.43, 0, 0.43]) {
+    put(body, [x - 0.07, x + 0.07], [0.64, 0.8], [-0.5, 0.5], c.light);
+    for (const z of [-0.42, 0, 0.42]) put(body, [x - 0.07, x + 0.07], [0, 0.64], [z - 0.08, z + 0.08], c.dark);
   }
 };
 
@@ -916,9 +990,11 @@ const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
   for (let step = 0; step < steps; step++) {
     // Tread `step` covers the run from step/steps to (step + 1)/steps, at height (step + 1)/steps.
     const top = (step + 1) / steps * h;
-    const centre: Vec3 = [0, -h / 2 + top / 2, 0];
+    // The tread lies just under its painted nosing stripe: no shared plane.
+    const lip = Math.min(skin, 0.1 * h / steps);
+    const centre: Vec3 = [0, -h / 2 + (top - lip) / 2, 0];
     centre[axis] = ((step + 0.5) / steps - 0.5) * run * rising;
-    const extent: Vec3 = [0, top, 0];
+    const extent: Vec3 = [0, top - lip, 0];
     extent[axis] = run / steps;
     extent[axis === 0 ? 2 : 0] = across;
     body.box(centre, extent, step % 2 ? c.base : c.light);
@@ -928,7 +1004,7 @@ const stairs: Builder = ({ body }, { size, color, slope = '+z' }) => {
     const noseSize: Vec3 = [0, 0.012, 0];
     noseSize[axis] = (run / steps) * 0.16;
     noseSize[axis === 0 ? 2 : 0] = across * 0.98;
-    body.box(nose, noseSize, step === steps - 1 ? hazard : c.dark);
+    body.face(nose, noseSize, 1, 1, step === steps - 1 ? hazard : c.dark);
   }
 };
 
@@ -947,7 +1023,7 @@ const platformBlock: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const trim = Math.min(0.06, 0.12 * Math.min(w, h, d));
   // Body up to just below the top; raised grip strips and corner posts reach the top face.
-  body.box([0, -trim / 4, 0], [w, h - trim / 2, d], c.base);
+  body.box([0, -trim / 4 + skin / 2, 0], [w - 2 * skin, h - trim / 2 - skin, d - 2 * skin], c.base);
   for (const a of [-1, 1]) for (const b of [-1, 1]) {
     body.box([a * (w - trim) / 2, 0, b * (d - trim) / 2], [trim, h, trim], c.dark);
   }
@@ -962,20 +1038,26 @@ const liftPlatform: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const border = Math.min(0.07, 0.12 * Math.min(w, d));
   body.box([0, -0.15 * h, 0], [w, 0.7 * h, d], darkSteel);
-  body.box([0, 0.35 * h, 0], [w - 2 * border, 0.3 * h, d - 2 * border], c.base);
+  // Deck and border share one level; the chevrons are painted just above it.
+  const lip = Math.min(skin, 0.05 * h);
+  const top = 0.3 * h - lip;
+  const y = 0.2 * h + top / 2;
+  body.box([0, y, 0], [w - 2 * border, top, d - 2 * border], c.base);
   const stripes = 6;
   for (const s of [-1, 1]) {
     for (let i = 0; i < stripes; i++) {
       const color = i % 2 ? black : hazard;
-      body.box([-w / 2 + (i + 0.5) * w / stripes, 0.35 * h, s * (d - border) / 2], [w / stripes, 0.3 * h, border], color);
-      body.box([s * (w - border) / 2, 0.35 * h, -d / 2 + border + (i + 0.5) * (d - 2 * border) / stripes], [border, 0.3 * h, (d - 2 * border) / stripes], color);
+      body.box([-w / 2 + (i + 0.5) * w / stripes, y, s * (d - border) / 2], [w / stripes, top, border], color);
+      body.box([s * (w - border) / 2, y, -d / 2 + border + (i + 0.5) * (d - 2 * border) / stripes], [border, top, (d - 2 * border) / stripes], color);
     }
   }
   for (const z of [-0.18, 0.12]) {
     for (const side of [-1, 1]) {
       const angle = side * 0.75;
-      body.orientedBox([side * 0.08 * w, 0.42 * h, z * d], [[Math.cos(angle), 0, Math.sin(angle)], [0, 1, 0], [-Math.sin(angle), 0, Math.cos(angle)]],
-        [0.12 * Math.min(w, d), 0.08 * h, 0.03 * Math.min(w, d)], c.light);
+      const [u, v] = [0.12 * Math.min(w, d), 0.03 * Math.min(w, d)];
+      const corner = (a: number, b: number): Vec3 =>
+        [side * 0.08 * w + a * u * Math.cos(angle) - b * v * Math.sin(angle), h / 2, z * d + a * u * Math.sin(angle) + b * v * Math.cos(angle)];
+      body.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), c.light, [0, 1, 0]);
     }
   }
 };
@@ -1013,12 +1095,18 @@ const lampFloor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.prism([0, 0, 0], 1, 0.29 * h, 0.31 * h, 0.9 * r, 8, warm);
 };
 
-/** Modelled pointing -Z, like the projector: the view turns it with the light yaw and pitch. */
-const lampSpot: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+/** Spotlight: the lamp is held by two pins in a U-shaped yoke bolted to the base. */
+const lampSpot: Builder = ({ body, light }, { size, color }) => {
   const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
   const r = 0.45 * Math.min(w, h);
-  body.box([0, -0.42 * h, 0.1 * d], [0.6 * w, 0.16 * h, 0.5 * d], darkSteel);
-  for (const s of [-1, 1]) body.box([s * 0.45 * w, -0.15 * h, 0.1 * d], [0.1 * w, 0.4 * h, 0.15 * d], steel);
+  put(body, [-0.3, 0.3], [0, 0.16], [-0.15, 0.35], darkSteel);
+  put(body, [-0.5, 0.5], [0.16, 0.2], [0.025, 0.175], steel);
+  for (const s of [-1, 1]) {
+    put(body, s < 0 ? [-0.5, -0.42] : [0.42, 0.5], [0.16, 0.64], [0.025, 0.175], steel);
+    body.box([s * (0.42 * w + 0.8 * r) / 2, 0.05 * h, 0.1 * d], [0.42 * w - 0.8 * r + 0.06 * w, 0.1 * h, 0.1 * d], black);
+  }
   body.prism([0, 0.05 * h, 0], 2, 0.5 * d, -0.35 * d, 0.85 * r, 8, c.base);
   body.prism([0, 0.05 * h, 0], 2, -0.35 * d, -0.45 * d, r, 8, black);
   light.prism([0, 0.05 * h, 0], 2, -0.45 * d, -0.5 * d, 0.8 * r, 8, warm);
@@ -1044,22 +1132,6 @@ const lightSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   light.prism([0, 0, 0], 1, 0.05 * h, h / 2, 0.65 * r, 8, c.light, 0.25 * r);
 };
 
-/** Flat arrow-and-ring silhouette in the XY plane: edge-on it casts a line, face-on a sign. */
-const shadowGlyph: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const t = d;
-  body.box([0, -0.1 * h, 0], [0.16 * w, 0.6 * h, t], c.base);
-  for (const side of [-1, 1]) {
-    const angle = side * 0.7;
-    body.orientedBox([side * 0.17 * w, 0.22 * h, 0], [[Math.cos(angle), Math.sin(angle), 0], [-Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]],
-      [0.2 * Math.min(w, h), 0.07 * Math.min(w, h), t / 2], c.base);
-  }
-  body.box([0, -0.45 * h, 0], [0.7 * w, 0.1 * h, t], c.dark);
-  for (const side of [-1, 1]) body.box([side * 0.4 * w, -0.3 * h, 0], [0.12 * w, 0.2 * h, t], c.dark);
-};
-
-
-
 // ---- Kit lot 4: rooms of a human building — office, break room, living room, storage (front +Z). ----
 
 const desk: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -1073,48 +1145,82 @@ const desk: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([-0.07 * w, y0 + 0.72 * h, -0.44 * d], [0.76 * w, 0.4 * h, 0.03 * d], c.dark);
 };
 
-const officeChair: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Office chair: star base, gas column, seat, a spine holding the backrest and armrests on their posts. */
+const officeChair: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
   const y0 = -h / 2;
-  const r = 0.5 * Math.min(w, d);
+  const r = 0.48 * Math.min(w, d);
   for (let i = 0; i < 5; i++) {
     const a = i * 2 * Math.PI / 5;
-    body.box([Math.sin(a) * 0.45 * r, y0 + 0.04 * h, Math.cos(a) * 0.45 * r], [Math.abs(Math.cos(a)) * 0.08 * r + Math.abs(Math.sin(a)) * 0.9 * r, 0.05 * h, Math.abs(Math.sin(a)) * 0.08 * r + Math.abs(Math.cos(a)) * 0.9 * r], darkSteel);
+    const along: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+    body.orientedBox([along[0] * r / 2, y0 + 0.025 * h, along[2] * r / 2], [along, [0, 1, 0], [along[2], 0, -along[0]]], [r / 2, 0.025 * h, 0.07 * r], darkSteel);
   }
-  body.prism([0, 0, 0], 1, y0 + 0.06 * h, y0 + 0.44 * h, 0.06 * r, 6, steel);
-  body.box([0, y0 + 0.48 * h, 0.05 * d], [0.9 * w, 0.08 * h, 0.85 * d], c.base);
-  body.box([0, y0 + 0.77 * h, -0.42 * d], [0.85 * w, 0.44 * h, 0.1 * d], c.base);
-  for (const side of [-1, 1]) body.box([side * 0.45 * w, y0 + 0.6 * h, 0], [0.08 * w, 0.04 * h, 0.5 * d], black);
+  body.prism([0, 0, 0], 1, y0 + 0.05 * h, y0 + 0.44 * h, 0.09 * r, 6, steel);
+  put(body, [-0.45, 0.45], [0.44, 0.52], [-0.42, 0.45], c.base);
+  put(body, [-0.07, 0.07], [0.46, 0.72], [-0.48, -0.4], black);
+  put(body, [-0.4, 0.4], [0.6, 0.98], [-0.46, -0.36], c.base);
+  for (const side of [-1, 1]) {
+    const x: [number, number] = side < 0 ? [-0.47, -0.42] : [0.42, 0.47];
+    put(body, x, [0.48, 0.66], [-0.02, 0.06], black);
+    put(body, side < 0 ? [-0.49, -0.4] : [0.4, 0.49], [0.66, 0.7], [-0.2, 0.26], black);
+  }
 };
 
-const printer: Builder = ({ body, light }, { size: [w, h, d] }) => {
-  const y0 = -h / 2;
-  body.box([0, y0 + 0.4 * h, 0], [w, 0.8 * h, d], rgb('#d9dde0'));
-  body.box([0, y0 + 0.88 * h, -0.1 * d], [0.9 * w, 0.16 * h, 0.7 * d], rgb('#9aa3a8'));
-  body.box([0, y0 + 0.3 * h, 0.45 * d], [0.7 * w, 0.06 * h, 0.1 * d], darkSteel);
-  body.box([0, y0 + 0.55 * h, 0.46 * d], [0.6 * w, 0.03 * h, 0.08 * d], white);
-  light.box([0.38 * w, y0 + 0.7 * h, 0.495 * d], [0.06 * w, 0.06 * h, 0.01 * d], rgb('#5bd16b'));
+/** Printer: a stack of blank paper stands in the rear feeder, printed sheets come out on the front tray. */
+const printer: Builder = ({ body, light }, { size }) => {
+  const put = fitted(size);
+  const [w, h, d] = size;
+  const [shell, cover] = [rgb('#d9dde0'), rgb('#9aa3a8')];
+  put(body, [-0.5, 0.5], [0, 0.62], [-0.5, 0.26], shell);
+  put(body, [-0.46, 0.46], [0.62, 0.7], [-0.3, 0.22], cover);
+  // Rear feeder: a back rest and the paper stack going down into the machine.
+  put(body, [-0.4, 0.4], [0.5, 1], [-0.48, -0.42], cover);
+  put(body, [-0.33, 0.33], [0.5, 0.95], [-0.42, -0.34], white);
+  // Front: the slot, the tray under it and the printed sheets lying on the tray.
+  body.face([0, -0.2 * h, 0.26 * d], [0.72 * w, 0.1 * h, 2 * skin], 2, 1, black);
+  put(body, [-0.38, 0.38], [0.18, 0.23], [0.1, 0.5], darkSteel);
+  put(body, [-0.31, 0.31], [0.23, 0.26], [0.1, 0.46], white);
+  light.face([0.4 * w, 0.04 * h, 0.26 * d], [0.06 * w, 0.06 * h, 2 * skin], 2, 1, rgb('#5bd16b'));
 };
 
-const waterCooler: Builder = ({ body }, { size: [w, h, d] }) => {
+/** Water cooler: a cabinet with a dispensing alcove and two taps, under an upturned bottle. */
+const waterCooler: Builder = ({ body }, { size }) => {
+  const put = fitted(size);
+  const [w, h, d] = size;
   const y0 = -h / 2;
   const r = 0.5 * Math.min(w, d);
-  body.box([0, y0 + 0.36 * h, 0], [w, 0.72 * h, d], white);
-  body.box([0, y0 + 0.55 * h, 0.48 * d], [0.5 * w, 0.12 * h, 0.04 * d], darkSteel);
-  for (const [x, color] of [[-0.15, '#2a7de1'], [0.15, '#d1495b']] as const) body.box([x * w, y0 + 0.6 * h, 0.5 * d - 0.03 * d], [0.08 * w, 0.04 * h, 0.06 * d], rgb(color));
-  body.prism([0, 0, 0], 1, y0 + 0.72 * h, y0 + h, 0.85 * r, 8, glass, 0.6 * r);
+  put(body, [-0.5, 0.5], [0, 0.36], [-0.5, 0.5], white);
+  put(body, [-0.5, 0.5], [0.36, 0.52], [-0.5, 0.2], white);
+  put(body, [-0.5, 0.5], [0.52, 0.62], [-0.5, 0.5], white);
+  body.face([0, y0 + 0.36 * h, 0.35 * d], [0.7 * w, 2 * skin, 0.24 * d], 1, 1, darkSteel);
+  for (const [x, tap] of [[-0.16, '#2a7de1'], [0.16, '#d1495b']] as const) put(body, [x - 0.05, x + 0.05], [0.46, 0.52], [0.2, 0.34], rgb(tap));
+  // The bottle stands neck down in a collar: neck, shoulder, body, rounded base.
+  const levels: [number, number][] = [[0.62, 0.72], [0.65, 0.3], [0.7, 0.3], [0.78, 0.84], [0.96, 0.84], [1, 0.62]];
+  for (let i = 0; i + 1 < levels.length; i++) {
+    const [low, from] = levels[i]!;
+    const [high, to] = levels[i + 1]!;
+    body.prism([0, 0, 0], 1, y0 + low * h, y0 + high * h, from * r, 8, i === 0 ? darkSteel : glass, i === 0 ? from * r : to * r);
+  }
 };
 
+/** Coat stand: a round foot, a pole and four hooks rising from its top. */
 const coatRack: Builder = ({ body }, { size: [w, h, d] }) => {
   const y0 = -h / 2;
   const r = 0.5 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.03 * h, 0.8 * r, 8, darkSteel);
-  body.prism([0, 0, 0], 1, y0 + 0.03 * h, y0 + 0.97 * h, 0.06 * r, 6, wood);
+  body.prism([0, 0, 0], 1, y0, y0 + 0.025 * h, 0.8 * r, 8, darkSteel, 0.7 * r);
+  body.prism([0, 0, 0], 1, y0 + 0.025 * h, y0 + 0.96 * h, 0.08 * r, 6, wood);
+  body.prism([0, 0, 0], 1, y0 + 0.96 * h, y0 + h, 0.14 * r, 6, rgb('#6e5033'), 0.06 * r);
+  const rise = 0.6;
+  const reach = Math.min(1.05 * r, 0.14 * h);
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2 + Math.PI / 4;
-    body.box([Math.sin(a) * 0.3 * r, y0 + 0.93 * h, Math.cos(a) * 0.3 * r], [0.5 * r * Math.abs(Math.sin(a)) + 0.05 * r, 0.03 * h, 0.5 * r * Math.abs(Math.cos(a)) + 0.05 * r], wood);
+    const out: Vec3 = [Math.sin(a) * Math.cos(rise), Math.sin(rise), Math.cos(a) * Math.cos(rise)];
+    const flat: Vec3 = [Math.cos(a), 0, -Math.sin(a)];
+    const up: Vec3 = [-Math.sin(a) * Math.sin(rise), Math.cos(rise), -Math.cos(a) * Math.sin(rise)];
+    body.orientedBox([out[0] * reach / 2, y0 + 0.84 * h + out[1] * reach / 2, out[2] * reach / 2], [out, flat, up], [reach / 2, 0.05 * r, 0.05 * r], rgb('#6e5033'));
   }
-  body.box([0.2 * r, y0 + 0.7 * h, 0.2 * r], [0.7 * r, 0.4 * h, 0.35 * r], rgb('#3d5a80'));
 };
 
 const corkboard: Builder = ({ body }, { size }) => {
@@ -1133,18 +1239,26 @@ const corkboard: Builder = ({ body }, { size }) => {
   notes.forEach((color, i) => plane(-0.34 + i * 0.17, (i % 2 ? 0.18 : -0.12), 0.13, 0.22 + (i % 3) * 0.04, 0.2, 0.38, rgb(color)));
 };
 
+/** Cardboard box: tape over the top seam, folded down both ends, and a shipping label. */
 const cardboardBox: Builder = ({ body }, { size: [w, h, d] }) => {
-  body.box([0, 0, 0], [w, h, d], rgb('#b78a55'));
-  body.box([0, h / 2 - 0.015 * h, 0], [0.15 * w, 0.03 * h, d], rgb('#d8c49a'));
-  body.box([0, 0.1 * h, 0.49 * d], [0.4 * w, 0.25 * h, 0.02 * d], white);
+  const lip = Math.min(skin, 0.02 * Math.min(h, d));
+  const tape = rgb('#d8c49a');
+  body.box([0, -lip / 2, 0], [w, h - lip, d - 2 * lip], rgb('#b78a55'));
+  body.face([0, 0, 0], [0.16 * w, h, d - 2 * lip], 1, 1, tape);
+  for (const side of [-1, 1] as const) body.face([0, 0.38 * h - lip / 2, 0], [0.16 * w, 0.24 * h - lip, d], 2, side, tape);
+  body.face([-0.22 * w, -0.08 * h, 0], [0.34 * w, 0.26 * h, d - lip], 2, 1, white);
+  body.face([-0.22 * w, -0.14 * h, 0], [0.26 * w, 0.05 * h, d], 2, 1, black);
 };
 
-const fridge: Builder = ({ body }, { size: [w, h, d] }) => {
-  const y0 = -h / 2;
-  body.box([0, 0, -0.03 * d], [w, h, 0.94 * d], rgb('#e4e8ea'));
-  body.box([0, y0 + 0.36 * h, 0.47 * d], [0.96 * w, 0.68 * h, 0.06 * d], white);
-  body.box([0, y0 + 0.86 * h, 0.47 * d], [0.96 * w, 0.26 * h, 0.06 * d], white);
-  for (const y of [0.5, 0.8]) body.box([0.4 * w, y0 + y * h, 0.485 * d], [0.04 * w, 0.14 * h, 0.03 * d], steel);
+/** Fridge: a freezer door over the main door, each with a bar handle standing proud. */
+const fridge: Builder = ({ body }, { size }) => {
+  const put = fitted(size);
+  put(body, [-0.46, 0.46], [0, 0.02], [-0.46, 0.4], darkSteel);
+  put(body, [-0.5, 0.5], [0.02, 1], [-0.5, 0.42], rgb('#e4e8ea'));
+  put(body, [-0.48, 0.48], [0.03, 0.66], [0.42, 0.47], white);
+  put(body, [-0.48, 0.48], [0.68, 0.99], [0.42, 0.47], white);
+  put(body, [0.36, 0.4], [0.4, 0.62], [0.47, 0.5], steel);
+  put(body, [0.36, 0.4], [0.72, 0.9], [0.47, 0.5], steel);
 };
 
 const kitchenCounter: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -1161,50 +1275,86 @@ const kitchenCounter: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([0.2 * w, h / 2 - 0.08 * h, -0.4 * d], [0.03 * w, 0.06 * h, 0.06 * d], steel);
 };
 
-const coffeeMachine: Builder = ({ body, light }, { size: [w, h, d] }) => {
-  const y0 = -h / 2;
-  body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], black);
-  body.box([0, y0 + 0.55 * h, -0.2 * d], [w, 0.9 * h, 0.6 * d], darkSteel);
-  body.box([0, y0 + 0.85 * h, 0.2 * d], [w, 0.3 * h, 0.4 * d], darkSteel);
-  body.prism([0, 0, 0.15 * d], 1, y0 + 0.1 * h, y0 + 0.32 * h, 0.18 * Math.min(w, d), 8, white);
-  light.box([0.3 * w, y0 + 0.88 * h, 0.4 * d], [0.12 * w, 0.06 * h, 0.02 * d], rgb('#ff8a3d'));
-};
-
-const microwave: Builder = ({ body, light }, { size: [w, h, d] }) => {
-  body.box([0, 0, 0], [w, h, d], rgb('#d4d8db'));
-  body.box([-0.12 * w, 0, 0.48 * d], [0.66 * w, 0.8 * h, 0.04 * d], black);
-  body.box([0.33 * w, 0, 0.48 * d], [0.26 * w, 0.8 * h, 0.04 * d], darkSteel);
-  light.box([0.33 * w, 0.25 * h, 0.49 * d], [0.18 * w, 0.12 * h, 0.02 * d], rgb('#5bd16b'));
-};
-
-const vendingMachine: Builder = ({ body, light }, { size: [w, h, d], color }) => {
+/** Mug with its handle: goes under the coffee machine or on a desk. */
+const mug: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  const y0 = -h / 2;
-  // Cabinet with a recessed, dark display: the products show (no opaque glass in front).
-  body.box([0, 0, -0.06 * d], [w, h, 0.88 * d], c.dark);
-  body.box([-0.12 * w, y0 + 0.6 * h, 0.39 * d], [0.66 * w, 0.66 * h, 0.02 * d], black);
-  for (const x of [-0.46, 0.22]) body.box([x * w, y0 + 0.6 * h, 0.44 * d], [0.04 * w, 0.68 * h, 0.12 * d], c.base);
-  for (const y of [0.26, 0.94]) body.box([-0.12 * w, y0 + y * h, 0.44 * d], [0.72 * w, 0.03 * h, 0.12 * d], c.base);
-  const colors = ['#d1495b', '#2a9d8f', '#e9c46a', '#3d5a80'];
+  const r = 0.36 * Math.min(w, d);
+  const lip = Math.min(2 * skin, 0.06 * h);
+  body.prism([-0.12 * w, 0, 0], 1, -h / 2, h / 2 - lip, r, 8, c.base);
+  body.disc([-0.12 * w, h / 2, 0], 1, 0.8 * r, 8, rgb('#3a2418'), 1);
+  body.box([0.33 * w, 0, 0], [0.3 * w, 0.5 * h, 0.14 * d], c.base);
+};
+/** Coffee machine: the cup is a separate object (asset `mug`) standing on the drip tray. */
+const coffeeMachine: Builder = ({ body, light }, { size }) => {
+  const put = fitted(size);
+  const [w, h, d] = size;
+  put(body, [-0.5, 0.5], [0, 0.1], [-0.5, 0.5], black);
+  put(body, [-0.5, 0.5], [0.1, 1], [-0.5, 0.1], darkSteel);
+  put(body, [-0.5, 0.5], [0.7, 1], [0.1, 0.4], darkSteel);
+  put(body, [-0.08, 0.08], [0.62, 0.7], [0.18, 0.32], black);
+  body.face([0, -0.4 * h, 0.28 * d], [0.7 * w, 2 * skin, 0.3 * d], 1, 1, steel);
+  light.face([0.3 * w, 0.38 * h, 0.4 * d], [0.12 * w, 0.06 * h, 2 * skin], 2, 1, rgb('#ff8a3d'));
+};
+
+/** Microwave: a door with its dark window and a handle, a control panel with a display and two dials. */
+const microwave: Builder = ({ body, light }, { size }) => {
+  const put = fitted(size);
+  const [w, h, d] = size;
+  const lip = Math.min(2 * skin, 0.01 * d);
+  const front = 0.5 - lip / d;
+  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.46], rgb('#d4d8db'));
+  put(body, [-0.48, 0.2], [0.06, 0.94], [0.46, front], rgb('#b9bfc4'));
+  put(body, [0.22, 0.48], [0.06, 0.94], [0.46, front], darkSteel);
+  body.face([-0.17 * w, 0, 0.5 * d - skin], [0.52 * w, 0.62 * h, 0], 2, 1, black);
+  body.face([0.165 * w, 0, 0.5 * d], [0.03 * w, 0.7 * h, 0], 2, 1, steel);
+  light.face([0.35 * w, 0.26 * h, 0.5 * d], [0.2 * w, 0.14 * h, 0], 2, 1, rgb('#5bd16b'));
+  for (const y of [0, -0.24]) body.disc([0.35 * w, y * h, 0.5 * d], 2, 0.09 * Math.min(w, h), 8, steel, 1);
+};
+
+/** Vending machine: products behind a recessed window, a control column, a delivery bin and a lit banner. */
+const vendingMachine: Builder = ({ body, light }, { size, color }) => {
+  const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
+  const lip = Math.min(2 * skin, 0.01 * d);
+  const front = 0.5 - lip / d;
+  /** Flat rectangle looking forward, at depth `z` (fractions of the box, as `fitted`). */
+  const flat = (m: Mesher, x: readonly [number, number], y: readonly [number, number], z: number, tint: RGB) =>
+    m.face([(x[0] + x[1]) / 2 * w, ((y[0] + y[1]) / 2 - 0.5) * h, z * d], [(x[1] - x[0]) * w, (y[1] - y[0]) * h, 0], 2, 1, tint);
+  put(body, [-0.47, 0.47], [0, 0.03], [-0.46, 0.44], darkSteel);
+  put(body, [-0.5, 0.5], [0.03, 1], [-0.5, 0.38], c.base);
+  put(body, [-0.5, -0.44], [0.3, 0.93], [0.38, front], c.base);
+  put(body, [-0.5, 0.5], [0.93, 1], [0.38, front], c.base);
+  put(body, [0.2, 0.5], [0.3, 0.93], [0.38, front], c.base);
+  put(body, [-0.5, 0.5], [0.03, 0.3], [0.38, front], c.base);
+  // Behind the window: four shelves of products.
+  const [pane, stock] = [0.38 + skin / d, 0.38 + 3 * skin / d];
+  flat(body, [-0.44, 0.2], [0.3, 0.93], pane, rgb('#16232b'));
+  const tints = ['#d1495b', '#2a9d8f', '#e9c46a', '#3d5a80'];
   for (let row = 0; row < 4; row++) {
-    body.box([-0.12 * w, y0 + (0.3 + row * 0.16) * h, 0.43 * d], [0.64 * w, 0.012 * h, 0.08 * d], steel);
-    for (let col = 0; col < 3; col++) {
-      body.box([(-0.32 + col * 0.2) * w, y0 + (0.35 + row * 0.16) * h, 0.43 * d], [0.13 * w, 0.08 * h, 0.06 * d], rgb(colors[(row + col) % 4]!));
+    const y = 0.33 + row * 0.15;
+    flat(body, [-0.43, 0.19], [y, y + 0.012], stock, steel);
+    for (let col = 0; col < 4; col++) {
+      const x = -0.41 + col * 0.15;
+      flat(body, [x, x + 0.11], [y + 0.012, y + 0.105], stock, rgb(tints[(row + col) % 4]!));
     }
   }
-  // Coin panel, delivery slot, lit selection screen.
-  body.box([0.34 * w, y0 + 0.55 * h, 0.44 * d], [0.22 * w, 0.5 * h, 0.12 * d], c.base);
-  body.box([-0.12 * w, y0 + 0.13 * h, 0.44 * d], [0.6 * w, 0.1 * h, 0.12 * d], black);
-  light.box([0.34 * w, y0 + 0.72 * h, 0.49 * d], [0.16 * w, 0.08 * h, 0.02 * d], rgb('#7fe8ff'));
-  light.box([-0.12 * w, y0 + 0.92 * h, 0.49 * d], [0.6 * w, 0.03 * h, 0.02 * d], rgb('#fff1c1'));
+  // Control column: selection screen, keypad, coin slot. Then the delivery bin and the banner.
+  flat(light, [0.25, 0.45], [0.74, 0.84], 0.5, rgb('#7fe8ff'));
+  flat(body, [0.27, 0.43], [0.52, 0.7], 0.5, black);
+  flat(body, [0.32, 0.38], [0.4, 0.46], 0.5, steel);
+  flat(body, [-0.4, 0.16], [0.08, 0.24], 0.5 - lip / (2 * d), black);
+  flat(body, [-0.4, 0.16], [0.2, 0.24], 0.5, steel);
+  flat(light, [-0.46, 0.46], [0.945, 0.985], 0.5, rgb('#fff1c1'));
 };
 
 const armchair: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
-  body.box([0, y0 + 0.27 * h, 0.05 * d], [w, 0.34 * h, 0.9 * d], c.base);
+  // The seat base sits between the armrests, which go down to the feet.
+  body.box([0, y0 + 0.27 * h, 0.05 * d], [0.68 * w, 0.34 * h, 0.9 * d], c.base);
   body.box([0, y0 + 0.64 * h, -0.38 * d], [w, 0.72 * h, 0.24 * d], c.dark);
-  for (const side of [-1, 1]) body.box([side * 0.42 * w, y0 + 0.5 * h, 0.05 * d], [0.16 * w, 0.4 * h, 0.9 * d], c.dark);
+  for (const side of [-1, 1]) body.box([side * 0.42 * w, y0 + 0.4 * h, 0.05 * d], [0.16 * w, 0.6 * h, 0.9 * d], c.dark);
   body.box([0, y0 + 0.47 * h, 0.1 * d], [0.66 * w, 0.08 * h, 0.66 * d], c.light);
   for (const x of [-0.42, 0.42]) for (const z of [-0.4, 0.4]) body.box([x * w, y0 + 0.05 * h, z * d], [0.08 * w, 0.1 * h, 0.08 * d], darkSteel);
 };
@@ -1214,23 +1364,26 @@ const coffeeTable: Builder = ({ body }, { size: [w, h, d], color }) => {
   const y0 = -h / 2;
   body.box([0, h / 2 - 0.06 * h, 0], [w, 0.12 * h, d], c.base);
   body.box([0, y0 + 0.2 * h, 0], [0.9 * w, 0.06 * h, 0.85 * d], c.dark);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * 0.45 * w, 0, z * 0.42 * d], [0.05 * w, h, 0.08 * d], c.dark);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) body.box([x * 0.45 * w, -0.06 * h, z * 0.42 * d], [0.05 * w, 0.88 * h, 0.08 * d], c.dark);
 };
 
+/** Rug: one slab; the field, the two end stripes and the medallion are woven flat, one above the other. */
 const rug: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  body.box([0, 0, 0], [w, h, d], c.dark);
-  body.box([0, 0.1 * h, 0], [0.86 * w, 0.8 * h, 0.8 * d], c.base);
-  body.box([0, 0.2 * h, 0], [0.5 * w, 0.6 * h, 0.4 * d], c.light);
+  const lip = Math.min(skin, 0.15 * h);
+  body.box([0, -lip, 0], [w, h - 2 * lip, d], c.dark);
+  body.face([0, -lip, 0], [0.9 * w, h, 0.84 * d], 1, 1, c.base);
+  for (const x of [-0.36, 0.36]) body.face([x * w, 0, 0], [0.05 * w, h, 0.76 * d], 1, 1, c.light);
+  body.face([0, 0, 0], [0.4 * w, h, 0.4 * d], 1, 1, c.light);
 };
 
 const tvStand: Builder = ({ body, light }, { size: [w, h, d] }) => {
   const y0 = -h / 2;
-  body.box([0, y0 + 0.2 * h, 0], [w, 0.4 * h, d], wood);
-  for (const x of [-0.25, 0.25]) body.box([x * w, y0 + 0.2 * h, 0.49 * d], [0.44 * w, 0.32 * h, 0.02 * d], rgb('#6e5033'));
+  body.box([0, y0 + 0.2 * h, -skin / 2], [w, 0.4 * h, d - skin], wood);
+  for (const x of [-0.25, 0.25]) body.face([x * w, y0 + 0.2 * h, 0.49 * d], [0.44 * w, 0.32 * h, 0.02 * d], 2, 1, rgb('#6e5033'));
   body.box([0, y0 + 0.44 * h, -0.1 * d], [0.3 * w, 0.06 * h, 0.4 * d], black);
   body.box([0, y0 + 0.72 * h, -0.1 * d], [0.92 * w, 0.52 * h, 0.12 * d], black);
-  light.box([0, y0 + 0.72 * h, -0.03 * d], [0.86 * w, 0.46 * h, 0.01 * d], rgb('#203a4a'));
+  light.face([0, y0 + 0.72 * h, -0.04 * d], [0.86 * w, 0.46 * h, 2 * skin], 2, 1, rgb('#203a4a'));
 };
 
 const storageRack: Builder = ({ body }, { size: [w, h, d], color }) => {
@@ -1258,68 +1411,124 @@ const stackedBoxes: Builder = ({ body }, { size: [w, h, d] }) => {
 
 // ---- Kit lot 3: furniture and equipment for offices, laboratories and workshops (front +Z). ----
 
+/** Whiteboard: a framed writing surface, a tray under it with two markers. */
 const whiteboard: Builder = ({ body }, { size: [w, h, d] }) => {
-  body.box([0, 0, -0.1 * d], [w, h, 0.8 * d], steel);
-  body.box([0, 0.03 * h, 0.1 * d], [0.94 * w, 0.86 * h, 0.4 * d], white);
-  body.box([0, -0.46 * h, 0.25 * d], [0.6 * w, 0.06 * h, 0.5 * d], steel);
-  for (const [x, color] of [[-0.25, '#d1495b'], [-0.15, '#1f6fd1'], [-0.05, '#1b1f23']] as const) {
-    body.box([x * w, -0.42 * h, 0.4 * d], [0.06 * w, 0.03 * h, 0.2 * d], rgb(color));
+  const lip = Math.min(skin, 0.05 * d);
+  body.box([0, 0, -0.1 * d - lip / 2], [w, h, 0.8 * d - lip], steel);
+  body.face([0, 0.03 * h, 0.3 * d], [0.94 * w, 0.86 * h, 0], 2, 1, white);
+  body.box([0, -0.47 * h, 0.35 * d], [0.6 * w, 0.06 * h, 0.3 * d], steel);
+  for (const [x, color] of [[-0.2, '#d1495b'], [-0.08, '#1f6fd1']] as const) {
+    body.box([x * w, -0.425 * h, 0.4 * d], [0.07 * w, 0.03 * h, 0.2 * d], rgb(color));
   }
 };
 
+/** Filing cabinet: four drawer fronts, each with a handle and a label holder. */
 const filingCabinet: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  body.box([0, 0, -0.02 * d], [w, h, 0.96 * d], c.base);
+  const lip = Math.min(2 * skin, 0.01 * d);
+  body.box([0, 0, -0.03 * d], [w, h, 0.94 * d], c.base);
   for (let i = 0; i < 4; i++) {
     const y = -h / 2 + (i + 0.5) * h / 4;
-    body.box([0, y, 0.47 * d], [0.9 * w, 0.22 * h, 0.06 * d], c.light);
-    body.box([0, y + 0.04 * h, 0.495 * d], [0.3 * w, 0.025 * h, 0.01 * d], darkSteel);
+    body.box([0, y, 0.47 * d - lip / 2], [0.9 * w, 0.22 * h, 0.06 * d - lip], c.light);
+    body.face([0, y + 0.05 * h, 0.5 * d], [0.34 * w, 0.025 * h, 0], 2, 1, darkSteel);
+    body.face([0, y - 0.02 * h, 0.5 * d], [0.2 * w, 0.035 * h, 0], 2, 1, white);
   }
 };
 
-const plant: Builder = ({ body }, { size: [w, h, d] }) => {
+/** Snake plant: stiff blades of different heights fanning out of the pot. */
+const plantSnake: Builder = ({ body }, { size }) => {
+  const [w, h, d] = size;
   const y0 = -h / 2;
   const r = 0.5 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.32 * h, 0.7 * r, 8, rgb('#b0603c'), 0.85 * r);
-  body.prism([0, 0, 0], 1, y0 + 0.3 * h, y0 + 0.34 * h, 0.8 * r, 8, rgb('#4a3423'));
-  body.prism([0, 0, 0], 1, y0 + 0.33 * h, y0 + 0.55 * h, 0.05 * r, 5, rgb('#5a4430'));
-  // Foliage: a few tilted leaf clusters around a crown (still a dozen boxes at most).
-  const leaf = rgb('#3f8f4a');
-  const leafDark = rgb('#2f6b38');
-  const leafLight = rgb('#5aa863');
-  body.frustum([0, y0 + 0.62 * h, 0], [1.1 * r, 0.3 * h, 1.1 * r], [0.7 * r, 0.7 * r], leafDark);
-  for (let i = 0; i < 5; i++) {
-    const a = i * 2 * Math.PI / 5 + 0.3;
-    const out = 0.45 * r;
-    const axes: [Vec3, Vec3, Vec3] = [[Math.cos(a), 0, -Math.sin(a)], [0.35 * Math.sin(a), 0.94, 0.35 * Math.cos(a)], [Math.sin(a), -0.3, Math.cos(a)]];
-    body.orientedBox([Math.sin(a) * out, y0 + (0.72 + 0.06 * (i % 2)) * h, Math.cos(a) * out], axes, [0.3 * r, Math.min(0.16 * h, 0.5 * r), 0.07 * r], i % 2 ? leaf : leafLight);
+  const soil = plantPot(body, size);
+  const blades = 7;
+  for (let i = 0; i < blades; i++) {
+    const a = i * 2.4;
+    const radial: Vec3 = [Math.sin(a), 0, Math.cos(a)];
+    const side: Vec3 = [Math.cos(a), 0, -Math.sin(a)];
+    const height = (0.62 + 0.38 * ((i * 5) % blades) / (blades - 1)) * (h - soil);
+    const [foot, tip] = [i ? 0.3 * r : 0, i ? 0.72 * r : 0];
+    // Corner index: tip (1), far edge (2), outer face (4).
+    body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
+      const out = (index & 1 ? tip : foot) + (index & 4 ? 0.05 : -0.05) * r;
+      const across = (index & 2 ? 1 : -1) * (index & 1 ? 0.07 : 0.2) * r;
+      return [radial[0] * out + side[0] * across, y0 + soil + (index & 1 ? height : -0.02 * h), radial[2] * out + side[2] * across];
+    }), [leaf, leafLight, leafDark][i % 3]!);
   }
-  body.frustum([0, y0 + 0.9 * h, 0], [0.9 * r, 0.2 * h, 0.9 * r], [0.25 * r, 0.25 * r], leaf);
+};
+/** Cactus: a ribless column with two bent arms. */
+const plantCactus: Builder = ({ body }, { size }) => {
+  const [w, h, d] = size;
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  const soil = plantPot(body, size);
+  const tall = h - soil;
+  const trunk = 0.3 * r;
+  body.prism([0, 0, 0], 1, y0 + soil, y0 + soil + 0.9 * tall, trunk, 6, leaf);
+  body.prism([0, 0, 0], 1, y0 + soil + 0.9 * tall, y0 + h, trunk, 6, leafLight, 0.5 * trunk);
+  for (const [side, low, high] of [[-1, 0.36, 0.74], [1, 0.5, 0.86]] as const) {
+    const arm = 0.62 * trunk;
+    body.box([side * 0.5 * r, y0 + soil + low * tall, 0], [0.56 * r, 2 * arm, 1.6 * arm], leafDark);
+    body.prism([side * 0.72 * r, 0, 0], 1, y0 + soil + low * tall + arm, y0 + soil + high * tall, 0.9 * arm, 6, leaf, 0.6 * arm);
+  }
+};
+/** Terracotta pot with its rim and soil; returns the height of the soil above the floor. */
+function plantPot(body: Mesher, [w, h, d]: Vec3) {
+  const r = 0.5 * Math.min(w, d);
+  const top = Math.min(0.32 * h, 1.5 * r);
+  const y0 = -h / 2;
+  body.prism([0, 0, 0], 1, y0, y0 + 0.86 * top, 0.52 * r, 8, rgb('#b0603c'), 0.7 * r);
+  body.prism([0, 0, 0], 1, y0 + 0.86 * top, y0 + top, 0.76 * r, 8, rgb('#c97a50'));
+  body.disc([0, y0 + top + skin / 2, 0], 1, 0.64 * r, 8, rgb('#4a3423'), 1);
+  return top;
+}
+const leaf = rgb('#3f8f4a');
+const leafDark = rgb('#2f6b38');
+const leafLight = rgb('#5aa863');
+/** Potted shrub: a short trunk under three faceted tiers of foliage. */
+const plant: Builder = ({ body }, { size }) => {
+  const [w, h, d] = size;
+  const y0 = -h / 2;
+  const r = 0.5 * Math.min(w, d);
+  const soil = plantPot(body, size);
+  const crown = y0 + soil + 0.3 * (h - soil);
+  body.prism([0, 0, 0], 1, y0 + soil, crown + 0.05 * h, 0.07 * r, 5, rgb('#5a4430'));
+  const tiers: [number, number, number, RGB][] = [[0, 0.5, 0.98, leafDark], [0.34, 0.98, 0.8, leaf], [0.66, 0.8, 0.28, leafLight]];
+  tiers.forEach(([from, low, high, color], i) => {
+    const next = tiers[i + 1]?.[0] ?? 1;
+    body.prism([0, 0, 0], 1, crown + from * (h / 2 - crown), crown + next * (h / 2 - crown), low * r, 6, color, high * r, i * 0.5);
+  });
 };
 
-const sofa: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Sofa: the seat base sits between armrests that go down to the feet; seat and back cushions. */
+const sofa: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
-  const y0 = -h / 2;
-  body.box([0, y0 + 0.25 * h, 0.05 * d], [w, 0.3 * h, 0.9 * d], c.base);
-  body.box([0, y0 + 0.65 * h, -0.38 * d], [w, 0.7 * h, 0.24 * d], c.dark);
-  for (const side of [-1, 1]) body.box([side * 0.45 * w, y0 + 0.5 * h, 0.05 * d], [0.1 * w, 0.5 * h, 0.9 * d], c.dark);
-  for (const x of [-0.2, 0.2]) body.box([x * w, y0 + 0.44 * h, 0.08 * d], [0.38 * w, 0.1 * h, 0.7 * d], c.light);
-  for (const x of [-0.45, 0.45]) for (const z of [-0.4, 0.4]) body.box([x * w, y0 + 0.05 * h, z * d], [0.06 * w, 0.1 * h, 0.06 * d], darkSteel);
+  const put = fitted(size);
+  put(body, [-0.4, 0.4], [0.1, 0.4], [-0.4, 0.5], c.base);
+  put(body, [-0.5, 0.5], [0.3, 1], [-0.5, -0.26], c.dark);
+  for (const side of [-1, 1]) {
+    put(body, side < 0 ? [-0.5, -0.4] : [0.4, 0.5], [0.1, 0.75], [-0.4, 0.5], c.dark);
+    const x: [number, number] = side < 0 ? [-0.39, -0.01] : [0.01, 0.39];
+    put(body, x, [0.4, 0.5], [-0.26, 0.47], c.light);
+    put(body, x, [0.5, 0.88], [-0.26, -0.13], c.base);
+    for (const z of [-0.4, 0.4]) put(body, side < 0 ? [-0.48, -0.42] : [0.42, 0.48], [0, 0.1], [z - 0.03, z + 0.03], darkSteel);
+  }
 };
 
 const bookcase: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  body.box([0, 0, -0.45 * d], [w, h, 0.1 * d], c.dark);
+  // Back panel and shelves fit between the two sides; the books stand on the shelves.
+  body.box([0, 0, -0.45 * d], [0.88 * w, h, 0.1 * d], c.dark);
   for (const side of [-1, 1]) body.box([side * 0.47 * w, 0, 0], [0.06 * w, h, d], c.base);
   const shelves = 5;
   const colors = ['#8c2f39', '#2a6f97', '#c9a227', '#3d5a40', '#6d597a', '#b56576'];
   for (let i = 0; i < shelves; i++) {
     const y = -h / 2 + i * h / (shelves - 1) * 0.96 + 0.02 * h;
-    body.box([0, y, 0], [0.9 * w, 0.03 * h, d], c.base);
+    body.box([0, y, 0.05 * d], [0.88 * w, 0.03 * h, 0.9 * d], c.base);
     if (i === shelves - 1) continue;
     for (let b = 0; b < 6; b++) {
       const bw = 0.11 * w;
-      body.box([-0.36 * w + b * 0.145 * w, y + 0.09 * h, 0.05 * d], [bw, 0.14 * h, 0.7 * d], rgb(colors[(b + i) % colors.length]!));
+      body.box([-0.36 * w + b * 0.145 * w, y + 0.085 * h, 0], [bw, 0.14 * h, 0.8 * d], rgb(colors[(b + i) % colors.length]!));
     }
   }
 };
@@ -1355,13 +1564,20 @@ const trashBin: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.box([-0.25 * r, h / 2 - 0.12 * h, -0.2 * r], [0.4 * r, 0.1 * h, 0.4 * r], rgb('#f4e285'));
 };
 
-const microscope: Builder = ({ body, light }, { size: [w, h, d] }) => {
+/** Microscope: lamp in the foot, stage, objective, and an eyepiece tube leaning towards the user. */
+const microscope: Builder = ({ body, light }, { size }) => {
+  const put = fitted(size);
+  const [w, h, d] = size;
   const y0 = -h / 2;
-  body.box([0, y0 + 0.05 * h, 0], [w, 0.1 * h, d], white);
-  body.box([0, y0 + 0.45 * h, -0.3 * d], [0.25 * w, 0.75 * h, 0.25 * d], white);
-  body.box([0, y0 + 0.35 * h, 0.1 * d], [0.7 * w, 0.06 * h, 0.6 * d], darkSteel);
-  body.frustum([0, y0 + 0.78 * h, -0.12 * d], [0.2 * w, 0.3 * h, 0.2 * d], [0.12 * w, 0.12 * d], black, [0, 0.06 * d]);
-  light.box([0, y0 + 0.2 * h, 0.1 * d], [0.2 * w, 0.06 * h, 0.2 * d], rgb('#fff6c0'));
+  const m = Math.min(w, d);
+  put(body, [-0.45, 0.45], [0, 0.1], [-0.5, 0.5], white);
+  put(body, [-0.12, 0.12], [0.1, 0.8], [-0.44, -0.2], white);
+  put(body, [-0.14, 0.14], [0.66, 0.82], [-0.44, 0.18], white);
+  put(body, [-0.36, 0.36], [0.36, 0.41], [-0.2, 0.4], darkSteel);
+  body.prism([0, 0, 0.08 * d], 1, y0 + 0.48 * h, y0 + 0.66 * h, 0.07 * m, 6, steel, 0.16 * m);
+  body.frustum([0, y0 + 0.91 * h, -0.14 * d], [0.2 * w, 0.18 * h, 0.2 * d], [0.13 * w, 0.13 * d], black, [0, 0.1 * d]);
+  body.prism([0, y0 + 0.28 * h, -0.32 * d], 0, -0.24 * w, 0.24 * w, 0.14 * m, 6, darkSteel);
+  put(light, [-0.12, 0.12], [0.1, 0.15], [-0.02, 0.2], rgb('#fff6c0'));
 };
 
 const beakerRack: Builder = ({ body }, { size: [w, h, d] }) => {
@@ -1385,23 +1601,31 @@ const computerTower: Builder = ({ body, light }, { size: [w, h, d], color }) => 
   light.box([0.25 * w, 0.42 * h, 0.49 * d], [0.12 * w, 0.03 * h, 0.02 * d], rgb('#7cff3a'));
 };
 
-const drillPress: Builder = ({ body }, { size: [w, h, d], color }) => {
+/** Pillar drill: a table clamped on the column, the head with its spindle and chuck, a feed lever. */
+const drillPress: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
+  const [w, h, d] = size;
+  const put = fitted(size);
   const y0 = -h / 2;
-  body.box([0, y0 + 0.04 * h, -0.1 * d], [w, 0.08 * h, 0.8 * d], darkSteel);
-  body.prism([0, 0, -0.35 * d], 1, y0 + 0.08 * h, y0 + 0.82 * h, 0.06 * Math.min(w, d), 8, steel);
-  body.box([0, y0 + 0.4 * h, 0.05 * d], [0.5 * w, 0.03 * h, 0.5 * d], steel);
-  body.box([0, y0 + 0.86 * h, -0.1 * d], [0.5 * w, 0.22 * h, 0.75 * d], c.base);
-  body.prism([0, 0, 0.15 * d], 1, y0 + 0.6 * h, y0 + 0.76 * h, 0.035 * Math.min(w, d), 6, darkSteel);
-  body.box([0.3 * w, y0 + 0.82 * h, 0.1 * d], [0.35 * w, 0.03 * h, 0.03 * d], black);
+  const m = Math.min(w, d);
+  put(body, [-0.5, 0.5], [0, 0.05], [-0.5, 0.3], darkSteel);
+  body.prism([0, 0, -0.32 * d], 1, y0 + 0.05 * h, y0 + 0.8 * h, 0.07 * m, 6, steel);
+  put(body, [-0.11, 0.11], [0.38, 0.44], [-0.42, -0.1], darkSteel);
+  put(body, [-0.28, 0.28], [0.42, 0.45], [-0.2, 0.3], steel);
+  put(body, [-0.22, 0.22], [0.78, 0.98], [-0.46, 0.18], c.base);
+  body.frustum([0, y0 + 0.99 * h, -0.14 * d], [0.44 * w, 0.02 * h, 0.64 * d], [0.36 * w, 0.54 * d], c.dark);
+  body.prism([0, 0, 0.04 * d], 1, y0 + 0.66 * h, y0 + 0.78 * h, 0.05 * m, 6, steel);
+  body.prism([0, 0, 0.04 * d], 1, y0 + 0.58 * h, y0 + 0.66 * h, 0.03 * m, 6, darkSteel, 0.06 * m);
+  put(body, [0.22, 0.46], [0.84, 0.87], [0.02, 0.07], black);
+  put(body, [0.4, 0.5], [0.82, 0.89], [0, 0.09], hazard);
 };
 
 const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
   const belt = Math.max(w, d) === w ? 0 : 2;
-  const length: Vec3 = belt === 0 ? [w, 0.08 * h, 0.8 * d] : [0.8 * w, 0.08 * h, d];
-  body.box([0, y0 + 0.9 * h, 0], length, black);
+  const length: Vec3 = belt === 0 ? [w, 0.07 * h, 0.8 * d] : [0.8 * w, 0.07 * h, d];
+  body.box([0, y0 + 0.905 * h, 0], length, black);
   body.box([0, y0 + 0.82 * h, 0], belt === 0 ? [w, 0.1 * h, d] : [w, 0.1 * h, d], c.base);
   for (const t of [-0.42, 0, 0.42]) for (const s of [-0.4, 0.4]) {
     const center: Vec3 = belt === 0 ? [t * w, y0 + 0.4 * h, s * d] : [s * w, y0 + 0.4 * h, t * d];
@@ -1413,10 +1637,13 @@ const conveyor: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
 };
 
+/** Optical table: a breadboard top ruled as a grid, on four legs. */
 const opticalTable: Builder = ({ body }, { size: [w, h, d] }) => {
   const y0 = -h / 2;
-  body.box([0, h / 2 - 0.06 * h, 0], [w, 0.12 * h, d], darkSteel);
-  for (let i = 1; i < 6; i++) body.box([-w / 2 + i * w / 6, h / 2 - 0.001, 0], [0.01 * w, 0.002, 0.96 * d], black);
+  const lip = Math.min(skin, 0.01 * h);
+  body.box([0, y0 + 0.94 * h - lip / 2, 0], [w, 0.12 * h - lip, d], darkSteel);
+  for (let i = 1; i < 6; i++) body.face([-w / 2 + i * w / 6, 0, 0], [0.01 * w, h, 0.96 * d], 1, 1, black);
+  for (let i = 1; i < 4; i++) body.face([0, 0, -d / 2 + i * d / 4], [0.96 * w, h, 0.012 * d], 1, 1, black);
   const leg = 0.12 * Math.min(w, d);
   for (const x of [-1, 1]) for (const z of [-1, 1]) {
     body.box([x * (w / 2 - leg), y0 + 0.44 * h, z * (d / 2 - leg)], [leg, 0.88 * h, leg], steel);
@@ -1427,8 +1654,8 @@ const laserEmitter: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
   body.box([0, -0.35 * h, 0], [0.6 * w, 0.3 * h, 0.8 * d], darkSteel);
   body.box([0, 0.1 * h, -0.05 * d], [w, 0.6 * h, 0.8 * d], c.base);
-  body.prism([0, 0.1 * h, 0], 2, 0.35 * d, 0.5 * d, 0.2 * Math.min(w, h), 8, black);
-  light.prism([0, 0.1 * h, 0], 2, 0.48 * d, 0.5 * d, 0.1 * Math.min(w, h), 8, rgb('#ff3b3b'));
+  body.prism([0, 0.1 * h, 0], 2, 0.35 * d, 0.5 * d - skin, 0.2 * Math.min(w, h), 8, black);
+  light.disc([0, 0.1 * h, 0.5 * d], 2, 0.1 * Math.min(w, h), 8, rgb('#ff3b3b'), 1);
 };
 
 const lensMount: Builder = ({ body }, { size: [w, h, d] }) => {
@@ -1449,12 +1676,28 @@ const key: Builder = ({ body }, { size: [w, h, d], color }) => {
 };
 
 /** Wall lock plate with a keyhole that lights up when the key is in. */
+/** Lock: a thick escutcheon whose keyhole is a real opening, down to a dark floor. */
 const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   const c = shades(color);
-  body.box([0, 0, -0.1 * d], [w, h, 0.8 * d], darkSteel);
-  body.box([0, 0, 0.35 * d], [0.8 * w, 0.85 * h, 0.1 * d], c.base);
-  body.prism([0, 0.08 * h, 0.4 * d], 2, 0.4 * d, 0.5 * d, 0.12 * Math.min(w, h), 8, black);
-  light.box([0, -0.12 * h, 0.45 * d], [0.08 * w, 0.2 * h, 0.1 * d], c.light);
+  body.box([0, 0, -0.2 * d], [w, h, 0.6 * d], darkSteel);
+  const [z0, z1] = [0.1 * d, 0.5 * d - skin];
+  const [pw, ph] = [0.8 * w, 0.85 * h];
+  const r = 0.15 * Math.min(w, h);
+  const [top, neck, foot] = [0.1 * h + r, 0.1 * h - r, -0.26 * h];
+  // The plate is built around the opening: two sides, a lintel, a sill and the two cheeks of the slot.
+  const piece = (x0: number, x1: number, y0: number, y1: number) =>
+    body.box([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], c.base);
+  piece(-pw / 2, -r, -ph / 2, ph / 2);
+  piece(r, pw / 2, -ph / 2, ph / 2);
+  piece(-r, r, top, ph / 2);
+  piece(-r, r, -ph / 2, foot);
+  // The slot flares towards the bottom, as on a real keyhole.
+  for (const side of [-1, 1]) {
+    body.hexahedron([z0, z1].flatMap(z => [foot, neck].flatMap(y =>
+      [side * r, side * (y === foot ? 0.7 : 0.3) * r].map((x): Vec3 => [x, y, z]))), c.dark);
+  }
+  body.face([0, (top + foot) / 2, z0], [2 * r, top - foot, 2 * skin], 2, 1, black);
+  light.face([0, 0.34 * h, z1], [0.3 * w, 0.05 * h, 2 * skin], 2, 1, c.light);
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
@@ -1470,12 +1713,12 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, stairs, 'platform-plate': platformPlate,
   'platform-block': platformBlock, 'lift-platform': liftPlatform, 'lamp-bulb': lampBulb, 'lamp-ceiling': lampCeiling,
   'lamp-wall': lampWall, 'lamp-floor': lampFloor, 'lamp-spot': lampSpot, 'lamp-strip': lampStrip,
-  'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,
-  whiteboard, 'filing-cabinet': filingCabinet, plant, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
+  'light-sensor': lightSensor,
+  whiteboard, 'filing-cabinet': filingCabinet, plant, 'plant-snake': plantSnake, 'plant-cactus': plantCactus, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
   'beaker-rack': beakerRack, 'computer-tower': computerTower, 'drill-press': drillPress, conveyor,
   'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount, key, keyhole,
   desk, 'office-chair': officeChair, printer, 'water-cooler': waterCooler, 'coat-rack': coatRack, corkboard,
-  'cardboard-box': cardboardBox, fridge, 'kitchen-counter': kitchenCounter, 'coffee-machine': coffeeMachine, microwave,
+  'cardboard-box': cardboardBox, fridge, 'kitchen-counter': kitchenCounter, 'coffee-machine': coffeeMachine, mug, microwave,
   'vending-machine': vendingMachine, armchair, 'coffee-table': coffeeTable, rug, 'tv-stand': tvStand,
   'storage-rack': storageRack, 'stacked-boxes': stackedBoxes,
 };

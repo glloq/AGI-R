@@ -113,6 +113,7 @@ Pas de départ du robot dans cet onglet (décision du 2026-12-02) : le robot se 
 | Ombres portées par profil Eco / Normal / Qualité, avec la lumière qui porte l'ombre fonctionnelle | E (`shadowSummary`) |
 | Vue en édition : travail / toutes lampes / départ (outil d'éditeur, sans effet en jeu) | E |
 | Bouton « Sources lumineuses de la salle… » : ouvre le panneau flottant (liste, sélection, réglages par lampe) | E |
+| **Langage lumineux** (schéma v23, [docs/engine/24](engine/24-langage-lumineux.md)) : veilleuse des commandes (0 à 0,30, sans effet hors d'une salle sombre), clignotement d'un bouton temporisé, rappel des quatre couleurs proposées | `settings.lightLanguage` |
 | Synchronisation avec `floorPlan.ambience` (niveau du plan) | Correctif docs/30 § 4 à vérifier : un changement d'ambiance ne doit pas être écrasé à la reconstruction du plan |
 
 Aucun bouton « couper toutes les ombres » : l'ombre du spot fonctionnel est un indice (docs/30 § 4). Pas de réglage FPS ni résolution ici (préférences du joueur).

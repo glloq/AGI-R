@@ -1,4 +1,3 @@
-import robotAsset from '../content/robot-assets.json';
 import { percentile } from '../rendering/metrics';
 import { loadingMode, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import room from '../content/reference.json';
@@ -54,8 +53,6 @@ export function mount(host: HTMLElement) {
   observer?.observe({ type: 'longtask', buffered: true });
 
   function loadingMetrics() {
-    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
-    const robotTransfers = resources.filter(entry => entry.name.endsWith('/' + robotAsset.detailed.path));
     return {
       firstContentfulPaintMs: performance.getEntriesByName('first-contentful-paint', 'paint')[0]?.startTime ?? null,
       delayP50: percentile([...delays], 0.5),
@@ -63,9 +60,6 @@ export function mount(host: HTMLElement) {
       delayP99: percentile([...delays], 0.99),
       longTasks: observer ? longTasks : null,
       longTaskMs: observer ? longTaskMs : null,
-      robotTransferBytes: robotTransfers.reduce((sum, item) => sum + item.transferSize, 0),
-      robotDecodedBodyBytes: robotTransfers.reduce((sum, item) => sum + item.decodedBodySize, 0),
-      robotCacheHits: robotTransfers.filter(item => item.transferSize === 0 && item.decodedBodySize > 0).length,
       devicePixelRatio,
     };
   }

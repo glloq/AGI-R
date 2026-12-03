@@ -1,7 +1,7 @@
 import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
-import { loadingSlot, nextPaint } from '../loading/browser';
+import { nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
@@ -18,7 +18,6 @@ import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-en
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
 installShadowFilter();
-import { loadRobotModel } from './robot-loading';
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import type { DebugLayers } from './debug-layers';
 
@@ -27,7 +26,6 @@ type DebugModule = typeof import('./debug-layers');
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false };
 import { GIZMO_SCALE, RING_RADIUS } from '../runtime/editor-pick';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
-import type { RobotVisual } from './robot-visual';
 import { LowPolyRobot } from './robot-lowpoly';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
@@ -109,9 +107,6 @@ export class View {
   private readonly lowPoly = new LowPolyRobot();
   /** Suspension of the drawn robot (tracks and chassis springs). */
   private readonly suspension = new SuspensionRig();
-  /** Holds the detailed GLB robot: it takes the chassis pose whole (its tracks are in its mesh). */
-  private readonly visualPose = new T.Group();
-  private visual?: RobotVisual;
   private readonly sun = new T.DirectionalLight('#fff1db', 2.4);
   private readonly roomLights: RoomLights;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
@@ -344,7 +339,7 @@ export class View {
     this.lamp.shadow.camera.far = 4;
     this.lamp.shadow.bias = -0.0008;
     this.lamp.shadow.normalBias = 0.02;
-    this.robot.add(this.placeholder, this.lamp, this.lamp.target, this.visualPose);
+    this.robot.add(this.placeholder, this.lamp, this.lamp.target);
     // Shadow maps are cached (rendered only when the room changes): R-01 stays out of them, or
     // its shadow would stay where it was. Its own soft shadow follows it (ContactShadows).
     this.noCachedShadow(this.robot);
@@ -361,31 +356,8 @@ export class View {
       this.changes++;
     });
     this.observer.observe(host);
-    // `data-robot-model` (loading, fallback, r01-v4-1) is set by the session at the first frame,
-    // once the room is playable: the canvas is in the page earlier, while its shaders compile.
-  }
-
-  async prepareRobot(signal: AbortSignal, economy: () => boolean) {
-    const canvas = this.renderer.domElement;
-    try {
-      const [template, { RobotVisual }] = await Promise.all([
-        loadRobotModel(signal, economy), import('./robot-visual'),
-      ]);
-      if (!await loadingSlot(signal, economy())) return;
-      if (this.disposed) return;
-      this.visual = new RobotVisual(template);
-      this.lease.adopt(this.visual.group);
-      this.visualPose.add(this.visual.group);
-      this.noCachedShadow(this.visual.group);
-      this.placeholder.visible = false;
-      this.changes++;
-      // The robot's materials join the background warm-up (programs already built cost nothing).
-      if (this.warmPlan) this.warmShaders(this.warmPlan);
-      canvas.dataset.robotSize = this.visual.size.map(value => value.toFixed(3)).join(',');
-      canvas.dataset.robotModel = 'r01-v4-1';
-    } catch {
-      if (!signal.aborted) canvas.dataset.robotModel = 'fallback';
-    }
+    // `data-robot-model` (loading, then lowpoly) is set by the session at the first frame, once
+    // the room is playable: the canvas is in the page earlier, while its shaders compile.
   }
 
   private box(color: string, w: number, h: number, d: number, x = 0, y = 0, z = 0) {
@@ -565,13 +537,11 @@ export class View {
     }
     this.robot.position.set(...world.player);
     // Heading only: the suspension (rig) gives each track its height and slope and keeps the
-    // chassis nearly level (low poly model); the detailed model takes the chassis pose whole.
+    // chassis nearly level.
     this.heading.setFromAxisAngle(this.up, world.heading);
     this.robot.quaternion.copy(this.heading);
     const pose = this.suspension.update(world);
     this.lowPoly.setPose(pose);
-    this.visualPose.position.y = (pose.left.lift + pose.right.lift) / 2;
-    this.visualPose.rotation.set((pose.left.pitch + pose.right.pitch) / 2, 0, pose.chassis.roll);
     if (this.suspension.moving) this.changes++;
     this.expose('suspension', [pose.left.lift, pose.right.lift, pose.chassis.roll, pose.chassis.pitch].map(value => value.toFixed(3)).join(','));
     this.lamp.intensity = lamp ? 6 : 0;
@@ -620,23 +590,18 @@ export class View {
       (this.batteryFill.material as T.MeshBasicMaterial).color.setHSL(level / 3, 0.75, world.body.empty ? 0.25 : 0.55);
       this.batteryGauge.visible = !look.firstPerson;
     }
-    this.visual?.update(world.player, world.heading);
-    if (!this.visual) this.lowPoly.update(world.player, world.heading);
+    this.lowPoly.update(world.player, world.heading);
     const target = this.focus ? new T.Vector3(...this.focus) : this.robot.position.clone().add(new T.Vector3(0, robotDimensions.eyeHeight, 0));
     const sight = robotSight(world, look);
     const eye = new T.Vector3(...sight.eye);
     const direction = new T.Vector3(...sight.direction);
-    this.visual?.holdObject(Boolean(world.heldObject));
-    this.visual?.pointHead(eye.y - target.y, look.yaw, look.pitch);
-    if (!this.visual) {
-      this.lowPoly.crouch(look.charge ?? 0);
-      this.lowPoly.holdObject(Boolean(world.heldObject));
-      // A mood adds to the aim, within the neck's travel and the head's limits.
-      const mood = look.mood ?? NEUTRAL_MOOD;
-      this.lowPoly.express(mood);
-      this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
-        clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
-    }
+    this.lowPoly.crouch(look.charge ?? 0);
+    this.lowPoly.holdObject(Boolean(world.heldObject));
+    // A mood adds to the aim, within the neck's travel and the head's limits.
+    const mood = look.mood ?? NEUTRAL_MOOD;
+    this.lowPoly.express(mood);
+    this.lowPoly.pointHead(Math.max(HEAD.min, world.body.head + mood.neck),
+      clampAngle(look.yaw + mood.yaw, AIM.yaw), clampAngle(look.pitch + mood.headPitch, AIM.pitch), clampAngle((look.roll ?? 0) + mood.headRoll, AIM.roll));
     this.lamp.visible = lamp;
     // Switching views: the camera glides from where it was to its new place (VIEW_TRANSITION ms).
     const now = performance.now();
@@ -650,8 +615,7 @@ export class View {
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
     const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
-    this.placeholder.visible = !hideRobot && !this.visual;
-    if (this.visual) this.visual.group.visible = !hideRobot;
+    this.placeholder.visible = !hideRobot;
     this.expose('viewMode', look.firstPerson ? 'robot' : 'orbit');
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
@@ -1405,7 +1369,6 @@ export class View {
   dispose() {
     this.debug?.overlay.dispose();
     this.disposed = true;
-    this.visual?.dispose();
     this.lowPoly.dispose();
     this.projection.dispose();
     this.observer.disconnect();

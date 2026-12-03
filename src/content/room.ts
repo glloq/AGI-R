@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { kitAssetFits, kitAssetIds } from './asset-kit';
+import { kitAssetFits, kitAssetIds, retiredKitAssets } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -437,7 +437,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 23;
+export const ROOM_SCHEMA_VERSION = 24;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -573,8 +573,23 @@ function toV23(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 23 };
 }
 
+/**
+ * v23 → v24: assets removed from the kit after the model review of 2026-12-03 (`shadow-glyph`)
+ * are replaced by the asset that stands for them (`retiredKitAssets`). Nothing else changes.
+ * Version 20 of the main line did the same at the time versions 20 to 23 were in use on another
+ * line: applied again here, it leaves a document already rewritten as it is.
+ */
+function toV24(document: Record<string, unknown>) {
+  if (!Array.isArray(document.entities)) return { ...document, schemaVersion: 24 };
+  const entities = document.entities.map((entity: unknown) => {
+    const model = (entity as { model?: unknown } | null | undefined)?.model;
+    return typeof model === 'string' && Object.hasOwn(retiredKitAssets, model) ? { ...(entity as object), model: retiredKitAssets[model] } : entity;
+  });
+  return { ...document, schemaVersion: 24, entities };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -611,6 +626,7 @@ function upgrade(document: Record<string, unknown>) {
  * v20 → v21 adds the objectives of the level (docs/engine/19).
  * v21 → v22 adds the fixed photo projector.
  * v22 → v23 adds the light language of the level (docs/engine/24).
+ * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -700,7 +716,7 @@ export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
 
-/** Current document schema (v18), without migration: used for exports and JSON Schema. */
+/** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,

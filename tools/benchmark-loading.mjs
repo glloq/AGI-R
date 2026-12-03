@@ -16,10 +16,10 @@ try {
         for (const cache of ['cold', 'reload']) {
           if (cache === 'cold') await page.goto(url);
           else await page.reload();
-          await page.locator('canvas[data-robot-model="r01-v4-1"]').waitFor();
+          await page.locator('canvas[data-robot-model="lowpoly"]').waitFor();
           await page.waitForFunction(() => {
             const text = document.querySelector('[data-metrics]')?.textContent;
-            return text && JSON.parse(text).bytesRead > 0;
+            return text && JSON.parse(text).firstPlayableMs > 0;
           });
           const data = JSON.parse(await page.locator('[data-metrics]').textContent());
           samples.push({ mode, trial, cache, ...data });

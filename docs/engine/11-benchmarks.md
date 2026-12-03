@@ -256,6 +256,10 @@ Lecture : aucun gain de cadence établi en rendu logiciel, qui paie les sommets 
 
 Détail : [23 § 5](23-parite-lumiere-logique-image.md). Parité, sans rendu (`tests/light-parity.test.ts`) : part des points éclairés pour la logique qui gardaient moins de 15 % de la lumière à l'image, 13 à 20 % avant, 0 % après. Cadence (`draw-calls.mjs`, deux passes alternées entre `fc1c8d8` et ce lot, rendu logiciel, **NON QUALIFIÉ**, `data/draw-calls-lo2-*.json`) : −7 à +8 % selon la scène et le profil, sans signe constant : aucun changement établi. Contraste des indices : 7,5 à 14,8 pour un seuil de 3 (code au plafond −15 %).
 
+## 15. Veilleuses et salle noire (LO-3, D32)
+
+Détail : [24 § 6](24-langage-lumineux.md). `tools/engine-audit/night-glow.mjs`, 1280×720, salle noire d'essai (`tests/e2e/fixtures/veilleuse.json`), rendu logiciel, **NON QUALIFIÉ**, `data/night-glow-lo3.json`. Luminance du témoin éteint d'un interrupteur, sans veilleuse puis avec la veilleuse par défaut : « Économique » 0,008 → 0,222, « Normal » 0,011 → 0,277, « Qualité » 0,126 → 0,310, pour un reste de l'image à 0,013 (0,037 en « Qualité »). Interrupteur allumé : 0,522, 0,651, 0,685. Salle éclairée : image identique avec et sans le réglage. Salle noire en « Qualité » : 0,135 avant (reflets à 0,3), 0,037 après (reflets selon l'ambiance). Appels de dessin inchangés dans la salle d'essai.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |

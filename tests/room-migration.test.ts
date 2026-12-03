@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { migrateRoom, ROOM_SCHEMA_VERSION, roomDocumentSchema, roomSchema } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import reference from '../src/content/reference.json';
+import { kitAssets, retiredKitAssets } from '../src/content/asset-kit';
 
 test('migre une salle v1 vers v2 sans perte et coupe l’ombre des plafonds', () => {
   const migrated = roomSchema.parse(reference);
@@ -100,4 +101,31 @@ test('chaque version connue arrive à la version courante par les mêmes étapes
   // Unknown versions are left to the schema, which refuses them.
   expect(migrateRoom({ ...base, schemaVersion: ROOM_SCHEMA_VERSION + 1 })).toEqual({ ...base, schemaVersion: ROOM_SCHEMA_VERSION + 1 });
   expect(migrateRoom({ ...base, schemaVersion: 4.5 })).toEqual({ ...base, schemaVersion: 4.5 });
+});
+
+test('v23 → v24 : un modèle retiré du kit est remplacé, rien d’autre ne change, quelle que soit la version de départ', () => {
+  const shell = createClosedRoom('retraits', 'Retraits', { width: 4, depth: 4, height: 2.4 });
+  const glyph = { id: 'glyph', label: 'Silhouette', position: [0, 1, 0], size: [0.5, 0.6, 0.06], color: '#c26b3f', solid: false,
+    model: 'shadow-glyph', mechanism: { type: 'gear', axis: 'y', ratio: 1, offset: 0, positions: { start: 90, step: 90 } } };
+  const crate = { id: 'crate', label: 'Caisse', position: [1, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#808080', solid: true, model: 'cargo-crate' };
+  const v19 = { ...shell, schemaVersion: 19, entities: [...shell.entities, glyph, crate] };
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(24);
+  expect(Object.keys(retiredKitAssets)).toEqual(['shadow-glyph']);
+  for (const [retired, stand] of Object.entries(retiredKitAssets)) {
+    expect(Object.hasOwn(kitAssets, retired)).toBe(false);
+    expect(Object.hasOwn(kitAssets, stand)).toBe(true);
+  }
+  expect(migrateRoom(v19)).toEqual({ ...v19, schemaVersion: ROOM_SCHEMA_VERSION, entities: [...shell.entities, { ...glyph, model: 'gear' }, crate] });
+  // Versions 20 to 23 could still name the removed asset; the main line's version 20 could not.
+  for (const version of [20, 21, 22, 23]) {
+    expect(migrateRoom({ ...v19, schemaVersion: version })).toEqual({ ...v19, schemaVersion: ROOM_SCHEMA_VERSION, entities: [...shell.entities, { ...glyph, model: 'gear' }, crate] });
+  }
+  const rewritten = { ...v19, schemaVersion: 20, entities: [...shell.entities, { ...glyph, model: 'gear' }, crate] };
+  expect(migrateRoom(rewritten)).toEqual({ ...rewritten, schemaVersion: ROOM_SCHEMA_VERSION });
+  const parsed = roomSchema.parse(v19);
+  expect(parsed.entities.find(entity => entity.id === 'glyph')?.model).toBe('gear');
+  // The current schema itself no longer knows the removed asset.
+  expect(roomDocumentSchema.safeParse({ ...v19, schemaVersion: ROOM_SCHEMA_VERSION }).success).toBe(false);
+  // A document without a list of entities is left to the validation.
+  expect(migrateRoom({ schemaVersion: 19, id: 'vide' })).toEqual({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'vide' });
 });

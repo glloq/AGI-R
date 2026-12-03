@@ -101,10 +101,6 @@ ${floorPlanMarkup}
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
-        <label>Modèle du robot à la prochaine scène <select data-robot-detail>
-          <option value="light">Low poly (par défaut, moins de 600 triangles)</option>
-          <option value="detailed">Détaillé (GLB, 4 777 triangles)</option>
-        </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
         <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>

@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Synchronisation avec la ligne principale ; langage lumineux du niveau (LO-3), schéma v24 (2026-12-03)
+
+Base `76f96da`, branche `claude/eloquent-shannon-py7f6e`, `main` (`7ec4b61`) ramenée dans la branche. Décision : [ADR 0060](adr/0060-langage-lumineux-et-salle-noire.md). Détail : [docs/engine/24](engine/24-langage-lumineux.md). Lot LO-3 de [docs/38](38-audit-eclairage-ombres.md).
+
+**État : implémenté et testé ; aspect à valider à l'œil ; rien n'est qualifié sur matériel.**
+
+- **Fusion de `main`** (revue des modèles 3D, faces cachées du kit, retrait du R‑01 détaillé). Six fichiers en conflit, résolus à la main.
+  - **Schéma des salles v24.** La branche utilisait les versions 20 à 23 ; `main` avait pris la version 20 pour remplacer `shadow-glyph`. Cette migration devient l'étape v23 → v24. Elle est sans effet sur un document déjà réécrit, donc une salle « v20 » de `main` s'ouvre telle quelle ; une salle v20 à v23 de la branche qui nomme encore `shadow-glyph` est réécrite (test).
+  - **ADR renumérotées.** Les ADR 0045 et 0046 de `main` deviennent [0058](adr/0058-faces-cachees-du-kit.md) et [0059](adr/0059-retrait-du-r01-detaille.md) : la branche avait déjà une ADR 0045 (budget de lumière) et 0046 (ombres à une lecture), citées par le code. Les renvois sont mis à jour.
+  - Le point V5 de la feuille de route du moteur (faces cachées du kit) est fait par `main`.
+- **Veilleuse** : dans une salle sombre (pas de soleil, ambiance sous 0,4), le témoin éteint d'une commande que le robot actionne garde une lueur de sa couleur (0,12 par défaut, 0 à 0,3 par niveau). Salle noire d'essai, « Normal » : luminance du témoin 0,011 → 0,277, pour 0,013 autour ; interrupteur allumé 0,651. Une salle éclairée ne change pas (image identique).
+- **Clignotement** : le témoin d'un bouton temporisé clignote une fois par seconde tant que son délai court, sur une horloge commune lue dans le temps de simulation. Fronts mesurés toutes les 500 ms. Deux images par seconde au plus, seulement pendant le délai. Fixe si le niveau le demande ou avec « animations réduites ».
+- **Salle noire en « Qualité »** (trouvé pendant la mesure) : l'environnement de reflets l'éclairait dix fois plus que les autres profils (0,135 pour 0,013). Les reflets par défaut d'une salle sombre suivent maintenant son ambiance : 0,037.
+- **Vérification du niveau** : deux avertissements de salle sombre (ni veilleuse ni lampe du robot au départ ; ambiance sous 0,03).
+- **Données** : `settings.lightLanguage` (`nightGlow`, `blink`), facultatif, schéma v23. Onglet Ambiance des réglages du niveau, section « Langage lumineux ».
+- **Écarté sur mesure** : témoins non tone-mappés (D1 : saturation 0,590 pour 0,600 dans la couleur de l'entité) ; veilleuse dans toutes les salles (rapport allumé / éteint 2,2 → 1,7).
+- **Non fait** (décisions de l'ADR 0045 § 3 sans objet dans le moteur actuel) : couleurs réglables par niveau, clignotement rapide d'erreur. B4 de docs/38 (masque de pièce des salles sans plan) : non fait, D31.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 115 fichiers, 928 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **150 réussis, 0 échec** (8,7 min). Mesure : `node tools/engine-audit/night-glow.mjs lo3` (`docs/engine/data/night-glow-lo3.json`), SwiftShader, **NON QUALIFIÉ**.
+- **Limites** : levier, manivelle, sélecteur, clavier, console, sortie, objets et caisses n'ont pas de témoin dans le kit, donc pas de veilleuse ; un seul motif de clignotement ; salle noire encore 2,8 fois plus claire en « Qualité » ; mesure sur une salle d'essai en rendu logiciel.
+- **Prochaines tâches** : lots d'éclairage restants de docs/38 (LO-4 à LO-7, LO-9) selon mesure ; qualification matérielle (bloquée : aucun matériel) ; fusion sur `main` une fois le chantier fini.
+
 ## Forme visuelle des lampes dérivée de leur forme logique (LO-2) (2026-12-03)
 
 Base `fc1c8d8`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0057](adr/0057-parite-lumiere-logique-image.md). Détail : [docs/engine/23](engine/23-parite-lumiere-logique-image.md). Proposition B2 de [docs/38](38-audit-eclairage-ombres.md), constats H1 et H2 ; décision D30 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Implémenté et testé ; aspect à valider à l'œil, non qualifié sur matériel.**
@@ -160,6 +181,48 @@ Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-a
   - ombre de la lampe du robot dans les salles sombres, dans tous les profils ;
   - langage lumineux proposé par défaut, réglable dans le modal « Réglages du niveau » ;
   - lumières fixes déduites par le moteur, sans champ pour l'auteur.
+## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
+
+Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0058](adr/0058-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0059](adr/0059-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
+
+**État : implémenté et testé ; le ventilateur, repris une seconde fois, et le levier attendent encore un verdict ; rien n’est qualifié sur matériel.**
+
+- **Revue.** Premier passage : 107 modèles sur 108 ont reçu un verdict (69 OK, 31 à retravailler, 5 à refaire, 2 à retirer). Deuxième passage, sur les 55 modèles modifiés ou nouveaux : 53 OK, le ventilateur encore à retravailler, le levier sans verdict. Le R‑01 low poly n’a pas de verdict et n’est pas modifié.
+- **Faces cachées retirées à la construction.** `buildKitAsset` retire les faces entièrement dans l’union des autres volumes du modèle (`src/rendering/kit/solids.ts`, partagé avec l’audit). Ni l’image ni les ombres ne changent. Le voyant ne cache jamais le corps, qui reste fermé quand le voyant est dessiné à part. `Mesher` garde les plages de ses primitives et gagne `face()` (détail plat en 2 triangles) et `remove()`.
+- **Faces superposées.** Plus aucune dans le kit (182 zones dans 33 modèles avant). Sur les 16 modèles OK concernés, la forme ne change pas : le détail dépasse de 2 mm ou devient une face à plat. Deux défauts trouvés en passant sont corrigés : le fût flottait à 2 cm du sol, les livres à 1 cm de leurs étagères.
+- **Modèles repris** d’après les remarques (36) : pièces flottantes reliées (chaise, fauteuil de bureau, terminal, établi, projecteur) ; formes refaites (engrenage, disquette, palette, cône, vanne, serrure à vrai trou, imprimante, fontaine à eau, manivelle, levier, interrupteur à bascule, module logique, ventilateur, distributeur, porte-manteau, plante) ; écran et panneau laissés vierges pour recevoir une image ou un texte ; porte industrielle réduite à une dalle, un panneau et une bande de danger. Le ventilateur est repris une seconde fois après le deuxième passage : quatre pales larges à bout arrondi.
+- **Nouveaux modèles** : `mug` (la tasse sortie de la machine à café, posée dans le modèle de salle de pause), `plant-snake`, `plant-cactus`.
+- **Retrait de `shadow-glyph`.** Le modèle quitte le kit. Schéma de salle **v20** sur la ligne principale, **v24** depuis la fusion avec la branche du moteur (qui utilisait déjà les versions 20 à 23) : la migration v23 → v24 remplace `shadow-glyph` par `gear` (`retiredKitAssets`, `src/content/asset-kit.ts`) ; un ancien pack de kit qui le contient s’importe sans lui. La scène Lab « Lampes, ombres et capteurs » prend l’engrenage comme silhouette à ombre.
+- **Retrait du R‑01 détaillé** ([ADR 0059](adr/0059-retrait-du-r01-detaille.md)). GLB (256 Ko), `rig.json`, manifeste, `robot-loading.ts`, `robot-visual.ts` et réglage « Modèle du robot » supprimés. `data-robot-model` vaut `loading` puis `lowpoly`. La file de chargement (`load-queue.ts`, `bounded-fetch.ts`, `loadingSlot`) reste dans le code avec ses tests unitaires, sans utilisateur en jeu : décision du concepteur. Le visualiseur autonome `public/robot/r01-v4-1-preview.html` reste.
+- **Mesures** (taille de catalogue, triangles livrés au GPU).
+
+  | Mesure | Avant | Maintenant |
+  |---|---|---|
+  | Les 105 modèles revus et gardés | 11 980 | 9 321 (−22 %) |
+  | dont les 69 OK | 8 180 | 6 181 (−24 %) |
+  | dont les 31 à retravailler | 2 944 | 2 624 (−11 %) |
+  | dont les 5 à refaire | 856 | 516 (−40 %) |
+  | Porte industrielle (48 poses dans 19 salles) | 168 | 20 |
+  | Kit entier (108 modèles avec les 3 nouveaux) | | 9 641 |
+  | Maximum par modèle | 364 | 336 (console IA) |
+  | Zones de faces superposées visibles | 182 dans 33 modèles | 0 |
+  | Coût de la passe au chargement | | 0,42 ms par modèle distinct (Node, machine de développement, mesuré avant les retraits) |
+
+  Quatorze modèles repris sont plus lourds qu’avant, parce que la remarque demandait des pièces en plus : fontaine à eau 76 → 142, microscope 60 → 104, ventilateur 124 → 156, levier 52 → 80, perceuse 96 → 120, palette 168 → 186, manivelle 60 → 76, projecteur 120 → 136, fauteuil de bureau 128 → 142, module logique 96 → 106, et quatre autres de 2 triangles.
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 803 réussis, 2 ignorés (100 fichiers). Nouveaux tests : `tests/kit-geometry.test.ts` (`face`, `remove`, voyant, puis chaque modèle à deux tailles : triangles livrés égaux à ceux de l’audit, même boîte, aucune superposition visible) ; migration v19 → v20 (`tests/room-migration.test.ts`) ; ancien pack avec un asset retiré (`tests/kit-pack.test.ts`). Les tests existants de boîte d’entité et de rotation ont attrapé trois dépassements de 0,5 à 1 mm pendant la reprise, corrigés. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 131 réussis sur 131 (8,3 min), après les deux retraits ; trois tests de moins qu’avant (134), partis avec le GLB. L’endurance de 50 changements de salle et la lisibilité mesurée des indices passent (contraste 9,52 au plus bas en profil normal).
+- **Outil de revue.** `node tools/model-audit/run.mjs dossier --review docs/reviews/2026-12-03-modeles-3d.json --baseline review-data.json` produit la page du deuxième passage : pour chaque modèle modifié, vue « Avant » et « Maintenant », verdict et remarque précédents, ce qui a été fait. `--baseline` est le `review-data.json` du premier passage, qui n’est pas versionné : pour le refaire, lancer l’outil sur le commit `6cd0115`. L’outil ne lit plus de GLB.
+- **Limites.**
+  - Les faces partiellement cachées restent entières.
+  - Le coût de la passe n’est pas mesuré sur un ancien PC, ni le gain en images par seconde.
+  - L’écran et le panneau sont vierges : l’affichage d’une image ou d’un texte sur leur surface reste à brancher dans le moteur.
+  - La plante n’a pas de champ « variante » : les variantes sont trois modèles du catalogue.
+  - Aucune des 33 salles livrées n’a été rejouée à la main avec les nouveaux modèles ; l’ombre de l’engrenage dans la scène Lab d’éclairage n’a pas été regardée à l’œil.
+  - Plus aucun test navigateur ne couvre un téléchargement lent, annulé ou en échec : trois tests sont partis avec le GLB ; la file n’est plus vérifiée que par ses tests unitaires.
+- **Suite.**
+  1. Verdict du concepteur sur le ventilateur repris et sur le levier.
+  2. Brancher l’affichage d’une image ou d’un texte sur l’écran et le panneau.
+  3. Ramener des tests de bout en bout du chargement avec le premier asset téléchargé (contrat de [docs/14](14-adaptive-loading.md)).
+  4. Allègements supplémentaires possibles sur les modèles OK les plus lourds (console IA 336, bibliothèque 254, rayonnage 250, cuve 194), qui changeraient leur aspect : à proposer.
 
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
 

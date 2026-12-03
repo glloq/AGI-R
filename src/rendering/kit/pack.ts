@@ -1,5 +1,5 @@
 import { Box3, Group, Mesh, Texture, Vector3, type Object3D } from 'three';
-import { kitAssetFor, kitAssets, type KitAssetId } from '../../content/asset-kit';
+import { kitAssetFor, kitAssets, retiredKitAssets, type KitAssetId } from '../../content/asset-kit';
 import { localSize, visualQuarterTurns } from '../../content/room-edit';
 import type { Entity, Mechanism } from '../../content/room';
 import { disposeModel, validateGlb } from '../glb-core';
@@ -117,7 +117,7 @@ export async function parseKitPack(bytes: ArrayBuffer) {
     const bounds = new Box3();
     scene.traverse(node => {
       const id: unknown = node.userData.agirAsset;
-      if (id === undefined) return;
+      if (id === undefined || (typeof id === 'string' && Object.hasOwn(retiredKitAssets, id))) return;
       if (typeof id !== 'string' || !Object.hasOwn(kitAssets, id)) throw new Error(`Asset de kit inconnu : ${String(id)}`);
       const asset = id as KitAssetId;
       if (templates.has(asset)) throw new Error(`Asset de kit dupliqué : ${asset}`);

@@ -1,5 +1,5 @@
 // Chargement, WebGL et benchmark.
-import { chooseScene, settings, selectStation, turnSteps } from './helpers';
+import { chooseScene, turnSteps } from './helpers';
 import { expect, test } from '@playwright/test';
 
 test('valide la scène Studio et fournit des mesures exportables', async ({ page }, testInfo) => {
@@ -13,7 +13,6 @@ test('valide la scène Studio et fournit des mesures exportables', async ({ page
   await page.goto('./#/benchmark');
   await expect(page.locator('[data-metrics]')).toContainText(/"fps": \d/);
   await expect(page.locator('[data-metrics]')).toContainText(/"firstPlayableMs": \d/);
-  await expect(page.locator('[data-metrics]')).toContainText('"peakReservedBytes"');
   await expect(page.locator('[data-metrics]')).toContainText('"delayP95"');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Exporter JSON' }).click();
@@ -38,45 +37,11 @@ test('explique explicitement l’absence de WebGL 2', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('WebGL 2 est requis');
 });
 
-test('charge le R-01 de 38 cm dans le Player et réutilise le GLB dans le Lab', async ({ page }) => {
-  // The detailed GLB is opt-in since the low-poly R-01 became the default.
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
-  let requests = 0;
-  page.on('request', request => {
-    if (request.url().endsWith('/r01-v4-1.glb')) requests++;
-  });
-  await page.goto('./#/play');
-  const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
-  await expect(canvas).toHaveAttribute('data-robot-size', /^[\d.]+,0\.380,[\d.]+$/);
-  await page.goto('./#/lab');
-  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
-  await expect(canvas).toHaveCount(1);
-  expect(requests).toBe(1);
-});
-
-test('conserve la scène jouable si le GLB du robot est indisponible', async ({ page }) => {
-  // The detailed GLB is opt-in since the low-poly R-01 became the default.
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
-  await page.route('**/r01-v4-1.glb', route => route.abort());
-  await page.goto('./#/lab');
-  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-model', 'fallback');
-  await expect(page.locator('[data-hud]')).toContainText('FPS');
-});
-
-test('affiche le démarrage avant le moteur et joue en économique pendant le transfert du GLB', async ({ page }) => {
-  // The detailed GLB is opt-in since the low-poly R-01 became the default.
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
+test('affiche le démarrage avant le moteur et joue en chargement économique', async ({ page }) => {
   let resumeImport!: () => void;
-  let resumeModel!: () => void;
   const runtime = new Promise<void>(resolve => { resumeImport = resolve; });
-  const model = new Promise<void>(resolve => { resumeModel = resolve; });
   await page.route(/\/assets\/lab-[^/]+\.js$/, async route => {
     await runtime;
-    await route.continue();
-  });
-  await page.route('**/r01-v4-1.glb', async route => {
-    await model;
     await route.continue();
   });
   try {
@@ -92,15 +57,12 @@ test('affiche le démarrage avant le moteur et joue en économique pendant le tr
     await expect(canvas).toHaveAttribute('data-loading-mode', 'eco');
     await expect(boot).toBeHidden();
     await expect(page.locator('[data-profile]')).toHaveValue('normal');
-    await expect(canvas).toHaveAttribute('data-robot-model', 'loading');
+    await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
     await canvas.focus();
     await turnSteps(page, 1);
     await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
-    resumeModel();
-    await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
   } finally {
     resumeImport();
-    resumeModel();
   }
 });
 
@@ -207,11 +169,9 @@ test('démarrage V5 : mouvement réduit, logo directement stabilisé', async ({ 
 });
 
 test('affiche la récupération WebGL et reprend après restauration du contexte', async ({ page }) => {
-  // The detailed GLB is opt-in since the low-poly R-01 became the default.
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
   await page.goto('./?page=sandbox');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-model', 'r01-v4-1');
+  await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
   const boot = page.getByRole('region', { name: 'Démarrage du R-01' });
   await canvas.evaluate(element => {
     const extension = (element as HTMLCanvasElement).getContext('webgl2')?.getExtension('WEBGL_lose_context');
@@ -228,49 +188,18 @@ test('affiche la récupération WebGL et reprend après restauration du contexte
   await page.keyboard.up('d');
 });
 
-test('joue avec le modèle léger sans télécharger le GLB et garde les signaux optiques', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'light'));
+test('joue avec le R-01 low poly sans télécharger de modèle et garde les signaux optiques', async ({ page }) => {
   let requests = 0;
   page.on('request', request => {
-    if (request.url().endsWith('/r01-v4-1.glb')) requests++;
+    if (/\.(glb|gltf)(\?|$)/.test(request.url())) requests++;
   });
   await page.goto('./?page=sandbox&scene=optics');
   const canvas = page.locator('canvas[data-robot-model]');
-  await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
+  await expect(canvas).toHaveAttribute('data-robot-model', 'lowpoly');
   await canvas.focus();
   await turnSteps(page, 1);
   await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
   expect(requests).toBe(0);
-});
-
-test('annule le téléchargement du robot quand la scène suivante utilise le modèle léger', async ({ page }) => {
-  // The detailed GLB is opt-in since the low-poly R-01 became the default.
-  await page.addInitScript(() => localStorage.setItem('agi-r-robot-detail-v1', 'detailed'));
-  let release!: () => void;
-  const gate = new Promise<void>(resolve => { release = resolve; });
-  const asset = '**/r01-v4-1.glb';
-  await page.route(asset, async route => {
-    await gate;
-    await route.abort().catch(() => undefined);
-  });
-  const requested = page.waitForRequest(request => request.url().endsWith('/r01-v4-1.glb'));
-  try {
-    await page.goto('./?page=sandbox');
-    await requested;
-    await settings(page, dialog => dialog.getByLabel('Modèle du robot à la prochaine scène').selectOption('light'));
-    await selectStation(page, 'optics');
-    const canvas = page.locator('canvas[data-robot-model]');
-    await expect(canvas).toHaveCount(1);
-    await expect(canvas).toHaveAttribute('data-robot-model', 'fallback');
-    await page.getByRole('button', { name: 'Réglages', exact: true }).click();
-    await expect(page.locator('[data-load-details]')).toContainText('0 en cours');
-    await page.getByRole('dialog', { name: 'Réglages' }).getByRole('button', { name: 'Fermer' }).click();
-    await canvas.focus();
-    await turnSteps(page, 1);
-    await expect(page.locator('[data-trace]')).toContainText('receiver · actif');
-  } finally {
-    release();
-  }
 });
 
 test('endurance : 50 changements de salle sans croissance de mémoire, de canvas ni de textures', async ({ page }) => {

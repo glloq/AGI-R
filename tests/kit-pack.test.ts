@@ -106,3 +106,20 @@ test('le pack de kit n’exporte aucun sommet NaN (Blender refuse ses bornes d�
     dispose();
   }
 });
+
+test('ignore dans un ancien pack un asset retiré du kit', async () => {
+  const root = new Group();
+  const retired = new Group();
+  retired.userData = { agirAsset: 'shadow-glyph' };
+  retired.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.02), new MeshStandardMaterial()));
+  const barrel = new Group();
+  barrel.userData = { agirAsset: 'barrel' };
+  barrel.add(new Mesh(new BoxGeometry(0.2, 0.2, 0.2), new MeshStandardMaterial()));
+  root.add(retired, barrel);
+  const pack = await parseKitPack(await packOf(root));
+  try {
+    expect(pack.assets).toEqual(['barrel']);
+  } finally {
+    pack.dispose();
+  }
+});

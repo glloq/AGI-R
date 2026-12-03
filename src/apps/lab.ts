@@ -1,6 +1,6 @@
 import type { GraphicsProfile } from '../core/profile-advisor';
 import { writeStudioDraft } from './studio-draft';
-import { loadingMode, nextPaint, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
+import { loadingMode, nextPaint, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, fillSceneOptions, graphicsProfile } from './layout';
 import { studioLayout } from './studio-shell';
@@ -37,9 +37,6 @@ export function mount(host: HTMLElement) {
   nextLoading.value = loadingMode();
   nextLoading.onchange = () => saveLoadingMode(nextLoading.value as LoadingMode);
   stage.addEventListener('agi-boot', () => { nextLoading.value = loadingMode(); });
-  const detail = host.querySelector<HTMLSelectElement>('[data-robot-detail]')!;
-  detail.value = robotDetail() ? 'detailed' : 'light';
-  detail.onchange = () => saveRobotDetail(detail.value === 'detailed');
   const loadDetails = host.querySelector<HTMLOutputElement>('[data-load-details]')!;
   const title = host.querySelector('h1')!;
   // Signal changes of the running room, never shown: a diagnostic for tests and tooling.
@@ -400,7 +397,7 @@ export function mount(host: HTMLElement) {
     trace.textContent = session.trace.join('\n');
     const metrics = session.diagnostics;
     if (metrics?.firstPlayableMs !== undefined && loadDetails.closest('dialog')?.open) {
-      loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms · ${metrics.pending} en attente · ${metrics.active} en cours`;
+      loadDetails.textContent = `Premier rendu ${Math.round(metrics.firstPlayableMs)} ms`;
     }
   });
   return () => {

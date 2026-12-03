@@ -68,20 +68,6 @@ export function reportBoot(host: HTMLElement, detail: BootUpdate) {
   host.dispatchEvent(new CustomEvent<BootUpdate>('agi-boot', { detail, bubbles: true }));
 }
 
-const robotDetailKey = 'agi-r-robot-detail-v1';
-let localRobotDetail: boolean | undefined;
-
-export function robotDetail() {
-  if (localRobotDetail !== undefined) return localRobotDetail;
-  // The low-poly R-01 is the default; the detailed GLB (4 777 triangles) is opt-in.
-  try { return localStorage.getItem(robotDetailKey) === 'detailed'; } catch { return false; }
-}
-
-export function saveRobotDetail(detailed: boolean) {
-  localRobotDetail = detailed;
-  try { localStorage.setItem(robotDetailKey, detailed ? 'detailed' : 'light'); } catch { /* storage unavailable */ }
-}
-
 /**
  * Resolves once the browser has painted a frame (docs/32 § 6, C1): a loading card shown just
  * before a long synchronous step (freeing a session, building a scene, compiling shaders) is then

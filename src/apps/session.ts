@@ -2,9 +2,8 @@ import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
-import { robotLoadReport } from '../rendering/robot-loading';
 import { economyLoading, LoadingGovernor } from '../core/loading';
-import { loadingMode, reportBoot, robotDetail } from '../loading/browser';
+import { loadingMode, reportBoot } from '../loading/browser';
 import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sight';
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
@@ -190,7 +189,6 @@ export function startSession(
   let unavailable = false;
   let paused = false;
   let awaitingRestore = false;
-  let robotLoad: AbortController | undefined;
   let nextUpdate = 0;
   let started = performance.now();
   let baselineLost = 0;
@@ -203,7 +201,6 @@ export function startSession(
   let firstFrame: 'paint' | 'compile' | 'compiling' | 'draw' = 'paint';
   let selectedLoadingMode = loadingMode();
   let governor: LoadingGovernor | undefined;
-  const detailedRobot = robotDetail();
   let constrainedLoading = false;
   let previousRenderAt: number | undefined;
   /** Continuous rendering for benchmarks; otherwise frames are submitted only when the image changes. */
@@ -317,8 +314,6 @@ export function startSession(
       loadingMode: selectedLoadingMode,
       economicalLoading: governor?.economy ?? false,
       loadingAdjustments: governor?.changes ?? 0,
-      robotVariant: detailedRobot ? 'detailed' : 'light',
-      ...robotLoadReport(),
     };
   }
 
@@ -537,15 +532,6 @@ export function startSession(
     return firstPhotoSurface(world, eye, direction)?.entity;
   }
 
-  function prepareRobot() {
-    if (!detailedRobot) {
-      canvas.dataset.robotModel = 'fallback';
-      return;
-    }
-    robotLoad = new AbortController();
-    void view.prepareRobot(robotLoad.signal, () => governor?.economy ?? true);
-  }
-
   function tickSimulation(seconds: number) {
     const held = (...keys: string[]) => Number(keys.some(key => pressed.has(key)));
     const x = held('d', 'arrowright') - held('q', 'arrowleft');
@@ -722,12 +708,12 @@ export function startSession(
         }));
         canvas.dataset.loadingMode = governor.economy ? 'eco' : 'fast';
         // Ready once this first frame is on screen (the next frame callback), then the optional
-        // work: robot model, background shader warm-up, focused panels (docs/32 § 6, C2).
+        // work: background shader warm-up, focused panels (docs/32 § 6, C2).
         requestAnimationFrame(() => {
           if (signal.aborted) return;
           reportBoot(host, { state: 'ready' });
           browserEvent('enter');
-          if (!awaitingRestore) prepareRobot();
+          if (!awaitingRestore) canvas.dataset.robotModel = 'lowpoly';
           if (!options.editable) view.warmShaders(warmPlan());
           focusPanel.preload();
         });
@@ -735,7 +721,7 @@ export function startSession(
       if (awaitingRestore && !view.renderer.getContext().isContextLost()) {
         awaitingRestore = false;
         reportBoot(host, { state: 'ready' });
-        if (canvas.dataset.robotModel === 'loading') prepareRobot();
+        if (canvas.dataset.robotModel === 'loading') canvas.dataset.robotModel = 'lowpoly';
       }
       if (capturePending && !view.transitioning) {
         capturePending = false;
@@ -1019,7 +1005,6 @@ export function startSession(
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     unavailable = true;
-    robotLoad?.abort();
     suspend();
     status.textContent = 'Contexte WebGL perdu. En attente de restauration.';
     // Written outside the loop: the next pass writes the status line again, whatever it says.
@@ -1135,7 +1120,6 @@ export function startSession(
       notes.dispose();
       unsubscribe();
       controller.abort();
-      robotLoad?.abort();
       suspend();
       gpuTimer?.dispose();
       sounds.dispose();

@@ -227,6 +227,7 @@ test('P3a : chaque rôle donne une entité valide du moteur, au sol et à la tai
 test('schéma v19 : migration exacte depuis v18, un modèle articulé désigne un modèle importé', () => {
   const v18 = { schemaVersion: 18, id: 'ancienne', title: 'Ancienne', spawn: [0, 0, 0], entities: [{ id: 'b', label: 'B', position: [0, 0.2, 0], size: [0.4, 0.4, 0.4], color: '#808080', solid: true }], links: [] };
   // v18 → v19 and every later step only change the version number of such a document.
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(19);
   expect(migrateRoom(v18)).toEqual({ ...v18, schemaVersion: ROOM_SCHEMA_VERSION });
   const chest = { id: 'coffre', label: 'Coffre', position: [0, 0.2, 0], size: [0.6, 0.4, 0.4], color: '#808080', solid: true, mechanism: { type: 'articulated' } };
   expect(roomSchema.safeParse({ ...v18, schemaVersion: ROOM_SCHEMA_VERSION, entities: [chest] }).success).toBe(false);

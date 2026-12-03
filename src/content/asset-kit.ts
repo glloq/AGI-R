@@ -30,7 +30,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'filing-cabinet': '#7d8a92', sofa: '#3d5a80', bookcase: '#6e5033', 'trash-bin': '#3d4a52', 'computer-tower': '#d9dde0',
   'drill-press': '#5e6f3a', conveyor: '#3d4a52', 'optical-table': '#2c343a', desk: '#c8b08a', 'office-chair': '#2f4858',
   'vending-machine': '#8c2f39', armchair: '#9c4a3a', 'coffee-table': '#6e5033', rug: '#8c2f39', 'storage-rack': '#3d4a52',
-  'kitchen-counter': '#9fb0b8', shelf: '#6c7a83', 'coat-rack': '#8a6440', plant: '#3f8f4a', fan: '#5b666d',
+  'kitchen-counter': '#9fb0b8', shelf: '#6c7a83', 'coat-rack': '#8a6440', plant: '#3f8f4a', 'plant-snake': '#3f8f4a', 'plant-cactus': '#3f8f4a', mug: '#e8eef0', fan: '#5b666d',
   'platform-block': '#7d8f99', 'platform-plate': '#7d8f99', girder: '#c98b12', 'cable-tray': '#5b666d', pillar: '#8b9399',
 };
 
@@ -111,10 +111,11 @@ export const kitAssets = {
   'lamp-spot': { label: 'Projecteur orientable', size: [0.2, 0.2, 0.3], category: 'éclairage', mechanisms: ['light'] },
   'lamp-strip': { label: 'Réglette lumineuse', size: [1.2, 0.06, 0.1], category: 'éclairage', mechanisms: ['light'] },
   'light-sensor': { label: 'Capteur de lumière', size: [0.18, 0.12, 0.18], category: 'éclairage', mechanisms: ['light-sensor'] },
-  'shadow-glyph': { label: 'Silhouette à ombre', size: [0.5, 0.6, 0.06], category: 'éclairage', mechanisms: ['gear'] },
   whiteboard: { label: 'Tableau blanc', size: [1.2, 0.8, 0.05], category: 'décor', mechanisms: [], decor: true },
   'filing-cabinet': { label: 'Classeur à tiroirs', size: [0.45, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
   plant: { label: 'Plante en pot', size: [0.45, 0.9, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'plant-snake': { label: 'Sansevière en pot', size: [0.35, 0.8, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'plant-cactus': { label: 'Cactus en pot', size: [0.35, 0.75, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
   sofa: { label: 'Canapé', size: [1.6, 0.8, 0.8], category: 'décor', mechanisms: [], decor: true },
   bookcase: { label: 'Bibliothèque', size: [0.9, 1.9, 0.35], category: 'décor', mechanisms: [], decor: true },
   clock: { label: 'Horloge murale', size: [0.35, 0.35, 0.05], category: 'décor', mechanisms: [], decor: true },
@@ -139,6 +140,7 @@ export const kitAssets = {
   fridge: { label: 'Réfrigérateur', size: [0.7, 1.8, 0.7], category: 'décor', mechanisms: [], decor: true },
   'kitchen-counter': { label: 'Plan de travail avec évier', size: [1.2, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
   'coffee-machine': { label: 'Machine à café', size: [0.25, 0.35, 0.3], category: 'décor', mechanisms: ['item'], decor: true },
+  mug: { label: 'Tasse', size: [0.11, 0.1, 0.09], category: 'décor', mechanisms: ['item'], decor: true },
   microwave: { label: 'Micro-ondes', size: [0.5, 0.3, 0.38], category: 'décor', mechanisms: [], decor: true },
   'vending-machine': { label: 'Distributeur', size: [0.9, 1.85, 0.8], category: 'décor', mechanisms: [], decor: true },
   armchair: { label: 'Fauteuil', size: [0.8, 0.85, 0.8], category: 'décor', mechanisms: ['push-block'], decor: true },
@@ -151,6 +153,12 @@ export const kitAssets = {
 
 export type KitAssetId = keyof typeof kitAssets;
 export const kitAssetIds = Object.keys(kitAssets) as [KitAssetId, ...KitAssetId[]];
+
+/**
+ * Assets removed from the kit and the asset that stands for each of them: rooms saved before the
+ * removal are migrated (content/room.ts), older kit packs lose the node on import.
+ */
+export const retiredKitAssets: Readonly<Record<string, KitAssetId>> = { 'shadow-glyph': 'gear' };
 
 const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAssetId> = {
   bulb: 'lamp-bulb', ceiling: 'lamp-ceiling', wall: 'lamp-wall', floor: 'lamp-floor', spot: 'lamp-spot', strip: 'lamp-strip',
@@ -244,7 +252,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   terminal: 'gloss', 'ai-console': 'gloss', monitor: 'gloss', mirror: 'gloss', 'mirror-concave': 'gloss', 'mirror-convex': 'gloss', lens: 'gloss', 'optical-diaphragm': 'metal', 'optical-rail': 'metal', 'optical-carriage': 'metal', 'beam-splitter': 'gloss', prism: 'gloss', 'photodiode-array': 'gloss', projector: 'gloss', receiver: 'gloss', floppy: 'gloss',
   'computer-tower': 'gloss', microscope: 'gloss', 'beaker-rack': 'gloss', 'coffee-machine': 'gloss', microwave: 'gloss',
   'vending-machine': 'gloss', 'water-cooler': 'gloss', printer: 'gloss', 'tv-stand': 'gloss', 'laser-emitter': 'gloss', 'slide-projector': 'gloss', 'lens-mount': 'gloss',
-  'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', bookcase: 'matte',
+  'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', 'plant-snake': 'matte', 'plant-cactus': 'matte', bookcase: 'matte',
   'cardboard-box': 'matte', 'stacked-boxes': 'matte', corkboard: 'matte', 'coat-rack': 'matte', table: 'matte', desk: 'matte',
   'coffee-table': 'matte', workbench: 'matte', shelf: 'matte', 'traffic-cone': 'matte',
 };
