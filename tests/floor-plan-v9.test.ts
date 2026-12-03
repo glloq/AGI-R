@@ -87,11 +87,18 @@ describe('budget de lumières qui suit le robot', () => {
     const eco = planLights(lights, 'eco', false);
     const near = followPlan(lights, eco, [10, 1, 10, 1, 50]);
     expect(near.enabled).toEqual([false, false, false, false, true]);
+    // Normal and Éco: the lamps without a shadow are lit at the vertices (docs/engine/22), so the
+    // dynamic slots go to the lamps that ask for a shadow.
     const two = planLights(lights.slice(0, 4), 'normal', false);
-    expect(two.enabled).toEqual([true, true, false, false]);
-    expect(followPlan(lights.slice(0, 4), two, [10, 1, 10, 1]).enabled).toEqual([true, true, false, false]);
+    expect(two.enabled).toEqual([false, false, true, true]);
+    expect(two.fixed).toEqual([true, true, false, false]);
+    expect(followPlan(lights.slice(0, 4), two, [10, 1, 10, 1]).enabled).toEqual([false, false, true, true]);
     const one = planLights(lights.slice(0, 4), 'eco', false);
-    expect(followPlan(lights.slice(0, 4), one, [10, 1, 10, 1]).enabled).toEqual([false, true, false, false]);
+    expect(one.enabled).toEqual([false, false, true, false]);
+    const followed = followPlan(lights.slice(0, 4), one, [10, 1, 10, 1]);
+    // The one dynamic slot goes to the nearest lamp of its group; the other three stay lit, fixed.
+    expect(followed.enabled).toEqual([false, false, false, true]);
+    expect(followed.fixed).toEqual([true, true, true, false]);
   });
 });
 

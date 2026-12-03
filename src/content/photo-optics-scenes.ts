@@ -115,3 +115,23 @@ export const opticalCombinationRoom = () => {
     part('door', 'Porte', [-1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
   ], links: [{ from: 'lever', to: 'mirror' }, { from: 'sensor', to: 'door' }] };
 };
+
+/**
+ * V6 — Fixed projector with a floppy slot (docs/engine/20): the robot carries the archive floppy
+ * to the projector and inserts it; the projector, aimed by the author, projects its photo on the
+ * reader and the door opens. The blank floppy projects nothing. The pilot lamp follows the
+ * projector's output. The robot's own projector plays no part.
+ */
+export const photoProjectorRoom = () => {
+  const room = { ...createClosedRoom('photo-projector-lab', 'Projecteur à disquette', { width: 4, depth: 4, height: 2.4 }), spawn: [0, 0, 1.2] as Entity['position'], lighting: dim };
+  return { ...room, entities: [...room.entities,
+    part('stand', 'Pied du projecteur', [0, 0.11, -0.2], [0.22, 0.22, 0.22], '#3d4a52', true),
+    // Lens at eye height, aimed north at the reader: 1.5 of throw gives a picture as wide as it.
+    part('slide', 'Projecteur à disquette', [0, EYE, -0.2], [0.3, 0.24, 0.34], '#c9a23f', true, { type: 'photo-projector', radians: 0, throwRatio: 1.5, controlled: false }),
+    part('reader', 'Lecteur photo', [0, EYE, -1.6], [0.9, 0.6, 0.11], '#e7a25d', true, { type: 'photo-reader', code: 'archive-slide' }),
+    part('pilot', 'Voyant « projette »', [-0.9, 0.9, -1.9], [0.225, 0.13, 0.18], '#75d9af', false, { type: 'lamp' }),
+    part('door', 'Porte du lecteur', [1.2, 0.45, -1.85], [0.8, 0.9, 0.13], '#dd8050', true, { type: 'door', travel: [0, 0.95, 0] }),
+    floppy('archive', 'Disquette ARCHIVE (protégée)', [0.6, 0.01, 0.9], { label: 'ARCHIVE', photo: { image: 'img-share-4-a', code: 'archive-slide' }, writeProtected: true }),
+    floppy('blank', 'Disquette photo vierge', [-0.6, 0.01, 0.9], { label: 'VIERGE' }),
+  ], links: [{ from: 'slide', to: 'pilot' }, { from: 'reader', to: 'door' }] };
+};

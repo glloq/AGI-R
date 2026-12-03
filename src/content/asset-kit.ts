@@ -61,6 +61,7 @@ export const kitAssets = {
   'optical-diaphragm': { label: 'Diaphragme ou masque', size: [0.4, 0.4, 0.04], category: 'optique', mechanisms: ['aperture'] },
   'photodiode-array': { label: 'Matrice photosensible', size: [0.5, 0.5, 0.06], category: 'optique', mechanisms: ['photo-matrix'] },
   projector: { label: 'Émetteur de rayon à lentille', size: [0.15, 0.18, 0.15], category: 'optique', mechanisms: ['projector'] },
+  'slide-projector': { label: 'Projecteur à disquette', size: [0.3, 0.24, 0.34], category: 'optique', mechanisms: ['photo-projector'] },
   receiver: { label: 'Détecteur optique', size: [0.17, 0.21, 0.18], category: 'optique', mechanisms: ['receiver'] },
   'filter-frame': { label: 'Cadre de filtre', size: [0.22, 0.22, 0.04], category: 'optique', mechanisms: ['optical-filter'] },
   module: { label: 'Module transportable', size: [0.22, 0.16, 0.18], category: 'mécanisme', mechanisms: ['item'] },
@@ -166,7 +167,7 @@ const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAss
 const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   switch: 'switch-panel', counter: 'push-button', 'timed-button': 'push-button', 'step-button': 'push-button', selector: 'valve', keypad: 'keypad',
   lamp: 'signal-lamp', door: 'blast-door', crank: 'crank', lever: 'lever', gear: 'gear',
-  mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
+  mirror: 'mirror', lens: 'lens', aperture: 'optical-diaphragm', splitter: 'beam-splitter', prism: 'prism', 'photo-matrix': 'photodiode-array', projector: 'projector', 'photo-projector': 'slide-projector', receiver: 'receiver', 'optical-filter': 'filter-frame',
   item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
   'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
 };
@@ -250,7 +251,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   conveyor: 'metal', 'storage-rack': 'metal', fridge: 'metal', vent: 'metal', 'exit-hatch': 'metal', key: 'metal', 'optical-table': 'metal',
   terminal: 'gloss', 'ai-console': 'gloss', monitor: 'gloss', mirror: 'gloss', 'mirror-concave': 'gloss', 'mirror-convex': 'gloss', lens: 'gloss', 'optical-diaphragm': 'metal', 'optical-rail': 'metal', 'optical-carriage': 'metal', 'beam-splitter': 'gloss', prism: 'gloss', 'photodiode-array': 'gloss', projector: 'gloss', receiver: 'gloss', floppy: 'gloss',
   'computer-tower': 'gloss', microscope: 'gloss', 'beaker-rack': 'gloss', 'coffee-machine': 'gloss', microwave: 'gloss',
-  'vending-machine': 'gloss', 'water-cooler': 'gloss', printer: 'gloss', 'tv-stand': 'gloss', 'laser-emitter': 'gloss', 'lens-mount': 'gloss',
+  'vending-machine': 'gloss', 'water-cooler': 'gloss', printer: 'gloss', 'tv-stand': 'gloss', 'laser-emitter': 'gloss', 'slide-projector': 'gloss', 'lens-mount': 'gloss',
   'cargo-crate': 'matte', pallet: 'matte', sofa: 'matte', armchair: 'matte', rug: 'matte', plant: 'matte', 'plant-snake': 'matte', 'plant-cactus': 'matte', bookcase: 'matte',
   'cardboard-box': 'matte', 'stacked-boxes': 'matte', corkboard: 'matte', 'coat-rack': 'matte', table: 'matte', desk: 'matte',
   'coffee-table': 'matte', workbench: 'matte', shelf: 'matte', 'traffic-cone': 'matte',

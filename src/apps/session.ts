@@ -1,4 +1,6 @@
 import { levelNeeds } from '../content/level-needs';
+import { adaptiveResolutionAllowed } from '../content/engine-settings';
+import { ResolutionGovernor } from '../core/resolution-governor';
 import { PHOTO_LIMITS } from '../runtime/optics/photo-path';
 import { economyLoading, LoadingGovernor } from '../core/loading';
 import { loadingMode, reportBoot } from '../loading/browser';
@@ -11,7 +13,7 @@ import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import { rayBox } from '../runtime/editor-pick';
 import type { Entity } from '../content/room';
-import type { Signal } from '../runtime/signals';
+import { signalText } from './signal-text';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
@@ -33,25 +35,13 @@ import { estimateTextureMemory } from '../rendering/texture-memory';
 import { GpuTimer } from '../rendering/gpu-timer';
 import { cueForAction, cueForSignal } from '../audio/cues';
 import { SoundPlayer } from '../audio/sound-player';
-import { reducedAnimations, soundEnabled } from './layout';
+import { adaptiveResolution, reducedAnimations, soundEnabled } from './layout';
 import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type MoodPose, type Reaction } from '../runtime/robot-mood';
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
-
-/**
- * A signal change as the trace shows it (diagnostic, read by the e2e tests; docs/35): yes/no, the
- * step of a lever or crank, the turn of a moved part in degrees, a slider's travel or a
- * diaphragm's opening in percent, otherwise the number itself.
- */
-function traceValue(entity: Entity | undefined, value: Signal) {
-  if (typeof value !== 'number') return value ? 'actif' : 'inactif';
-  const type = entity?.mechanism?.type;
-  if (type === 'lever' || type === 'crank' || type === 'selector' || type === 'step-button') return `cran ${value}`;
-  if (type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism') return `${Number((value * 180 / Math.PI).toFixed(1))}°`;
-  if (type === 'slider' || type === 'aperture') return `${Math.round(value * 100)} %`;
-  return String(Number(value.toFixed(3)));
-}
+/** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
+const REST_SLEEP_MIN = 17;
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
@@ -66,6 +56,17 @@ export function startSession(
     /** Benchmark: every drawn frame (time, CPU work, draw calls, triangles) and, later, its GPU time. */
     onFrame?: (sample: { frame: number; time: number; cpu: number; calls: number; triangles: number }) => void;
     onGpu?: (frame: number, ms: number) => void;
+    /**
+     * Adaptive resolution: undefined follows the player's setting, false never lowers it (the
+     * benchmark measures a fixed resolution, docs/03), true forces it on (measurement of the governor).
+     */
+    adaptive?: boolean;
+    /**
+     * Every drawn frame once the room is playable: milliseconds since the previous drawn frame
+     * (undefined after a pass that drew nothing) and the target rate. The Player judges with it
+     * whether the machine holds the profile of a first launch (docs/engine/21).
+     */
+    onInterval?: (interval: number | undefined, rate: number) => void;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -117,6 +118,9 @@ export function startSession(
   const note = (entry: ReturnType<typeof diskNote>) => { if (entry) notebook.add(entry); };
   const pressed = new Set<string>();
   let frame = 0;
+  /** At rest: the timer that wakes the loop for its next pass, and an input that cancelled it. */
+  let sleeper: ReturnType<typeof setTimeout> | undefined;
+  let awake = false;
   let rate: RenderRate = 20;
   let scale = 1;
   let orbit: Orbit = defaultOrbit();
@@ -202,6 +206,10 @@ export function startSession(
   /** Continuous rendering for benchmarks; otherwise frames are submitted only when the image changes. */
   const continuous = options.continuous ?? false;
   let drawnSignature: string | undefined;
+  /** Share of the profile's resolution drawn now (1 unless the adaptive resolution lowered it). */
+  const resolution = new ResolutionGovernor();
+  const adaptiveAllowed = adaptiveResolutionAllowed(world.room.settings?.engine);
+  const adaptiveOn = () => adaptiveAllowed && !options.editable && (options.adaptive ?? adaptiveResolution());
   let idle = false;
   let skippedFrames = 0;
   let latest: ReturnType<typeof readMetrics> | undefined;
@@ -267,10 +275,20 @@ export function startSession(
         react('surprise', Math.atan2(Math.sin(towards), Math.cos(towards)));
       }
     }
-    trace.unshift(`${entity} · ${traceValue(entityById.get(entity), value)}`);
+    trace.unshift(`${entity} · ${signalText(entityById.get(entity), value)}`);
     trace.length = Math.min(trace.length, 12);
   });
 
+  /**
+   * The estimate walks every material of the scene: redone only when the world or the view
+   * changed or a texture was created or freed, not twice a second while the room is at rest.
+   */
+  let textureEstimate: { key: string; value: ReturnType<typeof estimateTextureMemory> } | undefined;
+  function textureMemory() {
+    const key = `${world.revision}|${view.revision}|${view.renderer.info.memory.textures}`;
+    if (textureEstimate?.key !== key) textureEstimate = { key, value: estimateTextureMemory(view.scene) };
+    return textureEstimate.value;
+  }
   function readMetrics() {
     const { render, memory } = view.renderer.info;
     return {
@@ -287,7 +305,7 @@ export function startSession(
       software: view.software ?? null,
       maxTextureSize: view.textureLimit,
       // Estimated resident texture memory (budget: 128 Mio in the normal profile).
-      textureMemory: estimateTextureMemory(view.scene),
+      textureMemory: textureMemory(),
       room: world.room.id,
       elapsedMs: performance.now() - started,
       loadMs,
@@ -393,15 +411,33 @@ export function startSession(
     photo.dropPending();
     world.stopDrive();
     cancelAnimationFrame(frame);
+    clearTimeout(sleeper);
+    sleeper = undefined;
     clock.pause();
     governor?.resetWindow();
     previousRenderAt = undefined;
     metrics.reset();
   }
-  /** Public state for diagnostics and browser tests; skips DOM writes when nothing changed. */
+  /**
+   * Public state for diagnostics and browser tests; skips DOM writes when nothing changed. The
+   * last value is kept here: reading it back from the canvas at every pass cost more than all the
+   * rest of a pass at rest (docs/engine/11 § 9). Only this function writes these attributes.
+   */
+  const exposed = new Map<string, string>();
   function expose(key: string, value: string) {
-    if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
+    if (exposed.get(key) === value) return;
+    exposed.set(key, value);
+    canvas.dataset[key] = value;
   }
+  /** `expose` for a text built from numbers: built again only when one of them changed. */
+  const exposedInputs = new Map<string, number[]>();
+  function exposeNumbers(key: string, text: () => string, ...inputs: number[]) {
+    const shown = exposedInputs.get(key);
+    if (shown && shown.length === inputs.length && shown.every((value, index) => value === inputs[index])) return;
+    exposedInputs.set(key, inputs);
+    expose(key, text());
+  }
+  const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
     const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
@@ -430,8 +466,34 @@ export function startSession(
   function seen(value: Orbit): Orbit {
     return focus ? value : { ...value, yaw: value.yaw + world.heading };
   }
+  /**
+   * Next turn of the loop. While frames are drawn, every refresh of the screen is watched, as
+   * the cadence of the image requires. At rest nothing is drawn: the loop sleeps until the next
+   * pass is due instead of waking 60 times a second to find it has nothing to do (docs/engine/11
+   * § 9). Any input wakes it at once (`wake`), so the first image after a rest is not delayed.
+   */
   function run() {
-    if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
+    if (document.hidden || unavailable) return;
+    clearTimeout(sleeper);
+    const wait = idle && !awake && !continuous && firstFrame === 'draw' ? clock.untilRender(performance.now()) : 0;
+    if (wait > REST_SLEEP_MIN) {
+      sleeper = setTimeout(() => {
+        sleeper = undefined;
+        // The pass is due now. A frame callback may carry the time of a frame begun before this
+        // timer fired: read as « not due yet », it would cost a second turn for the same pass.
+        frame = requestAnimationFrame(time => loop(Math.max(time, performance.now())));
+      }, wait);
+    } else {
+      sleeper = undefined;
+      frame = requestAnimationFrame(loop);
+    }
+  }
+  function wake() {
+    awake = true;
+    if (sleeper === undefined) return;
+    clearTimeout(sleeper);
+    sleeper = undefined;
+    frame = requestAnimationFrame(loop);
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
@@ -542,9 +604,12 @@ export function startSession(
     // first use), its images in mirrors only where an optic can form one (docs/32 § 9, N1).
     const needs = levelNeeds({ entities: [...world.room.entities, ...world.bodies], floorPlan: world.room.floorPlan });
     const projector = needs.photo && world.capability('projector') !== 'off';
+    // Fixed projectors light the same pool of spots, whatever the robot may do.
+    const fixed = world.room.entities.filter(entity => entity.mechanism?.type === 'photo-projector').length;
+    const sources = (projector ? 1 : 0) + fixed;
     return {
       lamp: world.capability('lamp') !== 'off',
-      spots: projector ? 1 + (needs.opticImages ? PHOTO_LIMITS.reflections : 0) : 0,
+      spots: sources ? Math.min(PHOTO_LIMITS.reflections + 1, sources + (needs.opticImages ? PHOTO_LIMITS.reflections : 0)) : 0,
     };
   }
   function readyToSimulate() {
@@ -571,6 +636,11 @@ export function startSession(
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
   }
 
+  // What the loop last wrote in the page, kept here rather than read back at every pass.
+  let gaugeHidden: boolean | undefined;
+  let statusShown: string | undefined;
+  let buttonShown: string | undefined;
+
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
@@ -593,18 +663,19 @@ export function startSession(
     if (render) {
       const begin = performance.now();
       updateMood();
+      view.steadyIndicators = reducedAnimations();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
         world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
         gpuTimer?.begin();
         try {
-          view.draw(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look());
+          view.draw(world, seen(orbit), fov, scale * resolution.factor, clock.ticks, world.body.lamp, look());
           gpuTimer?.end(drawnFrames);
         } catch (error) {
           unavailable = true;
@@ -613,7 +684,10 @@ export function startSession(
           return;
         }
         drawnSignature = signature;
-        if (idle) metrics.interrupt();
+        if (idle) {
+          metrics.interrupt();
+          resolution.interrupt();
+        }
         idle = false;
       } else {
         idle = true;
@@ -668,8 +742,8 @@ export function startSession(
         }
       }
       expose('simulationTicks', String(clock.ticks));
-      expose('robotHeading', world.heading.toFixed(3));
-      expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+      exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
+      exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
@@ -688,17 +762,27 @@ export function startSession(
         pictures.memory = photo.memory?.toDataURL('image/jpeg', 0.85) ?? '';
       }
       expose('viewZoom', String(viewZoom));
-      expose('headHeight', world.body.head.toFixed(2));
-      expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
-      expose('headYaw', world.body.aim[0].toFixed(2));
-      expose('headAim', world.body.aim.map(value => value.toFixed(2)).join(','));
+      exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
+      if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
+      else expose('battery', 'none');
+      exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
+      exposeNumbers('headAim', () => fixed(2, world.body.aim), ...world.body.aim);
       const power = charging ? jumpPower(chargeSeconds()) : -1;
       expose('jumpCharge', power < 0 ? 'off' : power.toFixed(2));
-      chargeGauge.hidden = power < 0;
+      if (gaugeHidden !== power < 0) chargeGauge.hidden = gaugeHidden = power < 0;
       if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
       if (draw) {
+        // Adaptive resolution: judged on the interval between two drawn frames, applied to the next.
+        if (!adaptiveOn()) {
+          if (resolution.factor !== 1) resolution.reset();
+        } else if (previousRenderAt !== undefined && firstPlayableMs !== undefined) {
+          const factor = resolution.factor;
+          if (resolution.sample(interval, rate) !== factor) drawnSignature = undefined;
+        }
+        if (canvas.dataset.renderScale !== String(resolution.factor)) canvas.dataset.renderScale = String(resolution.factor);
+        if (options.onInterval && firstPlayableMs !== undefined) options.onInterval(previousRenderAt === undefined ? undefined : interval, rate);
         previousRenderAt = time;
         metrics.record(time, renderMs);
         if (options.onFrame) {
@@ -710,7 +794,7 @@ export function startSession(
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
       expose('robotMood', mood.current ?? 'none');
-      expose('projectionThrow', projector.throwRatio.toFixed(2));
+      exposeNumbers('projectionThrow', () => projector.throwRatio.toFixed(2), projector.throwRatio);
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
       robotHud.update({
@@ -725,7 +809,7 @@ export function startSession(
         exposure: photo.exposure,
         camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
       });
-      expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
+      exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
@@ -737,13 +821,15 @@ export function startSession(
       }
       const { list, target } = targets();
       const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
-      if (status.textContent !== statusMessage) status.textContent = statusMessage;
+      if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same action as E, on the target the HUD names.
       const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open ? `E · ${target.label}` : '';
-      if (interactButton.textContent !== button) interactButton.textContent = button;
-      interactButton.hidden = !button;
+      if (buttonShown !== button) {
+        interactButton.textContent = buttonShown = button;
+        interactButton.hidden = !button;
+      }
       focusPanel.refresh();
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
@@ -760,6 +846,8 @@ export function startSession(
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
+      // The pass an input asked for is done: back to sleep if it drew nothing.
+      awake = false;
     }
     run();
   }
@@ -767,7 +855,7 @@ export function startSession(
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
   // Any key, click, wheel or mouse move counts as the player being there (docs/34 § 5).
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
-    window.addEventListener(type, () => mood.input(seconds()), { signal, passive: true, capture: true });
+    window.addEventListener(type, () => { mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; }, { signal });
   window.addEventListener('keyup', event => {
@@ -919,6 +1007,8 @@ export function startSession(
     unavailable = true;
     suspend();
     status.textContent = 'Contexte WebGL perdu. En attente de restauration.';
+    // Written outside the loop: the next pass writes the status line again, whatever it says.
+    statusShown = undefined;
     reportBoot(host, { state: 'loading', text: status.textContent });
   }, { signal });
   canvas.addEventListener('webglcontextrestored', () => {
@@ -968,6 +1058,8 @@ export function startSession(
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
       lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
+      /** Live engine settings of the level (shadow filter, head lamp shadow). */
+      engine: (settings: Parameters<View['setEngineSettings']>[0]) => view.setEngineSettings(settings),
       lightingView: (mode: EditLight) => view.setEditLight(mode),
       focus(point?: [number, number, number]) {
         focus = point;
@@ -1010,6 +1102,7 @@ export function startSession(
       view.setShadowQuality(profile === 'eco' ? 512 : 1024);
       view.setLightProfile(profile === 'eco' || profile === 'fluid' ? profile : 'normal');
       drawnSignature = undefined;
+      resolution.reset();
       metrics.reset();
       started = performance.now();
       baselineLost = clock.lostTicks;

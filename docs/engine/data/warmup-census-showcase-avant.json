@@ -1,0 +1,220 @@
+{
+ "label": "showcase",
+ "date": "2026-12-02T23:17:05.595Z",
+ "commit": "dad1e36",
+ "qualification": "NON QUALIFIÉ pour les temps (rendu logiciel, sans tête)",
+ "rows": [
+  {
+   "scene": "showcase",
+   "profile": "eco",
+   "linked": 83,
+   "distinctSources": 67,
+   "lastLinkMs": 7646,
+   "readMs": 7663,
+   "groups": [
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 35,
+     "repeated": 16,
+     "firstMs": 386,
+     "lastMs": 7478,
+     "types": {
+      "MeshBasicMaterial": 16
+     }
+    },
+    {
+     "lights": "1/0/1/0 · 0/0/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 394,
+     "lastMs": 422,
+     "types": {}
+    },
+    {
+     "lights": "1/1/1/0 · 0/0/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 1396,
+     "lastMs": 2130,
+     "types": {}
+    },
+    {
+     "lights": "1/1/1/0 · 0/1/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 2312,
+     "lastMs": 3046,
+     "types": {}
+    },
+    {
+     "lights": "1/2/1/0 · 0/1/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 3232,
+     "lastMs": 3962,
+     "types": {}
+    },
+    {
+     "lights": "1/2/1/0 · 0/2/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 4147,
+     "lastMs": 4881,
+     "types": {}
+    },
+    {
+     "lights": "1/3/1/0 · 0/2/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 5064,
+     "lastMs": 5796,
+     "types": {}
+    },
+    {
+     "lights": "1/3/1/0 · 0/3/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 5979,
+     "lastMs": 6729,
+     "types": {}
+    },
+    {
+     "lights": "1/4/1/0 · 0/3/0/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 6912,
+     "lastMs": 7646,
+     "types": {}
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "normal",
+   "linked": 84,
+   "distinctSources": 72,
+   "lastLinkMs": 7930,
+   "readMs": 7951,
+   "groups": [
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 36,
+     "repeated": 12,
+     "firstMs": 385,
+     "lastMs": 7763,
+     "types": {
+      "MeshBasicMaterial": 12
+     }
+    },
+    {
+     "lights": "2/0/1/0 · 0/0/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 390,
+     "lastMs": 412,
+     "types": {}
+    },
+    {
+     "lights": "2/1/1/0 · 0/1/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 1682,
+     "lastMs": 3330,
+     "types": {}
+    },
+    {
+     "lights": "2/2/1/0 · 0/2/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 3514,
+     "lastMs": 5164,
+     "types": {}
+    },
+    {
+     "lights": "2/3/1/0 · 0/3/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 5348,
+     "lastMs": 7013,
+     "types": {}
+    },
+    {
+     "lights": "2/4/1/0 · 0/4/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 7197,
+     "lastMs": 7930,
+     "types": {}
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "fluid",
+   "linked": 90,
+   "distinctSources": 78,
+   "lastLinkMs": 9740,
+   "readMs": 9757,
+   "groups": [
+    {
+     "lights": "1/0/0/0 · 0/0/0/0",
+     "programs": 3,
+     "repeated": 0,
+     "firstMs": 345,
+     "lastMs": 396,
+     "types": {}
+    },
+    {
+     "lights": "0/0/0/0 · 0/0/0/0",
+     "programs": 39,
+     "repeated": 12,
+     "firstMs": 426,
+     "lastMs": 9572,
+     "types": {
+      "MeshBasicMaterial": 12
+     }
+    },
+    {
+     "lights": "2/0/1/0 · 0/0/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 2128,
+     "lastMs": 2150,
+     "types": {}
+    },
+    {
+     "lights": "2/1/1/0 · 0/1/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 3473,
+     "lastMs": 5123,
+     "types": {}
+    },
+    {
+     "lights": "2/2/1/0 · 0/2/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 5308,
+     "lastMs": 6956,
+     "types": {}
+    },
+    {
+     "lights": "2/3/1/0 · 0/3/1/0",
+     "programs": 12,
+     "repeated": 0,
+     "firstMs": 7139,
+     "lastMs": 8808,
+     "types": {}
+    },
+    {
+     "lights": "2/4/1/0 · 0/4/1/0",
+     "programs": 6,
+     "repeated": 0,
+     "firstMs": 8989,
+     "lastMs": 9740,
+     "types": {}
+    }
+   ]
+  }
+ ]
+}

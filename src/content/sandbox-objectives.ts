@@ -1,8 +1,30 @@
 import type { ExpectedSignal } from '../core/sandbox-check';
+import type { Room } from './room';
 
 export interface SandboxObjective {
   readonly steps: readonly ExpectedSignal[];
   readonly manual?: string;
+}
+
+/**
+ * The objectives of a Lab entry in the form a room document carries them (`room.objectives`,
+ * docs/engine/19): the scenes of the Lab are given theirs when they are loaded, so that the Lab
+ * follows them and an export keeps them.
+ */
+export function labObjectives(key: string): NonNullable<Room['objectives']> | undefined {
+  const objective = sandboxObjectives[key];
+  return objective && {
+    order: 'sequence',
+    steps: objective.steps.map(([signal, expected], index) => ({ id: `etape-${index + 1}`, signal, expected })),
+    ...(objective.manual ? { note: objective.manual } : {}),
+  };
+}
+
+/** `room` with the objectives of the Lab entry `key`, when it has some and the room none of its own. */
+export function withLabObjectives(key: string, room: unknown): unknown {
+  const objectives = labObjectives(key);
+  if (!objectives || !room || typeof room !== 'object' || 'objectives' in room) return room;
+  return { ...room, objectives };
 }
 
 export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
@@ -29,6 +51,7 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   moire: { steps: [['moire-1-terminal', true], ['moire-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux trames avant de le saisir.' },
   cipher: { steps: [['cipher-1-terminal', true], ['cipher-1-door', true]], manual: 'Lire le chiffre révélé par la superposition des deux images avant de le saisir.' },
   'photo-floppy': { steps: [['photo-lock-1-reader', true], ['photo-lock-1-door', true]], manual: 'Vérifier que la disquette posée ne se projette plus, que VIERGE garde une seule photo et que « ↶ Disquette » rend la précédente.' },
+  'photo-projector': { steps: [['slide', true], ['reader', true], ['door', true]], manual: 'Vérifier que la photo de la disquette se lit sur le lecteur dans tous les profils, que VIERGE ne projette rien et que la disquette rendue revient dans l’inventaire.' },
   'photo-mirror': { steps: [['reader', true], ['door', true]], manual: 'Vérifier que l’image réfléchie est retournée, limitée au contour du miroir, et que rien n’est éclairé derrière le miroir.' },
   'photo-double-mirror': { steps: [['sensor', true], ['door', true]], manual: 'Vérifier que l’image revient à l’endroit après deux miroirs et reste lisible en profil économique.' },
   'lens-convergent': { steps: [['receiver', true], ['door', true]], manual: 'Voir le faisceau se resserrer après la lentille ; le détecteur reste éteint lentille de profil.' },

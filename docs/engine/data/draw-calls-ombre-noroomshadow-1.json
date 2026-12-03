@@ -1,0 +1,59 @@
+{
+  "label": "ombre-noroomshadow-1",
+  "commit": "6329ecd",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-noroomshadow",
+  "date": "2026-12-03T12:49:12.983Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 48,
+      "callsPerImage": 27.2,
+      "reportedCalls": 16,
+      "triangles": 3156,
+      "imagesPerSecond": 18.53,
+      "scriptMsPerImage": 1.746
+    },
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 48,
+      "callsPerImage": 27,
+      "reportedCalls": 17,
+      "triangles": 3192,
+      "imagesPerSecond": 13.84,
+      "scriptMsPerImage": 1.952
+    },
+    {
+      "scene": "lighting",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 29.2,
+      "reportedCalls": 17,
+      "triangles": 3172,
+      "imagesPerSecond": 18.72,
+      "scriptMsPerImage": 1.692
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 29,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 13.52,
+      "scriptMsPerImage": 1.882
+    }
+  ]
+}

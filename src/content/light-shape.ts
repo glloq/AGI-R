@@ -1,0 +1,63 @@
+/**
+ * How a lamp looks, derived from how it acts (docs/engine/23, ADR 0057). The logic lights a point
+ * inside a sharp cone and up to the range (`runtime/lighting.ts`); the renderer fades a lamp out
+ * across the edge of its cone and towards the end of its range. Given the same numbers, the
+ * renderer went dark exactly where the logic stopped: a sensor at the edge of a cone, or at the
+ * end of the range, was active without looking lit.
+ *
+ * The visual cone and range are therefore wider than the logical ones, so that the logical limit
+ * falls in the middle of the fade: half of the full light at the edge of the cone, a third at the
+ * end of the range. Pure: the renderer reads these shapes, the logic never does.
+ */
+
+/** Soft edge of a room spot: share of its visual angle over which the light fades out. */
+export const SPOT_PENUMBRA = 0.35;
+/** Soft edge of R-01's head lamp. */
+export const HEAD_LAMP_PENUMBRA = 0.6;
+/** The logical range, as a share of the visual one. */
+export const RANGE_SHARE = 0.8;
+/** Widest half-angle the renderer takes for a spot. */
+const WIDEST = Math.PI / 2 - 0.01;
+
+/**
+ * Half-angle given to the renderer: the one whose fade leaves exactly half of the light at the
+ * logical half-angle (the fade is a smoothstep between two cosines: its middle is the mean of
+ * the cosines of the visual cone and of its full-light cone). Found by bisection; a cone the
+ * renderer cannot widen enough keeps the widest one.
+ */
+export function visualAngle(angle: number, penumbra: number) {
+  const target = Math.cos(angle);
+  const middle = (outer: number) => (Math.cos(outer) + Math.cos(outer * (1 - penumbra))) / 2;
+  let narrow = angle;
+  let wide = Math.min(WIDEST, angle / (1 - penumbra));
+  if (middle(wide) > target) return wide;
+  for (let step = 0; step < 40; step++) {
+    const half = (narrow + wide) / 2;
+    if (middle(half) > target) narrow = half;
+    else wide = half;
+  }
+  return (narrow + wide) / 2;
+}
+
+/** Range given to the renderer: the logical range falls where a third of the light is left. */
+export const visualRange = (range: number) => range / RANGE_SHARE;
+
+/**
+ * Share of a lamp's light left at `distance` by the renderer's range window
+ * (three: `getDistanceAttenuation`, the factor on top of the decay with distance).
+ */
+export function rangeWindow(distance: number, range: number) {
+  const ratio = distance / range;
+  return ratio >= 1 ? 0 : (1 - ratio ** 4) ** 2;
+}
+
+/**
+ * Share of a spot's light left at `offAxis` radians from its axis (three: `getSpotAttenuation`,
+ * a smoothstep between the cosines of the visual cone and of its full-light cone).
+ */
+export function coneFade(offAxis: number, angle: number, penumbra: number) {
+  const outer = Math.cos(angle);
+  const inner = Math.cos(angle * (1 - penumbra));
+  const t = Math.min(1, Math.max(0, (Math.cos(offAxis) - outer) / (inner - outer)));
+  return t * t * (3 - 2 * t);
+}

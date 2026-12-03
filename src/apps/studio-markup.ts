@@ -56,7 +56,7 @@ export const entityFieldsMarkup = `
     <div class="finish-sliders">
       <label title="0 : brillant, reflets nets · 1 : mat, lumière diffuse.">Rugosité <input data-surface-roughness type="range" min="0" max="1" step="0.05"><output data-finish-out="roughness"></output></label>
       <label title="La face brille de sa propre texture (écran, néon, voyant), même dans le noir ; elle n’éclaire pas ses voisins.">Émission <input data-surface-emission type="range" min="0" max="2" step="0.1"><output data-finish-out="emission"></output></label>
-      <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Fluidité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
+      <label title="Un métal renvoie son environnement au lieu de la lumière : il brille avec les reflets (profil Qualité) et paraît plus sombre ailleurs. 0 pour la peinture, le bois, le plastique.">Métal <input data-surface-metalness type="range" min="0" max="1" step="0.05"><output data-finish-out="metalness"></output></label>
       <button type="button" data-finish-reset title="Rugosité et métal du matériau choisi, sans émission">Valeurs du matériau</button>
     </div>
     </details>
@@ -139,6 +139,7 @@ export const sandboxEditorMarkup = `
         <fieldset class="sandbox-links" data-signal-fields>
           <legend>Connexions</legend>
           <div data-connections></div>
+          <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
           <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
         </fieldset>
         </details>

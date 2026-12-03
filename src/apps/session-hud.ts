@@ -28,7 +28,9 @@ export function targetPrompt(world: World, target: Entity | undefined, targets: 
   const read = !target.mechanism || !ports[target.mechanism.type].interactive;
   const index = targets.findIndex(entity => entity.id === target.id);
   const choice = targets.length > 1 ? `Cible ${index + 1}/${targets.length} (Tab) · ` : '';
-  return `${choice}E · ${read ? 'Lire · ' : ''}${target.label}`;
+  // A fixed projector says what E does with its floppy slot.
+  const slot = target.mechanism?.type !== 'photo-projector' ? '' : world.slideDisk(target.id) ? ' · reprendre la disquette' : ' · insérer la disquette';
+  return `${choice}E · ${read ? 'Lire · ' : ''}${target.label}${slot}`;
 }
 
 /** Projection angle in degrees for a throw ratio. */

@@ -82,7 +82,7 @@ export const mechanismFields: MechanismFields = {
   or: {},
   xor: {},
   sum: {},
-  compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur') },
+  compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: {},
   'push-block': { weight: custom('Bloc à pousser') },
@@ -104,6 +104,12 @@ export const mechanismFields: MechanismFields = {
     radians: degrees('Direction', -401, 401, { help: 'Autour de la verticale ; « Viser une cible » la règle d’un clic dans la vue.' }),
     elevation: degrees('Inclinaison', -90, 90, { optional: true, fallback: 0 }),
     range: metres('Portée', 0.05, 100),
+    controlled: { kind: 'toggle', label: 'Allumé seulement quand son entrée est active' },
+  },
+  'photo-projector': {
+    radians: degrees('Direction', -401, 401, { help: 'Autour de la verticale : 0° projette vers le nord (−z), 90° vers l’est.' }),
+    elevation: degrees('Inclinaison', -90, 90, { optional: true, fallback: 0 }),
+    throwRatio: { kind: 'number', label: 'Rapport de projection', min: 0.6, max: 2.5, step: 0.05, help: 'Distance divisée par la largeur de l’image : 1,5 donne une image de 1 m de large à 1,5 m.' },
     controlled: { kind: 'toggle', label: 'Allumé seulement quand son entrée est active' },
   },
   receiver: {
@@ -160,7 +166,7 @@ export const mechanismFields: MechanismFields = {
   },
   'light-sensor': {
     robotLamp: { kind: 'toggle', label: 'Voit la lampe du robot' },
-    projector: { kind: 'toggle', label: 'Voit le projecteur du robot (direct ou par miroirs)', fallback: false },
+    projector: { kind: 'toggle', label: 'Voit les projections photo (robot ou projecteur à disquette, directes ou par miroirs)', fallback: false },
     spectrum: { kind: 'choice', label: 'Couleur détectée', options: spectrumChoices, none: 'Toutes les couleurs' },
   },
   decal: {

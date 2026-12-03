@@ -1,8 +1,9 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { controlsHelp, reducedAnimations, showMetrics, soundEnabled } from './layout';
+import { controlsHelp, preferenceFields, profileField, wirePreferences } from './layout';
 import { icon } from './icons';
+import { tabStep } from './dom';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
@@ -13,6 +14,8 @@ import { icon } from './icons';
  */
 export function studioLayout(host: HTMLElement, title: string, inspector: string, files: { load: string; export: string }) {
   const templates = Object.entries(roomTemplates).map(([id, info]) => `<option value="${id}">${info.label}</option>`).join('');
+  // The Lab takes the whole width of the page (a class, not `:has()`: older Firefox has none).
+  host.closest('main')?.classList.add('is-studio');
   host.innerHTML = `
     <section class="workspace studio-shell" data-studio>
       <div class="toolbar studio-top">
@@ -20,20 +23,21 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-file" role="group" aria-label="Fichier de la salle">
           <div class="studio-title"><h1></h1>
             <span class="studio-history">
-              <button type="button" class="icon-button" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
-              <button type="button" class="icon-button" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
+              <button type="button" class="icon-button has-icon" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
+              <button type="button" class="icon-button has-icon" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
             </span></div>
-          <button type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}<span>Charger</span></button>
-          <button type="button" data-open-export title="Télécharger la salle en cours, échanges avec Blender">${icon('download')}<span>Exporter</span></button>
-          <button type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <button class="has-icon" type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}<span>Charger</span></button>
+          <button class="has-icon" type="button" data-open-export title="Télécharger la salle en cours, échanges avec Blender">${icon('download')}<span>Exporter</span></button>
+          <button class="has-icon" type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
         </div>
         <div class="studio-actions">
-          <button type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
-          <button type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
-          <button type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
-          <button type="button" class="icon-button" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
-          <button type="button" class="icon-button" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
+          <button class="has-icon" type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
+          <button class="has-icon" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
+          <button class="has-icon" type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
+          <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
+          <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
+          <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
         </div>
       </div>
       <dialog class="studio-modal" data-load aria-label="Charger une scène">
@@ -70,6 +74,14 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
       </dialog>
 ${lightingPanelMarkup}
 ${floorPlanMarkup}
+      <dialog class="studio-modal" data-why-dialog aria-label="Pourquoi ?">
+        <h2>Pourquoi ?</h2>
+        <p class="hint">État du niveau à l’ouverture de cette fenêtre. Ce qui bloque est marqué « à faire ».</p>
+        <div data-why-objectives hidden></div>
+        <label>Objet <select data-why-target></select></label>
+        <div data-why-live></div>
+        <form method="dialog"><button>Fermer</button></form>
+      </dialog>
       <dialog class="studio-modal" data-help aria-label="Aide">
         <h2>Aide</h2>
         <p data-guide></p>
@@ -80,19 +92,13 @@ ${floorPlanMarkup}
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
         <h2>Réglages</h2>
-        <label>Profil <select data-profile>
-          <option value="normal">Normal · 20 FPS</option>
-          <option value="eco">Économique · 20 FPS</option>
-          <option value="fluid">Fluidité · 30 FPS</option>
-        </select></label>
+        ${profileField}
         <label>Chargement de la prochaine scène <select data-next-loading>
           <option value="auto">Automatique</option>
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
-        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
-        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
-        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
+        ${preferenceFields}
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -107,8 +113,8 @@ ${floorPlanMarkup}
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
-          <button type="button" class="studio-edge studio-edge-left" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue" title="Catalogue et arborescence">${icon('panelLeft')}</button>
-          <button type="button" class="studio-edge studio-edge-right" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur" title="Inspecteur">${icon('panelRight')}</button>
+          <button type="button" class="studio-edge studio-edge-left has-icon" data-toggle-panel="left" data-edit-only aria-pressed="true" aria-label="Catalogue" title="Catalogue et arborescence">${icon('panelLeft')}</button>
+          <button type="button" class="studio-edge studio-edge-right has-icon" data-toggle-panel="right" data-edit-only aria-pressed="true" aria-label="Inspecteur" title="Inspecteur">${icon('panelRight')}</button>
           <div class="stage">
             <span class="robot-aim" aria-hidden="true">+</span>
             <output data-hud>Initialisation WebGL 2…</output>
@@ -171,27 +177,36 @@ ${floorPlanMarkup}
       remember(`${name}-hidden`, String(!visible));
     };
   }
-  // Left panel: catalogue or scene tree.
-  for (const tab of host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')) {
-    tab.onclick = () => {
-      const tree = tab.dataset.leftTab === 'tree';
-      for (const other of host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')) other.setAttribute('aria-selected', String(other === tab));
-      host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = tree;
-      host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = !tree;
+  // Left panel: catalogue or scene tree. Only the chosen tab is in the Tab order; the arrows,
+  // Home and End move between tabs (WAI-ARIA tabs pattern, as in the level dialog).
+  const leftTabs = [...host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')];
+  const chooseLeft = (tab: HTMLButtonElement) => {
+    const tree = tab.dataset.leftTab === 'tree';
+    for (const other of leftTabs) {
+      other.setAttribute('aria-selected', String(other === tab));
+      other.tabIndex = other === tab ? 0 : -1;
+    }
+    host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = tree;
+    host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = !tree;
+  };
+  for (const [index, tab] of leftTabs.entries()) {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.onclick = () => chooseLeft(tab);
+    tab.onkeydown = event => {
+      const step = tabStep(event.key, index, leftTabs.length);
+      const next = step === undefined ? undefined : leftTabs[step];
+      if (!next) return;
+      event.preventDefault();
+      // The view's own arrow keys (camera) must not also answer.
+      event.stopPropagation();
+      chooseLeft(next);
+      next.focus();
     };
   }
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
-  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
-  metrics.checked = showMetrics();
-  metrics.onchange = () => showMetrics(metrics.checked);
-  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
-  sound.checked = soundEnabled();
-  sound.onchange = () => soundEnabled(sound.checked);
-  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
-  motion.checked = reducedAnimations();
-  motion.onchange = () => reducedAnimations(motion.checked);
+  wirePreferences(host);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

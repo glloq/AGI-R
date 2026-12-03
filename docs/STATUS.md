@@ -1,8 +1,286 @@
 # État du prototype AGI-R
 
+## Chantier du moteur : synchronisation avec `main` et fusion (2026-12-03)
+
+Branche `claude/eloquent-shannon-py7f6e`, 40 commits d'avance sur `main` (`7ec4b61`), aucun de retard : `main` n'a rien reçu depuis la dernière fusion dans la branche (`4111081`), il n'y avait rien à synchroniser. Vue d'ensemble du chantier : [docs/engine/README.md](engine/README.md) ; décisions, limites, état des lots L00 à L17 et feuille de route : [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : tous les tests passent ; la branche est fusionnée dans `main`. Rien n'est qualifié sur matériel (aucun matériel dans ce conteneur : rendu logiciel, Chromium seul).**
+
+- **Tests sur l'arbre fusionné** (code identique depuis `27bd93b` ; le dernier commit n'ajoute qu'un outil de mesure et de la documentation) : `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` 118 fichiers, 936 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,4 min).
+- **Ce qui reste, et pourquoi** :
+  - qualification sur matériel (Intel HD 4400 / HD 520, Firefox) de tous les gains de rendu : bloquée, aucun matériel ;
+  - décisions du concepteur : V1 (résolution adaptative par défaut), V2 (bord net des ombres en « Normal »), V8 (suite de l'importateur de modèles), R1, R4, R5 (styles et cœur de l'éditeur), objectifs montrés ou non au joueur, aspect plus sombre de « Qualité » et reflet peint du miroir à valider à l'œil ;
+  - mesures qui attendent un contenu : coût de rendu d'un modèle importé, clip en boucle hors champ, proxy d'ombre ([docs/engine/27](engine/27-etude-assemblages-et-animations.md)).
+
+## La même vue dans les trois profils : outil de comparaison (2026-12-03)
+
+Base `27bd93b`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 19](engine/11-benchmarks.md).
+
+**État : outil de mesure ajouté et joué. Aucun code du moteur modifié.**
+
+- **Outil** : `tools/engine-audit/profile-shots.mjs`, vue de départ de sept scènes du Lab en Économique, Normal et Qualité ; corrélation des luminances et part des pixels écartés de plus de 0,1 par rapport à « Normal » ; `--shots` écrit les images.
+- **Résultat** : six scènes à 0,93–1,00 de corrélation, moins de 6 % de pixels écartés. `photo-masques` en « Économique » : 0,81 et 33 % ; sur les captures, c'est l'ombre du soleil au sol, que ce profil ne dessine pas par règle (docs/03). Aucun indice n'est en cause.
+- **Limite** : une vue par scène ; les états révélés des indices restent vérifiés par leurs tests dédiés. Rendu logiciel, NON QUALIFIÉ.
+- **Tests** : `npm run lint` réussi (l'outil n'entre ni dans la construction ni dans les tests).
+
+## Allers-retours dans le Player ; shaders des programmes préchauffés libérés (2026-12-03)
+
+Base `484d2e8`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 18](engine/11-benchmarks.md). Décision D38 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : implémenté et testé. Comptes exacts ; la mémoire que le pilote rend avec un shader n'est pas mesurable depuis une page (NON MESURÉE).**
+
+- **Mesure** : `tools/engine-audit/player-cycles.mjs` (nouveau), Player, atelier ↔ annexe par la porte de la campagne, 15 allers-retours par profil, horloge de la page conduite par le script, chaque relevé lu avant et après un ramasse-miettes forcé.
+- **Résultat** : aucune fuite. Textures (13 / 15 / 17), tampons (54), programmes (21 / 23 / 27), cibles de rendu (6 / 7 / 79), tableaux de sommets (17 / 20 / 20) et estimation des textures (3,10 / 17,10 / 18,60 Mio) identiques du premier au quinzième retour, en Économique / Normal / Qualité.
+- **Défaut trouvé et corrigé** : Three.js ne supprime les shaders d'un programme qu'à sa première utilisation ; ceux des programmes préchauffés pour un jeu de lumières jamais venu restaient en mémoire. Shaders gardés par salle : 32, 32 et 38 → 0 (1,33, 1,33 et 1,63 Mio de texte source) ; en attente du ramasse-miettes : jusqu'à 96 → 0. `src/rendering/shader-release.ts`, appelé à la fin du préchauffage.
+- **Tests ajoutés** : `tests/shader-release.test.ts` ; `tests/e2e/room-cycles.spec.ts` vérifie qu'aucun shader n'est gardé une fois la salle préchauffée.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 118 fichiers, 936 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; navigateur, ciblé : `room-cycles`, `engine-settings`, `imported-models` 9 réussis ; puis, avec la libération à la fin de la compilation de la première image, `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,4 min).
+- **Mode édition du Lab** (`room-cycles.mjs --edit`, « Normal », 40 allers-retours Démo ↔ Hauteurs) : textures 18, tampons 194, programmes 13, cibles 6, tableaux de sommets 59, plats. Le tas lu par la page monte de 30 Ko par aller-retour ; un recensement après ramasse-miettes complet montre les mêmes nombres d'objets à dix allers-retours d'écart et un tas en baisse : pas de fuite. La vue d'édition gardait 12 shaders par aller-retour (elle ne préchauffe pas) : libérés à la fin de la compilation de la première image.
+- **Reste** : d'autres paires de salles.
+
+## Étude L13 : éditeur de maillages, d'assemblages et d'animations (2026-12-03)
+
+Base `c2ac8d4`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/27](engine/27-etude-assemblages-et-animations.md). Décision D37 et question V8 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : étude faite. Aucun code ajouté, rien à tester.**
+
+- **Constat** : la mission demandait d'étudier un modal spécialisé ; il existe déjà, c'est l'importateur de modèles des lots P3a à P3d ([docs/37](37-modeles-importes.md)). Sur les 18 demandes de la mission (§ 16), 13 sont couvertes, 3 en partie (colliders, coûts affichés, animation selon la visibilité), 2 absentes (proxys d'ombre, LOD).
+- **Mesure** (script seul, Node 22, 32 exemplaires du coffre de test, médiane de 7 séries de 2 000 images) : calcul des poses 0,002 ms par image au repos, 0,008 ms avec un clip en boucle, 0,009 à 0,010 ms avec une pièce en mouvement, soit 0,02 % d'une image à 20 images par seconde. Le coût d'un modèle animé est celui des images qu'il fait dessiner.
+- **NON MESURÉ** : coût de rendu d'un modèle importé posé dans une salle. Aucune salle de campagne ni scène du Lab n'en contient ; les modèles vivent dans le navigateur de l'auteur.
+- **Écarts relevés** : un clip en boucle hors champ tient le rendu éveillé ; coûts montrés à l'import seulement ; pas de proxy d'ombre ; collision des pièces mobiles hors périmètre (règle du moteur).
+- **Recommandation** : pas de second modal ni d'éditeur de clés (ce serait refaire Blender). Compléter l'importateur par tranches, chacune avec son critère de mesure : coûts affichés, scène de qualification avec un modèle, clip en boucle hors champ, proxy d'ombre.
+- **À décider par le concepteur** : faire la première tranche maintenant ou à la première salle qui pose un modèle ; livrer des modèles avec la campagne ; collision des pièces mobiles.
+
+## Interfaces : réglages communs au Player et au Lab, assistants DOM partagés (R2, R3) (2026-12-03)
+
+Base `HEAD` du lot précédent, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/10 § 12.2](engine/10-audit-interfaces.md).
+
+**État : implémenté et testé. Aucun gain de temps visé ni mesuré : fin d'une double maintenance.**
+
+- **R2** : le choix du profil et les quatre préférences du joueur ont un seul balisage et un seul câblage (`src/apps/layout.ts`), pour le Player et le Lab.
+- **R3** : les cinq dernières copies identiques de `el` et deux de `field` remplacées par `src/apps/dom.ts` ; pas au clavier des onglets commun (`tabStep`, testé).
+- **Non faits, sans objet** : un assistant d'ouverture de fenêtre (les neuf ouvertures sont un appel au navigateur) ; un module de champs (rien de dupliqué).
+- **Mesure** : 9 fichiers, +53 / −82 lignes ; paquets 1 836 038 → 1 834 362 octets (−0,09 %), `lab` −1 214, `session` +29, `index` +31.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 117 fichiers, 934 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,6 min).
+- **Restent à décider par le concepteur** (docs/engine/10 § 12.2) : R1 (jetons de style), R4 (bus de l'éditeur), R5 (scission de la feuille de style), qui changent l'aspect ou le cœur de l'éditeur.
+
+## Tri mesuré des propositions d'éclairage restantes ; reflet sans lumière diffuse ; reflet peint du miroir (2026-12-03)
+
+Base `6329ecd`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/26](engine/26-tri-des-propositions-d-eclairage.md). Décisions D34 à D36 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). Clôt les lots LO-4 à LO-7 et LO-9 de [docs/38](38-audit-eclairage-ombres.md).
+
+**État : tri fait ; deux corrections implémentées et testées ; rien n'est qualifié sur matériel (rendu logiciel).**
+
+- **Méthode** : pour chaque proposition, une construction jetable où le travail visé est supprimé entièrement, comparée à la construction courante (deux passes alternées). Sous 15 %, rien n'est développé.
+- **Ombres (A2 à A6)** : cartes d'ombre jamais redessinées : −7 à +7 % lampe éteinte, −3 à +1 % lampe du robot allumée en salle sombre ; aucune ombre de lampe de salle : 0 à +3 %. **Écartées.** A3 contredit en plus la parité logique / image ; A7 (ombres de contact orientées) écartée : elle se lirait comme une ombre portée.
+- **Reflets hors « Qualité » (E1, E2 en « Normal »)** : −17 à −18 % d'images par seconde sur trois scènes sur cinq. **Écartés.**
+- **Correction d'image** : un matériau réfléchissant ne reçoit plus de l'environnement que le reflet (la lumière diffuse de l'environnement éclairait R‑01 et le métal d'une salle sombre, en « Qualité » seulement). « Qualité » à 0,95–1,31 fois la luminance de « Normal » sur sept scènes (1,13–3,22 à l'origine) ; salle noire d'essai 1,1 fois ; cadence +1 à +6 %, non établi.
+- **Miroir plan (H11)** : deux bandes claires obliques peintes sur le verre (4 triangles, tous profils) ; il se lisait comme un panneau. Remplace la capture cubique E3. Validé à l'œil sur capture avant / après.
+- **Sans objet ou écartés** : C3, D4, D5, D6, E4 (raisons dans [26 § 3](engine/26-tri-des-propositions-d-eclairage.md)).
+- **Mesure ajoutée** : lampe du robot allumée en salle sombre, « Normal » : ≈ −10 % d'images par seconde, dont rien de mesurable pour sa passe d'ombre. Option `--lamp` de `tools/engine-audit/draw-calls.mjs`.
+- **Test instable corrigé** : « filtre partiel, diaphragme et matrice photosensible » échouait une fois sur quatre, aussi sur le commit précédent (3 sur 9). Cause : il lisait la trace des signaux (12 lignes), que les capteurs de la station voisine remplissent pendant la visée ; la ligne de la porte en sortait alors que la porte était bien active. Le test suit maintenant l'état de chaque signal (`followSignals`, `tests/e2e/helpers.ts`) : 15 réussites sur 15.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 116 fichiers, 933 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,4 min).
+- **Limites** : bornes mesurées en rendu logiciel, robot tournant sur place ; A4 à A6 et E1 à réévaluer si la qualification matérielle montre un coût que ces mesures ne voient pas ; constructions jetables non gardées (leurs mesures le sont, `docs/engine/data/draw-calls-{tri,lampe,ombre,env,spec}-*.json`).
+- **Prochaines tâches** : refontes d'interface R2 et R3 (faisables sans décision de design) ; allers-retours de salles dans le Player ; cadrage de L13 ; puis fusion sur `main`.
+
+## Reflets de « Qualité » sur les seuls matériaux lisses ou métalliques (E2) (2026-12-03)
+
+Base `4111081`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0061](adr/0061-reflets-cibles.md). Détail : [docs/engine/25](engine/25-reflets-cibles.md). Proposition E2 de [docs/38](38-audit-eclairage-ombres.md) (lot LO-6).
+
+**État : implémenté et testé ; gain mesuré en rendu logiciel seulement (NON QUALIFIÉ) ; aspect de « Qualité » changé, à valider à l'œil.**
+
+- **Défaut** : en « Qualité », l'environnement de reflets était donné à toute la scène ; chaque pixel éclairé le lisait, pour un reflet visible sur les seules faces lisses ou métalliques.
+- **Règle** : un matériau lit l'environnement si sa rugosité est ≤ 0,45 ou sa métallicité ≥ 0,4 (`src/rendering/reflections.ts`). Finitions « métal » et « brillant » du kit, sept surfaces du catalogue (métaux, marbre, terrazzo), R‑01. Appliquée avant l'image suivante quand la salle, l'éclairage ou le profil change, ou quand un objet entre dans la scène ; rien par image. Aucune donnée ne change.
+- **Cadence** (`tools/engine-audit/draw-calls.mjs`, 1280×720, « Qualité », deux passes alternées avant / après, SwiftShader) : `lumieres` +43 %, `hauteurs` +34 %, `showcase` +36 %, `demo` +72 %, `lighting` +58 % d'images par seconde. Données : `docs/engine/data/draw-calls-e2-*.json`.
+- **Image** : luminance moyenne −7 à −8 % dans les salles éclairées, −19 % (`kit`), −32 à −49 % dans les salles peu éclairées. « Qualité » passe de 1,13–3,22 fois à 1,06–1,64 fois la luminance de « Normal ». Salle noire d'essai : 2,8 → 1,4 fois celle des autres profils. 4 à 6 matériaux par scène lisent l'environnement.
+- **« Économique » et « Normal »** : chemin de rendu inchangé, non remesurés.
+- **Écarté** : compenser la lumière perdue par plus d'ambiance en « Qualité » ; un drapeau par matériau dans les données ; reflets en « Normal » (non mesurable ici).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 116 fichiers, 931 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,8 min). Mesure de salle noire refaite : `node tools/engine-audit/night-glow.mjs lo3`.
+- **Limites** : mesuré en rendu logiciel, où la lecture de l'environnement pèse plus que sur une carte ; seuil net à 0,45 de rugosité ; un matériau qui change d'état est recompilé (changement de profil ou de salle).
+- **Prochaines tâches** : tri mesuré des propositions d'éclairage restantes de docs/38 ; qualification matérielle (bloquée : aucun matériel) ; fusion sur `main` une fois le chantier fini.
+
+## Synchronisation avec la ligne principale ; langage lumineux du niveau (LO-3), schéma v24 (2026-12-03)
+
+Base `76f96da`, branche `claude/eloquent-shannon-py7f6e`, `main` (`7ec4b61`) ramenée dans la branche. Décision : [ADR 0060](adr/0060-langage-lumineux-et-salle-noire.md). Détail : [docs/engine/24](engine/24-langage-lumineux.md). Lot LO-3 de [docs/38](38-audit-eclairage-ombres.md).
+
+**État : implémenté et testé ; aspect à valider à l'œil ; rien n'est qualifié sur matériel.**
+
+- **Fusion de `main`** (revue des modèles 3D, faces cachées du kit, retrait du R‑01 détaillé). Six fichiers en conflit, résolus à la main.
+  - **Schéma des salles v24.** La branche utilisait les versions 20 à 23 ; `main` avait pris la version 20 pour remplacer `shadow-glyph`. Cette migration devient l'étape v23 → v24. Elle est sans effet sur un document déjà réécrit, donc une salle « v20 » de `main` s'ouvre telle quelle ; une salle v20 à v23 de la branche qui nomme encore `shadow-glyph` est réécrite (test).
+  - **ADR renumérotées.** Les ADR 0045 et 0046 de `main` deviennent [0058](adr/0058-faces-cachees-du-kit.md) et [0059](adr/0059-retrait-du-r01-detaille.md) : la branche avait déjà une ADR 0045 (budget de lumière) et 0046 (ombres à une lecture), citées par le code. Les renvois sont mis à jour.
+  - Le point V5 de la feuille de route du moteur (faces cachées du kit) est fait par `main`.
+- **Veilleuse** : dans une salle sombre (pas de soleil, ambiance sous 0,4), le témoin éteint d'une commande que le robot actionne garde une lueur de sa couleur (0,12 par défaut, 0 à 0,3 par niveau). Salle noire d'essai, « Normal » : luminance du témoin 0,011 → 0,277, pour 0,013 autour ; interrupteur allumé 0,651. Une salle éclairée ne change pas (image identique).
+- **Clignotement** : le témoin d'un bouton temporisé clignote une fois par seconde tant que son délai court, sur une horloge commune lue dans le temps de simulation. Fronts mesurés toutes les 500 ms. Deux images par seconde au plus, seulement pendant le délai. Fixe si le niveau le demande ou avec « animations réduites ».
+- **Salle noire en « Qualité »** (trouvé pendant la mesure) : l'environnement de reflets l'éclairait dix fois plus que les autres profils (0,135 pour 0,013). Les reflets par défaut d'une salle sombre suivent maintenant son ambiance : 0,037.
+- **Vérification du niveau** : deux avertissements de salle sombre (ni veilleuse ni lampe du robot au départ ; ambiance sous 0,03).
+- **Données** : `settings.lightLanguage` (`nightGlow`, `blink`), facultatif, schéma v23. Onglet Ambiance des réglages du niveau, section « Langage lumineux ».
+- **Écarté sur mesure** : témoins non tone-mappés (D1 : saturation 0,590 pour 0,600 dans la couleur de l'entité) ; veilleuse dans toutes les salles (rapport allumé / éteint 2,2 → 1,7).
+- **Non fait** (décisions de l'ADR 0045 § 3 sans objet dans le moteur actuel) : couleurs réglables par niveau, clignotement rapide d'erreur. B4 de docs/38 (masque de pièce des salles sans plan) : non fait, D31.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 115 fichiers, 928 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **150 réussis, 0 échec** (8,7 min). Mesure : `node tools/engine-audit/night-glow.mjs lo3` (`docs/engine/data/night-glow-lo3.json`), SwiftShader, **NON QUALIFIÉ**.
+- **Limites** : levier, manivelle, sélecteur, clavier, console, sortie, objets et caisses n'ont pas de témoin dans le kit, donc pas de veilleuse ; un seul motif de clignotement ; salle noire encore 2,8 fois plus claire en « Qualité » ; mesure sur une salle d'essai en rendu logiciel.
+- **Prochaines tâches** : lots d'éclairage restants de docs/38 (LO-4 à LO-7, LO-9) selon mesure ; qualification matérielle (bloquée : aucun matériel) ; fusion sur `main` une fois le chantier fini.
+
+## Forme visuelle des lampes dérivée de leur forme logique (LO-2) (2026-12-03)
+
+Base `fc1c8d8`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0057](adr/0057-parite-lumiere-logique-image.md). Détail : [docs/engine/23](engine/23-parite-lumiere-logique-image.md). Proposition B2 de [docs/38](38-audit-eclairage-ombres.md), constats H1 et H2 ; décision D30 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Implémenté et testé ; aspect à valider à l'œil, non qualifié sur matériel.**
+
+- **Défaut corrigé** : la logique éclaire un point dans un cône net et jusqu'à la portée ; l'image, donnée des mêmes nombres, était noire à ces deux limites. Un capteur au bord d'un cône ou en bout de portée était actif sans paraître éclairé.
+- **Règle** (`src/content/light-shape.ts`, pur) : le moteur de rendu reçoit un demi-angle élargi, calculé pour laisser exactement la moitié de la lumière au demi-angle logique, et une portée divisée par 0,8 (35 % de la lumière à la portée logique). Lampes de salle par pixel et au sommet, lampe du robot (pleine lumière dans 15,9° au lieu de 12°). Projections photo non concernées.
+- **Logique et données inchangées** : aucun fichier de `src/runtime` modifié, schéma v22, manifeste v2. Portée et angle du panneau « Sources lumineuses » restent ceux de la logique.
+- **Parité mesurée** (`tests/light-parity.test.ts`, points échantillonnés autour de quatre lampes) : points éclairés pour la logique et sombres à l'image (moins de 15 % de la lumière) : 13 à 20 % avant, **0 %** après. Aucun point non éclairé pour la logique ne garde plus de 60 % de la lumière. Les formules du moteur de rendu sont épinglées par le test.
+- **Cadence** (`draw-calls.mjs`, deux passes alternées, SwiftShader, **NON QUALIFIÉ**) : −7 à +8 % selon la scène et le profil, sans signe constant : aucun changement établi.
+- **Indices** : contraste des marquages 7,5 à 14,8 pour un seuil de 3 ; code au plafond −15 % (plafond plus clair autour de lui).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 112 fichiers, 790 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **150 réussis, 0 échec, en 9,6 min**, sans adapter aucun test. `npm run bench:sim` non rejoué : simulation non touchée.
+- **Limites** : l'image n'est pas mesurée directement (paramètres donnés aux lumières et formules épinglées) ; toutes les salles changent d'aspect (spots environ 19 % plus larges, lampes portant 25 % plus loin) ; bande à demi éclairée sans effet logique autour du cône ; spots de plus d'environ 1,3 rad alignés en partie ; dans une salle sans plan d'étage, une lampe porte plus loin à travers une cloison (B4 non fait).
+- **Prochaines tâches** : B4 (masque de pièce des salles sans plan), LO-3 (veilleuses, langage lumineux), puis LO-4 à LO-7 et LO-9 selon mesure ; qualification matérielle (bloquée : aucun matériel).
+
+## Lampes sans ombre éclairées au sommet (LO-8), manifeste v2 (2026-12-03)
+
+Base `05d5e62`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0056](adr/0056-lampes-fixes-au-sommet.md). Détail, mesures et limites : [docs/engine/22](engine/22-lampes-fixes-au-sommet.md). Lot LO-8 de [docs/38](38-audit-eclairage-ombres.md), § 4 de l'ADR 0045, décision D29 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Implémenté et testé ; non qualifié sur matériel.**
+
+- **Ce qui change** : une lampe de salle sans ombre n'est plus une lumière du moteur de rendu en « Économique » et « Normal ». Sa lumière diffuse est calculée aux sommets (mêmes formules d'atténuation et de cône que le moteur de rendu), 8 lampes à la fois, hors du budget par pixel de docs/03 ; les places suivent le robot. « Qualité » garde ses lampes par pixel dans son budget et éclaire le surplus au sommet. Le spot d'indice et les lampes à ombre ne changent pas ; une lampe à ombre sans créneau va au sommet au lieu d'être éteinte.
+- **Sans cuisson** : rien n'est calculé au chargement ; allumer, éteindre ou remplacer une lampe n'écrit que des uniformes (0 programme lié, test navigateur). Les objets mobiles et le robot sont éclairés par les mêmes lampes. B5 (lumière cuite) et B6 (sonde par pièce) de docs/38 n'ont plus d'objet.
+- **Décor découpé** : les grandes faces des lots statiques qu'une lampe regarde et atteint sont découpées à 0,5 m (`src/rendering/subdivide.ts`, pur), seulement dans un profil qui a des lampes au sommet. Dans une salle à plan, la pièce d'un sommet est lue au centre de sa cellule, pour qu'une lampe ne traverse pas un mur mitoyen.
+- **Vue d'édition** : plan d'avant (budget par pixel), l'éditeur gardant chaque objet séparé et non découpé. Le panneau « Sources lumineuses » et l'onglet « Moteur » décrivent le plan du jeu.
+- **Données** : schéma des salles inchangé (v22) ; manifeste du niveau en **version 2** (`fixedLights` par profil). Aucun fichier de `src/runtime` modifié : logique, capteurs, optique, rejeu et empreintes inchangés.
+- **Résultat exact** : dans toutes les scènes livrées et tous les profils, plus aucune lampe n'est réduite à son luminaire (avant : 6 sur 7 éteintes dans `lumieres` en « Économique », salle noire à l'ouverture ; 3 sur 4 puis 2 sur 4 dans `hauteurs` en « Économique » et « Normal »).
+- **Cadence** (`tools/engine-audit/draw-calls.mjs`, 1280×720, deux passes alternées, SwiftShader, **NON QUALIFIÉ**) : « Économique » 0 à +2 % (plafonné à 20) ; « Normal » −6 à +11 % sans signe constant ; « Qualité » −9 à −3 %, dont −3 à −4 % sur trois scènes au plan inchangé. **Aucun gain de cadence établi** : le rendu logiciel paie les sommets au prix des pixels. Borne haute mesurée (lampes simplement retirées) : +8 à +25 % en « Normal », ce que ces lampes coûtent par pixel et que l'on peut attendre d'une carte graphique, **NON MESURÉ**.
+- **Variantes mesurées et écartées** : diffus par pixel sans reflet (−31 à −38 % en « Normal ») ; au sommet sans découpe (+1 à +18 %, mais sols et murs sans taches de lumière) ; découpe de tout le décor (jusqu'à huit fois plus de triangles, gain perdu) ; pièce lue au sommet (fuite de 0,03 à 0,07 de luminance dans la pièce voisine).
+- **Poids** : `session` et `scene` ensemble 285,0 → 293,0 kB (+8,0 kB) ; `play` 37,69 kB inchangé. Triangles par image × 2 à × 5 dans les scènes à lampes (au plus 9 308 relevés, pour un budget de 30 000 en « Économique »).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 111 fichiers, 785 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **150 réussis, 0 échec, en 9,5 min** (148 + « lampe sans ombre » et « lampes et murs en jeu »). Une première passe donnait 149 réussis et 1 échec (« lisibilité mesurée », règle des 80 % sur le code au plafond, voir ci-dessous) ; test rendu exact puis suite rejouée en entier. `npm run bench:sim` non rejoué : aucun fichier de la simulation n'est touché.
+- **Lisibilité des indices** (« lisibilité mesurée », station `materials`) : le plafonnier de la station, éteint par le budget avant ce lot, éclaire maintenant la salle ; contraste de l'œil 14 → 11 et de la flèche 9,5 → 8 dans les deux profils (seuil : 3), code au plafond inchangé (16 à 18). Les deux profils concordent à 3 % près. Le test photographie désormais les deux profils depuis la même pose (le cadrage différait d'un profil à l'autre et a fait échouer une fois la règle des 80 % sur le code au plafond) ; seuils inchangés.
+- **Scène de qualification** : `?page=studio&scene=lumieres`, dans les trois profils.
+- **Limites** : ni reflet ni ombre pour une lampe au sommet (une lampe dont l'ombre porte un indice garde `shadows`) ; métaux peu éclairés par ces lampes ; dégradé lissé sur 0,5 m ; face à cheval sur deux pièces sans être coupée au mur : fuite d'une demi-cellule au plus ; salles sans plan d'étage : les lampes voisines se voient davantage à travers les cloisons (H3 de docs/38, B4 non fait) ; image de l'éditeur différente du jeu quand la salle dépasse le budget par pixel ; reconstruction des lots statiques au changement de profil non mesurée à part ; économie par pixel, coût des sommets et aspect du dégradé à qualifier sur HD 4400 / HD 520.
+- **Prochaines tâches** : lots d'éclairage restants de docs/38 (LO-2 alignement de la logique et de l'image, LO-3 veilleuses et langage lumineux, puis LO-4 à LO-7 et LO-9 selon mesure) ; qualification matérielle (bloquée : aucun matériel).
+
+## Profil graphique d'un premier lancement ; outils d'édition de `View` mesurés (2026-12-03)
+
+Base `75aa70a`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0055](adr/0055-profil-graphique-initial.md). Détail : [docs/engine/21](engine/21-profil-graphique-initial.md). Point M2 de docs/32, V4 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md) (décisions D27 et D28). **Implémenté et testé ; seuils non qualifiés sur matériel.**
+
+- **Profil de départ du Player** : le choix du joueur, gardé par le navigateur sans limite de durée ; sinon « Économique » si le navigateur annonce un rendu logiciel ; sinon « Normal », observé pendant que les premières images se dessinent, avec une seule descente vers « Économique » si 75 % d'une fenêtre de 5 s de dessin passent sous 90 % de la cadence visée. Choix mesuré gardé 7 jours (docs/14), oublié sur une vue au moins 1,5 fois plus petite. Annoncé dans la barre du jeu : « Profil Économique choisi pour cette machine (Réglages pour le changer) ».
+- **Le Lab ne choisit pas** : il reprend seulement un choix fait à la main.
+- **Rien n'est jugé** quand le joueur a choisi un profil ou coché la résolution adaptative, ni au repos (seules les images dessinées comptent), ni après le premier verdict.
+- **Code** : `src/core/profile-advisor.ts` (pur), option `onInterval` de la session, `graphicsProfile()` dans `src/apps/layout.ts`, câblage dans `play.ts` et `lab.ts`. Aucun fichier de `src/runtime`, `src/content` ni `src/rendering` modifié : simulation et image inchangées à profil égal.
+- **Mesure** (`tools/engine-audit/first-launch.mjs`, nouvel outil ; Player, première salle, robot tournant sur place ; SwiftShader, **NON QUALIFIÉ**) : en 1920×1080, « Normal » 12,8 à 13,5 images par seconde sur deux passes, « Économique » 20,0 ; une visite sans choix gardé commence en « Économique » si le rendu logiciel est annoncé, y passe entre 6,3 et 7,3 s de dessin sinon (nom d'une carte intégrée substitué pour l'essai). En 1280×720, « Normal » tient 18,8 à 20,0 : aucune bascule.
+- **Outils d'édition de `View` dans le Player** (point 6 de la feuille de route) : mesurés en borne haute, corps des onze méthodes vidé dans une copie jetable : `session` 232,66 → 228,83 kB (−1,6 % ; gzip −1,21 kB), `play` inchangé. **Non fait** (D27, [docs/engine/11 § 11](engine/11-benchmarks.md)).
+- **Poids** : `play` 36,89 → 37,69 kB ; `session` 232,66 → 232,72 kB.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 109 fichiers, 763 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **148 réussis, 0 échec, en 8,4 min** (146 + les 2 tests de `tests/e2e/profile.spec.ts`). `npm run bench:sim` non rejoué : aucun fichier de la simulation n'est touché.
+- **Conséquence pour les tests** : sous rendu logiciel, les tests navigateur du Player s'exécutent désormais en « Économique », sauf ceux qui choisissent un profil.
+- **Limites** : seuils réglés sans matériel réel (risque de bascule à tort sur une machine à 18–20 images par seconde par à-coups, ou de machine lente laissée en « Normal ») ; pas de remontée automatique vers « Normal » (la cadence plafonnée ne mesure pas la marge), le choix mesuré s'efface seul après 7 jours ; nom du moteur de rendu parfois masqué par le navigateur (la mesure prend alors le relais) ; le Lab ne mesure pas ; l'écart avec le texte de M2 (départ en « eco » puis montée) est expliqué dans [docs/engine/21 § 7](engine/21-profil-graphique-initial.md).
+- **Prochaines tâches** : lumières fixes (LO-8 de docs/38) ; qualification matérielle (bloquée : aucun matériel).
+
+## Fusion des corps de mécanismes immobiles : essayée, mesurée, non gardée (2026-12-03)
+
+Base `62dafa5`, branche `claude/eloquent-shannon-py7f6e`. Détail et tableaux : [docs/engine/11 § 10](engine/11-benchmarks.md). Décision D26 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Aucun changement du moteur à l'issue du lot.**
+
+- **Essai** (commit `c531d7b`, retiré au commit suivant) : en jeu, le corps des mécanismes qui ne bougent jamais rejoignait les lots statiques, le voyant restant un objet. Trait `still`, règle partagée avec le manifeste, trois tests unitaires.
+- **Mesure** (`tools/engine-audit/draw-calls.mjs`, nouvel outil gardé) : appels de dessin par image −8 à −16 % en moyenne et −14 à −25 % au pic sur six scènes (exact) ; image identique (0,0000 à 0,0001 % des pixels) ; images par seconde et script par image sans gain en Normal sur deux passes alternées (`logique` −6 %, les autres dans le bruit) ; triangles par image en hausse (lot dessiné en entier).
+- **Décision** : non gardé. La baisse des appels ne se traduit en aucun temps, et le coût attendu d'un appel sur carte graphique reste sous 1 % du budget d'une image.
+- **Acquis** : les appels de dessin réels en jeu sont mesurés (Vitrine : 23 à 80 par image selon la visée, 41 à 44 en moyenne ; l'audit donnait 78 à plat).
+- **Tests** sur l'état final (`src/` et `tests/` identiques à `62dafa5`, vérifié par `git diff`) : `npm run typecheck`, `npm run lint` réussis ; `npm test` 108 fichiers, 755 réussis, 2 ignorés ; suite navigateur non rejouée, le code étant celui de la passe à 146 réussis. Sur l'essai lui-même : typecheck, lint et 758 tests unitaires réussis, suite navigateur non jouée.
+- **Limites** : rendu logiciel seulement ; coût d'un appel de dessin sur HD 4400 / HD 520 NON MESURÉ.
+
+## Projecteur indépendant à disquette, schéma v22 (2026-12-03)
+
+Base `f2683d8`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0054](adr/0054-projecteur-a-disquette.md). Détail : [docs/engine/20](engine/20-projecteur-a-disquette.md). Point V6 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md), § 13 de la mission. **Implémenté et testé ; coût de rendu non qualifié sur matériel.**
+
+- **Mécanisme `photo-projector`** : objet fixe à fente ; E y glisse la disquette photo du robot, E la reprend. Il projette la photo de la disquette (image d'auteur ou photo enregistrée) avec le calcul du robot : mêmes miroirs, lentilles, filtres, mêmes capteurs (`light-sensor`, `photo-matrix`, `photo-reader`). `controlled` : seulement quand son entrée est active. Sortie « projette ». Schéma de salle v22, migration v21 → v22 sans autre effet que la version.
+- **Plafond inchangé, partagé par salle** : 3 projections dans tous les profils, robot et projecteurs fixes confondus ; l'image directe de chaque source d'abord, puis les images en miroir ; deux projecteurs fixes au plus par salle (refus du schéma). La logique décide, le rendu dessine exactement ces projections.
+- **Monde** : fente dans l'instantané et le rejeu, états impossibles refusés à la restauration ; diagnostic « Pourquoi ? » étendu aux projecteurs fixes ; contrôles d'auteur (aucune disquette photo dans la salle, entrée d'alimentation non reliée).
+- **Rendu et kit** : une diapositive par source dans le groupe de 3 spots existant ; pièce `slide-projector` ; invite « insérer / reprendre la disquette ». Le robot ne fait pas d'ombre dans le faisceau (ni pour les capteurs).
+- **Scène du Lab** « Projecteur à disquette » (`?page=studio&scene=photo-projector`, station de la salle « Photo et optique »), avec ses objectifs.
+- **Banc de simulation** : la graine d'une scène vient maintenant de sa clé (ajouter une scène ne déplace plus les empreintes des autres) ; référence rejouée sur `f2683d8` (`docs/engine/data/sim-bench-reference-cle.json`). **308 empreintes sur 312 identiques**, les 4 autres étant celles de la salle « Photo et optique » qui reçoit la station. Tick sommé sur les 77 salles inchangées : 223 → 225 µs au repos, 510 → 503 µs en conduite, 687 → 686 µs avec le projecteur du robot. Une première version coûtait +9 % dans ce dernier mode (cadre du robot calculé pour une photo sans code) : corrigé avant le commit.
+- **Rendu** (`tools/engine-audit/fixed-projector.mjs`, SwiftShader, 1280×720, deux passes alternées, **NON QUALIFIÉ**) : disquette dehors → dedans, Éco 19,9 → 19,2–19,9 images/s (dans le bruit), Normal 15,7–16,0 → 11,0–11,2 (≈ −30 %), Qualité 7,8–7,9 → 6,5 (≈ −18 %) ; script +0,2 ms par image ; appels de dessin inchangés (25 à 27). Un projecteur allumé coûte un spot à ombre en continu.
+- **Poids** : `play` 36,89 kB inchangé ; `session` 232,7 kB (+5,5 kB).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 108 fichiers, 755 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **146 réussis, 0 échec, en 9,1 min** (seconde passe). La première passe du lot avait 145 réussis et 1 échec, `photo-optics.spec.ts:238` (porte de la matrice photosensible non ouverte dans les 5 s), le test déjà relevé au lot des objectifs ; rejoué seul trois fois : réussi (12 à 14 s). La salle de ce test n'est pas touchée par le lot (empreintes identiques). Cause non établie ; piste : la trace de signaux ne garde que 12 lignes, et la matrice dépend de la visée à la prise de vue et à la projection, plus grossière sous charge.
+- **Limites** : coût de rendu jamais mesuré sur une carte graphique ; pas de liste de disquettes admises (le lecteur filtre par le code) ; ni calage automatique ni trapèze pour un projecteur fixe ; la disquette insérée n'est pas dessinée dans la fente ; le robot ne masque pas le faisceau.
+
+## Diagnostic « Pourquoi ? » : raisons des détecteurs, tolérance du comparateur (2026-12-03)
+
+Base `02ece5b`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/18 § 5 et § 8](engine/18-diagnostic-pourquoi.md). Points D, E et F de [docs/engine/08 § 5.2](engine/08-audit-mecanismes-physique.md). **Implémenté et testé** ; aucun effet sur le rendu ni sur le tick.
+
+- **Raisons des détecteurs** (`World.detectorReason`, lecture seule, hors du tick) : lecteur photo (pas de projecteur, aucune photo, photo sans indice, autre indice, projecteur éteint, centre de la photo sur tel objet, lue), matrice photosensible (cellules qui diffèrent du motif, une à une), plaque de poids (poids posé, poids attendu, blocs comptés), séquence (étapes reconnues, entrée attendue ensuite, remise à zéro active). Chaque raison sort du test que le tick applique : `matrixMatches` reçoit un relevé facultatif, `PushBlocks.signals()` devient la comparaison au seuil de `loads()`.
+- **Phrases** dans `src/apps/why.ts` (`detectorLines`), sous le nœud concerné de la fenêtre « Pourquoi ? » et du bloc de l'inspecteur.
+- **Tolérance du comparateur « Égal à »** : champ facultatif `tolerance` (schéma v21, introduit sur cette branche ; absent : égalité exacte), champ « Tolérance (±) » de l'inspecteur, refusé sur les autres modes.
+- **Mesures.** `npm run bench:sim` : 312 empreintes identiques à la référence ; tick sommé 224 µs au repos, 507 µs en conduite (228 et 516 µs à la passe précédente : écart sous le bruit). `play` 36,89 kB inchangé ; `session` 227,2 kB (+1,5 kB : relevés du monde) ; `why-dialog` 11,3 kB (8,4 kB avant), chargé à la demande par le Lab.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 107 fichiers, 742 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 145 réussis, 0 échec, en 9,2 min.
+- **Limites** : un capteur de lumière éteint ne dit rien de la lampe du robot ni de la projection photo ; un lecteur photo donne une raison à la fois ; non qualifié sur matériel (sans objet : aucun coût en jeu).
+
+## Objectifs de niveau dans les données, schéma v21 (2026-12-03)
+
+Base `d28fa41`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0053](adr/0053-objectifs-de-niveau-dans-les-donnees.md). Détail : [docs/engine/19](engine/19-objectifs-de-niveau.md). **Implémenté et testé** ; aucun effet sur le rendu.
+
+- **Données.** `room.objectives` facultatif : ordre (`sequence` ou `any`), 1 à 24 étapes désignant chacune un objet de la salle et la valeur attendue de son signal (du même type, validé), tolérance pour un nombre, note. Aucun opérateur ni expression. Schéma de salle v21 ; migration v20 → v21 sans autre effet que la version.
+- **Monde.** Les étapes sont prouvées à partir des changements de signaux déjà publiés (aucun sondage) ; une étape obtenue le reste ; l'état est dans l'instantané. La simulation ne lit jamais les objectifs.
+- **Lab.** Réglages niveau → onglet « Objectifs » pour les écrire ; « Pourquoi ? » montre en essai les étapes obtenues et explique celle qui est attendue. Un objet observé ne se supprime pas sans retirer son étape. Le Player ne les affiche pas.
+- **Scènes du Lab.** Les 58 suites de `sandbox-objectives.ts` sont portées par les documents des 13 scènes sans stations et des 45 montages de station ; les salles à stations n'en déclarent pas (pas de groupes).
+- **Mesures.** `npm run bench:sim` : 312 empreintes identiques à la référence, état des objectifs mis à part ; tick sommé 228 µs au repos et 516 µs en conduite (216 et 483 µs à la passe précédente : écart sous le bruit). `play` 36,89 kB inchangé ; `session` 225,6 kB.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 106 fichiers, 733 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 144 réussis, 0 échec, en 8,8 min. Une passe précédente du même jour avait un échec de `photo-optics.spec.ts:238` (attente de 5 s dépassée sous charge) ; rejoué deux fois seul, puis dans la suite complète : réussi. Test sensible à la charge du conteneur, sans lien établi avec ce lot.
+- **Limites** : le joueur ne voit pas les objectifs (décision de design) ; « tous obtenus » ne déclenche rien, la sortie se câble ; pas de groupes d'étapes.
+
+## Moteur, mise en place des améliorations : boucle au repos, simulation, interfaces (2026-12-03)
+
+Base `40c3bec`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0052](adr/0052-sommeil-de-la-boucle-au-repos.md). Mesures : [docs/engine/11 § 9](engine/11-benchmarks.md). **Implémenté et testé ; non qualifié sur matériel.**
+
+- **Mesure de référence créée** (`tools/engine-audit/idle-loop.mjs`) : au repos, 10,1 à 12,0 ms de script par seconde et 60 réveils d'image par seconde pour ne rien dessiner.
+- **Ne rien relire ni recalculer sans changement** (U1, U2, U4, U9 en partie de [docs/engine/10](engine/10-audit-interfaces.md)) : attributs de diagnostic gardés en mémoire, textes de nombres reconstruits au changement, HUD comparé champ par champ, estimation des textures et cibles d'interaction en cache. Script au repos −23 à −29 %.
+- **La boucle dort entre deux passes au repos** : réveils 60 → ≈ 20 par seconde (23 à 36 avec les humeurs de R-01), travail natif du navigateur −33 à −39 % au total, script 6,5 à 7,7 ms/s. Une entrée réveille aussitôt ; en dessin, rien ne change.
+- **Clé de cache prouvée** : la révision du monde seule était fausse pour les cibles d'interaction (robot posé sans tick) ; trouvée par comparaison systématique, gardée par `tests/interactables-cache.test.ts`.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 105 fichiers, 725 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 143 réussis, 0 échec, en 6,9 min (142 avant le lot interfaces) ; `npm run bench:sim` : 312 empreintes identiques à la référence.
+- **Simulation au repos : profilée, rien de gardé** ([docs/engine/08 § 6.1](engine/08-audit-mecanismes-physique.md)). Tick le plus cher 20 µs pour un pas de 33 333 µs ; les plateformes en cycle ne sont jamais au repos ; le cache des tests de lumière plafonne à 8 % du script au repos, sous le bruit. Aucun code modifié.
+- **Interfaces** ([docs/engine/10 § 12.1](engine/10-audit-interfaces.md)) : barre de caméra de l'éditeur regroupée par image et sans fuite d'écouteurs (U5), 13 règles CSS mortes retirées (U7), écouteurs du Lab retirés avec lui (U11), repli de couleur corrigé (U12), onglets de gauche au clavier (U13), mise en page sans `:has()` pour les anciens Firefox (U14), profil renommé « Qualité » (R7/V3, identifiant `fluid` inchangé). U6, U8 et U10 non appliqués : aucun gain mesurable. Test `tests/e2e/interface.spec.ts`.
+- **Limites** : une passe par mesure, conteneur sans tête ; Firefox et anciens PC NON MESURÉS ; Firefox ESR 115 non testé pour U14.
+
+## Moteur, suite : diagnostic « Pourquoi ? », deux fuites corrigées, préchauffage réduit, reflets par visite, B3 écarté (2026-12-02)
+
+Base `dad1e36`, branche `claude/eloquent-shannon-py7f6e` (commits à partir de `98c1532`). Dossier : [docs/engine](engine/README.md). Décisions : [ADR 0049](adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](adr/0050-diagnostic-pourquoi.md), [ADR 0051](adr/0051-environnement-de-reflets-par-visite.md), complément de l'[ADR 0035](adr/0035-ecran-de-chargement-peint-et-prechauffage-progressif.md). **Implémenté et testé ; rien n'est qualifié sur matériel** (Chromium sans tête, rendu logiciel).
+
+- **Diagnostic « Pourquoi ? » (L12, partiel).** Le graphe de signaux relu à l'envers depuis un objet : ce qu'il reçoit, ce qui est attendu, ce qui bloque, où agir ; raison d'un récepteur laser sombre (fin de chaque rayon) et d'un capteur de lumière (éteinte, trop loin, hors du cône, masquée). Pur, hors tick, sans second évaluateur (`src/runtime/explain.ts`) ; phrases dans `src/apps/why.ts`. Dans le Lab : bouton « Pourquoi ? » en essai, bloc « au départ du niveau » dans la fiche d'un objet en édition. Le Player ne le contient pas (`play` inchangé à 36,89 kB ; `why-dialog` 6,50 kB chargé à la demande). Détail et limites : [docs/engine/18](engine/18-diagnostic-pourquoi.md).
+- **Saut des lumières sans effet (B3 de l'audit 38) : mesuré, retiré.** Quatre passes alternées sans · avec · sans · avec : Normal B02 +13 %, Qualité B06 −10 %, six scénarios sans écart au-delà du bruit. Le code n'est pas gardé (ADR 0049). Leçon : deux passes du même paquet s'écartent jusqu'à 13 % dans ce conteneur ; sous 15 %, seule une comparaison alternée compte. Le gain de la résolution adaptative en B06 Normal (+8 %) est donc dans le bruit.
+- **Cinquante allers-retours de salles (L08).** Nouvel outil `tools/engine-audit/room-cycles.mjs` (objets WebGL vivants, tas après ramasse-miettes). Fuite trouvée : +4 tampons par aller-retour (matrices d'instances des chenilles du robot bas-polygone, jamais libérées). Corrigée : tampons 117 du départ au 50ᵉ retour, textures 12, programmes 22, cibles 3, tableaux de sommets 36, octets de textures constants, tas stable à 12,0 Mio depuis le 25ᵉ. Même défaut de forme corrigé pour les fils du mode édition (non mesuré).
+- **Préchauffage des shaders (L09).** Nouvel outil `tools/engine-audit/warmup-census.mjs`. Le préchauffage liait pour chaque jeu de lumières à venir un programme par matériau, y compris pour les matériaux sans éclairage, qui n'en changent pas : 28 liaisons inutiles par salle. Vitrine : Éco 83 → 55 programmes, Normal 84 → 56, Qualité 90 → 62 ; dernière liaison 1,5 à 1,7 s plus tôt.
+- **Anomalies de l'audit, instruites.** « 59 programmes en Éco sur B06 » : artefact du protocole court (compteur lu avant la fin du préchauffage). Tâche de 1,8 s au chargement en Qualité : c'est l'environnement de reflets, filtré par le processus graphique pendant que la page attend (1,4 s en rendu logiciel ; 33 à 110 ms seulement vus du JavaScript, ce qui l'avait d'abord fait écarter à tort).
+- **Environnement de reflets une fois par visite (L08, L09, [ADR 0051](adr/0051-environnement-de-reflets-par-visite.md)).** Il était reconstruit à chaque salle en Qualité et jamais vraiment libéré (la vue libérait la texture, pas la cible de rendu) : +36 cibles et 4,0 Mio calculés par salle. Il appartient maintenant au moteur de rendu de la visite. Par aller-retour de salles en Qualité : tâches longues 3,3–3,5 s → 1,2–1,3 s, objets graphiques plats ; image inchangée (0,001 % des pixels contre 97,8 % sans environnement).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 104 fichiers, 722 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 141 réussis, 0 échec, en 8,7 min ; `npm run bench:sim` après les changements du runtime : 312 empreintes identiques à la référence.
+- **Limites** : allers-retours mesurés dans le Lab en essai sur une paire de salles, dans les trois profils (ni Player, ni édition) ; la première salle en Qualité d'une visite paie encore la construction de l'environnement ; durées du préchauffage non qualifiées ; B3 non mesuré sur matériel ; pas de raison détaillée pour les lecteurs photo, matrices et plaques de poids ; objectifs d'énigme dans les données non faits (change le schéma : décision V7) ; lumière cuite (LO-8) et découpage de `view.ts` non commencés.
+- **Prochaines tâches** : qualification sur HD 4400 / HD 520 (Chromium et Firefox), dont la construction de l'environnement de reflets ; allers-retours dans le Player ; décisions V1 à V7 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md) ; LO-8.
+
+## Audit du moteur, modularisation et premières optimisations (2026-12-02)
+
+Base `0ff6c45`, branche `claude/eloquent-shannon-py7f6e` (avec la branche documentaire de l'audit 38 et de l'ADR 0045). Dossier du chantier : [docs/engine](engine/README.md). Décisions : [ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md), [0047](adr/0047-compilateur-de-niveau.md), [0048](adr/0048-resolution-adaptative.md). **Implémenté et testé ; aucun lot qualifié sur matériel.**
+
+- **Audit (L00, L01).** Graphe d'imports réel (222 modules, 0 cycle), banc de simulation (78 salles, empreinte de l'état final), campagne de rendu B01–B06 par profil. Constat central : le JavaScript d'une image vaut 1 à 1,7 ms et un tick 4 à 44 µs ; le temps d'une image est du remplissage de pixels.
+- **Ombres à une lecture (L06, LO-1 de l'audit 38).** Branche sur l'uniforme `shadowRadius` dans le shader d'ombre de Three.js : une lecture matérielle en Éco et Normal, cinq en Qualité, sans compiler de shader pour passer de l'un à l'autre. Rendu logiciel, profil Normal : B01 12,7 → 18,8 img/s, B02 12,2 → 16,4, B04 10,5 → 14,5, B06 11,9 → 15,8.
+- **Ombre de la lampe du robot dans le noir (ADR 0045 § 2)**, dans tous les profils ; coût en Éco non mesuré.
+- **Réglages moteur du niveau, schéma v20** (`settings.engine` : bord doux des ombres, ombre de la lampe, résolution adaptative). Migration v19 → v20 sans autre changement ; les migrations sont une table d'étapes.
+- **Compilateur de niveau (L03)** : manifeste versionné recalculé à partir des données (besoins, plan de lumière par profil, pire cas avec les projections, éléments à garder en pleine qualité, dépendances des sorties, alertes). Les 78 salles livrées tiennent dans les pires cas de docs/03.
+- **Résolution adaptative (L14)** : option du joueur, désactivée par défaut ; régulateur pur testé sur horloge simulée. Rendu logiciel : Normal B04 14,5 → 18,1 img/s ; Qualité B06 7,7 → 13,4.
+- **Lab (L16)** : onglet « Moteur & performances » des réglages du niveau (tableaux par profil, trois politiques, mesures de la vue, alertes).
+- **Structure (L02, L10)** : frontières de couches vérifiées par `npm test` ; `collision-bodies` passe dans `content/` ; recherches par index dans `World` (312 états finals identiques à la référence, temps inchangé, allocations −10 %).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 102 fichiers, 706 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; e2e Chromium (rendu logiciel, 3 workers) à `666e656` : 135 réussis, 1 échec (ancienne attente contraire à l'ADR 0045 § 2, mise à jour ; les six tests concernés passent ensuite) ; nouvelle passe complète sur le code de `a6db493` : 138 réussis, 0 échec, en 8,2 min ; `npm run bench:sim` : 312 empreintes identiques à la référence.
+- **Limites** : aucune mesure sur matériel réel ni dans Firefox ; mémoire graphique non mesurable ; lumières éteintes au coût plein et lumière cuite non faites (B3 du lot LO-9, LO-8) ; `session.ts`, `world.ts` et `view.ts` non découpés ; éditeur d'assemblages et d'animations, projecteur à disquette et diagnostic « pourquoi » non commencés ; deux anomalies de chargement à instruire (59 programmes liés en Éco sur B06, tâche de 1,8 s en Qualité).
+- **Prochaines tâches** : qualifier L06 et L14 sur HD 4400 / HD 520 (Chromium et Firefox, protocole complet) ; trancher les décisions V1 à V7 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md) ; B3 puis LO-8.
+
+## Audit de l'éclairage, des ombres, des reflets et des voyants (2026-12-02)
+
+Base `0ff6c45`, branche `claude/charming-newton-2mugbb`. [Audit détaillé](38-audit-eclairage-ombres.md) : documentation seulement, **aucune correction appliquée, aucune mesure nouvelle** (chiffres repris de docs/32 et des ADR, rendu logiciel). Tests d'éclairage relancés : 7 fichiers, 34 tests, tous passent.
+
+- **État des lieux** : ambiance (hémisphère et sonde SH), soleil, lampes et budgets par profil, lampe du robot, projecteur, ombres fixes (cartes en cache, pas de précalcul), dynamiques, de contact et indices, noir, témoins et écrans, matériaux et reflets, maillages vus par les ombres.
+- **Constats principaux** :
+  - filtrage PCF à 5 lectures (M1 non appliqué) ;
+  - lumières éteintes au coût plein ;
+  - lampes hors budget sans lumière de repli ;
+  - écarts entre logique et image (pénombre, portée, murs sans plan) ;
+  - pas de veilleuse dans le noir ;
+  - modèles importés sans proxy d'ombre ;
+  - spots du projecteur hors du tableau de budget ;
+  - reflets réservés au profil Fluidité.
+- **Propositions** : astuces A1–A7, B1–B6, C1–C4, D1–D6, E1–E5, règles F, groupées en lots LO-1 à LO-9. Le premier lot proposé est LO-1 (PCF à une lecture, +38 % mesuré) avec un test de lisibilité des ombres-indices. Décisions du concepteur prises le même jour, sans implémentation ([ADR 0045](adr/0045-budget-lumiere-complet-et-lumieres-fixes.md), § 9 de l'audit) :
+  - spots du projecteur comptés dans le budget de docs/03 (créneaux réservés) ;
+  - ombre de la lampe du robot dans les salles sombres, dans tous les profils ;
+  - langage lumineux proposé par défaut, réglable dans le modal « Réglages du niveau » ;
+  - lumières fixes déduites par le moteur, sans champ pour l'auteur.
 ## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 
-Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0045](adr/0045-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0046](adr/0046-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
+Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [ADR 0058](adr/0058-faces-cachees-du-kit.md) (faces cachées, détails à plat), [ADR 0059](adr/0059-retrait-du-r01-detaille.md) (retrait du R‑01 détaillé). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
 
 **État : implémenté et testé ; le ventilateur, repris une seconde fois, et le levier attendent encore un verdict ; rien n’est qualifié sur matériel.**
 
@@ -11,8 +289,8 @@ Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décisions : [A
 - **Faces superposées.** Plus aucune dans le kit (182 zones dans 33 modèles avant). Sur les 16 modèles OK concernés, la forme ne change pas : le détail dépasse de 2 mm ou devient une face à plat. Deux défauts trouvés en passant sont corrigés : le fût flottait à 2 cm du sol, les livres à 1 cm de leurs étagères.
 - **Modèles repris** d’après les remarques (36) : pièces flottantes reliées (chaise, fauteuil de bureau, terminal, établi, projecteur) ; formes refaites (engrenage, disquette, palette, cône, vanne, serrure à vrai trou, imprimante, fontaine à eau, manivelle, levier, interrupteur à bascule, module logique, ventilateur, distributeur, porte-manteau, plante) ; écran et panneau laissés vierges pour recevoir une image ou un texte ; porte industrielle réduite à une dalle, un panneau et une bande de danger. Le ventilateur est repris une seconde fois après le deuxième passage : quatre pales larges à bout arrondi.
 - **Nouveaux modèles** : `mug` (la tasse sortie de la machine à café, posée dans le modèle de salle de pause), `plant-snake`, `plant-cactus`.
-- **Retrait de `shadow-glyph`.** Le modèle quitte le kit. Schéma de salle **v20** : la migration v19 → v20 remplace `shadow-glyph` par `gear` (`retiredKitAssets`, `src/content/asset-kit.ts`) ; un ancien pack de kit qui le contient s’importe sans lui. La scène Lab « Lampes, ombres et capteurs » prend l’engrenage comme silhouette à ombre.
-- **Retrait du R‑01 détaillé** ([ADR 0046](adr/0046-retrait-du-r01-detaille.md)). GLB (256 Ko), `rig.json`, manifeste, `robot-loading.ts`, `robot-visual.ts` et réglage « Modèle du robot » supprimés. `data-robot-model` vaut `loading` puis `lowpoly`. La file de chargement (`load-queue.ts`, `bounded-fetch.ts`, `loadingSlot`) reste dans le code avec ses tests unitaires, sans utilisateur en jeu : décision du concepteur. Le visualiseur autonome `public/robot/r01-v4-1-preview.html` reste.
+- **Retrait de `shadow-glyph`.** Le modèle quitte le kit. Schéma de salle **v20** sur la ligne principale, **v24** depuis la fusion avec la branche du moteur (qui utilisait déjà les versions 20 à 23) : la migration v23 → v24 remplace `shadow-glyph` par `gear` (`retiredKitAssets`, `src/content/asset-kit.ts`) ; un ancien pack de kit qui le contient s’importe sans lui. La scène Lab « Lampes, ombres et capteurs » prend l’engrenage comme silhouette à ombre.
+- **Retrait du R‑01 détaillé** ([ADR 0059](adr/0059-retrait-du-r01-detaille.md)). GLB (256 Ko), `rig.json`, manifeste, `robot-loading.ts`, `robot-visual.ts` et réglage « Modèle du robot » supprimés. `data-robot-model` vaut `loading` puis `lowpoly`. La file de chargement (`load-queue.ts`, `bounded-fetch.ts`, `loadingSlot`) reste dans le code avec ses tests unitaires, sans utilisateur en jeu : décision du concepteur. Le visualiseur autonome `public/robot/r01-v4-1-preview.html` reste.
 - **Mesures** (taille de catalogue, triangles livrés au GPU).
 
   | Mesure | Avant | Maintenant |

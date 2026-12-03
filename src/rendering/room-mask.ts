@@ -19,7 +19,7 @@ const CELL = 0.05;
 /** Largest side of the grid texture (texels). */
 const MAX_TEXELS = 1024;
 /** How far in front of its face a fragment looks up its room (m). */
-const AHEAD = 0.06;
+export const AHEAD = 0.06;
 
 export interface RoomGrid {
   readonly x: number;
@@ -78,7 +78,7 @@ export function rendererLightOrder(scene: T.Object3D, camera: T.Camera) {
 }
 
 /** Uniforms shared by every patched material (one active view at a time). */
-const shared = {
+export const roomMaskUniforms = {
   agiRoomOn: { value: 0 },
   agiRoomMap: { value: null as T.Texture | null },
   /** Grid origin (x, z) and size (m). */
@@ -146,7 +146,7 @@ export function patchMaterial(material: T.Material) {
   const previous = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     previous(shader, renderer);
-    Object.assign(shader.uniforms, shared);
+    Object.assign(shader.uniforms, roomMaskUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_DECLARATIONS}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_WORLD}`);
@@ -196,10 +196,10 @@ export class RoomLightMask {
         if (!material) return;
         for (const item of Array.isArray(material) ? material : [material]) if (patchMaterial(item)) this.patched++;
       });
-      shared.agiRoomMap.value = this.texture!;
-      shared.agiRoomBox.value.set(this.grid.x, this.grid.z, this.grid.columns * this.grid.cell, this.grid.rows * this.grid.cell);
+      roomMaskUniforms.agiRoomMap.value = this.texture!;
+      roomMaskUniforms.agiRoomBox.value.set(this.grid.x, this.grid.z, this.grid.columns * this.grid.cell, this.grid.rows * this.grid.cell);
     }
-    shared.agiRoomOn.value = this.grid ? 1 : 0;
+    roomMaskUniforms.agiRoomOn.value = this.grid ? 1 : 0;
     // The light arrays always match the lights of this render (their sizes are in the shaders).
     const points: number[] = [];
     const spots: number[] = [];
@@ -209,17 +209,17 @@ export class RoomLightMask {
       const room = this.grid ? gridRoom(this.grid, this.position.x, this.position.z) : 0;
       ((light as T.PointLight).isPointLight ? points : spots).push(room);
     }
-    if (shared.agiPointRooms.value.length !== points.length) shared.agiPointRooms.value = new Float32Array(points.length);
-    if (shared.agiSpotRooms.value.length !== spots.length) shared.agiSpotRooms.value = new Float32Array(spots.length);
-    shared.agiPointRooms.value.set(points);
-    shared.agiSpotRooms.value.set(spots);
+    if (roomMaskUniforms.agiPointRooms.value.length !== points.length) roomMaskUniforms.agiPointRooms.value = new Float32Array(points.length);
+    if (roomMaskUniforms.agiSpotRooms.value.length !== spots.length) roomMaskUniforms.agiSpotRooms.value = new Float32Array(spots.length);
+    roomMaskUniforms.agiPointRooms.value.set(points);
+    roomMaskUniforms.agiSpotRooms.value.set(spots);
   }
 
   dispose() {
     this.texture?.dispose();
-    if (shared.agiRoomMap.value === this.texture) {
-      shared.agiRoomMap.value = null;
-      shared.agiRoomOn.value = 0;
+    if (roomMaskUniforms.agiRoomMap.value === this.texture) {
+      roomMaskUniforms.agiRoomMap.value = null;
+      roomMaskUniforms.agiRoomOn.value = 0;
     }
   }
 }

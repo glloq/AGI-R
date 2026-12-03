@@ -1,3 +1,5 @@
+import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
+
 /** The game controls, shown in the « Aide » window of every page. */
 export const controlsHelp = `
   <h3>Conduire et regarder</h3>
@@ -38,6 +40,41 @@ export function soundEnabled(on?: boolean): boolean {
 const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
 
+const profileKey = 'agi-r-graphics-profile';
+
+/**
+ * The graphics profile kept by the browser (docs/engine/21): the player's own choice, or the one
+ * a measure of this machine led to (forgotten after a week). Writing records a choice with its
+ * source; reading answers nothing when there is none, or when storage is refused.
+ */
+export function graphicsProfile(choice?: StoredProfile, pixels?: number): StoredProfile | undefined {
+  if (choice) {
+    try { localStorage.setItem(profileKey, profileRecord(choice.profile, choice.source, Date.now(), pixels)); } catch { /* this page only */ }
+    return choice;
+  }
+  try { return storedProfile(localStorage.getItem(profileKey), Date.now(), pixels); } catch { return undefined; }
+}
+
+const adaptiveKey = 'agi-r-adaptive-resolution';
+let adaptive: boolean | undefined;
+
+/**
+ * Adaptive resolution (docs/engine/13): on a machine that does not hold the frame rate, the 3D
+ * view is drawn with fewer pixels instead of fewer images. Off unless the player asks for it
+ * (docs/03: optional, never imposed); a level may forbid it (`settings.engine`).
+ */
+export function adaptiveResolution(on?: boolean): boolean {
+  if (on !== undefined) {
+    adaptive = on;
+    try { localStorage.setItem(adaptiveKey, on ? 'on' : 'off'); } catch { /* this page only */ }
+    return on;
+  }
+  if (adaptive === undefined) {
+    try { adaptive = localStorage.getItem(adaptiveKey) === 'on'; } catch { adaptive = false; }
+  }
+  return adaptive;
+}
+
 /**
  * « Animations réduites » (docs/36): R-01 keeps its success and failure reactions only (no
  * waiting, sleep, vertigo or shivers). Remembered by the browser; by default, the system's
@@ -55,6 +92,33 @@ export function reducedAnimations(on?: boolean): boolean {
     reduced = saved ? saved === 'on' : typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
   return reduced;
+}
+
+/** The graphics profile choice of « Réglages »: the same three lines in the Player and the Lab. */
+export const profileField = `<label>Profil <select data-profile>
+          <option value="normal">Normal · 20 FPS</option>
+          <option value="eco">Économique · 20 FPS</option>
+          <option value="fluid">Qualité · 30 FPS</option>
+        </select></label>`;
+
+/** The player's own preferences (kept by the browser), in the order « Réglages » shows them. */
+const PREFERENCES = [
+  { data: 'show-metrics', label: 'Afficher les mesures (images par seconde, appels de rendu)', value: showMetrics },
+  { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
+  { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
+  { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
+] as const;
+
+/** Their check boxes, for the « Réglages » dialog of the Player and of the Lab. */
+export const preferenceFields = PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
+
+/** Shows each preference as it is kept and keeps what the player changes. */
+export function wirePreferences(host: HTMLElement) {
+  for (const { data, value } of PREFERENCES) {
+    const box = host.querySelector<HTMLInputElement>(`[data-${data}]`)!;
+    box.checked = value();
+    box.onchange = () => value(box.checked);
+  }
 }
 
 /**
@@ -80,14 +144,8 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
         <h2>Réglages</h2>
-        <label>Profil <select data-profile>
-          <option value="normal">Normal · 20 FPS</option>
-          <option value="eco">Économique · 20 FPS</option>
-          <option value="fluid">Fluidité · 30 FPS</option>
-        </select></label>
-        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
-        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
-        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
+        ${profileField}
+        ${preferenceFields}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="stage">
@@ -102,15 +160,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
-  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
-  metrics.checked = showMetrics();
-  metrics.onchange = () => showMetrics(metrics.checked);
-  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
-  sound.checked = soundEnabled();
-  sound.onchange = () => soundEnabled(sound.checked);
-  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
-  motion.checked = reducedAnimations();
-  motion.onchange = () => reducedAnimations(motion.checked);
+  wirePreferences(host);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

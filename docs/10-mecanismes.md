@@ -41,12 +41,13 @@
 | `crank` | | Nombre : sa position, 1 à `stops`, qui revient à 1 après un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
 | `not`, `and`, `or`, `xor` | `in` pour NON, `a` et `b` pour les autres | Booléen |
 | `sum` | `a`, `b` nombres | Somme des nombres |
-| `compare` | `in` nombre | Comparateur : actif si le nombre est égal à `value`, au moins (`at-least`), au plus (`at-most`), entre `value` et `max` (`between`), ou l’un de `values` (`one-of`). Remplace le seuil et la fenêtre d’angle |
+| `compare` | `in` nombre | Comparateur : actif si le nombre est égal à `value`, au moins (`at-least`), au plus (`at-most`), entre `value` et `max` (`between`), ou l’un de `values` (`one-of`). « Égal à » accepte une marge facultative `tolerance` (absente : égalité exacte). Remplace le seuil et la fenêtre d’angle |
 | `to-number` | `in` booléen | Nombre : 1 si l’entrée est active, sinon 0 (additionner des interrupteurs) |
 | `projector`, `mirror`, `receiver` | `in` nombre pour le miroir (et `tilt` pour un miroir à cardan, avec `tiltPositions`) | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `optical-filter` | `in` booléen si commandé | Transmet les canaux RGB définis par `spectrum`. Un filtre commandé hors tension laisse passer le rayon |
 | `photo-clue` | | Surface solide photographiable avec un identifiant `code` |
 | `photo-reader` | | Sortie maintenue après projection d’une photo dont le code correspond |
+| `photo-projector` | `in` booléen si commandé | Projecteur à disquette (schéma v22) : E y glisse la disquette photo du robot, E la reprend. Projette la photo de la disquette insérée selon `radians`, `elevation` facultative et `throwRatio` (0,6 à 2,5), avec les mêmes miroirs, lentilles, filtres et capteurs que le projecteur du robot. Sortie active tant qu’il projette. Deux au plus par salle ([docs/engine/20](engine/20-projecteur-a-disquette.md)) |
 | `exit` | `in` booléen | Passage activé par E. Si `locked` vaut vrai, le signal doit être actif |
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
 | `slider` | `in` nombre | Translation linéaire de zéro à `travel`, selon ses `positions` en pourcentage de la course (bornées à 0–100 %). Une coulisse solide avec `blocksLight: true` occulte le rayon |

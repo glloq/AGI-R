@@ -97,17 +97,31 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
   const mirror = (value: number) => EDITOR_LIMITS.minDistance + EDITOR_LIMITS.maxDistance - value;
   const clampPitch = (pitch: number) => Math.min(EDITOR_LIMITS.maxPitch, Math.max(EDITOR_LIMITS.minPitch, pitch));
 
+  // A style or a slider is only touched when what it shows changes.
+  let turned = '';
+  const set = (input: HTMLInputElement, key: 'value' | 'max', text: string) => {
+    if (input[key] !== text) input[key] = text;
+  };
   function sync() {
     if (bar.hidden) return;
     const current = session();
     const { yaw, pitch } = current.orbit;
     // The cube shows the room as the camera sees it: its south face in front at yaw 0.
-    cube.style.transform = `rotateX(${-pitch}rad) rotateY(${-yaw}rad)`;
-    zoom.value = String(mirror(current.orbit.distance));
+    const turn = `rotateX(${-pitch}rad) rotateY(${-yaw}rad)`;
+    if (turn !== turned) cube.style.transform = turned = turn;
+    set(zoom, 'value', String(mirror(current.orbit.distance)));
     const focus = current.edit.focusPoint;
-    if (focus) height.value = String(focus[1]);
+    if (focus) set(height, 'value', String(focus[1]));
     const bounds = room();
-    if (bounds) height.max = String(roomBounds(bounds).height.toFixed(2));
+    if (bounds) set(height, 'max', String(roomBounds(bounds).height.toFixed(2)));
+  }
+  // Several view events in one frame (a drag sends a move per sample) make one update.
+  let pending: number | undefined;
+  function later() {
+    pending ??= requestAnimationFrame(() => {
+      pending = undefined;
+      sync();
+    });
   }
 
   function preset(view: CameraPreset) {
@@ -157,11 +171,13 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
     if (focus) live.edit.focus([focus[0], height.valueAsNumber, focus[2]]);
   };
   // Mouse and keyboard changes in the view turn the cube and move the sliders too.
+  // The listeners live on the stage, which outlives the widget: they leave with it.
+  const mounted = new AbortController();
   for (const type of ['pointerup', 'pointermove', 'wheel', 'keyup'] as const) {
     stage.addEventListener(type, event => {
       if (type === 'pointermove' && !(event as PointerEvent).buttons) return;
-      requestAnimationFrame(sync);
-    }, { passive: true });
+      later();
+    }, { passive: true, signal: mounted.signal });
   }
 
   return {
@@ -170,6 +186,10 @@ export function mountEditorCameraBar(stage: HTMLElement, session: () => Session,
       sync();
     },
     sync,
-    dispose() { bar.remove(); },
+    dispose() {
+      mounted.abort();
+      if (pending !== undefined) cancelAnimationFrame(pending);
+      bar.remove();
+    },
   };
 }

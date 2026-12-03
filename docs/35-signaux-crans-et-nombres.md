@@ -147,7 +147,7 @@ Toutes les propositions sont acceptées.
   - « Selon le cran de « Levier » (3 crans) : 0°, puis 15° par cran » ;
   - « Régulières » (au cran 1, puis par cran) ou « Une valeur par cran » (+ / − cran) ;
   - « Suivre les crans du levier » pour reprendre exactement les angles du levier.
-- **Fiche « Comparateur »** : égal à, au moins, au plus, entre, l'un de. La phrase de la fiche dit « Actif quand « Levier A » est au cran 3 ».
+- **Fiche « Comparateur »** : égal à, au moins, au plus, entre, l'un de. La phrase de la fiche dit « Actif quand « Levier A » est au cran 3 ». « Égal à » propose une « Tolérance (±) », nulle par défaut (égalité exacte), pour un nombre qui n'est pas un cran : une somme, une transmission à rapport fractionnaire ([docs/engine/18 § 8](engine/18-diagnostic-pourquoi.md)).
 - **Connexions** : une entrée oui/non propose aussi « *Levier* au cran… ». Le comparateur est alors ajouté et relié tout seul, puis choisi pour qu'on règle le cran.
 - **Lignes « quand » des fiches** : « Tourne selon le cran de », « Coulisse selon le cran de », « S'ouvre selon le cran de ».
 - **Retraits** : le rapport des liaisons d'angle (INS-6) et les champs en degrés de la fenêtre, du seuil et de la phase.

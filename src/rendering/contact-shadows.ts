@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Entity } from '../content/room';
-import { collisionBodies } from '../runtime/collision-bodies';
+import { collisionBodies } from '../content/collision-bodies';
 
 /** One soft shadow patch on a horizontal surface: centre, size and darkness (0..1). */
 export interface ContactPatch {

@@ -87,3 +87,17 @@ it('ignore la pause de rendu volontaire dans les intervalles mesurés', async ()
   expect(report.fps).toBeCloseTo(20, 5);
   expect(report.intervalP99).toBe(50);
 });
+
+it('horloge : le temps restant avant la prochaine passe de rendu suit l’échéance', () => {
+  const clock = new EngineClock();
+  // Nothing planned before the first turn.
+  expect(clock.untilRender(0)).toBe(0);
+  expect(clock.advance(1000, 20, () => undefined)).toBe(true);
+  expect(clock.untilRender(1000)).toBeCloseTo(50, 5);
+  expect(clock.untilRender(1030)).toBeCloseTo(20, 5);
+  // Due, or late: never negative.
+  expect(clock.untilRender(1080)).toBe(0);
+  // A late turn keeps the grid of deadlines: the next pass is at 1100, not 50 ms after this one.
+  expect(clock.advance(1080, 20, () => undefined)).toBe(true);
+  expect(clock.untilRender(1080)).toBeCloseTo(20, 5);
+});

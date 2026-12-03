@@ -1,6 +1,9 @@
-# 0046 — Retrait du R‑01 détaillé, la file de chargement reste
+# 0059 — Retrait du R‑01 détaillé, la file de chargement reste
 
 Date : 2026-12-03. Décision du concepteur à la revue des modèles ([compte rendu](../reviews/2026-12-03-modeles-3d.json)).
+
+
+> Numéro : cette décision portait le numéro 0046 sur la ligne principale ; elle a été renumérotée à la fusion avec la branche du moteur, qui avait déjà une ADR 0046 (ombres à une lecture et réglages moteur).
 
 ## Contexte
 

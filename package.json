@@ -9,7 +9,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:sim": "vitest run --config tools/engine-audit/vitest.bench.config.ts",
+    "audit:imports": "node tools/engine-audit/import-graph.mjs"
   },
   "repository": {
     "type": "git",

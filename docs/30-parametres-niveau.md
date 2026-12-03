@@ -33,7 +33,7 @@ Dans la barre existante du Studio 3D/Lab, ajouter « Niveau » accessible en éd
 Proposition d'onglets :
 
 1. Général : titre, identifiant stable (lecture seule après création ou renommage explicite avec analyse des références), position d'apparition X/Y/Z avec bouton « utiliser le point du robot » si fiable ; résumé de structure, nombre d'objets/étages, accès au plan. Description auteur/difficulté facultatives en phase ultérieure, pas de nouveau champ sans usage.
-2. Ambiance : contrôles existants ambient, couleurs ciel/sol, source principale, fill, contact, reflets ; synthèse des ombres Eco/Normal/Fluidité ; lien vers chaque source lumineuse. Pas de réglage FPS/résolution ici.
+2. Ambiance : contrôles existants ambient, couleurs ciel/sol, source principale, fill, contact, reflets ; synthèse des ombres Eco/Normal/Qualité ; lien vers chaque source lumineuse. Pas de réglage FPS/résolution ici.
 3. Robot : source de chaque capacité Début / Disquette / Interdite / héritée de la campagne (§ 3 bis ; héritage par défaut = comportement existant) ; batterie avec capacité et consommations existantes. Afficher état effectif et raison du blocage.
 4. Règles : visibilité du carnet, politique de redémarrage (à étudier, pas d'interdiction tant que le joueur peut se retrouver bloqué), résumé des sorties et signaux requis, indices existants. Ne pas dupliquer Journey ni SignalGraph ; les sorties et les conditions restent définies par mécanismes et liens. 
 5. Ghost Protocol : activation par niveau, message par défaut, état de publication des archives en outil auteur, liste des terminaux configurés et accès à leur inspecteur. Aucune réponse réelle/leurre globale.
@@ -161,7 +161,7 @@ LS-3a : `lamp` et `jump` avec les trois sources (start/disk/off), `disk.grants`,
 LS-3b : `camera`, `projector`, `zoom` (contrôles de session, HUD, capture différée).
 LS-3c : `gripper`, `photoMemory` (disquettes photo inertes pour le projecteur sans la capacité), `notebook` ; transitions, objet tenu, mémoire photo conservée.
 Pas de faux switch : une capacité dont les gardes ne sont pas implémentées n'apparaît pas dans le panneau.
-LS-4 : diagnostics auteur, scènes de qualification, validation de sauvegarde, rejeu, transitions, profils Eco/Normal/Fluidité. Règles supplémentaires uniquement si mécanisme et tests réels.
+LS-4 : diagnostics auteur, scènes de qualification, validation de sauvegarde, rejeu, transitions, profils Eco/Normal/Qualité. Règles supplémentaires uniquement si mécanisme et tests réels.
 LS-5 : Ghost Protocol GP-1 à GP-4, activé par niveau, terminal spécifique, archives séparées. Voir [31-ghost-protocol.md](31-ghost-protocol.md).
 LS-6 : optimisation conditionnelle des ressources (PhotoProjection en premier), mesures avant/après, préserver toute ressource d'indice. Peut être un lot parallèle après LS-3 stabilisé.
 LS-7 : presets, finition UX, ADR et STATUS ; uniquement après validation.

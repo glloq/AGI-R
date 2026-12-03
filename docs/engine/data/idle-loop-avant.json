@@ -1,0 +1,265 @@
+{
+ "label": "avant",
+ "date": "2026-12-03T00:03:59.997Z",
+ "commit": "40c3bec",
+ "build": "production",
+ "qualification": "NON QUALIFIÉ (conteneur, sans tête)",
+ "rows": [
+  {
+   "scene": "showcase",
+   "profile": "eco",
+   "seconds": 10.06,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 303,
+   "scriptMsPerSecond": 11.951,
+   "gcMsPerSecond": 0.057,
+   "nativeMsPerSecond": 16.929,
+   "canvasMutationsPerSecond": 22,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.86
+    },
+    {
+     "name": "Pt session-DbCgp8xu.js:43",
+     "msPerSecond": 1.816
+    },
+    {
+     "name": "W session-DbCgp8xu.js:43",
+     "msPerSecond": 1.357
+    },
+    {
+     "name": "position session-DbCgp8xu.js:12",
+     "msPerSecond": 0.647
+    },
+    {
+     "name": "step session-DbCgp8xu.js:12",
+     "msPerSecond": 0.571
+    },
+    {
+     "name": "(anonyme) session-DbCgp8xu.js:43",
+     "msPerSecond": 0.511
+    },
+    {
+     "name": "obstruction session-DbCgp8xu.js:12",
+     "msPerSecond": 0.478
+    },
+    {
+     "name": "At session-DbCgp8xu.js:43",
+     "msPerSecond": 0.436
+    },
+    {
+     "name": "driveStep session-DbCgp8xu.js:12",
+     "msPerSecond": 0.408
+    },
+    {
+     "name": "interactables session-DbCgp8xu.js:12",
+     "msPerSecond": 0.374
+    },
+    {
+     "name": "update session-DbCgp8xu.js:43",
+     "msPerSecond": 0.314
+    },
+    {
+     "name": "ut session-DbCgp8xu.js:43",
+     "msPerSecond": 0.246
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "normal",
+   "seconds": 10.04,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 303,
+   "scriptMsPerSecond": 11.25,
+   "gcMsPerSecond": 0.087,
+   "nativeMsPerSecond": 14.213,
+   "canvasMutationsPerSecond": 22,
+   "top": [
+    {
+     "name": "Pt session-DbCgp8xu.js:43",
+     "msPerSecond": 1.702
+    },
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.532
+    },
+    {
+     "name": "W session-DbCgp8xu.js:43",
+     "msPerSecond": 1.491
+    },
+    {
+     "name": "interactables session-DbCgp8xu.js:12",
+     "msPerSecond": 0.696
+    },
+    {
+     "name": "(anonyme) session-DbCgp8xu.js:43",
+     "msPerSecond": 0.597
+    },
+    {
+     "name": "position session-DbCgp8xu.js:12",
+     "msPerSecond": 0.487
+    },
+    {
+     "name": "step session-DbCgp8xu.js:12",
+     "msPerSecond": 0.472
+    },
+    {
+     "name": "obstruction session-DbCgp8xu.js:12",
+     "msPerSecond": 0.429
+    },
+    {
+     "name": "driveStep session-DbCgp8xu.js:12",
+     "msPerSecond": 0.329
+    },
+    {
+     "name": "Jn session-DbCgp8xu.js:2",
+     "msPerSecond": 0.217
+    },
+    {
+     "name": "At session-DbCgp8xu.js:43",
+     "msPerSecond": 0.195
+    },
+    {
+     "name": "get width three-Dn8uV6aS.js:1",
+     "msPerSecond": 0.167
+    }
+   ]
+  },
+  {
+   "scene": "demo",
+   "profile": "eco",
+   "seconds": 10.03,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 301,
+   "scriptMsPerSecond": 10.056,
+   "gcMsPerSecond": 0.095,
+   "nativeMsPerSecond": 14.04,
+   "canvasMutationsPerSecond": 22,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.807
+    },
+    {
+     "name": "Pt session-DbCgp8xu.js:43",
+     "msPerSecond": 1.802
+    },
+    {
+     "name": "W session-DbCgp8xu.js:43",
+     "msPerSecond": 1.324
+    },
+    {
+     "name": "step session-DbCgp8xu.js:12",
+     "msPerSecond": 0.614
+    },
+    {
+     "name": "interactables session-DbCgp8xu.js:12",
+     "msPerSecond": 0.341
+    },
+    {
+     "name": "(anonyme) session-DbCgp8xu.js:43",
+     "msPerSecond": 0.313
+    },
+    {
+     "name": "At session-DbCgp8xu.js:43",
+     "msPerSecond": 0.312
+    },
+    {
+     "name": "driveStep session-DbCgp8xu.js:12",
+     "msPerSecond": 0.307
+    },
+    {
+     "name": "(anonyme) session-DbCgp8xu.js:12",
+     "msPerSecond": 0.274
+    },
+    {
+     "name": "qn session-DbCgp8xu.js:2",
+     "msPerSecond": 0.217
+    },
+    {
+     "name": "Jn session-DbCgp8xu.js:2",
+     "msPerSecond": 0.203
+    },
+    {
+     "name": "update session-DbCgp8xu.js:43",
+     "msPerSecond": 0.197
+    }
+   ]
+  },
+  {
+   "scene": "demo",
+   "profile": "normal",
+   "seconds": 10.03,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 302,
+   "scriptMsPerSecond": 10.367,
+   "gcMsPerSecond": 0.162,
+   "nativeMsPerSecond": 15.934,
+   "canvasMutationsPerSecond": 22.1,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 2.115
+    },
+    {
+     "name": "Pt session-DbCgp8xu.js:43",
+     "msPerSecond": 1.819
+    },
+    {
+     "name": "W session-DbCgp8xu.js:43",
+     "msPerSecond": 1.502
+    },
+    {
+     "name": "step session-DbCgp8xu.js:12",
+     "msPerSecond": 0.647
+    },
+    {
+     "name": "(anonyme) session-DbCgp8xu.js:43",
+     "msPerSecond": 0.466
+    },
+    {
+     "name": "At session-DbCgp8xu.js:43",
+     "msPerSecond": 0.387
+    },
+    {
+     "name": "position session-DbCgp8xu.js:12",
+     "msPerSecond": 0.29
+    },
+    {
+     "name": "driveStep session-DbCgp8xu.js:12",
+     "msPerSecond": 0.286
+    },
+    {
+     "name": "Jn session-DbCgp8xu.js:2",
+     "msPerSecond": 0.266
+    },
+    {
+     "name": "update session-DbCgp8xu.js:43",
+     "msPerSecond": 0.229
+    },
+    {
+     "name": "qn session-DbCgp8xu.js:2",
+     "msPerSecond": 0.192
+    },
+    {
+     "name": "commitOutput session-DbCgp8xu.js:12",
+     "msPerSecond": 0.15
+    }
+   ]
+  }
+ ]
+}

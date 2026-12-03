@@ -4,13 +4,13 @@ Pour les auteurs de salles (Studio, JSON). Les décisions techniques sont dans [
 
 ## 1. Les deux familles de lumière
 
-| | Laser (mécanisme `projector`, « Émetteur de rayon ») | Photo projetée (projecteur du robot) |
+| | Laser (mécanisme `projector`, « Émetteur de rayon ») | Photo projetée (projecteur du robot, projecteur à disquette) |
 |---|---|---|
 | Forme | Un rayon fin et son enveloppe : largeur, divergence, concentration | Une image : projecteur sténopé de rapport 0,6 à 2,5 |
 | Vu par | `receiver`, avec un spectre et un seuil de concentration | `photo-reader` (code), `light-sensor` avec `projector: true` (et `spectrum`), `photo-matrix` |
-| Branches | 8 au plus par source : séparateurs, couleurs d'un prisme | 3 projections au plus : la directe et 2 images |
+| Branches | 8 au plus par source : séparateurs, couleurs d'un prisme | 3 projections au plus **par salle**, toutes sources confondues : l'image directe de chaque source, puis leurs images en miroir |
 
-Ces limites sont **identiques dans tous les profils graphiques**. Une énigme résolue en Fluidité l'est aussi en Économique.
+Ces limites sont **identiques dans tous les profils graphiques**. Une énigme résolue en Qualité l'est aussi en Économique.
 
 ## 2. Composants
 
@@ -25,7 +25,8 @@ Ces limites sont **identiques dans tous les profils graphiques**. Une énigme r�
 | `receiver` | `spectrum`, `threshold` (concentration de 0 à 16) | Détecteur laser |
 | `light-sensor` | `projector`, `spectrum`, `robotLamp` | Capteur de lumière, aussi pour la photo projetée |
 | `photo-matrix` | `facing`, `columns` × `rows` (2 à 5), `pattern` (`1`, `0`, `?`) | Reconnaît un motif de lumière |
-| Disquette `photo` | `photo` (image d'auteur et code), `writeProtected` | Une photo par disquette, projetable tant qu'elle est portée |
+| `photo-projector` | `radians`, `elevation`, `throwRatio`, `controlled` (entrée `in`) | Projecteur à disquette, fixe : projette la photo de la disquette glissée dans sa fente [E]. Sortie : « projette ». Deux au plus par salle |
+| Disquette `photo` | `photo` (image d'auteur et code), `writeProtected` | Une photo par disquette, projetable par le robot tant qu'elle est portée, ou par un projecteur à disquette tant qu'elle est dans sa fente |
 | Champ `mount` | L'identifiant d'une coulisse | L'optique suit le chariot sur son rail (banc optique) |
 
 L'orientation optique vient de `axis` et des **positions** de la pièce pour le cran reçu (schéma v16, [docs/35](35-signaux-crans-et-nombres.md)), pas de la boîte de collision. Pour fixer un angle sans commande, donnez à la pièce des positions (par exemple `{ start: 45, step: 0 }`) : sans liaison, elle se tient à sa position du cran 1. Pour qu'elle suive exactement les crans d'un levier, « Suivre les crans du levier » dans l'inspecteur reprend l'angle de chaque cran.
@@ -38,6 +39,7 @@ L'orientation optique vient de `axis` et des **positions** de la pièce pour le 
 4. **Pas de blocage par écrasement.** Chaque emplacement photo garde la photo précédente pour une annulation. Protégez en écriture les disquettes indispensables.
 5. **Durée, hystérésis, mémorisation** : composez `signal-timer`, `latch` et `tick-delay` derrière le capteur. Les durées sont comptées en ticks de 30 Hz, jamais en images.
 6. **Concentration.** Un laser part avec une concentration de 1. Une lentille de focale f le concentre jusqu'à 16 à son foyer. Un seuil de 8 laisse une marge d'environ ± f/3 autour du foyer.
+7. **Projecteur à disquette.** Posez-le en face de son écran : il n'a ni calage automatique ni correction de trapèze, et le centre de son image doit tomber sur le lecteur photo. Comptez les projections de la salle : trois au plus, l'image directe de chaque source d'abord (robot, puis projecteurs par identifiant). Une énigme qui demande l'image en miroir d'un projecteur fixe ne doit pas dépendre de ce que le robot projette au même moment. Le robot ne masque pas le faisceau. Un projecteur allumé coûte un spot à ombre en continu ([docs/engine/20 § 7](engine/20-projecteur-a-disquette.md)) : coupez-le par son entrée (`controlled`) quand l'énigme le permet.
 
 ## 4. Diagnostiquer dans le Lab
 
@@ -56,7 +58,7 @@ Le canvas expose aussi :
 
 | Salle du Lab | Scènes |
 |---|---|
-| Photo : supports et projections | `photo-floppy`, `photo-recursive` |
+| Photo : supports et projections | `photo-floppy`, `photo-recursive`, `photo-projector` |
 | Photo : miroirs | `photo-mirror`, `photo-double-mirror`, `optical-combination` |
 | Photo : filtres, diaphragme et matrice | `photo-filter`, `photo-mask`, `photo-matrix` |
 | Optique : lentilles | `lens-convergent`, `lens-divergent`, `lens-cylinder` |

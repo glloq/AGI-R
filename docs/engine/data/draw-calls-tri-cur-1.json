@@ -1,0 +1,131 @@
+{
+  "label": "tri-cur-1",
+  "commit": "6329ecd",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-cur",
+  "date": "2026-12-03T12:34:29.514Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 48,
+      "callsPerImage": 27.3,
+      "reportedCalls": 19,
+      "triangles": 3250,
+      "imagesPerSecond": 17.66,
+      "scriptMsPerImage": 1.894
+    },
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 48,
+      "callsPerImage": 26.3,
+      "reportedCalls": 19,
+      "triangles": 3250,
+      "imagesPerSecond": 13.67,
+      "scriptMsPerImage": 1.968
+    },
+    {
+      "scene": "lighting",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.8,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 18.43,
+      "scriptMsPerImage": 1.825
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.5,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 14.2,
+      "scriptMsPerImage": 1.926
+    },
+    {
+      "scene": "showcase",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 24,
+      "mostCalls": 80,
+      "callsPerImage": 43.2,
+      "reportedCalls": 29,
+      "triangles": 5192,
+      "imagesPerSecond": 17.9,
+      "scriptMsPerImage": 2.233
+    },
+    {
+      "scene": "showcase",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 23,
+      "mostCalls": 79,
+      "callsPerImage": 41.9,
+      "reportedCalls": 33,
+      "triangles": 2048,
+      "imagesPerSecond": 13.76,
+      "scriptMsPerImage": 2.004
+    },
+    {
+      "scene": "demo",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 25,
+      "reportedCalls": 21,
+      "triangles": 3772,
+      "imagesPerSecond": 19.71,
+      "scriptMsPerImage": 1.542
+    },
+    {
+      "scene": "demo",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 24.5,
+      "reportedCalls": 22,
+      "triangles": 2052,
+      "imagesPerSecond": 19.17,
+      "scriptMsPerImage": 1.771
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 45,
+      "callsPerImage": 32.3,
+      "reportedCalls": 21,
+      "triangles": 6244,
+      "imagesPerSecond": 18.43,
+      "scriptMsPerImage": 1.871
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 45,
+      "callsPerImage": 31.9,
+      "reportedCalls": 28,
+      "triangles": 2006,
+      "imagesPerSecond": 12.91,
+      "scriptMsPerImage": 2.127
+    }
+  ]
+}

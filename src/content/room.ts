@@ -4,6 +4,8 @@ import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMateria
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
+import { engineSettingsSchema } from './engine-settings';
+import { lightLanguageSchema } from './light-language';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
@@ -138,8 +140,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('compare'), mode: z.enum(['equal', 'at-least', 'at-most', 'between', 'one-of']),
     value: z.optional(num(-100000, 100000)), max: z.optional(num(-100000, 100000)), values: z.optional(list(num(-100000, 100000), 1, 32)),
+    /** « Égal à » within this margin (v21); absent: exactly equal, as before. */
+    tolerance: z.optional(num(0, 100000)),
   }).check(z.refine(item => item.mode === 'one-of' ? item.values !== undefined : item.value !== undefined && (item.mode !== 'between' || (item.max !== undefined && item.max >= item.value)),
-    'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).')),
+    'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).'),
+  z.refine(item => item.tolerance === undefined || item.mode === 'equal', 'Comparateur : la tolérance ne vaut que pour « égal à ».')),
   z.strictObject({ type: z.literal('plate') }),
   /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
   z.strictObject({ type: z.literal('zone') }),
@@ -165,6 +170,13 @@ const mechanisms = z.discriminatedUnion('type', [
     .check(z.refine(item => item.labels === undefined || item.labels.length === item.count, 'Bouton à crans : un nom par cran.')),
   z.strictObject({ type: z.literal('keypad'), digits: int(1, 6) }),
   z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
+  /**
+   * Photo projector with a floppy slot (v22, docs/engine/20): it projects the photo of the photo
+   * floppy the robot inserts, from its own pose, like the robot projector (same projections, same
+   * sensors, the cap of 3 projections per room shared with the robot). `throwRatio`: distance over
+   * picture width. `controlled`: lit only while its input is active. Output: it projects.
+   */
+  z.strictObject({ type: z.literal('photo-projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), throwRatio: num(0.6, 2.5), controlled: flag(false) }),
   /**
    * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
    * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
@@ -362,6 +374,7 @@ export const ports: Record<MechanismType, Ports> = {
   'ai-console': { output: 'boolean', interactive: true },
   zone: { output: 'boolean' },
   projector: { inputs: { in: 'boolean' } },
+  'photo-projector': { inputs: { in: 'boolean' }, output: 'boolean', interactive: true },
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
@@ -384,6 +397,16 @@ export const ports: Record<MechanismType, Ports> = {
   'step-button': { output: 'number', interactive: true },
   keypad: { output: 'number', interactive: true },
 };
+
+/** A control the player operates (E, the gripper, a push): the same rule as the interaction prompt. */
+export const operated = (entity: { readonly mechanism?: Mechanism }) =>
+  entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
+
+/** Type of the value an entity has in the signal graph: its output, or what its `in` receives. */
+export function signalKind(mechanism: Pick<Mechanism, 'type'>): SignalType | undefined {
+  const port = ports[mechanism.type];
+  return port.output ?? port.inputs?.in;
+}
 
 export function signalOrder(
   entities: readonly { id: string; mechanism?: Mechanism }[],
@@ -414,8 +437,10 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 20;
-/** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
+export const ROOM_SCHEMA_VERSION = 24;
+/** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
+export const MAX_PHOTO_PROJECTORS = 2;
+/** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
 export const STAIRS_MAX_SLOPE = 0.6;
@@ -520,16 +545,61 @@ function toV19(document: Record<string, unknown>) {
 }
 
 /**
- * v19 → v20: assets removed from the kit after the model review of 2026-12-03 (`shadow-glyph`)
- * are replaced by the asset that stands for them (`retiredKitAssets`). Nothing else changes.
+ * v19 → v20 only adds the optional engine settings of the level (`settings.engine`: shadow
+ * filtering, head lamp shadow, adaptive resolution; docs/engine/15-reglages-moteur-lab.md).
  */
 function toV20(document: Record<string, unknown>) {
-  if (!Array.isArray(document.entities)) return { ...document, schemaVersion: 20 };
+  return { ...document, schemaVersion: 20 };
+}
+
+/**
+ * v20 → v21 only adds the optional objectives of the level (`objectives`: the signals a solved
+ * room must have shown, docs/engine/19-objectifs-de-niveau.md).
+ */
+function toV21(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 21 };
+}
+
+/** v21 → v22 only adds the `photo-projector` mechanism: nothing to rewrite. */
+function toV22(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 22 };
+}
+
+/**
+ * v22 → v23 only adds the optional light language of the level (`settings.lightLanguage`: night
+ * glow of the controls, blink of temporary states; docs/engine/24).
+ */
+function toV23(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 23 };
+}
+
+/**
+ * v23 → v24: assets removed from the kit after the model review of 2026-12-03 (`shadow-glyph`)
+ * are replaced by the asset that stands for them (`retiredKitAssets`). Nothing else changes.
+ * Version 20 of the main line did the same at the time versions 20 to 23 were in use on another
+ * line: applied again here, it leaves a document already rewritten as it is.
+ */
+function toV24(document: Record<string, unknown>) {
+  if (!Array.isArray(document.entities)) return { ...document, schemaVersion: 24 };
   const entities = document.entities.map((entity: unknown) => {
     const model = (entity as { model?: unknown } | null | undefined)?.model;
     return typeof model === 'string' && Object.hasOwn(retiredKitAssets, model) ? { ...(entity as object), model: retiredKitAssets[model] } : entity;
   });
-  return { ...document, schemaVersion: 20, entities };
+  return { ...document, schemaVersion: 24, entities };
+}
+
+/** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24] as const;
+
+/** Applies every step from the document's version (5 or more) to the current one, in order. */
+function upgrade(document: Record<string, unknown>) {
+  let current = document;
+  for (let version = Number(current.schemaVersion); version >= 5 && version < ROOM_SCHEMA_VERSION; version = Number(current.schemaVersion)) {
+    const next = UPGRADES[version - 5]!(current) as Record<string, unknown>;
+    if (Number(next.schemaVersion) <= version) throw new Error(`Migration de salle v${version} sans effet.`);
+    current = next;
+  }
+  return current;
 }
 
 /**
@@ -552,28 +622,20 @@ function toV20(document: Record<string, unknown>) {
  * v16 → v17 adds the robot's waiting reactions (delay before its moods, docs/36).
  * v17 → v18 adds multi-step controls (selector, step button, keypad, docs/35 SN-3).
  * v18 → v19 adds imported models and the articulated mechanism (docs/37).
- * v19 → v20 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
+ * v19 → v20 adds the engine settings of the level (docs/engine/15).
+ * v20 → v21 adds the objectives of the level (docs/engine/19).
+ * v21 → v22 adds the fixed photo projector.
+ * v22 → v23 adds the light language of the level (docs/engine/24).
+ * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
+ * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 19) return toV20(document);
-  if (document.schemaVersion === 18) return toV20(toV19(document));
-  if (document.schemaVersion === 17) return toV20(toV19(toV18(document)));
-  if (document.schemaVersion === 16) return toV20(toV19(toV18(toV17(document))));
-  if (document.schemaVersion === 15) return toV20(toV19(toV18(toV17(toV16(document)))));
-  if (document.schemaVersion === 14) return toV20(toV19(toV18(toV17(toV16(toV15(document))))));
-  if (document.schemaVersion === 13) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(document)))))));
-  if (document.schemaVersion === 12) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(document))))))));
-  if (document.schemaVersion === 11) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(document)))))))));
-  if (document.schemaVersion === 10) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(document))))))))));
-  if (document.schemaVersion === 9) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))))))));
-  if (document.schemaVersion === 8) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))))))));
-  if (document.schemaVersion === 7) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))))))));
-  if (document.schemaVersion === 6) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))))))));
-  if (document.schemaVersion === 5) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))))))));
-  if (document.schemaVersion !== 1) return input;
+  const version = document.schemaVersion;
+  if (typeof version === 'number' && Number.isInteger(version) && version >= 5 && version < ROOM_SCHEMA_VERSION) return upgrade(document);
+  if (version === 2 || version === 3 || version === 4) return upgrade(dropCodedTrames(document));
+  if (version !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
     const { position, size, solid } = entity as { position?: unknown; size?: unknown; solid?: unknown };
@@ -583,7 +645,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))))))));
+  return upgrade(dropCodedTrames({ ...document, entities }));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -720,6 +782,16 @@ export const roomDocumentSchema = z.strictObject({
      * any key or mouse input the robot glances around, sighs, dozes off (and feels dizzy at an
      * edge). Presentation only. Absent: on, 30 s.
      */
+    /**
+     * Engine and performance settings (v20, docs/engine/15): presentation policies of this level
+     * (shadow filtering, head lamp shadow, adaptive resolution). Absent: all automatic.
+     */
+    engine: z.optional(engineSettingsSchema),
+    /**
+     * Light language of this level (v23, docs/engine/24): night glow of the controls the player
+     * operates, blink of temporary states. Absent: the engine's defaults.
+     */
+    lightLanguage: z.optional(lightLanguageSchema),
     idleReactions: z.optional(z.strictObject({
       enabled: z._default(z.boolean(), true),
       delay: z._default(z.int().check(z.gte(IDLE_DELAY.min), z.lte(IDLE_DELAY.max)), IDLE_DELAY.default),
@@ -774,7 +846,7 @@ export const roomDocumentSchema = z.strictObject({
      * Free turn around Y in degrees, on top of `yaw` (whose quarter turns keep `size` as the box
      * before this angle). Only for props without a mechanism, standing upright, not ramps or
      * stairs: their collisions are cut into a few axis-aligned slices that follow the turned
-     * footprint (`runtime/collision-bodies.ts`).
+     * footprint (`content/collision-bodies.ts`).
      */
     angle: z.optional(num(-45, 45)),
     /**
@@ -840,8 +912,39 @@ export const roomDocumentSchema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, input: z._default(id, 'in'),
   })).check(z.maxLength(150)),
+  /**
+   * Objectives of the level (v21, docs/engine/19): what a solved room must have shown, as outputs
+   * of the signal graph. A step names the output of an existing entity and the value expected of
+   * it; it computes nothing (a compound condition is a node of the graph). `sequence`: in this
+   * order; `any`: in any order. Followed by the world from signal changes, never read by the
+   * simulation: an objective opens no door.
+   */
+  objectives: z.optional(z.strictObject({
+    order: z._default(z.enum(['sequence', 'any']), 'sequence'),
+    steps: list(z.strictObject({
+      id,
+      label: z.optional(text(1, 120)),
+      signal: id,
+      expected: z.union([z.boolean(), num(-1e6, 1e6)]),
+      /** Numbers only: accepted distance to `expected` (0.001 when absent). */
+      tolerance: z.optional(num(0, 1e6)),
+    }), 1, 24),
+    /** What the author must still check by eye (never evaluated). */
+    note: z.optional(text(1, 400)),
+  })),
 }).check(z.superRefine((room, context) => {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const stepIds = new Set<string>();
+  room.objectives?.steps.forEach((step, index) => {
+    if (stepIds.has(step.id)) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'id'], message: 'Deux étapes d’objectif portent le même identifiant.' });
+    stepIds.add(step.id);
+    const mechanism = entities.get(step.signal)?.mechanism;
+    // The expected value has the type of the signal this entity gives the graph.
+    const kind = mechanism && signalKind(mechanism);
+    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet de la salle qui donne un signal.' });
+    else if (kind !== typeof step.expected) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'expected'], message: kind === 'number' ? 'Ce signal est un nombre : la valeur attendue aussi.' : 'Ce signal est un oui/non : la valeur attendue aussi.' });
+    if (step.tolerance !== undefined && typeof step.expected !== 'number') context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'tolerance'], message: 'La tolérance ne vaut que pour un nombre.' });
+  });
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
   }
@@ -907,6 +1010,11 @@ export const roomDocumentSchema = z.strictObject({
   // Point lights may ask for a shadow too, granted by the profile budget (ADR 0016).
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.kind === 'spot' && mechanism.shadows).length > 1) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+  }
+  // The room renders 3 photo projections at most, in every profile (docs/27 § 3): the robot's
+  // and those of two fixed projectors, so that no source ever loses its direct picture.
+  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();

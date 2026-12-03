@@ -30,8 +30,6 @@ output:empty { display: none; }
 .game-bar { align-items: center; margin-bottom: 8px; }
 .debug-layers { display: grid; gap: 4px; margin: 10px 0; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .debug-layers label { display: flex; align-items: center; gap: 6px; }
-.optic-reasons { white-space: pre-line; font-size: .78rem; opacity: .9; }
-.optic-reasons:empty { display: none; }
 .game-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .game-info { display: grid; gap: 2px; color: var(--muted); font-size: .85rem; text-align: right; margin-right: 6px; }
 .game-info:empty, .game-info > :empty { display: none; }
@@ -220,7 +218,7 @@ canvas[data-view-mode="robot"] ~ .robot-aim { display: block; }
 .sandbox-editor [hidden] { display: none !important; }
 
 /* AGI-R Studio: catalogue | 3D view | inspector. */
-main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
+main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-top { margin-bottom: 10px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .studio-actions [data-edit-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
@@ -302,8 +300,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .settings-tiles canvas, .settings-swatch { width: 72px; height: 54px; border-radius: 4px; }
 .settings-slider { grid-template-columns: 9rem 1fr 4.5rem !important; align-items: center; }
 .settings-slider output { position: static; background: none; padding: 0; }
-.settings-preview canvas { border-radius: 3px; box-shadow: 0 2px 8px #0008; margin: 6px 0; }
-.settings-preview canvas { width: 150px; height: auto; image-rendering: auto; }
 /* Picture tiles mirroring a select (materials, symbols, artworks, frames). */
 .image-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 3px; margin: 2px 0 6px; max-height: 132px; overflow-y: auto; }
 .image-picker button { padding: 1px; min-height: 34px; border-radius: 4px; display: grid; place-items: center; background: #1b2126; }
@@ -337,9 +333,8 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .object-settings .settings-tiles canvas, .object-settings .settings-swatch { width: 60px; height: 45px; }
 .object-settings section { margin-bottom: 8px; }
 .object-settings .settings-slider { grid-template-columns: 5.5rem 1fr 3.2rem !important; }
-.sandbox-editor details.edit-group, .sandbox-editor details.edit-help { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 6px; }
+.sandbox-editor details.edit-group { border-top: 1px solid var(--line); padding-top: 4px; margin-top: 6px; }
 .sandbox-editor details > summary { cursor: pointer; font-weight: 600; color: var(--accent); margin: 4px 0; }
-.sandbox-editor .edit-quick { align-items: end; }
 /* Robot camera: the photo frame (what a photo keeps), corners only so the view stays clear. */
 .photo-frame { position: absolute; pointer-events: none; box-sizing: border-box; z-index: 2;
   background:
@@ -353,6 +348,7 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .studio-shell[data-mode="play"] .studio-body { grid-template-columns: 0 0 minmax(0, 1fr) 0 0; }
 .studio-shell[data-mode="play"] [data-panel="left"], .studio-shell[data-mode="play"] [data-panel="right"],
 .studio-shell[data-mode="play"] .studio-splitter, .studio-shell[data-mode="play"] [data-edit-only] { display: none; }
+.studio-shell[data-mode="edit"] [data-play-only] { display: none; }
 .studio-top { align-items: center; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }
 .studio-scene { display: flex !important; align-items: center; gap: 6px; }
@@ -373,11 +369,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .notebook ul { margin: 0; padding-left: 1.1rem; }
 .notebook li { margin: 6px 0; }
 .notebook li p { margin: 2px 0 0; white-space: pre-line; }
-.visual-secret-previews { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
-.visual-secret-previews figure { margin: 0; flex: 1 1 8rem; text-align: center; font-size: .85rem; }
-.visual-secret output { position: static; display: block; margin: 6px 0; padding: 0; background: none; color: #b9c9d1; font-size: .9rem; }
-.visual-secret .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.visual-secret-previews canvas { width: 100%; height: auto; max-height: 12rem; object-fit: contain; image-rendering: pixelated; background: #000; border: 1px solid #2f4450; }
 /* Editor tool modes, over the view (top right, under the settings bar, from top to bottom): view,
    selection, move, rotate, scale, then « Garder les proportions ». */
 .editor-tools { position: absolute; right: 8px; top: 44px; z-index: 3; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 6px; background: rgba(12, 17, 21, .82); }
@@ -416,6 +407,20 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 .connection-row > label { grid-column: 1 / -1; }
 .connection-row button { padding: 1px 6px; min-height: 0; }
 .connection-row .connection-target { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0; }
+/* « Pourquoi ? » (docs/engine/18): the signal tree of one object, causes in amber. */
+.why-start { margin-top: 6px; font-size: .85rem; }
+.why-tree { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 2px; font-size: .85rem; }
+.why-tree li { border-left: 3px solid transparent; padding-left: 6px; color: var(--muted); }
+.why-tree li[data-why-state="blocking"] { color: inherit; }
+.why-tree li[data-why-state="cause"] { color: #e6c15a; border-left-color: #e6c15a; }
+.why-tree button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.why-tree button:hover { text-decoration: underline; }
+[data-why-summary="blocking"] { color: #e6c15a; }
+.why-objectives { margin: 4px 0 10px; padding-left: 1.4rem; display: grid; gap: 2px; font-size: .9rem; }
+.why-objectives li[data-objective-state="done"] { color: var(--accent); }
+.why-objectives li[data-objective-state="waiting"] { color: var(--muted); }
+.why-objectives button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.why-objectives button:hover { text-decoration: underline; }
 /* Text of a display (docs/34, INS-4): presets, then the fine settings. */
 .text-style { display: grid; gap: 6px; }
 .text-presets { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -490,7 +495,7 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 /* Global light parts of the room panel (ambience, fill suns, shadow sun): the one chosen in the
    scene tree is outlined. */
 .light-part { border-left: 2px solid transparent; padding-left: 6px; margin-left: -8px; }
-.light-part[data-focused='true'] { border-left-color: var(--accent, #4cd9ff); }
+.light-part[data-focused='true'] { border-left-color: var(--accent, #91dbce); }
 
 /*
  * Focus panels (docs/22), in the look of the low poly kit: chamfered plates instead of rounded
@@ -663,8 +668,6 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 
 /* Left panel: the selection list above the catalogue and the tree (choosing on the left,
    settings on the right). */
-.studio-pick { display: grid; gap: 4px; margin-bottom: 8px; }
-.studio-pick select { width: 100%; }
 .scene-tree-eye { margin-left: auto; min-width: 26px; padding: 0 4px; background: transparent; border: none; color: var(--accent, #91dbce); cursor: pointer; }
 .scene-tree-eye[data-hidden='true'] { color: #7a8790; }
 /* Floor-plan structure: crossed arrows, greyed while fixed; plain arrows once unlocked. */
@@ -734,6 +737,9 @@ main:has(.studio-shell) { max-width: none; padding: 12px 16px; }
 
 /* Icons (apps/icons.ts): beside a label, or alone in a square button. */
 .icon { display: block; flex: none; }
+/* A button with an icon carries `has-icon` (browsers without `:has()`); the second rule catches
+   one that would have been forgotten, where `:has()` exists. */
+button.has-icon { display: inline-flex; align-items: center; gap: 6px; }
 button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .icon-button { display: inline-grid !important; place-items: center; width: 34px; height: 32px; padding: 0 !important; }
 /* In edit mode the tools sit top right: the optional metrics move top left. */

@@ -1,0 +1,2758 @@
+{
+ "label": "repos",
+ "node": "v22.23.5",
+ "ticks": 1800,
+ "tickSeconds": 0.03333333333333333,
+ "runs": 5,
+ "note": "Minimum de plusieurs passes ; machine de développement, non qualifiant (docs/03).",
+ "totals": {
+  "repos": {
+   "tickMicros": 216.3,
+   "frameMicros": 210.1
+  },
+  "conduite": {
+   "tickMicros": 483.2,
+   "frameMicros": 390.4
+  },
+  "conduite+lampe": {
+   "tickMicros": 493.1,
+   "frameMicros": 392.5
+  },
+  "conduite+projecteur": {
+   "tickMicros": 650.9,
+   "frameMicros": 399.3
+  }
+ },
+ "scenes": [
+  {
+   "key": "showcase",
+   "entities": 87,
+   "bodies": 87,
+   "links": 14,
+   "lights": 2,
+   "lightSensors": 1,
+   "hiddenMarkings": 2,
+   "modes": {
+    "repos": {
+     "tickMicros": 14.09,
+     "frameMicros": 10.17,
+     "heapPerTick": 7250,
+     "final": "dd9ea0b3"
+    },
+    "conduite": {
+     "tickMicros": 26,
+     "frameMicros": 31.12,
+     "heapPerTick": 7472,
+     "final": "88d9209c"
+    },
+    "conduite+lampe": {
+     "tickMicros": 30.78,
+     "frameMicros": 31.68,
+     "heapPerTick": 7014,
+     "final": "e1917133"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 28.16,
+     "frameMicros": 30.85,
+     "heapPerTick": 7142,
+     "final": "12c16c28"
+    }
+   }
+  },
+  {
+   "key": "portes",
+   "entities": 58,
+   "bodies": 58,
+   "links": 15,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 5.6,
+     "frameMicros": 6.63,
+     "heapPerTick": 7788,
+     "final": "40209f89"
+    },
+    "conduite": {
+     "tickMicros": 12.54,
+     "frameMicros": 14.29,
+     "heapPerTick": 2120,
+     "final": "395cedf0"
+    },
+    "conduite+lampe": {
+     "tickMicros": 12.48,
+     "frameMicros": 14,
+     "heapPerTick": 2122,
+     "final": "2c2ba7ef"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 14,
+     "frameMicros": 14.94,
+     "heapPerTick": 2701,
+     "final": "31b9be9c"
+    }
+   }
+  },
+  {
+   "key": "logique",
+   "entities": 66,
+   "bodies": 66,
+   "links": 26,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 6.55,
+     "frameMicros": 7.13,
+     "heapPerTick": 1309,
+     "final": "c7fea5d6"
+    },
+    "conduite": {
+     "tickMicros": 16.47,
+     "frameMicros": 15.52,
+     "heapPerTick": 6164,
+     "final": "b8cdf323"
+    },
+    "conduite+lampe": {
+     "tickMicros": 15.97,
+     "frameMicros": 15.17,
+     "heapPerTick": 6190,
+     "final": "0f5b5e32"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 15.88,
+     "frameMicros": 15.13,
+     "heapPerTick": 6431,
+     "final": "fb7e061f"
+    }
+   }
+  },
+  {
+   "key": "objets",
+   "entities": 52,
+   "bodies": 52,
+   "links": 9,
+   "lights": 1,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.75,
+     "frameMicros": 6.21,
+     "heapPerTick": 6120,
+     "final": "ee743eae"
+    },
+    "conduite": {
+     "tickMicros": 11.64,
+     "frameMicros": 11.34,
+     "heapPerTick": 7532,
+     "final": "6af31df2"
+    },
+    "conduite+lampe": {
+     "tickMicros": 11.71,
+     "frameMicros": 11.43,
+     "heapPerTick": 7532,
+     "final": "0fbeca4d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 11.55,
+     "frameMicros": 11.13,
+     "heapPerTick": 8213,
+     "final": "8c11a8ea"
+    }
+   }
+  },
+  {
+   "key": "optique",
+   "entities": 53,
+   "bodies": 53,
+   "links": 15,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.79,
+     "frameMicros": 5.76,
+     "heapPerTick": 1104,
+     "final": "0ec1040c"
+    },
+    "conduite": {
+     "tickMicros": 6.93,
+     "frameMicros": 13.61,
+     "heapPerTick": 2553,
+     "final": "3d7f2e84"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.24,
+     "frameMicros": 13.93,
+     "heapPerTick": 1055,
+     "final": "8c901d1b"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 8.01,
+     "frameMicros": 14.83,
+     "heapPerTick": 1685,
+     "final": "08e62720"
+    }
+   }
+  },
+  {
+   "key": "photo",
+   "entities": 40,
+   "bodies": 40,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 3.9,
+     "frameMicros": 4.17,
+     "heapPerTick": 3263,
+     "final": "2246d174"
+    },
+    "conduite": {
+     "tickMicros": 10.85,
+     "frameMicros": 13.98,
+     "heapPerTick": 8624,
+     "final": "16898618"
+    },
+    "conduite+lampe": {
+     "tickMicros": 10.9,
+     "frameMicros": 13.99,
+     "heapPerTick": 8616,
+     "final": "0bfdf997"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 12,
+     "frameMicros": 14.37,
+     "heapPerTick": 8880,
+     "final": "d8a9e9d4"
+    }
+   }
+  },
+  {
+   "key": "photo-optique",
+   "entities": 31,
+   "bodies": 31,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 3.21,
+     "frameMicros": 3.39,
+     "heapPerTick": 398,
+     "final": "bb56ad39"
+    },
+    "conduite": {
+     "tickMicros": 7.84,
+     "frameMicros": 7.77,
+     "heapPerTick": 8402,
+     "final": "8b6146f2"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.61,
+     "frameMicros": 7.56,
+     "heapPerTick": 8098,
+     "final": "9cabe0f3"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.95,
+     "frameMicros": 7.76,
+     "heapPerTick": 8709,
+     "final": "89dd520a"
+    }
+   }
+  },
+  {
+   "key": "photo-miroirs",
+   "entities": 43,
+   "bodies": 43,
+   "links": 7,
+   "lights": 0,
+   "lightSensors": 2,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.27,
+     "frameMicros": 4.69,
+     "heapPerTick": 4402,
+     "final": "ea5a4429"
+    },
+    "conduite": {
+     "tickMicros": 9.38,
+     "frameMicros": 8.25,
+     "heapPerTick": 3598,
+     "final": "2f31ee1f"
+    },
+    "conduite+lampe": {
+     "tickMicros": 9.95,
+     "frameMicros": 8.87,
+     "heapPerTick": 12466,
+     "final": "aac38b06"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 38.47,
+     "frameMicros": 8.99,
+     "heapPerTick": 19173,
+     "final": "ece1081b"
+    }
+   }
+  },
+  {
+   "key": "photo-masques",
+   "entities": 45,
+   "bodies": 45,
+   "links": 12,
+   "lights": 0,
+   "lightSensors": 4,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 6.25,
+     "frameMicros": 5.8,
+     "heapPerTick": 17589,
+     "final": "8e34852a"
+    },
+    "conduite": {
+     "tickMicros": 12.1,
+     "frameMicros": 9.69,
+     "heapPerTick": 8781,
+     "final": "951c2568"
+    },
+    "conduite+lampe": {
+     "tickMicros": 11.94,
+     "frameMicros": 9.89,
+     "heapPerTick": 8738,
+     "final": "bc734707"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 39.49,
+     "frameMicros": 10.48,
+     "heapPerTick": 8380,
+     "final": "248501e4"
+    }
+   }
+  },
+  {
+   "key": "lentilles",
+   "entities": 47,
+   "bodies": 47,
+   "links": 15,
+   "lights": 0,
+   "lightSensors": 3,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.02,
+     "frameMicros": 5.1,
+     "heapPerTick": 13319,
+     "final": "235d8baf"
+    },
+    "conduite": {
+     "tickMicros": 10.53,
+     "frameMicros": 10.61,
+     "heapPerTick": 4641,
+     "final": "c1b98a29"
+    },
+    "conduite+lampe": {
+     "tickMicros": 10.51,
+     "frameMicros": 10.6,
+     "heapPerTick": 5018,
+     "final": "632feac0"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 41.89,
+     "frameMicros": 11.61,
+     "heapPerTick": 8334,
+     "final": "3d1abcb1"
+    }
+   }
+  },
+  {
+   "key": "miroirs-courbes",
+   "entities": 49,
+   "bodies": 49,
+   "links": 12,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.01,
+     "frameMicros": 5.37,
+     "heapPerTick": 12791,
+     "final": "555b304a"
+    },
+    "conduite": {
+     "tickMicros": 10.43,
+     "frameMicros": 11.22,
+     "heapPerTick": 4974,
+     "final": "d8446a2e"
+    },
+    "conduite+lampe": {
+     "tickMicros": 10.5,
+     "frameMicros": 11.53,
+     "heapPerTick": 4979,
+     "final": "fd44c155"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 10.79,
+     "frameMicros": 11.38,
+     "heapPerTick": 5245,
+     "final": "c8381456"
+    }
+   }
+  },
+  {
+   "key": "separateur-prisme",
+   "entities": 59,
+   "bodies": 59,
+   "links": 18,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.41,
+     "frameMicros": 6.95,
+     "heapPerTick": 17709,
+     "final": "11c88343"
+    },
+    "conduite": {
+     "tickMicros": 12.56,
+     "frameMicros": 13.05,
+     "heapPerTick": 8443,
+     "final": "307ee5c1"
+    },
+    "conduite+lampe": {
+     "tickMicros": 12.55,
+     "frameMicros": 13.35,
+     "heapPerTick": 8621,
+     "final": "85d22218"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 12.61,
+     "frameMicros": 13.13,
+     "heapPerTick": 8683,
+     "final": "190b4ef9"
+    }
+   }
+  },
+  {
+   "key": "lumieres",
+   "entities": 40,
+   "bodies": 40,
+   "links": 10,
+   "lights": 7,
+   "lightSensors": 1,
+   "hiddenMarkings": 2,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.03,
+     "frameMicros": 4.49,
+     "heapPerTick": 11882,
+     "final": "98843ee8"
+    },
+    "conduite": {
+     "tickMicros": 8.79,
+     "frameMicros": 7.68,
+     "heapPerTick": 18345,
+     "final": "3bac85c6"
+    },
+    "conduite+lampe": {
+     "tickMicros": 9.89,
+     "frameMicros": 7.59,
+     "heapPerTick": 2100,
+     "final": "7392f82d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 9.27,
+     "frameMicros": 7.86,
+     "heapPerTick": 305,
+     "final": "0026145e"
+    }
+   }
+  },
+  {
+   "key": "plateformes",
+   "entities": 31,
+   "bodies": 31,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 11.06,
+     "frameMicros": 5.19,
+     "heapPerTick": 8089,
+     "final": "2b1d79e6"
+    },
+    "conduite": {
+     "tickMicros": 17.05,
+     "frameMicros": 6.87,
+     "heapPerTick": 14461,
+     "final": "4be41f3d"
+    },
+    "conduite+lampe": {
+     "tickMicros": 16.64,
+     "frameMicros": 6.76,
+     "heapPerTick": 11719,
+     "final": "77b7a98c"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 16.78,
+     "frameMicros": 6.86,
+     "heapPerTick": 12224,
+     "final": "cd1ab165"
+    }
+   }
+  },
+  {
+   "key": "hauteurs",
+   "entities": 44,
+   "bodies": 44,
+   "links": 5,
+   "lights": 4,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 16.91,
+     "frameMicros": 9.55,
+     "heapPerTick": 590,
+     "final": "6794e101"
+    },
+    "conduite": {
+     "tickMicros": 24.23,
+     "frameMicros": 9.2,
+     "heapPerTick": 7244,
+     "final": "9f2b2d5e"
+    },
+    "conduite+lampe": {
+     "tickMicros": 23.81,
+     "frameMicros": 9.24,
+     "heapPerTick": 7221,
+     "final": "68699fa5"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 24.2,
+     "frameMicros": 9.31,
+     "heapPerTick": 7830,
+     "final": "afdc6106"
+    }
+   }
+  },
+  {
+   "key": "accidente",
+   "entities": 23,
+   "bodies": 23,
+   "links": 0,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.76,
+     "frameMicros": 2.56,
+     "heapPerTick": 8838,
+     "final": "b9b49bae"
+    },
+    "conduite": {
+     "tickMicros": 6.6,
+     "frameMicros": 3.92,
+     "heapPerTick": 12998,
+     "final": "bc020a71"
+    },
+    "conduite+lampe": {
+     "tickMicros": 6.16,
+     "frameMicros": 3.65,
+     "heapPerTick": 13042,
+     "final": "c0e321e8"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 6.52,
+     "frameMicros": 3.82,
+     "heapPerTick": 13257,
+     "final": "007dbfe9"
+    }
+   }
+  },
+  {
+   "key": "lampe",
+   "entities": 23,
+   "bodies": 23,
+   "links": 1,
+   "lights": 1,
+   "lightSensors": 0,
+   "hiddenMarkings": 1,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.68,
+     "frameMicros": 2.57,
+     "heapPerTick": 8346,
+     "final": "97705a20"
+    },
+    "conduite": {
+     "tickMicros": 8.02,
+     "frameMicros": 4.69,
+     "heapPerTick": 14947,
+     "final": "0bc1a8dd"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.64,
+     "frameMicros": 4.59,
+     "heapPerTick": 14751,
+     "final": "413461ac"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.72,
+     "frameMicros": 4.66,
+     "heapPerTick": 15395,
+     "final": "3401a3c5"
+    }
+   }
+  },
+  {
+   "key": "battery",
+   "entities": 11,
+   "bodies": 11,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.69,
+     "frameMicros": 1.37,
+     "heapPerTick": 4461,
+     "final": "b897a150"
+    },
+    "conduite": {
+     "tickMicros": 2.49,
+     "frameMicros": 1.59,
+     "heapPerTick": 5740,
+     "final": "8df608a9"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.37,
+     "frameMicros": 1.51,
+     "heapPerTick": 5061,
+     "final": "82530e08"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 2.85,
+     "frameMicros": 1.57,
+     "heapPerTick": 5628,
+     "final": "83858f31"
+    }
+   }
+  },
+  {
+   "key": "modules",
+   "entities": 15,
+   "bodies": 15,
+   "links": 2,
+   "lights": 1,
+   "lightSensors": 1,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.26,
+     "frameMicros": 1.85,
+     "heapPerTick": 6271,
+     "final": "638fd403"
+    },
+    "conduite": {
+     "tickMicros": 4.08,
+     "frameMicros": 3.26,
+     "heapPerTick": 10101,
+     "final": "5644d5e9"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.03,
+     "frameMicros": 3.22,
+     "heapPerTick": 8768,
+     "final": "5644d5e9"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.21,
+     "frameMicros": 3.15,
+     "heapPerTick": 9222,
+     "final": "5644d5e9"
+    }
+   }
+  },
+  {
+   "key": "archives",
+   "entities": 8,
+   "bodies": 8,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.1,
+     "frameMicros": 0.98,
+     "heapPerTick": 2759,
+     "final": "99183467"
+    },
+    "conduite": {
+     "tickMicros": 3.1,
+     "frameMicros": 1.5,
+     "heapPerTick": 5287,
+     "final": "bea9ed92"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.14,
+     "frameMicros": 1.49,
+     "heapPerTick": 5304,
+     "final": "d648b751"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.31,
+     "frameMicros": 1.48,
+     "heapPerTick": 5953,
+     "final": "4c36ae4a"
+    }
+   }
+  },
+  {
+   "key": "humeurs",
+   "entities": 12,
+   "bodies": 12,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.72,
+     "frameMicros": 1.45,
+     "heapPerTick": 4457,
+     "final": "97278bd4"
+    },
+    "conduite": {
+     "tickMicros": 4.04,
+     "frameMicros": 2.49,
+     "heapPerTick": 7382,
+     "final": "287d59fa"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.14,
+     "frameMicros": 2.5,
+     "heapPerTick": 7398,
+     "final": "70be3199"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.18,
+     "frameMicros": 4.03,
+     "heapPerTick": 8024,
+     "final": "34905022"
+    }
+   }
+  },
+  {
+   "key": "browser-logs",
+   "entities": 8,
+   "bodies": 8,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.95,
+     "frameMicros": 1.56,
+     "heapPerTick": 3007,
+     "final": "159246dc"
+    },
+    "conduite": {
+     "tickMicros": 2.79,
+     "frameMicros": 1.49,
+     "heapPerTick": 5108,
+     "final": "9bc4900a"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.85,
+     "frameMicros": 1.5,
+     "heapPerTick": 5143,
+     "final": "78e2a889"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.3,
+     "frameMicros": 1.59,
+     "heapPerTick": 5736,
+     "final": "262d9372"
+    }
+   }
+  },
+  {
+   "key": "demo",
+   "entities": 44,
+   "bodies": 62,
+   "links": 4,
+   "lights": 2,
+   "lightSensors": 0,
+   "hiddenMarkings": 1,
+   "modes": {
+    "repos": {
+     "tickMicros": 6.4,
+     "frameMicros": 4.99,
+     "heapPerTick": 17681,
+     "final": "3f84ea91"
+    },
+    "conduite": {
+     "tickMicros": 15.77,
+     "frameMicros": 9.79,
+     "heapPerTick": 17907,
+     "final": "5424e4a7"
+    },
+    "conduite+lampe": {
+     "tickMicros": 18.9,
+     "frameMicros": 10.76,
+     "heapPerTick": 17144,
+     "final": "0b4b432e"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 16.15,
+     "frameMicros": 9.71,
+     "heapPerTick": 14004,
+     "final": "fa0d0db3"
+    }
+   }
+  },
+  {
+   "key": "crans",
+   "entities": 18,
+   "bodies": 18,
+   "links": 8,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.49,
+     "frameMicros": 2.05,
+     "heapPerTick": 4398,
+     "final": "36974ad4"
+    },
+    "conduite": {
+     "tickMicros": 4.33,
+     "frameMicros": 4.75,
+     "heapPerTick": 8776,
+     "final": "16c0cdc6"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.95,
+     "frameMicros": 4.49,
+     "heapPerTick": 8787,
+     "final": "5bfa902d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.79,
+     "frameMicros": 4.87,
+     "heapPerTick": 9230,
+     "final": "baea9c5e"
+    }
+   }
+  },
+  {
+   "key": "focus",
+   "entities": 18,
+   "bodies": 18,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.59,
+     "frameMicros": 2.17,
+     "heapPerTick": 4837,
+     "final": "7a2aa4c4"
+    },
+    "conduite": {
+     "tickMicros": 3.83,
+     "frameMicros": 3.89,
+     "heapPerTick": 9277,
+     "final": "8f2606a6"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.8,
+     "frameMicros": 3.84,
+     "heapPerTick": 8331,
+     "final": "22c4a28d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.05,
+     "frameMicros": 3.84,
+     "heapPerTick": 8569,
+     "final": "1a50c2fe"
+    }
+   }
+  },
+  {
+   "key": "kit",
+   "entities": 57,
+   "bodies": 57,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 4.59,
+     "frameMicros": 6.03,
+     "heapPerTick": 17378,
+     "final": "93b2279a"
+    },
+    "conduite": {
+     "tickMicros": 11.59,
+     "frameMicros": 10.61,
+     "heapPerTick": 7266,
+     "final": "f2686acb"
+    },
+    "conduite+lampe": {
+     "tickMicros": 11.21,
+     "frameMicros": 10.28,
+     "heapPerTick": 5233,
+     "final": "bc94209a"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 11.54,
+     "frameMicros": 10.4,
+     "heapPerTick": 5980,
+     "final": "abba6e37"
+    }
+   }
+  },
+  {
+   "key": "switch",
+   "entities": 11,
+   "bodies": 11,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.28,
+     "frameMicros": 1.33,
+     "heapPerTick": 3657,
+     "final": "cc5160d8"
+    },
+    "conduite": {
+     "tickMicros": 3.69,
+     "frameMicros": 2.12,
+     "heapPerTick": 6662,
+     "final": "6ae6d0a2"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.52,
+     "frameMicros": 2.06,
+     "heapPerTick": 6397,
+     "final": "438f7c81"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.92,
+     "frameMicros": 2.07,
+     "heapPerTick": 6897,
+     "final": "fa14aada"
+    }
+   }
+  },
+  {
+   "key": "timed",
+   "entities": 12,
+   "bodies": 12,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.17,
+     "frameMicros": 1.36,
+     "heapPerTick": 3322,
+     "final": "cc8813c6"
+    },
+    "conduite": {
+     "tickMicros": 3.22,
+     "frameMicros": 2.45,
+     "heapPerTick": 6594,
+     "final": "931679f5"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.23,
+     "frameMicros": 2.47,
+     "heapPerTick": 6239,
+     "final": "6f23b084"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.54,
+     "frameMicros": 2.58,
+     "heapPerTick": 6852,
+     "final": "4293ac8d"
+    }
+   }
+  },
+  {
+   "key": "plate",
+   "entities": 12,
+   "bodies": 12,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.25,
+     "frameMicros": 1.29,
+     "heapPerTick": 3691,
+     "final": "a2d900c5"
+    },
+    "conduite": {
+     "tickMicros": 3.66,
+     "frameMicros": 2.16,
+     "heapPerTick": 6554,
+     "final": "6ce51c27"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.8,
+     "frameMicros": 2.19,
+     "heapPerTick": 6916,
+     "final": "686addae"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.01,
+     "frameMicros": 2.18,
+     "heapPerTick": 7141,
+     "final": "606f2133"
+    }
+   }
+  },
+  {
+   "key": "terminal",
+   "entities": 10,
+   "bodies": 10,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.16,
+     "frameMicros": 1.17,
+     "heapPerTick": 3298,
+     "final": "0a2252ee"
+    },
+    "conduite": {
+     "tickMicros": 3.46,
+     "frameMicros": 1.99,
+     "heapPerTick": 6052,
+     "final": "52333635"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.42,
+     "frameMicros": 1.94,
+     "heapPerTick": 5698,
+     "final": "3b10f9c4"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.74,
+     "frameMicros": 1.95,
+     "heapPerTick": 6328,
+     "final": "a43baacd"
+    }
+   }
+  },
+  {
+   "key": "slider",
+   "entities": 12,
+   "bodies": 12,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.21,
+     "frameMicros": 1.39,
+     "heapPerTick": 3319,
+     "final": "dd0d240a"
+    },
+    "conduite": {
+     "tickMicros": 3.28,
+     "frameMicros": 2.42,
+     "heapPerTick": 6611,
+     "final": "c7939425"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.33,
+     "frameMicros": 2.44,
+     "heapPerTick": 5990,
+     "final": "1bb9e854"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.53,
+     "frameMicros": 2.47,
+     "heapPerTick": 6525,
+     "final": "0db0f37d"
+    }
+   }
+  },
+  {
+   "key": "memory",
+   "entities": 15,
+   "bodies": 15,
+   "links": 8,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.52,
+     "frameMicros": 1.7,
+     "heapPerTick": 4415,
+     "final": "a242c3e7"
+    },
+    "conduite": {
+     "tickMicros": 3.42,
+     "frameMicros": 2.76,
+     "heapPerTick": 7134,
+     "final": "5a03b465"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.43,
+     "frameMicros": 2.88,
+     "heapPerTick": 6799,
+     "final": "26c94694"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.93,
+     "frameMicros": 2.94,
+     "heapPerTick": 7400,
+     "final": "45cd47bd"
+    }
+   }
+  },
+  {
+   "key": "sequence",
+   "entities": 13,
+   "bodies": 13,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.02,
+     "frameMicros": 1.52,
+     "heapPerTick": 4285,
+     "final": "d3c191e1"
+    },
+    "conduite": {
+     "tickMicros": 3.58,
+     "frameMicros": 2.69,
+     "heapPerTick": 7262,
+     "final": "d2cf99de"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.76,
+     "frameMicros": 2.87,
+     "heapPerTick": 6949,
+     "final": "f7c95125"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.85,
+     "frameMicros": 2.67,
+     "heapPerTick": 7485,
+     "final": "9feb1186"
+    }
+   }
+  },
+  {
+   "key": "relay",
+   "entities": 13,
+   "bodies": 13,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.63,
+     "frameMicros": 1.51,
+     "heapPerTick": 4254,
+     "final": "2179fcaa"
+    },
+    "conduite": {
+     "tickMicros": 3.62,
+     "frameMicros": 2.51,
+     "heapPerTick": 6914,
+     "final": "69309318"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.53,
+     "frameMicros": 2.45,
+     "heapPerTick": 6423,
+     "final": "6296d897"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.27,
+     "frameMicros": 2.51,
+     "heapPerTick": 7044,
+     "final": "23da1ed4"
+    }
+   }
+  },
+  {
+   "key": "facing",
+   "entities": 12,
+   "bodies": 12,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.93,
+     "frameMicros": 1.39,
+     "heapPerTick": 4903,
+     "final": "a5ea8b6b"
+    },
+    "conduite": {
+     "tickMicros": 3.86,
+     "frameMicros": 2,
+     "heapPerTick": 7018,
+     "final": "9c33e563"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.04,
+     "frameMicros": 2.08,
+     "heapPerTick": 6991,
+     "final": "b5c23e72"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.39,
+     "frameMicros": 2.19,
+     "heapPerTick": 7558,
+     "final": "8e25e85f"
+    }
+   }
+  },
+  {
+   "key": "transmission",
+   "entities": 11,
+   "bodies": 11,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.29,
+     "frameMicros": 1.32,
+     "heapPerTick": 3592,
+     "final": "98fb4187"
+    },
+    "conduite": {
+     "tickMicros": 3.25,
+     "frameMicros": 2.19,
+     "heapPerTick": 6077,
+     "final": "1804e995"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.25,
+     "frameMicros": 2.14,
+     "heapPerTick": 6044,
+     "final": "722be324"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.72,
+     "frameMicros": 2.2,
+     "heapPerTick": 6665,
+     "final": "4a6c98ed"
+    }
+   }
+  },
+  {
+   "key": "socket",
+   "entities": 11,
+   "bodies": 11,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.17,
+     "frameMicros": 1.3,
+     "heapPerTick": 3184,
+     "final": "12ba8c7a"
+    },
+    "conduite": {
+     "tickMicros": 3.3,
+     "frameMicros": 2.09,
+     "heapPerTick": 6241,
+     "final": "f99da6d2"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.39,
+     "frameMicros": 2.17,
+     "heapPerTick": 5874,
+     "final": "b15d9691"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.69,
+     "frameMicros": 2.22,
+     "heapPerTick": 6488,
+     "final": "d0d7428a"
+    }
+   }
+  },
+  {
+   "key": "inventory",
+   "entities": 14,
+   "bodies": 14,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.22,
+     "frameMicros": 1.64,
+     "heapPerTick": 3834,
+     "final": "70de7bd2"
+    },
+    "conduite": {
+     "tickMicros": 3.71,
+     "frameMicros": 3.19,
+     "heapPerTick": 6806,
+     "final": "50dff6e4"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.53,
+     "frameMicros": 3.11,
+     "heapPerTick": 6752,
+     "final": "71717a7b"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.83,
+     "frameMicros": 3.2,
+     "heapPerTick": 7351,
+     "final": "cf37d3c0"
+    }
+   }
+  },
+  {
+   "key": "weight",
+   "entities": 11,
+   "bodies": 11,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.34,
+     "frameMicros": 1.3,
+     "heapPerTick": 3564,
+     "final": "1bd7509a"
+    },
+    "conduite": {
+     "tickMicros": 3.48,
+     "frameMicros": 1.91,
+     "heapPerTick": 6303,
+     "final": "f2270c74"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.56,
+     "frameMicros": 1.93,
+     "heapPerTick": 5961,
+     "final": "dea4b62b"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.84,
+     "frameMicros": 1.97,
+     "heapPerTick": 6592,
+     "final": "c74afe10"
+    }
+   }
+  },
+  {
+   "key": "console",
+   "entities": 14,
+   "bodies": 14,
+   "links": 1,
+   "lights": 1,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.57,
+     "frameMicros": 1.69,
+     "heapPerTick": 4977,
+     "final": "ec59ab5e"
+    },
+    "conduite": {
+     "tickMicros": 3.71,
+     "frameMicros": 3.17,
+     "heapPerTick": 8744,
+     "final": "9c4e11bb"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.4,
+     "frameMicros": 3.06,
+     "heapPerTick": 8408,
+     "final": "e35c7d8a"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.03,
+     "frameMicros": 3.27,
+     "heapPerTick": 9034,
+     "final": "46849f67"
+    }
+   }
+  },
+  {
+   "key": "optics",
+   "entities": 10,
+   "bodies": 10,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 0.95,
+     "frameMicros": 1.1,
+     "heapPerTick": 2719,
+     "final": "6da61762"
+    },
+    "conduite": {
+     "tickMicros": 2.52,
+     "frameMicros": 2.01,
+     "heapPerTick": 4655,
+     "final": "8b18b50b"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.56,
+     "frameMicros": 2.01,
+     "heapPerTick": 4591,
+     "final": "08d1b7da"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 2.68,
+     "frameMicros": 1.98,
+     "heapPerTick": 5182,
+     "final": "0e7a0077"
+    }
+   }
+  },
+  {
+   "key": "angle",
+   "entities": 7,
+   "bodies": 7,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 0.85,
+     "frameMicros": 0.82,
+     "heapPerTick": 2095,
+     "final": "0e2f2bb7"
+    },
+    "conduite": {
+     "tickMicros": 2.35,
+     "frameMicros": 1.41,
+     "heapPerTick": 4582,
+     "final": "8a3530f4"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.53,
+     "frameMicros": 1.59,
+     "heapPerTick": 4234,
+     "final": "6ee6cfab"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 2.76,
+     "frameMicros": 1.58,
+     "heapPerTick": 4837,
+     "final": "90832690"
+    }
+   }
+  },
+  {
+   "key": "alignment",
+   "entities": 11,
+   "bodies": 11,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 0.96,
+     "frameMicros": 1.31,
+     "heapPerTick": 2621,
+     "final": "dc740dde"
+    },
+    "conduite": {
+     "tickMicros": 2.59,
+     "frameMicros": 2.26,
+     "heapPerTick": 5186,
+     "final": "905b1c04"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.63,
+     "frameMicros": 2.3,
+     "heapPerTick": 4936,
+     "final": "5ccee99b"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 2.89,
+     "frameMicros": 2.39,
+     "heapPerTick": 5487,
+     "final": "ee6c20a0"
+    }
+   }
+  },
+  {
+   "key": "shutter",
+   "entities": 10,
+   "bodies": 10,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.05,
+     "frameMicros": 1.18,
+     "heapPerTick": 2668,
+     "final": "f8537b7b"
+    },
+    "conduite": {
+     "tickMicros": 2.62,
+     "frameMicros": 2.03,
+     "heapPerTick": 5507,
+     "final": "b1d28f18"
+    },
+    "conduite+lampe": {
+     "tickMicros": 2.91,
+     "frameMicros": 2.19,
+     "heapPerTick": 5122,
+     "final": "f39a6c97"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.05,
+     "frameMicros": 2.13,
+     "heapPerTick": 5759,
+     "final": "df7cfad4"
+    }
+   }
+  },
+  {
+   "key": "vertical-light",
+   "entities": 11,
+   "bodies": 11,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.04,
+     "frameMicros": 1.19,
+     "heapPerTick": 3152,
+     "final": "23c0cff9"
+    },
+    "conduite": {
+     "tickMicros": 3.11,
+     "frameMicros": 2.09,
+     "heapPerTick": 5395,
+     "final": "5b96ce9a"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.02,
+     "frameMicros": 2.11,
+     "heapPerTick": 5410,
+     "final": "82b36239"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.51,
+     "frameMicros": 2.17,
+     "heapPerTick": 6034,
+     "final": "04429782"
+    }
+   }
+  },
+  {
+   "key": "grip",
+   "entities": 11,
+   "bodies": 11,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.16,
+     "frameMicros": 1.24,
+     "heapPerTick": 3418,
+     "final": "0fa05d0e"
+    },
+    "conduite": {
+     "tickMicros": 3.07,
+     "frameMicros": 1.84,
+     "heapPerTick": 5892,
+     "final": "b1fc28a3"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.3,
+     "frameMicros": 1.94,
+     "heapPerTick": 5561,
+     "final": "4e8bc2b2"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.5,
+     "frameMicros": 1.86,
+     "heapPerTick": 6190,
+     "final": "2976879f"
+    }
+   }
+  },
+  {
+   "key": "filter",
+   "entities": 12,
+   "bodies": 12,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.23,
+     "frameMicros": 1.42,
+     "heapPerTick": 3511,
+     "final": "e26e62d6"
+    },
+    "conduite": {
+     "tickMicros": 2.99,
+     "frameMicros": 2.31,
+     "heapPerTick": 5814,
+     "final": "06d336ee"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.02,
+     "frameMicros": 2.39,
+     "heapPerTick": 5730,
+     "final": "5379e715"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.3,
+     "frameMicros": 2.39,
+     "heapPerTick": 6341,
+     "final": "bf7f3716"
+    }
+   }
+  },
+  {
+   "key": "photo-lock",
+   "entities": 9,
+   "bodies": 9,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.47,
+     "frameMicros": 1.08,
+     "heapPerTick": 3724,
+     "final": "ee196e30"
+    },
+    "conduite": {
+     "tickMicros": 3.99,
+     "frameMicros": 1.55,
+     "heapPerTick": 6583,
+     "final": "fb334dcc"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.82,
+     "frameMicros": 1.55,
+     "heapPerTick": 6580,
+     "final": "076ddba3"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.78,
+     "frameMicros": 1.74,
+     "heapPerTick": 7149,
+     "final": "7876ab98"
+    }
+   }
+  },
+  {
+   "key": "moire",
+   "entities": 12,
+   "bodies": 12,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.61,
+     "frameMicros": 1.43,
+     "heapPerTick": 4160,
+     "final": "c1b7cfda"
+    },
+    "conduite": {
+     "tickMicros": 4.51,
+     "frameMicros": 4.07,
+     "heapPerTick": 8684,
+     "final": "15451c0b"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.66,
+     "frameMicros": 4.38,
+     "heapPerTick": 8694,
+     "final": "411014da"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.82,
+     "frameMicros": 4.11,
+     "heapPerTick": 9327,
+     "final": "1b2bdf77"
+    }
+   }
+  },
+  {
+   "key": "cipher",
+   "entities": 13,
+   "bodies": 13,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.61,
+     "frameMicros": 1.48,
+     "heapPerTick": 4294,
+     "final": "218d3cf2"
+    },
+    "conduite": {
+     "tickMicros": 3.66,
+     "frameMicros": 2.81,
+     "heapPerTick": 7107,
+     "final": "927e4726"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.71,
+     "frameMicros": 2.87,
+     "heapPerTick": 7107,
+     "final": "9f03598d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.1,
+     "frameMicros": 3.05,
+     "heapPerTick": 7693,
+     "final": "598ce77e"
+    }
+   }
+  },
+  {
+   "key": "photo-floppy",
+   "entities": 11,
+   "bodies": 11,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.52,
+     "frameMicros": 1.33,
+     "heapPerTick": 3994,
+     "final": "f6662488"
+    },
+    "conduite": {
+     "tickMicros": 3.72,
+     "frameMicros": 2.4,
+     "heapPerTick": 6737,
+     "final": "112c61ef"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.81,
+     "frameMicros": 2.49,
+     "heapPerTick": 6744,
+     "final": "fdbc77fc"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.05,
+     "frameMicros": 2.49,
+     "heapPerTick": 7310,
+     "final": "7ac694a7"
+    }
+   }
+  },
+  {
+   "key": "photo-recursive",
+   "entities": 14,
+   "bodies": 14,
+   "links": 1,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.7,
+     "frameMicros": 1.62,
+     "heapPerTick": 4645,
+     "final": "f7dfa33f"
+    },
+    "conduite": {
+     "tickMicros": 4.16,
+     "frameMicros": 4.21,
+     "heapPerTick": 8717,
+     "final": "b83b7f97"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.06,
+     "frameMicros": 4.17,
+     "heapPerTick": 8700,
+     "final": "4d36d2fe"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.23,
+     "frameMicros": 4.22,
+     "heapPerTick": 9290,
+     "final": "8f251563"
+    }
+   }
+  },
+  {
+   "key": "photo-mirror",
+   "entities": 13,
+   "bodies": 13,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.72,
+     "frameMicros": 1.54,
+     "heapPerTick": 4699,
+     "final": "854f6fa8"
+    },
+    "conduite": {
+     "tickMicros": 4.51,
+     "frameMicros": 2.57,
+     "heapPerTick": 7987,
+     "final": "836c8de5"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.38,
+     "frameMicros": 2.52,
+     "heapPerTick": 7971,
+     "final": "1d0af714"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.63,
+     "frameMicros": 2.58,
+     "heapPerTick": 8564,
+     "final": "6f3c8d3d"
+    }
+   }
+  },
+  {
+   "key": "photo-double-mirror",
+   "entities": 13,
+   "bodies": 13,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 1,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.74,
+     "frameMicros": 1.52,
+     "heapPerTick": 4469,
+     "final": "e1754555"
+    },
+    "conduite": {
+     "tickMicros": 3.7,
+     "frameMicros": 2.14,
+     "heapPerTick": 6992,
+     "final": "18f494ee"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.49,
+     "frameMicros": 2.11,
+     "heapPerTick": 6656,
+     "final": "72a5d115"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 10.75,
+     "frameMicros": 2.25,
+     "heapPerTick": 3798,
+     "final": "865e7d5f"
+    }
+   }
+  },
+  {
+   "key": "optical-combination",
+   "entities": 12,
+   "bodies": 12,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 1,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.57,
+     "frameMicros": 1.28,
+     "heapPerTick": 4565,
+     "final": "fb25606b"
+    },
+    "conduite": {
+     "tickMicros": 3.98,
+     "frameMicros": 2.37,
+     "heapPerTick": 7936,
+     "final": "5a5eb371"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.95,
+     "frameMicros": 2.39,
+     "heapPerTick": 7540,
+     "final": "3be174e8"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 13.61,
+     "frameMicros": 2.54,
+     "heapPerTick": 9345,
+     "final": "889970e9"
+    }
+   }
+  },
+  {
+   "key": "photo-filter",
+   "entities": 13,
+   "bodies": 13,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 2,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.09,
+     "frameMicros": 1.56,
+     "heapPerTick": 5405,
+     "final": "c75ddf93"
+    },
+    "conduite": {
+     "tickMicros": 4.41,
+     "frameMicros": 2.17,
+     "heapPerTick": 8631,
+     "final": "ad29956f"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.19,
+     "frameMicros": 2.19,
+     "heapPerTick": 8505,
+     "final": "429aa976"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 15.87,
+     "frameMicros": 2.36,
+     "heapPerTick": 12984,
+     "final": "ac4ff96b"
+    }
+   }
+  },
+  {
+   "key": "photo-mask",
+   "entities": 16,
+   "bodies": 16,
+   "links": 6,
+   "lights": 0,
+   "lightSensors": 2,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.15,
+     "frameMicros": 1.87,
+     "heapPerTick": 6014,
+     "final": "e4a86b02"
+    },
+    "conduite": {
+     "tickMicros": 4.54,
+     "frameMicros": 3.12,
+     "heapPerTick": 9246,
+     "final": "5fea17d8"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.67,
+     "frameMicros": 3.19,
+     "heapPerTick": 9243,
+     "final": "f07dee57"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 13.59,
+     "frameMicros": 3.24,
+     "heapPerTick": 10525,
+     "final": "955c4394"
+    }
+   }
+  },
+  {
+   "key": "photo-matrix",
+   "entities": 13,
+   "bodies": 13,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.47,
+     "frameMicros": 1.51,
+     "heapPerTick": 8387,
+     "final": "78e62dd5"
+    },
+    "conduite": {
+     "tickMicros": 4.98,
+     "frameMicros": 2.36,
+     "heapPerTick": 9797,
+     "final": "2ee88747"
+    },
+    "conduite+lampe": {
+     "tickMicros": 5.17,
+     "frameMicros": 2.38,
+     "heapPerTick": 9752,
+     "final": "b9955dce"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 8.58,
+     "frameMicros": 2.44,
+     "heapPerTick": 18293,
+     "final": "d25fac93"
+    }
+   }
+  },
+  {
+   "key": "lens-convergent",
+   "entities": 14,
+   "bodies": 14,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.4,
+     "frameMicros": 1.62,
+     "heapPerTick": 4235,
+     "final": "56ffe55c"
+    },
+    "conduite": {
+     "tickMicros": 3.41,
+     "frameMicros": 2.83,
+     "heapPerTick": 6917,
+     "final": "f037809d"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.55,
+     "frameMicros": 2.84,
+     "heapPerTick": 6901,
+     "final": "50a18c6c"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.5,
+     "frameMicros": 2.69,
+     "heapPerTick": 7587,
+     "final": "188c3b85"
+    }
+   }
+  },
+  {
+   "key": "lens-divergent",
+   "entities": 15,
+   "bodies": 15,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.48,
+     "frameMicros": 1.76,
+     "heapPerTick": 4433,
+     "final": "4f6df561"
+    },
+    "conduite": {
+     "tickMicros": 3.99,
+     "frameMicros": 3.19,
+     "heapPerTick": 7827,
+     "final": "25b3bd42"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.02,
+     "frameMicros": 3.16,
+     "heapPerTick": 7660,
+     "final": "936bc221"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.37,
+     "frameMicros": 3.2,
+     "heapPerTick": 8276,
+     "final": "d2042cba"
+    }
+   }
+  },
+  {
+   "key": "lens-cylinder",
+   "entities": 17,
+   "bodies": 17,
+   "links": 7,
+   "lights": 0,
+   "lightSensors": 3,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.12,
+     "frameMicros": 1.96,
+     "heapPerTick": 6157,
+     "final": "95d207b9"
+    },
+    "conduite": {
+     "tickMicros": 4.52,
+     "frameMicros": 3.4,
+     "heapPerTick": 9754,
+     "final": "e60725a0"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.68,
+     "frameMicros": 3.41,
+     "heapPerTick": 9389,
+     "final": "69ed42bf"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 18.37,
+     "frameMicros": 3.59,
+     "heapPerTick": 4942,
+     "final": "4f360d27"
+    }
+   }
+  },
+  {
+   "key": "mirror-concave",
+   "entities": 14,
+   "bodies": 14,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.48,
+     "frameMicros": 1.68,
+     "heapPerTick": 4030,
+     "final": "f07369d0"
+    },
+    "conduite": {
+     "tickMicros": 3.82,
+     "frameMicros": 2.78,
+     "heapPerTick": 7312,
+     "final": "bd45c02a"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.84,
+     "frameMicros": 2.77,
+     "heapPerTick": 7059,
+     "final": "4721a8a9"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.09,
+     "frameMicros": 2.9,
+     "heapPerTick": 7650,
+     "final": "80791852"
+    }
+   }
+  },
+  {
+   "key": "mirror-convex",
+   "entities": 14,
+   "bodies": 14,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.42,
+     "frameMicros": 1.64,
+     "heapPerTick": 4130,
+     "final": "4a403d8c"
+    },
+    "conduite": {
+     "tickMicros": 3.88,
+     "frameMicros": 2.97,
+     "heapPerTick": 7586,
+     "final": "e0d9f53c"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.66,
+     "frameMicros": 2.82,
+     "heapPerTick": 7232,
+     "final": "d75a4833"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.97,
+     "frameMicros": 3.01,
+     "heapPerTick": 7856,
+     "final": "21c76688"
+    }
+   }
+  },
+  {
+   "key": "lens-combination",
+   "entities": 15,
+   "bodies": 15,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.5,
+     "frameMicros": 1.86,
+     "heapPerTick": 4351,
+     "final": "1ef756ac"
+    },
+    "conduite": {
+     "tickMicros": 4,
+     "frameMicros": 3.13,
+     "heapPerTick": 7396,
+     "final": "c974b504"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.93,
+     "frameMicros": 3.05,
+     "heapPerTick": 7393,
+     "final": "f7f28c9b"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.12,
+     "frameMicros": 3.15,
+     "heapPerTick": 7992,
+     "final": "45b041a0"
+    }
+   }
+  },
+  {
+   "key": "beam-splitter",
+   "entities": 16,
+   "bodies": 16,
+   "links": 6,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.49,
+     "frameMicros": 1.82,
+     "heapPerTick": 4245,
+     "final": "f3d6d495"
+    },
+    "conduite": {
+     "tickMicros": 3.67,
+     "frameMicros": 2.9,
+     "heapPerTick": 7791,
+     "final": "fdcbffa5"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.56,
+     "frameMicros": 2.9,
+     "heapPerTick": 7429,
+     "final": "ee70fed4"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.1,
+     "frameMicros": 3.15,
+     "heapPerTick": 8044,
+     "final": "438fdafd"
+    }
+   }
+  },
+  {
+   "key": "optical-prism",
+   "entities": 16,
+   "bodies": 16,
+   "links": 6,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.04,
+     "frameMicros": 1.85,
+     "heapPerTick": 4513,
+     "final": "b46bf6b4"
+    },
+    "conduite": {
+     "tickMicros": 4.19,
+     "frameMicros": 3.5,
+     "heapPerTick": 7936,
+     "final": "5397c59e"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.2,
+     "frameMicros": 3.53,
+     "heapPerTick": 7905,
+     "final": "1483cee5"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.55,
+     "frameMicros": 3.67,
+     "heapPerTick": 8517,
+     "final": "22efad46"
+    }
+   }
+  },
+  {
+   "key": "optical-bench",
+   "entities": 21,
+   "bodies": 21,
+   "links": 6,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.76,
+     "frameMicros": 2.59,
+     "heapPerTick": 7015,
+     "final": "88e01f37"
+    },
+    "conduite": {
+     "tickMicros": 4.74,
+     "frameMicros": 5.5,
+     "heapPerTick": 10059,
+     "final": "906d91b2"
+    },
+    "conduite+lampe": {
+     "tickMicros": 4.48,
+     "frameMicros": 5.25,
+     "heapPerTick": 9694,
+     "final": "f7fe91f1"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.79,
+     "frameMicros": 5.53,
+     "heapPerTick": 10303,
+     "final": "65c316aa"
+    }
+   }
+  },
+  {
+   "key": "lighting",
+   "entities": 24,
+   "bodies": 24,
+   "links": 8,
+   "lights": 6,
+   "lightSensors": 1,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.72,
+     "frameMicros": 2.77,
+     "heapPerTick": 7597,
+     "final": "d5330a45"
+    },
+    "conduite": {
+     "tickMicros": 6.32,
+     "frameMicros": 5.27,
+     "heapPerTick": 12199,
+     "final": "aabb3655"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.32,
+     "frameMicros": 5.25,
+     "heapPerTick": 13174,
+     "final": "d9e17de4"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 6.58,
+     "frameMicros": 5.32,
+     "heapPerTick": 12500,
+     "final": "4403eaad"
+    }
+   }
+  },
+  {
+   "key": "materials",
+   "entities": 19,
+   "bodies": 19,
+   "links": 2,
+   "lights": 1,
+   "lightSensors": 0,
+   "hiddenMarkings": 2,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.57,
+     "frameMicros": 2.27,
+     "heapPerTick": 6529,
+     "final": "09a92200"
+    },
+    "conduite": {
+     "tickMicros": 6.13,
+     "frameMicros": 4.82,
+     "heapPerTick": 11524,
+     "final": "90cf3ff7"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.19,
+     "frameMicros": 4.89,
+     "heapPerTick": 13252,
+     "final": "6a41ec5e"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 5.91,
+     "frameMicros": 4.66,
+     "heapPerTick": 12153,
+     "final": "88868d03"
+    }
+   }
+  },
+  {
+   "key": "terrain",
+   "entities": 19,
+   "bodies": 19,
+   "links": 2,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2,
+     "frameMicros": 2.24,
+     "heapPerTick": 5937,
+     "final": "09388073"
+    },
+    "conduite": {
+     "tickMicros": 5.23,
+     "frameMicros": 3.51,
+     "heapPerTick": 11007,
+     "final": "3fd1062d"
+    },
+    "conduite+lampe": {
+     "tickMicros": 5.09,
+     "frameMicros": 3.43,
+     "heapPerTick": 10655,
+     "final": "d83b9a5c"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 5.09,
+     "frameMicros": 3.3,
+     "heapPerTick": 11294,
+     "final": "28fb6855"
+    }
+   }
+  },
+  {
+   "key": "elevators",
+   "entities": 15,
+   "bodies": 15,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 7,
+     "frameMicros": 2.48,
+     "heapPerTick": 14241,
+     "final": "65167efe"
+    },
+    "conduite": {
+     "tickMicros": 10,
+     "frameMicros": 3.24,
+     "heapPerTick": 17631,
+     "final": "8e6bdea4"
+    },
+    "conduite+lampe": {
+     "tickMicros": 10.71,
+     "frameMicros": 3.44,
+     "heapPerTick": 17386,
+     "final": "92061f21"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 10.79,
+     "frameMicros": 3.36,
+     "heapPerTick": 17829,
+     "final": "efaca780"
+    }
+   }
+  },
+  {
+   "key": "campagne-0-reference",
+   "entities": 15,
+   "bodies": 15,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.69,
+     "frameMicros": 1.79,
+     "heapPerTick": 4501,
+     "final": "cc5160d8"
+    },
+    "conduite": {
+     "tickMicros": 3.84,
+     "frameMicros": 2.62,
+     "heapPerTick": 6992,
+     "final": "d9fbcbc7"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.92,
+     "frameMicros": 2.55,
+     "heapPerTick": 7214,
+     "final": "aa71d74e"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 4.16,
+     "frameMicros": 2.66,
+     "heapPerTick": 7802,
+     "final": "05fdf513"
+    }
+   }
+  },
+  {
+   "key": "campagne-1-annex",
+   "entities": 12,
+   "bodies": 12,
+   "links": 0,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 1.28,
+     "frameMicros": 1.36,
+     "heapPerTick": 3758,
+     "final": "3102695a"
+    },
+    "conduite": {
+     "tickMicros": 3.4,
+     "frameMicros": 2.42,
+     "heapPerTick": 6885,
+     "final": "1fe0a106"
+    },
+    "conduite+lampe": {
+     "tickMicros": 3.63,
+     "frameMicros": 2.65,
+     "heapPerTick": 6524,
+     "final": "dee6646d"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 3.82,
+     "frameMicros": 2.6,
+     "heapPerTick": 6867,
+     "final": "a305ec9e"
+    }
+   }
+  },
+  {
+   "key": "campagne-2-relay-hall",
+   "entities": 32,
+   "bodies": 32,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.69,
+     "frameMicros": 3.64,
+     "heapPerTick": 8220,
+     "final": "10ed95c6"
+    },
+    "conduite": {
+     "tickMicros": 6.64,
+     "frameMicros": 6.14,
+     "heapPerTick": 13627,
+     "final": "872847ca"
+    },
+    "conduite+lampe": {
+     "tickMicros": 6.78,
+     "frameMicros": 6.12,
+     "heapPerTick": 13699,
+     "final": "21617549"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.16,
+     "frameMicros": 6.22,
+     "heapPerTick": 14021,
+     "final": "bccb8432"
+    }
+   }
+  },
+  {
+   "key": "campagne-3-optics-bay",
+   "entities": 34,
+   "bodies": 34,
+   "links": 3,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.83,
+     "frameMicros": 3.89,
+     "heapPerTick": 8452,
+     "final": "abf8ac0f"
+    },
+    "conduite": {
+     "tickMicros": 7.28,
+     "frameMicros": 5.66,
+     "heapPerTick": 13662,
+     "final": "2db15b4f"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.19,
+     "frameMicros": 5.54,
+     "heapPerTick": 13662,
+     "final": "7c3d53d6"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.38,
+     "frameMicros": 5.59,
+     "heapPerTick": 14013,
+     "final": "d78e2e0b"
+    }
+   }
+  },
+  {
+   "key": "campagne-4-vault",
+   "entities": 30,
+   "bodies": 30,
+   "links": 4,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.69,
+     "frameMicros": 3.47,
+     "heapPerTick": 7924,
+     "final": "46d292e7"
+    },
+    "conduite": {
+     "tickMicros": 6.11,
+     "frameMicros": 5.79,
+     "heapPerTick": 13176,
+     "final": "193b8d87"
+    },
+    "conduite+lampe": {
+     "tickMicros": 6.16,
+     "frameMicros": 5.82,
+     "heapPerTick": 12964,
+     "final": "10a0760e"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 6.31,
+     "frameMicros": 5.8,
+     "heapPerTick": 13293,
+     "final": "f5b37dd3"
+    }
+   }
+  },
+  {
+   "key": "campagne-5-levels",
+   "entities": 27,
+   "bodies": 27,
+   "links": 2,
+   "lights": 3,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.48,
+     "frameMicros": 3.05,
+     "heapPerTick": 7421,
+     "final": "8385d81c"
+    },
+    "conduite": {
+     "tickMicros": 6.33,
+     "frameMicros": 5.32,
+     "heapPerTick": 12958,
+     "final": "ec77079d"
+    },
+    "conduite+lampe": {
+     "tickMicros": 6.41,
+     "frameMicros": 5.45,
+     "heapPerTick": 13093,
+     "final": "2ef4496c"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 6.61,
+     "frameMicros": 5.35,
+     "heapPerTick": 13274,
+     "final": "9ba23a85"
+    }
+   }
+  },
+  {
+   "key": "campagne-6-core",
+   "entities": 34,
+   "bodies": 34,
+   "links": 5,
+   "lights": 0,
+   "lightSensors": 0,
+   "hiddenMarkings": 0,
+   "modes": {
+    "repos": {
+     "tickMicros": 2.95,
+     "frameMicros": 3.82,
+     "heapPerTick": 8912,
+     "final": "4db1fc4c"
+    },
+    "conduite": {
+     "tickMicros": 7.08,
+     "frameMicros": 5.87,
+     "heapPerTick": 13943,
+     "final": "864f67ab"
+    },
+    "conduite+lampe": {
+     "tickMicros": 7.02,
+     "frameMicros": 5.68,
+     "heapPerTick": 14118,
+     "final": "648300fa"
+    },
+    "conduite+projecteur": {
+     "tickMicros": 7.56,
+     "frameMicros": 5.82,
+     "heapPerTick": 14908,
+     "final": "ebedb757"
+    }
+   }
+  }
+ ]
+}

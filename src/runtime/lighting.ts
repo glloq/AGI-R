@@ -47,17 +47,27 @@ export function lightEmitter(entity: Entity, position: Vec3): Emitter {
   };
 }
 
+/** What `illumination` answers: lit, or the first test that fails (range, then cone, then sight). */
+export type Illumination = 'lit' | 'range' | 'cone' | 'blocked';
+
 /**
- * Whether `point` receives light from `emitter`: within range, inside the cone for spots and with
- * a clear line of sight. Geometry only, so the result never depends on the graphics profile.
+ * Whether `point` receives light from `emitter`, and if not why: within range, inside the cone
+ * for spots and with a clear line of sight. Geometry only, so the result never depends on the
+ * graphics profile.
  */
-export function illuminates(emitter: Emitter, point: Vec3, obstruction: (start: Vec3, end: Vec3, ignore?: string) => number) {
+export function illumination(emitter: Emitter, point: Vec3, obstruction: (start: Vec3, end: Vec3, ignore?: string) => number): Illumination {
   const delta: Vec3 = [point[0] - emitter.origin[0], point[1] - emitter.origin[1], point[2] - emitter.origin[2]];
   const distance = Math.hypot(...delta);
-  if (distance > emitter.range || distance < 1e-6) return distance < 1e-6;
+  if (distance < 1e-6) return 'lit';
+  if (distance > emitter.range) return 'range';
   if (emitter.cone) {
     const cos = (delta[0] * emitter.cone.direction[0] + delta[1] * emitter.cone.direction[1] + delta[2] * emitter.cone.direction[2]) / distance;
-    if (cos < Math.cos(emitter.cone.angle)) return false;
+    if (cos < Math.cos(emitter.cone.angle)) return 'cone';
   }
-  return obstruction(emitter.origin, point, emitter.ignore) >= 1;
+  return obstruction(emitter.origin, point, emitter.ignore) >= 1 ? 'lit' : 'blocked';
+}
+
+/** Whether `point` receives light from `emitter` (see `illumination`). */
+export function illuminates(emitter: Emitter, point: Vec3, obstruction: (start: Vec3, end: Vec3, ignore?: string) => number) {
+  return illumination(emitter, point, obstruction) === 'lit';
 }

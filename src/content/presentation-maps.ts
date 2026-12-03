@@ -66,6 +66,7 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoFloppyRoom()), guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
       { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoRecursiveRoom()), guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
+      { key: 'photo-projector', label: 'Projecteur à disquette', door: 'door', source: () => import('./photo-optics-scenes').then(module => module.photoProjectorRoom()), guide: 'Ramassez ARCHIVE [E] et insérez-la dans le projecteur [E] : sa photo atteint le lecteur.' },
     ],
   },
   photoMirrors: {
@@ -149,7 +150,8 @@ export function presentationStations(key: PresentationKey) {
 export function stationSource(station: string): unknown {
   for (const spec of Object.values(presentationSpecs)) {
     const found = (spec.stations as readonly { key: string; source: () => unknown }[]).find(item => item.key === station);
-    if (found) return found.source();
+    // The standalone setup carries the objectives of its station (docs/engine/19).
+    if (found) return Promise.all([found.source(), import('./sandbox-objectives')]).then(([room, { withLabObjectives }]) => withLabObjectives(station, room));
   }
   return undefined;
 }

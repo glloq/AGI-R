@@ -8,7 +8,8 @@ import type { Room } from './room';
 export interface LevelNeeds {
   /**
    * Photo puzzles: a photo clue, a photo reader (codes, moiré, visual secrets), a photosensitive
-   * matrix, a light sensor that reads the projector, or a photo floppy. Without them the robot's
+   * matrix, a light sensor that reads the projector, a photo floppy or a fixed projector that
+   * takes one. Without them the robot's
    * camera and projector still work, but nothing in the room depends on them.
    */
   readonly photo: boolean;
@@ -38,6 +39,7 @@ export function levelNeeds(room: Pick<Room, 'entities' | 'floorPlan'>): LevelNee
       case 'photo-clue':
       case 'photo-reader':
       case 'photo-matrix':
+      case 'photo-projector':
         photo = true;
         break;
       case 'light-sensor':

@@ -246,13 +246,15 @@ export function toNumberSignals(document: Raw): Raw {
 
 /** How a comparator reads a number (v16). */
 export type Comparison =
-  | { readonly mode: 'equal' | 'at-least' | 'at-most'; readonly value: number }
+  | { readonly mode: 'equal'; readonly value: number; readonly tolerance?: number }
+  | { readonly mode: 'at-least' | 'at-most'; readonly value: number }
   | { readonly mode: 'between'; readonly value: number; readonly max: number }
   | { readonly mode: 'one-of'; readonly values: readonly number[] };
 
 export function compareNumber(comparison: Comparison, number: number): boolean {
   switch (comparison.mode) {
-    case 'equal': return number === comparison.value;
+    // Without a tolerance the comparison is exact, as it always was.
+    case 'equal': return comparison.tolerance ? Math.abs(number - comparison.value) <= comparison.tolerance : number === comparison.value;
     case 'at-least': return number >= comparison.value;
     case 'at-most': return number <= comparison.value;
     case 'between': return number >= comparison.value && number <= comparison.max;
@@ -267,7 +269,7 @@ export function compareNumber(comparison: Comparison, number: number): boolean {
 export function comparisonText(comparison: Comparison, steps = true) {
   const at = steps ? 'est au cran' : 'vaut';
   switch (comparison.mode) {
-    case 'equal': return `${at} ${comparison.value}`;
+    case 'equal': return comparison.tolerance ? `${at} ${comparison.value} à ${comparison.tolerance} près` : `${at} ${comparison.value}`;
     case 'at-least': return `${at} ${comparison.value} ou plus`;
     case 'at-most': return `${at} ${comparison.value} ou moins`;
     case 'between': return steps ? `est entre les crans ${comparison.value} et ${comparison.max}` : `vaut entre ${comparison.value} et ${comparison.max}`;

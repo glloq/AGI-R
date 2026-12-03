@@ -92,6 +92,7 @@ const pieces = {
   'photo-matrix': { label: 'Matrice photosensible', solid: false, size: [0.6, 0.6, 0.04], y: 0.5, mechanism: { type: 'photo-matrix', facing: '+z', columns: 3, rows: 3, pattern: '010111010' } },
   'lens-cylinder': { label: 'Lentille cylindrique', solid: false, size: [0.3, 0.3, 0.05], y: 0.4, mechanism: { type: 'lens', axis: 'y', focal: 0.6, form: 'cylindrical', power: 'horizontal', transmission: 0.95 } },
   projector: { label: 'Émetteur de rayon (laser)', solid: false, size: [0.15, 0.18, 0.15], y: 0.4, mechanism: { type: 'projector', radians: 0, range: 5, controlled: false } },
+  'photo-projector': { label: 'Projecteur à disquette', solid: true, size: [0.3, 0.24, 0.34], y: 0.34, mechanism: { type: 'photo-projector', radians: 0, throwRatio: 1.5, controlled: false } },
   receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },

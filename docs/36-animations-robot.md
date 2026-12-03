@@ -19,7 +19,7 @@ Le robot n’a aujourd’hui **aucune** animation d’humeur : ni inactivité, n
 
 ## 2. Décisions du concepteur (2026-12-02)
 
-1. **Modèle simplifié seulement.** Les animations sont faites pour le modèle low poly (`robot-lowpoly.ts`). Le modèle détaillé (GLB) a été supprimé le 3 décembre 2026 ([ADR 0046](adr/0046-retrait-du-r01-detaille.md)) ; le low poly sera amélioré petit à petit, au rythme de la validation du game design. Aucune animation n’est prévue pour le GLB.
+1. **Modèle simplifié seulement.** Les animations sont faites pour le modèle low poly (`robot-lowpoly.ts`). Le modèle détaillé (GLB) a été supprimé le 3 décembre 2026 ([ADR 0059](adr/0059-retrait-du-r01-detaille.md)) ; le low poly sera amélioré petit à petit, au rythme de la validation du game design. Aucune animation n’est prévue pour le GLB.
 2. **Axes existants seulement.** On n’ajoute aucune articulation. Le bras, la pince articulée, la trappe et le projecteur escamotable sont mis de côté.
 3. **Pas d’yeux dessinés.** L’expression passe par la tête (quelques axes) et la hauteur du cou. Pas de clignement, pas de forme d’yeux, pas de luminosité variable.
 4. **Aucun changement de jeu.** Pas de freinage au bord du vide, pas de délai sur les commandes, pas de coût de batterie.

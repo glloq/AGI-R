@@ -808,13 +808,16 @@ test('lisibilité mesurée : œil, flèche au sol et code au plafond restent con
     { clue: 'lamp-mark', place: at(0, 0.55), towards: at(0, -0.6), lookUp: 0 },
     { clue: 'ceiling-code', place: at(0.9, 0.6), towards: at(1.2, 1.7), lookUp: 155 },
   ] as const;
-  for (const profile of ['eco', 'normal'] as const) {
-    await setProfile(page, profile);
+  // Both profiles photograph each clue from the same pose: the comparison between profiles then
+  // measures the profile, not the framing (R-01 stops within 0.3 m and 0.16 rad of a target).
+  for (const { clue, place, towards, lookUp } of shots) {
     await canvas.focus();
-    for (const { clue, place, towards, lookUp } of shots) {
+    await goTo(page, ...place);
+    await faceTowards(page, ...towards);
+    for (const profile of ['eco', 'normal'] as const) {
       shooting = `${profile} : ${clue}`;
-      await goTo(page, ...place);
-      await faceTowards(page, ...towards);
+      await setProfile(page, profile);
+      await canvas.focus();
       const found = (await photograph(lookUp)).find(item => item.id.endsWith(clue));
       if (process.env.AGI_R_SAVE_PHOTOS) {
         const data = await page.locator('img.robot-thumbnail').getAttribute('src');

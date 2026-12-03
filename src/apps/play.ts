@@ -4,7 +4,8 @@ import { openCheckpointStore, readCheckpoint, readPhotoBlob, writeCheckpoint } f
 import { photoBlobKey } from '../runtime/checkpoint';
 import { campaignManifest, campaignRooms } from '../content/campaign';
 import { Journey } from '../runtime/journey';
-import { layout } from './layout';
+import { adaptiveResolution, graphicsProfile, layout } from './layout';
+import { initialProfile, ProfileAdvisor, type GraphicsProfile, type ProfileSource } from '../core/profile-advisor';
 import { startSession } from './session';
 import { followActiveKit } from './active-kit';
 import { modelCache } from './active-models';
@@ -13,7 +14,7 @@ export function mount(host: HTMLElement) {
   const journey = new Journey(campaignRooms, campaignManifest);
   const stage = layout(host, journey.active.room.title, 'AGI-R · Complexe R-01', `
     <p class="game-completion" data-completion role="status" hidden></p>`, `
-    <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span></span>
+    <span class="game-info"><span data-progress></span><span data-checkpoint role="status">Lecture de la sauvegarde…</span><span data-profile-note role="status" hidden></span></span>
     <button type="button" data-open-notebook title="Questions, indices, disquettes et photos notés (touche N)">Carnet (N)</button>
     <button type="button" data-restart hidden>Recommencer la salle</button>`);
   const restart = host.querySelector<HTMLButtonElement>('[data-restart]')!;
@@ -21,6 +22,39 @@ export function mount(host: HTMLElement) {
     notebook: journey.notebook, roomTitle: (id: string) => journey.roomTitle(id),
     // A photo recorded on a floppy goes into the save: its picture as a PNG beside the checkpoint.
     onPhotoDisk: (record: DiskRecord) => keepDiskPhoto(record),
+  };
+  /**
+   * Graphics profile of the visit (docs/engine/21): the player's choice if the browser kept one;
+   * else « Économique » on software rendering; else « Normal », watched while the first images
+   * are drawn and replaced once by « Économique » if the machine does not hold the rate.
+   */
+  const profileNote = host.querySelector<HTMLElement>('[data-profile-note]')!;
+  const advisor = new ProfileAdvisor();
+  let profileSource: ProfileSource | undefined;
+  /** Pixels of the view at full resolution: a measured choice belongs to a view of that size. */
+  const viewPixels = () => {
+    const view = stage.querySelector('canvas') ?? stage;
+    return view.clientWidth * view.clientHeight * devicePixelRatio ** 2;
+  };
+  function showProfile(source: ProfileSource) {
+    profileSource = source;
+    host.dataset.profileSource = source;
+    const auto = source === 'auto-software' || source === 'auto-measured';
+    profileNote.hidden = !auto;
+    profileNote.textContent = auto ? ' · Profil Économique choisi pour cette machine (Réglages pour le changer)' : '';
+  }
+  const sessionOptions = {
+    ...notebookOptions,
+    onInterval: (interval: number | undefined, rate: number) => {
+      // Only a first launch left in « Normal » is judged, and never against the player's settings.
+      if (profileSource !== 'default' || profile.value !== 'normal' || interval === undefined || adaptiveResolution()) return;
+      if (!advisor.sample(interval, rate)) return;
+      profile.value = 'eco';
+      graphicsProfile({ profile: 'eco', source: 'auto-measured' }, viewPixels());
+      showProfile('auto-measured');
+      // After the frame that is being drawn.
+      queueMicrotask(() => session?.setProfile(profile.value));
+    },
   };
   host.querySelector<HTMLButtonElement>('[data-open-notebook]')!.onclick = () => session?.toggleNotebook();
   // A new note is saved like any other progress.
@@ -132,7 +166,10 @@ export function mount(host: HTMLElement) {
     }
     if (lifecycle.signal.aborted) return;
     try {
-      session = startSession(stage, journey.active, undefined, transition, photo, notebookOptions);
+      session = startSession(stage, journey.active, undefined, transition, photo, sessionOptions);
+      const chosen = initialProfile(graphicsProfile(undefined, viewPixels()), session.environment.software ?? undefined);
+      profile.value = chosen.profile;
+      showProfile(chosen.source);
       session.setProfile(profile.value);
       dressModels();
       title.textContent = journey.active.room.title;
@@ -149,7 +186,7 @@ export function mount(host: HTMLElement) {
     const next = journey.enter(id);
     if (!next) return;
     try {
-      const replacement = startSession(stage, next, undefined, transition, photo, notebookOptions);
+      const replacement = startSession(stage, next, undefined, transition, photo, sessionOptions);
       session.dispose();
       session = replacement;
       const pack = activeKit();
@@ -178,7 +215,7 @@ export function mount(host: HTMLElement) {
     const before = journey.checkpoint();
     let replacement: ReturnType<typeof startSession>;
     try {
-      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, notebookOptions);
+      replacement = startSession(stage, journey.restartActive(), undefined, transition, photo, sessionOptions);
     } catch {
       // Keep the room as it was: the visit must never lose state on a failed restart.
       journey.restore(before);
@@ -195,7 +232,11 @@ export function mount(host: HTMLElement) {
     describe();
     save();
   };
-  profile.onchange = () => session?.setProfile(profile.value);
+  profile.onchange = () => {
+    graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
+    showProfile('manual');
+    session?.setProfile(profile.value);
+  };
   stage.addEventListener('diagnostic', () => {
     save();
     describe();

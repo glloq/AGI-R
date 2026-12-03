@@ -1,19 +1,14 @@
 import { planLights, plannedLights, type LightProfile } from '../content/light-budget';
+import { lampShadowRule } from '../content/engine-settings';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
+import { el, field } from './dom';
 export { lightingPanelMarkup } from './studio-markup';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type LightMechanism = Extract<Mechanism, { type: 'light' }>;
 
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-};
-const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
 const range = (min: number, max: number, step: number, value: number, label: string) =>
   el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), title: label, ariaLabel: label });
 
@@ -88,23 +83,26 @@ export function ambienceControls(room: Room, editor: Editor) {
       field('Intensité', keyIntensity), field('Couleur', keyColor), field('Orientation (azimut, °)', azimuth), field('Hauteur dans le ciel (°)', elevation)),
     part('shadows', 'Ombres et reflets',
       el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
-      field('Reflets de l’environnement (faces brillantes, métal, profil Fluidité)', reflections)),
+      field('Reflets de l’environnement (faces brillantes, métal, profil Qualité)', reflections)),
   ];
 }
 
-const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', normal: 'Normal', fluid: 'Fluidité' };
+const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', normal: 'Normal', fluid: 'Qualité' };
 
 /** Who casts a shadow in each profile, in words (budget of docs/03, ADR 0016). */
 export function shadowSummary(room: Room) {
   const lights = plannedLights(room.entities);
   const sunOn = room.lighting?.sun ?? true;
   return (['eco', 'normal', 'fluid'] as const).map(profile => {
-    const plan = planLights(lights, profile, sunOn);
+    // The same rule as the view: in a dark room the robot lamp casts in every profile (ADR 0045 § 2).
+    const plan = planLights(lights, profile, sunOn, lampShadowRule(room.lighting, room.settings?.engine));
     const names = lights.flatMap((item, index) => (plan.casting[index] ? [item.entity.label] : []));
     if (plan.sun) names.push('lumière principale');
     if (plan.robotLamp) names.push('lampe du robot');
-    const culled = plan.culled ? ` · ${plan.culled} lampe(s) sans éclairage dynamique` : '';
-    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${culled}` };
+    const still = plan.fixed.filter(Boolean).length;
+    const fixed = still ? ` · ${still} lampe(s) éclairée(s) au sommet, sans reflet ni ombre` : '';
+    const culled = plan.culled ? ` · ${plan.culled} lampe(s) réduite(s) à leur luminaire` : '';
+    return { profile, text: `${PROFILE_LABELS[profile]} : ${names.length ? names.join(', ') : 'aucune ombre portée'}${fixed}${culled}` };
   });
 }
 
