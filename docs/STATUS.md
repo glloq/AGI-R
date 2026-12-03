@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Étude L13 : éditeur de maillages, d'assemblages et d'animations (2026-12-03)
+
+Base `c2ac8d4`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/27](engine/27-etude-assemblages-et-animations.md). Décision D37 et question V8 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : étude faite. Aucun code ajouté, rien à tester.**
+
+- **Constat** : la mission demandait d'étudier un modal spécialisé ; il existe déjà, c'est l'importateur de modèles des lots P3a à P3d ([docs/37](37-modeles-importes.md)). Sur les 18 demandes de la mission (§ 16), 13 sont couvertes, 3 en partie (colliders, coûts affichés, animation selon la visibilité), 2 absentes (proxys d'ombre, LOD).
+- **Mesure** (script seul, Node 22, 32 exemplaires du coffre de test, médiane de 7 séries de 2 000 images) : calcul des poses 0,002 ms par image au repos, 0,008 ms avec un clip en boucle, 0,009 à 0,010 ms avec une pièce en mouvement, soit 0,02 % d'une image à 20 images par seconde. Le coût d'un modèle animé est celui des images qu'il fait dessiner.
+- **NON MESURÉ** : coût de rendu d'un modèle importé posé dans une salle. Aucune salle de campagne ni scène du Lab n'en contient ; les modèles vivent dans le navigateur de l'auteur.
+- **Écarts relevés** : un clip en boucle hors champ tient le rendu éveillé ; coûts montrés à l'import seulement ; pas de proxy d'ombre ; collision des pièces mobiles hors périmètre (règle du moteur).
+- **Recommandation** : pas de second modal ni d'éditeur de clés (ce serait refaire Blender). Compléter l'importateur par tranches, chacune avec son critère de mesure : coûts affichés, scène de qualification avec un modèle, clip en boucle hors champ, proxy d'ombre.
+- **À décider par le concepteur** : faire la première tranche maintenant ou à la première salle qui pose un modèle ; livrer des modèles avec la campagne ; collision des pièces mobiles.
+
 ## Interfaces : réglages communs au Player et au Lab, assistants DOM partagés (R2, R3) (2026-12-03)
 
 Base `HEAD` du lot précédent, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/10 § 12.2](engine/10-audit-interfaces.md).
