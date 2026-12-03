@@ -865,6 +865,163 @@ test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièc
   expect(worst).toBeLessThan(0.02);
 });
 
+/**
+ * Mean luminance of each shot over the pixels of the left half that the second shot lights more
+ * than the first, and of the first shot elsewhere: what a glow adds, and where.
+ */
+async function glowMeans(page: Page, shots: readonly Buffer[]) {
+  return page.evaluate(async data => {
+    const images: number[][] = [];
+    let width = 0;
+    for (const source of data) {
+      const image = new Image();
+      image.src = `data:image/png;base64,${source}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      const values = new Array<number>(pixels.length / 4);
+      for (let i = 0; i < values.length; i++) values[i] = (0.2126 * pixels[i * 4]! + 0.7152 * pixels[i * 4 + 1]! + 0.0722 * pixels[i * 4 + 2]!) / 255;
+      images.push(values);
+    }
+    const [first, second] = images as [number[], number[]];
+    const lit: number[] = [];
+    let rest = 0;
+    for (let i = 0; i < first.length; i++) {
+      if (second[i]! - first[i]! > 0.02 && i % width < width / 2) lit.push(i);
+      else rest += first[i]!;
+    }
+    return {
+      pixels: lit.length,
+      means: images.map(values => lit.reduce((sum, i) => sum + values[i]!, 0) / Math.max(1, lit.length)),
+      rest: rest / (first.length - lit.length),
+    };
+  }, shots.map(shot => shot.toString('base64')));
+}
+
+test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 elle reste noire ; une salle éclairée ne change pas', async ({ page }) => {
+  test.setTimeout(120_000);
+  // The fixture: a dark room without any lamp, a switch (left) and a timed button (right) on
+  // their posts 1.5 m ahead of the robot (docs/engine/24).
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const canvas = page.locator('canvas[data-robot-model]');
+  const shot = async (room: object, glow: string) => {
+    await page.goto('./?page=studio');
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+    await page.getByRole('button', { name: 'Charger' }).click();
+    await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Veilleuse');
+    await page.getByRole('button', { name: 'Tester', exact: true }).click();
+    await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    await expect(canvas).toHaveAttribute('data-night-glow', glow);
+    await page.waitForTimeout(1500);
+    return canvas.screenshot();
+  };
+  const none = { settings: { lightLanguage: { nightGlow: 0 } } };
+  const on = fixture.entities.map((entity: { id: string; mechanism?: object }) =>
+    entity.id === 'interrupteur' ? { ...entity, mechanism: { ...entity.mechanism, initial: true } } : entity);
+  const dark = await glowMeans(page, [
+    await shot({ ...fixture, ...none }, '0'),
+    await shot(fixture, '0.12'),
+    await shot({ ...fixture, entities: on }, '0.12'),
+  ]);
+  console.log(`veilleuse ${JSON.stringify({ pixels: dark.pixels, means: dark.means.map(value => Number(value.toFixed(3))), rest: Number(dark.rest.toFixed(4)) })}`);
+  const [without, glowing, active] = dark.means as [number, number, number];
+  expect(dark.pixels).toBeGreaterThan(40);
+  // Without the glow the switch is as black as the room around it.
+  expect(without).toBeLessThan(0.03);
+  expect(without).toBeLessThan(dark.rest * 1.5);
+  // With it, it stands out of the dark, and still reads as off next to a switch that is on.
+  expect(glowing).toBeGreaterThan(0.15);
+  expect(glowing).toBeGreaterThan(dark.rest * 5);
+  expect(active).toBeGreaterThan(glowing * 1.8);
+  // A room its ambience lights: no glow, the image is the one without the setting.
+  const lit = { ...fixture, lighting: undefined };
+  const reference = await shot({ ...lit, ...none }, '0');
+  const same = await glowMeans(page, [reference, await shot(lit, '0')]);
+  expect(same.pixels).toBe(0);
+});
+
+test('bouton temporisé : son témoin clignote une fois par seconde tant que le délai court, fixe avec « animations réduites »', async ({ page }) => {
+  test.setTimeout(120_000);
+  const { readFileSync } = await import('node:fs');
+  const fixture = JSON.parse(readFileSync('tests/e2e/fixtures/veilleuse.json', 'utf8'));
+  const canvas = page.locator('canvas[data-robot-model]');
+  // The robot starts within reach of the timed button (6 s).
+  const press = async (room: object) => {
+    await page.goto('./?page=studio');
+    await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+    await page.getByRole('button', { name: 'Charger' }).click();
+    await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...room, spawn: [0.5, 0, 1.25] })) });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Veilleuse');
+    await page.getByRole('button', { name: 'Tester', exact: true }).click();
+    await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    await canvas.focus();
+    await expect(page.locator('[data-status]')).toContainText('Bouton temporisé');
+    await page.evaluate(() => {
+      const target = document.querySelector('canvas[data-robot-model]') as HTMLElement;
+      const log: { lit: string; at: number }[] = [];
+      (window as unknown as { indicatorLog: typeof log }).indicatorLog = log;
+      new MutationObserver(() => log.push({ lit: target.dataset.indicatorsLit ?? '', at: performance.now() })).observe(target, { attributes: true, attributeFilter: ['data-indicators-lit'] });
+    });
+    await page.keyboard.press('e');
+    await expect(page.locator('[data-trace]')).toContainText('minuterie · actif');
+    await page.waitForTimeout(3200);
+    const during = await page.evaluate(() => [...(window as unknown as { indicatorLog: { lit: string; at: number }[] }).indicatorLog]);
+    await expect(page.locator('[data-trace]')).toContainText('minuterie · inactif', { timeout: 8_000 });
+    await expect(canvas).toHaveAttribute('data-indicators-lit', '');
+    return during;
+  };
+  const blinking = await press(fixture);
+  const states = blinking.map(entry => entry.lit);
+  // Between two edges: half a period, at the pace of the frames that showed them.
+  const gaps = blinking.slice(2).map((entry, index) => Math.round(entry.at - blinking[index + 1]!.at)).sort((a, b) => a - b);
+  console.log(`clignotement ${JSON.stringify({ states, gaps })}`);
+  // Lit when pressed, then an edge every half second, alternating.
+  expect(states.length).toBeGreaterThanOrEqual(5);
+  expect(states.every((value, index) => value !== states[index - 1])).toBe(true);
+  expect(new Set(states)).toEqual(new Set(['minuterie', '']));
+  const median = gaps[Math.floor(gaps.length / 2)]!;
+  expect(median).toBeGreaterThan(400);
+  expect(median).toBeLessThan(600);
+  // The level may ask for a steady indicator…
+  expect((await press({ ...fixture, settings: { lightLanguage: { blink: false } } })).map(entry => entry.lit)).toEqual(['minuterie']);
+  // … and so does the player's « animations réduites ».
+  await page.addInitScript(() => localStorage.setItem('agi-r-reduced-motion', 'on'));
+  expect((await press(fixture)).map(entry => entry.lit)).toEqual(['minuterie']);
+});
+
+test('langage lumineux : la veilleuse et le clignotement se règlent dans l’onglet Ambiance et s’exportent', async ({ page }) => {
+  await page.goto('./?page=studio&scene=lampe');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await expect(canvas).toHaveAttribute('data-night-glow', '0.12');
+  await page.getByRole('button', { name: 'Éditer' }).click();
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  const level = page.getByRole('dialog', { name: /^Réglages du niveau/ });
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  const block = level.locator('[data-light-language]');
+  await expect(block).toContainText('on les trouve dans le noir');
+  await expect(block.locator('[data-night-glow]')).toHaveValue('0.12');
+  await block.locator('[data-night-glow]').fill('0.2');
+  await expect(canvas).toHaveAttribute('data-night-glow', '0.2');
+  await level.locator('[data-light-language] [data-blink]').uncheck();
+  await level.getByRole('button', { name: 'Fermer' }).click();
+  const exported = await downloadRoom(page);
+  expect(exported.settings.lightLanguage).toEqual({ nightGlow: 0.2, blink: false });
+  // Back to the defaults: the block leaves the document.
+  await page.getByRole('button', { name: 'Réglages niveau', exact: true }).click();
+  await level.getByRole('tab', { name: 'Ambiance' }).click();
+  await level.locator('[data-light-language] [data-night-glow]').fill('0.12');
+  await level.locator('[data-light-language] [data-blink]').check();
+  await level.getByRole('button', { name: 'Fermer' }).click();
+  expect((await downloadRoom(page)).settings?.lightLanguage).toBeUndefined();
+});
+
 test('une seule lampe : salle noire, l’interrupteur allume la lampe centrale et ses ombres, dans chaque profil', async ({ page }) => {
   await page.goto('./?page=studio&scene=lampe');
   const canvas = page.locator('canvas[data-robot-model]');

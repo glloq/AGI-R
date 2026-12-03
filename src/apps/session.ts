@@ -677,11 +677,12 @@ export function startSession(
     if (render) {
       const begin = performance.now();
       updateMood();
+      view.steadyIndicators = reducedAnimations();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
-        world.revision, view.revision, view.consoleKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
+        world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
         world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;

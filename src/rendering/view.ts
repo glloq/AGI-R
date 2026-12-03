@@ -1,5 +1,6 @@
 import { fillHarmonics } from './fill-light';
-import { DEFAULT_REFLECTIONS } from '../content/room';
+import { DEFAULT_REFLECTIONS, operated } from '../content/room';
+import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { loadingSlot, nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -10,7 +11,7 @@ import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-phot
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
-import { lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
+import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
@@ -213,6 +214,14 @@ export class View {
   private castingLights?: (T.Object3D & { shadow: T.LightShadow })[];
   private disposed = false;
   private changes = 0;
+  private readonly nightGlow: number;
+  private readonly blinking: boolean;
+  /** Night glow now applied: the level's in a dark room, none in a room its ambience lights. */
+  private idleGlow = 0;
+  /** Indicators of imported controls, whose night glow follows the room's lighting. */
+  private readonly glows: { setIdle(glow: number): void }[] = [];
+  /** « Animations réduites » : blinking indicators stay steady (set by the session). */
+  steadyIndicators = false;
   /** Increments when the view needs a new frame for reasons outside the world (resize, model, shadows). */
   get revision() { return this.changes; }
   /** Run of the background shader warm-up; a new run or dispose() stops the previous one. */
@@ -248,6 +257,10 @@ export class View {
       // Diagnostic for tests and Studio: imported textures actually shown in this room.
       this.renderer.domElement.dataset.importedTextures = String(++importedTextures);
     }));
+    // Light language of the level (content/light-language.ts): read once, a change rebuilds the view.
+    const language = world.room.settings?.lightLanguage;
+    this.nightGlow = nightGlow(language);
+    this.blinking = blinks(language);
     // The visit's renderer (renderer-pool.ts): no new WebGL context for each scene.
     // The context's facts come from the pool: a query here would wait for the GPU to finish
     // freeing the previous scene (~300 ms measured).
@@ -486,6 +499,7 @@ export class View {
       this.camera.updateProjectionMatrix();
     }
     let posed = false;
+    let indicators = false;
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
@@ -523,13 +537,17 @@ export class View {
         }
       }
       if (item.indicator) {
-        const lit = world.active(entity.id);
+        // A temporary state blinks on the common clock (the frame signature holds its phase).
+        const lit = world.active(entity.id) && (!this.blinks || !world.temporary(entity.id) || blinkOn(world.seconds));
         if (lit !== item.lit) {
           item.lit = lit;
           item.indicator(lit);
+          indicators = true;
         }
       }
     }
+    // Diagnostic for tests: the indicators lit in the last frame drawn, written when one changes.
+    if (indicators) this.renderer.domElement.dataset.indicatorsLit = this.dynamic.filter(item => item.lit).map(item => item.entity.id).join(',');
     // Diagnostic for tests and the Studio: pose of the articulated models, written when it changes.
     if (posed || (this.renderer.domElement.dataset.modelParts === undefined && this.dynamic.some(item => item.rig))) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
     for (const { entity, screen } of this.screens.values()) {
@@ -776,8 +794,9 @@ export class View {
       item.own = own;
       item.rig = made.rig;
       if (item.indicator) {
-        const glow = glbIndicator(replacement, item.entity.color);
+        const glow = glbIndicator(replacement, item.entity.color, operated(item.entity) ? this.idleGlow : 0);
         this.imported.push(glow);
+        if (operated(item.entity)) this.glows.push(glow);
         item.indicator = glow.indicator;
         item.lit = undefined;
       }
@@ -927,6 +946,14 @@ export class View {
     const lampWas = lampShadowRule(this.lighting, this.engine);
     this.lighting = lighting;
     this.world = world;
+    // Night glow of the controls: a dark room only (read from its data, like the lamp's shadow).
+    const idleGlow = darkRoom(lighting) ? this.nightGlow : 0;
+    if (idleGlow !== this.idleGlow) {
+      this.idleGlow = idleGlow;
+      this.kit.setNightGlow(idleGlow);
+      for (const glow of this.glows) glow.setIdle(idleGlow);
+    }
+    this.renderer.domElement.dataset.nightGlow = String(idleGlow);
     this.hemisphere.color.set(lighting?.ambientColor ?? '#e8f8ff');
     this.hemisphere.groundColor.set(lighting?.ground ?? '#445260');
     const ambient = lighting?.ambient ?? 2;
@@ -949,7 +976,7 @@ export class View {
     // DEFAULT_REFLECTIONS): measured in software rendering, they cost every pixel of every frame
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
-    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? DEFAULT_REFLECTIONS : 0;
+    const reflections = this.profile === 'fluid' ? lighting?.reflections ?? defaultReflections(lighting, DEFAULT_REFLECTIONS) : 0;
     this.kit.setReflective(reflections > 0);
     if (reflections > 0 && !this.environment) {
       // Built once per renderer, so by the first « Qualité » room of a visit only. The time read
@@ -1017,9 +1044,10 @@ export class View {
         node.receiveShadow = true;
       });
       if (clue) {
-        const glow = glbIndicator(object, entity.color);
+        const glow = glbIndicator(object, entity.color, operated(entity) ? this.idleGlow : 0);
         indicator = glow.indicator;
         this.imported.push(glow);
+        if (operated(entity)) this.glows.push(glow);
       }
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
@@ -1244,6 +1272,19 @@ export class View {
     const state = world.consoles.get(entity.id);
     if (entity.mechanism?.type !== 'ai-console' || !state) return undefined;
     return consoleScreen(entity.mechanism, state, insertedDisk(world.room.entities, state), world.seconds);
+  }
+
+  /** Indicators of temporary states blink, unless the level or « animations réduites » says steady. */
+  private get blinks() {
+    return this.blinking && !this.steadyIndicators;
+  }
+
+  /**
+   * Phase of the common blink clock while a temporary state runs, nothing otherwise: part of the
+   * frame signature, so a blink costs two frames a second and a room at rest stays at rest.
+   */
+  blinkKey(world: World) {
+    return this.blinks && world.countingDown ? blinkPhase(world.seconds) : '';
   }
 
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */

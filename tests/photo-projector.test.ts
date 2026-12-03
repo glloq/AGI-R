@@ -202,7 +202,7 @@ it('v21 → v22 : seule la version change ; une salle v21 ne peut pas contenir d
   const base = createClosedRoom('migration', 'Migration', { width: 4, depth: 4, height: 2.4 });
   const v21 = { ...base, schemaVersion: 21 };
   expect(migrateRoom(v21)).toEqual({ ...v21, schemaVersion: ROOM_SCHEMA_VERSION });
-  expect(ROOM_SCHEMA_VERSION).toBe(22);
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(22);
   expect(roomSchema.safeParse(v21).success).toBe(true);
 });
 

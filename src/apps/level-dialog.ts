@@ -17,6 +17,8 @@ import {
   type BrowserCookie, type BrowserMessage, type BrowserProtocol,
 } from './browser-protocol';
 import { button, el, field, hint } from './dom';
+import { darkRoom } from '../content/engine-settings';
+import { blinks, LANGUAGE_COLORS, NIGHT_GLOW, nightGlow } from '../content/light-language';
 import { engineTab } from './level-engine-tab';
 import { objectivesTab, without } from './level-objectives-tab';
 
@@ -280,8 +282,49 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
           hint('L’ombre du spot fonctionnel est un indice : elle reste dans tous les profils.'),
           el('h3', {}, 'Sources lumineuses'),
           hint(`${lights} lumière(s) dans la salle : intensité, portée, couleur et ombre de chacune.`),
-          button('Sources lumineuses de la salle…', () => { dialog.close(); actions.openLights(); }))),
+          button('Sources lumineuses de la salle…', () => { dialog.close(); actions.openLights(); }),
+          languageBlock(room))),
     ];
+  }
+
+  /** « Langage lumineux » (docs/engine/24): night glow of the controls, blink of temporary states. */
+  function languageBlock(room: Room) {
+    const language = room.settings?.lightLanguage;
+    const glow = el('input', {
+      type: 'range', min: String(NIGHT_GLOW.min), max: String(NIGHT_GLOW.max), step: String(NIGHT_GLOW.step), value: String(nightGlow(language)),
+    });
+    glow.dataset.nightGlow = '';
+    glow.setAttribute('aria-label', 'Veilleuse des commandes');
+    const shown = el('output', {}, nightGlow(language).toFixed(2).replace('.', ','));
+    const blink = el('input', { type: 'checkbox', checked: blinks(language) });
+    blink.dataset.blink = '';
+    const change = () => {
+      const value = Number(glow.value);
+      // Defaults are written as nothing: a level that changes nothing keeps no block.
+      const next = { ...(value === NIGHT_GLOW.default ? {} : { nightGlow: value }), ...(blink.checked ? {} : { blink: false }) };
+      commit(withSettings(editor.document!, { lightLanguage: Object.keys(next).length ? next : undefined }));
+    };
+    glow.oninput = () => { shown.textContent = Number(glow.value).toFixed(2).replace('.', ','); };
+    glow.onchange = change;
+    blink.onchange = change;
+    const dark = darkRoom(room.lighting);
+    const swatches = el('p', { className: 'hint level-language-colors' }, 'Couleurs proposées pour les témoins : ',
+      ...LANGUAGE_COLORS.flatMap(({ label, color }, index) => {
+        const swatch = el('span', { className: 'level-swatch' });
+        swatch.style.background = color;
+        return [index ? ' · ' : '', swatch, ` ${label} ${color}`];
+      }));
+    const block = el('div', { className: 'level-language' },
+      el('h3', {}, 'Langage lumineux'),
+      field('Veilleuse des commandes', el('span', { className: 'inline' }, glow, ' ', shown)),
+      hint(dark
+        ? 'Lueur du témoin éteint des commandes que le robot actionne (interrupteurs, boutons, terminaux, serrures) : on les trouve dans le noir. 0 : aucune. Les marquages et les indices ne luisent jamais.'
+        : 'Sans effet ici : la veilleuse ne s’allume que dans une salle sombre (sans soleil, ambiance sous 0,4).'),
+      el('label', { className: 'inline' }, blink, ' Un bouton temporisé clignote tant que son délai court'),
+      hint('Une fois par seconde, tous ensemble. Fixe avec « animations réduites ».'),
+      swatches);
+    block.dataset.lightLanguage = '';
+    return block;
   }
 
   // ---- Robot ----

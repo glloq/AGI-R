@@ -56,3 +56,6 @@
 .level-engine-table thead th { color: #9fc3cf; }
 .level-engine-table td { font-variant-numeric: tabular-nums; }
 .level-issues li[data-severity="info"] { border-left-color: #5aa9c9; }
+.level-language { margin-top: 0.9rem; }
+.level-language output { display: inline-block; min-width: 2.4em; font-variant-numeric: tabular-nums; }
+.level-swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35); vertical-align: -0.05em; }

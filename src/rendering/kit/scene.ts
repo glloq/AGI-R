@@ -10,7 +10,8 @@ import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
 import { staticEntity } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
-import type { Entity } from '../../content/room';
+import { operated, type Entity } from '../../content/room';
+import { ACTIVE_GLOW } from '../../content/light-language';
 import { makeWallFinish } from '../wall-finish';
 import { buildKitAsset } from './build';
 import type { Mesher } from './mesher';
@@ -27,7 +28,8 @@ export const isStatic = staticEntity;
 
 export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;
 
-type IndicatorState = 'dim' | 'base' | 'active';
+/** `idle`: the off indicator of a control the player operates, with its night glow. */
+type IndicatorState = 'dim' | 'idle' | 'base' | 'active';
 export type Indicator = (active: boolean) => void;
 
 interface Parts {
@@ -127,6 +129,7 @@ export class KitLibrary {
   private reflective = true;
   private readonly cache = new Map<string, Parts>();
   private readonly stateMaterials = new Map<string, MeshStandardMaterial>();
+  private nightGlow = 0;
   private readonly owned = new Set<{ dispose(): void }>();
   /** Resources that belong to one instance only (markings): freed when that instance is released. */
   private readonly perObject = new Map<Object3D, readonly { dispose(): void }[]>();
@@ -191,8 +194,10 @@ export class KitLibrary {
     const asset = kitAssetFor(entity);
     const axis = entity.mechanism && 'axis' in entity.mechanism ? entity.mechanism.axis : '';
     const clue = entity.mechanism !== undefined && emissiveMechanisms.has(entity.mechanism.type);
+    // An operated control keeps its light part apart too: it carries the night glow.
+    const glows = operated(entity);
     // Clue status decides how the indicator is split off: it must be part of the cache key.
-    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}`;
+    const key = `${asset}|${entity.size.join(',')}|${entity.color}|${axis}|${entity.slope ?? ''}|${clue}|${glows}|${visualQuarterTurns(entity) % 2}|${entity.tilt?.join(',') ?? ''}`;
     const cached = this.cache.get(key);
     if (cached) return cached;
     // Turned visuals are modelled in their local size, then rotated by the instance.
@@ -200,7 +205,7 @@ export class KitLibrary {
     const { body, light } = buildKitAsset(asset, { size, color: entity.color, mechanism: entity.mechanism, slope: entity.slope });
     const emissive = clue;
     let parts: Parts;
-    if (emissive && light.triangles) {
+    if ((emissive || glows) && light.triangles) {
       parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
     } else if (emissive) {
       parts = { light: body.geometry(false), whole: true };
@@ -219,13 +224,24 @@ export class KitLibrary {
     return parts;
   }
 
+  /**
+   * Night glow of the level (content/light-language.ts): emissive share of the idle indicator of
+   * the controls. A uniform of materials that always carry an emissive term: no shader is built.
+   */
+  setNightGlow(glow: number) {
+    this.nightGlow = glow;
+    for (const [key, material] of this.stateMaterials) if (key.startsWith('idle:')) material.emissiveIntensity = glow;
+  }
+
   stateMaterial(color: string, state: IndicatorState) {
     const key = `${state}:${color}`;
     let material = this.stateMaterials.get(key);
     if (!material) {
       material = state === 'active'
-        ? new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.65 })
-        : new MeshStandardMaterial({ color: state === 'dim' ? new Color(color).multiplyScalar(0.4) : color, roughness: 0.6 });
+        ? new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: ACTIVE_GLOW })
+        : state === 'idle'
+          ? new MeshStandardMaterial({ color: new Color(color).multiplyScalar(0.4), roughness: 0.6, emissive: color, emissiveIntensity: this.nightGlow })
+          : new MeshStandardMaterial({ color: state === 'dim' ? new Color(color).multiplyScalar(0.4) : color, roughness: 0.6 });
       this.stateMaterials.set(key, material);
       this.owned.add(material);
     }
@@ -265,7 +281,7 @@ export class KitLibrary {
     }
     let indicator: Indicator | undefined;
     if (parts.light) {
-      const inactive = this.stateMaterial(entity.color, parts.whole ? 'base' : 'dim');
+      const inactive = this.stateMaterial(entity.color, parts.whole ? 'base' : operated(entity) ? 'idle' : 'dim');
       const active = this.stateMaterial(entity.color, 'active');
       const light = new Mesh(parts.light, inactive);
       light.userData.agirIndicator = true;
@@ -377,8 +393,10 @@ export class KitLibrary {
 /**
  * Indicator for an imported GLB node: marked meshes (`agirIndicator`) or, failing that, every mesh
  * gets per-entity material copies whose emissive term follows the signal. Textures stay intact.
+ * `idle`: night glow of an operated control while it is off, on marked meshes only (a whole
+ * model that glows would lose its shading) and where the model has no emissive of its own.
  */
-export function glbIndicator(object: Object3D, color: string): { indicator: Indicator; dispose(): void } {
+export function glbIndicator(object: Object3D, color: string, idle = 0): { indicator: Indicator; dispose(): void; setIdle(glow: number): void } {
   const marked: Mesh[] = [];
   const all: Mesh[] = [];
   object.traverse(node => {
@@ -387,24 +405,43 @@ export function glbIndicator(object: Object3D, color: string): { indicator: Indi
     if (node.userData.agirIndicator) marked.push(node);
   });
   const targets = marked.length ? marked : all;
-  const copies: { material: MeshStandardMaterial; emissive: Color; intensity: number }[] = [];
+  const copies: { material: MeshStandardMaterial; emissive: Color; intensity: number; own: boolean }[] = [];
   for (const mesh of targets) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     const cloned = materials.map(material => {
       const copy = material.clone();
-      if (copy instanceof MeshStandardMaterial) copies.push({ material: copy, emissive: copy.emissive.clone(), intensity: copy.emissiveIntensity });
+      if (copy instanceof MeshStandardMaterial) {
+        const own = copy.emissiveIntensity > 0 && copy.emissive.r + copy.emissive.g + copy.emissive.b > 0;
+        copies.push({ material: copy, emissive: copy.emissive.clone(), intensity: copy.emissiveIntensity, own });
+      }
       return copy;
     });
     mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0]!;
   }
   const glow = new Color(color);
+  let on = false;
+  const apply = () => {
+    for (const { material, emissive, intensity } of copies) {
+      material.emissive.copy(on ? glow : emissive);
+      material.emissiveIntensity = on ? ACTIVE_GLOW : intensity;
+    }
+  };
+  const setIdle = (value: number) => {
+    if (!marked.length) return;
+    for (const copy of copies) {
+      if (copy.own) continue;
+      copy.emissive.copy(glow);
+      copy.intensity = value;
+    }
+    apply();
+  };
+  if (idle > 0) setIdle(idle);
   return {
-    indicator: on => {
-      for (const { material, emissive, intensity } of copies) {
-        material.emissive.copy(on ? glow : emissive);
-        material.emissiveIntensity = on ? 0.65 : intensity;
-      }
+    indicator: active => {
+      on = active;
+      apply();
     },
+    setIdle,
     dispose: () => { for (const { material } of copies) material.dispose(); },
   };
 }

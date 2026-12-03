@@ -5,6 +5,7 @@ import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
 import { capabilityIds, capabilitySourcesSchema, IDLE_DELAY } from './level-settings';
 import { engineSettingsSchema } from './engine-settings';
+import { lightLanguageSchema } from './light-language';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
@@ -397,6 +398,10 @@ export const ports: Record<MechanismType, Ports> = {
   keypad: { output: 'number', interactive: true },
 };
 
+/** A control the player operates (E, the gripper, a push): the same rule as the interaction prompt. */
+export const operated = (entity: { readonly mechanism?: Mechanism }) =>
+  entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
+
 /** Type of the value an entity has in the signal graph: its output, or what its `in` receives. */
 export function signalKind(mechanism: Pick<Mechanism, 'type'>): SignalType | undefined {
   const port = ports[mechanism.type];
@@ -432,7 +437,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 22;
+export const ROOM_SCHEMA_VERSION = 23;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -560,8 +565,16 @@ function toV22(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 22 };
 }
 
+/**
+ * v22 → v23 only adds the optional light language of the level (`settings.lightLanguage`: night
+ * glow of the controls, blink of temporary states; docs/engine/24).
+ */
+function toV23(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 23 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -596,6 +609,8 @@ function upgrade(document: Record<string, unknown>) {
  * v18 → v19 adds imported models and the articulated mechanism (docs/37).
  * v19 → v20 adds the engine settings of the level (docs/engine/15).
  * v20 → v21 adds the objectives of the level (docs/engine/19).
+ * v21 → v22 adds the fixed photo projector.
+ * v22 → v23 adds the light language of the level (docs/engine/24).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -756,6 +771,11 @@ export const roomDocumentSchema = z.strictObject({
      * (shadow filtering, head lamp shadow, adaptive resolution). Absent: all automatic.
      */
     engine: z.optional(engineSettingsSchema),
+    /**
+     * Light language of this level (v23, docs/engine/24): night glow of the controls the player
+     * operates, blink of temporary states. Absent: the engine's defaults.
+     */
+    lightLanguage: z.optional(lightLanguageSchema),
     idleReactions: z.optional(z.strictObject({
       enabled: z._default(z.boolean(), true),
       delay: z._default(z.int().check(z.gte(IDLE_DELAY.min), z.lte(IDLE_DELAY.max)), IDLE_DELAY.default),

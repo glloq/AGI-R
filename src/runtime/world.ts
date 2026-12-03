@@ -863,6 +863,16 @@ export class World {
     return this.signal(id) === true;
   }
 
+  /** The active state of this control ends by itself (a timed button while its delay runs). */
+  temporary(id: string): boolean {
+    return this.timers.has(id);
+  }
+
+  /** At least one temporary state is running. */
+  get countingDown(): boolean {
+    return this.timers.size > 0;
+  }
+
   /**
    * Visible turn of an entity (radians, view and gripper). v16 (docs/35): a lever shows its
    * detent and a crank its step for the step it sends; a transmission turns by its positions for

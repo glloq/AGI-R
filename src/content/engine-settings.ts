@@ -52,6 +52,16 @@ export function darkRoom(lighting: { readonly ambient?: number; readonly sun?: b
 }
 
 /**
+ * Strength of the environment reflections of a room that leaves `lighting.reflections` unset.
+ * The environment stands for the light around the room: in a dark room it follows the ambience,
+ * or the « Qualité » profile alone would light what the other profiles leave black (measured:
+ * ten times the luminance of the other profiles, docs/engine/24). An author's value is kept.
+ */
+export function defaultReflections(lighting: { readonly ambient?: number; readonly sun?: boolean } | undefined, base: number) {
+  return darkRoom(lighting) ? base * (lighting?.ambient ?? 2) / DARK_AMBIENT : base;
+}
+
+/**
  * Who decides the head lamp's shadow: `always` gives it a slot on top of the profile's budget
  * (dark rooms, in every profile: the lamp is then the only light that shows relief), `never`
  * takes it away, `budget` leaves the profile's rule (a slot left after the room's lights and the

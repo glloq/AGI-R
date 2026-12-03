@@ -1,0 +1,535 @@
+{
+ "label": "lo3",
+ "viewport": [
+  1280,
+  720
+ ],
+ "renderer": "SwiftShader (NON QUALIFIÉ)",
+ "rows": [
+  {
+   "profile": "eco",
+   "variant": "sans veilleuse",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.0085,
+   "switchColour": [
+    3,
+    2,
+    0
+   ],
+   "switchSaturation": 1,
+   "button": 0.0114,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 0.64
+  },
+  {
+   "profile": "eco",
+   "variant": "veilleuse 0,12 (défaut)",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.2109,
+   "switchColour": [
+    70,
+    54,
+    4
+   ],
+   "switchSaturation": 0.943,
+   "button": 0.2183,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 15.86
+  },
+  {
+   "profile": "eco",
+   "variant": "veilleuse 0,30 (maximum)",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.3347,
+   "switchColour": [
+    108,
+    85,
+    20
+   ],
+   "switchSaturation": 0.815,
+   "button": 0.3424,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 25.17
+  },
+  {
+   "profile": "eco",
+   "variant": "interrupteur actif",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.4958,
+   "switchColour": [
+    156,
+    126,
+    47
+   ],
+   "switchSaturation": 0.699,
+   "button": 0.2183,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 37.28
+  },
+  {
+   "profile": "eco",
+   "variant": "salle éclairée, sans veilleuse",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.3165,
+   "switchColour": [
+    96,
+    82,
+    24
+   ],
+   "switchSaturation": 0.75,
+   "button": 0.4194,
+   "rest": 0.1919,
+   "drawCalls": 19,
+   "contrast": 1.65
+  },
+  {
+   "profile": "eco",
+   "variant": "salle éclairée",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.3165,
+   "switchColour": [
+    96,
+    82,
+    24
+   ],
+   "switchSaturation": 0.75,
+   "button": 0.4194,
+   "rest": 0.1919,
+   "drawCalls": 19,
+   "contrast": 1.65
+  },
+  {
+   "profile": "eco",
+   "variant": "salle éclairée, interrupteur actif",
+   "pixels": {
+    "switch": 129,
+    "button": 490
+   },
+   "box": {
+    "x0": 482,
+    "x1": 758,
+    "y0": 225,
+    "y1": 241
+   },
+   "switch": 0.6346,
+   "switchColour": [
+    189,
+    161,
+    85
+   ],
+   "switchSaturation": 0.55,
+   "button": 0.4194,
+   "rest": 0.1919,
+   "drawCalls": 19,
+   "contrast": 3.31
+  },
+  {
+   "profile": "normal",
+   "variant": "sans veilleuse",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.0107,
+   "switchColour": [
+    4,
+    3,
+    0
+   ],
+   "switchSaturation": 1,
+   "button": 0.0135,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 0.8
+  },
+  {
+   "profile": "normal",
+   "variant": "veilleuse 0,12 (défaut)",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.2773,
+   "switchColour": [
+    92,
+    71,
+    5
+   ],
+   "switchSaturation": 0.946,
+   "button": 0.2558,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 20.85
+  },
+  {
+   "profile": "normal",
+   "variant": "veilleuse 0,30 (maximum)",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.4399,
+   "switchColour": [
+    142,
+    112,
+    26
+   ],
+   "switchSaturation": 0.817,
+   "button": 0.4014,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 33.08
+  },
+  {
+   "profile": "normal",
+   "variant": "interrupteur actif",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.6517,
+   "switchColour": [
+    205,
+    165,
+    61
+   ],
+   "switchSaturation": 0.702,
+   "button": 0.2558,
+   "rest": 0.0133,
+   "drawCalls": 18,
+   "contrast": 49
+  },
+  {
+   "profile": "normal",
+   "variant": "salle éclairée, sans veilleuse",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.3602,
+   "switchColour": [
+    115,
+    93,
+    16
+   ],
+   "switchSaturation": 0.861,
+   "button": 0.4422,
+   "rest": 0.1577,
+   "drawCalls": 21,
+   "contrast": 2.28
+  },
+  {
+   "profile": "normal",
+   "variant": "salle éclairée",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.3602,
+   "switchColour": [
+    115,
+    93,
+    16
+   ],
+   "switchSaturation": 0.861,
+   "button": 0.4422,
+   "rest": 0.1577,
+   "drawCalls": 21,
+   "contrast": 2.28
+  },
+  {
+   "profile": "normal",
+   "variant": "salle éclairée, interrupteur actif",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.7926,
+   "switchColour": [
+    243,
+    201,
+    97
+   ],
+   "switchSaturation": 0.601,
+   "button": 0.4422,
+   "rest": 0.1577,
+   "drawCalls": 21,
+   "contrast": 5.03
+  },
+  {
+   "profile": "fluid",
+   "variant": "sans veilleuse",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.1194,
+   "switchColour": [
+    41,
+    30,
+    1
+   ],
+   "switchSaturation": 0.976,
+   "button": 0.1227,
+   "rest": 0.0373,
+   "drawCalls": 18,
+   "contrast": 3.2
+  },
+  {
+   "profile": "fluid",
+   "variant": "veilleuse 0,12 (défaut)",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.3049,
+   "switchColour": [
+    101,
+    78,
+    9
+   ],
+   "switchSaturation": 0.911,
+   "button": 0.2871,
+   "rest": 0.0373,
+   "drawCalls": 18,
+   "contrast": 8.17
+  },
+  {
+   "profile": "fluid",
+   "variant": "veilleuse 0,30 (maximum)",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.4593,
+   "switchColour": [
+    148,
+    117,
+    29
+   ],
+   "switchSaturation": 0.804,
+   "button": 0.4224,
+   "rest": 0.0373,
+   "drawCalls": 18,
+   "contrast": 12.31
+  },
+  {
+   "profile": "fluid",
+   "variant": "interrupteur actif",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.6833,
+   "switchColour": [
+    215,
+    173,
+    67
+   ],
+   "switchSaturation": 0.688,
+   "button": 0.2871,
+   "rest": 0.0373,
+   "drawCalls": 18,
+   "contrast": 18.32
+  },
+  {
+   "profile": "fluid",
+   "variant": "salle éclairée, sans veilleuse",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.4974,
+   "switchColour": [
+    157,
+    126,
+    43
+   ],
+   "switchSaturation": 0.726,
+   "button": 0.5639,
+   "rest": 0.2305,
+   "drawCalls": 21,
+   "contrast": 2.16
+  },
+  {
+   "profile": "fluid",
+   "variant": "salle éclairée",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.4974,
+   "switchColour": [
+    157,
+    126,
+    43
+   ],
+   "switchSaturation": 0.726,
+   "button": 0.5639,
+   "rest": 0.2305,
+   "drawCalls": 21,
+   "contrast": 2.16
+  },
+  {
+   "profile": "fluid",
+   "variant": "salle éclairée, interrupteur actif",
+   "pixels": {
+    "switch": 98,
+    "button": 424
+   },
+   "box": {
+    "x0": 483,
+    "x1": 759,
+    "y0": 225,
+    "y1": 240
+   },
+   "switch": 0.8238,
+   "switchColour": [
+    248,
+    208,
+    118
+   ],
+   "switchSaturation": 0.524,
+   "button": 0.5639,
+   "rest": 0.2305,
+   "drawCalls": 21,
+   "contrast": 3.57
+  }
+ ]
+}
