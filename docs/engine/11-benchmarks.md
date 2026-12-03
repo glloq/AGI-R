@@ -321,6 +321,24 @@ Le compteur du § 6, « non concluant », est levé : il comptait des suppressio
 
 La vue d'édition ne préchauffe aucun shader : ceux des programmes compilés pour la première image y restaient (12 par aller-retour). Ils sont libérés au même endroit que les autres, à la fin de cette compilation (12 → 0).
 
+## 19. La même vue dans les trois profils
+
+`node tools/engine-audit/profile-shots.mjs [label] [--scenes …] [--shots <dossier>] [--dist dist]`. Sept scènes du Lab, la vue du robot à son départ, au repos, 1280×720, dans les trois profils. Contre « Normal » : corrélation des luminances (1 = même image, quelle que soit sa clarté) et part des pixels qui s'en écartent de plus de 0,1. Rendu logiciel, **NON QUALIFIÉ** ; données : `data/profile-shots.json`. Un profil peut coûter moins ; il ne doit pas montrer une autre salle (AGENTS.md : aucun indice retiré par un profil).
+
+| Scène | Luminance Normal | Économique : luminance · corrélation · pixels à plus de 0,1 | Qualité : luminance · corrélation · pixels à plus de 0,1 |
+|---|---|---|---|
+| `lumieres` | 0,093 | 0,092 · 0,990 · 0,4 % | 0,102 · 0,944 · 3,1 % |
+| `lampe` | 0,026 | 0,026 · 1,000 · 0,0 % | 0,027 · 0,998 · 0,0 % |
+| `photo-masques` | 0,176 | 0,233 · 0,810 · 33,3 % | 0,188 · 0,922 · 4,9 % |
+| `miroirs-courbes` | 0,052 | 0,064 · 0,962 · 3,2 % | 0,062 · 0,950 · 3,9 % |
+| `separateur-prisme` | 0,047 | 0,060 · 0,932 · 3,3 % | 0,056 · 0,946 · 3,3 % |
+| `demo` | 0,485 | 0,484 · 0,990 · 1,8 % | 0,506 · 0,983 · 5,8 % |
+| `hauteurs` | 0,414 | 0,434 · 0,985 · 3,9 % | 0,436 · 0,993 · 1,7 % |
+
+- **Six scènes sur sept** : corrélation de 0,93 à 1,00, moins de 6 % des pixels à plus de 0,1. Les écarts sont ceux que les profils annoncent : reflets et filtrage en « Qualité », bords d'ombre.
+- **`photo-masques` en « Économique »** : un tiers des pixels diffère. Vu sur les captures : l'ombre du soleil sur le sol, que « Économique » ne dessine pas par règle ([docs/03](../03-performance.md) : ni le soleil ni la lampe du robot n'y projettent d'ombre ; seules restent les ombres demandées par l'auteur). Les cadres, le filtre, la matrice et les panneaux sont identiques. Aucun indice n'est en cause.
+- **Limite** : une vue par scène, au départ. Les états révélés (marquage sous projection, photo projetée, capteur éclairé) ne sont pas comparés ici ; ils le sont un par un dans la suite du navigateur (filtrage de l'ombre-indice, projection gardée en « Économique », veilleuses dans les trois profils). Les nombres signalent un écart, seul un œil dit si un indice reste lisible : `--shots` écrit les images.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |

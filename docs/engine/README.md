@@ -34,7 +34,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L14, L16 | Boucle au repos : rien n'est relu ni recalculé sans changement, et la boucle dort entre deux passes | Script au repos 10,1–12,0 → 6,5–7,7 ms/s ; travail natif −33 à −39 % ; réveils 60 → ≈ 20 par seconde | Implémenté et testé (unitaire et navigateur), non qualifié |
 | L10 | Recherches par index dans `World` | temps inchangé ; allocations −10 % ; 312 états identiques | Implémenté et testé |
 | L02 | Frontières de couches vérifiées par `npm test` | — | Implémenté et testé |
-| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage, trace d'un chargement, boucle au repos), références | — | Fait |
+| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage, trace d'un chargement, boucle au repos, comparaison d'images par profil), références | — | Fait |
 
 **Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
 

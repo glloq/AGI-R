@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## La même vue dans les trois profils : outil de comparaison (2026-12-03)
+
+Base `27bd93b`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 19](engine/11-benchmarks.md).
+
+**État : outil de mesure ajouté et joué. Aucun code du moteur modifié.**
+
+- **Outil** : `tools/engine-audit/profile-shots.mjs`, vue de départ de sept scènes du Lab en Économique, Normal et Qualité ; corrélation des luminances et part des pixels écartés de plus de 0,1 par rapport à « Normal » ; `--shots` écrit les images.
+- **Résultat** : six scènes à 0,93–1,00 de corrélation, moins de 6 % de pixels écartés. `photo-masques` en « Économique » : 0,81 et 33 % ; sur les captures, c'est l'ombre du soleil au sol, que ce profil ne dessine pas par règle (docs/03). Aucun indice n'est en cause.
+- **Limite** : une vue par scène ; les états révélés des indices restent vérifiés par leurs tests dédiés. Rendu logiciel, NON QUALIFIÉ.
+- **Tests** : `npm run lint` réussi (l'outil n'entre ni dans la construction ni dans les tests).
+
 ## Allers-retours dans le Player ; shaders des programmes préchauffés libérés (2026-12-03)
 
 Base `484d2e8`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 18](engine/11-benchmarks.md). Décision D38 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
