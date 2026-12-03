@@ -1,0 +1,89 @@
+{
+  "batch": "decor-14",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "3907698",
+  "source": "https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k (collection verdicts-decor-14)",
+  "models": {
+    "kit-bread-crates": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-canteen-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cold-room-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cutlery-station": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-dishwasher-hood": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drink-dispenser": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-dry-store-shelf": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-gastronorm-trolley": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-industrial-stove": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-meal-tray": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-menu-board": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pan-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-prep-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-range-hood": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-serving-counter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stacked-chairs": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stockpot": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tray-return": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tray-stack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-waste-sorting": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

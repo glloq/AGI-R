@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot 14, WC et chenille validés (2026-12-03)
+
+Base `3907698`, branche `claude/eloquent-volta-838q3s`. Comptes rendus : [lot 14](reviews/2026-12-03-lot-14-nouveaux-modeles.json), [WC, quatrième passage](reviews/2026-12-03-wc-quatrieme-passage.json).
+
+**État : lots 1 à 14 entièrement validés par le concepteur ; rien n’est qualifié sur matériel.**
+
+- Lot 14 : vingt « OK ».
+- WC allégé : « OK ».
+- Chenille de rechange : aucun verdict saisi sur la page ; validée par le message du concepteur « tout ok ».
+- Aucun changement de code. Le lot 14 n’est pas encore sur `main`.
+
 ## Nouveaux modèles du kit, lot 14 : cantine et cuisine collective (2026-12-03)
 
 Base `1b570d7` (= `main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (collection `verdicts-decor-14`).

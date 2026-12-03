@@ -358,13 +358,13 @@ Limites du lot 9 :
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
 - Robots et drone sont immobiles : aucune animation ni articulation pilotée.
 
-## Lot 10 : sanitaires et structure, validé sauf le WC (quatrième passage)
+## Lot 10 : sanitaires et structure, validé
 
-Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)). Second passage : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Au second passage, les deux sont jugés « pas assez réalistes » ([compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json)) ; troisième passage : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`). Urinoir « OK » ; WC à alléger ([compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json)) ; quatrième passage : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).
+Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)). Second passage : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Au second passage, les deux sont jugés « pas assez réalistes » ([compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json)) ; troisième passage : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`). Urinoir « OK » ; WC à alléger ([compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json)) ; quatrième passage : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`). WC « OK » ([compte rendu](reviews/2026-12-03-wc-quatrieme-passage.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 298 | décor | WC à réservoir attenant : cuvette galbée sur pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible | 🟡 quatrième passage |
+| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 298 | décor | WC à réservoir attenant : cuvette galbée sur pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible | ✅ |
 | Urinoir mural (`urinal`) | 0,40 × 0,80 × 0,35 | 342 | décor | Mural à capot : cuve galbée, grande ouverture en façade, lèvre, fond et bonde, robinet de chasse apparent sortant du mur | ✅ |
 | Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence | ✅ |
 | Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme | ✅ |
@@ -485,9 +485,9 @@ Limites du lot 12 :
 - Aucun mouvement : le néon ne grésille pas, la fuite ne goutte pas.
 - Flaques et taches sont des aplats ; ni reflet réel ni transparence.
 
-## Lot 13 : les robots d’avant, validé en partie, chenille de rechange en second passage
+## Lot 13 : les robots d’avant, validé
 
-Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les robots qui ont précédé R-01, leurs traces, celles des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`). Neuf « OK » ; la chenille de rechange n’a pas reçu de verdict ; dix retirés : les trois prototypes, banc d’essai, bras sur tréteaux, gabarit de montage, table à dessin, tableau d’évolution, plaque et vitrine ([compte rendu](reviews/2026-12-03-lot-13-nouveaux-modeles.json)). La chenille est présentée de nouveau, inchangée : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle.
+Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les robots qui ont précédé R-01, leurs traces, celles des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`). Neuf « OK » ; la chenille de rechange n’a pas reçu de verdict ; dix retirés : les trois prototypes, banc d’essai, bras sur tréteaux, gabarit de montage, table à dessin, tableau d’évolution, plaque et vitrine ([compte rendu](reviews/2026-12-03-lot-13-nouveaux-modeles.json)). La chenille est présentée de nouveau, inchangée : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Aucun verdict saisi sur la page ; validée par le message du concepteur « tout ok » ([compte rendu](reviews/2026-12-03-wc-quatrieme-passage.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
@@ -498,7 +498,7 @@ Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») 
 | Traces de chenilles (`track-marks`) | 1,50 × 0,01 × 0,60 | 88 | décor | Deux bandes de traces d’un petit robot qui tournent sur le sol ; plat | ✅ |
 | Carnet de chercheur (`researcher-notebook`) | 0,22 × 0,02 × 0,16 | 82 | objet (`item`) | Carnet ouvert : croquis de robot à gauche, notes à droite, une soulignée en rouge | ✅ |
 | Bac de pièces de robot (`robot-parts-bin`) | 0,50 × 0,30 × 0,35 | 204 | décor | Bac plastique plein : roue, engrenage, module de chenille, étiquette (distinct du bac de pièces détachées) | ✅ |
-| Chenille de rechange (`spare-track`) | 0,12 × 0,08 × 0,40 | 140 | objet (`item`) | Boucle de chenille à crampons, à ramasser | 🟡 second passage |
+| Chenille de rechange (`spare-track`) | 0,12 × 0,08 × 0,40 | 140 | objet (`item`) | Boucle de chenille à crampons, à ramasser | ✅ |
 | Plateau d’yeux-caméras (`eye-tray`) | 0,30 × 0,05 × 0,20 | 224 | objet (`item`) | Six modules caméra, un logement vide, une lentille fêlée | ✅ |
 | Caisse d’expédition de robot (`robot-crate`) | 0,60 × 0,50 × 0,60 | 86 | décor | Caisse ouverte : mousse à l’empreinte du robot, vide ; couvercle appuyé sur le côté ; « 01 » | ✅ |
 
@@ -516,32 +516,32 @@ Limites du lot 13 :
 - Rien ne bouge : seuls la capsule et le poste de diagnostic ont un voyant.
 - Le premier `parts-bin` du kit garde son nom ; celui du lot 13 s’appelle `robot-parts-bin`.
 
-## Lot 14 : cantine et cuisine collective, en revue
+## Lot 14 : cantine et cuisine collective, validé
 
-Demandé par le concepteur le 2026-12-03 (piste « cantine et cuisine collective » de la proposition sur les pièces peu couvertes) ; sans doublon du réfrigérateur, du plan de travail avec évier, de la machine à café, du micro-ondes, du distributeur, de la fontaine à eau, de la table, de la chaise ni de la tasse. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (verdicts dans la collection `verdicts-decor-14`).
+Demandé par le concepteur le 2026-12-03 (piste « cantine et cuisine collective » de la proposition sur les pièces peu couvertes) ; sans doublon du réfrigérateur, du plan de travail avec évier, de la machine à café, du micro-ondes, du distributeur, de la fontaine à eau, de la table, de la chaise ni de la tasse. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (verdicts dans la collection `verdicts-decor-14`). Vingt « OK » ([compte rendu](reviews/2026-12-03-lot-14-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Table de cantine à bancs (`canteen-table`) | 1,80 × 0,75 × 1,40 | 138 | décor | Plateau stratifié, deux bancs fixés au même piètement acier | 🟡 |
-| Pile de chaises empilables (`stacked-chairs`) | 0,50 × 1,30 × 0,55 | 264 | décor | Cinq coques en plastique emboîtées sur piètements chromés | 🟡 |
-| Comptoir de self (`serving-counter`) | 1,80 × 1,30 × 0,80 | 186 | voyant (`lamp`) | Meuble chauffant, trois bacs de plats, glissière à plateaux, pare-haleine ; les lampes chauffantes s’allument | 🟡 |
-| Pile de plateaux (`tray-stack`) | 0,45 × 0,35 × 0,35 | 316 | décor | Seize plateaux sur un chariot bas à roulettes | 🟡 |
-| Chariot de débarrassage (`tray-return`) | 0,70 × 1,60 × 0,60 | 458 | bloc poussable (`push-block`) | Huit glissières, quatre plateaux laissés avec assiette, tasse et couverts | 🟡 |
-| Fourneau à six feux (`industrial-stove`) | 1,20 × 0,90 × 0,80 | 396 | voyant (`lamp`) | Deux portes de four, manettes, grilles en fonte ; les flammes bleues s’allument | 🟡 |
-| Hotte de cuisine (`range-hood`) | 1,40 × 0,60 × 0,90 | 58 | voyant (`lamp`) | Hotte murale à façade inclinée, cheminée, filtres à graisse et deux lumières dessous | 🟡 |
-| Marmite de soupe (`stockpot`) | 0,45 × 0,45 × 0,45 | 192 | décor | Grande marmite ouverte, soupe, deux anses, louche | 🟡 |
-| Lave-vaisselle à capot (`dishwasher-hood`) | 0,70 × 1,50 × 0,75 | 268 | décor | Capot relevé sur ses montants, panier d’assiettes dans la cuve | 🟡 |
-| Table de préparation (`prep-table`) | 1,40 × 1,00 × 0,70 | 266 | décor | Inox à dosseret, étagère basse et bacs, planche, couteau, légumes, cul-de-poule | 🟡 |
-| Porte de chambre froide (`cold-room-door`) | 1,00 × 2,00 × 0,12 | 202 | porte (`door`, `slider`) | Vantail isolé, joints, poignée à levier, thermomètre « 04 », bouton rouge de sécurité côté intérieur | 🟡 |
-| Étagère de réserve (`dry-store-shelf`) | 1,20 × 1,80 × 0,50 | 338 | décor | Rayonnage chromé : sacs de farine, grosses boîtes, cartons, fût d’huile, plateaux | 🟡 |
-| Ardoise du menu (`menu-board`) | 0,80 × 0,60 × 0,03 | 136 | décor | Ardoise encadrée : titre, quatre plats et leurs prix à deux chiffres | 🟡 |
-| Desserte à couverts (`cutlery-station`) | 0,50 × 0,90 × 0,40 | 360 | décor | Meuble, trois godets de couverts, distributeur de serviettes, verres | 🟡 |
-| Plateau-repas abandonné (`meal-tray`) | 0,45 × 0,08 × 0,35 | 176 | décor | Assiette entamée, bol, verre, couverts, serviette froissée ; plat | 🟡 |
-| Caisses de pain (`bread-crates`) | 0,60 × 0,50 × 0,40 | 272 | décor | Deux caisses ajourées empilées, baguettes et pain rond | 🟡 |
-| Barre à casseroles (`pan-rack`) | 1,00 × 0,60 × 0,25 | 288 | décor | Barre murale, crochets, deux poêles, une casserole, louche et fouet | 🟡 |
-| Échelle à bacs gastro (`gastronorm-trolley`) | 0,50 × 1,70 × 0,65 | 386 | décor | Échelle roulante, huit glissières, cinq bacs à couvercle, poignée | 🟡 |
-| Poubelles de tri (`waste-sorting`) | 1,00 × 1,00 × 0,45 | 142 | décor | Quatre bacs aux couvercles de couleur, fentes et pictogrammes (verre, papier, emballages, déchets alimentaires) | 🟡 |
-| Fontaine à jus (`drink-dispenser`) | 0,40 × 0,60 × 0,40 | 144 | décor | Deux cuves (orange, rouge), couvercles, robinets, égouttoir | 🟡 |
+| Table de cantine à bancs (`canteen-table`) | 1,80 × 0,75 × 1,40 | 138 | décor | Plateau stratifié, deux bancs fixés au même piètement acier | ✅ |
+| Pile de chaises empilables (`stacked-chairs`) | 0,50 × 1,30 × 0,55 | 264 | décor | Cinq coques en plastique emboîtées sur piètements chromés | ✅ |
+| Comptoir de self (`serving-counter`) | 1,80 × 1,30 × 0,80 | 186 | voyant (`lamp`) | Meuble chauffant, trois bacs de plats, glissière à plateaux, pare-haleine ; les lampes chauffantes s’allument | ✅ |
+| Pile de plateaux (`tray-stack`) | 0,45 × 0,35 × 0,35 | 316 | décor | Seize plateaux sur un chariot bas à roulettes | ✅ |
+| Chariot de débarrassage (`tray-return`) | 0,70 × 1,60 × 0,60 | 458 | bloc poussable (`push-block`) | Huit glissières, quatre plateaux laissés avec assiette, tasse et couverts | ✅ |
+| Fourneau à six feux (`industrial-stove`) | 1,20 × 0,90 × 0,80 | 396 | voyant (`lamp`) | Deux portes de four, manettes, grilles en fonte ; les flammes bleues s’allument | ✅ |
+| Hotte de cuisine (`range-hood`) | 1,40 × 0,60 × 0,90 | 58 | voyant (`lamp`) | Hotte murale à façade inclinée, cheminée, filtres à graisse et deux lumières dessous | ✅ |
+| Marmite de soupe (`stockpot`) | 0,45 × 0,45 × 0,45 | 192 | décor | Grande marmite ouverte, soupe, deux anses, louche | ✅ |
+| Lave-vaisselle à capot (`dishwasher-hood`) | 0,70 × 1,50 × 0,75 | 268 | décor | Capot relevé sur ses montants, panier d’assiettes dans la cuve | ✅ |
+| Table de préparation (`prep-table`) | 1,40 × 1,00 × 0,70 | 266 | décor | Inox à dosseret, étagère basse et bacs, planche, couteau, légumes, cul-de-poule | ✅ |
+| Porte de chambre froide (`cold-room-door`) | 1,00 × 2,00 × 0,12 | 202 | porte (`door`, `slider`) | Vantail isolé, joints, poignée à levier, thermomètre « 04 », bouton rouge de sécurité côté intérieur | ✅ |
+| Étagère de réserve (`dry-store-shelf`) | 1,20 × 1,80 × 0,50 | 338 | décor | Rayonnage chromé : sacs de farine, grosses boîtes, cartons, fût d’huile, plateaux | ✅ |
+| Ardoise du menu (`menu-board`) | 0,80 × 0,60 × 0,03 | 136 | décor | Ardoise encadrée : titre, quatre plats et leurs prix à deux chiffres | ✅ |
+| Desserte à couverts (`cutlery-station`) | 0,50 × 0,90 × 0,40 | 360 | décor | Meuble, trois godets de couverts, distributeur de serviettes, verres | ✅ |
+| Plateau-repas abandonné (`meal-tray`) | 0,45 × 0,08 × 0,35 | 176 | décor | Assiette entamée, bol, verre, couverts, serviette froissée ; plat | ✅ |
+| Caisses de pain (`bread-crates`) | 0,60 × 0,50 × 0,40 | 272 | décor | Deux caisses ajourées empilées, baguettes et pain rond | ✅ |
+| Barre à casseroles (`pan-rack`) | 1,00 × 0,60 × 0,25 | 288 | décor | Barre murale, crochets, deux poêles, une casserole, louche et fouet | ✅ |
+| Échelle à bacs gastro (`gastronorm-trolley`) | 0,50 × 1,70 × 0,65 | 386 | décor | Échelle roulante, huit glissières, cinq bacs à couvercle, poignée | ✅ |
+| Poubelles de tri (`waste-sorting`) | 1,00 × 1,00 × 0,45 | 142 | décor | Quatre bacs aux couvercles de couleur, fentes et pictogrammes (verre, papier, emballages, déchets alimentaires) | ✅ |
+| Fontaine à jus (`drink-dispenser`) | 0,40 × 0,60 × 0,40 | 144 | décor | Deux cuves (orange, rouge), couvercles, robinets, égouttoir | ✅ |
 
 Total du lot : 4 986 triangles pour vingt modèles, 249 en moyenne ; le plus lourd est le chariot de débarrassage (458, sous le budget de 600).
 
