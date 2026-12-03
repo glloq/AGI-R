@@ -89,6 +89,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'weeds-tuft': '#5f8f3a', 'toppled-shelf': '#8a949a', 'toppled-chair': '#5a7a8c', 'cracked-monitor': '#2c343a',
   'hanging-neon': '#d9dde0', 'leaking-barrel': '#2a5f9e', 'collapsed-beam': '#7a5240', 'dust-sheet-furniture': '#e8e4da',
   'smashed-crate': '#a67c52', 'broken-pipe': '#7d8790',
+  'proto-r00': '#b8a06a', 'wheeled-proto': '#d9dde0', 'legged-proto': '#7d8790', 'wake-pod': '#e8eef0', 'test-bench': '#5f6b75',
+  'diagnostic-station': '#d9dde0', 'robot-lockers': '#7d8f99', 'test-track': '#4a5258', 'track-marks': '#3a342c',
+  'researcher-notebook': '#5a3a22', 'robot-parts-bin': '#2a5f9e', 'spare-track': '#3a3f44', 'eye-tray': '#3a4148',
+  'arm-on-trestles': '#e8742b', 'assembly-jig': '#e2b13c', 'robot-crate': '#a67c52', 'blueprint-table': '#5f6b75',
+  'evolution-board': '#c9ced2', 'prototype-plaque': '#c9a24a', 'prototype-showcase': '#3a4148',
 };
 
 const logic: MechanismType[] = [
@@ -446,6 +451,27 @@ export const kitAssets = {
   'dust-sheet-furniture': { label: 'Fauteuil sous un drap', size: [1, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
   'smashed-crate': { label: 'Caisse éventrée', size: [0.6, 0.45, 0.6], category: 'décor', mechanisms: [], decor: true },
   'broken-pipe': { label: 'Conduite rompue', size: [0.5, 1.4, 0.35], category: 'décor', mechanisms: [], decor: true },
+  // Lot 13 : les robots d’avant (docs/38). Numéros peints = lore, pas un indice imposé.
+  'proto-r00': { label: 'Prototype R-00', size: [0.36, 0.48, 0.42], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'wheeled-proto': { label: 'Prototype 02 à roues', size: [0.32, 0.4, 0.32], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'legged-proto': { label: 'Prototype 03 à pattes', size: [0.5, 0.22, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'wake-pod': { label: 'Capsule de réveil', size: [0.7, 1, 0.9], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'test-bench': { label: 'Banc d’essai de robot', size: [1.2, 0.9, 0.7], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'diagnostic-station': { label: 'Poste de diagnostic', size: [0.8, 1.4, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'robot-lockers': { label: 'Casiers de robots', size: [1.2, 1, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'test-track': { label: 'Piste d’essai', size: [2, 0.04, 1], category: 'décor', mechanisms: [], decor: true },
+  'track-marks': { label: 'Traces de chenilles', size: [1.5, 0.01, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'researcher-notebook': { label: 'Carnet de chercheur', size: [0.22, 0.02, 0.16], category: 'décor', mechanisms: ['item'], decor: true },
+  'robot-parts-bin': { label: 'Bac de pièces de robot', size: [0.5, 0.3, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'spare-track': { label: 'Chenille de rechange', size: [0.12, 0.08, 0.4], category: 'décor', mechanisms: ['item'], decor: true },
+  'eye-tray': { label: 'Plateau d’yeux-caméras', size: [0.3, 0.05, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  'arm-on-trestles': { label: 'Bras démonté sur tréteaux', size: [0.9, 0.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'assembly-jig': { label: 'Gabarit de montage', size: [0.6, 0.7, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'robot-crate': { label: 'Caisse d’expédition de robot', size: [0.6, 0.5, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'blueprint-table': { label: 'Table à dessin et plan de robot', size: [1.2, 1.1, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'evolution-board': { label: 'Tableau d’évolution des robots', size: [1.4, 0.9, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'prototype-plaque': { label: 'Plaque des prototypes', size: [0.5, 0.35, 0.03], category: 'décor', mechanisms: [], decor: true },
+  'prototype-showcase': { label: 'Vitrine de prototype', size: [0.8, 1.6, 0.5], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -605,6 +631,11 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'weeds-tuft': 'matte', 'toppled-shelf': 'metal', 'toppled-chair': 'matte', 'cracked-monitor': 'gloss', 'hanging-neon': 'metal',
   'leaking-barrel': 'paint', 'collapsed-beam': 'metal', 'dust-sheet-furniture': 'matte', 'smashed-crate': 'matte',
   'broken-pipe': 'metal',
+  'proto-r00': 'paint', 'wheeled-proto': 'gloss', 'legged-proto': 'metal', 'wake-pod': 'gloss', 'test-bench': 'metal',
+  'diagnostic-station': 'gloss', 'robot-lockers': 'metal', 'test-track': 'matte', 'track-marks': 'matte',
+  'researcher-notebook': 'matte', 'robot-parts-bin': 'gloss', 'spare-track': 'matte', 'eye-tray': 'metal', 'arm-on-trestles': 'gloss',
+  'assembly-jig': 'paint', 'robot-crate': 'matte', 'blueprint-table': 'matte', 'evolution-board': 'gloss',
+  'prototype-plaque': 'metal', 'prototype-showcase': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

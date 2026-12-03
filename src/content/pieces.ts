@@ -116,7 +116,8 @@ const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drai
   'floor-nightlight', 'instant-photo', 'sticky-note', 'floor-arrow', 'cable-protector',
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
   'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating',
-  'door-threshold', 'door-wedge', 'broken-glass', 'dead-leaves', 'puddle', 'scattered-papers', 'weeds-tuft'];
+  'door-threshold', 'door-wedge', 'broken-glass', 'dead-leaves', 'puddle', 'scattered-papers', 'weeds-tuft',
+  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray'];
 /** Decor the robot walks through (strip curtain). */
 const passable: readonly KitAssetId[] = ['strip-curtain'];
 
@@ -190,7 +191,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
-    'kit:cobweb', 'kit:boarded-window', 'kit:wall-breach', 'kit:graffiti-panel'].includes(choice)) return 'wall';
+    'kit:cobweb', 'kit:boarded-window', 'kit:wall-breach', 'kit:graffiti-panel', 'kit:evolution-board', 'kit:prototype-plaque'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon'].includes(choice)) return 'ceiling';
   return 'floor';
 }

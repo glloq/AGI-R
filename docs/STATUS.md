@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 13 : les robots d’avant (2026-12-03)
+
+Base `955035a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (collection `verdicts-decor-13`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur, comme les lots 10 à 12 ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux sur les prédécesseurs de R-01.** Prototypes 00, 02 et 03, capsule de réveil, banc d’essai, poste de diagnostic, casiers, piste et traces, carnet, pièces, caisse d’expédition, table à dessin, tableau d’évolution, plaque, vitrine. Aucune mécanique nouvelle.
+  - Kit à 357 modèles ; 3 774 triangles pour les vingt, de 82 (piste, carnet) à 362 (casiers).
+  - Quatre voyants `lamp` : R-00, capsule, banc d’essai, poste de diagnostic.
+  - Trois objets `item` : carnet, chenille de rechange, plateau d’yeux. Un bloc poussable : prototype 02.
+  - Numéros peints : du récit, jamais un indice imposé.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-13.ts`.
+- **Studio.** Aucun changement de schéma.
+  - Deux modèles muraux.
+  - Cinq modèles plats non solides.
+  - Le bac du lot s’appelle `robot-parts-bin`, `parts-bin` existant déjà.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 792 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Rien ne bouge.
+  - Vitrine en cadre seul.
+- **Suite.**
+  1. Appliquer les verdicts des lots 10 à 13.
+  2. Passe e2e complète puis `main`, si le concepteur le demande.
+
 ## Nouveaux modèles du kit, lot 12 : abandon et ruine (2026-12-03)
 
 Base `2dac91c`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (collection `verdicts-decor-12`).

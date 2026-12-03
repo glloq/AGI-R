@@ -500,6 +500,49 @@ Limites du lot 12 :
 - Aucun mouvement : le néon ne grésille pas, la fuite ne goutte pas.
 - Flaques et taches sont des aplats ; ni reflet réel ni transparence.
 
+## Lot 13 : les robots d’avant, en revue
+
+Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les prototypes qui ont précédé R-01, leurs bancs d’essai, les traces des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Prototype R-00 (`proto-r00`) | 0,36 × 0,48 × 0,42 | 280 | voyant (`lamp`) | Ancêtre carré à chenilles, un seul œil rond qui s’allume sur signal, « 00 » peint, un panneau manquant | 🟡 |
+| Prototype 02 à roues (`wheeled-proto`) | 0,32 × 0,40 × 0,32 | 298 | bloc poussable | Tambour à dôme vitré et visière sombre, deux roues et une roulette, plaque « 02 » | 🟡 |
+| Prototype 03 à pattes (`legged-proto`) | 0,50 × 0,22 × 0,50 | 228 | décor | Marcheur à six pattes affaissé au sol, une patte cassée posée à côté | 🟡 |
+| Capsule de réveil (`wake-pod`) | 0,70 × 1,00 × 0,90 | 136 | voyant (`lamp`) | Capsule ouverte où R-01 s’est réveillé : empreinte du robot dans le coussin, couvercle relevé, bandeau d’état qui s’allume | 🟡 |
+| Banc d’essai de robot (`test-bench`) | 1,20 × 0,90 × 0,70 | 240 | voyant (`lamp`) | Établi à deux rouleaux, module de chenille posé dessus, boîtier à cadran et voyant | 🟡 |
+| Poste de diagnostic (`diagnostic-station`) | 0,80 × 1,40 × 0,60 | 158 | voyant (`lamp`) | Socle bas à guides de chenilles et empreinte peinte, colonne, écran, câble et fiche | 🟡 |
+| Casiers de robots (`robot-lockers`) | 1,20 × 1,00 × 0,50 | 362 | décor | Six casiers numérotés 00 à 05 ; le 01 est ouvert et vide | 🟡 |
+| Piste d’essai (`test-track`) | 2,00 × 0,04 × 1,00 | 82 | décor | Tapis à deux couloirs, ligne de départ, arrivée en damier, repères et flèches ; plat | 🟡 |
+| Traces de chenilles (`track-marks`) | 1,50 × 0,01 × 0,60 | 88 | décor | Deux bandes de traces d’un petit robot qui tournent sur le sol ; plat | 🟡 |
+| Carnet de chercheur (`researcher-notebook`) | 0,22 × 0,02 × 0,16 | 82 | objet (`item`) | Carnet ouvert : croquis de robot à gauche, notes à droite, une soulignée en rouge | 🟡 |
+| Bac de pièces de robot (`robot-parts-bin`) | 0,50 × 0,30 × 0,35 | 204 | décor | Bac plastique plein : roue, engrenage, module de chenille, étiquette (distinct du bac de pièces détachées) | 🟡 |
+| Chenille de rechange (`spare-track`) | 0,12 × 0,08 × 0,40 | 140 | objet (`item`) | Boucle de chenille à crampons, à ramasser | 🟡 |
+| Plateau d’yeux-caméras (`eye-tray`) | 0,30 × 0,05 × 0,20 | 224 | objet (`item`) | Six modules caméra, un logement vide, une lentille fêlée | 🟡 |
+| Bras démonté sur tréteaux (`arm-on-trestles`) | 0,90 × 0,80 × 0,40 | 236 | décor | Épaule, bras, coude, avant-bras et pince posés sur deux tréteaux, câbles qui pendent | 🟡 |
+| Gabarit de montage (`assembly-jig`) | 0,60 × 0,70 × 0,60 | 236 | décor | Cadre jaune tenant un châssis à moitié monté par deux sangles, fils libres, chenille sur le socle | 🟡 |
+| Caisse d’expédition de robot (`robot-crate`) | 0,60 × 0,50 × 0,60 | 86 | décor | Caisse ouverte : mousse à l’empreinte du robot, vide ; couvercle appuyé sur le côté ; « 01 » | 🟡 |
+| Table à dessin et plan de robot (`blueprint-table`) | 1,20 × 1,10 × 0,80 | 112 | décor | Plan de robot épinglé sur le plateau incliné, règle parallèle, plumier | 🟡 |
+| Tableau d’évolution des robots (`evolution-board`) | 1,40 × 0,90 × 0,04 | 276 | décor | Trois croquis 00 → 01 → 02 au mur, le premier barré | 🟡 |
+| Plaque des prototypes (`prototype-plaque`) | 0,50 × 0,35 × 0,03 | 144 | décor | Plaque en laiton à quatre lignes numérotées, trois barrées en rouge, 01 intacte | 🟡 |
+| Vitrine de prototype (`prototype-showcase`) | 0,80 × 1,60 × 0,50 | 162 | décor | Vitrine (cadre seul) sur socle, tête de prototype, étiquette « 00 » | 🟡 |
+
+Total du lot : 3 774 triangles pour vingt modèles, 189 en moyenne ; le plus lourd est le bloc de casiers (362, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : tableau d’évolution, plaque des prototypes.
+- Plats, sans bloquer le robot : piste d’essai, traces de chenilles, carnet, chenille de rechange, plateau d’yeux.
+- Objets à ramasser (`item`) : carnet, chenille de rechange, plateau d’yeux. Bloc poussable : prototype 02.
+
+Les numéros peints (00, 01, 02, 03, casiers 00 à 05) sont du récit. Ils ne deviennent un indice que si l’auteur de la salle le décide.
+
+Limites du lot 13 :
+
+- Aucun prototype n’est animé : l’œil de R-00 s’allume, rien ne bouge.
+- La vitrine n’a que son cadre, sans vitre.
+- Le premier `parts-bin` du kit garde son nom ; celui du lot 13 s’appelle `robot-parts-bin`.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
