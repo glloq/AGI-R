@@ -135,6 +135,37 @@ export class Mesher {
     this.prims.push({ start: first, end: this.triangles, solid: true });
   }
 
+  /**
+   * Faceted sphere (a closed convex volume): `segments` around its axis, `rings` bands from the
+   * south pole to the north one. The axis leans by `tilt` radians about z, from +y towards +x.
+   * `paint(segment, ring)` colours each facet (maps, stripes): 2 × segments × (rings − 1) triangles.
+   */
+  sphere(center: Vec3, radius: number, segments: number, rings: number, paint: (segment: number, ring: number) => RGB, tilt = 0) {
+    const c = Math.cos(tilt);
+    const s = Math.sin(tilt);
+    const point = (i: number, j: number): Vec3 => {
+      const lat = -Math.PI / 2 + j * Math.PI / rings;
+      const lon = i * 2 * Math.PI / segments;
+      const x = Math.cos(lat) * Math.sin(lon) * radius;
+      const y = Math.sin(lat) * radius;
+      const z = Math.cos(lat) * Math.cos(lon) * radius;
+      return [center[0] + x * c + y * s, center[1] - x * s + y * c, center[2] + z];
+    };
+    const start = this.triangles;
+    for (let j = 0; j < rings; j++) {
+      for (let i = 0; i < segments; i++) {
+        const color = paint(i, j);
+        const a = point(i, j);
+        const b = point(i + 1, j);
+        const p = point(i + 1, j + 1);
+        const q = point(i, j + 1);
+        if (j > 0) this.triangle(a, b, p, color, center);
+        if (j < rings - 1) this.triangle(a, p, q, color, center);
+      }
+    }
+    this.prims.push({ start, end: this.triangles, solid: true });
+  }
+
   /** One flat quad (corners in order around it), facing along `outward`. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: RGB, outward: Vec3) {
     const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];

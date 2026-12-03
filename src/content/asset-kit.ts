@@ -39,7 +39,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'junction-box': '#9aa3a9', 'pedestal-fan': '#d9dde0', 'extractor-fan': '#d9dde0', 'manhole-cover': '#3a3f44', 'drain-grate': '#5b666d',
   'bench-vise': '#2f5d8a', 'tool-pegboard': '#b08d63', hammer: '#2b2b2b', 'adjustable-wrench': '#8b9399', screwdriver: '#c0392b',
   'hand-truck': '#c0392b', 'welding-cart': '#3d4a52', 'hanging-cables': '#1b1f23', 'fallen-ceiling-tile': '#d9d6cc', 'rubble-pile': '#8b8478',
-  'alarm-clock': '#c0392b', thermos: '#2a6f97', 'lunch-box': '#3f8f4a', boombox: '#2a8f8a', 'playing-cards': '#2a6f97', 'desk-globe': '#2a6f97',
+  'alarm-clock': '#c0392b', thermos: '#2a6f97', boombox: '#2a8f8a', 'playing-cards': '#2a6f97', 'desk-globe': '#2a6f97',
 };
 
 const logic: MechanismType[] = [
@@ -185,13 +185,12 @@ export const kitAssets = {
   'adjustable-wrench': { label: 'Clé à molette', size: [0.25, 0.02, 0.07], category: 'décor', mechanisms: ['item'], decor: true },
   screwdriver: { label: 'Tournevis', size: [0.2, 0.025, 0.025], category: 'décor', mechanisms: ['item'], decor: true },
   'hand-truck': { label: 'Diable', size: [0.5, 1.2, 0.45], category: 'décor', mechanisms: [], decor: true },
-  'welding-cart': { label: 'Chariot de soudure', size: [0.5, 1.1, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'welding-cart': { label: 'Chariot de soudure', size: [0.5, 1.1, 0.6], category: 'décor', mechanisms: [], decor: true },
   'hanging-cables': { label: 'Câbles pendants', size: [0.6, 0.8, 0.3], category: 'décor', mechanisms: [], decor: true },
   'fallen-ceiling-tile': { label: 'Dalle de plafond tombée', size: [0.6, 0.03, 0.6], category: 'décor', mechanisms: [], decor: true },
   'rubble-pile': { label: 'Tas de gravats', size: [0.6, 0.3, 0.5], category: 'décor', mechanisms: [], decor: true },
   'alarm-clock': { label: 'Réveil mécanique', size: [0.12, 0.14, 0.06], category: 'décor', mechanisms: ['item'], decor: true },
   thermos: { label: 'Thermos', size: [0.09, 0.3, 0.09], category: 'décor', mechanisms: ['item'], decor: true },
-  'lunch-box': { label: 'Boîte à lunch', size: [0.24, 0.16, 0.14], category: 'décor', mechanisms: ['item'], decor: true },
   boombox: { label: 'Radio-cassette portable', size: [0.5, 0.25, 0.14], category: 'décor', mechanisms: [], decor: true },
   'playing-cards': { label: 'Jeu de cartes étalé', size: [0.4, 0.012, 0.18], category: 'décor', mechanisms: [], decor: true },
   'desk-globe': { label: 'Globe terrestre', size: [0.3, 0.45, 0.3], category: 'décor', mechanisms: [], decor: true },
@@ -305,7 +304,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'shortwave-radio': 'gloss', 'cassette-recorder': 'gloss', dictaphone: 'gloss', 'wall-ac': 'gloss', 'time-clock': 'paint',
   'manhole-cover': 'metal', 'drain-grate': 'metal', 'bench-vise': 'metal', 'adjustable-wrench': 'metal', 'hand-truck': 'metal', 'welding-cart': 'metal',
   'junction-box': 'gloss', 'electric-meter': 'gloss', 'rotary-phone': 'gloss', 'alarm-clock': 'gloss', thermos: 'gloss', boombox: 'gloss', 'desk-globe': 'gloss',
-  'lunch-box': 'metal', 'tool-pegboard': 'matte', 'fallen-ceiling-tile': 'matte', 'rubble-pile': 'matte', 'playing-cards': 'matte', 'hanging-cables': 'matte',
+  'tool-pegboard': 'matte', 'fallen-ceiling-tile': 'matte', 'rubble-pile': 'matte', 'playing-cards': 'matte', 'hanging-cables': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

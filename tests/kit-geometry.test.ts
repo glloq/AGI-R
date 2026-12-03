@@ -36,6 +36,27 @@ describe('géométrie du kit : faces cachées et faces superposées', () => {
     expect(mesher.normals.slice(0, 3)).toEqual([0, 0, 1]);
   });
 
+  it('Mesher.sphere : sphère fermée à facettes peintes, axe incliné', () => {
+    const mesher = new Mesher();
+    const tilt = 0.4;
+    mesher.sphere([1, 2, 3], 0.5, 10, 6, (i, j) => [i / 10, j / 6, 0], tilt);
+    expect(mesher.triangles).toBe(2 * 10 * 5);
+    expect(mesher.prims).toEqual([{ start: 0, end: 100, solid: true }]);
+    for (let t = 0; t < mesher.triangles; t++) {
+      const p = mesher.positions.slice(9 * t, 9 * t + 9);
+      const n = mesher.normals.slice(9 * t, 9 * t + 3);
+      for (let k = 0; k < 9; k += 3) expect(Math.hypot(p[k]! - 1, p[k + 1]! - 2, p[k + 2]! - 3)).toBeCloseTo(0.5, 9);
+      // Outward: the normal points away from the centre.
+      expect(n[0]! * (p[0]! - 1) + n[1]! * (p[1]! - 2) + n[2]! * (p[2]! - 3)).toBeGreaterThan(0);
+    }
+    // The poles lie on the tilted axis.
+    const vertices = Array.from({ length: mesher.positions.length / 3 }, (_, i) => mesher.positions.slice(3 * i, 3 * i + 3));
+    for (const sign of [1, -1]) {
+      const pole = [1 + sign * 0.5 * Math.sin(tilt), 2 + sign * 0.5 * Math.cos(tilt), 3];
+      expect(vertices.some(v => Math.hypot(v[0]! - pole[0]!, v[1]! - pole[1]!, v[2]! - pole[2]!) < 1e-9)).toBe(true);
+    }
+  });
+
   it('Mesher.remove retire des triangles et recale les primitives', () => {
     const mesher = new Mesher();
     mesher.box([0, 0, 0], [1, 1, 1], [1, 0, 0]);
@@ -60,6 +81,43 @@ describe('géométrie du kit : faces cachées et faces superposées', () => {
     // The underside of the lamp is inside the body: that one goes.
     expect(hidden.slice(12).reduce((sum, flag) => sum + flag, 0)).toBe(2);
   });
+
+  /**
+   * Faces are turned away from the centre of their primitive: that is only right if a solid one
+   * is convex. A twisted hexahedron (a blade with a pitch varying along it) is not, and some of its
+   * faces end up turned inside out, invisible from the front.
+   */
+  const concave = (mesher: Mesher) => mesher.prims.flatMap((prim, index) => {
+    if (!prim.solid) return [];
+    const p = mesher.positions;
+    const vertices: number[][] = [];
+    for (let i = prim.start * 9; i < prim.end * 9; i += 3) vertices.push([p[i]!, p[i + 1]!, p[i + 2]!]);
+    let worst = 0;
+    for (let t = prim.start; t < prim.end; t++) {
+      const n = mesher.normals.slice(9 * t, 9 * t + 3);
+      const a = p.slice(9 * t, 9 * t + 3);
+      for (const v of vertices) worst = Math.max(worst, n[0]! * (v[0]! - a[0]!) + n[1]! * (v[1]! - a[1]!) + n[2]! * (v[2]! - a[2]!));
+    }
+    return worst > 1e-6 ? [{ primitive: index, beyond: Number(worst.toFixed(6)) }] : [];
+  });
+
+  it('un volume tordu est repéré comme non convexe', () => {
+    const mesher = new Mesher();
+    mesher.box([0, 0, 0], [1, 1, 1], [1, 0, 0]);
+    // Front corners raised at one end, lowered at the other: a twisted slab.
+    mesher.hexahedron(Array.from({ length: 8 }, (_, i): [number, number, number] =>
+      [i & 1 ? 1 : 0, (i & 2 ? 0.05 : -0.05) + (i & 1 ? 0.5 : -0.5) * (i & 4 ? 1 : -1), i & 4 ? 1 : 0]), [0, 1, 0]);
+    expect(concave(mesher).map(entry => entry.primitive)).toEqual([1]);
+  });
+
+  for (const asset of kitAssetIds) {
+    it(`${asset} : volumes convexes, faces tournées vers l’extérieur`, () => {
+      for (const size of variants(asset)) {
+        const raw = buildKitAsset(asset, spec(asset, size), true);
+        expect([...concave(raw.body), ...concave(raw.light)]).toEqual([]);
+      }
+    });
+  }
 
   for (const asset of kitAssetIds) {
     it(`${asset} : faces cachées retirées, aucune face superposée visible`, () => {

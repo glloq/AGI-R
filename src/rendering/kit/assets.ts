@@ -2010,7 +2010,10 @@ function flatQuad(m: Mesher, cx: number, cz: number, y: number, hw: number, hd: 
   else m.quad(at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd), color, [0, 1, 0]);
 }
 
-/** Rotary phone: sloped base, dial with ten finger holes and a number card, handset on its cradle. */
+/**
+ * Rotary phone: sloped base, dial with ten finger holes, finger stop and number card; the handset
+ * (bar and two round cups) rests on its cradle forks, its coiled cord runs down the left side.
+ */
 const rotaryPhone: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
@@ -2021,19 +2024,23 @@ const rotaryPhone: Builder = ({ body }, { size, color }) => {
   const r = 0.21 * Math.min(w, d);
   const dial: Vec3 = [0, 0, 0.15 * d];
   const plate = top + 0.06 * h;
-  body.prism(dial, 1, top, plate, r, 10, steel);
+  body.prism(dial, 1, top, plate, r, 8, steel);
   for (let i = 0; i < 10; i++) {
     const angle = -0.4 * Math.PI + i * 0.16 * Math.PI;
-    body.disc([Math.sin(angle) * 0.68 * r, plate + skin, dial[2] - Math.cos(angle) * 0.68 * r], 1, 0.14 * r, 6, black, 1);
+    body.disc([Math.sin(angle) * 0.68 * r, plate + skin, dial[2] - Math.cos(angle) * 0.68 * r], 1, 0.14 * r, 5, black, 1);
   }
   body.disc([0, plate + skin, dial[2]], 1, 0.36 * r, 8, white, 1);
   body.box([Math.sin(0.62 * Math.PI) * 0.9 * r, plate + 0.03 * h, dial[2] - Math.cos(0.62 * Math.PI) * 0.9 * r], [0.08 * r, 0.06 * h, 0.08 * r], steel);
-  // Cradle forks and handset.
-  for (const x of [-0.3, 0.3]) put(body, [x - 0.04, x + 0.04], [0.45, 0.7], [-0.33, -0.23], c.dark);
-  put(body, [-0.44, 0.44], [0.72, 0.84], [-0.36, -0.2], c.base);
-  for (const x of [-0.4, 0.4]) put(body, [x - 0.08, x + 0.08], [0.6, 0.86], [-0.4, -0.16], c.base);
+  // Cradle forks, handset bar and its two cups (wider at the mouth, turned down).
+  for (const x of [-0.27, 0.27]) put(body, [x - 0.04, x + 0.04], [0.5, 0.7], [-0.32, -0.24], c.dark);
+  put(body, [-0.4, 0.4], [0.7, 0.82], [-0.34, -0.22], c.base);
+  const cup = 0.13 * Math.min(w, d);
+  for (const x of [-0.36, 0.36]) body.prism([x * w, 0, -0.28 * d], 1, y0 + 0.54 * h, y0 + 0.8 * h, cup, 8, c.base, 0.7 * cup);
+  // Coiled cord: a zigzag from the left cup down the side into the base.
   const k = 0.02 * Math.min(w, h, d);
-  rod(body, [-0.4 * w, y0 + 0.62 * h, -0.28 * d], [-0.4 * w, y0 + 0.2 * h, -0.3 * d], k, black);
+  const cord: Vec3[] = [[-0.36, 0.6, -0.28], [-0.47, 0.46, -0.2], [-0.47, 0.34, -0.36], [-0.47, 0.22, -0.2], [-0.42, 0.1, -0.28]]
+    .map(([x, y, z]): Vec3 => [x! * w, y0 + y! * h, z! * d]);
+  for (let i = 0; i < cord.length - 1; i++) rod(body, cord[i]!, cord[i + 1]!, k, black);
 };
 
 /** Letter tray: three shelves between two side panels, papers in the bottom and top ones. */
@@ -2143,49 +2150,42 @@ const junctionBox: Builder = ({ body }, { size, color }) => {
   });
 };
 
-/** Pedestal fan: weighted base, pole, closed motor housing, three blades behind a ring guard with a cross. */
+/**
+ * Pedestal fan without its guard: round foot, pole with its height collar, motor pod, and a large
+ * three-bladed propeller (pitched blades, wide and swept at the tip) on its hub.
+ */
 const pedestalFan: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const y0 = -h / 2;
   const k = Math.min(w, d);
-  const R = Math.min(0.46 * w, 0.3 * h);
+  const R = Math.min(0.45 * w, 0.32 * h);
   const cy = h / 2 - R;
-  const rt = 0.04 * R;
-  const rz = Math.min(rt, 0.05 * d);
-  const ring = R - 2 * rt;
-  const zf = 0.3 * d;
   body.prism([0, 0, 0], 1, y0, y0 + 0.03 * h, 0.45 * k, 10, c.dark, 0.4 * k);
-  const pz = -Math.min(0.25 * d, 0.3 * k);
-  body.prism([0, 0, pz], 1, y0 + 0.03 * h, cy - 0.5 * R, 0.03 * k, 6, steel);
+  const pz = -Math.max(0.1 * d, Math.min(0.25 * d, 0.3 * k));
+  const motor = Math.min(0.24 * R, 0.2 * d);
+  body.prism([0, 0, pz], 1, y0 + 0.03 * h, cy - 0.5 * motor, 0.03 * k, 6, steel);
   body.prism([0, 0, pz], 1, y0 + 0.45 * h, y0 + 0.5 * h, 0.05 * k, 6, c.dark);
-  body.prism([0, cy, 0], 2, -0.45 * d, -0.05 * d, 0.4 * R, 10, c.base, 0.95 * R);
-  body.disc([0, cy, -0.05 * d + skin], 2, 0.88 * R, 10, darkSteel, 1);
-  body.prism([0, cy, 0], 2, -0.05 * d, 0.22 * d, 0.16 * R, 8, steel);
+  body.prism([0, cy, 0], 2, -0.45 * d, -0.3 * d, 0.6 * motor, 8, c.dark, motor);
+  body.prism([0, cy, 0], 2, -0.3 * d, 0.02 * d, motor, 8, c.base);
+  body.prism([0, cy, 0], 2, 0.02 * d, 0.2 * d, 0.6 * motor, 8, steel);
+  body.prism([0, cy, 0], 2, 0.2 * d, 0.27 * d, 0.6 * motor, 8, c.base, 0.25 * motor);
+  // Blades: flat pitched plates (z rises across the chord), so each one stays convex: a twisted
+  // blade is not, and its faces would be turned inside out.
+  const pitch = Math.min(0.6, 0.6 * d / R);
+  const thick = 0.012 * d;
   for (let i = 0; i < 3; i++) {
-    const a = i * 2 * Math.PI / 3;
+    const a = Math.PI / 2 + i * 2 * Math.PI / 3;
+    // Corner index: tip (1), leading edge (2), front face (4).
     const corner = (index: number): Vec3 => {
-      const reach = index & 1 ? 0.82 * R : 0.18 * R;
-      const chord = index & 1 ? 0.5 * R : 0.25 * R;
-      const edge = index & 2 ? 0.5 : -0.5;
-      const x = reach;
-      const y = edge * chord;
-      return [Math.cos(a) * x - Math.sin(a) * y, cy + Math.sin(a) * x + Math.cos(a) * y, 0.1 * d + edge * 0.08 * d + (index & 4 ? 0.012 : -0.012) * d];
+      const tip = (index & 1) !== 0;
+      const x = tip ? 0.97 * R : 0.4 * motor;
+      const y = (index & 2 ? 0.5 : -0.5) * (tip ? 0.62 * R : 0.3 * R) - (tip ? 0.12 * R : 0);
+      const z = 0.11 * d + pitch * y + (index & 4 ? thick : -thick);
+      return [Math.cos(a) * x - Math.sin(a) * y, cy + Math.sin(a) * x + Math.cos(a) * y, z];
     };
-    body.hexahedron(Array.from({ length: 8 }, (_, index) => corner(index)), c.light);
+    body.hexahedron(Array.from({ length: 8 }, (_, index) => corner(index)), c.dark);
   }
-  for (let i = 0; i < 8; i++) {
-    const a = (i + 0.5) * Math.PI / 4;
-    const b = (i + 1.5) * Math.PI / 4;
-    const p: Vec3 = [Math.cos(a) * ring, cy + Math.sin(a) * ring, zf];
-    const q: Vec3 = [Math.cos(b) * ring, cy + Math.sin(b) * ring, zf];
-    const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const u: Vec3 = [(q[0] - p[0]) / len, (q[1] - p[1]) / len, 0];
-    body.orientedBox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, zf], [u, [-u[1], u[0], 0], [0, 0, 1]], [len / 2 + rt, rt, rz], steel);
-  }
-  body.box([0, cy, zf], [2 * ring, 1.4 * rt, 1.6 * rz], steel);
-  body.box([0, cy, zf], [1.4 * rt, 2 * ring, 1.6 * rz], steel);
-  body.disc([0, cy, zf + 0.8 * rz + skin], 2, 0.15 * R, 8, c.base, 1);
 };
 
 /** Round extractor in a square wall plate: housing, dark grille, five slats and a hub. */
@@ -2272,31 +2272,61 @@ const benchVise: Builder = ({ body }, { size, color }) => {
   for (const sx of [-1, 1]) body.prism([0, sy, 0.46 * d], 0, sx > 0 ? 0.42 * w : -0.48 * w, sx > 0 ? 0.48 * w : -0.42 * w, Math.min(0.04 * k, 0.035 * d), 6, darkSteel);
 };
 
-/** Tool pegboard: painted outlines and their tools; the hammer is missing, only its outline is left. */
+/**
+ * Tool pegboard: a hammer, three pliers (standard, long-nose, cutting), a set of four combination
+ * wrenches (open end up, ring end down, by size), three screwdrivers and an adjustable wrench.
+ * Tools are placed in fractions of the board: x from −0.5 to 0.5, y from 0 (bottom) to 1 (top).
+ */
 const toolPegboard: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const put = fitted(size);
   const front = -0.2;
+  const z0 = front * d;
   put(body, [-0.5, 0.5], [0, 1], [-0.5, front], c.base);
-  const outline = rgb('#3d2a1e');
-  type Part = readonly [x0: number, x1: number, y0: number, y1: number, depth: number, color: RGB];
-  const tools: readonly (readonly Part[])[] = [
-    [[-0.4, -0.36, 0.2, 0.75, 0, wood], [-0.45, -0.31, 0.75, 0.85, 0, steel]],
-    [[-0.22, -0.19, 0.2, 0.8, 0.12, steel], [-0.25, -0.16, 0.8, 0.88, 0.12, steel], [-0.25, -0.16, 0.14, 0.2, 0.12, steel]],
-    [[-0.04, 0, 0.55, 0.85, 0.25, alarm], [-0.026, -0.014, 0.2, 0.55, 0.1, steel]],
-    [[0.1, 0.3, 0.25, 0.7, 0.06, steel], [0.12, 0.28, 0.7, 0.85, 0.2, rgb('#2f4858')]],
-    [[0.38, 0.41, 0.2, 0.6, 0.18, alarm], [0.43, 0.46, 0.2, 0.6, 0.18, rgb('#2a6f97')], [0.38, 0.46, 0.6, 0.8, 0.14, steel]],
-  ];
-  const mx = 0.012;
-  const my = 0.02;
-  tools.forEach((parts, index) => {
-    for (const [x0, x1, py0, py1, depth, tint] of parts) {
-      body.face([(x0 + x1) / 2 * w, ((py0 + py1) / 2 - 0.5) * h, front * d + skin], [(x1 - x0 + 2 * mx) * w, (py1 - py0 + 2 * my) * h, 0], 2, 1, outline);
-      // The hammer (first tool) is missing.
-      if (index > 0) put(body, [x0, x1], [py0, py1], [front, front + 0.3 + depth], tint);
-    }
+  const slab = (x0: number, x1: number, y0: number, y1: number, t: number, tint: RGB) => put(body, [x0, x1], [y0, y1], [front, front + t], tint);
+  const at = (x: number, y: number, z: number): Vec3 => [x * w, (y - 0.5) * h, z];
+  const half = Math.min(0.12 * d, 0.006 * w, 0.012 * h);
+  const bar = (x0: number, y0: number, x1: number, y1: number, tint: RGB) => rod(body, at(x0, y0, z0 + half), at(x1, y1, z0 + half), half, tint);
+  const blue = rgb('#2a6f97');
+  // Hammer.
+  slab(-0.43, -0.4, 0.12, 0.74, 0.2, wood);
+  slab(-0.47, -0.35, 0.74, 0.86, 0.4, steel);
+  // Pliers: two grips meeting at the pivot, then the jaws.
+  const pliers = [[-0.29, 0.014, 0.74, alarm], [-0.21, 0.009, 0.84, blue], [-0.13, 0.018, 0.66, hazard]] as const;
+  for (const [x, jaw, top, grip] of pliers) {
+    for (const side of [-1, 1]) bar(x + side * 0.028, 0.12, x + side * 0.008, 0.5, grip);
+    slab(x - jaw, x + jaw, 0.5, top, 0.3, steel);
+  }
+  // Combination wrenches hanging from the top row, smallest first.
+  const ring = (x: number, y: number, radius: number) => {
+    body.prism(at(x, y, 0), 2, z0, z0 + 0.2 * d, radius, 6, steel, radius, 0);
+    body.disc(at(x, y, z0 + 0.2 * d + skin), 2, 0.5 * radius, 6, black, 1, 0);
+  };
+  [0.03, 0.034, 0.038, 0.042].forEach((s, i) => {
+    const x = -0.04 + i * 0.06;
+    const top = 0.86;
+    const bottom = top - 0.5 - 0.06 * i;
+    const hy = 1.2 * s * w / h;
+    const radius = Math.min(0.5 * s * w, 0.5 * hy * h);
+    slab(x - s / 2, x + s / 2, top - hy, top, 0.2, steel);
+    body.face(at(x, top - 0.3 * hy, z0 + 0.2 * d + skin), [0.4 * s * w, 0.6 * hy * h, 0], 2, 1, black);
+    slab(x - 0.22 * s, x + 0.22 * s, bottom + radius / h, top - hy, 0.16, steel);
+    ring(x, bottom + radius / h, radius);
   });
+  // Screwdrivers: handle up, shaft down.
+  const drivers = [[0.21, 0.26, alarm], [0.26, 0.32, hazard], [0.31, 0.38, blue]] as const;
+  for (const [x, tip, grip] of drivers) {
+    slab(x - 0.014, x + 0.014, 0.6, 0.84, 0.4, grip);
+    slab(x - 0.004, x + 0.004, tip, 0.6, 0.2, steel);
+  }
+  // Adjustable wrench: handle with its hole, head, fixed and moving jaws, worm.
+  slab(0.405, 0.435, 0.16, 0.62, 0.2, steel);
+  slab(0.385, 0.455, 0.62, 0.72, 0.24, steel);
+  slab(0.385, 0.405, 0.72, 0.86, 0.24, steel);
+  slab(0.435, 0.455, 0.72, 0.8, 0.24, steel);
+  body.face(at(0.42, 0.67, z0 + 0.24 * d + skin), [0.012 * w, 0.06 * h, 0], 2, 1, darkSteel);
+  body.disc(at(0.42, 0.22, z0 + 0.2 * d + skin), 2, Math.min(0.008 * w, 0.03 * h), 6, black, 1);
 };
 
 /** Hammer lying on its side: wooden handle, rubber grip, head with striking face and claw. */
@@ -2366,31 +2396,60 @@ const handTruck: Builder = ({ body }, { size, color }) => {
   body.prism(wheel, 0, -0.41 * w, 0.41 * w, 0.15 * R, 6, steel);
 };
 
-/** Welding cart: two gas bottles (oxygen, acetylene) strapped to a frame with handle, wheels and hoses. */
+/**
+ * Welding cart: oxygen and acetylene bottles strapped on a two-wheeled cart, their two hoses
+ * gathered by a clamp into one hose that runs down, coils on the floor in front and ends at the
+ * torch lying there. The cart keeps the back two thirds of the box, the coil and torch the front.
+ */
 const weldingCart: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.46, 0.46], [0.03, 0.08], [-0.45, 0.4], c.dark);
-  put(body, [-0.1, 0.1], [0, 0.03], [0.3, 0.4], c.dark);
-  for (const x of [-0.41, 0.41]) put(body, [x - 0.03, x + 0.03], [0.08, 0.99], [-0.45, -0.35], c.base);
-  put(body, [-0.44, 0.44], [0.95, 0.99], [-0.45, -0.35], c.base);
-  put(body, [-0.38, 0.38], [0.6, 0.64], [-0.35, -0.2], c.dark);
-  const R = Math.min(0.08 * h, 0.2 * d, 0.12 * w);
-  for (const sx of [-1, 1]) body.prism([0, y0 + R, -0.5 * d + R], 0, sx > 0 ? 0.4 * w : -0.5 * w, sx > 0 ? 0.5 * w : -0.4 * w, R, 10, black);
-  const r = Math.min(0.2 * w, 0.35 * d);
+  put(body, [-0.46, 0.46], [0.03, 0.08], [-0.47, 0.1], c.dark);
+  put(body, [-0.1, 0.1], [0, 0.03], [0.03, 0.1], c.dark);
+  for (const x of [-0.41, 0.41]) put(body, [x - 0.03, x + 0.03], [0.08, 0.99], [-0.47, -0.4], c.base);
+  put(body, [-0.44, 0.44], [0.95, 0.99], [-0.47, -0.4], c.base);
+  put(body, [-0.38, 0.38], [0.6, 0.64], [-0.4, -0.3], c.dark);
+  const R = Math.min(0.08 * h, 0.13 * d, 0.12 * w);
+  for (const sx of [-1, 1]) body.prism([0, y0 + R, -0.5 * d + R], 0, sx > 0 ? 0.4 * w : -0.5 * w, sx > 0 ? 0.5 * w : -0.4 * w, R, 8, black);
+  const r = Math.min(0.2 * w, 0.23 * d);
+  const zb = -0.17 * d;
   const bottles = [[-0.22, black, white], [0.22, rgb('#7a2a2a'), rgb('#5a1f1f')]] as const;
   for (const [x, bodyColor, shoulder] of bottles) {
-    const at: Vec3 = [x * w, 0, 0];
+    const at: Vec3 = [x * w, 0, zb];
     body.prism(at, 1, y0 + 0.08 * h, y0 + 0.78 * h, r, 8, bodyColor);
     body.prism(at, 1, y0 + 0.78 * h, y0 + 0.88 * h, r, 8, shoulder, 0.3 * r);
-    body.box([x * w, y0 + 0.92 * h, 0], [0.5 * r, 0.08 * h, 0.5 * r], steel);
-    body.prism([x * w, y0 + 0.93 * h, 0], 2, 0.25 * r, 0.6 * r, 0.15 * r, 6, steel);
+    body.box([x * w, y0 + 0.92 * h, zb], [0.5 * r, 0.08 * h, 0.5 * r], steel);
+    body.prism([x * w, y0 + 0.93 * h, zb], 2, zb + 0.25 * r, zb + 0.6 * r, 0.15 * r, 6, steel);
   }
-  const hose = Math.min(0.012, 0.03 * r);
-  rod(body, [-0.22 * w, y0 + 0.93 * h, 0.6 * r], [-0.1 * w, y0 + 0.4 * h, 0.42 * d], hose, rgb('#2a6f97'));
-  rod(body, [0.22 * w, y0 + 0.93 * h, 0.6 * r], [0.05 * w, y0 + 0.38 * h, 0.42 * d], hose, alarm);
+  // The two hoses meet at a clamp in front of the bottles and go on as one.
+  const hose = Math.min(0.012, 0.02 * Math.min(w, d), 0.01 * h);
+  const clamp: Vec3 = [0, y0 + 0.7 * h, zb + 0.95 * r];
+  rod(body, [-0.22 * w, y0 + 0.93 * h, zb + 0.6 * r], clamp, hose, rgb('#2a6f97'));
+  rod(body, [0.22 * w, y0 + 0.93 * h, zb + 0.6 * r], clamp, hose, alarm);
+  body.box(clamp, [4 * hose, 5 * hose, 3 * hose], steel);
+  // Coil on the floor: one turn and a half, the hose arriving at its back.
+  const rc = Math.min(0.17 * w, 0.13 * d);
+  const coil = (k: number): Vec3 => {
+    const turn = k / 6;
+    const radius = turn < 1 ? rc : 0.8 * rc;
+    // Lifted by half a hose: the slanting segments of the second turn must not dip under the floor.
+    const y = y0 + (turn < 1 ? 1.5 : 3.5) * hose;
+    const a = k * Math.PI / 3;
+    return [-0.2 * w + Math.sin(a) * radius, y, 0.3 * d - Math.cos(a) * radius];
+  };
+  rod(body, clamp, coil(0), hose, black);
+  for (let k = 0; k < 9; k++) rod(body, coil(k), coil(k + 1), hose, black);
+  // Torch lying on the floor: grip, valve ring, neck and nozzle.
+  const rt = Math.min(0.022, 0.05 * w, 0.04 * d);
+  const ty = y0 + rt;
+  const tz = 0.38 * d;
+  rod(body, coil(9), [0.1 * w, ty, tz], hose, black);
+  body.prism([0, ty, tz], 0, 0.1 * w, 0.3 * w, rt, 6, darkSteel);
+  body.prism([0, ty, tz], 0, 0.3 * w, 0.33 * w, 0.8 * rt, 6, copper);
+  rod(body, [0.33 * w, ty, tz], [0.42 * w, ty, 0.43 * d], 0.35 * rt, steel);
+  rod(body, [0.42 * w, ty, 0.43 * d], [0.46 * w, y0 + 0.6 * rt, 0.46 * d], 0.5 * rt, copper);
 };
 
 /** Cables hanging from a broken ceiling box: five sheaths, two of them bent, bare copper at three ends. */
@@ -2442,48 +2501,86 @@ const fallenCeilingTile: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Rubble pile: a mound with concrete and brick chunks around it and a bent rebar. */
+/**
+ * Rubble pile: a heap in two skewed mounds, tumbled concrete and brick chunks lying on it (some
+ * rolled to the foot), a broken slab leaning on the heap, two bent rebars.
+ */
 const rubblePile: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const y0 = -h / 2;
   const s = Math.min(w, d);
-  body.frustum([0, y0 + 0.3 * h, 0], [0.9 * w, 0.6 * h, 0.85 * d], [0.4 * w, 0.35 * d], c.base, [0.04 * w, -0.03 * d]);
+  // Mound: a turned rectangle and a smaller copy of it higher up, so the sides stay flat. Turned in
+  // fractions of the box, then stretched to it: a flat box gets a sheared heap, never an overflow.
+  const mound = (cx: number, cz: number, bottom: number, top: number, hw: number, hd: number, angle: number, scale: number, shift: readonly [number, number], tint: RGB) => {
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
+      const up = (index & 2) !== 0;
+      const k = up ? scale : 1;
+      const x = (index & 1 ? 1 : -1) * hw * k;
+      const z = (index & 4 ? 1 : -1) * hd * k;
+      return [(cx + ca * x - sa * z + (up ? shift[0] : 0)) * w, y0 + (up ? top : bottom) * h, (cz + sa * x + ca * z + (up ? shift[1] : 0)) * d];
+    }), tint);
+  };
+  mound(0, 0, 0, 0.55, 0.43, 0.39, 0.12, 0.35, [0.05, -0.04], c.base);
+  mound(-0.1, 0.02, 0.3, 0.8, 0.2, 0.18, -0.5, 0.4, [0.04, 0], c.dark);
   const brick = rgb('#9c4a3a');
+  const tumbled = (fx: number, bottom: number, fz: number, half: Vec3, yaw: number, pitch: number, tint: RGB) => {
+    const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)];
+    const rise = Math.abs(sp) * half[0] + cp * half[1];
+    // A flat box keeps the top chunk under its lid.
+    body.orientedBox([fx * w, Math.min(y0 + bottom * h + rise + skin, h / 2 - rise), fz * d],
+      [[cy * cp, sp, sy * cp], [-cy * sp, cp, -sy * sp], [-sy, 0, cy]], half, tint);
+  };
   const chunks = [
-    [-0.32, 0.18, 0, 0.1, 0.07, 0.22, 0.4, c.light], [0.3, -0.15, 0, 0.09, 0.06, 0.18, 1.1, brick],
-    [0.05, 0.25, 0.25, 0.08, 0.06, 0.16, 2, c.dark], [-0.12, -0.2, 0.3, 0.1, 0.08, 0.2, 0.8, c.light],
-    [0.1, -0.02, 0.55, 0.08, 0.07, 0.2, 2.6, brick], [0.33, 0.25, 0, 0.07, 0.05, 0.14, 1.7, c.dark],
+    [-0.33, 0, 0.24, 0.09, 0.06, 0.07, 0.4, 0.3, c.light], [0.32, 0, -0.16, 0.08, 0.05, 0.06, 1.1, -0.25, brick],
+    [0.3, 0, 0.25, 0.06, 0.05, 0.05, 1.7, 0.5, c.dark], [-0.1, 0.38, 0.2, 0.08, 0.06, 0.07, 2, 0.35, c.light],
+    [0.12, 0.45, -0.12, 0.09, 0.06, 0.07, 0.8, -0.3, brick], [-0.26, 0.26, -0.16, 0.08, 0.05, 0.06, 2.6, 0.2, c.dark],
+    [-0.04, 0.74, 0, 0.07, 0.05, 0.06, 1.4, 0.4, brick],
   ] as const;
-  for (const [fx, fz, bottom, a, b, half, angle, tint] of chunks) {
-    const u: Vec3 = [Math.cos(angle), 0, Math.sin(angle)];
-    body.orientedBox([fx * w, y0 + bottom * h + skin + half * h, fz * d], [u, [0, 1, 0], [-u[2], 0, u[0]]], [a * s, half * h, b * s], tint);
-  }
-  rod(body, [-0.1 * w, y0 + 0.4 * h, 0.05 * d], [0.25 * w, y0 + 0.85 * h, -0.1 * d], 0.012 * s, rust);
+  for (const [fx, bottom, fz, a, b, t, yaw, pitch, tint] of chunks) tumbled(fx, bottom, fz, [a * s, b * s, t * s], yaw, pitch, tint);
+  // Broken slab leaning on the heap, thin along its second axis.
+  tumbled(0.18, 0, 0.18, [0.15 * s, 0.025 * s, 0.11 * s], 0.5, 0.6, c.light);
+  const k = 0.012 * s;
+  rod(body, [-0.05 * w, y0 + 0.45 * h, 0.02 * d], [0.12 * w, y0 + 0.95 * h, -0.05 * d], k, rust);
+  rod(body, [0.12 * w, y0 + 0.95 * h, -0.05 * d], [0.26 * w, y0 + 0.86 * h, -0.02 * d], k, rust);
+  rod(body, [0.2 * w, y0 + 0.15 * h, 0.22 * d], [0.34 * w, y0 + 0.45 * h, 0.34 * d], k, rust);
 };
 
-/** Mechanical alarm clock, hands stopped at ten to five: two bells and their hammer, legs, winding key. */
+/** A flat hand in the plane z = `z`, facing +z: two triangles where a bar would cost twelve. */
+function flatHand(m: Mesher, cx: number, cy: number, z: number, angle: number, length: number, width: number, color: RGB) {
+  const u = [Math.sin(angle), Math.cos(angle)] as const;
+  const v = [-u[1] * width / 2, u[0] * width / 2] as const;
+  const at = (s: number, side: number): Vec3 => [cx + u[0] * s * length + side * v[0], cy + u[1] * s * length + side * v[1], z];
+  m.quad(at(0, -1), at(1, -1), at(1, 1), at(0, 1), color, [0, 0, 1]);
+}
+
+/**
+ * Mechanical alarm clock, hands stopped at ten to five: octagonal case, painted bezel and dial,
+ * two bells and their hammer, square legs, winding key. Flat dial details keep it near 120 triangles.
+ */
 const alarmClock: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const y0 = -h / 2;
   const r = 0.38 * Math.min(w, h);
   const cy = y0 + 0.1 * h + r;
-  const thick = Math.min(0.003, 0.04 * d);
-  const face = Math.min(0.35 * d, 0.5 * d - 3 * skin - thick);
-  body.prism([0, cy, 0], 2, -0.4 * d, 0.5 * face, r, 12, c.base);
-  body.prism([0, cy, 0], 2, 0.5 * face, face, r, 12, steel);
-  body.disc([0, cy, face + skin], 2, 0.84 * r, 12, white, 1);
+  const face = Math.min(0.35 * d, 0.5 * d - 6 * skin);
+  body.prism([0, cy, 0], 2, -0.4 * d, face, r, 8, c.base);
+  body.disc([0, cy, face + skin], 2, 0.94 * r, 8, steel, 1);
+  body.disc([0, cy, face + 2 * skin], 2, 0.8 * r, 8, white, 1);
   for (let i = 0; i < 4; i++) {
     const a = i * Math.PI / 2;
-    body.face([Math.sin(a) * 0.68 * r, cy + Math.cos(a) * 0.68 * r, face + 2 * skin], [0.08 * r, 0.08 * r, 0], 2, 1, black);
+    body.face([Math.sin(a) * 0.66 * r, cy + Math.cos(a) * 0.66 * r, face + 3 * skin], [0.08 * r, 0.08 * r, 0], 2, 1, black);
   }
-  hand(body, [0, cy, face + 2 * skin], (4 + 50 / 60) / 12 * 2 * Math.PI, 0.42 * r, 0.08 * r, thick, black);
-  hand(body, [0, cy, face + 2 * skin], 50 / 60 * 2 * Math.PI, 0.62 * r, 0.06 * r, thick, black);
+  flatHand(body, 0, cy, face + 4 * skin, (4 + 50 / 60) / 12 * 2 * Math.PI, 0.42 * r, 0.09 * r, black);
+  flatHand(body, 0, cy, face + 5 * skin, 50 / 60 * 2 * Math.PI, 0.62 * r, 0.06 * r, black);
   const bell = Math.min(0.32 * r, 0.4 * d);
+  const leg = Math.min(0.14 * r, 0.4 * d);
   for (const sx of [-1, 1]) {
-    body.prism([sx * 0.55 * r, 0, -0.05 * d], 1, cy + 0.72 * r, cy + 1.12 * r, bell, 8, steel, 0.35 * bell);
-    body.prism([sx * 0.55 * r, 0, 0], 1, y0, cy - 0.8 * r, Math.min(0.1 * r, 0.3 * d), 6, steel);
+    body.prism([sx * 0.55 * r, 0, -0.05 * d], 1, cy + 0.72 * r, cy + 1.12 * r, bell, 6, steel, 0.35 * bell);
+    body.box([sx * 0.55 * r, (y0 + cy - 0.8 * r) / 2, 0], [leg, cy - 0.8 * r - y0, leg], steel);
   }
   body.box([0, cy + 1.02 * r, -0.05 * d], [0.12 * r, 0.2 * r, Math.min(0.12 * r, 0.3 * d)], steel);
   body.box([0, cy, -0.45 * d], [0.3 * r, 0.3 * r, 0.1 * d], steel);
@@ -2500,22 +2597,6 @@ const thermos: Builder = ({ body }, { size, color }) => {
   body.prism([0, 0, 0], 1, y0 + 0.4 * h, y0 + 0.46 * h, 0.97 * r, 10, white);
   body.prism([0, 0, 0], 1, y0 + 0.76 * h, y0 + 0.84 * h, 0.94 * r, 10, c.base, 0.7 * r);
   body.prism([0, 0, 0], 1, y0 + 0.84 * h, h / 2, 0.8 * r, 10, steel, 0.76 * r);
-};
-
-/** Domed lunch box: base, rounded lid, carry handle, two latches and a sticker. */
-const lunchBox: Builder = ({ body }, { size, color }) => {
-  const c = shades(color);
-  const [w, h, d] = size;
-  const y0 = -h / 2;
-  const front = 0.5 * d - skin;
-  const split = y0 + 0.6 * h;
-  body.box([0, (y0 + split) / 2, -skin / 2], [w, split - y0, d - skin], c.base);
-  const r = Math.min(0.48 * d, 0.3 * h);
-  body.prism([0, split, 0], 0, -0.48 * w, 0.48 * w, r, 10, c.dark);
-  for (const x of [-0.25, 0.25]) body.box([x * w, (split + 0.85 * r + h / 2 - 0.04 * h) / 2, 0], [0.04 * w, h / 2 - 0.04 * h - split - 0.85 * r, 0.06 * d], steel);
-  body.box([0, h / 2 - 0.02 * h, 0], [0.56 * w, 0.04 * h, 0.1 * d], black);
-  for (const x of [-0.3, 0.3]) body.face([x * w, y0 + 0.5 * h, front], [0.08 * w, 0.16 * h, skin], 2, 1, steel);
-  body.face([0, y0 + 0.28 * h, front], [0.24 * w, 0.24 * h, skin], 2, 1, rgb('#f4e285'));
 };
 
 /** Boombox: two speakers with their cones, central cassette deck, keys on top, carry handle, aerial. */
@@ -2567,32 +2648,13 @@ const playingCards: Builder = ({ body }, { size, color }) => {
   });
 };
 
-/** A patch on facet `i` of a vertical prism side, pushed out of it by `skin` (globe continents). */
-function facetPatch(m: Mesher, segments: number, i: number, ring1: readonly [number, number], ring2: readonly [number, number],
-  u: readonly [number, number], v: readonly [number, number], color: RGB) {
-  const phase = Math.PI / segments;
-  const at = (k: number, [r, y]: readonly [number, number]): Vec3 => {
-    const angle = phase + k * 2 * Math.PI / segments;
-    return [Math.sin(angle) * r, y, Math.cos(angle) * r];
-  };
-  const a0 = at(i, ring1);
-  const a1 = at(i + 1, ring1);
-  const b0 = at(i, ring2);
-  const b1 = at(i + 1, ring2);
-  const mix3 = (p: Vec3, q: Vec3, t: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
-  const P = (s: number, t: number) => mix3(mix3(a0, a1, s), mix3(b0, b1, s), t);
-  const mid = phase + (i + 0.5) * 2 * Math.PI / segments;
-  const e1 = [a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]];
-  const e2 = [b0[0] - a0[0], b0[1] - a0[1], b0[2] - a0[2]];
-  let n: Vec3 = [e1[1]! * e2[2]! - e1[2]! * e2[1]!, e1[2]! * e2[0]! - e1[0]! * e2[2]!, e1[0]! * e2[1]! - e1[1]! * e2[0]!];
-  const length = Math.hypot(...n);
-  n = [n[0] / length, n[1] / length, n[2] / length];
-  if (n[0] * Math.sin(mid) + n[2] * Math.cos(mid) < 0) n = [-n[0], -n[1], -n[2]];
-  const out = (p: Vec3): Vec3 => [p[0] + n[0] * skin, p[1] + n[1] * skin, p[2] + n[2] * skin];
-  m.quad(out(P(u[0], v[0])), out(P(u[1], v[0])), out(P(u[1], v[1])), out(P(u[0], v[1])), color, n);
-}
+/** Desk globe map, one facet per letter, from the south pole band up: ocean, grass, sand, ice. */
+const globeMap = ['iiiiiiiiii', 'oggooooogo', 'gsgoooogso', 'sooooggogg', 'goooogggog', 'iiiiiiiiii'];
 
-/** Desk globe: round foot, stem, half meridian with its pins, faceted globe with a few continents. */
+/**
+ * Desk globe: round wooden foot, stem, faceted globe on an axis leaning by 23.5°, continents painted
+ * on its facets, ice caps at the poles; the half meridian runs from pin to pin, held under the globe.
+ */
 const deskGlobe: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
@@ -2601,31 +2663,18 @@ const deskGlobe: Builder = ({ body }, { size, color }) => {
   const t = 0.06 * R;
   const arc = R + 3 * t;
   const gy = h / 2 - arc - t - 0.01 * h;
-  body.prism([0, 0, 0], 1, y0, y0 + 0.05 * h, 0.42 * Math.min(w, d), 10, wood, 0.36 * Math.min(w, d));
-  body.prism([0, 0, 0], 1, y0 + 0.05 * h, gy - arc, 0.08 * R, 6, steel);
-  const n = 10;
-  const ring = 0.93 * R;
-  body.prism([0, gy, 0], 1, gy - 0.85 * R, gy - 0.35 * R, 0.55 * R, n, c.base, ring);
-  body.prism([0, gy, 0], 1, gy - 0.35 * R, gy + 0.35 * R, ring, n, c.base);
-  body.prism([0, gy, 0], 1, gy + 0.35 * R, gy + 0.85 * R, ring, n, c.base, 0.55 * R);
-  const band = [[ring, gy - 0.35 * R], [ring, gy + 0.35 * R]] as const;
-  const north = [[ring, gy + 0.35 * R], [0.55 * R, gy + 0.85 * R]] as const;
-  const south = [[0.55 * R, gy - 0.85 * R], [ring, gy - 0.35 * R]] as const;
-  facetPatch(body, n, 0, band[0], band[1], [0.15, 0.85], [0.2, 0.9], grass);
-  facetPatch(body, n, 1, band[0], band[1], [0.05, 0.6], [0.4, 0.95], sand);
-  facetPatch(body, n, 4, band[0], band[1], [0.2, 0.9], [0.05, 0.7], grass);
-  facetPatch(body, n, 5, band[0], band[1], [0.1, 0.5], [0.3, 0.8], grass);
-  facetPatch(body, n, 0, north[0], north[1], [0.2, 0.8], [0.05, 0.7], grass);
-  facetPatch(body, n, 4, north[0], north[1], [0.1, 0.9], [0.1, 0.6], sand);
-  facetPatch(body, n, 7, band[0], band[1], [0.2, 0.7], [0.15, 0.6], grass);
-  facetPatch(body, n, 1, south[0], south[1], [0.25, 0.85], [0.3, 0.95], grass);
-  const points = Array.from({ length: 5 }, (_, i): Vec3 => {
-    const a = -Math.PI / 2 + i * Math.PI / 4;
-    return [-Math.cos(a) * arc, gy + Math.sin(a) * arc, 0];
-  });
-  for (let i = 0; i < 4; i++) rod(body, points[i]!, points[i + 1]!, t, steel);
-  body.prism([0, 0, 0], 1, gy + 0.85 * R, gy + arc, 0.08 * R, 6, steel);
-  body.prism([0, 0, 0], 1, gy - arc, gy - 0.85 * R, 0.08 * R, 6, steel);
+  const tilt = 23.5 * Math.PI / 180;
+  const [ct, st] = [Math.cos(tilt), Math.sin(tilt)];
+  body.prism([0, 0, 0], 1, y0, y0 + 0.05 * h, 0.42 * Math.min(w, d), 8, wood, 0.36 * Math.min(w, d));
+  body.prism([0, 0, 0], 1, y0 + 0.05 * h, gy - arc + t, 0.08 * R, 6, steel);
+  const tints: Record<string, RGB> = { o: c.base, g: grass, s: sand, i: white };
+  body.sphere([0, gy, 0], R, 10, 6, (i, j) => tints[globeMap[j]![i]!]!, tilt);
+  // Leaning frame: (x, y) in the globe's own frame, the axis along +y.
+  const lean = (x: number, y: number): Vec3 => [x * ct + y * st, gy - x * st + y * ct, 0];
+  // From the south pin down under the globe (where the stem holds it), then up the +x side to the north pin.
+  const points = [0, tilt, tilt + (Math.PI - tilt) / 3, tilt + 2 * (Math.PI - tilt) / 3, Math.PI].map(a => lean(Math.sin(a) * arc, -Math.cos(a) * arc));
+  for (let i = 0; i < points.length - 1; i++) rod(body, points[i]!, points[i + 1]!, t, steel);
+  for (const sign of [1, -1]) rod(body, lean(0, sign * 0.9 * R), lean(0, sign * arc), 0.8 * t, steel);
 };
 
 export const kitBuilders: Record<KitAssetId, Builder> = {
@@ -2657,5 +2706,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'manhole-cover': manholeCover, 'drain-grate': drainGrate, 'bench-vise': benchVise, 'tool-pegboard': toolPegboard, hammer,
   'adjustable-wrench': adjustableWrench, screwdriver, 'hand-truck': handTruck, 'welding-cart': weldingCart,
   'hanging-cables': hangingCables, 'fallen-ceiling-tile': fallenCeilingTile, 'rubble-pile': rubblePile, 'alarm-clock': alarmClock,
-  thermos, 'lunch-box': lunchBox, boombox, 'playing-cards': playingCards, 'desk-globe': deskGlobe,
+  thermos, boombox, 'playing-cards': playingCards, 'desk-globe': deskGlobe,
 };
