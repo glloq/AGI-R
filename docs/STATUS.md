@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 2 : reprises après la revue (2026-12-03)
+
+Base `3bf0679`, code en `717dc8d`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`).
+
+**État : implémenté et testé ; dix-huit modèles validés, sept repris en attente du second verdict ; rien n’est qualifié sur matériel.**
+
+- **Revue du lot 2.** 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer.
+- **Reprises.**
+  - Réveil : 226 → 136 triangles (boîtier octogonal, cadran et aiguilles en faces plates).
+  - Ventilateur sur pied : grille retirée, grande hélice ; 296 → 186.
+  - Chariot de soudure : tuyaux des deux bouteilles réunis par un collier, tuyau enroulé au sol jusqu’au chalumeau posé ; boîte portée à 0,60 m de profondeur ; 294 → 476 (budget 600).
+  - Panneau à outils refait : marteau, trois pinces, quatre clés mixtes (fourche et œil), trois tournevis, clé à molette ; 366.
+  - Téléphone (208), globe (208) et gravats (140) retravaillés sans remarque écrite : combiné à écouteurs ronds et cordon spiralé ; sphère inclinée à continents peints ; tas irrégulier à blocs posés.
+- **Retrait.** La boîte à lunch est supprimée du kit (144 modèles). Elle n’a jamais été sur `main` ni dans une salle : pas de migration.
+- **Défaut trouvé.** Les pales vrillées de l’ancien ventilateur n’étaient pas convexes : leurs grandes faces se retournaient et l’hélice ne se voyait presque pas. Le nouveau test `volumes convexes` (`tests/kit-geometry.test.ts`) vérifie tous les volumes du kit à deux tailles ; aucun autre modèle n’est touché.
+- **Nouvelle primitive.** `Mesher.sphere` : sphère à facettes, fermée, peinte facette par facette, axe incliné (globe), avec son test.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 021 réussis, 2 ignorés (100 fichiers).
+  - Tests navigateur : en cours au moment de ce commit (résultat dans le commit suivant).
+- **Limites.** Hélice et globe immobiles ; outils du panneau non détachables ; chariot de soudure le plus lourd du lot (476 triangles).
+- **Suite.**
+  1. Verdicts du second passage.
+  2. Lot 3 d’après la liste de docs/38.
+  3. Une scène Lab de présentation des lots 1 et 2.
+
 ## Nouveaux modèles du kit, lot 2 : bureau, atelier, technique, abandon (2026-12-03)
 
 Base `75d7c74`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA).
@@ -12,9 +38,7 @@ Base `75d7c74`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Vérification.** `npm run typecheck` et `npm run lint` passent. `npm test` : 877 réussis, 2 ignorés (100 fichiers) ; chaque modèle passe les tests de géométrie (deux tailles), de boîte d’entité, de rotation et de pack (cinq tailles extrêmes). `npm run build` passe. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 130 réussis sur 131 (9,7 min) ; l’échec est un dépassement du délai de 30 s dans « transporte deux modules et ouvre la porte avec les deux socles » (Sandbox, sans nouveau modèle), qui passe seul en 15 s.
 - **Limites.** Indices figés dans la géométrie ; disjoncteurs sans mécanique ; le marteau ne se repose pas sur son panneau ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdicts du concepteur sur le lot 2, puis reprises.
-  2. Lot 3 d’après la liste de docs/38.
-  3. Une scène Lab de présentation des lots 1 et 2.
+  1. Verdicts du concepteur sur le lot 2 : reçus, reprises dans la section précédente (plus haut).
 
 ## Nouveaux modèles du kit, lot 1 : bureau, technique, signalétique (2026-12-03)
 

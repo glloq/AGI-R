@@ -1,0 +1,121 @@
+{
+ "batch": "decor-2",
+ "round": 1,
+ "date": "2026-12-03",
+ "commit": "3bf0679",
+ "source": "https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA (collection verdicts-decor-2)",
+ "models": {
+  "kit-adjustable-wrench": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-alarm-clock": {
+   "status": "rework",
+   "note": "reduire polygones",
+   "answer": "Boîtier octogonal, lunette et cadran en faces peintes, aiguilles plates, pieds carrés, cloches à six pans : 226 → 136 triangles."
+  },
+  "kit-architect-lamp": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-bench-vise": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-boombox": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-breaker-panel": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-desk-globe": {
+   "status": "rework",
+   "note": "",
+   "answer": "Vraie sphère à facettes (nouvelle primitive Mesher.sphere) inclinée à 23,5°, continents peints sur les facettes, calottes glaciaires ; le demi‑méridien va d'un pivot à l'autre en passant sous le globe, où le pied le tient. 214 → 208 triangles."
+  },
+  "kit-drain-grate": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-electric-meter": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-extractor-fan": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-fallen-ceiling-tile": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-hammer": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-hand-truck": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-hanging-cables": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-junction-box": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-letter-tray": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lunch-box": {
+   "status": "remove",
+   "note": "",
+   "answer": "Retirée du kit. Jamais livrée sur main ni utilisée dans une salle : pas de migration nécessaire."
+  },
+  "kit-manhole-cover": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pedestal-fan": {
+   "status": "rework",
+   "note": "retirer la grlle, utiliser une halice plus grosse ?",
+   "answer": "Grille retirée. Hélice à trois grandes pales (97 % du rayon, larges et en flèche en bout) sur un moyeu à nez, moteur en nacelle derrière : 296 → 186 triangles. Les anciennes pales, vrillées, n'étaient pas convexes : leurs grandes faces se retournaient et l'hélice ne se voyait presque pas de face. Elles sont maintenant des plaques planes inclinées ; un nouveau test vérifie la convexité de tous les volumes du kit."
+  },
+  "kit-playing-cards": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-rotary-phone": {
+   "status": "rework",
+   "note": "",
+   "answer": "Combiné plus lisible : barre posée sur les fourches, écouteur et micro ronds à huit pans tournés vers le bas ; cordon spiralé en zigzag le long du flanc gauche. 156 → 208 triangles."
+  },
+  "kit-rubble-pile": {
+   "status": "rework",
+   "note": "",
+   "answer": "Tas en deux monticules irréguliers, blocs basculés posés dessus (trois roulés au pied), dalle cassée appuyée, deux fers à béton dont un coudé. 82 → 140 triangles."
+  },
+  "kit-screwdriver": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-thermos": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-tool-pegboard": {
+   "status": "redo",
+   "note": "faire une version avec plusieurs pinces, un marteau, un kitt de clef plate d'un coté et ronde a l'autre bout, quelque tournevis et une clef a molette ",
+   "answer": "Refait : marteau, trois pinces (universelle, à bec long, coupante), jeu de quatre clés mixtes (fourche en haut, œil rond en bas, par taille), trois tournevis, clé à molette. 366 triangles."
+  },
+  "kit-welding-cart": {
+   "status": "rework",
+   "note": "ajouter un tuyau enroulé qui va jusqu'a l'outils de soudure posé au sol et regrouper les deux tuyaux des bombones",
+   "answer": "Les deux tuyaux se rejoignent sur un collier devant les bouteilles et continuent en un seul tuyau qui descend, s'enroule au sol (un tour et demi) et finit au chalumeau posé par terre (poignée, bague, col, buse). Boîte portée à 0,60 m de profondeur pour loger l'enroulement et le chalumeau ; 476 triangles."
+  }
+ }
+}

@@ -36,49 +36,51 @@ Limites du lot 1 :
 - Le poste radio, le magnétophone et le dictaphone ne jouent aucun son : l’audio en jeu est à créer (docs/21 § 5 et § 9).
 - Aucun de ces modèles n’est encore utilisé dans une salle livrée ni dans une scène du Lab.
 
-## Lot 2 : construit, en revue
+## Lot 2 : revu, second passage en revue
 
-Page de revue : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA) (verdicts dans la collection `verdicts-decor-2`). Choisis par le concepteur le 2026-12-03 dans une liste complémentaire.
+Choisis par le concepteur le 2026-12-03 dans une liste complémentaire. Premier passage : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA) (collection `verdicts-decor-2`) ; 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage sur les sept modèles repris : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`), qui montre l’ancienne forme à côté de la nouvelle.
+
+La boîte à lunch (`lunch-box`) est retirée du kit à la demande du concepteur. Elle n’a jamais été livrée sur `main` ni posée dans une salle : aucune migration de schéma.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Téléphone à cadran (`rotary-phone`) | 0,22 × 0,12 × 0,24 | 156 | décor | Dix trous de cadran, carte du numéro au centre | 🟡 |
-| Corbeille à courrier (`letter-tray`) | 0,34 × 0,24 × 0,26 | 100 | décor | Trois étages, celui du milieu vide | 🟡 |
-| Lampe d’architecte à pince (`architect-lamp`) | 0,35 × 0,75 × 0,25 | 146 | décor | Pince en C, deux bras, abat-jour conique | 🟡 |
-| Tableau de disjoncteurs (`breaker-panel`) | 0,40 × 0,50 × 0,10 | 180 | décor | Douze disjoncteurs, un déclenché (manette basse) | 🟡 |
-| Compteur électrique (`electric-meter`) | 0,20 × 0,32 × 0,12 | 120 | décor | Index 04172 en chiffres à sept segments, repère du disque | 🟡 |
-| Boîte de dérivation (`junction-box`) | 0,20 × 0,30 × 0,08 | 136 | décor | Trois câbles de couleur qui descendent | 🟡 |
-| Ventilateur sur pied (`pedestal-fan`) | 0,45 × 1,30 × 0,35 | 296 | décor | Trois pales, grille en anneau et croix | 🟡 |
-| Extracteur d’air (`extractor-fan`) | 0,30 × 0,30 × 0,10 | 128 | décor | Platine murale, cinq lames | 🟡 |
-| Plaque d’égout (`manhole-cover`) | 0,70 × 0,03 × 0,70 | 66 | décor | À plat, non solide ; deux trous de levage | 🟡 |
-| Grille de caniveau (`drain-grate`) | 0,60 × 0,02 × 0,25 | 34 | décor | À plat, non solide ; barreaux selon la longueur | 🟡 |
-| Étau (`bench-vise`) | 0,22 × 0,18 × 0,30 | 144 | décor | Mâchoires ouvertes, vis et levier | 🟡 |
-| Panneau à outils (`tool-pegboard`) | 1,00 × 0,60 × 0,05 | 130 | décor | Silhouettes peintes de cinq outils ; le marteau manque | 🟡 |
-| Marteau (`hammer`) | 0,30 × 0,035 × 0,11 | 62 | objet (`item`) | L’outil absent du panneau | 🟡 |
-| Clé à molette (`adjustable-wrench`) | 0,25 × 0,02 × 0,07 | 52 | objet (`item`) | | 🟡 |
-| Tournevis (`screwdriver`) | 0,20 × 0,025 × 0,025 | 64 | objet (`item`) | | 🟡 |
-| Diable (`hand-truck`) | 0,50 × 1,20 × 0,45 | 176 | décor | | 🟡 |
-| Chariot de soudure (`welding-cart`) | 0,50 × 1,10 × 0,40 | 294 | décor | Bouteilles d’oxygène et d’acétylène, tuyaux | 🟡 |
-| Câbles pendants (`hanging-cables`) | 0,60 × 0,80 × 0,30 | 116 | décor | Placés au plafond (centre à 2 m), non solides ; cuivre à nu au bout de trois câbles | 🟡 |
-| Dalle de plafond tombée (`fallen-ceiling-tile`) | 0,60 × 0,03 × 0,60 | 54 | décor | Cassée en deux, à plat, non solide | 🟡 |
-| Tas de gravats (`rubble-pile`) | 0,60 × 0,30 × 0,50 | 82 | décor | Blocs de béton et de brique, fer à béton | 🟡 |
-| Réveil mécanique (`alarm-clock`) | 0,12 × 0,14 × 0,06 | 226 | objet (`item`) | Aiguilles arrêtées à 4 h 50 | 🟡 |
-| Thermos (`thermos`) | 0,09 × 0,30 × 0,09 | 148 | objet (`item`) | | 🟡 |
-| Boîte à lunch (`lunch-box`) | 0,24 × 0,16 × 0,14 | 72 | objet (`item`) | Autocollant sur la face avant | 🟡 |
-| Radio-cassette portable (`boombox`) | 0,50 × 0,25 × 0,14 | 202 | décor | Deux haut-parleurs, platine cassette | 🟡 |
-| Jeu de cartes étalé (`playing-cards`) | 0,40 × 0,012 × 0,18 | 38 | décor | Quatre cartes face visible (couleurs rouge et noire), paquet retourné ; non solide | 🟡 |
-| Globe terrestre (`desk-globe`) | 0,30 × 0,45 × 0,30 | 214 | décor | Continents en facettes, demi-méridien | 🟡 |
+| Téléphone à cadran (`rotary-phone`) | 0,22 × 0,12 × 0,24 | 208 | décor | Dix trous de cadran, carte du numéro ; combiné à écouteurs ronds, cordon spiralé | 🟡 repris |
+| Corbeille à courrier (`letter-tray`) | 0,34 × 0,24 × 0,26 | 100 | décor | Trois étages, celui du milieu vide | ✅ |
+| Lampe d’architecte à pince (`architect-lamp`) | 0,35 × 0,75 × 0,25 | 146 | décor | Pince en C, deux bras, abat-jour conique | ✅ |
+| Tableau de disjoncteurs (`breaker-panel`) | 0,40 × 0,50 × 0,10 | 180 | décor | Douze disjoncteurs, un déclenché (manette basse) | ✅ |
+| Compteur électrique (`electric-meter`) | 0,20 × 0,32 × 0,12 | 120 | décor | Index 04172 en chiffres à sept segments, repère du disque | ✅ |
+| Boîte de dérivation (`junction-box`) | 0,20 × 0,30 × 0,08 | 136 | décor | Trois câbles de couleur qui descendent | ✅ |
+| Ventilateur sur pied (`pedestal-fan`) | 0,45 × 1,30 × 0,35 | 186 | décor | Sans grille ; grande hélice à trois pales inclinées | 🟡 repris |
+| Extracteur d’air (`extractor-fan`) | 0,30 × 0,30 × 0,10 | 128 | décor | Platine murale, cinq lames | ✅ |
+| Plaque d’égout (`manhole-cover`) | 0,70 × 0,03 × 0,70 | 66 | décor | À plat, non solide ; deux trous de levage | ✅ |
+| Grille de caniveau (`drain-grate`) | 0,60 × 0,02 × 0,25 | 34 | décor | À plat, non solide ; barreaux selon la longueur | ✅ |
+| Étau (`bench-vise`) | 0,22 × 0,18 × 0,30 | 144 | décor | Mâchoires ouvertes, vis et levier | ✅ |
+| Panneau à outils (`tool-pegboard`) | 1,00 × 0,60 × 0,05 | 366 | décor | Marteau, trois pinces, quatre clés mixtes, trois tournevis, clé à molette | 🟡 refait |
+| Marteau (`hammer`) | 0,30 × 0,035 × 0,11 | 62 | objet (`item`) | | ✅ |
+| Clé à molette (`adjustable-wrench`) | 0,25 × 0,02 × 0,07 | 52 | objet (`item`) | | ✅ |
+| Tournevis (`screwdriver`) | 0,20 × 0,025 × 0,025 | 64 | objet (`item`) | | ✅ |
+| Diable (`hand-truck`) | 0,50 × 1,20 × 0,45 | 176 | décor | | ✅ |
+| Chariot de soudure (`welding-cart`) | 0,50 × 1,10 × 0,60 | 476 | décor | Tuyaux des bouteilles regroupés, tuyau enroulé au sol jusqu’au chalumeau posé | 🟡 repris |
+| Câbles pendants (`hanging-cables`) | 0,60 × 0,80 × 0,30 | 116 | décor | Placés au plafond (centre à 2 m), non solides ; cuivre à nu au bout de trois câbles | ✅ |
+| Dalle de plafond tombée (`fallen-ceiling-tile`) | 0,60 × 0,03 × 0,60 | 54 | décor | Cassée en deux, à plat, non solide | ✅ |
+| Tas de gravats (`rubble-pile`) | 0,60 × 0,30 × 0,50 | 140 | décor | Deux monticules, blocs basculés, dalle appuyée, fers à béton | 🟡 repris |
+| Réveil mécanique (`alarm-clock`) | 0,12 × 0,14 × 0,06 | 136 | objet (`item`) | Aiguilles arrêtées à 4 h 50 | 🟡 repris |
+| Thermos (`thermos`) | 0,09 × 0,30 × 0,09 | 148 | objet (`item`) | | ✅ |
+| Radio-cassette portable (`boombox`) | 0,50 × 0,25 × 0,14 | 202 | décor | Deux haut-parleurs, platine cassette | ✅ |
+| Jeu de cartes étalé (`playing-cards`) | 0,40 × 0,012 × 0,18 | 38 | décor | Quatre cartes face visible (couleurs rouge et noire), paquet retourné ; non solide | ✅ |
+| Globe terrestre (`desk-globe`) | 0,30 × 0,45 × 0,30 | 208 | décor | Sphère à facettes inclinée à 23,5°, continents peints, demi-méridien | 🟡 repris |
 
-Total du lot : 3 436 triangles, 132 en moyenne ; le plus lourd est le ventilateur sur pied (296).
+Total du lot : 3 686 triangles pour vingt-cinq modèles, 147 en moyenne ; le plus lourd est le chariot de soudure (476, sous le budget de 600), qui porte maintenant son tuyau enroulé et le chalumeau.
 
 Placement dans le Studio : disjoncteurs, compteur, boîte de dérivation, extracteur et panneau à outils se posent au mur ; les câbles pendants au plafond ; la plaque d’égout, la grille, la dalle tombée et les cartes ne bloquent pas le robot.
 
 Limites du lot 2 :
 
-- Comme au lot 1, les indices sont figés dans la géométrie : index du compteur, disjoncteur déclenché, heure du réveil, outil manquant, cartes visibles.
+- Comme au lot 1, les indices sont figés dans la géométrie : index du compteur, disjoncteur déclenché, heure du réveil, cartes visibles.
 - Le tableau de disjoncteurs n’est pas un mécanisme : ses manettes ne commandent rien.
-- Le marteau saisi ne s’accroche pas au panneau : aucun socle ne reconnaît sa silhouette.
-- Le globe ne tourne pas ; ses continents sont schématiques et ne servent pas de carte.
+- Le panneau à outils est complet et ses outils font partie du décor : ils ne se décrochent pas (le marteau, la clé à molette et le tournevis saisissables sont des modèles à part).
+- L’hélice du ventilateur ne tourne pas.
+- Le globe ne tourne pas ; ses continents sont schématiques (une facette par lettre d’une carte 10 × 6) et ne servent pas de carte.
 
 ## Lots suivants : à créer
 
