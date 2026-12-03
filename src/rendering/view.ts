@@ -22,6 +22,10 @@ installProjectionClip();
 installShadowFilter();
 installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
+import { AnimationBinder } from './animation/binder';
+import { BeltVisual } from './animation/belt';
+import { animatedEntities } from '../content/animation/validate';
+import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
 
 /** Lab debug layers (colliders, lights, zones, optics): their module loads when one is first ticked. */
@@ -65,6 +69,8 @@ export interface RobotLook extends PhotoAim {
   adjust?: SlideAdjust;
   /** Mood offsets of the low poly robot (runtime/robot-mood.ts); absent: neutral. */
   mood?: MoodPose;
+  /** A cinematic camera frames the picture instead of the orbit or the robot's eye. */
+  cinematic?: CameraPose | undefined;
 }
 
 /** Duration of the camera glide between the third-person view and the robot's eye (ms). */
@@ -97,7 +103,20 @@ export class View {
     own?: boolean;
     /** Parts and clips of an articulated imported model. */
     rig?: ModelRig;
+    /** Written by the animation binder: final place, hidden, parts posed (animation/binder.ts). */
+    place?: [number, number, number] | undefined;
+    shown?: boolean | undefined;
+    posed?: boolean | undefined;
+    /** Scrolling surface of a functional conveyor (animation/belt.ts). */
+    belt?: BeltVisual;
   }[] = [];
+  /** Entities an animation moves, turns or recolours: never merged into the static batches. */
+  private readonly animated: ReadonlySet<string>;
+  private readonly binder: AnimationBinder;
+  private boundEngine: AnimationEngine | undefined;
+  private bindingDirty = true;
+  /** Edit mode: the engine of the Studio's preview (the document's animations, never the world's). */
+  private previewEngine: AnimationEngine | undefined;
   private statics: World['room']['entities'] = [];
   private staticMeshes: T.Mesh[] = [];
   /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
@@ -289,6 +308,8 @@ export class View {
     this.scene.add(this.hemisphere, this.fill, this.contact.group);
     const sun = this.sun;
     this.roomLights = new RoomLights(this.scene, world);
+    this.binder = new AnimationBinder(this.roomLights);
+    this.animated = animatedEntities(world.room);
     this.roomMask = new RoomLightMask(world.room.floorPlan);
     // Every render (the frame, a photo, a thumbnail) first gives each lamp its room.
     this.scene.onBeforeRender = (_renderer, scene, camera) => {
@@ -486,8 +507,9 @@ export class View {
     for (const item of this.dynamic) {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
-      object.visible = this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity);
-      const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? entity.position : world.position(entity);
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity)) && item.shown !== false;
+      // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
+      const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? item.place ?? entity.position : item.place ?? world.position(entity);
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         this.shadowsDirty ||= castsShadow(entity);
@@ -509,7 +531,9 @@ export class View {
           }
         }
       }
-      if (item.rig) {
+      // The belt's surface scrolls by what the simulation ran (still in the editor).
+      item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
+      if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
         const { changed, moving } = item.rig.update(world.active(entity.id), value, world.seconds);
@@ -575,7 +599,8 @@ export class View {
     if (this.contactDirty) {
       // Play: merged patches of the props that never move; editor: of every solid (rebuilt on edits).
       const entities = this.editable ? this.dynamic.map(item => item.entity) : world.room.entities;
-      this.contact.setPatches(contactPatches(entities, entity => this.editable || isStatic(entity)));
+      // An animated prop has no patch in play: it would stay behind when the prop moves.
+      this.contact.setPatches(contactPatches(entities, entity => this.editable || (isStatic(entity) && !this.animated.has(entity.id))));
       // Play: blocks, lifts and doors keep a soft shadow that follows them.
       this.contact.setMovers(this.editable ? [] : contactMovers(entities));
       this.contactDirty = false;
@@ -627,7 +652,7 @@ export class View {
     const hideRobot = look.firstPerson && progress > 0.8;
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
     this.placeholder.visible = !hideRobot;
-    this.expose('viewMode', look.firstPerson ? 'robot' : 'orbit');
+    this.expose('viewMode', look.cinematic ? 'cinematic' : look.firstPerson ? 'robot' : 'orbit');
     // Mirror, lens, prism and filter meshes live on their own layer (seen by the view and the projector's shadow only).
     for (const entity of world.room.entities) {
       const type = entity.mechanism?.type;
@@ -656,7 +681,18 @@ export class View {
     this.expose('projectionSnap', lit ? this.projection.snapped ?? '' : '');
     // The projector and its images in mirrors (lot O2), as drawn: « direct », then mirror paths.
     this.expose('projections', lit ? this.projection.drawn.map(path => path || 'direct').join(';') : '');
-    if (look.firstPerson) {
+    const shot = look.cinematic;
+    if (shot) {
+      // A cinematic camera: placed by the animation, no smoothing (cuts and moves are authored).
+      this.camera.up.set(0, 1, 0);
+      this.camera.position.set(...shot.position);
+      this.camera.lookAt(shot.target[0], shot.target[1], shot.target[2]);
+      if (shot.roll) this.camera.rotateZ(shot.roll * Math.PI / 180);
+      this.settling = false;
+      // Back to the game, the orbit camera starts from its own placement.
+      this.cameraReady = false;
+      this.transition = undefined;
+    } else if (look.firstPerson) {
       // The robot's eye: leaning the head leans the picture.
       this.camera.position.copy(eye);
       this.camera.up.set(...sight.up);
@@ -707,10 +743,45 @@ export class View {
       if (progress >= 1) this.transition = undefined;
       else this.settling = true;
     }
-    if (this.camera.fov !== zoom) {
-      this.camera.fov = zoom;
+    const fov = shot ? shot.fov : zoom;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  /**
+   * Writes the animated values of this instant to the visuals. Called by the session before it
+   * decides whether a picture is due: `revision` moves only when a value really changed, so a
+   * clip that holds, a blink between two edges or a room without animation cost no picture.
+   */
+  animate(world: World) {
+    const engine = this.editable ? this.previewEngine : world.animation;
+    if (!engine && !this.boundEngine) return;
+    if (this.bindingDirty || engine !== this.boundEngine) {
+      this.binder.bind(engine, this.dynamic, this.editable);
+      this.boundEngine = engine;
+      this.bindingDirty = false;
+      this.changes++;
+      this.shadowsDirty = true;
+      this.renderer.domElement.dataset.animatedVisuals = String(this.binder.count);
+    }
+    if (!engine) return;
+    const { changed, shadows } = this.binder.update(this.editable ? 0 : world.seconds);
+    if (changed) this.changes++;
+    if (shadows) this.shadowsDirty = true;
+  }
+
+  /** Edit mode: the engine whose values the visuals show (Studio preview), or none to show the document. */
+  setAnimationPreview(engine: AnimationEngine | undefined) {
+    if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
+    this.previewEngine = engine;
+    this.changes++;
+  }
+
+  /** Counters of the animation binder (diagnostics). */
+  get animationStats() {
+    return { visuals: this.binder.count, written: this.binder.written, skipped: this.binder.skipped };
   }
 
   /**
@@ -816,6 +887,7 @@ export class View {
     }
     this.shadowsDirty = true;
     this.contactDirty = true;
+    this.bindingDirty = true;
     this.changes++;
     return count;
   }
@@ -997,7 +1069,8 @@ export class View {
     const instance = glb || own || !packable(entity) ? undefined : this.kitPack?.instantiate(entity);
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
-    if (!source && isStatic(entity) && !this.editable) return false;
+    if (!source && isStatic(entity) && !this.editable && !this.animated.has(entity.id)) return false;
+    this.bindingDirty = true;
     if (entity.mechanism?.type === 'zone') {
       // Trigger volumes are invisible in play; the editor shows a translucent box with its edges.
       const geometry = new T.BoxGeometry(...entity.size);
@@ -1040,7 +1113,12 @@ export class View {
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}) });
+    let belt: BeltVisual | undefined;
+    if (entity.mechanism?.type === 'conveyor') {
+      belt = new BeltVisual(entity.mechanism.axis, entity.size);
+      this.scene.add(belt.mesh);
+    }
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}) });
     this.scene.add(object);
     this.reflectionsDirty = true;
     return true;
@@ -1061,8 +1139,10 @@ export class View {
     if (index < 0) return;
     const [item] = this.dynamic.splice(index, 1);
     this.contactDirty = true;
+    this.bindingDirty = true;
     item!.object.removeFromParent();
     item!.rig?.dispose();
+    item!.belt?.dispose();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
@@ -1405,7 +1485,11 @@ export class View {
     this.cube.dispose();
     this.kit.dispose();
     for (const resource of this.imported) resource.dispose();
-    for (const item of this.dynamic) item.rig?.dispose();
+    for (const item of this.dynamic) {
+      item.rig?.dispose();
+      item.belt?.dispose();
+    }
+    this.binder.dispose();
     this.roomLights.dispose();
     this.roomMask.dispose();
     for (const resource of this.ownedBattery) resource.dispose();

@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { ResolutionGovernor } from '../core/resolution-governor';
@@ -20,6 +21,7 @@ import { controlKey } from './controls';
 import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
+import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import { roomFingerprint, simulateTick, type ReplayEntry } from '../runtime/replay';
 import type { WorldAction } from '../runtime/world-snapshot';
 import { Metrics } from '../rendering/metrics';
@@ -495,9 +497,28 @@ export function startSession(
     sleeper = undefined;
     frame = requestAnimationFrame(loop);
   }
+  // Cinematics (docs/39): the playing clip may frame the picture and lock the controls.
+  const cinematicPose: CameraPose = { position: [0, 0, 0], target: [0, 0, 0], fov: 55, roll: 0 };
+  /** Edit mode: a virtual camera the Studio looks through, instead of the orbit. */
+  let studioCamera: CameraPose | undefined;
+  /**
+   * Edit mode: the Studio's animation preview advances on this same loop, by whole simulation
+   * steps (no timer of its own). The world of the edit view is not stepped.
+   */
+  let previewTick: ((seconds: number) => void) | undefined;
+  const previewClock = new EngineClock();
+  /** The camera of the playing cinematic, when one frames the picture now. */
+  function cinematicCamera() {
+    if (options.editable) return studioCamera;
+    return world.animation?.cameraPose(cinematicPose) ? cinematicPose : undefined;
+  }
+  /** Control lock of the playing cinematic (`none` outside one). */
+  const cinematicLock = () => (options.editable ? 'none' : world.animation?.cinematic?.lock ?? 'none');
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
-    return { firstPerson, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: moodPose };
+    const cinematic = cinematicCamera();
+    // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), adjust: { keystone: projector.keystone, flip: projector.flip }, mood: moodPose, cinematic };
   }
 
   const chargeSeconds = () => (charging ? charging.ticks / 30 : 0);
@@ -548,7 +569,8 @@ export function startSession(
     const aim = clampAim(aimSmooth);
     if (aim.some((value, axis) => value !== world.body.aim[axis])) actions.push({ type: 'aim', yaw: aim[0], pitch: aim[1], roll: aim[2] });
     const immediate = applied.splice(0);
-    const drive = options.autopilot?.(tickIndex) ?? [-z, x] as const;
+    // A cinematic that locks the controls: the keys drive nothing (the world refuses them too).
+    const drive = options.autopilot?.(tickIndex) ?? (cinematicLock() === 'none' ? [-z, x] as const : [0, 0] as const);
     simulateTick(world, { drive, actions }, (action, result) => {
       focusPanel.result(action, result);
       // The photo taken becomes the last one only if World accepted it (battery, order of actions).
@@ -587,6 +609,14 @@ export function startSession(
         if (floppy) note(diskNote(world.room.id, floppy));
       }
     });
+    // Sounds and moods the animations asked for during this tick (presentation only).
+    const animation = world.animation;
+    if (animation?.cues.length) {
+      for (const cue of animation.cues) {
+        if (cue.type === 'react') react(cue.mood);
+        else if (sounds.play(cue.cue)) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
+      }
+    }
     // Actions already applied between ticks are logged first: replay applies them at tick start.
     const logged = [...immediate, ...actions];
     if (logged.length || drive[0] || drive[1]) {
@@ -659,17 +689,24 @@ export function startSession(
       run();
       return;
     }
+    if (previewTick) previewClock.advance(time, rate, previewTick);
     const render = clock.advance(time, rate, tickSimulation, !paused && readyToSimulate());
     if (render) {
       const begin = performance.now();
       updateMood();
       view.steadyIndicators = reducedAnimations();
+      // Animated values of this instant, before deciding whether a picture is due: the view's
+      // revision moves only when one really changed.
+      if (world.animation) world.animation.calm = reducedAnimations();
+      view.animate(world);
+      const cinematic = cinematicCamera();
       // A wider lens in third person: the camera is close to a 38 cm robot in a human-sized room.
       const fov = firstPerson ? viewZoom : binoculars ? zoom : 60;
       // Same world, camera and view state as the last frame: the image would be identical.
       const signature = continuous ? '' : [
         world.revision, view.revision, view.consoleKey(world), view.blinkKey(world), view.settling ? performance.now() : 0, orbit.yaw.toFixed(4), orbit.pitch.toFixed(4), orbit.distance.toFixed(3), (orbit.tilt ?? 0).toFixed(3), fov, scale, firstPerson, projector.on, photo.revision, photo.projected?.key, projector.keystone.join(','), projector.flip.join(','),
         world.body.aim.join(','), projector.throwRatio, charging?.ticks ?? -1, moodPose ? mood.signature(seconds()) : '',
+        cinematic ? `${cinematic.position.join(',')}|${cinematic.target.join(',')}|${cinematic.fov}|${cinematic.roll}` : '',
       ].join('|');
       const draw = continuous || signature !== drawnSignature || capturePending || awaitingRestore || firstPlayableMs === undefined;
       if (draw) {
@@ -820,7 +857,9 @@ export function startSession(
         }
       }
       const { list, target } = targets();
-      const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
+      const playing = options.editable ? undefined : world.animation?.cinematic;
+      expose('cinematic', playing ? `${playing.clip}:${playing.lock}` : 'none');
+      const statusMessage = playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
@@ -882,6 +921,16 @@ export function startSession(
       pressed.add(key);
     }
     if (!readyToSimulate() || paused) return;
+    const lock = cinematicLock();
+    if (lock !== 'none' || world.animation?.cinematic) {
+      // Entrée passes a cinematic that allows it (the world brings every state to its end).
+      if (key === 'enter' && !event.repeat && world.animation?.cinematic?.skippable) {
+        event.preventDefault();
+        queue.push({ type: 'cinematic-skip' });
+        return;
+      }
+      if (lock === 'all') return;
+    }
     // Tab: next target in reach (Maj+Tab: previous). Only with several targets, so the page keeps
     // its usual Tab order otherwise.
     if (key === 'tab' && !firstPerson) {
@@ -1065,6 +1114,32 @@ export function startSession(
         focus = point;
         view.setFocus(point);
       },
+      /**
+       * Animation preview (Studio, mode « Animer »): the visuals show the values of `engine`
+       * instead of the document's; `tick` advances it at the simulation step while it plays.
+       * Without argument the view shows the document again.
+       */
+      animation(engine?: AnimationEngine, tick?: (seconds: number) => void) {
+        view.setAnimationPreview(engine);
+        previewTick = engine ? tick : undefined;
+        previewClock.pause();
+        wake();
+      },
+      /** Looks through a virtual camera (none: back to the editor's own camera). */
+      camera(pose?: CameraPose) {
+        studioCamera = pose;
+        drawnSignature = undefined;
+        wake();
+      },
+      /** Where the editor's camera stands and what it looks at (to make a virtual camera of it). */
+      get cameraPose(): CameraPose {
+        const direction = view.camera.getWorldDirection(new Vector3());
+        const reach = focus ? view.camera.position.distanceTo(new Vector3(...focus)) : 3;
+        const target = view.camera.position.clone().addScaledVector(direction, reach);
+        return { position: view.camera.position.toArray(), target: target.toArray(), fov: view.camera.fov, roll: 0 };
+      },
+      /** Counters of the animated visuals (diagnostics of the Studio). */
+      get animationStats() { return view.animationStats; },
       /** Walls and ceiling cut away by the editor camera (not pickable). */
       get cutaway() { return view.cutaway; },
       /** Current editor focus (the point the camera turns around). */

@@ -42,6 +42,10 @@ interface RoomLight {
   /** Lit by the fixed path: not a Three.js light of the scene. */
   fixed: boolean;
   on?: boolean;
+  /** Written by an animation: intensity factor, colour, and (Studio preview only) the lit state. */
+  factor?: number | undefined;
+  tint?: string | undefined;
+  forced?: boolean | undefined;
 }
 
 /**
@@ -187,10 +191,10 @@ export class RoomLights {
     let changed = false;
     for (const item of this.lights) {
       // `allOn`: the editor previews every light lit, whatever its wiring says.
-      const on = allOn || world.active(item.entity.id);
+      const on = item.forced ?? (allOn || world.active(item.entity.id));
       if (on === item.on) continue;
       item.on = on;
-      item.light.intensity = on ? item.intensity : 0;
+      item.light.intensity = on ? item.intensity * (item.factor ?? 1) : 0;
       changed = true;
     }
     // A lamp switched on or off: the slots are shared again at the next `follow`.
@@ -199,6 +203,25 @@ export class RoomLights {
       this.writeFixed();
     }
     return changed;
+  }
+
+  /**
+   * An animation dims, tints or (Studio preview) switches a light. Only numbers change: the light
+   * stays in its group, no shader is recompiled and no shadow map is drawn again. Undefined values
+   * give the light back its own look.
+   */
+  animate(id: string, factor: number | undefined, tint: string | undefined, forced: boolean | undefined) {
+    const item = this.lights.find(light => light.entity.id === id);
+    if (!item) return;
+    item.factor = factor;
+    item.forced = forced;
+    if (tint !== item.tint) {
+      item.tint = tint;
+      item.light.color.set(tint ?? item.entity.color);
+    }
+    if (forced !== undefined) item.on = forced;
+    if (item.on !== undefined) item.light.intensity = item.on ? item.intensity * (factor ?? 1) : 0;
+    if (item.fixed) this.writeFixed();
   }
 
   /**

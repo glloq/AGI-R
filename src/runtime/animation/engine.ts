@@ -1,6 +1,6 @@
 import { ease } from '../../content/animation/easing';
 import { properties, type AnimationValue } from '../../content/animation/properties';
-import type { AnimationCamera, Animations, RobotAction } from '../../content/animation/schema';
+import type { animationCues, animationMoods, AnimationCamera, Animations, RobotAction } from '../../content/animation/schema';
 import { compileAnimations, foldTime, sampleChannel, sampleWriter, type CompiledAnimations, type CompiledClip, type Gate, type PropertyGroup } from './compile';
 
 /**
@@ -43,7 +43,7 @@ export interface AnimationHost {
 }
 
 /** What the session plays for the player: never part of the simulation state. */
-export type AnimationCue = { readonly type: 'sound'; readonly cue: string; readonly clip: string } | { readonly type: 'react'; readonly mood: string; readonly clip: string };
+export type AnimationCue = { readonly type: 'sound'; readonly cue: typeof animationCues[number]; readonly clip: string } | { readonly type: 'react'; readonly mood: typeof animationMoods[number]; readonly clip: string };
 
 export interface CameraPose { position: Vec3; target: Vec3; fov: number; roll: number }
 

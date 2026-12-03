@@ -262,6 +262,17 @@ export function functionalTargets(room: RoomLike): Set<string> {
   return found;
 }
 
+const FOLLOWING = new Set(['light', 'articulated', 'decal', 'conveyor']);
+/**
+ * Whether the visual of an entity follows the animated entity it is attached to. Not when
+ * something else already decides where it is: a mechanism that moves it, the gripper, a cart.
+ * Only the visual follows: a solid child keeps its collision where the room puts it.
+ */
+export function followsParent(entity: AnimationTarget): boolean {
+  if (entity.structure || entity.grippable || entity.mount) return false;
+  return !entity.mechanism || FOLLOWING.has(entity.mechanism.type);
+}
+
 /**
  * Entities whose visual an animation moves, shows, turns or recolours: the view gives each its
  * own object instead of merging it into the static batches. Children (`parent`) of an entity
@@ -278,7 +289,7 @@ export function animatedEntities(room: RoomLike): Set<string> {
   for (let grown = true; grown;) {
     grown = false;
     for (const entity of room.entities) {
-      if (entity.parent !== undefined && found.has(entity.parent) && !found.has(entity.id) && !entity.structure) {
+      if (entity.parent !== undefined && found.has(entity.parent) && !found.has(entity.id) && followsParent(entity)) {
         found.add(entity.id);
         grown = true;
       }

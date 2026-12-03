@@ -51,7 +51,7 @@ const targets = list(id, 1, ANIMATION_LIMITS.targets);
 const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)), list(z.number(), 2, 3)]);
 
 /** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
-export const animationMoods = ['yes', 'no', 'surprise', 'victory', 'glance', 'sigh'] as const;
+export const animationMoods = ['yes', 'no', 'answer', 'wrong', 'surprise', 'victory'] as const;
 /** Sound cues a track may play (names of audio/cues.ts). */
 export const animationCues = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'] as const;
 

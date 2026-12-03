@@ -5,6 +5,7 @@ import { capabilitySource } from './level-settings';
 import { FIXED_LIGHTS, planLights, plannedLights, type LightProfile } from './light-budget';
 import { ports, type Room } from './room';
 import { staticEntity } from './static-entity';
+import { animatedEntities } from './animation/validate';
 
 /**
  * Level compiler (docs/engine/12-contrat-compilateur-niveau.md): everything the engine can know
@@ -168,7 +169,9 @@ function compile(room: LevelData): LevelManifest {
   const moving = room.entities.filter(entity => entity.mechanism && MOVING.has(entity.mechanism.type)).length;
   const grippable = room.entities.filter(entity => entity.grippable || entity.mechanism?.type === 'item').length;
   const markings = mechanisms('decal');
-  const statics = room.entities.filter(staticEntity).length;
+  // An animated prop is its own object (the view keeps it out of the merged batches).
+  const animated = animatedEntities(room);
+  const statics = room.entities.filter(entity => staticEntity(entity) && !animated.has(entity.id)).length;
   const counts = {
     entities: room.entities.length,
     statics,
