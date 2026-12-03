@@ -30,40 +30,106 @@ function plate(m: Mesher, x: number, y: number, z: number, lw: number, lh: numbe
 
 // ——— Washrooms ———
 
-/** Toilet: pedestal, bowl with seat and closed lid, cistern with its flush button, angle valve. */
+/** Point `i` of `n` around an ellipse centred on (cx, cz), from angle a0 to a1 (radians). */
+function ellipse(cx: number, cz: number, rx: number, rz: number, y: number, i: number, n: number, a0 = 0, a1 = 2 * Math.PI): Vec3 {
+  const a = a0 + (a1 - a0) * i / n;
+  return [cx + rx * Math.cos(a), y, cz + rz * Math.sin(a)];
+}
+
+/** An oval solid between y0 (radii rx0, rz0) and y1 (rx1, rz1), with its top cap. */
+function oval(m: Mesher, cx: number, cz: number, rx0: number, rz0: number, y0: number, rx1: number, rz1: number, y1: number, n: number, color: RGB) {
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) * 2 * Math.PI / n;
+    m.quad(ellipse(cx, cz, rx0, rz0, y0, i, n), ellipse(cx, cz, rx0, rz0, y0, i + 1, n), ellipse(cx, cz, rx1, rz1, y1, i + 1, n), ellipse(cx, cz, rx1, rz1, y1, i, n),
+      color, [Math.cos(a) * rz1, 0, Math.sin(a) * rx1]);
+    tri(m, [cx, y1, cz], ellipse(cx, cz, rx1, rz1, y1, i, n), ellipse(cx, cz, rx1, rz1, y1, i + 1, n), color, [0, 1, 0]);
+  }
+}
+
+/** Toilet, public model without a lid: pedestal, oval bowl, open seat ring, water, cistern on the bowl, flush button. */
 const toilet: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
-  const put = fitted(size);
   const y0 = -h / 2;
-  body.frustum([0, y0 + 0.175 * h, 0.1 * d], [0.45 * w, 0.35 * h, 0.45 * d], [0.7 * w, 0.62 * d], c.base);
-  const R = Math.min(0.48 * w, 0.38 * d);
-  const zb = 0.1 * d;
-  put(body, [-0.25, 0.25], [0.35, 0.56], [-0.45, -0.2], c.base);
-  body.prism([0, 0, zb], 1, y0 + 0.35 * h, y0 + 0.5 * h, R, 12, c.base, 0.95 * R);
-  body.prism([0, 0, zb], 1, y0 + 0.5 * h, y0 + 0.53 * h, 0.97 * R, 12, rgb('#e0e4e6'));
-  body.prism([0, 0, zb], 1, y0 + 0.53 * h, y0 + 0.56 * h, 0.93 * R, 12, c.light);
-  put(body, [-0.42, 0.42], [0.56, 0.96], [-0.5, -0.2], c.base);
-  const lid = 1 - 2 * skin / h;
-  put(body, [-0.45, 0.45], [0.96, lid], [-0.5, -0.17], c.light);
-  body.disc([0.15 * w, y0 + lid * h + skin, -0.33 * d], 1, 0.06 * Math.min(w, d), 8, chrome, 1);
+  const n = 16;
+  // Oval bowl, its back under the cistern.
+  const cz = 0.13 * d;
+  const rx = 0.46 * w;
+  const rz = 0.36 * d;
+  const yb = y0 + 0.3 * h;
+  const ys = y0 + 0.5 * h;
+  body.hexahedron([
+    [-0.26 * w, y0, -0.12 * d], [0.26 * w, y0, -0.12 * d], [-0.3 * w, yb, -0.18 * d], [0.3 * w, yb, -0.18 * d],
+    [-0.26 * w, y0, 0.3 * d], [0.26 * w, y0, 0.3 * d], [-0.3 * w, yb, 0.36 * d], [0.3 * w, yb, 0.36 * d],
+  ], c.base);
+  oval(body, 0, cz, 0.7 * rx, 0.7 * rz, yb, rx, rz, ys, n, c.base);
+  // Rear body from the pedestal up to the cistern, so the cistern sits on the bowl.
+  body.hexahedron([
+    [-0.26 * w, y0 + 0.12 * h, -0.4 * d], [0.26 * w, y0 + 0.12 * h, -0.4 * d], [-0.34 * w, ys, -0.48 * d], [0.34 * w, ys, -0.48 * d],
+    [-0.26 * w, y0 + 0.12 * h, -0.1 * d], [0.26 * w, y0 + 0.12 * h, -0.1 * d], [-0.34 * w, ys, -0.1 * d], [0.34 * w, ys, -0.1 * d],
+  ], c.base);
+  // Water seen through the seat.
+  const water = rgb('#a9c9d6');
+  for (let i = 0; i < n; i++) tri(body, [0, ys + skin, cz + 0.08 * rz], ellipse(0, cz + 0.08 * rz, 0.5 * rx, 0.5 * rz, ys + skin, i, n), ellipse(0, cz + 0.08 * rz, 0.5 * rx, 0.5 * rz, ys + skin, i + 1, n), water, [0, 1, 0]);
+  // Seat ring: top, outer and inner walls.
+  const seat = c.light;
+  const yt = ys + Math.min(0.03 * h, 0.03);
+  const ri = 0.66;
+  for (let i = 0; i < n; i++) {
+    const a = (i + 0.5) * 2 * Math.PI / n;
+    const out = (k: number, y: number) => ellipse(0, cz, rx * k, rz * k, y, i, n);
+    const out1 = (k: number, y: number) => ellipse(0, cz, rx * k, rz * k, y, i + 1, n);
+    body.quad(out(ri, yt), out1(ri, yt), out1(0.98, yt), out(0.98, yt), seat, [0, 1, 0]);
+    body.quad(out(0.98, ys), out1(0.98, ys), out1(0.98, yt), out(0.98, yt), seat, [Math.cos(a), 0, Math.sin(a)]);
+    body.quad(out(ri, ys), out1(ri, ys), out1(ri, yt), out(ri, yt), seat, [-Math.cos(a), 0, -Math.sin(a)]);
+  }
+  // Cistern resting on the back of the bowl, lid, chrome button; seat hinges in front of it.
+  const zc = -0.5 * d;
+  const zf = -0.16 * d;
+  body.box([0, y0 + 0.73 * h, (zc + zf) / 2], [0.88 * w, 0.46 * h, zf - zc], c.base);
+  const top = y0 + 0.96 * h;
+  body.box([0, (top + h / 2 - 2 * skin) / 2, (zc + zf + 0.02 * d) / 2], [0.94 * w, h / 2 - 2 * skin - top, zf + 0.02 * d - zc], c.light);
+  body.prism([0, 0, (zc + zf) / 2], 1, h / 2 - 2 * skin, h / 2 - skin, 0.08 * Math.min(w, d), 10, chrome);
+  for (const x of [-0.2, 0.2]) body.box([x * w, yt + 0.01 * h, zf + 0.03 * d], [0.08 * w, 0.02 * h, 0.06 * d], chrome);
+  // Angle valve and supply pipe on the left side, to the wall.
   body.prism([-0.3 * w, y0 + 0.4 * h, 0], 2, -0.5 * d, -0.4 * d, 0.03 * Math.min(w, h), 8, chrome);
 };
 
-/** Wall urinal: back, cheeks and bowl, pale inside with a drain, chrome flush valve on top. */
+/** Wall urinal: scooped ceramic shell, high cheeks sloping to a low front lip, drain, chrome flush valve on top. */
 const urinal: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
-  const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.4, 0.4], [0.15, 0.92], [-0.5, -0.1], c.base);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.32, 0.4), [0.15, 0.92], [-0.1, 0.4], c.base);
-  put(body, [-0.32, 0.32], [0.15, 0.35], [-0.1, 0.45], c.base);
-  body.face([0, y0 + 0.635 * h, -0.1 * d + skin], [0.64 * w, 0.57 * h, 0], 2, 1, rgb('#dfe6e9'));
-  body.disc([0, y0 + 0.35 * h + skin, 0.1 * d], 1, 0.06 * Math.min(w, d), 8, chrome, 1);
-  put(body, [-0.1, 0.1], [0.92, 0.98], [-0.4, -0.2], chrome);
-  body.prism([0, 0, -0.3 * d], 1, y0 + 0.98 * h, h / 2, 0.04 * Math.min(w, d), 8, chrome);
-  body.prism([0, y0 + 0.95 * h, 0], 2, -0.2 * d, -0.1 * d, 0.03 * Math.min(w, h), 8, chrome);
+  const n = 12;
+  const zw = -0.3 * d;
+  const rx = 0.44 * w;
+  const rz = 0.78 * d;
+  const k = 0.8;
+  const yb = y0 + 0.12 * h;
+  const yf = y0 + 0.24 * h;
+  const lip = y0 + 0.42 * h;
+  const high = y0 + 0.88 * h;
+  const inner = rgb('#e3eaed');
+  // Back plate against the wall, pale where the shell is open.
+  body.box([0, (yb + y0 + 0.92 * h) / 2, (-0.5 * d + zw) / 2], [0.9 * w, 0.8 * h, zw + 0.5 * d], c.base);
+  body.face([0, (yf + high) / 2, zw + skin], [2 * k * rx, high - yf, 0], 2, 1, inner);
+  const at = (r: number, i: number, y: number): Vec3 => ellipse(0, zw, r * rx, r * rz, y, i, n, 0, Math.PI);
+  const rim = (i: number) => lip + (high - lip) * Math.abs(Math.cos(Math.PI * i / n)) ** 1.5;
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * (i + 0.5) / n;
+    const o: Vec3 = [Math.cos(a), 0, Math.sin(a)];
+    body.quad(at(1, i, yb), at(1, i + 1, yb), at(1, i + 1, rim(i + 1)), at(1, i, rim(i)), c.base, o);
+    body.quad(at(k, i, yf), at(k, i + 1, yf), at(k, i + 1, rim(i + 1)), at(k, i, rim(i)), inner, [-o[0], 0, -o[2]]);
+    body.quad(at(k, i, rim(i)), at(k, i + 1, rim(i + 1)), at(1, i + 1, rim(i + 1)), at(1, i, rim(i)), c.light, [0, 1, 0]);
+    tri(body, [0, yb, zw], at(1, i, yb), at(1, i + 1, yb), c.base, [0, -1, 0]);
+    tri(body, [0, yf, zw], at(k, i, yf), at(k, i + 1, yf), inner, [0, 1, 0]);
+  }
+  body.disc([0, yf + skin, zw + 0.3 * rz], 1, 0.12 * Math.min(rx, rz), 8, chrome, 1);
+  // Flush valve on top of the plate and its pipe into the shell.
+  const pr = 0.04 * Math.min(w, d);
+  body.box([0, y0 + 0.95 * h, (-0.5 * d + zw) / 2], [0.16 * w, 0.06 * h, 0.12 * d], chrome);
+  body.prism([0, 0, (-0.5 * d + zw) / 2], 1, y0 + 0.98 * h, h / 2, pr, 8, chrome);
+  body.prism([0, y0 + 0.86 * h, 0], 2, zw, zw + 0.12 * d, pr, 8, chrome);
 };
 
 /** Double basin vanity: cabinet with four doors, stone top with two basins and taps, backsplash. */

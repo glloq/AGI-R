@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Lots 10 à 13 : second passage (2026-12-03)
+
+Base `e2a0eec` (= `main`), branche `claude/eloquent-volta-838q3s`. Page de revue : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle.
+
+**État : implémenté et testé, en attente des verdicts ; pas encore sur `main`.**
+
+- **Cuvette refaite.** Modèle public sans abattant : cuvette ovale, lunette ouverte, eau visible, réservoir posé sur la cuvette. 190 → 274 triangles.
+- **Urinoir refait.** Coque creusée, joues hautes qui descendent vers une lèvre basse, chasse chromée. 104 → 170 triangles.
+- **Papiers repris.** Chemise ouverte, pile, feuilles éparses, deux boulettes. Chaque feuille sur son propre niveau. Hauteur 0,01 → 0,04 m ; 90 → 176 triangles.
+- **Chenille de rechange.** Présentée de nouveau, inchangée (pas de verdict au premier passage).
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (trois modèles seulement).
+
 ## Verdicts des lots 10 à 13 appliqués, `main` avancée (2026-12-03)
 
 Base `d0169e2`, branche `claude/eloquent-volta-838q3s`. Comptes rendus : [lot 10](reviews/2026-12-03-lot-10-nouveaux-modeles.json), [lot 11](reviews/2026-12-03-lot-11-nouveaux-modeles.json), [lot 12](reviews/2026-12-03-lot-12-nouveaux-modeles.json), [lot 13](reviews/2026-12-03-lot-13-nouveaux-modeles.json) ; détail dans [docs/38](38-nouveaux-assets-decor.md).

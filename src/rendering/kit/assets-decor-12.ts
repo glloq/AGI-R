@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  black, darkSteel, fitted, glass, paper, rod, shades, skin, steel, tri, white,
+  alarm, black, darkSteel, fitted, glass, paper, rod, shades, skin, steel, tri, white,
   type Builder,
 } from './parts';
 
@@ -166,30 +166,48 @@ const puddle: Builder = ({ body }, { size, color }) => {
   blot(body, -0.08 * w, -0.05 * d, 0.22 * w, 0.16 * d, y0 + 0.3 * h + skin, 9, 31, c.light);
 };
 
-/** Scattered papers: nine sheets with lines of text, turned every way. */
+/** Scattered papers: an open folder, a loose pile, strays turned every way and two crumpled balls. */
 const scatteredPapers: Builder = ({ body }, { size }) => {
   const [w, h, d] = size;
   const y0 = -h / 2;
-  const cw = w / 3;
-  const cd = d / 3;
-  const k = 0.45 * Math.min(cw, cd) / 0.182;
+  const k = 0.55 * Math.min(w / 0.8, d / 0.6);
   const sw = 0.105 * k;
   const sl = 0.1485 * k;
-  const y = y0 + 0.2 * h;
-  for (let i = 0; i < 9; i++) {
-    const cx = (-1 + (i % 3)) * cw + (rnd(i * 3 + 1) - 0.5) * 0.1 * cw;
-    const cz = (-1 + Math.floor(i / 3)) * cd + (rnd(i * 3 + 2) - 0.5) * 0.1 * cd;
-    const a = (rnd(i * 3 + 3) - 0.5) * 1.6;
+  const ink = rgb('#2f3b48');
+  const manila = rgb('#d8b86a');
+  // Each sheet on its own level, its writing half a level above: nothing is coplanar.
+  const step = Math.min(skin, 0.035 * h);
+  let level = 0;
+  const sheet = (fx: number, fz: number, a: number, col: RGB, lines: number, s = 1, title = ink) => {
+    const y = y0 + step * (1 + 2 * level++);
     const u: [number, number] = [Math.cos(a), Math.sin(a)];
     const v: [number, number] = [-Math.sin(a), Math.cos(a)];
-    const at = (p: number, q: number, lift = 0): Vec3 => [cx + u[0] * p + v[0] * q, y + lift, cz + u[1] * p + v[1] * q];
-    body.quad(at(-sw, -sl), at(sw, -sl), at(sw, sl), at(-sw, sl), paper, [0, 1, 0]);
-    for (let j = 0; j < 4; j++) {
-      const q = -0.7 * sl + 0.35 * sl * j;
-      const end = j === 3 ? 0.2 : 0.75;
-      body.quad(at(-0.75 * sw, q - 0.03 * sl, skin), at(end * sw, q - 0.03 * sl, skin), at(end * sw, q + 0.03 * sl, skin), at(-0.75 * sw, q + 0.03 * sl, skin), rgb('#5b6670'), [0, 1, 0]);
+    const at = (p: number, q: number, lift = 0): Vec3 => [fx * w + u[0] * p + v[0] * q, y + lift, fz * d + u[1] * p + v[1] * q];
+    body.quad(at(-s * sw, -s * sl), at(s * sw, -s * sl), at(s * sw, s * sl), at(-s * sw, s * sl), col, [0, 1, 0]);
+    for (let j = 0; j < lines; j++) {
+      const q = (-0.72 + 0.24 * j) * sl;
+      const end = j === lines - 1 ? 0.15 : j === 0 ? 0.3 : 0.72;
+      const lw = j === 0 ? 0.05 * sl : 0.03 * sl;
+      body.quad(at(-0.72 * sw, q - lw, step), at(end * sw, q - lw, step), at(end * sw, q + lw, step), at(-0.72 * sw, q + lw, step),
+        j === 0 ? title : ink, [0, 1, 0]);
     }
+  };
+  // An open folder, two sheets slipping out of it, a loose pile and strays.
+  sheet(0.2, -0.17, 0.25, manila, 0, 1.08);
+  const open = 2 * 1.08 * sw;
+  sheet(0.2 + open * Math.cos(0.25) / w, -0.17 + open * Math.sin(0.25) / d, 0.25, manila, 0, 1.08);
+  sheet(0.22, -0.14, 0.4, paper, 6);
+  sheet(-0.08, 0.02, -0.3, paper, 6);
+  sheet(-0.05, 0.05, 0.15, paper, 5);
+  sheet(-0.1, 0.0, 0.7, paper, 6, 1, alarm);
+  for (let i = 0; i < 5; i++) {
+    const fx = [-0.34, -0.3, 0.06, 0.33, -0.02][i]!;
+    const fz = [-0.2, 0.24, 0.3, 0.2, -0.3][i]!;
+    sheet(fx + (rnd(i * 3 + 1) - 0.5) * 0.04, fz + (rnd(i * 3 + 2) - 0.5) * 0.04, (rnd(i * 3 + 3) - 0.5) * 2.4, paper, 4 + (i % 3));
   }
+  // Two crumpled balls on the floor.
+  const r = Math.min(0.025, 0.45 * h, 0.06 * w, 0.06 * d);
+  for (const [fx, fz] of [[0.36, -0.02], [-0.25, -0.02]] as const) body.sphere([fx * w, y0 + r, fz * d], r, 5, 4, () => paper);
 };
 
 /** Weeds through a floor crack: a dark zigzag crack and three tufts of blades. Not solid. */
