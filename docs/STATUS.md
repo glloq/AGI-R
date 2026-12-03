@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 12 : abandon et ruine (2026-12-03)
+
+Base `2dac91c`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (collection `verdicts-decor-12`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur, comme les lots 10 et 11 ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux d’abandon.** Aucun doublon du tas de gravats, de la dalle tombée ni des câbles pendants ; aucune mécanique nouvelle.
+  - Kit à 337 modèles ; 2 689 triangles pour les vingt, de 23 (flaque) à 360 (lierre).
+  - Un voyant `lamp` : néon décroché.
+  - Dispersion par une suite pseudo-aléatoire fixe : chaque construction est identique.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-12.ts`.
+- **Studio.** Aucun changement de schéma.
+  - Quatre modèles muraux.
+  - Néon au plafond.
+  - Cinq modèles plats non solides.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 732 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Rien ne bouge : néon, fuite, toile.
+  - Flaques en aplats.
+  - Règle d’auteur : jamais devant un indice, sans contrôle automatique.
+- **Suite.**
+  1. Appliquer les verdicts des lots 10 à 12.
+  2. Passe e2e complète puis `main`, si le concepteur le demande.
+
 ## Nouveaux modèles du kit, lot 11 : portes, sas et trappes (2026-12-03)
 
 Base `21a028c`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 11](https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP) (collection `verdicts-decor-11`).

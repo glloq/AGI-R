@@ -84,6 +84,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'elevator-doors': '#b9c2c7', 'door-frame': '#d9d4c7', 'airlock-frame': '#5f6b75', 'airlock-panel': '#d9dde0',
   'badge-reader': '#3a4148', intercom: '#b9c2c7', 'strip-curtain': '#a9c4cc', 'door-threshold': '#b9c2c7',
   'door-wedge': '#e8742b', 'bricked-doorway': '#c9c3b8', 'pass-through-hatch': '#d9d4c7', 'elevator-landing': '#b9c2c7',
+  'ivy-wall': '#3f7a3a', cobweb: '#d9dde0', 'boarded-window': '#6f7a70', 'wall-breach': '#d6d0c4', 'graffiti-panel': '#8f8f8a',
+  'broken-glass': '#cfe3ea', 'dead-leaves': '#9a6a32', puddle: '#7d95a3', 'torn-mattress': '#d8d2c0', 'scattered-papers': '#f4f4f0',
+  'weeds-tuft': '#5f8f3a', 'toppled-shelf': '#8a949a', 'toppled-chair': '#5a7a8c', 'cracked-monitor': '#2c343a',
+  'hanging-neon': '#d9dde0', 'leaking-barrel': '#2a5f9e', 'collapsed-beam': '#7a5240', 'dust-sheet-furniture': '#e8e4da',
+  'smashed-crate': '#a67c52', 'broken-pipe': '#7d8790',
 };
 
 const logic: MechanismType[] = [
@@ -420,6 +425,27 @@ export const kitAssets = {
   'bricked-doorway': { label: 'Porte murée', size: [1.2, 2.3, 0.25], category: 'structure', mechanisms: [], decor: true },
   'pass-through-hatch': { label: 'Guichet passe-plat', size: [0.6, 0.5, 0.3], category: 'décor', mechanisms: [], decor: true },
   'elevator-landing': { label: 'Encadrement palier d’ascenseur', size: [1.6, 2.5, 0.2], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  // Lot 12 : abandon et ruine (docs/38). Jamais devant un indice.
+  'ivy-wall': { label: 'Lierre grimpant', size: [1.2, 1.6, 0.08], category: 'décor', mechanisms: [], decor: true },
+  cobweb: { label: 'Toile d’araignée', size: [0.6, 0.6, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'boarded-window': { label: 'Fenêtre condamnée', size: [1.2, 1.2, 0.12], category: 'structure', mechanisms: [], decor: true },
+  'wall-breach': { label: 'Mur percé', size: [1, 1.2, 0.12], category: 'structure', mechanisms: [], decor: true },
+  'graffiti-panel': { label: 'Panneau tagué', size: [1.2, 0.8, 0.03], category: 'décor', mechanisms: [], decor: true },
+  'broken-glass': { label: 'Éclats de verre', size: [0.6, 0.03, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'dead-leaves': { label: 'Feuilles mortes', size: [0.8, 0.08, 0.6], category: 'décor', mechanisms: [], decor: true },
+  puddle: { label: 'Flaque d’eau', size: [1, 0.01, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'torn-mattress': { label: 'Matelas éventré', size: [1.9, 0.18, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'scattered-papers': { label: 'Papiers éparpillés', size: [0.8, 0.01, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'weeds-tuft': { label: 'Herbes dans une fissure', size: [0.5, 0.25, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'toppled-shelf': { label: 'Étagère renversée', size: [1.8, 0.45, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'toppled-chair': { label: 'Chaise renversée', size: [0.9, 0.5, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'cracked-monitor': { label: 'Écran fissuré', size: [0.5, 0.42, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'hanging-neon': { label: 'Néon décroché', size: [1.2, 0.8, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'leaking-barrel': { label: 'Fût renversé qui fuit', size: [0.9, 0.6, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'collapsed-beam': { label: 'Poutre effondrée', size: [2.5, 1.2, 0.3], category: 'structure', mechanisms: [], decor: true },
+  'dust-sheet-furniture': { label: 'Fauteuil sous un drap', size: [1, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'smashed-crate': { label: 'Caisse éventrée', size: [0.6, 0.45, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'broken-pipe': { label: 'Conduite rompue', size: [0.5, 1.4, 0.35], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -574,6 +600,11 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'airlock-frame': 'paint', 'airlock-panel': 'gloss', 'badge-reader': 'gloss', intercom: 'metal', 'strip-curtain': 'gloss',
   'door-threshold': 'metal', 'door-wedge': 'matte', 'bricked-doorway': 'matte', 'pass-through-hatch': 'matte',
   'elevator-landing': 'metal',
+  'ivy-wall': 'matte', cobweb: 'matte', 'boarded-window': 'matte', 'wall-breach': 'matte', 'graffiti-panel': 'matte',
+  'broken-glass': 'gloss', 'dead-leaves': 'matte', puddle: 'gloss', 'torn-mattress': 'matte', 'scattered-papers': 'matte',
+  'weeds-tuft': 'matte', 'toppled-shelf': 'metal', 'toppled-chair': 'matte', 'cracked-monitor': 'gloss', 'hanging-neon': 'metal',
+  'leaking-barrel': 'paint', 'collapsed-beam': 'metal', 'dust-sheet-furniture': 'matte', 'smashed-crate': 'matte',
+  'broken-pipe': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

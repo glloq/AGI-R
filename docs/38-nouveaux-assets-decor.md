@@ -455,6 +455,51 @@ Limites du lot 11 :
 - Le volant, les taquets et le cadran sont figés ; seule la porte entière bouge.
 - Verres opaques et dépolis.
 
+## Lot 12 : abandon et ruine, en revue
+
+Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus le néon décroché de la liste à créer) ; sans doublon du tas de gravats, de la dalle de plafond tombée ni des câbles pendants. Règle d’auteur : jamais devant un indice. Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (verdicts dans la collection `verdicts-decor-12`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Lierre grimpant (`ivy-wall`) | 1,20 × 1,60 × 0,08 | 360 | décor | Trois tiges ligneuses depuis le sol, feuilles en trois verts ; se pose contre un mur | 🟡 |
+| Toile d’araignée (`cobweb`) | 0,60 × 0,60 × 0,04 | 248 | décor | Six rayons, quatre spirales de soie, petite araignée ; coin haut d’un mur | 🟡 |
+| Fenêtre condamnée (`boarded-window`) | 1,20 × 1,20 × 0,12 | 118 | décor | Cadre et appui, vide sombre et éclats aux coins, quatre planches clouées en biais | 🟡 |
+| Mur percé (`wall-breach`) | 1,00 × 1,20 × 0,12 | 169 | décor | Plâtre arraché sur un mur de briques, bords déchiquetés, fissures, morceaux au pied | 🟡 |
+| Panneau tagué (`graffiti-panel`) | 1,20 × 0,80 × 0,03 | 83 | décor | Flèche rouge qui coule, cercle cyan, nombre « 07 » jaune, trous de banche | 🟡 |
+| Éclats de verre (`broken-glass`) | 0,60 × 0,03 × 0,50 | 128 | décor | Seize éclats plats de deux teintes ; plat, sans bloquer le robot | 🟡 |
+| Feuilles mortes (`dead-leaves`) | 0,80 × 0,08 × 0,60 | 82 | décor | Petit tas et trente feuilles en trois bruns ; plat | 🟡 |
+| Flaque d’eau (`puddle`) | 1,00 × 0,01 × 0,70 | 23 | décor | Flaque sombre au reflet clair ; plat | 🟡 |
+| Matelas éventré (`torn-mattress`) | 1,90 × 0,18 × 0,90 | 198 | décor | Coutil rayé, déchirure avec mousse qui sort, deux ressorts, tache | 🟡 |
+| Papiers éparpillés (`scattered-papers`) | 0,80 × 0,01 × 0,60 | 90 | décor | Neuf feuilles écrites tournées en tous sens ; plat | 🟡 |
+| Herbes dans une fissure (`weeds-tuft`) | 0,50 × 0,25 × 0,40 | 52 | décor | Fissure sombre en zigzag et trois touffes d’herbe ; plat | 🟡 |
+| Étagère renversée (`toppled-shelf`) | 1,80 × 0,45 × 0,90 | 158 | décor | Étagère couchée sur le dos : séparations, livres et carton dans les cases | 🟡 |
+| Chaise renversée (`toppled-chair`) | 0,90 × 0,50 × 0,45 | 78 | décor | Chaise tombée en arrière : dossier au sol, assise dressée, pieds pointés | 🟡 |
+| Écran fissuré (`cracked-monitor`) | 0,50 × 0,42 × 0,20 | 65 | décor | Écran plat sur pied, fissures en étoile depuis l’impact, éclat manquant | 🟡 |
+| Néon décroché (`hanging-neon`) | 1,20 × 0,80 × 0,12 | 78 | voyant (`lamp`) | Le tube s’allume sur signal ; réglette pendue à une chaîne, l’autre cassée, fil qui pend | 🟡 |
+| Fût renversé qui fuit (`leaking-barrel`) | 0,90 × 0,60 × 0,60 | 186 | décor | Fût couché, cerclages rouillés, bonde ouverte, filet et flaque verte | 🟡 |
+| Poutre effondrée (`collapsed-beam`) | 2,50 × 1,20 × 0,30 | 68 | décor | Poutre en I tombée en biais, pied au sol, tête contre le mur, trois gravats | 🟡 |
+| Fauteuil sous un drap (`dust-sheet-furniture`) | 1,00 × 0,90 × 0,60 | 120 | décor | Fauteuil sous un drap jusqu’au sol, plis, pieds qui dépassent | 🟡 |
+| Caisse éventrée (`smashed-crate`) | 0,60 × 0,45 × 0,60 | 181 | décor | Caisse en bois aux planches cassées ou manquantes, paille, planche tombée dedans | 🟡 |
+| Conduite rompue (`broken-pipe`) | 0,50 × 1,40 × 0,35 | 204 | décor | Conduite rompue aux bouts écrasés, colliers, tronçon tombé au sol, flaque | 🟡 |
+
+Total du lot : 2 689 triangles pour vingt modèles, 134 en moyenne ; le plus lourd est le lierre (360, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : toile d’araignée, fenêtre condamnée, mur percé, panneau tagué.
+- Au plafond, à 2 m : néon décroché.
+- Plats, sans bloquer le robot : éclats de verre, feuilles mortes, flaque, papiers, herbes.
+- Lierre et conduite rompue partent du sol : on les pose au pied d’un mur.
+
+Dispersion (feuilles, éclats, papiers, lierre) tirée d’une suite pseudo-aléatoire fixe : chaque construction est identique.
+
+Supports d’indices : nombre « 07 » et flèche du panneau tagué (à n’utiliser que s’ils sont l’indice voulu).
+
+Limites du lot 12 :
+
+- Aucun mouvement : le néon ne grésille pas, la fuite ne goutte pas.
+- Flaques et taches sont des aplats ; ni reflet réel ni transparence.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -486,7 +531,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
 | Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ✅ lot 3 |
 | Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | ✅ lot 3 |
-| Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | ⬜ |
+| Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | 🟡 lot 12 |
 | Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 ; badge retiré | ✅ lot 3 |
 | Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | ✅ lot 3 |
 | Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | ✅ lot 3 |
