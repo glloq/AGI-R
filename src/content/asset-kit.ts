@@ -74,6 +74,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'vision-camera': '#3a4148',
   'robot-vacuum': '#e8eef0', 'robot-controller': '#d9d4c7', 'printer-3d': '#3a4148', 'battery-pack': '#2a3f5f',
   'calibration-target': '#f4f4f0',
+  toilet: '#f2f4f5', urinal: '#f2f4f5', 'sink-counter': '#5f6b75', 'toilet-cubicle': '#4f7f9a', 'hand-dryer': '#e8eef0',
+  'towel-dispenser': '#e8eef0', 'soap-dispenser': '#e8eef0', 'shower-stall': '#4f8fb0', 'changing-bench': '#c9ced2',
+  'restroom-sign': '#2a5f9e', 'steel-column': '#5f7a8c', 'truss-beam': '#c0582b', 'duct-straight': '#b9c2c7',
+  'duct-elbow': '#b9c2c7', 'fire-door': '#b8322a', 'guard-rail': '#e2b13c', 'cage-ladder': '#e2b13c',
+  'floor-grating': '#7d8790', 'dry-riser': '#c0392b', 'industrial-window': '#3a4148',
 };
 
 const logic: MechanismType[] = [
@@ -368,6 +373,27 @@ export const kitAssets = {
   'printer-3d': { label: 'Imprimante 3D', size: [0.5, 0.6, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'battery-pack': { label: 'Pack batterie de robot', size: [0.3, 0.15, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
   'calibration-target': { label: 'Mire de calibration sur pied', size: [0.6, 1.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  // Lot 10 : sanitaires et structure (docs/38).
+  toilet: { label: 'WC au sol', size: [0.4, 0.8, 0.7], category: 'décor', mechanisms: [], decor: true },
+  urinal: { label: 'Urinoir mural', size: [0.4, 0.6, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'sink-counter': { label: 'Meuble vasque double', size: [1.4, 0.95, 0.55], category: 'décor', mechanisms: [], decor: true },
+  'toilet-cubicle': { label: 'Cabine de WC', size: [0.9, 2, 1.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'hand-dryer': { label: 'Sèche-mains mural', size: [0.3, 0.3, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'towel-dispenser': { label: 'Distributeur d’essuie-mains', size: [0.3, 0.4, 0.12], category: 'décor', mechanisms: [], decor: true },
+  'soap-dispenser': { label: 'Distributeur de savon', size: [0.12, 0.2, 0.1], category: 'décor', mechanisms: [], decor: true },
+  'shower-stall': { label: 'Cabine de douche', size: [0.9, 2.1, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'changing-bench': { label: 'Banc de vestiaire à patères', size: [1.2, 1.8, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'restroom-sign': { label: 'Plaque sanitaires', size: [0.3, 0.2, 0.02], category: 'décor', mechanisms: [], decor: true },
+  'steel-column': { label: 'Poteau métallique en H', size: [0.3, 3, 0.3], category: 'structure', mechanisms: [], decor: true },
+  'truss-beam': { label: 'Poutre treillis', size: [3, 0.5, 0.1], category: 'structure', mechanisms: [], decor: true },
+  'duct-straight': { label: 'Gaine de ventilation droite', size: [1.5, 0.4, 0.5], category: 'structure', mechanisms: [], decor: true },
+  'duct-elbow': { label: 'Coude de gaine de ventilation', size: [0.6, 0.4, 0.6], category: 'structure', mechanisms: [], decor: true },
+  'fire-door': { label: 'Porte coupe-feu coulissante', size: [1, 2.1, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'guard-rail': { label: 'Garde-corps', size: [1.5, 1.1, 0.08], category: 'structure', mechanisms: [], decor: true },
+  'cage-ladder': { label: 'Échelle à crinoline', size: [0.8, 3, 0.8], category: 'structure', mechanisms: [], decor: true },
+  'floor-grating': { label: 'Caillebotis', size: [1, 0.04, 1], category: 'structure', mechanisms: [], decor: true },
+  'dry-riser': { label: 'Colonne sèche', size: [0.5, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'industrial-window': { label: 'Fenêtre d’atelier', size: [1.5, 1.2, 0.12], category: 'structure', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -503,6 +529,11 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   quadruped: 'gloss', 'lidar-scanner': 'gloss', 'teach-pendant': 'gloss', 'ai-compute-rack': 'gloss',
   'vision-camera': 'gloss', 'robot-vacuum': 'gloss', 'robot-controller': 'paint',
   'printer-3d': 'gloss', 'battery-pack': 'gloss', 'calibration-target': 'matte',
+  toilet: 'gloss', urinal: 'gloss', 'sink-counter': 'gloss', 'toilet-cubicle': 'matte', 'hand-dryer': 'gloss',
+  'towel-dispenser': 'gloss', 'soap-dispenser': 'gloss', 'shower-stall': 'gloss', 'changing-bench': 'matte',
+  'restroom-sign': 'gloss', 'steel-column': 'metal', 'truss-beam': 'metal', 'duct-straight': 'metal', 'duct-elbow': 'metal',
+  'fire-door': 'paint', 'guard-rail': 'metal', 'cage-ladder': 'metal', 'floor-grating': 'metal', 'dry-riser': 'paint',
+  'industrial-window': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

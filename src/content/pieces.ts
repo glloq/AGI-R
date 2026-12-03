@@ -108,12 +108,14 @@ export type PieceKind = keyof typeof pieces;
 export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
-const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2 };
+const raised: Partial<Record<KitAssetId, number>> = {
+  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2,
+};
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
   'floor-nightlight', 'instant-photo', 'sticky-note', 'floor-arrow', 'cable-protector',
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
-  'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant'];
+  'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -182,7 +184,9 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:evacuation-plan', 'kit:room-plate', 'kit:investigation-board', 'kit:drying-line', 'kit:safelight', 'kit:wall-hatch',
     'kit:patch-panel', 'kit:industrial-socket', 'kit:disconnect-switch', 'kit:danger-sign', 'kit:boiler',
     'kit:first-aid-cabinet', 'kit:eye-chart', 'kit:defibrillator', 'kit:xray-viewer',
-    'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station'].includes(choice)) return 'wall';
-  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables'].includes(choice)) return 'ceiling';
+    'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
+    'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
+    'kit:industrial-window'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow'].includes(choice)) return 'ceiling';
   return 'floor';
 }

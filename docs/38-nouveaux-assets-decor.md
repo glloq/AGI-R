@@ -358,6 +358,49 @@ Limites du lot 9 :
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
 - Robots et drone sont immobiles : aucune animation ni articulation pilotée.
 
+## Lot 10 : sanitaires et structure, en revue
+
+Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 190 | décor | Socle, cuvette, abattant fermé, réservoir et bouton de chasse, robinet d’arrêt | 🟡 |
+| Urinoir mural (`urinal`) | 0,40 × 0,60 × 0,35 | 104 | décor | Mural : dosseret, joues, fond clair et bonde, robinet de chasse chromé | 🟡 |
+| Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence | 🟡 |
+| Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme | 🟡 |
+| Sèche-mains mural (`hand-dryer`) | 0,30 × 0,30 × 0,20 | 62 | décor | Capot à ouïes, fenêtre du capteur, buse de sortie | 🟡 |
+| Distributeur d’essuie-mains (`towel-dispenser`) | 0,30 × 0,40 × 0,12 | 34 | décor | Fenêtre de niveau, serrure, fente et feuille qui dépasse | 🟡 |
+| Distributeur de savon (`soap-dispenser`) | 0,12 × 0,20 × 0,10 | 58 | décor | Réservoir dépoli avec le niveau de savon rose, bouton, bec | 🟡 |
+| Cabine de douche (`shower-stall`) | 0,90 × 2,10 × 0,90 | 268 | décor | Receveur et bonde, faïence à joints, mitigeur et pomme, rideau à plis sur sa tringle | 🟡 |
+| Banc de vestiaire à patères (`changing-bench`) | 1,20 × 1,80 × 0,45 | 234 | décor | Assise à lattes, range-chaussures, dosseret à six patères, serviette, tablette | 🟡 |
+| Plaque sanitaires (`restroom-sign`) | 0,30 × 0,20 × 0,02 | 41 | décor | Plaque bleue, pictogrammes homme et femme, séparateur | 🟡 |
+| Poteau métallique en H (`steel-column`) | 0,30 × 3,00 × 0,30 | 132 | décor | Profil en H sur platine boulonnée, chapeau, bande de danger, plaque de repère « 12 » | 🟡 |
+| Poutre treillis (`truss-beam`) | 3,00 × 0,50 × 0,10 | 104 | décor | Membrures haute et basse, montants, diagonales en zigzag | 🟡 |
+| Gaine de ventilation droite (`duct-straight`) | 1,50 × 0,40 × 0,50 | 71 | décor | Brides, joint central, trappe de visite vissée, flèche de sens d’air, étiquette | 🟡 |
+| Coude de gaine de ventilation (`duct-elbow`) | 0,60 × 0,40 × 0,60 | 52 | décor | Deux bras en équerre, brides aux deux bouts, traits de sens d’air, étiquette | 🟡 |
+| Porte coupe-feu coulissante (`fire-door`) | 1,00 × 2,10 × 0,08 | 78 | porte, coulisse (`door`, `slider`) | Vantail rouge, hublot dépoli des deux côtés, barre antipanique, plinthes, plaque | 🟡 |
+| Garde-corps (`guard-rail`) | 1,50 × 1,10 × 0,08 | 88 | décor | Trois poteaux sur platines, lisse haute et intermédiaire, plinthe jaune | 🟡 |
+| Échelle à crinoline (`cage-ladder`) | 0,80 × 3,00 × 0,80 | 464 | décor | Montants, barreaux, pattes murales, trois arceaux et cinq filants de crinoline | 🟡 |
+| Caillebotis (`floor-grating`) | 1,00 × 0,04 × 1,00 | 168 | décor | Cadre, barres porteuses et entretoises | 🟡 |
+| Colonne sèche (`dry-riser`) | 0,50 × 0,60 × 0,30 | 218 | décor | Coffret rouge ouvert, colonne et collecteur, deux raccords laiton bouchés, plaque | 🟡 |
+| Fenêtre d’atelier (`industrial-window`) | 1,50 × 1,20 × 0,12 | 142 | décor | Châssis acier à douze carreaux dépolis, un ouvrant basculé, appui | 🟡 |
+
+Total du lot : 2 855 triangles pour vingt modèles, 143 en moyenne ; le plus lourd est l’échelle à crinoline (464, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : urinoir, sèche-mains, distributeurs d’essuie-mains et de savon, plaque sanitaires, colonne sèche, fenêtre d’atelier.
+- En hauteur : poutre treillis (2,3 m) et gaines (2,2 m).
+- Plat, sans bloquer le robot : caillebotis.
+
+Supports d’indices : témoin « occupé » de la cabine, repère « 12 » du poteau, flèches de sens d’air des gaines, niveau du distributeur de savon, carreau ouvert de la fenêtre.
+
+Limites du lot 10 :
+
+- Vitres de la porte coupe-feu et de la fenêtre opaques et dépolies : aucune transparence.
+- Rideau de douche, ouvrant de la fenêtre et témoin de la cabine figés dans la géométrie ; seul le témoin s’allume.
+- Gaine non praticable : le robot ne peut pas y entrer (piste « Échelle du robot » à part).
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

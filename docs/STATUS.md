@@ -1,5 +1,35 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 10 : sanitaires et structure (2026-12-03)
+
+Base `67f2429`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (collection `verdicts-decor-10`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** : dix pour les sanitaires, dix pour la structure. Aucun doublon des modèles existants, aucune mécanique nouvelle.
+  - Kit à 297 modèles ; 2 855 triangles pour les vingt, de 34 (distributeur d’essuie-mains) à 464 (échelle à crinoline).
+  - Un voyant `lamp` : témoin « occupé » de la cabine de WC.
+  - La porte coupe-feu coulissante accepte `door` et `slider`, comme la porte industrielle.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-10.ts`.
+- **Studio.** Aucun changement de schéma.
+  - Sept modèles muraux.
+  - Poutre treillis et gaines en hauteur, posées au plafond.
+  - Caillebotis plat et non solide.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 612 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - Audit : aucune face superposée visible dans les vingt modèles.
+  - e2e non relancé pour ce lot : il ne touche ni le moteur ni le Studio hors listes de placement.
+- **Lots 6 à 9 sur `main`.** `main` avancé en avance rapide de `14a4311` à `67f2429` le 2026-12-03, après `npm run test:e2e` (Chromium) sur `67f2429` : 151 réussis en 8,4 min.
+- **Limites.**
+  - Vitres opaques et dépolies.
+  - Rideau de douche et ouvrant de fenêtre figés.
+  - Gaines non praticables.
+  - Aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Appliquer les verdicts du lot 10.
+  2. Pistes restantes de docs/38 (serre, abandon, échelle du robot) ; scène Lab de présentation des lots 1 à 10.
+
 ## Nouveaux modèles du kit, lot 9 : robotique et IA (2026-12-03)
 
 Base `2795ed9`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (collection `verdicts-decor-9`).
@@ -19,7 +49,7 @@ Base `2795ed9`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie ; robots immobiles, sans articulation pilotée ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Lots 6 à 9 sur `main` (demandé par le concepteur le 2026-12-03), après une passe e2e complète.
+  1. Lots 6 à 9 poussés sur `main` le 2026-12-03 (e2e sur `67f2429` : 151 réussis).
   2. Pistes restantes de docs/38 (sanitaires, serre, abandon, structure) ; scène Lab de présentation des lots 1 à 9.
 
 ## Nouveaux modèles du kit, lot 8 : bureau et archives (2026-12-03)
