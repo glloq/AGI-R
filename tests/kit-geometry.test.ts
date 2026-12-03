@@ -8,15 +8,6 @@ import { audit } from '../tools/model-audit/geometry';
 
 type Vec3 = [number, number, number];
 
-/**
- * Models still showing two faces on one plane. All of them are on the rework list of the model
- * review (docs/STATUS.md): the entry goes away with the new version of the model.
- */
-const pendingRework: readonly KitAssetId[] = [
-  'blast-door', 'gear', 'workbench', 'server-rack', 'chair', 'sign', 'whiteboard', 'filing-cabinet', 'sofa', 'optical-table',
-  'printer', 'water-cooler', 'cardboard-box', 'fridge', 'microwave', 'vending-machine', 'rug',
-];
-
 /** The catalogue size, and a stretched one: proportions must not bring faces back onto one plane. */
 const variants = (asset: KitAssetId): Vec3[] => {
   const [w, h, d] = kitAssets[asset].size;
@@ -80,11 +71,7 @@ describe('géométrie du kit : faces cachées et faces superposées', () => {
         expect(shipped.triangles).toBe(report.kept);
         expect(bounds(shipped.body, shipped.light)).toEqual(bounds(raw.body, raw.light));
         const fighting = report.conflicts.filter(conflict => conflict.visible && !conflict.solved);
-        if (pendingRework.includes(asset)) {
-          if (size === variants(asset)[0]) expect(fighting.length, 'modèle corrigé : le retirer de pendingRework').toBeGreaterThan(0);
-        } else {
-          expect(fighting.map(conflict => ({ kind: conflict.kind, normal: conflict.normal, area: conflict.area, boxes: conflict.boxes }))).toEqual([]);
-        }
+        expect(fighting.map(conflict => ({ kind: conflict.kind, normal: conflict.normal, area: conflict.area, boxes: conflict.boxes }))).toEqual([]);
       }
     });
   }
