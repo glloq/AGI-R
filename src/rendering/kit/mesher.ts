@@ -33,6 +33,8 @@ export class Mesher {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
+  /** Triangle range of each primitive, in order; `solid` ones are closed convex volumes. */
+  readonly prims: { start: number; end: number; solid: boolean }[] = [];
 
   get triangles() {
     return this.positions.length / 9;
@@ -58,10 +60,12 @@ export class Mesher {
   /** Convex hexahedron from eight corners ordered by index x + 2y + 4z. */
   hexahedron(corners: readonly Vec3[], color: RGB) {
     const inside = corners.reduce<Vec3>((sum, p) => [sum[0] + p[0] / 8, sum[1] + p[1] / 8, sum[2] + p[2] / 8], [0, 0, 0]);
+    const start = this.triangles;
     for (const [a, b, c, d] of hexFaces) {
       this.triangle(corners[a]!, corners[b]!, corners[c]!, color, inside);
       this.triangle(corners[a]!, corners[c]!, corners[d]!, color, inside);
     }
+    this.prims.push({ start, end: this.triangles, solid: true });
   }
 
   /** Axis-aligned box. */
@@ -116,6 +120,7 @@ export class Mesher {
     const b = ring(end, radiusEnd);
     const inside: Vec3 = [...center];
     inside[axis] = (start + end) / 2;
+    const first = this.triangles;
     for (let i = 0; i < segments; i++) {
       const j = (i + 1) % segments;
       if (radius > 0 || radiusEnd > 0) {
@@ -127,14 +132,36 @@ export class Mesher {
       if (radius > 0) this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
       if (radiusEnd > 0) this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
     }
+    this.prims.push({ start: first, end: this.triangles, solid: true });
   }
 
   /** One flat quad (corners in order around it), facing along `outward`. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: RGB, outward: Vec3) {
     const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];
     const inside: Vec3 = [centre[0] - outward[0] * 0.01, centre[1] - outward[1] * 0.01, centre[2] - outward[2] * 0.01];
+    const start = this.triangles;
     this.triangle(a, b, c, color, inside);
     this.triangle(a, c, d, color, inside);
+    this.prims.push({ start, end: this.triangles, solid: false });
+  }
+
+  /**
+   * One face of an axis-aligned box: the one looking along `sign` × `axis`. For flat details
+   * (labels, door panels, painted stripes): two triangles where a volume would cost twelve.
+   */
+  face(center: Vec3, size: Vec3, axis: Axis, sign: 1 | -1, color: RGB) {
+    const u = ((axis + 1) % 3) as Axis;
+    const v = ((axis + 2) % 3) as Axis;
+    const corner = (su: number, sv: number): Vec3 => {
+      const point: Vec3 = [...center];
+      point[axis] += sign * size[axis] / 2;
+      point[u] += su * size[u] / 2;
+      point[v] += sv * size[v] / 2;
+      return point;
+    };
+    const outward: Vec3 = [0, 0, 0];
+    outward[axis] = sign;
+    this.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), color, outward);
   }
 
   /** A flat regular n-gon across `axis` (a disc seen from one side), facing `facing` (±1) along it. */
@@ -150,7 +177,33 @@ export class Mesher {
     });
     const inside: Vec3 = [...center];
     inside[axis] -= facing * 0.01;
+    const start = this.triangles;
     for (let i = 1; i < segments - 1; i++) this.triangle(ring[0]!, ring[i]!, ring[i + 1]!, color, inside);
+    this.prims.push({ start, end: this.triangles, solid: false });
+  }
+
+  /** Drops the flagged triangles (one flag per triangle); primitive ranges follow. */
+  remove(flags: ArrayLike<number>, offset = 0) {
+    const count = this.triangles;
+    const shift = new Uint32Array(count + 1);
+    let kept = 0;
+    for (let t = 0; t < count; t++) {
+      shift[t] = kept;
+      if (flags[offset + t]) continue;
+      if (kept !== t) {
+        for (const list of [this.positions, this.normals, this.colors]) {
+          for (let k = 0; k < 9; k++) list[kept * 9 + k] = list[t * 9 + k]!;
+        }
+      }
+      kept++;
+    }
+    shift[count] = kept;
+    for (const list of [this.positions, this.normals, this.colors]) list.length = kept * 9;
+    for (const prim of this.prims) {
+      prim.start = shift[prim.start]!;
+      prim.end = shift[prim.end]!;
+    }
+    return count - kept;
   }
 
   geometry(withColor = true) {

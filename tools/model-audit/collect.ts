@@ -8,34 +8,16 @@ import { kitAssetFor, kitAssetIds, kitAssets, kitColors, kitFinish, type KitAsse
 import { labCatalog } from '../../src/content/lab-catalog';
 import { campaignRooms } from '../../src/content/campaign';
 import { roomSchema, type Mechanism } from '../../src/content/room';
-import { buildKitAsset, KIT_TRIANGLE_BUDGET } from '../../src/rendering/kit/build';
+import { buildKitAsset, KIT_TRIANGLE_BUDGET, kitSoups } from '../../src/rendering/kit/build';
 import { Mesher } from '../../src/rendering/kit/mesher';
 import { LOWPOLY_ROBOT_BUDGET, LowPolyRobot } from '../../src/rendering/robot-lowpoly';
 import { audit, type Audit, type Soup, type V3 } from './geometry';
 
-type Range = { start: number; end: number; solid: boolean };
-const ranges = new WeakMap<Mesher, Range[]>();
-const depth = new WeakMap<Mesher, number>();
 const meshers = new WeakMap<BufferGeometry, Mesher>();
 
-/** Records which triangles each primitive call produced, on the production Mesher itself. */
+/** Remembers which mesher made each geometry (the low-poly robot only exposes its meshes). */
 function instrument() {
   const proto = Mesher.prototype as unknown as Record<string, (...args: unknown[]) => unknown>;
-  for (const [name, solid] of [['hexahedron', true], ['prism', true], ['quad', false], ['disc', false]] as const) {
-    const original = proto[name]!;
-    proto[name] = function (this: Mesher, ...args: unknown[]) {
-      const level = depth.get(this) ?? 0;
-      if (level) return original.apply(this, args);
-      depth.set(this, 1);
-      const start = this.triangles;
-      const result = original.apply(this, args);
-      depth.set(this, 0);
-      let list = ranges.get(this);
-      if (!list) ranges.set(this, list = []);
-      list.push({ start, end: this.triangles, solid });
-      return result;
-    };
-  }
   const geometry = proto.geometry!;
   proto.geometry = function (this: Mesher, ...args: unknown[]) {
     const result = geometry.apply(this, args) as BufferGeometry | undefined;
@@ -61,7 +43,7 @@ export interface ModelRecord {
 }
 
 /** A plausible mechanism for assets whose shape depends on its settings. */
-function sampleMechanism(asset: KitAssetId): Mechanism | undefined {
+export function sampleMechanism(asset: KitAssetId): Mechanism | undefined {
   const custom: Partial<Record<KitAssetId, unknown>> = {
     crank: { type: 'crank', axis: 'z', stops: 4 },
     lever: { type: 'lever', axis: 'z', detents: [0, 1] },
@@ -96,18 +78,16 @@ async function usage() {
   return { counts, rooms: rooms.length };
 }
 
-const soup = (mesher: Mesher, part: string, group: number): Soup =>
-  ({ group, part, positions: mesher.positions, colors: mesher.colors, prims: ranges.get(mesher) ?? [] });
-
 function kitModels(counts: Awaited<ReturnType<typeof usage>>['counts']): ModelRecord[] {
   return kitAssetIds.map(id => {
     const info = kitAssets[id];
-    const { body, light } = buildKitAsset(id, { size: [...info.size] as V3, color: kitColors[id] ?? '#6c7a83', mechanism: sampleMechanism(id) });
+    // Raw build: the audit shows what the game then drops.
+    const { body, light } = buildKitAsset(id, { size: [...info.size] as V3, color: kitColors[id] ?? '#6c7a83', mechanism: sampleMechanism(id) }, true);
     const used = counts.get(id);
     return {
       id: `kit-${id}`, label: info.label, family: info.category, source: 'Kit procédural', size: info.size, budget: KIT_TRIANGLE_BUDGET,
       finish: kitFinish(id), mechanisms: info.mechanisms, uses: { entities: used?.entities ?? 0, rooms: used?.rooms.size ?? 0 },
-      meshes: light.triangles ? 2 : 1, audit: audit([soup(body, 'body', 0), soup(light, 'light', 0)]),
+      meshes: light.triangles ? 2 : 1, audit: audit(kitSoups(body, light)),
     };
   });
 }
@@ -146,7 +126,7 @@ function lowPolyRobot(): ModelRecord {
       // Every mesh (and every instance) moves on its own: nothing hides anything across them.
       soups.push({
         group: group++, part: glow ? 'light' : 'body', positions: transformed(mesher.positions, matrix),
-        colors: glow ? undefined : mesher.colors, color: [0.5, 0.91, 1], prims: ranges.get(mesher) ?? [],
+        colors: glow ? undefined : mesher.colors, color: [0.5, 0.91, 1], prims: mesher.prims,
       });
     }
   });

@@ -51,6 +51,11 @@ const models = collected.models.map(model => {
       solved: visible.filter(conflict => conflict.solved).length,
       area: round(open.reduce((sum, conflict) => sum + conflict.area, 0), 5),
       sameColor: a.conflicts.length - visible.length,
+      // Where to look in the builder: the two volumes (creation order, box) and the facing direction.
+      list: open.map(conflict => ({
+        kind: conflict.kind, area: round(conflict.area, 5), normal: conflict.normal.map(v => round(v, 3)), prims: conflict.prims,
+        boxes: conflict.boxes.map(box => [...box.min, ...box.max].map(v => round(v, 4))),
+      })),
     },
     bounds: { min: a.bounds.min.map(v => round(v)), max: a.bounds.max.map(v => round(v)) },
     geometry: { positions: base64(a.positions), colors: base64(colors), hidden: base64(a.hidden), part: base64(a.part), overlay: base64(new Float32Array(overlay)) },

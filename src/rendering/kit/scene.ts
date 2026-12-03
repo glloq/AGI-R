@@ -293,6 +293,7 @@ export class KitLibrary {
       if (!buffer) batches.set(key, buffer = new BatchBuffer());
       return buffer;
     };
+    const built = new Map<string, BufferGeometry[]>();
     for (const entity of entities) {
       const cast = castsShadow(entity) ? 'cast' : 'none';
       if (entity.surface) {
@@ -307,14 +308,20 @@ export class KitLibrary {
       }
       const quarters = visualQuarterTurns(entity);
       const size = quarters || entity.tilt ? localSize(entity) : [...entity.size] as [number, number, number];
-      const { body, light } = buildKitAsset(kitAssetFor(entity), { size, color: entity.color, slope: entity.slope });
-      for (const mesher of [body, light]) {
-        const geometry = mesher.geometry(true);
-        if (!geometry) continue;
-        batch(`kit|${cast}|${kitFinish(kitAssetFor(entity))}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
-        geometry.dispose();
+      // Repeated props (same asset, size and colour) are meshed once for the whole merge.
+      const asset = kitAssetFor(entity);
+      const key = `${asset}|${size.join(',')}|${entity.color}|${entity.slope ?? ''}`;
+      let geometries = built.get(key);
+      if (!geometries) {
+        const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope });
+        geometries = [body, light].flatMap(mesher => mesher.geometry(true) ?? []);
+        built.set(key, geometries);
+      }
+      for (const geometry of geometries) {
+        batch(`kit|${cast}|${kitFinish(asset)}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
       }
     }
+    for (const geometries of built.values()) for (const geometry of geometries) geometry.dispose();
     const meshes: Mesh[] = [];
     for (const [key, buffer] of batches) {
       const geometry = buffer.geometry();
