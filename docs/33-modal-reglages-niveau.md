@@ -160,6 +160,10 @@ Pas demandé, mais c'est le LS-4 de docs/30, et le modal sert à « tester puis 
 
 Huitième onglet, entre « Chargement » et « Vérification » : ce que le moteur fera du niveau dans chaque profil (lumières, cartes d'ombre, pire cas avec les projections, décor fusionné), trois politiques facultatives (`settings.engine` : bord doux des ombres, ombre de la lampe du robot, résolution adaptative) et les mesures de la vue en cours. Aucun de ces réglages ne change la logique d'une énigme. Détail : [docs/engine/15](engine/15-reglages-moteur-lab.md) ; décision : [ADR 0046](adr/0046-ombres-une-lecture-et-reglages-moteur.md).
 
+### 3.9 Objectifs (schéma v21)
+
+Avant-dernier onglet, juste avant « Vérification » : ce que le niveau résolu doit avoir montré. Chaque étape désigne un objet de la salle qui donne un signal et la valeur attendue (oui/non, ou un nombre avec sa tolérance) ; l'ordre est imposé ou libre ; une note dit ce qui reste à vérifier à l'œil. En essai, « Pourquoi ? » montre les étapes obtenues et explique celle qui est attendue. Un objectif n'ouvre rien : ce qui ouvre une porte reste dans le câblage. Format, règles et limites : [docs/engine/19](engine/19-objectifs-de-niveau.md).
+
 ## 4. Browser Protocol — proposition de contrat
 
 ### 4.1 Intention

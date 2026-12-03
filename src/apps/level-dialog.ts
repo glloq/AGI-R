@@ -18,12 +18,13 @@ import {
 } from './browser-protocol';
 import { button, el, field, hint } from './dom';
 import { engineTab } from './level-engine-tab';
+import { objectivesTab, without } from './level-objectives-tab';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Settings = NonNullable<Room['settings']>;
 type Loading = NonNullable<Settings['loading']>;
 
-export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine' | 'checks';
+export type LevelTab = 'general' | 'ambience' | 'robot' | 'ghost' | 'browser' | 'loading' | 'engine' | 'objectives' | 'checks';
 
 const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'general', label: 'Général' },
@@ -33,6 +34,7 @@ const TABS: readonly { id: LevelTab; label: string }[] = [
   { id: 'browser', label: 'Browser Protocol' },
   { id: 'loading', label: 'Chargement' },
   { id: 'engine', label: 'Moteur & performances' },
+  { id: 'objectives', label: 'Objectifs' },
   { id: 'checks', label: 'Vérification' },
 ];
 
@@ -183,7 +185,11 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
     panel.setAttribute('aria-labelledby', `level-tab-${current}`);
     panel.dataset.tab = current;
     const engine = (level: Room) => engineTab(level, { commit: next => commit(withSettings(editor.document!, { engine: next })), canvas: () => document.querySelector<HTMLCanvasElement>('canvas[data-robot-model]') });
-    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, ambience, robot, ghost, browser, loading, engine, checks };
+    const objectives = (level: Room) => objectivesTab(level, next => {
+      const rest = without(editor.document!, 'objectives');
+      return commit(next ? { ...rest, objectives: next } : rest);
+    });
+    const builders: Record<LevelTab, (room: Room) => Node[]> = { general, objectives, ambience, robot, ghost, browser, loading, engine, checks };
     panel.replaceChildren(...builders[current](room));
     if (current === 'ambience' && focusPart) {
       const part = panel.querySelector<HTMLElement>(`[data-light-part="${focusPart}"]`);

@@ -86,6 +86,43 @@ export function whyLines(room: Pick<Room, 'entities'>, tree: ExplainNode, detail
   return lines;
 }
 
+/** A step of the level's objectives as the Lab shows it. `next`: the one the level waits for. */
+export interface ObjectiveLine {
+  readonly id: string;
+  readonly signal: string;
+  readonly text: string;
+  readonly state: 'done' | 'next' | 'waiting';
+}
+
+/**
+ * The objectives of the room (docs/engine/19) and what the world has proven of them. A step
+ * without a label reads as its object and the value expected. In sequence the next step is the
+ * first not proven; in any order every step not proven is one.
+ */
+export function objectiveLines(room: Pick<Room, 'entities' | 'objectives'>, proven: readonly number[]): ObjectiveLine[] {
+  const objectives = room.objectives;
+  if (!objectives) return [];
+  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const done = new Set(proven);
+  const first = objectives.steps.findIndex((_, index) => !done.has(index));
+  return objectives.steps.map((step, index) => {
+    const entity = entities.get(step.signal);
+    const expected = `« ${entity?.label ?? step.signal} » : ${signalText(entity, step.expected)}`;
+    return {
+      id: step.id, signal: step.signal,
+      text: step.label ? `${step.label} (${expected})` : expected,
+      state: done.has(index) ? 'done' : objectives.order === 'any' || index === first ? 'next' : 'waiting',
+    };
+  });
+}
+
+/** One sentence for the head of the objectives. */
+export function objectiveSummary(room: Pick<Room, 'objectives'>, proven: readonly number[]) {
+  const total = room.objectives?.steps.length ?? 0;
+  const order = room.objectives?.order === 'any' ? 'dans n’importe quel ordre' : 'dans l’ordre';
+  return proven.length === total ? `Objectifs du niveau : ${total} sur ${total}, tous obtenus.` : `Objectifs du niveau : ${proven.length} sur ${total} (${order}).`;
+}
+
 /** One sentence for the head of a diagnostic. */
 export function whySummary(tree: ExplainNode, count: number) {
   if (!tree.blocking) return 'Rien ne bloque : cet objet donne déjà ce qui est attendu.';

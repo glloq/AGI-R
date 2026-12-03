@@ -61,7 +61,11 @@ function run(room: unknown, mode: Mode, seed: number) {
   }
   const elapsed = performance.now() - started;
   const heap = process.memoryUsage().heapUsed - heapBefore;
-  return { tickMicros: (elapsed - frameWork) / TICKS * 1000, frameMicros: frameWork / (TICKS * 2 / 3) * 1000, heapPerTick: heap / TICKS, final: roomFingerprint(world.snapshot()) };
+  // The objectives proven (docs/engine/19) are not simulation state: left out, so that a
+  // fingerprint compares with those taken before a scene declared objectives.
+  const state: Partial<ReturnType<World['snapshot']>> = world.snapshot();
+  delete state.objectives;
+  return { tickMicros: (elapsed - frameWork) / TICKS * 1000, frameMicros: frameWork / (TICKS * 2 / 3) * 1000, heapPerTick: heap / TICKS, final: roomFingerprint(state) };
 }
 
 it('mesure le coût d’un tick de simulation dans chaque salle', async () => {

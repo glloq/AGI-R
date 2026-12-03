@@ -12,6 +12,7 @@ import { followRay, photoProjections, lights as photoLights, projectorFrame, typ
 import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
+import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { ports, roomSchema, type Entity, type Mechanism, type Room } from '../content/room';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
@@ -62,6 +63,7 @@ export class World {
   private readonly inputs = new Map<string, Map<string, string>>();
   readonly player: Position;
   readonly events = new EventBus<{ entity: string; value: Signal }>();
+  private objectiveCheck: SandboxCheck | undefined;
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
@@ -217,6 +219,25 @@ export class World {
       if (content) this.projector.disks.set(id, { revision: 0, content });
     }
     this.commands.register('interact', ({ entity }) => this.activate(entity));
+    this.objectiveCheck = this.checkObjectives();
+  }
+
+  /** A check of the room's objectives from the signals as they are, with `proven` already shown. */
+  private checkObjectives(proven: readonly number[] = []) {
+    const objectives = this.room.objectives;
+    if (!objectives) return undefined;
+    const steps = objectives.steps.map((step): ExpectedSignal =>
+      step.tolerance === undefined ? [step.signal, step.expected] : [step.signal, step.expected, step.tolerance]);
+    return new SandboxCheck(steps, id => this.signals.get(id), objectives.order, proven);
+  }
+
+  /**
+   * Objectives of the room (docs/engine/19): indexes of the proven steps, in the order proven.
+   * Followed from signal changes (no polling); read by tools, never by the simulation.
+   */
+  get objectiveProgress(): { readonly proven: readonly number[]; readonly complete: boolean } | undefined {
+    const check = this.objectiveCheck;
+    return check && { proven: check.proven, complete: check.complete };
   }
 
   /** The floppy description of a photo floppy, if `id` is one. */
@@ -335,6 +356,7 @@ export class World {
       fall: this.fall,
       consoles: this.consoles.state,
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
+      ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
     };
   }
@@ -374,6 +396,10 @@ export class World {
         !Object.keys(state.timers).every(of('timed-button')) || !sameKeys(this.elapsed.keys(), Object.keys(state.elapsed)) ||
         !sameKeys(this.sequences.map(({ id }) => id), Object.keys(state.sequences)) ||
         !state.inventory.every(of('item'))) return false;
+    // Objectives proven so far: only steps this room has, in an order its rule allows.
+    const proven = state.objectives ?? [];
+    const check = this.objectiveCheck;
+    if (check ? !SandboxCheck.valid(check.steps, check.order, proven) : proven.length > 0) return false;
     // Snapshots made before travelling objects existed: those objects start where the room says.
     // A snapshot made before the room declared an object that starts elsewhere (`home: false`,
     // e.g. the campaign's photo floppy) does not list it: it is elsewhere, unless the snapshot
@@ -422,6 +448,7 @@ export class World {
       if (Object.keys(state.projector.disks).some(id => !this.photoDisk(id)) || !this.projector.restore(state.projector)) return false;
     }
     this.refreshSignals();
+    this.objectiveCheck = this.checkObjectives(proven);
     this.changes++;
     if (this.collides(this.player[0], this.player[2])) return false;
     // Only once every check passed (never partially applied): installed capabilities are never lost
@@ -1471,7 +1498,9 @@ export class World {
       return false;
     }
     for (const [entity, value] of this.signals) {
-      if (!Object.is(value, previousSignals.get(entity))) this.events.emit({ entity, value });
+      if (Object.is(value, previousSignals.get(entity))) continue;
+      this.events.emit({ entity, value });
+      this.objectiveCheck?.observe(entity, value);
     }
     this.changes++;
     return true;

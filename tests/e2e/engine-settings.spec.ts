@@ -1,7 +1,7 @@
 // Réglages moteur du niveau (docs/engine/15-reglages-moteur-lab.md) : onglet « Moteur & performances »,
-// filtrage des ombres commuté sans compiler de shader, ombre de la lampe du robot, export v20.
+// filtrage des ombres commuté sans compiler de shader, ombre de la lampe du robot, export à la version courante du schéma.
 import { expect, test, type Page } from '@playwright/test';
-import { setProfile } from './helpers';
+import { ROOM_SCHEMA_VERSION, setProfile } from './helpers';
 
 async function downloadRoom(page: Page) {
   const pending = page.waitForEvent('download');
@@ -97,7 +97,7 @@ test('Lab : « Moteur & performances » règle le filtrage des ombres sans compi
   expect(await difference(page, fast, await canvas.screenshot(), 8)).toBeLessThan(0.002);
   const room = await downloadRoom(page);
   expect(room.settings).toBeUndefined();
-  expect(room.schemaVersion).toBe(20);
+  expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
 });
 
 test('Lab : l’ombre de la lampe du robot suit la politique du niveau dans tous les profils', async ({ page }) => {

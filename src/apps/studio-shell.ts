@@ -76,6 +76,7 @@ ${floorPlanMarkup}
       <dialog class="studio-modal" data-why-dialog aria-label="Pourquoi ?">
         <h2>Pourquoi ?</h2>
         <p class="hint">État du niveau à l’ouverture de cette fenêtre. Ce qui bloque est marqué « à faire ».</p>
+        <div data-why-objectives hidden></div>
         <label>Objet <select data-why-target></select></label>
         <div data-why-live></div>
         <form method="dialog"><button>Fermer</button></form>

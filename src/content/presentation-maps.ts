@@ -149,7 +149,8 @@ export function presentationStations(key: PresentationKey) {
 export function stationSource(station: string): unknown {
   for (const spec of Object.values(presentationSpecs)) {
     const found = (spec.stations as readonly { key: string; source: () => unknown }[]).find(item => item.key === station);
-    if (found) return found.source();
+    // The standalone setup carries the objectives of its station (docs/engine/19).
+    if (found) return Promise.all([found.source(), import('./sandbox-objectives')]).then(([room, { withLabObjectives }]) => withLabObjectives(station, room));
   }
   return undefined;
 }

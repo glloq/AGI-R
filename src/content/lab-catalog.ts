@@ -12,7 +12,7 @@ export interface LabScene {
   readonly load: (station?: string) => Promise<unknown>;
 }
 
-export const labCatalog: readonly LabScene[] = [
+const scenes: readonly LabScene[] = [
   // First entry: the public link opens the project showcase.
   { key: 'showcase', label: 'Vitrine AGI-R', roomId: 'showcase', guide: 'Bienvenue ! Le grand panneau en face donne les commandes. Chaque station présente une mécanique, expliquée sur son panneau : poids, clé, coffre à code, photo, levier, rampe, lumière, passage bas, rayon et console AGI-R.',
     load: () => import('./showcase-room').then(module => module.showcaseRoom()) },
@@ -81,6 +81,19 @@ export const labCatalog: readonly LabScene[] = [
   { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
     load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
 ];
+
+/**
+ * A scene without stations carries its objectives in its document (docs/engine/19), added when
+ * it is loaded, with the table in its own chunk. A room of stations has none: each station keeps
+ * its own suite, checked on its standalone setup (tests/sandbox-check.test.ts).
+ */
+export const labCatalog: readonly LabScene[] = scenes.map(scene => scene.stations ? scene : {
+  ...scene,
+  load: async () => {
+    const [room, { withLabObjectives }] = await Promise.all([scene.load(), import('./sandbox-objectives')]);
+    return withLabObjectives(scene.key, room);
+  },
+});
 
 export function findLabScene(key: string | null | undefined) {
   return labCatalog.find(scene => scene.key === key);

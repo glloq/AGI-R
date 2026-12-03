@@ -416,6 +416,11 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .why-tree button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .why-tree button:hover { text-decoration: underline; }
 [data-why-summary="blocking"] { color: #e6c15a; }
+.why-objectives { margin: 4px 0 10px; padding-left: 1.4rem; display: grid; gap: 2px; font-size: .9rem; }
+.why-objectives li[data-objective-state="done"] { color: var(--accent); }
+.why-objectives li[data-objective-state="waiting"] { color: var(--muted); }
+.why-objectives button { background: none; border: 0; padding: 0; min-height: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.why-objectives button:hover { text-decoration: underline; }
 /* Text of a display (docs/34, INS-4): presets, then the fine settings. */
 .text-style { display: grid; gap: 6px; }
 .text-presets { display: flex; flex-wrap: wrap; gap: 4px; }

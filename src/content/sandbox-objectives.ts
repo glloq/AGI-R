@@ -1,8 +1,30 @@
 import type { ExpectedSignal } from '../core/sandbox-check';
+import type { Room } from './room';
 
 export interface SandboxObjective {
   readonly steps: readonly ExpectedSignal[];
   readonly manual?: string;
+}
+
+/**
+ * The objectives of a Lab entry in the form a room document carries them (`room.objectives`,
+ * docs/engine/19): the scenes of the Lab are given theirs when they are loaded, so that the Lab
+ * follows them and an export keeps them.
+ */
+export function labObjectives(key: string): NonNullable<Room['objectives']> | undefined {
+  const objective = sandboxObjectives[key];
+  return objective && {
+    order: 'sequence',
+    steps: objective.steps.map(([signal, expected], index) => ({ id: `etape-${index + 1}`, signal, expected })),
+    ...(objective.manual ? { note: objective.manual } : {}),
+  };
+}
+
+/** `room` with the objectives of the Lab entry `key`, when it has some and the room none of its own. */
+export function withLabObjectives(key: string, room: unknown): unknown {
+  const objectives = labObjectives(key);
+  if (!objectives || !room || typeof room !== 'object' || 'objectives' in room) return room;
+  return { ...room, objectives };
 }
 
 export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {

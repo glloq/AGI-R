@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Objectifs de niveau dans les données, schéma v21 (2026-12-03)
+
+Base `d28fa41`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0053](adr/0053-objectifs-de-niveau-dans-les-donnees.md). Détail : [docs/engine/19](engine/19-objectifs-de-niveau.md). **Implémenté et testé** ; aucun effet sur le rendu.
+
+- **Données.** `room.objectives` facultatif : ordre (`sequence` ou `any`), 1 à 24 étapes désignant chacune un objet de la salle et la valeur attendue de son signal (du même type, validé), tolérance pour un nombre, note. Aucun opérateur ni expression. Schéma de salle v21 ; migration v20 → v21 sans autre effet que la version.
+- **Monde.** Les étapes sont prouvées à partir des changements de signaux déjà publiés (aucun sondage) ; une étape obtenue le reste ; l'état est dans l'instantané. La simulation ne lit jamais les objectifs.
+- **Lab.** Réglages niveau → onglet « Objectifs » pour les écrire ; « Pourquoi ? » montre en essai les étapes obtenues et explique celle qui est attendue. Un objet observé ne se supprime pas sans retirer son étape. Le Player ne les affiche pas.
+- **Scènes du Lab.** Les 58 suites de `sandbox-objectives.ts` sont portées par les documents des 13 scènes sans stations et des 45 montages de station ; les salles à stations n'en déclarent pas (pas de groupes).
+- **Mesures.** `npm run bench:sim` : 312 empreintes identiques à la référence, état des objectifs mis à part ; tick sommé 228 µs au repos et 516 µs en conduite (216 et 483 µs à la passe précédente : écart sous le bruit). `play` 36,89 kB inchangé ; `session` 225,6 kB.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 106 fichiers, 733 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 144 réussis, 0 échec, en 8,8 min. Une passe précédente du même jour avait un échec de `photo-optics.spec.ts:238` (attente de 5 s dépassée sous charge) ; rejoué deux fois seul, puis dans la suite complète : réussi. Test sensible à la charge du conteneur, sans lien établi avec ce lot.
+- **Limites** : le joueur ne voit pas les objectifs (décision de design) ; « tous obtenus » ne déclenche rien, la sortie se câble ; pas de groupes d'étapes.
+
 ## Moteur, mise en place des améliorations : boucle au repos, simulation, interfaces (2026-12-03)
 
 Base `40c3bec`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0052](adr/0052-sommeil-de-la-boucle-au-repos.md). Mesures : [docs/engine/11 § 9](engine/11-benchmarks.md). **Implémenté et testé ; non qualifié sur matériel.**

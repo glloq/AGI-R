@@ -263,7 +263,8 @@ Dans la page (Vitrine, Normal, au repos), toute la simulation pèse ≈ 1,8 ms p
 | 1 | **Écarté** | Le « repos » de `hauteurs` et de `plateformes` n'en est pas un : une plateforme en mode cycle y bouge presque à chaque tick, et son déplacement doit rafraîchir les signaux et la scène optique. Il n'y a rien à sauter. L'estimation « 26,7 → ≈ 9 µs » reposait sur une lecture fausse. |
 | 2, 7 | **Écarté** | Gain plafonné à ≈ 0,5 ms par seconde de repos dans la page, soit 8 % du script, sous le seuil de 15 % en dessous duquel une mesure n'est pas établie ([11 § 5](11-benchmarks.md)). La clé d'invalidation devrait couvrir la pose du robot, la tête, la lampe, le projecteur, chaque bloc, porte, glissière et plateforme : la clé bien plus simple des cibles d'interaction était déjà fausse au premier essai. Risque sans gain mesurable. |
 | 6, 8 | **Écarté** | `evaluate` (graphe) : 1,7 % du tick de la salle la plus chargée en signaux ; aucun `find` linéaire n'apparaît dans les seize premières fonctions d'aucun profil. |
-| 5, 9 | À faire dans les lots d'objectifs et de diagnostic | Fonctions, pas optimisations |
+| 5 | **Fait** ([19](19-objectifs-de-niveau.md)) | 312 empreintes identiques ; coût du tick dans le bruit |
+| 9 | À faire dans le lot de diagnostic | Fonction, pas optimisation |
 
 La décision D2 tient : le tick le plus cher mesure 20 µs pour un pas de 33 333 µs. `position()` est la seule fonction qui domine partout ; la rendre moins chère demanderait de rendre ses résultats partagés (aujourd'hui chaque appel rend un tableau neuf, que certains appelants modifient) : refonte à risque pour un gain de l'ordre de 4 µs par tick, non engagée.
 

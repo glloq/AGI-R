@@ -58,12 +58,37 @@ test('v5 → v6 : ajoute seulement la fiche de lecture facultative', () => {
 
 test('v19 → v20 : ajoute seulement les réglages moteur facultatifs du niveau', () => {
   const v19 = { ...createClosedRoom('moteur', 'Moteur', { width: 4, depth: 4, height: 2.4 }), schemaVersion: 19 };
-  expect(migrateRoom(v19)).toEqual({ ...v19, schemaVersion: 20 });
+  expect(migrateRoom(v19)).toEqual({ ...v19, schemaVersion: ROOM_SCHEMA_VERSION });
   const migrated = roomSchema.parse(v19);
   expect(migrated.settings?.engine).toBeUndefined();
   const tuned = roomSchema.parse({ ...v19, schemaVersion: 20, settings: { engine: { softShadows: 'required', lampShadow: 'off', adaptiveResolution: 'off' } } });
   expect(tuned.settings?.engine).toEqual({ softShadows: 'required', lampShadow: 'off', adaptiveResolution: 'off' });
   expect(roomSchema.safeParse({ ...v19, schemaVersion: 20, settings: { engine: { softShadows: 'toujours' } } }).success).toBe(false);
+});
+
+test('v20 → v21 : ajoute seulement les objectifs facultatifs du niveau', () => {
+  const base = createClosedRoom('objectifs', 'Objectifs', { width: 4, depth: 4, height: 2.4 });
+  const v20 = { ...base, schemaVersion: 20 };
+  expect(migrateRoom(v20)).toEqual({ ...v20, schemaVersion: 21 });
+  expect(roomSchema.parse(v20).objectives).toBeUndefined();
+  const entities = [...base.entities,
+    { id: 'button', label: 'Bouton', position: [0, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffaa00', solid: false, mechanism: { type: 'switch', initial: false } },
+    { id: 'knob', label: 'Clavier', position: [1, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffaa00', solid: false, mechanism: { type: 'keypad', digits: 2 } },
+    { id: 'crate', label: 'Caisse', position: [-1, 0.25, 0], size: [0.5, 0.5, 0.5], color: '#886644', solid: true }];
+  const withSteps = (steps: unknown[], order?: string) => roomSchema.safeParse({ ...base, schemaVersion: 21, entities, objectives: { ...(order ? { order } : {}), steps } });
+  const parsed = withSteps([{ id: 'press', label: 'Presser le bouton', signal: 'button', expected: true }, { id: 'turn', signal: 'knob', expected: 2, tolerance: 0.5 }]);
+  expect(parsed.success && parsed.data.objectives).toEqual({ order: 'sequence', steps: [{ id: 'press', label: 'Presser le bouton', signal: 'button', expected: true }, { id: 'turn', signal: 'knob', expected: 2, tolerance: 0.5 }] });
+  expect(withSteps([{ id: 'press', signal: 'button', expected: true }], 'any').success).toBe(true);
+  // An objective names an existing output and a value of its type; it computes nothing.
+  expect(withSteps([{ id: 'press', signal: 'missing', expected: true }]).success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'crate', expected: true }]).success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'button', expected: 1 }]).success).toBe(false);
+  expect(withSteps([{ id: 'turn', signal: 'knob', expected: true }]).success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'button', expected: true, tolerance: 0.1 }]).success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'button', expected: true }, { id: 'press', signal: 'button', expected: false }]).success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'button', expected: true }], 'first').success).toBe(false);
+  expect(withSteps([{ id: 'press', signal: 'button', expected: true, when: 'button && knob' }]).success).toBe(false);
+  expect(withSteps([]).success).toBe(false);
 });
 
 test('chaque version connue arrive à la version courante par les mêmes étapes', () => {

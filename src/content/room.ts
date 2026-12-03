@@ -386,6 +386,12 @@ export const ports: Record<MechanismType, Ports> = {
   keypad: { output: 'number', interactive: true },
 };
 
+/** Type of the value an entity has in the signal graph: its output, or what its `in` receives. */
+export function signalKind(mechanism: Pick<Mechanism, 'type'>): SignalType | undefined {
+  const port = ports[mechanism.type];
+  return port.output ?? port.inputs?.in;
+}
+
 export function signalOrder(
   entities: readonly { id: string; mechanism?: Mechanism }[],
   links: readonly { from: string; to: string }[],
@@ -415,7 +421,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 20;
+export const ROOM_SCHEMA_VERSION = 21;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -528,8 +534,16 @@ function toV20(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 20 };
 }
 
+/**
+ * v20 → v21 only adds the optional objectives of the level (`objectives`: the signals a solved
+ * room must have shown, docs/engine/19-objectifs-de-niveau.md).
+ */
+function toV21(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 21 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -563,6 +577,7 @@ function upgrade(document: Record<string, unknown>) {
  * v17 → v18 adds multi-step controls (selector, step button, keypad, docs/35 SN-3).
  * v18 → v19 adds imported models and the articulated mechanism (docs/37).
  * v19 → v20 adds the engine settings of the level (docs/engine/15).
+ * v20 → v21 adds the objectives of the level (docs/engine/19).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -843,8 +858,39 @@ export const roomDocumentSchema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, input: z._default(id, 'in'),
   })).check(z.maxLength(150)),
+  /**
+   * Objectives of the level (v21, docs/engine/19): what a solved room must have shown, as outputs
+   * of the signal graph. A step names the output of an existing entity and the value expected of
+   * it; it computes nothing (a compound condition is a node of the graph). `sequence`: in this
+   * order; `any`: in any order. Followed by the world from signal changes, never read by the
+   * simulation: an objective opens no door.
+   */
+  objectives: z.optional(z.strictObject({
+    order: z._default(z.enum(['sequence', 'any']), 'sequence'),
+    steps: list(z.strictObject({
+      id,
+      label: z.optional(text(1, 120)),
+      signal: id,
+      expected: z.union([z.boolean(), num(-1e6, 1e6)]),
+      /** Numbers only: accepted distance to `expected` (0.001 when absent). */
+      tolerance: z.optional(num(0, 1e6)),
+    }), 1, 24),
+    /** What the author must still check by eye (never evaluated). */
+    note: z.optional(text(1, 400)),
+  })),
 }).check(z.superRefine((room, context) => {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const stepIds = new Set<string>();
+  room.objectives?.steps.forEach((step, index) => {
+    if (stepIds.has(step.id)) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'id'], message: 'Deux étapes d’objectif portent le même identifiant.' });
+    stepIds.add(step.id);
+    const mechanism = entities.get(step.signal)?.mechanism;
+    // The expected value has the type of the signal this entity gives the graph.
+    const kind = mechanism && signalKind(mechanism);
+    if (!kind) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'signal'], message: 'Une étape d’objectif désigne un objet de la salle qui donne un signal.' });
+    else if (kind !== typeof step.expected) context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'expected'], message: kind === 'number' ? 'Ce signal est un nombre : la valeur attendue aussi.' : 'Ce signal est un oui/non : la valeur attendue aussi.' });
+    if (step.tolerance !== undefined && typeof step.expected !== 'number') context.addIssue({ code: 'custom', path: ['objectives', 'steps', index, 'tolerance'], message: 'La tolérance ne vaut que pour un nombre.' });
+  });
   if (entities.size !== room.entities.length) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Identifiants dupliqués.' });
   }

@@ -70,7 +70,7 @@ Règle tenue : une raison vient toujours du test que la simulation applique, jam
 ## 6. Limites
 
 - La fenêtre d'essai montre un état figé à son ouverture ; elle ne se met pas à jour seule.
-- Les objectifs de niveau déclarés dans les données (point A de 08 § 5.2) ne sont pas faits : le diagnostic part d'un objet, pas d'une liste d'étapes.
+- Les objectifs de niveau déclarés dans les données (point A de 08 § 5.2) sont faits depuis ([19](19-objectifs-de-niveau.md)) : quand le niveau en déclare, « Pourquoi ? » s'ouvre sur l'étape attendue.
 - Pour un objet commandé par un nombre (miroir, coulisse), aucune valeur n'est « attendue » : l'arbre montre seulement les valeurs.
 - Une séquence est désignée comme cause sans dire quel pas est attendu.
 

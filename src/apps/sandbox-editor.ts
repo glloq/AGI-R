@@ -992,6 +992,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = `« ${referenced.label} » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.`;
       return;
     }
+    const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));
+    if (watched) {
+      message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
+      return;
+    }
     commit({ ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)) }, undefined);
   }
 

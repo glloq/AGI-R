@@ -19,6 +19,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L14 | Résolution adaptative facultative, régulateur à essais espacés | Normal : +8 à +25 % ; Qualité : +60 à +86 % | Implémenté et testé, non qualifié |
 | L03 | Compilateur de niveau (manifeste versionné, invalidation) | aucun gain de temps visé ; 78 salles vérifiées contre docs/03 | Implémenté et testé |
 | L16 | Onglet « Moteur & performances » du Lab, schéma v20 | — | Implémenté et testé (unitaire et navigateur) |
+| L12 | Objectifs de niveau dans les données (schéma v21) : étapes écrites dans le Lab, suivies par le monde, expliquées par « Pourquoi ? » | 312 empreintes de simulation identiques ; coût du tick dans le bruit ; `play` inchangé | Implémenté et testé (unitaire et navigateur) |
 | L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers et des capteurs de lumière | aucun coût en jeu (calculé à la demande) | Implémenté et testé (unitaire et navigateur) |
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
 | L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
@@ -55,6 +56,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [16-plan-de-tests.md](16-plan-de-tests.md) | Commandes, tests ajoutés, manques |
 | [17-decisions-limites-feuille-de-route.md](17-decisions-limites-feuille-de-route.md) | Décisions prises, décisions à valider, limites, état des lots, feuille de route |
 | [18-diagnostic-pourquoi.md](18-diagnostic-pourquoi.md) | Diagnostic « Pourquoi ? » : règles, emplacements dans le Lab, limites |
+| [19-objectifs-de-niveau.md](19-objectifs-de-niveau.md) | Objectifs de niveau dans les données (schéma v21) : format, suivi par le monde, édition et lecture dans le Lab, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.

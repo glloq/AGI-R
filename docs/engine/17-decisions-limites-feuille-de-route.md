@@ -26,6 +26,7 @@
 | D20 | Au repos, garder en mémoire ce que la boucle a écrit et ce que le monde a répondu, au lieu de le relire ou de le recalculer | Script au repos −23 à −29 % ; la clé du cache des cibles est prouvée par comparaison systématique | [11 § 9](11-benchmarks.md), `tests/interactables-cache.test.ts` |
 | D21 | Au repos, la boucle dort jusqu'à la passe suivante ; une entrée la réveille ; en dessin, rien ne change | Réveils 60 → ≈ 20 par seconde, travail natif −19 à −31 % ; 141 tests navigateur inchangés | [11 § 9](11-benchmarks.md), `tests/e2e/rest.spec.ts` |
 | D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-physique.md) |
+| D23 | Objectifs de niveau dans la salle (schéma v21) : des références à des signaux, suivies par le monde, lues par le Lab ; jamais lues par la simulation | 312 empreintes identiques, tick dans le bruit, `play` inchangé | [19](19-objectifs-de-niveau.md), ADR 0053 |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -37,7 +38,7 @@
 | V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
 | V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |
 | V6 | Projecteur indépendant à disquette (§ 13) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond global de 3 | [07 § 3](07-audit-optique.md) |
-| V7 | Objectifs d'énigme dans les données du niveau (§ 15) | `room.objectives` facultatif, suivi par événements ; change le schéma, donc attend votre accord. Le diagnostic « pourquoi », lui, est fait (D14) : il n'ajoute aucune donnée | [08 § 5.2 A, B](08-audit-mecanismes-physique.md) |
+| V7 | ~~Objectifs d'énigme dans les données du niveau (§ 15)~~ **Fait le 2026-12-03** (D23, [19](19-objectifs-de-niveau.md)) | `room.objectives` facultatif, schéma v21, suivi par les changements de signaux ; reste à décider : les montrer au joueur | [08 § 5.2 A, B](08-audit-mecanismes-physique.md) |
 
 ## 3. Limites restantes
 
@@ -69,7 +70,7 @@
 | L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; préchauffage réduit d'un tiers ; environnement de reflets construit une fois par visite ; mesurés et testés | [11 § 7 et § 8](11-benchmarks.md), [04 § 5](04-audit-cpu-gpu-memoire.md) |
 | L10 | Physique et mécanismes | **Partiel** : index, déterminisme prouvé | [11 § 4](11-benchmarks.md) |
 | L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
-| L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » implémenté et testé (graphe, lasers, capteurs de lumière) ; objectifs dans les données non faits | [18](18-diagnostic-pourquoi.md), ADR 0050 |
+| L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » (graphe, lasers, capteurs de lumière) et objectifs dans les données (schéma v21) implémentés et testés ; raisons des lecteurs photo, matrices et plaques non faites | [18](18-diagnostic-pourquoi.md), [19](19-objectifs-de-niveau.md), ADR 0050, ADR 0053 |
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, implémentés et testés | [13](13-contrat-ordonnanceur.md) |
 | L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : quatre règles ajoutées, outil de mesure des allers-retours, test court dans la suite | [14](14-contrat-ressources.md) |
@@ -82,6 +83,6 @@
 2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
 3. **Première salle en Qualité** : mesurer la construction de l'environnement sur une vraie carte, puis décider entre le garder, le réduire à 128 px ou le livrer précalculé (les deux derniers changent l'image ou le poids du téléchargement).
 4. **Allers-retours dans le Player et en édition** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
-5. **V7 puis V6** : objectifs dans les données (le diagnostic « Pourquoi ? » est fait), puis projecteur à disquette ; raisons détaillées des lecteurs photo, matrices et plaques de poids.
+5. **V6** : projecteur à disquette (V7, les objectifs dans les données, est fait) ; raisons détaillées des lecteurs photo, matrices et plaques de poids ; décider si le joueur voit les objectifs.
 6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
 7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.
