@@ -211,32 +211,32 @@ Limites du lot 5 :
 - Le sectionneur, les disjoncteurs des prises et les boutons sont du décor : pour les manœuvrer, poser un levier, un interrupteur ou un bouton du moteur à côté.
 - La loupe ne grossit rien ; l’oscilloscope n’affiche pas de signal réel.
 
-## Lot 6 : infirmerie, construit, en revue
+## Lot 6 : infirmerie, validé
 
-Demandé par le concepteur le 2026-12-03 (« infirmerie », dans les pistes de la section suivante) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (verdicts dans la collection `verdicts-decor-6`).
+Demandé par le concepteur le 2026-12-03 (« infirmerie », dans les pistes de la section suivante) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (verdicts dans la collection `verdicts-decor-6`) ; vingt « OK » au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Lit médicalisé (`hospital-bed`) | 0,95 × 0,95 × 2,10 | 312 | décor | Dossier relevé à 35° sur deux vérins, barrières latérales, roulettes, couverture pliée, feuille de soins sur le pied de lit | 🟡 |
-| Pied à perfusion (`iv-stand`) | 0,55 × 1,90 × 0,55 | 388 | décor | Piètement à cinq roulettes, deux crochets, poche à moitié pleine, chambre compte-gouttes, tubulure, pompe à perfusion | 🟡 |
-| Brancard (`stretcher`) | 0,62 × 0,90 × 1,95 | 274 | bloc poussable | Colonnes sur châssis à roulettes, matelas et oreiller, barrières, barre de poussée côté tête, drap plié | 🟡 |
-| Trousse de secours murale (`first-aid-cabinet`) | 0,36 × 0,42 × 0,14 | 54 | décor | Murale ; porte blanche à croix verte, poignée, charnières | 🟡 |
-| Armoire à pharmacie (`medicine-cabinet`) | 0,70 × 1,80 × 0,40 | 342 | décor | Portes vitrées (cadres seuls) sur trois niveaux de flacons et de boîtes de couleur, bas fermé à croix verte | 🟡 |
-| Paravent (`folding-screen`) | 1,50 × 1,70 × 0,42 | 284 | décor | Trois panneaux de toile en zigzag sur cadre tubulaire, patins | 🟡 |
-| Fauteuil roulant (`wheelchair`) | 0,65 × 0,92 × 0,95 | 388 | bloc poussable | Grandes roues, roulettes avant, accoudoirs, repose-pieds, poignées de poussée | 🟡 |
-| Balance à toise (`medical-scale`) | 0,42 × 1,95 × 0,50 | 162 | décor | Deux fléaux gradués et leurs curseurs (une pesée lisible), index rouge, toise graduée et son curseur | 🟡 |
-| Échelle d’acuité visuelle (`eye-chart`) | 0,32 × 0,56 × 0,012 | 136 | décor | Murale ; cinq rangées de E dans quatre orientations, de plus en plus petits, trait rouge | 🟡 |
-| Stéthoscope (`stethoscope`) | 0,28 × 0,03 × 0,24 | 174 | objet (`item`) | Couché, non solide ; pavillon, tubulure, embouts auriculaires | 🟡 |
-| Flacons de médicaments (`pill-bottles`) | 0,16 × 0,11 × 0,07 | 162 | objet (`item`) | Non solide ; trois flacons de hauteurs et couleurs différentes, bouchons, étiquettes à bande de couleur | 🟡 |
-| Moniteur de surveillance (`patient-monitor`) | 0,36 × 0,30 × 0,24 | 202 | voyant (`lamp`) | L’écran s’allume sur signal ; tracés ECG, pouls et respiration, touches, poignée | 🟡 |
-| Défibrillateur mural (`defibrillator`) | 0,36 × 0,44 × 0,16 | 130 | voyant (`lamp`) | Mural ; bandeau lumineux au cœur vert, appareil visible dans le cadre, cœur rouge à éclair | 🟡 |
-| Poubelle à déchets de soins (`medical-waste-bin`) | 0,36 × 0,50 × 0,34 | 100 | décor | Jaune, couvercle, charnière, pédale, étiquette au pictogramme de risque biologique | 🟡 |
-| Lampe d’examen sur pied (`exam-lamp`) | 0,50 × 1,70 × 0,50 | 366 | voyant (`lamp`) | Piètement à roulettes, bras coudé, coupole ; le disque sous la coupole s’allume sur signal | 🟡 |
-| Lave-mains sur colonne (`hand-basin`) | 0,55 × 1,35 × 0,45 | 184 | décor | Vasque, robinet à levier coude, distributeurs de savon et d’essuie-mains, crédence carrelée | 🟡 |
-| Chariot de soins (`treatment-cart`) | 0,65 × 1,00 × 0,48 | 310 | bloc poussable | Cinq tiroirs aux poignées de couleur (rouge, jaune, vert, bleu, gris), plateau à rebord, boîte de gants, haricot | 🟡 |
-| Négatoscope (`xray-viewer`) | 0,80 × 0,55 × 0,10 | 158 | voyant (`lamp`) | Mural ; deux vitres qui s’allument sur signal, radio du thorax avec une clé avalée, radio d’une main | 🟡 |
-| Béquilles (`crutches`) | 0,32 × 1,25 × 0,25 | 176 | décor | Paire appuyée au mur ; poignées, manchettes, embouts | 🟡 |
-| Bouteille d’oxygène sur chariot (`oxygen-cylinder`) | 0,35 × 1,20 × 0,35 | 322 | bloc poussable | Ogive blanche, détendeur à manomètre, débitmètre, tuyau, chariot à deux roues et poignée | 🟡 |
+| Lit médicalisé (`hospital-bed`) | 0,95 × 0,95 × 2,10 | 312 | décor | Dossier relevé à 35° sur deux vérins, barrières latérales, roulettes, couverture pliée, feuille de soins sur le pied de lit | ✅ |
+| Pied à perfusion (`iv-stand`) | 0,55 × 1,90 × 0,55 | 388 | décor | Piètement à cinq roulettes, deux crochets, poche à moitié pleine, chambre compte-gouttes, tubulure, pompe à perfusion | ✅ |
+| Brancard (`stretcher`) | 0,62 × 0,90 × 1,95 | 274 | bloc poussable | Colonnes sur châssis à roulettes, matelas et oreiller, barrières, barre de poussée côté tête, drap plié | ✅ |
+| Trousse de secours murale (`first-aid-cabinet`) | 0,36 × 0,42 × 0,14 | 54 | décor | Murale ; porte blanche à croix verte, poignée, charnières | ✅ |
+| Armoire à pharmacie (`medicine-cabinet`) | 0,70 × 1,80 × 0,40 | 342 | décor | Portes vitrées (cadres seuls) sur trois niveaux de flacons et de boîtes de couleur, bas fermé à croix verte | ✅ |
+| Paravent (`folding-screen`) | 1,50 × 1,70 × 0,42 | 284 | décor | Trois panneaux de toile en zigzag sur cadre tubulaire, patins | ✅ |
+| Fauteuil roulant (`wheelchair`) | 0,65 × 0,92 × 0,95 | 388 | bloc poussable | Grandes roues, roulettes avant, accoudoirs, repose-pieds, poignées de poussée | ✅ |
+| Balance à toise (`medical-scale`) | 0,42 × 1,95 × 0,50 | 162 | décor | Deux fléaux gradués et leurs curseurs (une pesée lisible), index rouge, toise graduée et son curseur | ✅ |
+| Échelle d’acuité visuelle (`eye-chart`) | 0,32 × 0,56 × 0,012 | 136 | décor | Murale ; cinq rangées de E dans quatre orientations, de plus en plus petits, trait rouge | ✅ |
+| Stéthoscope (`stethoscope`) | 0,28 × 0,03 × 0,24 | 174 | objet (`item`) | Couché, non solide ; pavillon, tubulure, embouts auriculaires | ✅ |
+| Flacons de médicaments (`pill-bottles`) | 0,16 × 0,11 × 0,07 | 162 | objet (`item`) | Non solide ; trois flacons de hauteurs et couleurs différentes, bouchons, étiquettes à bande de couleur | ✅ |
+| Moniteur de surveillance (`patient-monitor`) | 0,36 × 0,30 × 0,24 | 202 | voyant (`lamp`) | L’écran s’allume sur signal ; tracés ECG, pouls et respiration, touches, poignée | ✅ |
+| Défibrillateur mural (`defibrillator`) | 0,36 × 0,44 × 0,16 | 130 | voyant (`lamp`) | Mural ; bandeau lumineux au cœur vert, appareil visible dans le cadre, cœur rouge à éclair | ✅ |
+| Poubelle à déchets de soins (`medical-waste-bin`) | 0,36 × 0,50 × 0,34 | 100 | décor | Jaune, couvercle, charnière, pédale, étiquette au pictogramme de risque biologique | ✅ |
+| Lampe d’examen sur pied (`exam-lamp`) | 0,50 × 1,70 × 0,50 | 366 | voyant (`lamp`) | Piètement à roulettes, bras coudé, coupole ; le disque sous la coupole s’allume sur signal | ✅ |
+| Lave-mains sur colonne (`hand-basin`) | 0,55 × 1,35 × 0,45 | 184 | décor | Vasque, robinet à levier coude, distributeurs de savon et d’essuie-mains, crédence carrelée | ✅ |
+| Chariot de soins (`treatment-cart`) | 0,65 × 1,00 × 0,48 | 310 | bloc poussable | Cinq tiroirs aux poignées de couleur (rouge, jaune, vert, bleu, gris), plateau à rebord, boîte de gants, haricot | ✅ |
+| Négatoscope (`xray-viewer`) | 0,80 × 0,55 × 0,10 | 158 | voyant (`lamp`) | Mural ; deux vitres qui s’allument sur signal, radio du thorax avec une clé avalée, radio d’une main | ✅ |
+| Béquilles (`crutches`) | 0,32 × 1,25 × 0,25 | 176 | décor | Paire appuyée au mur ; poignées, manchettes, embouts | ✅ |
+| Bouteille d’oxygène sur chariot (`oxygen-cylinder`) | 0,35 × 1,20 × 0,35 | 322 | bloc poussable | Ogive blanche, détendeur à manomètre, débitmètre, tuyau, chariot à deux roues et poignée | ✅ |
 
 Total du lot : 4 624 triangles pour vingt modèles, 231 en moyenne ; les plus lourds sont le pied à perfusion et le fauteuil roulant (388, sous le budget de 600).
 
@@ -262,7 +262,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : 🟡 lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

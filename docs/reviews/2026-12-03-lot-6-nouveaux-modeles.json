@@ -1,0 +1,89 @@
+{
+  "batch": "decor-6",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "a3bef47",
+  "source": "https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK (collection verdicts-decor-6)",
+  "models": {
+    "kit-crutches": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-defibrillator": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-exam-lamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-eye-chart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-first-aid-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-folding-screen": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hand-basin": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hospital-bed": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-iv-stand": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-medical-scale": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-medical-waste-bin": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-medicine-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-oxygen-cylinder": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-patient-monitor": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pill-bottles": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stethoscope": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stretcher": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-treatment-cart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wheelchair": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-xray-viewer": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

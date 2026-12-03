@@ -4,7 +4,7 @@
 
 Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (collection `verdicts-decor-6`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+**État : implémenté et testé ; vingt « OK » du concepteur au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)) ; poussé sur `main` ; rien n’est qualifié sur matériel.**
 
 - **Vingt modèles procéduraux** pour une infirmerie, tous sans mécanique nouvelle.
   - Kit à 225 modèles ; 4 624 triangles pour les vingt, de 54 (trousse murale) à 388 (pied à perfusion, fauteuil roulant).
@@ -20,9 +20,8 @@ Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avance
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie ; armoire à pharmacie sans vitre (cadres seuls) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdict du lot 6, puis reprises.
-  2. Pistes restantes de docs/38 (labo scientifique, sanitaires, serre, abandon).
-  3. Une scène Lab de présentation des lots 1 à 6.
+  1. Pistes restantes de docs/38 (labo scientifique, sanitaires, serre, abandon).
+  2. Une scène Lab de présentation des lots 1 à 6.
 
 ## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
 
