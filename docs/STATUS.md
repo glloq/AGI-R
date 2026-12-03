@@ -4,7 +4,7 @@
 
 Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (collection `verdicts-decor-6`).
 
-**État : implémenté et testé ; vingt « OK » du concepteur au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)) ; poussé sur `main` ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; vingt « OK » du concepteur au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)) ; prêt pour `main` (avance rapide), en attente de votre feu vert ; rien n’est qualifié sur matériel.**
 
 - **Vingt modèles procéduraux** pour une infirmerie, tous sans mécanique nouvelle.
   - Kit à 225 modèles ; 4 624 triangles pour les vingt, de 54 (trousse murale) à 388 (pied à perfusion, fauteuil roulant).
@@ -27,7 +27,7 @@ Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avance
 
 Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Pages de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`), [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`).
 
-**État : implémenté et testé ; les dix-huit modèles sont validés par le concepteur (quatre après reprise) ; poussé sur `main` ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; les dix-huit modèles sont validés par le concepteur (quatre après reprise) ; prêt pour `main` (avance rapide), en attente de votre feu vert ; rien n’est qualifié sur matériel.**
 
 - **Revues reçues.**
   - Lot 5, premier passage : 14 « OK », 4 à reprendre, 2 retirés ([compte rendu](reviews/2026-12-03-lot-5-nouveaux-modeles.json)).
