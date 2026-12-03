@@ -6,13 +6,15 @@
 |---|---|---|
 | `npm run typecheck` | TypeScript strict | réussi |
 | `npm run lint` | ESLint | réussi |
-| `npm test` | tests unitaires et d'intégration, dont les frontières de couches | 104 fichiers, 722 réussis, 2 ignorés (Blender absent) |
+| `npm test` | tests unitaires et d'intégration, dont les frontières de couches | 109 fichiers, 763 réussis, 2 ignorés (Blender absent) |
 | `npm run build` | paquets de production | réussi |
 | `npm run test:e2e` | navigateur (Chromium ; rendu logiciel dans ce conteneur) | voir [README](README.md), « Tests » |
 | `npm run audit:imports` | graphe d'imports, rapport | 0 cycle, 0 frontière franchie |
 | `npm run bench:sim` | coût et déterminisme de la simulation | 312 empreintes identiques à la référence |
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
 | `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité et Éco, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
+| `node tools/engine-audit/first-launch.mjs` | profil de départ d'une visite du Player sans choix gardé, délai de la bascule mesurée | 1920×1080 : « Normal » 12,8 à 13,5 images/s, « Économique » 20,0, bascule après ≈ 7 s de dessin ([21 § 5](21-profil-graphique-initial.md)) |
+| `node tools/engine-audit/draw-calls.mjs` | appels de dessin par image en jeu | Vitrine : 23 à 80, 41 à 44 en moyenne ([11 § 10](11-benchmarks.md)) |
 | `node tools/engine-audit/idle-loop.mjs` | script, travail natif et réveils par seconde de repos | 6,5 à 7,7 ms/s de script, 23 à 36 réveils ([11 § 9](11-benchmarks.md)) |
 | `node tools/engine-audit/load-trace.mjs` | composition des plus longues tâches d'un chargement, par profil | première salle en Qualité : 1,5 s d'attente du processus graphique ([11 § 8](11-benchmarks.md)) |
 | `node tools/engine-audit/warmup-census.mjs` | programmes liés jusqu'à la fin du préchauffage, par profil et par jeu de lumières | 55 / 56 / 62, aucune source liée deux fois ([11 § 7](11-benchmarks.md)) |
@@ -44,6 +46,8 @@
 | `tests/room-migration.test.ts` (complété) | v20 → v21 ; une étape désigne un signal existant et une valeur de son type, rien d'autre |
 | `tests/e2e/objectives.spec.ts` | un objectif écrit dans les réglages du niveau est suivi en essai, expliqué par « Pourquoi ? », obtenu en actionnant l'interrupteur, et présent dans la salle exportée |
 | `tests/e2e/interface.spec.ts` | le Lab est mis en page sans `:has()` (chaque bouton à icône porte sa classe, en essai, en édition, dans l'arborescence), ses onglets de gauche répondent au clavier sans bouger la caméra, le profil s'appelle « Qualité » |
+| `tests/profile-advisor.test.ts` | profil d'un premier lancement sur horloge simulée : cadence tenue, un seul conseil après l'attente et une fenêtre, démarrage et pauses ignorés, cadence visée de 30 en Qualité ; enregistrement gardé (expiration à 7 jours, horloge reculée, valeurs illisibles, taille de la vue) ; profil de départ |
+| `tests/e2e/profile.spec.ts` | Player : « Économique » annoncé dès l'ouverture en rendu logiciel, vue dessinée à 0,65 ; le choix du joueur s'applique, tient au rechargement, est repris par le Lab ; avec une carte annoncée en 1920×1080, « Normal » puis « Économique » mesuré, gardé au rechargement, oublié en 1280×720 |
 | `tests/e2e/warmup.spec.ts` | Vitrine : le préchauffage se termine, lie plus de 40 programmes et **aucune source deux fois** |
 | `tools/engine-audit/sim-bench.test.ts` | hors `npm test` : mêmes entrées, même état final dans chaque salle et chaque mode |
 

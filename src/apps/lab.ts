@@ -1,7 +1,8 @@
+import type { GraphicsProfile } from '../core/profile-advisor';
 import { writeStudioDraft } from './studio-draft';
 import { loadingMode, nextPaint, reportBoot, robotDetail, saveRobotDetail, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { findLabScene, labCatalog, resolveLabScene, type LabScene } from '../content/lab-catalog';
-import { download, fillSceneOptions } from './layout';
+import { download, fillSceneOptions, graphicsProfile } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
 import { mountStudioKit, studioKitMarkup } from './studio-kit';
@@ -27,6 +28,10 @@ export function mount(host: HTMLElement) {
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.
   const stage = studioLayout(host, initial.label, sandboxEditorMarkup, { load: texturesMarkup + modelsMarkup, export: studioKitMarkup });
   const profile = host.querySelector<HTMLSelectElement>('[data-profile]')!;
+  // The author's own profile choice is kept by the browser (docs/engine/21). The Lab never
+  // chooses a profile for the author: it shows « Normal » until told otherwise.
+  const keptProfile = graphicsProfile();
+  if (keptProfile?.source === 'manual') profile.value = keptProfile.profile;
   const scene = host.querySelector<HTMLSelectElement>('[data-scene]')!;
   const nextLoading = host.querySelector<HTMLSelectElement>('[data-next-loading]')!;
   nextLoading.value = loadingMode();
@@ -108,6 +113,7 @@ export function mount(host: HTMLElement) {
   }
 
   profile.onchange = () => {
+    graphicsProfile({ profile: profile.value as GraphicsProfile, source: 'manual' });
     if (active) session.setProfile(profile.value);
   };
   /**

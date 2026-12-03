@@ -62,6 +62,12 @@ export function startSession(
      * benchmark measures a fixed resolution, docs/03), true forces it on (measurement of the governor).
      */
     adaptive?: boolean;
+    /**
+     * Every drawn frame once the room is playable: milliseconds since the previous drawn frame
+     * (undefined after a pass that drew nothing) and the target rate. The Player judges with it
+     * whether the machine holds the profile of a first launch (docs/engine/21).
+     */
+    onInterval?: (interval: number | undefined, rate: number) => void;
   } = {},
 ) {
   const loadingStarted = performance.now();
@@ -789,6 +795,7 @@ export function startSession(
           if (resolution.sample(interval, rate) !== factor) drawnSignature = undefined;
         }
         if (canvas.dataset.renderScale !== String(resolution.factor)) canvas.dataset.renderScale = String(resolution.factor);
+        if (options.onInterval && firstPlayableMs !== undefined) options.onInterval(previousRenderAt === undefined ? undefined : interval, rate);
         previousRenderAt = time;
         metrics.record(time, renderMs);
         if (options.onFrame) {

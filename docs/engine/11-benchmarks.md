@@ -1,6 +1,6 @@
 # 11 — Campagne de mesures : protocole et résultats
 
-Sept outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
+Dix outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
 
 ## 1. Outils
 
@@ -14,6 +14,7 @@ Sept outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matéri
 | Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
 | Appels de dessin en jeu | `node tools/engine-audit/draw-calls.mjs <nom> [--scenes …] [--profiles …] [--seconds 6] [--passes 2] [--dist <copie de dist>]` | appels de dessin par image (minimum, maximum, moyenne sur un tour complet du robot), triangles, images par seconde, script par image ; `--dist` sert une autre construction pour comparer deux révisions | `data/draw-calls-<nom>.json` |
 | Projecteur à disquette | `node tools/engine-audit/fixed-projector.mjs <nom> [--profiles …] [--seconds 8]` | scène du Lab, disquette dehors puis dedans, deux passes alternées : images dessinées par seconde, script par image, appels de dessin | `data/fixed-projector-<nom>.json` |
+| Premier lancement du Player | `node tools/engine-audit/first-launch.mjs <nom> [--seconds 24] [--views 1280x720,1920x1080]` | profil de départ et de fin d'une visite sans choix gardé, images par seconde dans chacun, délai de la bascule mesurée ; trois visites par taille de vue (« Normal » imposé, rendu logiciel annoncé, carte annoncée) | `data/first-launch-<nom>.json` |
 | Boucle au repos | `node tools/engine-audit/idle-loop.mjs <nom> [--scenes …] [--profiles …] [--seconds 10] [--dev]` | ms de script, de ramasse-miettes et de travail natif par seconde de repos, écritures d'attribut, réveils d'image ; `--dev` donne les fonctions | `data/idle-loop-<nom>.json` |
 
 Le banc de simulation prouve qu'une optimisation de la logique ne change aucun état : les empreintes (une par salle et par mode, 1 800 ticks) doivent rester identiques à la référence. **Depuis le 2026-12-03, la graine d'une scène vient de sa clé** et non de son rang : ajouter une scène au catalogue ne change plus les entrées des autres. La référence à comparer est `data/sim-bench-reference-cle.json` (commit `f2683d8`, 78 salles, 312 empreintes) ; les fichiers antérieurs (`sim-bench-apres.json` et suivants, graine par rang) ne se comparent qu'entre eux. Le banc de rendu pilote la page Benchmark existante : mêmes scénarios, mêmes trajectoires à graine fixe, même export JSON que l'utilisateur.
@@ -216,6 +217,23 @@ Outil : `tools/engine-audit/draw-calls.mjs`. Le robot tourne sur place, chaque a
 
 **Ce que la mesure apporte quand même.** Le « 78 appels » de l'audit pour `showcase` était un comptage statique, toutes entités en vue. En jeu, la passe principale va de 23 à 80 appels selon la visée, 41 à 44 en moyenne : la moyenne est sous le budget indicatif de 50 du profil Éco (docs/03), le pic au-dessus. À rouvrir si une salle réelle dépasse durablement 100 appels, ou si une mesure sur HD 4400 / HD 520 montre un coût par appel plus élevé que prévu : l'essai se rejoue depuis `c531d7b`.
 
+## 11. Outils d'édition de `View` dans le Player — mesuré, laissé en l'état (D27)
+
+Question de l'audit structurel ([01 § 10](01-audit-structurel.md)) : `View` porte les outils de l'éditeur (sélection, gizmo, coupe des murs, fils de signaux, fantôme, aperçu, masquage, lumière d'édition), et le Player charge `View`. Combien pèsent-ils dans son téléchargement ?
+
+**Protocole.** Dans une copie jetable, le corps des onze méthodes d'édition de `src/rendering/view.ts` (`setSelection`, `buildGizmo`, `setGizmo`, `cutAway`, `setLinks`, `setGhost`, `upsertEntity`, `removeEntity`, `setPreview`, `setHidden`, `setEditLight` : 7 294 octets de source) est vidé, puis `npm run build`. C'est une **borne haute** : un vrai découpage garde les champs, les appels et une interface.
+
+| Paquet | Avant | Outils vidés | Écart |
+|---|---|---|---|
+| `session` | 232,66 kB (gzip 81,48 kB) | 228,83 kB (gzip 80,27 kB) | −3,83 kB (−1,6 %) ; gzip −1,21 kB |
+| `play` | 36,89 kB | 36,89 kB | 0 |
+
+**Conclusion.** 1,2 kB compressé au mieux, sur un téléchargement dont Three.js fait l'essentiel : sous tout seuil utile. Aucun temps d'image n'est en jeu (ces méthodes ne s'exécutent pas dans le Player). **Non fait.** `view.ts` a été restauré, `dist/` reconstruit à l'état réel.
+
+## 12. Profil graphique d'un premier lancement (D28)
+
+Détail et tableau : [21 § 5](21-profil-graphique-initial.md). Player, première salle, robot tournant sur place, rendu logiciel (**NON QUALIFIÉ**) : en 1920×1080, « Normal » tient 12,8 à 13,5 images par seconde, « Économique » 20,0 ; une visite sans choix gardé commence en « Économique » si le rendu logiciel est annoncé, y passe après environ 7 s de dessin sinon. En 1280×720 la cadence est tenue en « Normal » : aucune bascule.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -232,4 +250,5 @@ Outil : `tools/engine-audit/draw-calls.mjs`. Le robot tourne sur place, chaque a
 | Boucle au repos sur un ancien PC et dans Firefox | NON MESURÉ (§ 9) |
 | Coût d'un appel de dessin sur une vraie carte | NON MESURÉ (§ 10 : fusion des corps immobiles sans gain de temps en rendu logiciel) |
 | Coût d'un projecteur à disquette allumé sur une vraie carte | NON MESURÉ ([20 § 7](20-projecteur-a-disquette.md) : ≈ −30 % d'images/s en Normal en rendu logiciel) |
+| Seuils du profil initial sur HD 4400 / HD 520 | NON MESURÉ (§ 12 : réglés en rendu logiciel ; à vérifier : ni bascule à tort, ni machine lente laissée en « Normal ») |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

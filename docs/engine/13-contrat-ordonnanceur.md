@@ -42,6 +42,16 @@ Vérifié sur horloge simulée : aucune action quand la cadence tient ; descente
 3. **Une entrée réveille.** Touche, clic, molette ou mouvement de souris : la boucle reprend au rafraîchissement suivant, sans attendre le minuteur.
 4. **Ne change aucun état.** Ni tick sauté, ni image retardée : seul le nombre de réveils sans travail baisse (60 → ≈ 20 par seconde, [11 § 9](11-benchmarks.md)).
 
+## Profil d'un premier lancement : règles
+
+Détail : [21](21-profil-graphique-initial.md), ADR 0055.
+
+- Le profil choisi par le joueur n'est jamais modifié par le moteur.
+- Sans choix gardé, le Player part d'« Économique » si le rendu logiciel est annoncé, de « Normal » sinon ; « Normal » est alors observé sur les images dessinées et peut céder la place **une fois** à « Économique ».
+- L'observateur lit le même intervalle que le régulateur de résolution, mais ne juge rien quand celui-ci est en service : un seul régulateur à la fois sur une même mesure.
+- Un changement de profil s'applique après l'image en cours et ne crée ni boucle ni rendu de plus (docs/03).
+- Le Lab ne choisit pas de profil.
+
 ## Limites connues
 
 - Le régulateur juge la cadence, pas le temps GPU : sur un écran à 60 Hz, la quantification des intervalles (50 / 66,7 ms) peut retarder une décision d'une demi-seconde. À observer sur matériel.

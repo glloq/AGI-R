@@ -394,7 +394,7 @@ Il n'existe pas de système de conditions distinct du graphe de signaux : une é
 - **Player = session + 13 modules** : `play`, `checkpoint-store`, `active-kit`, `active-models`, `campaign`, `levels-room`, `close-room`, `room-styles`, `model-pieces`, `asset-db`, `kit-store`, `checkpoint`, `journey`.
 - **Aucun module d'édition de `apps/` n'est atteint statiquement par le Player** (ni `sandbox-editor`, ni `object-panel`, ni `level-dialog`, ni `studio-*` d'édition). Vérifié dans `reach.player.files`.
 - Code d'édition tout de même chargé pour jouer :
-  - les outils de l'éditeur dans `View` (`view.ts:1001-1175`, `buildGizmo` 1021-1053, appelé à chaque construction, 274) ;
+  - les outils de l'éditeur dans `View` (`view.ts:1001-1175`, `buildGizmo` 1021-1053, appelé à chaque construction, 274) — mesuré depuis : 1,6 % du paquet `session` au plus, laissé en l'état ([11 § 11](11-benchmarks.md), D27) ;
   - `runtime/editor-pick.ts` (146 lignes : `rayBox` pour le clic en jeu, constantes du gizmo) ;
   - `content/room-edit.ts` (302 lignes, pour `localSize` seulement, `view.ts:44`) ;
   - `content/room-styles.ts` (par `campaign/levels-room.ts`, qui construit la salle « niveaux » à l'exécution) et `content/model-pieces.ts` (par `apps/active-models.ts`).

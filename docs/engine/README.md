@@ -25,6 +25,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
 | L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
 | L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
+| L14 | Profil graphique d'un premier lancement du Player : choix du joueur gardé, « Économique » en rendu logiciel annoncé, sinon « Normal » observé et une descente mesurée | 1920×1080 : première visite 12,8–13,5 → 20,0 images par seconde, immédiatement ou après ≈ 7 s de dessin ; 1280×720 : rien ne change ; `play` +0,80 kB | Implémenté et testé (unitaire et navigateur), seuils non qualifiés |
 | L14, L16 | Boucle au repos : rien n'est relu ni recalculé sans changement, et la boucle dort entre deux passes | Script au repos 10,1–12,0 → 6,5–7,7 ms/s ; travail natif −33 à −39 % ; réveils 60 → ≈ 20 par seconde | Implémenté et testé (unitaire et navigateur), non qualifié |
 | L10 | Recherches par index dans `World` | temps inchangé ; allocations −10 % ; 312 états identiques | Implémenté et testé |
 | L02 | Frontières de couches vérifiées par `npm test` | — | Implémenté et testé |
@@ -33,6 +34,8 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 **Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
 
 **Essayé, mesuré, retiré aussi** : la fusion du corps des mécanismes immobiles dans les lots statiques (recommandation 1 de l'audit de géométrie). Appels de dessin −8 à −16 % en moyenne, image identique, aucun temps en baisse ([11 § 10](11-benchmarks.md), essai rejouable depuis `c531d7b`).
+
+**Mesuré, non fait** : sortir les outils d'édition de `View` pour alléger le Player. Borne haute : −1,6 % du paquet `session` (−1,2 kB compressé), `play` inchangé ([11 § 11](11-benchmarks.md), D27).
 
 **Anomalies de l'audit**, toutes deux instruites : « 59 programmes en Éco sur B06 » est un artefact du protocole court ([11 § 7](11-benchmarks.md)) ; la tâche de 1,8 s au chargement en Qualité est l'environnement de reflets, filtré par la carte pendant que la page attend ([11 § 8](11-benchmarks.md)). Une version intermédiaire de ce dossier l'avait mis hors de cause sur la foi d'un chronomètre JavaScript : corrigé.
 
@@ -61,11 +64,12 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [18-diagnostic-pourquoi.md](18-diagnostic-pourquoi.md) | Diagnostic « Pourquoi ? » : règles, emplacements dans le Lab, limites |
 | [19-objectifs-de-niveau.md](19-objectifs-de-niveau.md) | Objectifs de niveau dans les données (schéma v21) : format, suivi par le monde, édition et lecture dans le Lab, limites |
 | [20-projecteur-a-disquette.md](20-projecteur-a-disquette.md) | Projecteur indépendant à disquette (schéma v22) : données, règles du monde, plafond partagé, rendu, scène du Lab, mesures, limites |
+| [21-profil-graphique-initial.md](21-profil-graphique-initial.md) | Profil graphique d'un premier lancement : ordre des règles, mesure, enregistrement gardé, mesures, écarts avec M2, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.
 
-Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md).
+Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md), [ADR 0055](../adr/0055-profil-graphique-initial.md).
 
 ## Tests au dernier passage
 
@@ -73,10 +77,10 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 |---|---|
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
-| `npm test` | 108 fichiers, 755 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi (`session` 232,66 kB ; `play` 36,89 kB, inchangé depuis le début de la mission : le Player ne contient ni le diagnostic ni l'édition des objectifs ; `why-dialog` 11,52 kB et `level-dialog` chargés à la demande par le Lab) |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | **dernière passe complète : 146 réussis, 0 échec, en 9,1 min** (la passe précédente du même lot : 145 réussis et 1 échec sensible à la charge, rejoué seul trois fois avec succès ; l'historique des passes est dans [docs/STATUS.md](../STATUS.md)) |
-| `npm run bench:sim` | 79 salles ; 308 empreintes d'état final sur 312 identiques à la référence `sim-bench-reference-cle.json`, les 4 autres étant celles de la salle qui reçoit la station du projecteur à disquette (tick sommé sur les 77 salles inchangées : 225 µs au repos, 503 µs en conduite) |
+| `npm test` | 109 fichiers, 763 tests réussis, 2 ignorés (Blender absent) |
+| `npm run build` | réussi (`session` 232,72 kB ; `play` 37,69 kB, soit +0,80 kB pour le profil d'un premier lancement, seul ajout au Player depuis le début de la mission : il ne contient ni le diagnostic ni l'édition des objectifs ; `why-dialog` 11,52 kB et `level-dialog` chargés à la demande par le Lab) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | **dernière passe complète : 148 réussis, 0 échec, en 8,4 min** (l'historique des passes, dont un échec sensible à la charge relevé deux lots plus tôt, est dans [docs/STATUS.md](../STATUS.md)) |
+| `npm run bench:sim` (dernier passage : lot du projecteur à disquette ; aucun fichier de simulation modifié depuis) | 79 salles ; 308 empreintes d'état final sur 312 identiques à la référence `sim-bench-reference-cle.json`, les 4 autres étant celles de la salle qui reçoit la station du projecteur à disquette (tick sommé sur les 77 salles inchangées : 225 µs au repos, 503 µs en conduite) |
 
 ## Risques ouverts
 
@@ -84,4 +88,5 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 - Le correctif de shader dépend du texte de Three.js r187 : une mise à jour de Three.js peut le faire échouer, bruyamment, au premier test.
 - La résolution adaptative n'a jamais été observée sur un écran réel.
 - La règle « matériau éclairé » du préchauffage reprend une liste interne de Three.js r187 (`materialNeedsLights`) : un nouveau type de matériau éclairé y échapperait et serait compilé à son premier usage (un à-coup, pas une erreur d'image) ; `tests/e2e/warmup.spec.ts` ne le verrait pas, `tests/lit-material.test.ts` fixe la liste.
+- Le profil initial peut passer en « Économique » une machine qui aurait tenu « Normal » par à-coups, ou l'inverse : seuils réglés sans matériel réel ; le joueur garde la main par les Réglages et le choix mesuré s'efface en 7 jours.
 - Aucun des gains n'est qualifié ; ils peuvent être plus faibles ou plus forts sur une carte graphique intégrée.

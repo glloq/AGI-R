@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Profil graphique d'un premier lancement ; outils d'édition de `View` mesurés (2026-12-03)
+
+Base `75aa70a`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0055](adr/0055-profil-graphique-initial.md). Détail : [docs/engine/21](engine/21-profil-graphique-initial.md). Point M2 de docs/32, V4 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md) (décisions D27 et D28). **Implémenté et testé ; seuils non qualifiés sur matériel.**
+
+- **Profil de départ du Player** : le choix du joueur, gardé par le navigateur sans limite de durée ; sinon « Économique » si le navigateur annonce un rendu logiciel ; sinon « Normal », observé pendant que les premières images se dessinent, avec une seule descente vers « Économique » si 75 % d'une fenêtre de 5 s de dessin passent sous 90 % de la cadence visée. Choix mesuré gardé 7 jours (docs/14), oublié sur une vue au moins 1,5 fois plus petite. Annoncé dans la barre du jeu : « Profil Économique choisi pour cette machine (Réglages pour le changer) ».
+- **Le Lab ne choisit pas** : il reprend seulement un choix fait à la main.
+- **Rien n'est jugé** quand le joueur a choisi un profil ou coché la résolution adaptative, ni au repos (seules les images dessinées comptent), ni après le premier verdict.
+- **Code** : `src/core/profile-advisor.ts` (pur), option `onInterval` de la session, `graphicsProfile()` dans `src/apps/layout.ts`, câblage dans `play.ts` et `lab.ts`. Aucun fichier de `src/runtime`, `src/content` ni `src/rendering` modifié : simulation et image inchangées à profil égal.
+- **Mesure** (`tools/engine-audit/first-launch.mjs`, nouvel outil ; Player, première salle, robot tournant sur place ; SwiftShader, **NON QUALIFIÉ**) : en 1920×1080, « Normal » 12,8 à 13,5 images par seconde sur deux passes, « Économique » 20,0 ; une visite sans choix gardé commence en « Économique » si le rendu logiciel est annoncé, y passe entre 6,3 et 7,3 s de dessin sinon (nom d'une carte intégrée substitué pour l'essai). En 1280×720, « Normal » tient 18,8 à 20,0 : aucune bascule.
+- **Outils d'édition de `View` dans le Player** (point 6 de la feuille de route) : mesurés en borne haute, corps des onze méthodes vidé dans une copie jetable : `session` 232,66 → 228,83 kB (−1,6 % ; gzip −1,21 kB), `play` inchangé. **Non fait** (D27, [docs/engine/11 § 11](engine/11-benchmarks.md)).
+- **Poids** : `play` 36,89 → 37,69 kB ; `session` 232,66 → 232,72 kB.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 109 fichiers, 763 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **148 réussis, 0 échec, en 8,4 min** (146 + les 2 tests de `tests/e2e/profile.spec.ts`). `npm run bench:sim` non rejoué : aucun fichier de la simulation n'est touché.
+- **Conséquence pour les tests** : sous rendu logiciel, les tests navigateur du Player s'exécutent désormais en « Économique », sauf ceux qui choisissent un profil.
+- **Limites** : seuils réglés sans matériel réel (risque de bascule à tort sur une machine à 18–20 images par seconde par à-coups, ou de machine lente laissée en « Normal ») ; pas de remontée automatique vers « Normal » (la cadence plafonnée ne mesure pas la marge), le choix mesuré s'efface seul après 7 jours ; nom du moteur de rendu parfois masqué par le navigateur (la mesure prend alors le relais) ; le Lab ne mesure pas ; l'écart avec le texte de M2 (départ en « eco » puis montée) est expliqué dans [docs/engine/21 § 7](engine/21-profil-graphique-initial.md).
+- **Prochaines tâches** : lumières fixes (LO-8 de docs/38) ; qualification matérielle (bloquée : aucun matériel).
+
 ## Fusion des corps de mécanismes immobiles : essayée, mesurée, non gardée (2026-12-03)
 
 Base `62dafa5`, branche `claude/eloquent-shannon-py7f6e`. Détail et tableaux : [docs/engine/11 § 10](engine/11-benchmarks.md). Décision D26 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Aucun changement du moteur à l'issue du lot.**

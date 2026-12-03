@@ -1,3 +1,5 @@
+import { profileRecord, storedProfile, type StoredProfile } from '../core/profile-advisor';
+
 /** The game controls, shown in the « Aide » window of every page. */
 export const controlsHelp = `
   <h3>Conduire et regarder</h3>
@@ -37,6 +39,21 @@ export function soundEnabled(on?: boolean): boolean {
 
 const reducedKey = 'agi-r-reduced-motion';
 let reduced: boolean | undefined;
+
+const profileKey = 'agi-r-graphics-profile';
+
+/**
+ * The graphics profile kept by the browser (docs/engine/21): the player's own choice, or the one
+ * a measure of this machine led to (forgotten after a week). Writing records a choice with its
+ * source; reading answers nothing when there is none, or when storage is refused.
+ */
+export function graphicsProfile(choice?: StoredProfile, pixels?: number): StoredProfile | undefined {
+  if (choice) {
+    try { localStorage.setItem(profileKey, profileRecord(choice.profile, choice.source, Date.now(), pixels)); } catch { /* this page only */ }
+    return choice;
+  }
+  try { return storedProfile(localStorage.getItem(profileKey), Date.now(), pixels); } catch { return undefined; }
+}
 
 const adaptiveKey = 'agi-r-adaptive-resolution';
 let adaptive: boolean | undefined;
