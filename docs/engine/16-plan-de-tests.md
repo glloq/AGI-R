@@ -13,6 +13,7 @@
 | `npm run bench:sim` | coût et déterminisme de la simulation | 312 empreintes identiques à la référence |
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
 | `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité et Éco, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
+| `node tools/engine-audit/idle-loop.mjs` | script, travail natif et réveils par seconde de repos | 6,5 à 7,7 ms/s de script, 23 à 36 réveils ([11 § 9](11-benchmarks.md)) |
 | `node tools/engine-audit/load-trace.mjs` | composition des plus longues tâches d'un chargement, par profil | première salle en Qualité : 1,5 s d'attente du processus graphique ([11 § 8](11-benchmarks.md)) |
 | `node tools/engine-audit/warmup-census.mjs` | programmes liés jusqu'à la fin du préchauffage, par profil et par jeu de lumières | 55 / 56 / 62, aucune source liée deux fois ([11 § 7](11-benchmarks.md)) |
 
@@ -32,6 +33,9 @@
 | `tests/robot-lowpoly.test.ts` (complété) | libérer le robot bas-polygone libère ses deux `InstancedMesh` (tampons des matrices d'instances) |
 | `tests/lit-material.test.ts` | quels matériaux changent de programme avec les lumières : la même liste que Three.js |
 | `tests/e2e/room-cycles.spec.ts` | Qualité : deux allers-retours de salles sans texture, tampon, programme, cible ni tableau de sommets de plus ; environnement de reflets construit une fois puis partagé. Échoue sur le code d'avant la correction |
+| `tests/interactables-cache.test.ts` | les cibles d'interaction gardées par le monde sont celles d'une recherche fraîche : toutes les salles, en roulant et en actionnant, et robot posé ailleurs sans tick |
+| `tests/core.test.ts` (complété) | l'horloge donne le temps restant avant la prochaine passe, sans jamais décaler la grille des échéances |
+| `tests/e2e/rest.spec.ts` | au repos la boucle se réveille par passe (moins de 35 fois par seconde, contre 60), et la molette la réveille aussitôt |
 | `tests/e2e/warmup.spec.ts` | Vitrine : le préchauffage se termine, lie plus de 40 programmes et **aucune source deux fois** |
 | `tools/engine-audit/sim-bench.test.ts` | hors `npm test` : mêmes entrées, même état final dans chaque salle et chaque mode |
 

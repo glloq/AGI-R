@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Moteur, mise en place des améliorations : boucle au repos (2026-12-03)
+
+Base `40c3bec`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0052](adr/0052-sommeil-de-la-boucle-au-repos.md). Mesures : [docs/engine/11 § 9](engine/11-benchmarks.md). **Implémenté et testé ; non qualifié sur matériel.**
+
+- **Mesure de référence créée** (`tools/engine-audit/idle-loop.mjs`) : au repos, 10,1 à 12,0 ms de script par seconde et 60 réveils d'image par seconde pour ne rien dessiner.
+- **Ne rien relire ni recalculer sans changement** (U1, U2, U4, U9 en partie de [docs/engine/10](engine/10-audit-interfaces.md)) : attributs de diagnostic gardés en mémoire, textes de nombres reconstruits au changement, HUD comparé champ par champ, estimation des textures et cibles d'interaction en cache. Script au repos −23 à −29 %.
+- **La boucle dort entre deux passes au repos** : réveils 60 → ≈ 20 par seconde (23 à 36 avec les humeurs de R-01), travail natif du navigateur −33 à −39 % au total, script 6,5 à 7,7 ms/s. Une entrée réveille aussitôt ; en dessin, rien ne change.
+- **Clé de cache prouvée** : la révision du monde seule était fausse pour les cibles d'interaction (robot posé sans tick) ; trouvée par comparaison systématique, gardée par `tests/interactables-cache.test.ts`.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 105 fichiers, 725 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 142 réussis, 0 échec, en 8,3 min ; `npm run bench:sim` : 312 empreintes identiques à la référence.
+- **Limites** : une passe par mesure, conteneur sans tête ; Firefox et anciens PC NON MESURÉS ; le tick au repos (≈ 2,5 ms/s dans la Vitrine) n'est pas touché.
+
 ## Moteur, suite : diagnostic « Pourquoi ? », deux fuites corrigées, préchauffage réduit, reflets par visite, B3 écarté (2026-12-02)
 
 Base `dad1e36`, branche `claude/eloquent-shannon-py7f6e` (commits à partir de `98c1532`). Dossier : [docs/engine](engine/README.md). Décisions : [ADR 0049](adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](adr/0050-diagnostic-pourquoi.md), [ADR 0051](adr/0051-environnement-de-reflets-par-visite.md), complément de l'[ADR 0035](adr/0035-ecran-de-chargement-peint-et-prechauffage-progressif.md). **Implémenté et testé ; rien n'est qualifié sur matériel** (Chromium sans tête, rendu logiciel).

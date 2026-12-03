@@ -307,6 +307,8 @@ Gain et coût sont des estimations de lecture ; **aucun gain n'est mesuré**. Ch
 | U14 | Remplacer les deux `:has()` par une classe posée à la construction (`main.is-studio`, `button.has-icon`) | `style.css:223,737` | mise en page correcte du Lab sur Firefox ESR 115 (anciens PC) | très faible | très faible |
 | U13 | Navigation au clavier des onglets de la coquille (réutiliser la logique de `level-dialog.ts:82-119`) | `studio-shell.ts:105-107,178-185` | accessibilité | faible | faible |
 
+**État au 2026-12-03.** U1, U2 et U4 sont appliqués et mesurés ([11 § 9](11-benchmarks.md)) : script au repos −23 à −29 % par ces seuls caches, −32 à −36 % avec le sommeil de la boucle ([ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md)). U1 a pris une autre forme que prévu : les valeurs écrites sont gardées en mémoire et les textes de nombres ne sont reconstruits que si un nombre change, ce qui ne retarde aucun attribut attendu par les tests. U2 : la clé est la révision du monde **et** la position du robot — la révision seule était fausse (voyage entre salles). U3 était déjà en place dans `view.ts`. U9 : fait pour l'estimation des textures seulement (elle parcourait la scène à chaque lecture) ; le reste de `readMetrics()` est inchangé. U5 à U8 et U10 à U14 : non appliqués à cette date.
+
 ### 12.2 Refontes à décider (L16-B)
 
 | N° | Refonte | Sites | Gain attendu | Risque | Coût |

@@ -1,6 +1,6 @@
 # 11 — Campagne de mesures : protocole et résultats
 
-Six outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
+Sept outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matériel : un rendu logiciel ou sans tête donne des **rapports entre deux révisions**, jamais une cadence à promettre (docs/03).
 
 ## 1. Outils
 
@@ -12,6 +12,7 @@ Six outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matérie
 | Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |
 | Recensement du préchauffage | `node tools/engine-audit/warmup-census.mjs <nom> [--scene showcase] [--profiles …]` | programmes liés jusqu'à la fin du préchauffage, par jeu de lumières, sources liées plusieurs fois | `data/warmup-census-<nom>.json` |
 | Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
+| Boucle au repos | `node tools/engine-audit/idle-loop.mjs <nom> [--scenes …] [--profiles …] [--seconds 10] [--dev]` | ms de script, de ramasse-miettes et de travail natif par seconde de repos, écritures d'attribut, réveils d'image ; `--dev` donne les fonctions | `data/idle-loop-<nom>.json` |
 
 Le banc de simulation prouve qu'une optimisation de la logique ne change aucun état : les 312 empreintes (78 salles × 4 modes, 1 800 ticks) doivent rester identiques à la référence. Le banc de rendu pilote la page Benchmark existante : mêmes scénarios, mêmes trajectoires à graine fixe, même export JSON que l'utilisateur.
 
@@ -151,7 +152,35 @@ Chaque salle visitée en Qualité laissait sur la carte une texture cube de 256 
 
 **Ce qui reste.** La première salle en Qualité d'une visite paie toujours la construction. Le Player alterne deux moteurs de rendu : deux constructions par visite. Les allers-retours restent 20 à 25 % plus coûteux en Qualité qu'en Normal (programmes à carte d'environnement, bord doux des ombres).
 
-## 9. Ce qui reste à mesurer
+## 9. Boucle au repos — moins de script, trois fois moins de réveils
+
+`node tools/engine-audit/idle-loop.mjs <nom>` : profil du processeur pendant 10 s d'une scène du Lab au repos (aucune entrée, aucune image dessinée), paquet de production. Une passe par mesure, **NON QUALIFIÉ** ; d'après le § 5, seuls les écarts de plus de 15 % comptent. Données : `data/idle-loop-avant.json`, `-sans-sommeil.json`, `-apres.json`.
+
+**Référence.** Au repos, la page dépensait 10,1 à 12,0 ms de script par seconde, soit 0,5 ms par passe, pour constater que rien n'avait changé. Le profil (serveur de développement, noms lisibles) en donnait la répartition : relire sur le canevas chaque attribut avant de l'écrire (1,9 ms/s), construire les chaînes des diagnostics (1,9), `requestAnimationFrame` soixante fois par seconde (1,8), chercher les cibles d'interaction avec leurs tests d'obstruction (1,2), sérialiser l'état du HUD du robot en JSON (0,5), parcourir la scène pour estimer les textures (0,6), et le tick de simulation lui-même (≈ 2,5).
+
+| Scène · profil | Script avant | Après les caches | Après le sommeil | Travail natif avant → après | Réveils d'image par seconde |
+|---|---:|---:|---:|---:|---:|
+| Vitrine · Éco | 11,95 ms/s | 8,58 | **7,67** | 16,9 → 10,3 ms/s | 60 → 23,1 |
+| Vitrine · Normal | 11,25 | 8,32 | **7,43** | 14,2 → 10,0 | 60 → 23,6 |
+| Démo · Éco | 10,06 | 7,11 | **6,49** | 14,0 → 9,7 | 60 → 28,9 |
+| Démo · Normal | 10,37 | 7,97 | **7,06** | 15,9 → 10,7 | 60 → 36,1 |
+
+Script : −32 à −36 %. Travail natif du navigateur : −33 à −39 %. Les « 60 » d'avant ne sont pas mesurés par l'outil (le compteur a été ajouté ensuite) : c'est la fréquence de l'écran, la boucle se réarmant à chaque rafraîchissement. Au-delà de 20, les réveils d'après sont les animations d'humeur de R-01, qui dessinent ; en édition, sans humeur, le test navigateur en compte moins de 35.
+
+**Ce qui a changé, en deux temps.**
+
+1. *Ne plus recalculer ni relire ce qui n'a pas changé* (colonne « après les caches », −23 à −29 %) : la dernière valeur de chaque attribut est gardée en mémoire au lieu d'être relue sur le canevas ; les textes faits de nombres ne sont reconstruits que si un nombre a changé ; l'état du HUD est comparé champ par champ ; l'estimation des textures n'est refaite que si le monde, la vue ou le nombre de textures a changé ; les cibles d'interaction sont gardées par le monde.
+2. *Dormir entre deux passes* : quand la dernière passe n'a rien dessiné, la boucle arme un minuteur jusqu'à l'échéance de la suivante au lieu de se réveiller à chaque rafraîchissement. Une touche, un clic, la molette ou un mouvement de souris la réveillent aussitôt, et tant que des images sont dessinées elle suit chaque rafraîchissement comme avant : la cadence de l'image ne change pas. L'effet sur le script seul (−7 à −11 %) est dans le bruit ; ce qui est établi, c'est le nombre de réveils (compté) et le travail natif (−19 à −31 % entre les deux dernières colonnes de mesure).
+
+**Recoupement par le banc de simulation** (`npm run bench:sim`, `data/sim-bench-repos.json`, 78 salles) : les requêtes faites par image, sommées sur les salles, passent au repos de 549 à 210 µs ; les 312 empreintes finales sont identiques à la référence. En conduite (513 → 390 µs) l'écart n'est pas établi : dans la même passe le tick, dont le code n'a pas changé, mesure 14 à 16 % de moins que la référence (5 passes contre 3, autre moment).
+
+**Une clé de cache fausse, trouvée par le test.** Les cibles d'interaction ne dépendent que du monde ; la première clé était sa révision. Une comparaison systématique avec une recherche fraîche, branchée le temps d'une passe sur les 722 tests unitaires, a levé sept écarts : poser le robot ailleurs sans tick (voyage entre salles) ne change pas la révision. La clé comprend donc la position du robot ; la même comparaison, rejouée sur les tests et sur les 78 salles du banc, ne lève plus rien, et `tests/interactables-cache.test.ts` la garde (toutes les salles, en roulant et en actionnant ce qui se présente).
+
+**Effet de bord voulu.** La ligne d'état n'est plus relue à chaque passe. Un message écrit par le Player quand une salle refuse de s'ouvrir restait 50 ms à l'écran avant d'être écrasé ; il reste maintenant jusqu'au prochain changement de la ligne.
+
+**Non fait.** L'attribut `data-simulation-ticks` est toujours écrit à chaque passe (22 écritures par seconde) : les tests et les outils l'attendent. Le tick au repos (≈ 2,5 ms/s dans la Vitrine) n'est pas touché ici.
+
+## Ce qui reste à mesurer
 
 | Mesure | État |
 |---|---|
@@ -164,4 +193,5 @@ Chaque salle visitée en Qualité laissait sur la carte une texture cube de 256 
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |
+| Boucle au repos sur un ancien PC et dans Firefox | NON MESURÉ (§ 9) |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

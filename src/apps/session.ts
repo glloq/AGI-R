@@ -41,6 +41,8 @@ import { bodyOnly, EDGE_DROP, reactionForAction, RobotMood, STARTLING, type Mood
 import { idleDelay } from '../content/level-settings';
 
 const movement = new Set(['w', 'z', 'q', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']);
+/** At rest, the loop only sleeps when the next pass is further than this (ms): a refresh of the screen. */
+const REST_SLEEP_MIN = 17;
 
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = new RobotPhoto(),
@@ -111,6 +113,9 @@ export function startSession(
   const note = (entry: ReturnType<typeof diskNote>) => { if (entry) notebook.add(entry); };
   const pressed = new Set<string>();
   let frame = 0;
+  /** At rest: the timer that wakes the loop for its next pass, and an input that cancelled it. */
+  let sleeper: ReturnType<typeof setTimeout> | undefined;
+  let awake = false;
   let rate: RenderRate = 20;
   let scale = 1;
   let orbit: Orbit = defaultOrbit();
@@ -271,6 +276,16 @@ export function startSession(
     trace.length = Math.min(trace.length, 12);
   });
 
+  /**
+   * The estimate walks every material of the scene: redone only when the world or the view
+   * changed or a texture was created or freed, not twice a second while the room is at rest.
+   */
+  let textureEstimate: { key: string; value: ReturnType<typeof estimateTextureMemory> } | undefined;
+  function textureMemory() {
+    const key = `${world.revision}|${view.revision}|${view.renderer.info.memory.textures}`;
+    if (textureEstimate?.key !== key) textureEstimate = { key, value: estimateTextureMemory(view.scene) };
+    return textureEstimate.value;
+  }
   function readMetrics() {
     const { render, memory } = view.renderer.info;
     return {
@@ -287,7 +302,7 @@ export function startSession(
       software: view.software ?? null,
       maxTextureSize: view.textureLimit,
       // Estimated resident texture memory (budget: 128 Mio in the normal profile).
-      textureMemory: estimateTextureMemory(view.scene),
+      textureMemory: textureMemory(),
       room: world.room.id,
       elapsedMs: performance.now() - started,
       loadMs,
@@ -395,15 +410,33 @@ export function startSession(
     photo.dropPending();
     world.stopDrive();
     cancelAnimationFrame(frame);
+    clearTimeout(sleeper);
+    sleeper = undefined;
     clock.pause();
     governor?.resetWindow();
     previousRenderAt = undefined;
     metrics.reset();
   }
-  /** Public state for diagnostics and browser tests; skips DOM writes when nothing changed. */
+  /**
+   * Public state for diagnostics and browser tests; skips DOM writes when nothing changed. The
+   * last value is kept here: reading it back from the canvas at every pass cost more than all the
+   * rest of a pass at rest (docs/engine/11 § 9). Only this function writes these attributes.
+   */
+  const exposed = new Map<string, string>();
   function expose(key: string, value: string) {
-    if (canvas.dataset[key] !== value) canvas.dataset[key] = value;
+    if (exposed.get(key) === value) return;
+    exposed.set(key, value);
+    canvas.dataset[key] = value;
   }
+  /** `expose` for a text built from numbers: built again only when one of them changed. */
+  const exposedInputs = new Map<string, number[]>();
+  function exposeNumbers(key: string, text: () => string, ...inputs: number[]) {
+    const shown = exposedInputs.get(key);
+    if (shown && shown.length === inputs.length && shown.every((value, index) => value === inputs[index])) return;
+    exposedInputs.set(key, inputs);
+    expose(key, text());
+  }
+  const fixed = (digits: number, values: readonly number[]) => values.map(value => value.toFixed(digits)).join(',');
   /** Orbit input, bounded by what fits inside the closed room along the new direction. */
   function turnOrbit(change: Parameters<typeof adjustOrbit>[1]) {
     const eye: [number, number, number] = focus ?? [world.player[0], world.player[1] + robotDimensions.eyeHeight, world.player[2]];
@@ -432,8 +465,34 @@ export function startSession(
   function seen(value: Orbit): Orbit {
     return focus ? value : { ...value, yaw: value.yaw + world.heading };
   }
+  /**
+   * Next turn of the loop. While frames are drawn, every refresh of the screen is watched, as
+   * the cadence of the image requires. At rest nothing is drawn: the loop sleeps until the next
+   * pass is due instead of waking 60 times a second to find it has nothing to do (docs/engine/11
+   * § 9). Any input wakes it at once (`wake`), so the first image after a rest is not delayed.
+   */
   function run() {
-    if (!document.hidden && !unavailable) frame = requestAnimationFrame(loop);
+    if (document.hidden || unavailable) return;
+    clearTimeout(sleeper);
+    const wait = idle && !awake && !continuous && firstFrame === 'draw' ? clock.untilRender(performance.now()) : 0;
+    if (wait > REST_SLEEP_MIN) {
+      sleeper = setTimeout(() => {
+        sleeper = undefined;
+        // The pass is due now. A frame callback may carry the time of a frame begun before this
+        // timer fired: read as « not due yet », it would cost a second turn for the same pass.
+        frame = requestAnimationFrame(time => loop(Math.max(time, performance.now())));
+      }, wait);
+    } else {
+      sleeper = undefined;
+      frame = requestAnimationFrame(loop);
+    }
+  }
+  function wake() {
+    awake = true;
+    if (sleeper === undefined) return;
+    clearTimeout(sleeper);
+    sleeper = undefined;
+    frame = requestAnimationFrame(loop);
   }
   function look() {
     const [yaw, pitch, roll] = world.body.aim;
@@ -582,6 +641,11 @@ export function startSession(
     moodPose = world.body.lamp || projector.on ? bodyOnly(pose) : pose;
   }
 
+  // What the loop last wrote in the page, kept here rather than read back at every pass.
+  let gaugeHidden: boolean | undefined;
+  let statusShown: string | undefined;
+  let buttonShown: string | undefined;
+
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
@@ -682,8 +746,8 @@ export function startSession(
         }
       }
       expose('simulationTicks', String(clock.ticks));
-      expose('robotHeading', world.heading.toFixed(3));
-      expose('robotPosition', world.player.map(value => value.toFixed(3)).join(','));
+      exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
+      exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
@@ -702,13 +766,14 @@ export function startSession(
         pictures.memory = photo.memory?.toDataURL('image/jpeg', 0.85) ?? '';
       }
       expose('viewZoom', String(viewZoom));
-      expose('headHeight', world.body.head.toFixed(2));
-      expose('battery', world.room.battery ? world.body.level.toFixed(3) : 'none');
-      expose('headYaw', world.body.aim[0].toFixed(2));
-      expose('headAim', world.body.aim.map(value => value.toFixed(2)).join(','));
+      exposeNumbers('headHeight', () => world.body.head.toFixed(2), world.body.head);
+      if (world.room.battery) exposeNumbers('battery', () => world.body.level.toFixed(3), world.body.level);
+      else expose('battery', 'none');
+      exposeNumbers('headYaw', () => world.body.aim[0].toFixed(2), world.body.aim[0]);
+      exposeNumbers('headAim', () => fixed(2, world.body.aim), ...world.body.aim);
       const power = charging ? jumpPower(chargeSeconds()) : -1;
       expose('jumpCharge', power < 0 ? 'off' : power.toFixed(2));
-      chargeGauge.hidden = power < 0;
+      if (gaugeHidden !== power < 0) chargeGauge.hidden = gaugeHidden = power < 0;
       if (power >= 0) (chargeGauge.firstChild as HTMLElement).style.width = `${Math.max(4, power * 100)}%`;
       const renderMs = performance.now() - begin;
       const interval = previousRenderAt === undefined ? 1000 / rate : time - previousRenderAt;
@@ -732,7 +797,7 @@ export function startSession(
       } else previousRenderAt = undefined;
       expose('renderState', idle ? 'idle' : 'active');
       expose('robotMood', mood.current ?? 'none');
-      expose('projectionThrow', projector.throwRatio.toFixed(2));
+      exposeNumbers('projectionThrow', () => projector.throwRatio.toFixed(2), projector.throwRatio);
       // The photo frame follows the view size; it is only drawn in the robot view.
       const size = view.viewSize;
       robotHud.update({
@@ -747,7 +812,7 @@ export function startSession(
         exposure: photo.exposure,
         camera: world.can('camera'), zoomable: world.can('zoom'), projector: world.can('projector'),
       });
-      expose('projectionAdjust', `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`);
+      exposeNumbers('projectionAdjust', () => `${projector.keystone.join(',')}|${projector.flip.map(Number).join('')}`, ...projector.keystone, ...projector.flip.map(Number));
       const nextFrame = firstPerson ? `${size.width}x${size.height}` : '';
       if (nextFrame !== frameKey) {
         frameKey = nextFrame;
@@ -759,13 +824,15 @@ export function startSession(
       }
       const { list, target } = targets();
       const statusMessage = statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
-      if (status.textContent !== statusMessage) status.textContent = statusMessage;
+      if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');
       expose('targets', String(list.length));
       // Touch and mouse: the same action as E, on the target the HUD names.
       const button = !firstPerson && !paused && !editorCamera() && target && !focusPanel.open ? `E · ${target.label}` : '';
-      if (interactButton.textContent !== button) interactButton.textContent = button;
-      interactButton.hidden = !button;
+      if (buttonShown !== button) {
+        interactButton.textContent = buttonShown = button;
+        interactButton.hidden = !button;
+      }
       focusPanel.refresh();
       if (time >= nextUpdate) {
         if (draw) governor?.observe(time, renderMs, interval, 1000 / rate, document.hidden, constrainedLoading);
@@ -782,6 +849,8 @@ export function startSession(
         host.dispatchEvent(new CustomEvent('diagnostic'));
         nextUpdate = time + 500;
       }
+      // The pass an input asked for is done: back to sleep if it drew nothing.
+      awake = false;
     }
     run();
   }
@@ -789,7 +858,7 @@ export function startSession(
   document.addEventListener('visibilitychange', () => { suspend(); run(); }, { signal });
   // Any key, click, wheel or mouse move counts as the player being there (docs/34 § 5).
   for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel'] as const) {
-    window.addEventListener(type, () => mood.input(seconds()), { signal, passive: true, capture: true });
+    window.addEventListener(type, () => { mood.input(seconds()); wake(); }, { signal, passive: true, capture: true });
   }
   window.addEventListener('blur', () => { pressed.clear(); world.stopDrive(); charging = undefined; }, { signal });
   window.addEventListener('keyup', event => {
@@ -942,6 +1011,8 @@ export function startSession(
     robotLoad?.abort();
     suspend();
     status.textContent = 'Contexte WebGL perdu. En attente de restauration.';
+    // Written outside the loop: the next pass writes the status line again, whatever it says.
+    statusShown = undefined;
     reportBoot(host, { state: 'loading', text: status.textContent });
   }, { signal });
   canvas.addEventListener('webglcontextrestored', () => {

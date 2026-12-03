@@ -23,6 +23,8 @@
 | D17 | Préchauffer les jeux de lumières à venir pour les seuls matériaux éclairés | 28 programmes de moins à lier par salle (83 → 55 en Éco), aucun de moins disponible : les autres ne changent pas de programme avec les lumières | [11 § 7](11-benchmarks.md), `rendering/lit-material.ts` |
 | D18 | Toute comparaison de rendu sous 15 % se fait en passes alternées, machine au repos | Deux passes du même paquet s'écartent jusqu'à 13 % dans ce conteneur | [11 § 5](11-benchmarks.md) |
 | D19 | L'environnement de reflets appartient au moteur de rendu de la visite, pas à la vue | Reconstruit et fui à chaque salle en Qualité : tâches longues d'un aller-retour 3,3–3,5 s → 1,2–1,3 s, 36 cibles et 4,0 Mio de moins par salle, image inchangée | [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [11 § 8](11-benchmarks.md) |
+| D20 | Au repos, garder en mémoire ce que la boucle a écrit et ce que le monde a répondu, au lieu de le relire ou de le recalculer | Script au repos −23 à −29 % ; la clé du cache des cibles est prouvée par comparaison systématique | [11 § 9](11-benchmarks.md), `tests/interactables-cache.test.ts` |
+| D21 | Au repos, la boucle dort jusqu'à la passe suivante ; une entrée la réveille ; en dessin, rien ne change | Réveils 60 → ≈ 20 par seconde, travail natif −19 à −31 % ; 141 tests navigateur inchangés | [11 § 9](11-benchmarks.md), `tests/e2e/rest.spec.ts` |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -68,9 +70,9 @@
 | L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
 | L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » implémenté et testé (graphe, lasers, capteurs de lumière) ; objectifs dans les données non faits | [18](18-diagnostic-pourquoi.md), ADR 0050 |
 | L13 | Assemblages et animations | **Non commencé** | — |
-| L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative implémentée et testée | [13](13-contrat-ordonnanceur.md) |
+| L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, implémentés et testés | [13](13-contrat-ordonnanceur.md) |
 | L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : quatre règles ajoutées, outil de mesure des allers-retours, test court dans la suite | [14](14-contrat-ressources.md) |
-| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; audit des interfaces non appliqué | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
+| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; de l'audit des interfaces, U1 à U4 et U9 appliqués et mesurés ([11 § 9](11-benchmarks.md)) | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
 | L17 | Qualification | **Non commencé** (aucun matériel) | — |
 
 ## 5. Feuille de route proposée

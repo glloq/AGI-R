@@ -127,6 +127,7 @@ export class World {
   /** Capabilities installed by floppy (shared by the rooms of one visit). */
   private readonly acquired: Set<CapabilityId>;
   private changes = 0;
+  private interactCache?: { revision: number; x: number; y: number; z: number; list: readonly Entity[] };
 
   /** Increments whenever something visible may have changed (renderer idles otherwise). */
   get revision() {
@@ -1153,7 +1154,18 @@ export class World {
    * never takes E from the socket it points to. Controls must be within the robot's reach; things
    * only read (a clue marking, an `inspect` text) within sight range. All visible and unoccluded.
    */
-  interactables(): Entity[] {
+  interactables(): readonly Entity[] {
+    // Asked at every pass of the session, moving or not: the answer only changes with the world.
+    // The key is `changes` and where the robot stands (placing it directly, as a journey does,
+    // changes no revision), proved against a fresh search in every shipped room
+    // (tests/interactables-cache.test.ts).
+    const [x, y, z] = this.player;
+    const cache = this.interactCache;
+    if (cache?.revision === this.changes && cache.x === x && cache.y === y && cache.z === z) return cache.list;
+    return (this.interactCache = { revision: this.changes, x, y, z, list: this.findInteractables() }).list;
+  }
+
+  private findInteractables(): Entity[] {
     const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
     const found: { entity: Entity; distance: number; control: boolean; order: number }[] = [];
     for (const [order, entity] of this.room.entities.entries()) {

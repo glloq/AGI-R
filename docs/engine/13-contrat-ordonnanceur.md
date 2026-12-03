@@ -19,6 +19,7 @@ Code : `src/core/resolution-governor.ts`, branché dans `src/apps/session.ts`. T
 | Budgets par profil (lumières, ombres, taille des cartes, reflets, échelle) | choix du joueur | Implémenté et testé (antérieur) |
 | Filtrage d'ombre par profil et par niveau | profil, réglage du niveau | **Implémenté et testé (L06)** |
 | Résolution adaptative | cadence mesurée | **Implémenté et testé (L14)**, non qualifié matériel |
+| Sommeil de la boucle au repos : un réveil par passe au lieu d'un par rafraîchissement | dernière passe sans image dessinée | **Implémenté et testé (L14)**, [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), non qualifié matériel |
 | Choix automatique du profil initial selon la machine (M2 de docs/32) | premier lancement | Absent |
 | Fréquence réduite des écrans et effets secondaires | charge | Absent |
 
@@ -34,8 +35,16 @@ Code : `src/core/resolution-governor.ts`, branché dans `src/apps/session.ts`. T
 
 Vérifié sur horloge simulée : aucune action quand la cadence tient ; descente par paliers jusqu'au premier qui tient ; plancher respecté ; une saccade isolée toutes les 40 images ne déclenche rien ; sur une machine qui ne tient pas le palier supérieur, moins de 5 % du temps passé au-dessus et 3 à 8 essais en dix minutes ; retour à 100 % quand la charge disparaît.
 
+## Sommeil au repos : règles
+
+1. **Seulement au repos.** La dernière passe n'a rien dessiné, aucune entrée n'est arrivée depuis, la session n'est pas en rendu continu et la première image est faite. Dès qu'une image est dessinée, la boucle suit chaque rafraîchissement de l'écran, comme avant.
+2. **Jusqu'à l'échéance, pas au-delà.** Le minuteur vise l'échéance de la passe suivante (`FrameClock.untilRender`) ; la grille des échéances n'est pas décalée, la simulation garde son pas fixe de 30 Hz. Sous 17 ms d'attente, pas de minuteur.
+3. **Une entrée réveille.** Touche, clic, molette ou mouvement de souris : la boucle reprend au rafraîchissement suivant, sans attendre le minuteur.
+4. **Ne change aucun état.** Ni tick sauté, ni image retardée : seul le nombre de réveils sans travail baisse (60 → ≈ 20 par seconde, [11 § 9](11-benchmarks.md)).
+
 ## Limites connues
 
 - Le régulateur juge la cadence, pas le temps GPU : sur un écran à 60 Hz, la quantification des intervalles (50 / 66,7 ms) peut retarder une décision d'une demi-seconde. À observer sur matériel.
 - Pas de résolution différente par zone de l'image ni de mise à l'échelle des cartes d'ombre : non implémenté, non prévu sans mesure.
+- Le sommeil repose sur `setTimeout` : un navigateur qui bride les minuteurs d'un onglet visible retarderait la passe au repos, pas une image en cours. Non observé ; Firefox NON MESURÉ.
 - Le plancher de 50 % et les délais sont des valeurs de départ, non réglées sur matériel réel.

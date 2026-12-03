@@ -23,9 +23,10 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
 | L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
 | L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
+| L14, L16 | Boucle au repos : rien n'est relu ni recalculé sans changement, et la boucle dort entre deux passes | Script au repos 10,1–12,0 → 6,5–7,7 ms/s ; travail natif −33 à −39 % ; réveils 60 → ≈ 20 par seconde | Implémenté et testé (unitaire et navigateur), non qualifié |
 | L10 | Recherches par index dans `World` | temps inchangé ; allocations −10 % ; 312 états identiques | Implémenté et testé |
 | L02 | Frontières de couches vérifiées par `npm test` | — | Implémenté et testé |
-| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage, trace d'un chargement), références | — | Fait |
+| L00, L01 | Audits, outils de mesure (imports, simulation, rendu, allers-retours de salles, recensement du préchauffage, trace d'un chargement, boucle au repos), références | — | Fait |
 
 **Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
 

@@ -1,0 +1,265 @@
+{
+ "label": "apres-1",
+ "date": "2026-12-03T00:11:50.585Z",
+ "commit": "40c3bec",
+ "build": "production",
+ "qualification": "NON QUALIFIÉ (conteneur, sans tête)",
+ "rows": [
+  {
+   "scene": "showcase",
+   "profile": "eco",
+   "seconds": 10.04,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 302,
+   "scriptMsPerSecond": 8.576,
+   "gcMsPerSecond": 0.126,
+   "nativeMsPerSecond": 12.719,
+   "canvasMutationsPerSecond": 21.9,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.854
+    },
+    {
+     "name": "Rt session-BHlF4ucy.js:43",
+     "msPerSecond": 1.468
+    },
+    {
+     "name": "W session-BHlF4ucy.js:43",
+     "msPerSecond": 0.67
+    },
+    {
+     "name": "position session-BHlF4ucy.js:12",
+     "msPerSecond": 0.587
+    },
+    {
+     "name": "step session-BHlF4ucy.js:12",
+     "msPerSecond": 0.529
+    },
+    {
+     "name": "qn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.298
+    },
+    {
+     "name": "obstruction session-BHlF4ucy.js:12",
+     "msPerSecond": 0.281
+    },
+    {
+     "name": "G session-BHlF4ucy.js:43",
+     "msPerSecond": 0.215
+    },
+    {
+     "name": "(anonyme) session-BHlF4ucy.js:12",
+     "msPerSecond": 0.205
+    },
+    {
+     "name": "J session-BHlF4ucy.js:43",
+     "msPerSecond": 0.205
+    },
+    {
+     "name": "driveStep session-BHlF4ucy.js:12",
+     "msPerSecond": 0.205
+    },
+    {
+     "name": "(anonyme) session-BHlF4ucy.js:43",
+     "msPerSecond": 0.149
+    }
+   ]
+  },
+  {
+   "scene": "showcase",
+   "profile": "normal",
+   "seconds": 10.05,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 303,
+   "scriptMsPerSecond": 8.317,
+   "gcMsPerSecond": 0.177,
+   "nativeMsPerSecond": 14.362,
+   "canvasMutationsPerSecond": 22,
+   "top": [
+    {
+     "name": "Rt session-BHlF4ucy.js:43",
+     "msPerSecond": 1.562
+    },
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.521
+    },
+    {
+     "name": "W session-BHlF4ucy.js:43",
+     "msPerSecond": 0.579
+    },
+    {
+     "name": "step session-BHlF4ucy.js:12",
+     "msPerSecond": 0.415
+    },
+    {
+     "name": "position session-BHlF4ucy.js:12",
+     "msPerSecond": 0.408
+    },
+    {
+     "name": "settle session-BHlF4ucy.js:12",
+     "msPerSecond": 0.321
+    },
+    {
+     "name": "(anonyme) session-BHlF4ucy.js:12",
+     "msPerSecond": 0.308
+    },
+    {
+     "name": "G session-BHlF4ucy.js:43",
+     "msPerSecond": 0.254
+    },
+    {
+     "name": "obstruction session-BHlF4ucy.js:12",
+     "msPerSecond": 0.216
+    },
+    {
+     "name": "driveStep session-BHlF4ucy.js:12",
+     "msPerSecond": 0.215
+    },
+    {
+     "name": "qn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.169
+    },
+    {
+     "name": "drive session-BHlF4ucy.js:12",
+     "msPerSecond": 0.128
+    }
+   ]
+  },
+  {
+   "scene": "demo",
+   "profile": "eco",
+   "seconds": 10.04,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 301,
+   "scriptMsPerSecond": 7.105,
+   "gcMsPerSecond": 0.187,
+   "nativeMsPerSecond": 13.288,
+   "canvasMutationsPerSecond": 21.9,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.944
+    },
+    {
+     "name": "Rt session-BHlF4ucy.js:43",
+     "msPerSecond": 1.259
+    },
+    {
+     "name": "W session-BHlF4ucy.js:43",
+     "msPerSecond": 0.665
+    },
+    {
+     "name": "step session-BHlF4ucy.js:12",
+     "msPerSecond": 0.491
+    },
+    {
+     "name": "driveStep session-BHlF4ucy.js:12",
+     "msPerSecond": 0.265
+    },
+    {
+     "name": "G session-BHlF4ucy.js:43",
+     "msPerSecond": 0.261
+    },
+    {
+     "name": "position session-BHlF4ucy.js:12",
+     "msPerSecond": 0.23
+    },
+    {
+     "name": "advance session-BHlF4ucy.js:12",
+     "msPerSecond": 0.221
+    },
+    {
+     "name": "qn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.198
+    },
+    {
+     "name": "commitOutputs session-BHlF4ucy.js:12",
+     "msPerSecond": 0.139
+    },
+    {
+     "name": "commitOutput session-BHlF4ucy.js:12",
+     "msPerSecond": 0.12
+    },
+    {
+     "name": "Jn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.117
+    }
+   ]
+  },
+  {
+   "scene": "demo",
+   "profile": "normal",
+   "seconds": 10.04,
+   "renderState": [
+    "idle",
+    "idle"
+   ],
+   "ticks": 301,
+   "scriptMsPerSecond": 7.97,
+   "gcMsPerSecond": 0.075,
+   "nativeMsPerSecond": 13.42,
+   "canvasMutationsPerSecond": 21.9,
+   "top": [
+    {
+     "name": "requestAnimationFrame :0",
+     "msPerSecond": 1.772
+    },
+    {
+     "name": "Rt session-BHlF4ucy.js:43",
+     "msPerSecond": 1.527
+    },
+    {
+     "name": "W session-BHlF4ucy.js:43",
+     "msPerSecond": 0.71
+    },
+    {
+     "name": "step session-BHlF4ucy.js:12",
+     "msPerSecond": 0.679
+    },
+    {
+     "name": "G session-BHlF4ucy.js:43",
+     "msPerSecond": 0.38
+    },
+    {
+     "name": "qn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.29
+    },
+    {
+     "name": "driveStep session-BHlF4ucy.js:12",
+     "msPerSecond": 0.279
+    },
+    {
+     "name": "Jn session-BHlF4ucy.js:2",
+     "msPerSecond": 0.226
+    },
+    {
+     "name": "position session-BHlF4ucy.js:12",
+     "msPerSecond": 0.18
+    },
+    {
+     "name": "commitOutput session-BHlF4ucy.js:12",
+     "msPerSecond": 0.154
+    },
+    {
+     "name": "J session-BHlF4ucy.js:43",
+     "msPerSecond": 0.147
+    },
+    {
+     "name": "q session-BHlF4ucy.js:43",
+     "msPerSecond": 0.147
+    }
+   ]
+  }
+ ]
+}

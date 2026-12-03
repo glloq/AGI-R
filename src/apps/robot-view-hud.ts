@@ -205,14 +205,19 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   });
 
   let shown = '';
-  let drawn = '';
+  let drawn: unknown[] | undefined;
   return {
     update(next: RobotViewState) {
       state = next;
-      // Nothing to write while nothing changed (called once per drawn frame).
-      const signature = JSON.stringify([next.firstPerson, next.frame, next.zoom, next.projecting, next.last?.length, next.last?.slice(-24), next.memory?.length, next.memory?.slice(-24), next.selected, next.canMemorize, next.disk, next.undo, next.exposure, next.roll, next.keystone, next.flip, next.camera, next.zoomable, next.projector]);
-      if (signature === drawn) return;
-      drawn = signature;
+      // Nothing to write while nothing changed. Asked at every pass of the session, drawn or not:
+      // the fields are compared one by one (a JSON text of them was built 20 times a second).
+      const fields = [
+        next.firstPerson, next.frame.x, next.frame.y, next.frame.width, next.frame.height, next.zoom, next.projecting, next.last, next.memory,
+        next.selected, next.canMemorize, next.disk?.label, next.disk?.index, next.disk?.count, next.disk?.protected, next.undo.last, next.undo.memory,
+        next.exposure, next.roll, next.keystone[0], next.keystone[1], next.flip[0], next.flip[1], next.camera, next.zoomable, next.projector,
+      ];
+      if (drawn && fields.every((value, index) => value === drawn![index])) return;
+      drawn = fields;
       const { frame } = next;
       right.hidden = left.hidden = !next.firstPerson;
       if (next.firstPerson) {
