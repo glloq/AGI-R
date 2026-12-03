@@ -2,7 +2,7 @@
 
 ## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
 
-Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 5](LOT5_URL) (collection `verdicts-decor-5`).
+Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`).
 
 **État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
 
@@ -10,7 +10,7 @@ Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
   - Lot 4 : vingt « OK » ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
   - Second passage du lot 3 : coude, extincteur, cible, chariot « OK » ; le badge d’accès est retiré, sans migration (jamais sur `main`) ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
 - **Vingt modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
-  - Kit à 206 modèles ; 5 148 triangles pour les vingt, de 21 (panneau danger) à 476 (rack de batteries).
+  - Kit à 206 modèles ; 5 140 triangles pour les vingt, de 21 (panneau danger) à 468 (rack de batteries).
   - Trois voyants `lamp` : loupe lumineuse, oscilloscope (écran), chaudière (fenêtre de flamme).
   - Deux objets saisissables (carte électronique, multimètre) ; un bloc poussable (compresseur).
 - **Fichier du lot.** `src/rendering/kit/assets-decor-5.ts`. `slab` et `digit` passent dans `parts.ts`, partagés par les lots 4 et 5 ; chiffres couchés (`flatDigit`) pour le multimètre.

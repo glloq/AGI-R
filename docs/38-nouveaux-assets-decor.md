@@ -174,7 +174,7 @@ Limites du lot 4 :
 
 ## Lot 5 : électrique et technique, construit, en revue
 
-Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur l’armoire électrique, le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope et la platine d’essai. Page de revue : [Nouveaux modèles, lot 5](LOT5_URL) (verdicts dans la collection `verdicts-decor-5`).
+Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur l’armoire électrique, le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope et la platine d’essai. Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (verdicts dans la collection `verdicts-decor-5`).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
@@ -184,7 +184,7 @@ Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / 
 | Prises industrielles (`industrial-socket`) | 0,22 × 0,30 × 0,14 | 144 | décor | Murales ; prise bleue (monophasé) et rouge (triphasé), clapets relevés, fenêtre de disjoncteurs | 🟡 |
 | Sectionneur rotatif (`disconnect-switch`) | 0,25 × 0,40 × 0,18 | 122 | décor | Mural ; poignée rouge sur 0, cadenassée ; plaque jaune marquée 0 et I | 🟡 |
 | Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 21 | décor | Mural ; triangle jaune bordé de noir, éclair | 🟡 |
-| Rack de batteries (`battery-rack`) | 0,80 × 0,80 × 0,40 | 476 | décor | Deux étagères de quatre batteries reliées en série, bornes rouges et noires, étiquettes | 🟡 |
+| Rack de batteries (`battery-rack`) | 0,80 × 0,80 × 0,40 | 468 | décor | Deux étagères de quatre batteries reliées en série, bornes rouges et noires, étiquettes | 🟡 |
 | Rallonge enroulée (`cable-coil`) | 0,50 × 0,05 × 0,50 | 312 | décor | Au sol, non solide ; trois boucles et la fiche | 🟡 |
 | Rack de cartes électroniques (`card-rack`) | 0,50 × 0,40 × 0,35 | 270 | décor | Huit cartes à voyants (une en défaut, voyant rouge), un emplacement vide qui montre le connecteur | 🟡 |
 | Carte électronique (`circuit-card`) | 0,16 × 0,012 × 0,10 | 134 | objet (`item`) | Non solide ; doigts dorés, trois puces, condensateurs, pistes. Peut aller dans un socle | 🟡 |
@@ -199,7 +199,7 @@ Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / 
 | Pompe (`pump`) | 0,60 × 0,40 × 0,30 | 362 | décor | Moteur à ailettes et capot de ventilateur, protecteur d’accouplement jaune, volute, brides d’aspiration et de refoulement | 🟡 |
 | Chaudière murale (`boiler`) | 0,60 × 1,20 × 0,50 | 226 | voyant (`lamp`) | Murale ; la fenêtre de flamme s’allume sur signal ; manomètre, bouton, conduit, départ rouge et retour bleu | 🟡 |
 
-Total du lot : 5 148 triangles pour vingt modèles, 257 en moyenne ; le plus lourd est le rack de batteries (476, sous le budget de 600).
+Total du lot : 5 140 triangles pour vingt modèles, 257 en moyenne ; le plus lourd est le rack de batteries (468, sous le budget de 600).
 
 Placement dans le Studio : panneau de brassage, prises industrielles, sectionneur, panneau danger et chaudière se posent au mur ; la rallonge, la carte, le multimètre, la platine et la multiprise ne bloquent pas le robot.
 
