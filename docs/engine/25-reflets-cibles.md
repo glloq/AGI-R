@@ -77,6 +77,10 @@ Luminance moyenne de l'image au départ de la scène (0 à 1), 1280×720 :
 
 `tools/engine-audit/night-glow.mjs` (salle de [24](24-langage-lumineux.md)), reste de l'image en « Qualité » : 0,135 à l'origine, 0,037 avec les reflets par défaut selon l'ambiance, 0,019 avec ce lot (0,013 dans les autres profils). Le témoin éteint de l'interrupteur, mat, prend exactement la valeur de « Normal » (tableau de [24 § 6.1](24-langage-lumineux.md)).
 
+### 4.4 Suite : le reflet seul
+
+Les captures de `materials` ont montré R‑01 et le métal encore éclairés par la part diffuse de l'environnement. Elle est retirée dans le lot suivant ([26 § 4](26-tri-des-propositions-d-eclairage.md)) : les luminances de « Qualité » du § 4.2 baissent encore (tableau de 26 § 4.3), la cadence ne change pas.
+
 ## 5. Tests
 
 - `tests/reflections.test.ts` (3) : seuils ; finitions du kit et surfaces du catalogue qui reflètent ; environnement donné et retiré, une recompilation par matériau changé, aucune au second passage.
@@ -89,4 +93,4 @@ Luminance moyenne de l'image au départ de la scène (0 à 1), 1280×720 :
 - **Mesuré en rendu logiciel.** Sur une vraie carte, la lecture de l'environnement coûte moins par pixel : le gain sera plus faible. À mesurer avec la qualification matérielle.
 - **Seuil net** : une face à 0,46 de rugosité ne reflète rien, une face à 0,45 reflète. Un auteur le règle face par face.
 - **Recompilation** d'un matériau quand il gagne ou perd l'environnement : au changement de profil ou de salle seulement.
-- **Reflets dans « Normal »** (ouverts par E2 dans l'audit) : non essayés. Le coût par pixel des matériaux réfléchissants resterait à mesurer sur matériel.
+- **Reflets dans « Normal »** (ouverts par E2 dans l'audit) : essayés ensuite, −17 à −18 % sur trois scènes sur cinq en rendu logiciel, écartés ([26 § 2.3](26-tri-des-propositions-d-eclairage.md)).

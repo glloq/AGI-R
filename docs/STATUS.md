@@ -1,5 +1,23 @@
 # État du prototype AGI-R
 
+## Tri mesuré des propositions d'éclairage restantes ; reflet sans lumière diffuse ; reflet peint du miroir (2026-12-03)
+
+Base `6329ecd`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/26](engine/26-tri-des-propositions-d-eclairage.md). Décisions D34 à D36 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). Clôt les lots LO-4 à LO-7 et LO-9 de [docs/38](38-audit-eclairage-ombres.md).
+
+**État : tri fait ; deux corrections implémentées et testées ; rien n'est qualifié sur matériel (rendu logiciel).**
+
+- **Méthode** : pour chaque proposition, une construction jetable où le travail visé est supprimé entièrement, comparée à la construction courante (deux passes alternées). Sous 15 %, rien n'est développé.
+- **Ombres (A2 à A6)** : cartes d'ombre jamais redessinées : −7 à +7 % lampe éteinte, −3 à +1 % lampe du robot allumée en salle sombre ; aucune ombre de lampe de salle : 0 à +3 %. **Écartées.** A3 contredit en plus la parité logique / image ; A7 (ombres de contact orientées) écartée : elle se lirait comme une ombre portée.
+- **Reflets hors « Qualité » (E1, E2 en « Normal »)** : −17 à −18 % d'images par seconde sur trois scènes sur cinq. **Écartés.**
+- **Correction d'image** : un matériau réfléchissant ne reçoit plus de l'environnement que le reflet (la lumière diffuse de l'environnement éclairait R‑01 et le métal d'une salle sombre, en « Qualité » seulement). « Qualité » à 0,95–1,31 fois la luminance de « Normal » sur sept scènes (1,13–3,22 à l'origine) ; salle noire d'essai 1,1 fois ; cadence +1 à +6 %, non établi.
+- **Miroir plan (H11)** : deux bandes claires obliques peintes sur le verre (4 triangles, tous profils) ; il se lisait comme un panneau. Remplace la capture cubique E3. Validé à l'œil sur capture avant / après.
+- **Sans objet ou écartés** : C3, D4, D5, D6, E4 (raisons dans [26 § 3](engine/26-tri-des-propositions-d-eclairage.md)).
+- **Mesure ajoutée** : lampe du robot allumée en salle sombre, « Normal » : ≈ −10 % d'images par seconde, dont rien de mesurable pour sa passe d'ombre. Option `--lamp` de `tools/engine-audit/draw-calls.mjs`.
+- **Test instable corrigé** : « filtre partiel, diaphragme et matrice photosensible » échouait une fois sur quatre, aussi sur le commit précédent (3 sur 9). Cause : il lisait la trace des signaux (12 lignes), que les capteurs de la station voisine remplissent pendant la visée ; la ligne de la porte en sortait alors que la porte était bien active. Le test suit maintenant l'état de chaque signal (`followSignals`, `tests/e2e/helpers.ts`) : 15 réussites sur 15.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 116 fichiers, 933 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,4 min).
+- **Limites** : bornes mesurées en rendu logiciel, robot tournant sur place ; A4 à A6 et E1 à réévaluer si la qualification matérielle montre un coût que ces mesures ne voient pas ; constructions jetables non gardées (leurs mesures le sont, `docs/engine/data/draw-calls-{tri,lampe,ombre,env,spec}-*.json`).
+- **Prochaines tâches** : refontes d'interface R2 et R3 (faisables sans décision de design) ; allers-retours de salles dans le Player ; cadrage de L13 ; puis fusion sur `main`.
+
 ## Reflets de « Qualité » sur les seuls matériaux lisses ou métalliques (E2) (2026-12-03)
 
 Base `4111081`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0061](adr/0061-reflets-cibles.md). Détail : [docs/engine/25](engine/25-reflets-cibles.md). Proposition E2 de [docs/38](38-audit-eclairage-ombres.md) (lot LO-6).

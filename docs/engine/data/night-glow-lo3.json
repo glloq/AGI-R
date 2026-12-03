@@ -377,9 +377,9 @@
    ],
    "switchSaturation": 1,
    "button": 0.0135,
-   "rest": 0.0186,
+   "rest": 0.0148,
    "drawCalls": 18,
-   "contrast": 0.56
+   "contrast": 0.71
   },
   {
    "profile": "fluid",
@@ -402,9 +402,9 @@
    ],
    "switchSaturation": 0.946,
    "button": 0.2558,
-   "rest": 0.0186,
+   "rest": 0.0148,
    "drawCalls": 18,
-   "contrast": 14.91
+   "contrast": 18.74
   },
   {
    "profile": "fluid",
@@ -427,9 +427,9 @@
    ],
    "switchSaturation": 0.817,
    "button": 0.4014,
-   "rest": 0.0186,
+   "rest": 0.0148,
    "drawCalls": 18,
-   "contrast": 23.65
+   "contrast": 29.72
   },
   {
    "profile": "fluid",
@@ -452,9 +452,9 @@
    ],
    "switchSaturation": 0.702,
    "button": 0.2558,
-   "rest": 0.0186,
+   "rest": 0.0148,
    "drawCalls": 18,
-   "contrast": 35
+   "contrast": 43.99
   },
   {
    "profile": "fluid",
@@ -477,9 +477,9 @@
    ],
    "switchSaturation": 0.846,
    "button": 0.4422,
-   "rest": 0.1618,
+   "rest": 0.1563,
    "drawCalls": 21,
-   "contrast": 2.37
+   "contrast": 2.45
   },
   {
    "profile": "fluid",
@@ -502,9 +502,9 @@
    ],
    "switchSaturation": 0.846,
    "button": 0.4422,
-   "rest": 0.1618,
+   "rest": 0.1563,
    "drawCalls": 21,
-   "contrast": 2.37
+   "contrast": 2.45
   },
   {
    "profile": "fluid",
@@ -527,9 +527,9 @@
    ],
    "switchSaturation": 0.59,
    "button": 0.4422,
-   "rest": 0.1618,
+   "rest": 0.1563,
    "drawCalls": 21,
-   "contrast": 4.93
+   "contrast": 5.11
   }
  ]
 }

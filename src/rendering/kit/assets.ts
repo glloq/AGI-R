@@ -249,8 +249,21 @@ const mirror: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const bar = Math.min(0.08 * Math.min(w, h), 0.03);
   frame(body, [w, h, d], 2, bar, darkSteel);
-  body.box([0, 0, 0.12 * d], [w - 2 * bar, h - 2 * bar, 0.76 * d], mix(glass, c.light, 0.25));
+  const face = mix(glass, c.light, 0.25);
+  body.box([0, 0, 0.09 * d], [w - 2 * bar, h - 2 * bar, 0.7 * d], face);
   body.box([0, 0, -0.38 * d], [w - 2 * bar, h - 2 * bar, 0.24 * d], darkSteel);
+  // Painted glint: two slanted bands of light across the glass, the drawn sign of a mirror. A flat
+  // pale panel read as a board or a screen in every profile (docs/38 H11); no reflection is
+  // rendered, and the optics stay analytic. The glass is sunk in its frame so that the bands
+  // stay inside the box of the entity.
+  const [gw, gh] = [w - 2 * bar, h - 2 * bar];
+  const z = 0.5 * d;
+  const glint = mix(face, white, 0.7);
+  for (const [from, width] of [[0.18, 0.16], [0.42, 0.06]] as const) {
+    const x = (from - 0.5) * gw;
+    const lean = 0.3 * gw;
+    body.quad([x, -gh / 2, z], [x + width * gw, -gh / 2, z], [x + width * gw + lean, gh / 2, z], [x + lean, gh / 2, z], glint, [0, 0, 1]);
+  }
 };
 
 /**

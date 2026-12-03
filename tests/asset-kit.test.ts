@@ -47,6 +47,28 @@ describe('kit low poly', () => {
     });
   }
 
+  test('le miroir plan porte un reflet peint : deux bandes claires sur sa face avant, dans sa boîte', () => {
+    const size: [number, number, number] = [0.5, 0.5, 0.05];
+    const { body } = buildKitAsset('mirror', { size, color: '#75aea9', mechanism: { type: 'mirror', axis: 'y' } });
+    // Triangles lying in the front plane of the box, facing +z, away from the frame bars.
+    const bands: number[] = [];
+    for (let triangle = 0; triangle < body.positions.length / 9; triangle++) {
+      const corners = [0, 1, 2].map(corner => body.positions.slice(triangle * 9 + corner * 3, triangle * 9 + corner * 3 + 3));
+      if (!corners.every(corner => Math.abs(corner[2]! - size[2] / 2) < 1e-9 && Math.abs(corner[0]!) < 0.22 && Math.abs(corner[1]!) <= 0.22)) continue;
+      if (body.normals[triangle * 9 + 2]! < 0.99) continue;
+      bands.push(triangle);
+    }
+    expect(bands).toHaveLength(4);
+    // Lighter than the glass behind them: the luminance of their colour is the highest of the model.
+    const luminance = (triangle: number) => 0.2126 * body.colors[triangle * 9]! + 0.7152 * body.colors[triangle * 9 + 1]! + 0.0722 * body.colors[triangle * 9 + 2]!;
+    const others = Array.from({ length: body.positions.length / 9 }, (_, triangle) => triangle).filter(triangle => !bands.includes(triangle));
+    expect(Math.min(...bands.map(luminance))).toBeGreaterThan(Math.max(...others.map(luminance)));
+    // Slanted: the top of the bands is shifted from their bottom by 0.3 of the glass width (0.44 m).
+    const corners = bands.flatMap(triangle => [0, 3, 6].map(offset => [body.positions[triangle * 9 + offset]!, body.positions[triangle * 9 + offset + 1]!] as const));
+    const left = (y: number) => Math.min(...corners.filter(corner => Math.sign(corner[1]) === y).map(corner => corner[0]));
+    expect(left(1) - left(-1)).toBeCloseTo(0.3 * 0.44);
+  });
+
   test('les normales plates pointent hors du volume pour une boîte', () => {
     const { body } = buildKitAsset('block', { size: [1, 2, 3], color: '#ffffff' });
     for (let i = 0; i < body.positions.length; i += 3) {

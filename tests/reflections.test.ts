@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Texture } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderChunk, Texture } from 'three';
 import { finishDefaults, proceduralMaterialIds } from '../src/content/surface-materials';
 import { FINISHES } from '../src/rendering/kit/scene';
-import { applyReflections, reflective, REFLECTIVE } from '../src/rendering/reflections';
+import { applyReflections, patchReflectionChunk, reflective, REFLECTIVE } from '../src/rendering/reflections';
 
 describe('reflets de l’environnement sur les seuls matériaux qui les montrent', () => {
   it('lisse ou métallique : reflète ; peint, mat ou rouillé : non', () => {
@@ -45,5 +45,16 @@ describe('reflets de l’environnement sur les seuls matériaux qui les montrent
     expect(applyReflections(root, null, 0)).toBe(0);
     expect([wall.envMap, steel.envMap, glass.envMap]).toEqual([null, null, null]);
     expect(versions()).toEqual([before[0], applied[1]! + 1, applied[2]! + 1]);
+  });
+
+  it('reflet seul : la lumière diffuse de l’environnement est retirée du shader, le reflet reste', () => {
+    const source = ShaderChunk.lights_fragment_maps;
+    const patched = patchReflectionChunk(source);
+    expect(patched).not.toContain('getIBLIrradiance');
+    expect(patched).toContain('radiance += iblRadiance;');
+    // The light map of a material is not the environment: kept.
+    expect(patched).toContain('irradiance += lightMapIrradiance;');
+    // A Three.js that changed this code is reported, never patched blindly.
+    expect(() => patchReflectionChunk('void main() {}')).toThrow(/reflections/);
   });
 });

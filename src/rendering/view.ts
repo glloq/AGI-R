@@ -13,12 +13,13 @@ import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-
 import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
-import { applyReflections } from './reflections';
+import { applyReflections, installSpecularReflections } from './reflections';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
 installShadowFilter();
+installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import type { DebugLayers } from './debug-layers';
 

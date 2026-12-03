@@ -1,0 +1,83 @@
+{
+  "label": "spec-spec-2",
+  "commit": "6329ecd",
+  "dist": "/tmp/claude-0/-home-user-AGI-R/4e3529f8-e998-541d-955c-2ce4337a7def/scratchpad/dist-spec",
+  "date": "2026-12-03T13:01:55.284Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "lumieres",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 26.8,
+      "reportedCalls": 19,
+      "triangles": 3250,
+      "imagesPerSecond": 13.12,
+      "scriptMsPerImage": 2.132
+    },
+    {
+      "scene": "hauteurs",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 21,
+      "mostCalls": 45,
+      "callsPerImage": 32.5,
+      "reportedCalls": 24,
+      "triangles": 1472,
+      "imagesPerSecond": 12.74,
+      "scriptMsPerImage": 2.831
+    },
+    {
+      "scene": "showcase",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 24,
+      "mostCalls": 80,
+      "callsPerImage": 42.2,
+      "reportedCalls": 29,
+      "triangles": 1894,
+      "imagesPerSecond": 13.74,
+      "scriptMsPerImage": 2.295
+    },
+    {
+      "scene": "demo",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 37,
+      "callsPerImage": 24.5,
+      "reportedCalls": 22,
+      "triangles": 2052,
+      "imagesPerSecond": 18.38,
+      "scriptMsPerImage": 1.831
+    },
+    {
+      "scene": "lighting",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 47,
+      "callsPerImage": 28.5,
+      "reportedCalls": 18,
+      "triangles": 3182,
+      "imagesPerSecond": 12.66,
+      "scriptMsPerImage": 2.178
+    },
+    {
+      "scene": "materials",
+      "profile": "fluid",
+      "pass": 1,
+      "leastCalls": 19,
+      "mostCalls": 51,
+      "callsPerImage": 25.8,
+      "reportedCalls": 32,
+      "triangles": 3668,
+      "imagesPerSecond": 12.68,
+      "scriptMsPerImage": 2.26
+    }
+  ]
+}

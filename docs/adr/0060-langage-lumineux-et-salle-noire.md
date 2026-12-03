@@ -26,9 +26,9 @@ L'ADR 0045 § 3 décidait un langage lumineux par défaut, réglable par niveau 
 
 ## Conséquences
 
-- Dans une salle noire, une commande éteinte a 15 à 21 fois la luminance du reste de l'image ; allumée, elle reste 2,3 fois plus lumineuse qu'éteinte.
+- Dans une salle noire, une commande éteinte a 17 à 21 fois la luminance du reste de l'image ; allumée, elle reste 2,3 fois plus lumineuse qu'éteinte.
 - L'image d'une salle éclairée ne change pas.
-- La salle noire en « Qualité » passe de dix fois à 2,8 fois la luminance des autres profils, puis à 1,4 fois avec les reflets ciblés ([ADR 0061](0061-reflets-cibles.md)).
+- La salle noire en « Qualité » passe de dix fois à 2,8 fois la luminance des autres profils, puis à 1,1 fois avec les reflets ciblés et sans lumière diffuse de l'environnement ([ADR 0061](0061-reflets-cibles.md)).
 - Un bouton à crans a un appel de dessin de plus (témoin séparé du corps).
 - Deux images par seconde au plus pendant qu'un bouton temporisé est actif.
 - Un auteur qui veut faire chercher l'interrupteur à la lampe met la veilleuse à 0.

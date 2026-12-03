@@ -3,7 +3,10 @@
 // page is counted, per image drawn: least, most and mean over a full turn (the camera follows the
 // robot, so the count changes with what is in view; an image that redraws shadow maps counts them).
 //
-//   npm run build && node tools/engine-audit/draw-calls.mjs [label] [--scenes showcase,logique] [--profiles eco,normal] [--seconds 6] [--passes 2] [--dist dist]
+//   npm run build && node tools/engine-audit/draw-calls.mjs [label] [--scenes showcase,logique] [--profiles eco,normal] [--seconds 6] [--passes 2] [--dist dist] [--lamp]
+//
+// `--lamp` lights the robot's head lamp first (F): in a dark room its shadow map is redrawn at
+// every image while the robot turns, the heaviest case of the shadow passes.
 //
 // `--dist` serves another build (a copy of `dist/` made before a change): two labels, alternated
 // by the caller, compare two revisions on one machine. Draw calls and triangles are exact; images
@@ -23,6 +26,7 @@ const profiles = option('profiles', 'eco,normal').split(',');
 const seconds = Number(option('seconds', 6));
 const passes = Number(option('passes', 2));
 const dist = option('dist', 'dist');
+const lamp = args.includes('--lamp');
 const port = Number(option('port', 4193));
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
@@ -83,6 +87,7 @@ try {
           return canvas?.dataset.shaderWarmup === 'done' && canvas.dataset.robotModel !== 'loading';
         }, null, { timeout: 600_000 });
         await page.locator('canvas[data-robot-model]').focus();
+        if (lamp) await page.keyboard.press('f');
         await page.waitForTimeout(1500);
         for (let pass = 1; pass <= passes; pass++) {
           await page.evaluate(() => { window.__drawBench.least = Infinity; window.__drawBench.most = 0; });
@@ -94,7 +99,7 @@ try {
           const data = await page.evaluate(() => ({ ...document.querySelector('canvas[data-robot-model]').dataset }));
           const drawn = after.drawn - before.drawn;
           const row = {
-            scene, profile, pass,
+            scene, profile, pass, ...(lamp ? { lamp: true, shadowLights: data.shadowLights } : {}),
             leastCalls: after.least, mostCalls: after.most,
             callsPerImage: Number(((after.draws - before.draws) / Math.max(1, drawn)).toFixed(1)),
             reportedCalls: Number(data.drawCalls), triangles: Number(data.triangles),

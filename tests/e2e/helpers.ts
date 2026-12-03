@@ -97,6 +97,41 @@ export async function face(page: Page, heading: number, paused = false) {
   expect(Math.abs(await error()), `heading ${heading.toFixed(2)}`).toBeLessThan(0.25);
 }
 
+/**
+ * Follows the signal trace of the Lab from now on: the last state of every entity it names, kept
+ * after the trace (twelve lines, newest first) has scrolled it out. Call it after the page is
+ * loaded; read the states with `signalState`.
+ */
+export async function followSignals(page: Page) {
+  await page.locator('[data-trace]').waitFor({ state: 'attached' });
+  await page.evaluate(() => {
+    const states: Record<string, string> = {};
+    (window as unknown as { __signalStates: Record<string, string> }).__signalStates = states;
+    const trace = document.querySelector('[data-trace]')!;
+    const read = () => {
+      // Newest first: the first line that names an entity gives its current state.
+      const seen = new Set<string>();
+      for (const line of (trace.textContent ?? '').split('\n')) {
+        const cut = line.lastIndexOf(' · ');
+        if (cut < 0) continue;
+        const id = line.slice(0, cut);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        states[id] = line.slice(cut + 3);
+      }
+    };
+    read();
+    new MutationObserver(read).observe(trace, { childList: true, characterData: true, subtree: true });
+  });
+}
+
+/** Last state traced for the entity whose id ends with `suffix` (after `followSignals`). */
+export const signalState = (page: Page, suffix: string) => page.evaluate(end => {
+  const states = (window as unknown as { __signalStates?: Record<string, string> }).__signalStates ?? {};
+  const id = Object.keys(states).find(key => key.endsWith(end));
+  return id === undefined ? undefined : states[id];
+}, suffix);
+
 /** Turns by short taps until the heading is within `tolerance` (fine aim, e.g. a projection). */
 export async function aim(page: Page, heading: number, tolerance = 0.04) {
   const canvas = page.locator('canvas[data-robot-model]');

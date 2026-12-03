@@ -100,7 +100,7 @@ Aucun shader n'est compilé : la veilleuse est l'intensité émissive d'un maté
 
 ## 6. Mesures
 
-`tools/engine-audit/night-glow.mjs`, 1280×720, salle d'essai jouée dans le Studio, robot à 1,5 m des deux commandes, SwiftShader : **NON QUALIFIÉ**. Relevé après la fusion avec la ligne principale (interrupteur du kit redessiné) et après les reflets ciblés ([25](25-reflets-cibles.md)). Données : `data/night-glow-lo3.json`. Luminance moyenne (0 à 1) des pixels du témoin de l'interrupteur ; « reste » : le reste de l'image.
+`tools/engine-audit/night-glow.mjs`, 1280×720, salle d'essai jouée dans le Studio, robot à 1,5 m des deux commandes, SwiftShader : **NON QUALIFIÉ**. Relevé après la fusion avec la ligne principale (interrupteur du kit redessiné) et après les reflets ciblés puis purement spéculaires ([25](25-reflets-cibles.md), [26 § 4](26-tri-des-propositions-d-eclairage.md)). Données : `data/night-glow-lo3.json`. Luminance moyenne (0 à 1) des pixels du témoin de l'interrupteur ; « reste » : le reste de l'image.
 
 ### 6.1 Salle noire
 
@@ -108,10 +108,10 @@ Aucun shader n'est compilé : la veilleuse est l'intensité émissive d'un maté
 |---|---|---|---|---|---|
 | Économique | 0,008 | 0,222 | 0,353 | 0,522 | 0,013 |
 | Normal | 0,011 | 0,277 | 0,440 | 0,651 | 0,013 |
-| Qualité | 0,011 | 0,277 | 0,440 | 0,651 | 0,019 |
+| Qualité | 0,011 | 0,277 | 0,440 | 0,651 | 0,015 |
 
 - Sans veilleuse, dans les trois profils, le témoin est **plus sombre que le reste de l'image** : introuvable.
-- Avec la veilleuse par défaut : 15 à 21 fois la luminance du reste de l'image.
+- Avec la veilleuse par défaut : 17 à 21 fois la luminance du reste de l'image.
 - « Qualité » donne maintenant les valeurs de « Normal » sur le témoin (matériau mat, sans environnement).
 - Un interrupteur allumé reste 2,3 fois plus lumineux qu'un interrupteur éteint.
 
@@ -132,9 +132,10 @@ Image identique : aucun pixel ne change de plus de 0,02 (test navigateur).
 | Avant (reflets à 0,3 ; relevé avant la fusion avec la ligne principale, qui a redessiné l'interrupteur) | 0,135 | 0,334 |
 | Reflets par défaut selon l'ambiance (0,045 pour une ambiance de 0,06) | 0,037 | 0,126 |
 | Puis reflets sur les seuls matériaux lisses ou métalliques ([25](25-reflets-cibles.md)) | 0,019 | 0,011 |
+| Puis reflet seul, sans lumière diffuse de l'environnement ([26 § 4](26-tri-des-propositions-d-eclairage.md)) | 0,015 | 0,011 |
 | « Économique » et « Normal », pour comparaison | 0,013 | 0,008 à 0,011 |
 
-La salle noire est 1,4 fois plus claire en « Qualité » que dans les autres profils, au lieu de dix fois à l'origine. L'écart restant vient des faces lisses ou métalliques de la salle, qui reflètent encore l'environnement.
+La salle noire est 1,1 fois plus claire en « Qualité » que dans les autres profils, au lieu de dix fois à l'origine. L'écart restant vient du reflet sur les faces lisses ou métalliques (R‑01 surtout).
 
 ### 6.4 Clignotement
 
@@ -161,7 +162,7 @@ Première version, mesurée en « Normal » dans la salle éclairée (relevé de
 - **Salle sombre lue dans les données** : une salle d'ambiance 0,4 ou plus dont le joueur éteint toutes les lampes n'a pas de veilleuse (son ambiance l'éclaire).
 - **Vue d'édition en « lumière de travail »** : la veilleuse y est dessinée comme en jeu, sur un fond rendu lisible ; elle s'y voit moins.
 - **Mesure en rendu logiciel**, sur une salle d'essai. Aucune mesure sur écran réel ; la lisibilité de 0,12 sur un écran sombre ou très lumineux reste à valider.
-- **« Qualité »** : salle noire encore 1,4 fois plus claire que dans les autres profils (reflets des faces lisses ou métalliques).
+- **« Qualité »** : salle noire encore 1,1 fois plus claire que dans les autres profils (reflet sur les faces lisses ou métalliques).
 
 ## 8. Tests
 

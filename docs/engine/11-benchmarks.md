@@ -258,11 +258,25 @@ Détail : [23 § 5](23-parite-lumiere-logique-image.md). Parité, sans rendu (`t
 
 ## 15. Veilleuses et salle noire (LO-3, D32)
 
-Détail : [24 § 6](24-langage-lumineux.md). `tools/engine-audit/night-glow.mjs`, 1280×720, salle noire d'essai (`tests/e2e/fixtures/veilleuse.json`), rendu logiciel, **NON QUALIFIÉ**, `data/night-glow-lo3.json`. Luminance du témoin éteint d'un interrupteur, sans veilleuse puis avec la veilleuse par défaut : « Économique » 0,008 → 0,222, « Normal » et « Qualité » 0,011 → 0,277, pour un reste de l'image à 0,013 (0,019 en « Qualité »). Interrupteur allumé : 0,522, 0,651, 0,651. Salle éclairée : image identique avec et sans le réglage. Salle noire en « Qualité » : 0,135 à l'origine (reflets à 0,3), 0,037 avec les reflets selon l'ambiance, 0,019 avec les reflets ciblés (§ 16). Appels de dessin inchangés dans la salle d'essai.
+Détail : [24 § 6](24-langage-lumineux.md). `tools/engine-audit/night-glow.mjs`, 1280×720, salle noire d'essai (`tests/e2e/fixtures/veilleuse.json`), rendu logiciel, **NON QUALIFIÉ**, `data/night-glow-lo3.json`. Luminance du témoin éteint d'un interrupteur, sans veilleuse puis avec la veilleuse par défaut : « Économique » 0,008 → 0,222, « Normal » et « Qualité » 0,011 → 0,277, pour un reste de l'image à 0,013 (0,015 en « Qualité »). Interrupteur allumé : 0,522, 0,651, 0,651. Salle éclairée : image identique avec et sans le réglage. Salle noire en « Qualité » : 0,135 à l'origine (reflets à 0,3), 0,037 avec les reflets selon l'ambiance, 0,019 avec les reflets ciblés (§ 16), 0,015 sans lumière diffuse de l'environnement (§ 17). Appels de dessin inchangés dans la salle d'essai.
 
 ## 16. Reflets sur les seuls matériaux lisses ou métalliques (E2, D33)
 
 Détail : [25 § 4](25-reflets-cibles.md). `draw-calls.mjs`, 1280×720, « Qualité », robot tournant sur place 6 s, deux passes alternées entre la construction d'avant et celle du lot, rendu logiciel, **NON QUALIFIÉ**, `data/draw-calls-e2-*.json`. Images par seconde : `lumieres` 9,2 · 8,5 → 12,0 · 13,3 (+43 %) ; `hauteurs` 9,6 · 8,3 → 12,1 · 12,0 (+34 %) ; `showcase` 9,7 · 9,5 → 13,3 · 12,8 (+36 %) ; `demo` 9,8 · 11,9 → 17,8 · 19,4 (+72 %) ; `lighting` 8,6 · 8,4 → 13,1 · 13,7 (+58 %). Luminance moyenne de l'image : −7 % dans les salles éclairées, −32 à −49 % dans les salles peu éclairées ; « Qualité » se rapproche de « Normal ». 4 à 6 matériaux par scène lisent l'environnement. « Économique » et « Normal » : chemin inchangé, non remesurés.
+
+## 17. Bornes hautes des propositions d'éclairage restantes (D34 à D36)
+
+Détail : [26](26-tri-des-propositions-d-eclairage.md). Constructions jetables où le travail visé est supprimé, comparées à la construction courante, deux passes alternées, `draw-calls.mjs`, 1280×720, rendu logiciel, **NON QUALIFIÉ**.
+
+| Borne | Données | Écart en images par seconde |
+|---|---|---|
+| Aucune carte d'ombre redessinée, lampe du robot éteinte (5 scènes, « Normal » et « Qualité ») | `data/draw-calls-tri-*.json` | −7 à +7 %, sans signe constant |
+| Idem, lampe du robot allumée (`--lamp`, 3 scènes sombres, « Normal ») | `data/draw-calls-lampe-*.json` | −3 à +1 % |
+| Aucune ombre de lampe de salle (2 scènes, « Normal » et « Qualité ») | `data/draw-calls-ombre-*.json` | 0 à +3 % |
+| Reflets ciblés aussi en « Normal » (5 scènes) | `data/draw-calls-env-*.json` | −3 à −18 % (trois scènes à −17 ou −18 %) |
+| Reflet sans lumière diffuse de l'environnement (6 scènes, « Qualité ») | `data/draw-calls-spec-*.json` | +1 à +6 %, non établi |
+
+Lampe du robot allumée dans une salle sombre, « Normal » : 17,6–18,8 → 15,5–17,4 images par seconde (≈ −10 %) ; la passe d'ombre n'y pèse rien de mesurable.
 
 ## Ce qui reste à mesurer
 
@@ -271,7 +285,7 @@ Détail : [25 § 4](25-reflets-cibles.md). `draw-calls.mjs`, 1280×720, « Quali
 | Firefox (tous scénarios) | NON MESURÉ |
 | Intel HD 4400 / HD 520, 1080p, protocole complet | NON MESURÉ — condition de qualification de L06 et L14 |
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
-| Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ (B02, scène « Une seule lampe », exigé par l'ADR 0045) |
+| Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ sur B02 (scène « Une seule lampe », exigé par l'ADR 0045). Mesuré en « Normal » sur trois scènes sombres du Lab : passe d'ombre sans effet mesurable (§ 17) ; en « Économique », la lampe n'y a pas de créneau d'ombre |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
 | Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs, dans les trois profils) |
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
