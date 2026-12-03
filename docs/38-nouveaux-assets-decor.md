@@ -1,0 +1,414 @@
+# Nouveaux assets low poly : bureau, technique, signalétique
+
+Date : 2026-12-03. Complète [docs/21](21-assets-a-prevoir.md), qui reste la liste de référence par famille et par priorité. Ce document suit la liste demandée par le concepteur pour étoffer le kit, et l’avancement de chaque lot de modèles jusqu’à leur validation.
+
+Règles : celles de docs/21 et de l’[ADR 0045](adr/0045-faces-cachees-du-kit.md). Modèle procédural dans `src/rendering/kit/assets.ts`, entrée de catalogue dans `src/content/asset-kit.ts`, au plus 600 triangles livrés, avant de l’objet en +Z, aucune face superposée visible, le modèle reste dans la boîte de l’entité à toutes les tailles (tests `kit-geometry`, `asset-kit`, `rotation`, `kit-pack`). Un indice porté par un modèle (heure d’une pointeuse, casier vide, crochet sans clé) est en géométrie, jamais dans une texture qu’un mode économique pourrait réduire.
+
+Légende — **État** : ✅ validé par le concepteur · 🟡 construit, en revue · ⬜ à créer. **Mécanique** : contrat moteur existant que le modèle peut représenter, ou « à créer ».
+
+## Lot 1 : validé
+
+Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG) (verdicts dans la collection `verdicts-decor-1`). Validé le 2026-12-03 : onze verdicts « OK », sans remarque ([compte rendu](reviews/2026-12-03-lot-1-nouveaux-modeles.json)). Triangles : ceux que reçoit la carte graphique à la taille du catalogue, après retrait des faces cachées.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Pointeuse (`time-clock`) | 0,30 × 0,40 × 0,18 | 104 | décor | Cadran arrêté à 7 h 20, une carte dans la fente du haut | ✅ |
+| Casier de cartes de pointage (`timecard-rack`) | 0,36 × 0,60 × 0,06 | 146 | décor | Dix poches numérotables, deux vides, une carte rose qui se distingue | ✅ |
+| Poste radio à ondes courtes (`shortwave-radio`) | 0,42 × 0,26 × 0,20 | 134 | décor | Cadran de fréquence avec son aiguille rouge | ✅ |
+| Magnétophone à cassette (`cassette-recorder`) | 0,30 × 0,09 × 0,20 | 128 | objet (`item`) | Cassette visible, touche lecture enfoncée, voyant d’enregistrement | ✅ |
+| Dictaphone (`dictaphone`) | 0,06 × 0,022 × 0,12 | 62 | objet (`item`) | Petit objet à trouver et rapporter | ✅ |
+| Boîte à clés murale (`key-cabinet`) | 0,40 × 0,45 × 0,08 | 296 | décor | Douze crochets étiquetés, huit clés à étiquette de couleur, quatre crochets vides | ✅ |
+| Manomètre à aiguille (`pressure-gauge`) | 0,16 × 0,22 × 0,08 | 154 | décor | Cadran gradué, zone rouge, aiguille dans la zone sûre | ✅ |
+| Radiateur en fonte (`cast-iron-radiator`) | 0,80 × 0,60 × 0,16 | 268 | décor | Éléments arrondis (un tous les 8 cm environ), tuyau qui entre dans le sol | ✅ |
+| Climatiseur mural (`wall-ac`) | 0,80 × 0,28 × 0,22 | 32 | décor | Placé à 2 m par le Studio ; afficheur | ✅ |
+| Bande de marquage au sol (`floor-tape`) | 1,20 × 0,004 × 0,08 | 38 | décor | Chevrons à 45° dans la couleur de l’entité ; le robot roule dessus (non solide) | ✅ |
+| Arrêt d’urgence sous capot (`emergency-stop`) | 0,16 × 0,24 × 0,20 | 124 | interrupteur, compteur, bouton temporisé, bouton à crans | Tête rouge = voyant : elle s’allume quand le mécanisme est actif ; capot transparent relevé | ✅ |
+
+Total du lot : 1 486 triangles, 135 en moyenne. Trois modèles dépassent le seuil « lourd » de la page de revue (150) : boîte à clés, radiateur, manomètre ; tous restent sous la moitié du budget.
+
+Placement dans le Studio : pointeuse, casier, boîte à clés, manomètre, climatiseur et arrêt d’urgence se posent au mur ; la bande au sol n’est pas solide, comme le tapis.
+
+Limites du lot 1 :
+
+- Le contenu des indices est figé dans la géométrie : heure de la pointeuse, poches vides du casier, crochets vides de la boîte à clés, position de l’aiguille du manomètre. Les rendre réglables par entité demande un paramètre de modèle (variante) que le kit n’a pas encore (même limite que la plante, docs/STATUS).
+- L’aiguille du manomètre ne suit aucun signal. La piloter par un nombre ([docs/35](35-signaux-crans-et-nombres.md)) est un mécanisme à créer.
+- La boîte à clés n’a pas de porte ; les clés ne sont pas des objets saisissables séparés.
+- Le poste radio, le magnétophone et le dictaphone ne jouent aucun son : l’audio en jeu est à créer (docs/21 § 5 et § 9).
+- Aucun de ces modèles n’est encore utilisé dans une salle livrée ni dans une scène du Lab.
+
+## Lot 2 : validé
+
+Choisis par le concepteur le 2026-12-03 dans une liste complémentaire. Premier passage : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA) (collection `verdicts-decor-2`) ; 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage sur les sept modèles repris : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`), qui montre l’ancienne forme à côté de la nouvelle.
+
+Second passage : 5 « OK » (ventilateur, panneau à outils, chariot de soudure, gravats, globe), le réveil sans ses pieds, le téléphone à cadran retiré ([compte rendu](reviews/2026-12-03-lot-2-second-passage.json)). Le réveil repris est revu dans la page du lot 3.
+
+La boîte à lunch (`lunch-box`) et le téléphone à cadran (`rotary-phone`) sont retirés du kit à la demande du concepteur. Ils n’ont jamais été livrés sur `main` ni posés dans une salle : aucune migration de schéma.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Corbeille à courrier (`letter-tray`) | 0,34 × 0,24 × 0,26 | 100 | décor | Trois étages, celui du milieu vide | ✅ |
+| Lampe d’architecte à pince (`architect-lamp`) | 0,35 × 0,75 × 0,25 | 146 | décor | Pince en C, deux bras, abat-jour conique | ✅ |
+| Tableau de disjoncteurs (`breaker-panel`) | 0,40 × 0,50 × 0,10 | 180 | décor | Douze disjoncteurs, un déclenché (manette basse) | ✅ |
+| Compteur électrique (`electric-meter`) | 0,20 × 0,32 × 0,12 | 120 | décor | Index 04172 en chiffres à sept segments, repère du disque | ✅ |
+| Boîte de dérivation (`junction-box`) | 0,20 × 0,30 × 0,08 | 136 | décor | Trois câbles de couleur qui descendent | ✅ |
+| Ventilateur sur pied (`pedestal-fan`) | 0,45 × 1,30 × 0,35 | 186 | décor | Sans grille ; grande hélice à trois pales inclinées | ✅ |
+| Extracteur d’air (`extractor-fan`) | 0,30 × 0,30 × 0,10 | 128 | décor | Platine murale, cinq lames | ✅ |
+| Plaque d’égout (`manhole-cover`) | 0,70 × 0,03 × 0,70 | 66 | décor | À plat, non solide ; deux trous de levage | ✅ |
+| Grille de caniveau (`drain-grate`) | 0,60 × 0,02 × 0,25 | 34 | décor | À plat, non solide ; barreaux selon la longueur | ✅ |
+| Étau (`bench-vise`) | 0,22 × 0,18 × 0,30 | 144 | décor | Mâchoires ouvertes, vis et levier | ✅ |
+| Panneau à outils (`tool-pegboard`) | 1,00 × 0,60 × 0,05 | 366 | décor | Marteau, trois pinces, quatre clés mixtes, trois tournevis, clé à molette | ✅ |
+| Marteau (`hammer`) | 0,30 × 0,035 × 0,11 | 62 | objet (`item`) | | ✅ |
+| Clé à molette (`adjustable-wrench`) | 0,25 × 0,02 × 0,07 | 52 | objet (`item`) | | ✅ |
+| Tournevis (`screwdriver`) | 0,20 × 0,025 × 0,025 | 64 | objet (`item`) | | ✅ |
+| Diable (`hand-truck`) | 0,50 × 1,20 × 0,45 | 176 | décor | | ✅ |
+| Chariot de soudure (`welding-cart`) | 0,50 × 1,10 × 0,60 | 476 | décor | Tuyaux des bouteilles regroupés, tuyau enroulé au sol jusqu’au chalumeau posé | ✅ |
+| Câbles pendants (`hanging-cables`) | 0,60 × 0,80 × 0,30 | 116 | décor | Placés au plafond (centre à 2 m), non solides ; cuivre à nu au bout de trois câbles | ✅ |
+| Dalle de plafond tombée (`fallen-ceiling-tile`) | 0,60 × 0,03 × 0,60 | 54 | décor | Cassée en deux, à plat, non solide | ✅ |
+| Tas de gravats (`rubble-pile`) | 0,60 × 0,30 × 0,50 | 140 | décor | Deux monticules, blocs basculés, dalle appuyée, fers à béton | ✅ |
+| Réveil mécanique (`alarm-clock`) | 0,12 × 0,14 × 0,06 | 112 | objet (`item`) | Aiguilles arrêtées à 4 h 50 ; sans pieds | ✅ |
+| Thermos (`thermos`) | 0,09 × 0,30 × 0,09 | 148 | objet (`item`) | | ✅ |
+| Radio-cassette portable (`boombox`) | 0,50 × 0,25 × 0,14 | 202 | décor | Deux haut-parleurs, platine cassette | ✅ |
+| Jeu de cartes étalé (`playing-cards`) | 0,40 × 0,012 × 0,18 | 38 | décor | Quatre cartes face visible (couleurs rouge et noire), paquet retourné ; non solide | ✅ |
+| Globe terrestre (`desk-globe`) | 0,30 × 0,45 × 0,30 | 208 | décor | Sphère à facettes inclinée à 23,5°, continents peints, demi-méridien | ✅ |
+
+Total du lot : 3 454 triangles pour vingt-quatre modèles, 144 en moyenne ; le plus lourd est le chariot de soudure (476, sous le budget de 600), qui porte son tuyau enroulé et le chalumeau.
+
+Placement dans le Studio : disjoncteurs, compteur, boîte de dérivation, extracteur et panneau à outils se posent au mur ; les câbles pendants au plafond ; la plaque d’égout, la grille, la dalle tombée et les cartes ne bloquent pas le robot.
+
+Limites du lot 2 :
+
+- Comme au lot 1, les indices sont figés dans la géométrie : index du compteur, disjoncteur déclenché, heure du réveil, cartes visibles.
+- Le tableau de disjoncteurs n’est pas un mécanisme : ses manettes ne commandent rien.
+- Le panneau à outils est complet et ses outils font partie du décor : ils ne se décrochent pas (le marteau, la clé à molette et le tournevis saisissables sont des modèles à part).
+- L’hélice du ventilateur ne tourne pas.
+- Le globe ne tourne pas ; ses continents sont schématiques (une facette par lettre d’une carte 10 × 6) et ne servent pas de carte.
+
+## Lot 3 : validé
+
+Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
+
+Premier passage : 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage sur les cinq modèles repris : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`), ancienne forme à côté de la nouvelle.
+
+Le bidon (`plastic-drum`), la paire de bottes (`rubber-boots`) et le sac de couchage (`sleeping-bag`) sont retirés du kit à la demande du concepteur ; jamais livrés sur `main` : aucune migration.
+
+Second passage : coude, extincteur, cible et chariot de ménage « OK » ; le badge d’accès (`access-badge`) est retiré à son tour ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Coude de conduite (`pipe-elbow`) | 0,60 × 0,60 × 0,30 | 104 | décor | Raccorde les conduites droite verticale et horizontale ; un seul tuyau plié par deux onglets à 45°, colliers aux deux bouts | ✅ |
+| Té de conduite (`pipe-tee`) | 0,90 × 0,60 × 0,30 | 144 | décor | Piquage vers le bas au milieu | ✅ |
+| Bride de conduite (`pipe-flange`) | 0,20 × 0,36 × 0,36 | 208 | décor | Deux brides, joint noir, six boulons ; sur une conduite horizontale | ✅ |
+| Extincteur (`fire-extinguisher`) | 0,18 × 0,55 × 0,16 | 200 | objet (`item`) | Étiquette, manomètre, goupille jaune ; poignée et levier sur la tête, tuyau collé à la bouteille jusqu’à la lance | ✅ |
+| Jerrican (`jerrycan`) | 0,36 × 0,46 × 0,17 | 116 | bloc poussable, objet | Croix emboutie des deux côtés, poignée à trois barres | ✅ |
+| Bouteille de gaz (`gas-bottle`) | 0,30 × 0,60 × 0,30 | 206 | bloc poussable | Collerette de protection percée, robinet, étiquette | ✅ |
+| Poteaux et chaîne (`chain-posts`) | 1,20 × 0,90 × 0,30 | 256 | décor | Chaîne rouge et blanche qui pend entre deux poteaux | ✅ |
+| Barrière de chantier (`site-barrier`) | 1,50 × 1,00 × 0,45 | 116 | décor | Deux lisses rayées rouge et blanc sur les deux faces | ✅ |
+| Bloc de secours « sortie » (`exit-sign`) | 0,36 × 0,14 × 0,08 | 43 | voyant (`lamp`) | Mural ; diffuseur vert allumé par un signal, homme qui court, porte, flèche | ✅ |
+| Gyrophare (`rotating-beacon`) | 0,16 × 0,20 × 0,16 | 88 | voyant (`lamp`) | Dôme orange allumé par un signal (il ne tourne pas) | ✅ |
+| Veilleuse au sol (`floor-nightlight`) | 0,18 × 0,02 × 0,18 | 60 | voyant (`lamp`) | Encastrée, non solide ; verre allumé par un signal | ✅ |
+| Photo instantanée (`instant-photo`) | 0,088 × 0,006 × 0,11 | 22 | objet (`item`) | Paysage avec une porte sombre, légende ; non solide | ✅ |
+| Post-it (`sticky-note`) | 0,076 × 0,004 × 0,076 | 19 | objet (`item`) | Trois lignes écrites, coin relevé ; non solide | ✅ |
+| Calendrier mural (`wall-calendar`) | 0,30 × 0,45 × 0,02 | 66 | décor | Mural ; un jour entouré en rouge (3e ligne, 5e colonne) | ✅ |
+| Planning à fiches (`planning-board`) | 0,90 × 0,60 × 0,04 | 122 | décor | Mural ; huit colonnes, dix lignes, fiches de cinq couleurs | ✅ |
+| Échiquier (`chessboard`) | 0,40 × 0,10 × 0,40 | 358 | décor | Partie en cours : onze pièces (Blancs Rg1 Dh5 Te1 f2 g2 ; Noirs Rg8 Tf8 Fe7 Cc6 g7 h7) | ✅ |
+| Cible de fléchettes (`dartboard`) | 0,45 × 0,45 × 0,18 | 306 | décor | Murale ; vingt secteurs, doubles et triples, trois fléchettes plantées qui sortent de 14 cm | ✅ |
+| Parapluie (`umbrella`) | 0,10 × 0,85 × 0,10 | 120 | objet (`item`) | Fermé, debout sur sa pointe, poignée en crosse | ✅ |
+| Sac à dos (`backpack`) | 0,32 × 0,45 × 0,20 | 120 | objet (`item`) | Rabat à deux boucles, poche avant, bretelles au dos | ✅ |
+| Lit de camp (`camp-bed`) | 1,90 × 0,42 × 0,75 | 128 | décor | Toile sur pieds en X, oreiller, couverture pliée | ✅ |
+| Seau et serpillière (`mop-bucket`) | 0,40 × 1,20 × 0,35 | 134 | bloc poussable | Eau sale, anse, balai appuyé | ✅ |
+| Chariot de ménage (`cleaning-cart`) | 0,90 × 1,00 × 0,50 | 302 | bloc poussable | Poubelle rigide accrochée au côté, planche sur le dessus, vaporisateurs, seau | ✅ |
+| Escabeau (`stepladder`) | 0,50 × 1,20 × 0,70 | 120 | décor | Trois marches, entretoises | ✅ |
+
+Total du lot : 3 358 triangles pour vingt-trois modèles, 146 en moyenne ; le plus lourd est l’échiquier (358).
+
+Placement dans le Studio : bloc de secours, calendrier, planning et cible se posent au mur ; la veilleuse, la photo et le post-it ne bloquent pas le robot.
+
+Nouveaux outils de construction : `Mesher.tube` (cylindre entre deux points quelconques : manche, crosse, tuyau), `Mesher.loft` (volume convexe entre deux anneaux : tronçons à onglets du coude) et le module `src/rendering/kit/parts.ts` (palette, `fitted`, `rod`, `flatQuad`, `tri`) partagé par `assets.ts` et le fichier du lot, `src/rendering/kit/assets-decor-3.ts`.
+
+Limites du lot 3 :
+
+- Indices figés dans la géométrie : jour entouré, fiches du planning, position d’échecs, photo, lignes du post-it. Les rendre réglables demande une variante par entité.
+- Le gyrophare ne tourne pas ; le bloc de secours, le gyrophare et la veilleuse n’éclairent pas la salle (voyants, pas lumières).
+- Les fléchettes ne se retirent pas ; le planning n’est pas un mécanisme d’ordre.
+- Écrits illisibles : le texte du post-it, du badge et de la photo est figuré par des traits.
+
+## Lot 4 : validé
+
+Pris le 2026-12-03 dans les pistes proposées au concepteur (section « Pistes ») : ceux d’avant, supports d’indices, labo photo, échelle du robot ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 4](https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m) (verdicts dans la collection `verdicts-decor-4`) ; vingt « OK » au premier passage ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Carcasse de robot (`old-robot`) | 0,50 × 0,42 × 0,45 | 262 | bloc poussable | Robot d’avant éteint : chenilles, trappe ouverte et fils, tête affaissée, un bras arraché | ✅ |
+| Station de recharge (`charging-dock`) | 0,50 × 0,24 × 0,35 | 66 | voyant (`lamp`) | Socle à deux rails de contact, tour avec voyant de charge et éclair | ✅ |
+| Bras robotisé d’atelier (`robot-arm`) | 0,60 × 1,20 × 0,50 | 236 | décor | Figé en plein geste : socle, tourelle, bras, avant-bras, pince à deux doigts | ✅ |
+| Bac de pièces détachées (`parts-bin`) | 0,50 × 0,25 × 0,35 | 212 | bloc poussable | Engrenages, moteur, carte électronique, boulons ; étiquette vierge en façade | ✅ |
+| Plan d’évacuation (`evacuation-plan`) | 0,60 × 0,42 × 0,02 | 84 | décor | Mural ; cinq salles autour d’un couloir, « vous êtes ici », itinéraire vert vers la sortie, légende | ✅ |
+| Plaque de salle (`room-plate`) | 0,30 × 0,12 × 0,02 | 43 | décor | Murale ; pictogramme de fiole, numéro 107 en sept segments | ✅ |
+| Flèche au sol (`floor-arrow`) | 0,60 × 0,004 × 0,30 | 42 | décor | Peinte, non solide ; deux tirets de queue | ✅ |
+| Machine à écrire (`typewriter`) | 0,45 × 0,20 × 0,38 | 232 | décor | Rangées de touches en gradins, barre d’espace, rouleau, feuille tapée, levier de retour | ✅ |
+| Tampon et encreur (`rubber-stamp`) | 0,12 × 0,10 × 0,08 | 88 | objet (`item`) | Tampon debout sur son caoutchouc, encreur ouvert | ✅ |
+| Pile de dossiers (`file-stack`) | 0,32 × 0,18 × 0,25 | 114 | décor | Six chemises de travers, feuilles qui dépassent, étiquette, élastique | ✅ |
+| Tableau d’enquête (`investigation-board`) | 1,00 × 0,70 × 0,04 | 160 | décor | Mural ; trois photos, deux notes, une carte entourée, six fils rouges entre les punaises | ✅ |
+| Table à dessin (`drafting-table`) | 1,20 × 1,00 × 0,80 | 134 | décor | Plateau incliné, plan bleu tracé en blanc, règle parallèle, crayon | ✅ |
+| Agrandisseur photo (`photo-enlarger`) | 0,40 × 0,90 × 0,50 | 206 | décor | Colonne, tête, soufflet plissé, objectif, filtre rouge ; margeur jaune avec une feuille | ✅ |
+| Bacs de développement (`developing-trays`) | 0,90 × 0,06 × 0,35 | 224 | décor | Révélateur, arrêt, fixateur ; un tirage qui trempe, deux pinces | ✅ |
+| Fil de séchage et tirages (`drying-line`) | 1,20 × 0,35 × 0,06 | 172 | décor | Mural ; quatre tirages pincés : paysage à la porte, cercle, grille, tirage sous-exposé | ✅ |
+| Lampe inactinique (`safelight`) | 0,18 × 0,18 × 0,12 | 84 | voyant (`lamp`) | Murale ; vitre rouge en retrait dans sa lunette, étrier | ✅ |
+| Rétroprojecteur (`overhead-projector`) | 0,40 × 0,60 × 0,40 | 114 | voyant (`lamp`) | La vitre s’allume sur signal ; colonne, molette, tête à miroir. Ne projette rien (docs/27) | ✅ |
+| Passe-câbles au sol (`cable-protector`) | 0,90 × 0,06 × 0,30 | 96 | décor | Non solide : le robot passe dessus ; chevrons jaunes, deux câbles | ✅ |
+| Pile de livres (`book-stack`) | 0,30 × 0,26 × 0,22 | 248 | bloc poussable | Six livres de travers : plats, dos, bloc de pages en retrait | ✅ |
+| Trappe de visite (`wall-hatch`) | 0,40 × 0,40 × 0,04 | 139 | décor | Murale, à hauteur du robot ; deux serrures quart de tour, charnières, pictogramme de danger, étiquette | ✅ |
+
+Total du lot : 2 956 triangles pour vingt modèles, 148 en moyenne ; le plus lourd est la carcasse de robot (262).
+
+Placement dans le Studio : plan d’évacuation, plaque de salle, tableau d’enquête, fil de séchage, lampe inactinique et trappe se posent au mur ; la flèche et le passe-câbles ne bloquent pas le robot.
+
+Règle reprise de la revue du lot 3 : tout ce qui est posé à plat (feuilles, étiquette, tirage dans son bac) est une plaque fine posée sur son support, jamais une feuille qui flotte au-dessus. Les impressions murales restent des faces à `skin` de leur support.
+
+Limites du lot 4 :
+
+- Indices figés dans la géométrie : plan d’évacuation, numéro de salle, tableau d’enquête, plan de la table à dessin, tirages. Les rendre réglables demande une variante par entité.
+- Le rétroprojecteur et l’agrandisseur ne projettent rien : il faudra le moteur optique (docs/27, lots O).
+- Le passe-câbles est un décor plat : le robot ne monte pas dessus, il le traverse.
+- Le bras robotisé est figé.
+
+## Lot 5 : électrique et technique, validé, quatre modèles repris (second passage)
+
+Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope. Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (verdicts dans la collection `verdicts-decor-5`).
+
+Premier passage : 14 « OK », 4 à reprendre, 2 à retirer (armoire électrique ouverte, platine d’essai, jamais livrées sur `main` : pas de migration) ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-5-nouveaux-modeles.json](reviews/2026-12-03-lot-5-nouveaux-modeles.json). Second passage sur les quatre modèles repris : [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`), ancienne forme à côté de la nouvelle : les quatre « OK » ([compte rendu](reviews/2026-12-03-lot-5-second-passage.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Transformateur (`transformer`) | 0,80 × 1,00 × 0,60 | 443 | décor | Cuve sur patins, ailettes des deux côtés, trois traversées haute tension, plaque signalétique, pictogramme | ✅ |
+| Panneau de brassage (`patch-panel`) | 0,50 × 0,20 × 0,10 | 368 | décor | Mural ; deux rangées de douze ports, huit cordons de couleur branchés (ports 1, 3, 4, 6, 9, 14, 17, 22) | ✅ |
+| Prises industrielles (`industrial-socket`) | 0,22 × 0,30 × 0,14 | 144 | décor | Murales ; prise bleue (monophasé) et rouge (triphasé), clapets relevés, fenêtre de disjoncteurs | ✅ |
+| Sectionneur rotatif (`disconnect-switch`) | 0,25 × 0,40 × 0,18 | 122 | décor | Mural ; poignée rouge sur 0, cadenassée ; plaque jaune marquée 0 et I | ✅ |
+| Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 18 | décor | Mural ; triangle jaune bordé de noir, éclair plein | ✅ |
+| Rack de batteries (`battery-rack`) | 0,80 × 0,45 × 0,40 | 260 | décor | Une étagère de quatre batteries reliées en série, bornes rouges et noires, étiquettes | ✅ |
+| Rallonge enroulée (`cable-coil`) | 0,50 × 0,05 × 0,50 | 312 | décor | Au sol, non solide ; trois boucles et la fiche | ✅ |
+| Rack de cartes électroniques (`card-rack`) | 0,50 × 0,40 × 0,35 | 270 | décor | Huit cartes à voyants (une en défaut, voyant rouge), un emplacement vide qui montre le connecteur | ✅ |
+| Carte électronique (`circuit-card`) | 0,16 × 0,012 × 0,10 | 134 | objet (`item`) | Non solide ; doigts dorés, trois puces, condensateurs, pistes. Peut aller dans un socle | ✅ |
+| Station de soudage (`soldering-station`) | 0,25 × 0,12 × 0,18 | 178 | décor | Afficheur vide, bouton, support en spirale avec le fer, éponge ; cordon du fer jusqu’à la prise en façade | ✅ |
+| Loupe lumineuse à bras (`magnifier-lamp`) | 0,40 × 0,60 × 0,30 | 230 | voyant (`lamp`) | Socle lesté, bras à ressort, tête ronde : l’anneau s’allume sur signal, lentille dessus et dessous | ✅ |
+| Multimètre (`multimeter`) | 0,13 × 0,04 × 0,17 | 272 | objet (`item`) | Couché, non solide ; écran vide en retrait, sélecteur, bornes, deux pointes de touche reliées à leur borne | ✅ |
+| Oscilloscope (`oscilloscope`) | 0,40 × 0,22 × 0,35 | 280 | voyant (`lamp`) | L’écran s’allume sur signal ; graticule, une sinusoïde, six boutons, deux prises BNC | ✅ |
+| Multiprise (`power-strip`) | 0,35 × 0,04 × 0,07 | 102 | décor | Au sol, non solide ; quatre prises, interrupteur rouge, deux fiches branchées | ✅ |
+| Lecteur à bandes (`tape-drive`) | 0,60 × 1,70 × 0,60 | 292 | décor | Deux bobines (l’une presque pleine), tête et chemin de bande, boutons et voyants, grille | ✅ |
+| Compresseur (`compressor`) | 0,70 × 0,60 × 0,35 | 394 | bloc poussable | Cuve horizontale, moteur et tête à ailettes, manomètre, roues et poignée | ✅ |
+| Pompe (`pump`) | 0,60 × 0,40 × 0,30 | 362 | décor | Moteur à ailettes et capot de ventilateur, protecteur d’accouplement jaune, volute, brides d’aspiration et de refoulement | ✅ |
+| Chaudière murale (`boiler`) | 0,60 × 1,20 × 0,50 | 226 | voyant (`lamp`) | Murale ; la fenêtre de flamme s’allume sur signal ; manomètre, bouton, conduit, départ rouge et retour bleu | ✅ |
+
+Total du lot : 4 407 triangles pour dix-huit modèles, 245 en moyenne ; le plus lourd est le transformateur (443, sous le budget de 600).
+
+Placement dans le Studio : panneau de brassage, prises industrielles, sectionneur, panneau danger et chaudière se posent au mur ; la rallonge, la carte, le multimètre et la multiprise ne bloquent pas le robot.
+
+Les écrans (multimètre, station de soudage, oscilloscope) sont en retrait dans leur cadre : leurs couches imprimées ne montrent jamais de vide de profil. Sur demande du concepteur, le multimètre et la station de soudage n’affichent plus de chiffres.
+
+Limites du lot 5 :
+
+- Indices figés dans la géométrie : cordons branchés, carte en défaut, sinusoïde. Les rendre réglables demande une variante par entité.
+- Le sectionneur, les disjoncteurs des prises et les boutons sont du décor : pour les manœuvrer, poser un levier, un interrupteur ou un bouton du moteur à côté.
+- La loupe ne grossit rien ; l’oscilloscope n’affiche pas de signal réel.
+
+## Lot 6 : infirmerie, validé
+
+Demandé par le concepteur le 2026-12-03 (« infirmerie », dans les pistes de la section suivante) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (verdicts dans la collection `verdicts-decor-6`) ; vingt « OK » au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Lit médicalisé (`hospital-bed`) | 0,95 × 0,95 × 2,10 | 312 | décor | Dossier relevé à 35° sur deux vérins, barrières latérales, roulettes, couverture pliée, feuille de soins sur le pied de lit | ✅ |
+| Pied à perfusion (`iv-stand`) | 0,55 × 1,90 × 0,55 | 388 | décor | Piètement à cinq roulettes, deux crochets, poche à moitié pleine, chambre compte-gouttes, tubulure, pompe à perfusion | ✅ |
+| Brancard (`stretcher`) | 0,62 × 0,90 × 1,95 | 274 | bloc poussable | Colonnes sur châssis à roulettes, matelas et oreiller, barrières, barre de poussée côté tête, drap plié | ✅ |
+| Trousse de secours murale (`first-aid-cabinet`) | 0,36 × 0,42 × 0,14 | 54 | décor | Murale ; porte blanche à croix verte, poignée, charnières | ✅ |
+| Armoire à pharmacie (`medicine-cabinet`) | 0,70 × 1,80 × 0,40 | 342 | décor | Portes vitrées (cadres seuls) sur trois niveaux de flacons et de boîtes de couleur, bas fermé à croix verte | ✅ |
+| Paravent (`folding-screen`) | 1,50 × 1,70 × 0,42 | 284 | décor | Trois panneaux de toile en zigzag sur cadre tubulaire, patins | ✅ |
+| Fauteuil roulant (`wheelchair`) | 0,65 × 0,92 × 0,95 | 388 | bloc poussable | Grandes roues, roulettes avant, accoudoirs, repose-pieds, poignées de poussée | ✅ |
+| Balance à toise (`medical-scale`) | 0,42 × 1,95 × 0,50 | 162 | décor | Deux fléaux gradués et leurs curseurs (une pesée lisible), index rouge, toise graduée et son curseur | ✅ |
+| Échelle d’acuité visuelle (`eye-chart`) | 0,32 × 0,56 × 0,012 | 136 | décor | Murale ; cinq rangées de E dans quatre orientations, de plus en plus petits, trait rouge | ✅ |
+| Stéthoscope (`stethoscope`) | 0,28 × 0,03 × 0,24 | 174 | objet (`item`) | Couché, non solide ; pavillon, tubulure, embouts auriculaires | ✅ |
+| Flacons de médicaments (`pill-bottles`) | 0,16 × 0,11 × 0,07 | 162 | objet (`item`) | Non solide ; trois flacons de hauteurs et couleurs différentes, bouchons, étiquettes à bande de couleur | ✅ |
+| Moniteur de surveillance (`patient-monitor`) | 0,36 × 0,30 × 0,24 | 202 | voyant (`lamp`) | L’écran s’allume sur signal ; tracés ECG, pouls et respiration, touches, poignée | ✅ |
+| Défibrillateur mural (`defibrillator`) | 0,36 × 0,44 × 0,16 | 130 | voyant (`lamp`) | Mural ; bandeau lumineux au cœur vert, appareil visible dans le cadre, cœur rouge à éclair | ✅ |
+| Poubelle à déchets de soins (`medical-waste-bin`) | 0,36 × 0,50 × 0,34 | 100 | décor | Jaune, couvercle, charnière, pédale, étiquette au pictogramme de risque biologique | ✅ |
+| Lampe d’examen sur pied (`exam-lamp`) | 0,50 × 1,70 × 0,50 | 366 | voyant (`lamp`) | Piètement à roulettes, bras coudé, coupole ; le disque sous la coupole s’allume sur signal | ✅ |
+| Lave-mains sur colonne (`hand-basin`) | 0,55 × 1,35 × 0,45 | 184 | décor | Vasque, robinet à levier coude, distributeurs de savon et d’essuie-mains, crédence carrelée | ✅ |
+| Chariot de soins (`treatment-cart`) | 0,65 × 1,00 × 0,48 | 310 | bloc poussable | Cinq tiroirs aux poignées de couleur (rouge, jaune, vert, bleu, gris), plateau à rebord, boîte de gants, haricot | ✅ |
+| Négatoscope (`xray-viewer`) | 0,80 × 0,55 × 0,10 | 158 | voyant (`lamp`) | Mural ; deux vitres qui s’allument sur signal, radio du thorax avec une clé avalée, radio d’une main | ✅ |
+| Béquilles (`crutches`) | 0,32 × 1,25 × 0,25 | 176 | décor | Paire appuyée au mur ; poignées, manchettes, embouts | ✅ |
+| Bouteille d’oxygène sur chariot (`oxygen-cylinder`) | 0,35 × 1,20 × 0,35 | 322 | bloc poussable | Ogive blanche, détendeur à manomètre, débitmètre, tuyau, chariot à deux roues et poignée | ✅ |
+
+Total du lot : 4 624 triangles pour vingt modèles, 231 en moyenne ; les plus lourds sont le pied à perfusion et le fauteuil roulant (388, sous le budget de 600).
+
+Placement dans le Studio : trousse murale, échelle d’acuité, défibrillateur et négatoscope se posent au mur ; le stéthoscope et les flacons ne bloquent pas le robot.
+
+Supports d’indices : pesée sur les fléaux de la balance, orientation des E de l’échelle, couleurs des tiroirs du chariot et des étiquettes des flacons, clé visible sur la radio du thorax.
+
+Limites du lot 6 :
+
+- Indices figés dans la géométrie : position des curseurs de la balance, orientations des E, clé de la radio. Les rendre réglables demande une variante par entité.
+- Les portes vitrées de l’armoire à pharmacie n’ont que leurs cadres : pas de vitre, pour que les flacons restent lisibles dans tous les profils.
+- La poche de perfusion, la tubulure et le débitmètre sont opaques ; aucun liquide ne coule.
+
+## Lot 7 : labo scientifique, validé
+
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : le labo scientifique, autour du microscope et du portoir à béchers) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (verdicts dans la collection `verdicts-decor-7`). Premier passage : dix-sept « OK », trois reprises ([compte rendu](reviews/2026-12-03-lot-7-nouveaux-modeles.json)). Second passage : [Lot 7 — labo, second passage](https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk) (collection `verdicts-decor-7b`) : agitateur « OK », bec et balance repris ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)). Troisième passage : [Lot 7 — labo, troisième passage](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma) (collection `verdicts-decor-7c`) : bec et balance « OK » ([compte rendu](reviews/2026-12-03-lot-7-troisieme-passage.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Paillasse de laboratoire (`lab-bench`) | 1,80 × 1,50 × 0,75 | 382 | décor | Trois tiroirs et deux portes, plan noir, étagère à réactifs et sept flacons, robinet et vanne de gaz, cahier ouvert |✅ |
+| Sorbonne (`fume-hood`) | 1,20 × 2,20 × 0,80 | 262 | voyant (`lamp`) | Le plafond de l’enceinte s’allume sur signal ; guillotine à mi-hauteur (cadre seul), voyant de débit, verrerie à l’intérieur, gaine |✅ |
+| Centrifugeuse (`centrifuge`) | 0,45 × 0,35 × 0,50 | 144 | décor | Couvercle rond à hublot, afficheur vide, deux touches, bouton |✅ |
+| Incubateur (`incubator`) | 0,70 × 0,90 × 0,65 | 252 | voyant (`lamp`) | Le fond s’allume sur signal ; porte à fenêtre, deux niveaux de boîtes de Petri, afficheur |✅ |
+| Bocaux d’échantillons (`specimen-jars`) | 0,40 × 0,25 × 0,15 | 112 | objet (`item`) | Trois bocaux carrés : grenouille, cerveau, serpent enroulé, étiquettes |✅ |
+| Bonbonne d’azote liquide (`nitrogen-dewar`) | 0,45 × 0,90 × 0,45 | 304 | bloc poussable | Sur chariot à roulettes ; poignées, bouchon, étiquette bleue, triangle de danger |✅ |
+| Boîte à gants (`glovebox`) | 1,20 × 1,10 × 0,70 | 348 | décor | Sur piètement ; vitre fumée, deux hublots à gants, sas latéral à volant, manomètre |✅ |
+| Douche de sécurité et rince-œil (`safety-shower`) | 0,70 × 2,30 × 0,60 | 320 | décor | Pommeau et tirette, vasque rince-œil à palette, panneau vert |✅ |
+| Armoire à produits inflammables (`chemical-cabinet`) | 0,60 × 1,00 × 0,50 | 95 | décor | Deux portes jaunes, pictogrammes flamme et point d’exclamation, bande rouge, aérations |✅ |
+| Boîtes de Petri (`petri-dishes`) | 0,12 × 0,06 × 0,12 | 136 | objet (`item`) | Non solide ; pile de trois, la dernière ouverte sur la gélose : cinq colonies de couleur |✅ |
+| Portoir à tubes à essai (`test-tube-rack`) | 0,25 × 0,14 × 0,08 | 240 | objet (`item`) | Six tubes, liquides de couleurs et de niveaux différents, deux bouchés |✅ |
+| Support de micropipettes (`pipette-stand`) | 0,20 × 0,30 × 0,12 | 314 | décor | Trois micropipettes à poussoir bleu, jaune, rouge |✅ |
+| Bec Bunsen (`bunsen-burner`) | 0,12 × 0,18 × 0,24 | 246 | décor | Éteint, sans flamme ; socle rond, canon haut et bague d’air, tuyau de gaz complet jusqu’au robinet arrière | ✅ |
+| Balance de précision (`precision-balance`) | 0,20 × 0,06 × 0,26 | 70 | décor | Corps bas, afficheur vide et deux touches, plateau en simple disque plat, bulle de niveau | ✅ |
+| Tabouret de laboratoire (`lab-stool`) | 0,40 × 0,65 × 0,40 | 412 | décor | Piètement à roulettes, vérin, repose-pieds, assise ronde |✅ |
+| Agitateur chauffant (`stirrer-hotplate`) | 0,20 × 0,20 × 0,28 | 182 | voyant (`lamp`) | La plaque rougeoie sur signal ; façade inclinée à deux boutons et deux voyants, haut bécher (liquide bleu, verre clair, bec, graduations) | ✅ |
+| Tableau périodique (`periodic-table`) | 1,00 × 0,60 × 0,01 | 254 | décor | Mural ; blocs s, d, p, gaz nobles et bloc f en couleur, une case en rouge (période 4, colonne 8) |✅ |
+| Blouse sur sa patère (`lab-coat`) | 0,55 × 1,10 × 0,18 | 144 | décor | Murale ; revers, boutons, poches, deux stylos, badge de chercheur |✅ |
+| Montage de distillation (`distillation-setup`) | 0,70 × 0,70 × 0,30 | 388 | décor | Chauffe-ballon, ballon à demi plein, thermomètre, réfrigérant et tuyaux, erlenmeyer de recette, potences |✅ |
+| Autoclave (`autoclave`) | 0,60 × 0,50 × 0,60 | 248 | décor | Porte ronde à volant, afficheur, voyants, manomètre, soupape |✅ |
+
+Total du lot : 4 853 triangles pour vingt modèles, 243 en moyenne ; le plus lourd est le tabouret (412, sous le budget de 600).
+
+Placement dans le Studio : tableau périodique et blouse se posent au mur ; les boîtes de Petri ne bloquent pas le robot.
+
+Supports d’indices : niveaux et couleurs des tubes, colonies de la boîte ouverte, case rouge du tableau périodique, couleurs des poussoirs de micropipettes, contenu des bocaux, badge de la blouse.
+
+Vitres : aucune vitre transparente. La sorbonne et la balance n’ont que leurs cadres ; la boîte à gants et la centrifugeuse ont une vitre fumée opaque ; la verrerie est d’une teinte pâle opaque, et le liquide se lit sur sa face avant.
+
+Limites du lot 7 :
+
+- Indices figés dans la géométrie (niveaux, colonies, case rouge, couleurs) ; les rendre réglables demande une variante par entité.
+- La plaque chauffante est un voyant : elle s’allume, sans chaleur ni effet sur le reste du niveau. Le bec Bunsen est un décor éteint.
+
+## Lot 8 : bureau et archives, validé
+
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : bureau, classeur à tiroirs, imprimante, piles de dossiers) ; aucune mécanique nouvelle, aucun doublon des modèles existants. Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (verdicts dans la collection `verdicts-decor-8`). Dix-sept « OK » ; massicot, téléphone à cadran, agrafeuse et perforatrice retirés ([compte rendu](reviews/2026-12-03-lot-8-nouveaux-modeles.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Rayonnages mobiles d’archives (`mobile-shelving`) | 1,80 × 2,00 × 1,20 | 378 | décor | Trois blocs sur rails, volants de manœuvre, étiquettes ; allée ouverte sur les étagères et les dos de boîtes | ✅ |
+| Destructeur de documents (`shredder`) | 0,40 × 0,65 × 0,30 | 74 | voyant (`lamp`) | Le voyant « prêt » s’allume sur signal ; feuille dans la fente, lanières visibles par la fenêtre | ✅ |
+| Photocopieur (`photocopier`) | 0,70 × 1,15 × 0,65 | 122 | voyant (`lamp`) | L’écran du pupitre s’allume sur signal ; deux bacs à papier, bac de sortie latéral, touches | ✅ |
+| Coffre-fort (`office-safe`) | 0,55 × 0,75 × 0,55 | 243 | décor | Cadran gradué et son index rouge, poignée à trois branches, charnières, plaque de laiton, serrure | ✅ |
+| Standard téléphonique à fiches (`switchboard`) | 0,90 × 1,30 × 0,70 | 208 | voyant (`lamp`) | Les quinze lampes du panneau s’allument sur signal ; deux cordons branchés, fiches, tickets | ✅ |
+| Distributeur de tickets d’attente (`ticket-dispenser`) | 0,35 × 1,30 × 0,35 | 105 | décor | Ticket « 57 » qui pend de la fente, flèche, socle lesté | ✅ |
+| Afficheur de file d’attente (`queue-display`) | 0,50 × 0,25 × 0,08 | 66 | voyant (`lamp`) | Mural ; les chiffres « 042 » s’allument sur signal (couleur de l’entité), bandeau écrit | ✅ |
+| Boîtes d’archives (`archive-boxes`) | 0,40 × 0,40 × 0,35 | 78 | décor | Trois boîtes debout (une sortie du rang), une couchée dessus ; étiquettes et trous de préhension | ✅ |
+| Meuble à fiches (`card-catalog`) | 0,80 × 1,10 × 0,50 | 268 | décor | Vingt-quatre tiroirs à porte-étiquette en laiton, un tiroir sorti sur ses fiches | ✅ |
+| Casier de tri du courrier (`pigeonhole-rack`) | 0,80 × 0,60 × 0,30 | 212 | décor | Douze cases, lettres dans huit d’entre elles, bandes de noms | ✅ |
+| Télécopieur (`fax-machine`) | 0,36 × 0,14 × 0,32 | 116 | décor | Feuille qui sort à l’avant, chargeur incliné à l’arrière, clavier, écran, combiné | ✅ |
+| Étagère de classeurs (`binder-shelf`) | 1,00 × 1,20 × 0,35 | 330 | décor | Dix-sept classeurs de six couleurs, étiquettes, trous de doigt ; un classeur penché | ✅ |
+| Lecteur de microfiches (`microfiche-reader`) | 0,45 × 0,55 × 0,50 | 108 | voyant (`lamp`) | L’écran s’allume sur signal et montre des lignes de texte ; porte-fiche vitré, molettes | ✅ |
+| Poste pneumatique (`pneumatic-station`) | 0,40 × 0,90 × 0,30 | 244 | décor | Mural ; tube d’arrivée, porte à hublot, deux boutons, cartouche dans le panier | ✅ |
+| Comptoir d’accueil (`reception-counter`) | 1,60 × 1,10 × 0,70 | 176 | décor | Tablette haute, sonnette, chevalet écrit, bandeau ; plan de travail avec registre | ✅ |
+| Chariot d’archives (`archive-cart`) | 0,90 × 1,00 × 0,45 | 340 | bloc poussable (`push-block`) | Trois plateaux de boîtes étiquetées et de classeurs, poignée, roulettes | ✅ |
+| Armoire à rideau (`tambour-cabinet`) | 1,00 × 1,00 × 0,45 | 92 | décor | Rideau droit à lames, rideau gauche ouvert sur trois rangs de classeurs, poignée, serrure | ✅ |
+
+Total du lot : 3 160 triangles pour dix-sept modèles, 186 en moyenne ; le plus lourd est le rayonnage mobile (378, sous le budget de 600).
+
+Placement dans le Studio : afficheur de file d’attente et poste pneumatique se posent au mur.
+
+Supports d’indices : numéro de l’afficheur et du ticket, cordons du standard (quelle fiche dans quel jack), tiroir sorti du meuble à fiches, couleurs et ordre des classeurs, lettres présentes dans le casier, dos de boîtes de l’allée ouverte.
+
+Limites du lot 8 :
+
+- Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; les rendre réglables demande une variante par entité.
+- Rayonnages et coffre ne bougent pas : leurs volants et leur porte sont décoratifs.
+
+## Lot 9 : robotique et IA, validé
+
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : bras robotisé, carcasse de robot, station de recharge, console AGI-R) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (verdicts dans la collection `verdicts-decor-9`). Quatorze « OK » ; servomoteur repris (plus petit, sans fils) ; buste humanoïde, écran visage, pince, exosquelette et cœur d’IA retirés ([compte rendu](reviews/2026-12-03-lot-9-nouveaux-modeles.json)).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Barrière de cellule robotisée (`safety-fence`) | 1,20 × 1,80 × 0,06 | 204 | décor | Poteaux jaunes, grillage dans son cadre, plaque d’avertissement | ✅ |
+| Robot mobile autonome (`agv`) | 0,80 × 0,45 × 0,60 | 292 | bloc poussable (`push-block`) | Pare-chocs, plateau caoutchouté, lidar, arrêt d’urgence, bandeau d’état vert | ✅ |
+| Tête de robot démontée (`robot-head`) | 0,30 × 0,28 × 0,30 | 212 | objet (`item`) | Visière et deux yeux, grille de bouche, oreilles, antenne, trois câbles de couleur | ✅ |
+| Servomoteur (`servo-motor`) | 0,07 × 0,055 × 0,04 | 102 | objet (`item`) | Petit boîtier à pattes de fixation, étiquette, palonnier en croix ; sans fils | ✅ |
+| Drone quadrirotor (`drone`) | 0,50 × 0,15 × 0,50 | 298 | décor | Quatre bras, moteurs et hélices, patins, nacelle de caméra, feux vert avant et rouge arrière | ✅ |
+| Robot quadrupède (`quadruped`) | 0,80 × 0,60 × 0,35 | 394 | décor | Tête à deux caméras, quatre pattes articulées (hanche, genou, pied) | ✅ |
+| Scanner lidar sur trépied (`lidar-scanner`) | 0,50 × 1,60 × 0,50 | 260 | voyant (`lamp`) | La bande de la tête s’allume sur signal ; trépied, colonne | ✅ |
+| Pupitre d’apprentissage (`teach-pendant`) | 0,30 × 0,06 × 0,22 | 102 | objet (`item`) | Posé à plat : écran à quatre barres, huit touches, arrêt d’urgence, câble | ✅ |
+| Baie de calcul IA refroidie (`ai-compute-rack`) | 0,70 × 2,00 × 1,00 | 214 | voyant (`lamp`) | Les huit voyants des tiroirs s’allument sur signal ; tuyaux bleu et rouge, collecteur, flexibles | ✅ |
+| Caméra de vision sur pied (`vision-camera`) | 0,30 × 1,50 × 0,30 | 156 | voyant (`lamp`) | L’anneau lumineux autour de l’objectif s’allume sur signal ; socle lesté, câble | ✅ |
+| Robot aspirateur (`robot-vacuum`) | 0,34 × 0,09 × 0,34 | 176 | objet (`item`) | Jupe noire, couvercle, tourelle lidar, bouton, voyant vert | ✅ |
+| Armoire de commande robot (`robot-controller`) | 0,60 × 1,20 × 0,50 | 214 | voyant (`lamp`) | La colonne lumineuse (vert, orange, rouge) s’allume sur signal ; écran, arrêt d’urgence, clé | ✅ |
+| Imprimante 3D (`printer-3d`) | 0,50 × 0,60 × 0,50 | 222 | voyant (`lamp`) | Le plateau chauffant rougeoie sur signal ; portique, tête et buse, pièce imprimée, bobine et filament | ✅ |
+| Pack batterie de robot (`battery-pack`) | 0,30 × 0,15 × 0,20 | 72 | objet (`item`) | Jauge de charge à trois barres sur quatre, poignée, embouts, pictogramme | ✅ |
+| Mire de calibration sur pied (`calibration-target`) | 0,60 × 1,40 × 0,30 | 108 | décor | Damier de huit sur cinq, quatre marqueurs d’angle | ✅ |
+
+Total du lot : 3 026 triangles pour quinze modèles, 202 en moyenne ; le plus lourd est le quadrupède (394, sous le budget de 600).
+
+Placement dans le Studio : servomoteur et pupitre d’apprentissage ne bloquent pas le robot.
+
+Supports d’indices : couleurs des câbles de la tête, jauge de la batterie, colonne lumineuse, voyants de la baie, damier et marqueurs de la mire, feux du drone.
+
+Limites du lot 9 :
+
+- Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
+- Robots et drone sont immobiles : aucune animation ni articulation pilotée.
+
+## Pistes pour les lots suivants
+
+Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
+
+| Groupe | Assets | Mécanique |
+|---|---|---|
+| Ceux d’avant | Blouse et casque sur une patère (blouse : 🟡 lot 7), mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
+| Supports d’indices | Autocollants de danger, tube à plans | décor |
+| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote : 🟡 lot 7 | décor ; vitres en cadres seuls ou opaques |
+| Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières | rampe et passage à créer |
+| Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
+| Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
+| Plus tard | Aquarium | réfraction (docs/27) |
+
+## Lots suivants : à créer
+
+Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués pour ne pas les refaire.
+
+| Asset | Mécanique | Notes | État |
+|---|---|---|---|
+| Caméra de surveillance qui suit le joueur | capteur d’orientation (à créer), animation de suivi | Tête orientable, voyant rouge ; docs/21 § 5 | ⬜ |
+| Interphone ou haut-parleur mural | audio à créer | | ⬜ |
+| Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
+| Antenne relais, parabole | décor | Extérieur ou toit | ⬜ |
+| Paillasse, tabouret de labo, hotte aspirante, armoire à produits | décor | La table optique et l’établi existent | ⬜ |
+| Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | Poste à souder et multimètre repris, validés au second passage | ✅ lot 5 |
+| Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | ✅ lot 5 |
+| Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
+| Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ✅ lot 3 |
+| Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | ✅ lot 3 |
+| Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | ⬜ |
+| Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 ; badge retiré | ✅ lot 3 |
+| Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | ✅ lot 3 |
+| Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | ✅ lot 3 |
+| Armoire électrique ouverte, transformateur | décor | Armoire retirée | ✅ lot 5 |
+| Pompe, compresseur, chaudière | décor | Le générateur et la citerne existent | ✅ lot 5 |
+| Extincteur | décor, `item` | | ✅ lot 3 |
+| Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe ; bidon retiré | ✅ lot 3 |
+| Lit de camp, sac de couchage | décor | Sac de couchage retiré | ✅ lot 3 |
+| Échiquier avec une partie en cours | décor | Position des pièces en géométrie | ✅ lot 3 |
+| Cible de fléchettes | décor | | ✅ lot 3 |
+| Parapluie, paire de bottes, sac à dos oublié | décor, `item` | Bottes retirées | ✅ lot 3 |
+| Seau et serpillière, chariot de ménage | décor, bloc poussable | | ✅ lot 3 |
+| Escabeau | décor | Obstacle d’échelle | ✅ lot 3 |
+
+## Procédure de revue d’un lot
+
+1. Construire les modèles et passer `npm test` (géométrie, boîte de l’entité, rotation, pack).
+2. Produire la page du lot :
+   `node tools/model-audit/run.mjs <dossier> --only id1,id2,… --batch <nom> --title "<titre>"`.
+   `--only` ne garde que les modèles listés ; `--batch` range les verdicts dans la collection `verdicts-<nom>`, à part des revues complètes.
+3. Publier `review.html` avec `review-data.json` à côté, capacité `db`.
+4. Relire les verdicts, reprendre les modèles, consigner le compte rendu dans `docs/reviews/` et mettre à jour l’état ci-dessus.

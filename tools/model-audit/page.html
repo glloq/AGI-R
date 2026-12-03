@@ -232,7 +232,9 @@
 const META = /*__META__*/null;
 /** Review round: from the second one on, each model carries what was said and done before. */
 const ROUND = META.round || 1;
-const COLLECTION = ROUND > 1 ? 'verdicts' + ROUND : 'verdicts';
+/** A batch of new models (`--only … --batch name`) keeps its verdicts apart from the full reviews. */
+const BATCH = META.batch || '';
+const COLLECTION = BATCH ? 'verdicts-' + BATCH : ROUND > 1 ? 'verdicts' + ROUND : 'verdicts';
 const VERDICTS = [
   { key: 'ok', label: 'OK', long: 'OK' },
   { key: 'rework', label: 'Retravailler', long: 'À retravailler' },
@@ -262,7 +264,7 @@ const state = {
 };
 
 /* ---------- Verdict storage: shared database when available, this browser otherwise ---------- */
-const LOCAL_KEY = 'agir-model-review-v' + ROUND;
+const LOCAL_KEY = BATCH ? 'agir-model-review-' + BATCH : 'agir-model-review-v' + ROUND;
 const store = { db: null, synced: false, writing: new Set(), queued: new Set(), dirty: new Set() };
 function loadLocal() {
   try {
@@ -818,7 +820,7 @@ function bindViewer() {
 
 /* ---------- Report (fallback when the shared store does not answer) ---------- */
 function report() {
-  const lines = [`Revue des modèles 3D AGI-R, passage ${ROUND} (commit ${META.commit}, ${META.date})`];
+  const lines = [`Revue des modèles 3D AGI-R, ${BATCH ? 'lot ' + BATCH : 'passage ' + ROUND} (commit ${META.commit}, ${META.date})`];
   for (const verdict of VERDICTS) {
     const models = state.models.filter(model => state.verdicts.get(model.id)?.status === verdict.key);
     lines.push('', `${verdict.long} (${models.length})`);
@@ -895,6 +897,19 @@ async function start() {
     figure(`${fr(before)} → ${fr(after)}`, `triangles du kit, soit −${Math.round(100 * (1 - after / before))} % sans rien changer à l’image`),
     figure(String(models.filter(clashes).length), 'modèles avec des faces superposées'),
     figure(String(kit.filter(model => !model.uses.entities).length), 'jamais utilisés dans les salles'));
+  if (BATCH) {
+    const shipped = models.reduce((sum, model) => sum + model.kept, 0);
+    const heaviest = models.reduce((top, model) => model.kept > top.kept ? model : top, models[0]);
+    document.querySelector('h1').textContent = META.title || 'Nouveaux modèles 3D d’AGI‑R';
+    document.title = META.title || 'Nouveaux modèles 3D';
+    $('lead').textContent = 'Nouveaux modèles low poly du kit, mesurés tels que le jeu les construit. Chaque fiche donne son nombre de triangles (le seul polygone que reçoit la carte graphique) face au budget de 600 par modèle. Donnez un verdict par modèle et, si besoin, une remarque : je les relis depuis la conversation.';
+    $('figures').replaceChildren(
+      figure(String(models.length), 'nouveaux modèles'),
+      figure(fr(shipped), `triangles pour l’ensemble, ${fr(Math.round(shipped / models.length))} en moyenne`),
+      figure(fr(heaviest.kept), `triangles au plus (${heaviest.label}), budget ${fr(heaviest.budget || 600)}`),
+      figure(String(models.filter(clashes).length), 'modèles avec des faces superposées'));
+    $('done-text').textContent = 'Dites‑le dans la conversation : je relis vos verdicts ici. Les modèles « OK » entrent tels quels dans le kit ; je reprends ceux marqués « à retravailler » ou « à refaire » d’après vos remarques, et je retire du kit ceux marqués « à retirer » (aucune salle ne les utilise encore).';
+  }
   const family = $('f-family');
   family.append(el('option', { value: 'all', text: 'Toutes' }));
   for (const [key, label] of Object.entries(FAMILIES)) {

@@ -1,0 +1,39 @@
+{
+ "batch": "decor-2b",
+ "round": 2,
+ "date": "2026-12-03",
+ "commit": "717dc8d",
+ "source": "https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb (collection verdicts-decor-2b)",
+ "models": {
+  "kit-alarm-clock": {
+   "status": "rework",
+   "note": "retirer les pieds",
+   "answer": "Pieds retirés : le boîtier octogonal pose sur son pan du bas. 136 → 112 triangles. Revu dans la page du lot 3."
+  },
+  "kit-desk-globe": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pedestal-fan": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-rotary-phone": {
+   "status": "remove",
+   "note": "",
+   "answer": "Retiré du kit. Jamais livré sur main ni posé dans une salle : pas de migration."
+  },
+  "kit-rubble-pile": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-tool-pegboard": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-welding-cart": {
+   "status": "ok",
+   "note": ""
+  }
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "batch": "decor-1",
+ "date": "2026-12-03",
+ "commit": "e7346de",
+ "source": "https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG (collection verdicts-decor-1)",
+ "models": {
+  "kit-time-clock": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-timecard-rack": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-shortwave-radio": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-cassette-recorder": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-dictaphone": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-key-cabinet": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pressure-gauge": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-cast-iron-radiator": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-wall-ac": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-floor-tape": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-emergency-stop": {
+   "status": "ok",
+   "note": ""
+  }
+ }
+}

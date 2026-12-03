@@ -1,0 +1,92 @@
+{
+  "batch": "decor-8",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "70175f9",
+  "source": "https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4 (collection verdicts-decor-8)",
+  "models": {
+    "kit-archive-boxes": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-archive-cart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-binder-shelf": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-card-catalog": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fax-machine": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-microfiche-reader": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-mobile-shelving": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-office-safe": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-paper-cutter": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-photocopier": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pigeonhole-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pneumatic-station": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-queue-display": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-reception-counter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rotary-phone": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-shredder": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stapler-punch": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-switchboard": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tambour-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ticket-dispenser": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

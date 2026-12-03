@@ -1,0 +1,23 @@
+{
+  "batch": "decor-7b",
+  "round": 2,
+  "date": "2026-12-03",
+  "commit": "7ee4e63",
+  "source": "https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk (collection verdicts-decor-7b)",
+  "models": {
+    "kit-bunsen-burner": {
+      "status": "rework",
+      "note": "pas de flamme",
+      "answer": "Flamme retirée : le bec est éteint, un simple décor (plus de voyant). Le champ de catalogue `lightWhenOn`, qui ne servait qu’à lui, est retiré avec son test. Canon allongé (0,9 de la hauteur) et orifice noir au sommet ; tuyau et robinet gardés. 248 → 246 triangles."
+    },
+    "kit-precision-balance": {
+      "status": "rework",
+      "note": "juste un cercle pour la balance, pas de socle comme ça",
+      "answer": "Plateau réduit à un disque plat posé sur le corps, sans tige ni support. Hauteur 0,06 m. 100 → 70 triangles."
+    },
+    "kit-stirrer-hotplate": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

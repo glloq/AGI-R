@@ -4,6 +4,8 @@ Date : 2026-11-30. Liste de travail pour le kit low poly (procédural, `src/rend
 
 Légende — **État** : ✅ existe dans le kit · 🟡 existe mais à améliorer ou générique · ⬜ à créer. **Mécanique** : contrat moteur déjà disponible (sinon le mécanisme est à créer avant l’asset, règle « moteur avant campagne »). **Priorité** : P1 nécessaire aux six salles prévues, P2 enrichit les énigmes, P3 décor et ambiance.
 
+Suite de cette liste pour le décor de bureau, technique et signalétique, avec l’avancement lot par lot : [docs/38](38-nouveaux-assets-decor.md).
+
 Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit (test `asset-kit`), un matériau de corps + un émissif, avant de l’objet en +Z, boîte de collision exacte (ou `colliders` pour passer dessous), jamais d’indice nécessaire porté uniquement par une texture réduite en mode économique.
 
 ## 1. Robot R‑01 et ses modules

@@ -135,6 +135,92 @@ export class Mesher {
     this.prims.push({ start: first, end: this.triangles, solid: true });
   }
 
+  /**
+   * Regular n-gon prism (or truncated cone) between two arbitrary points: a leaning leg, a pipe
+   * bend, a handle. Same faces as `prism`, whose axis must be x, y or z.
+   */
+  tube(from: Vec3, to: Vec3, radius: number, segments: number, color: RGB, radiusEnd = radius) {
+    const axis = sub(to, from);
+    const length = Math.hypot(...axis);
+    const u: Vec3 = [axis[0] / length, axis[1] / length, axis[2] / length];
+    const ref: Vec3 = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let e1 = cross(u, ref);
+    const n1 = Math.hypot(...e1);
+    e1 = [e1[0] / n1, e1[1] / n1, e1[2] / n1];
+    const e2 = cross(u, e1);
+    const ring = (center: Vec3, r: number) => Array.from({ length: segments }, (_, i): Vec3 => {
+      const angle = Math.PI / segments + i * 2 * Math.PI / segments;
+      const c = Math.cos(angle) * r;
+      const s = Math.sin(angle) * r;
+      return [center[0] + e1[0] * c + e2[0] * s, center[1] + e1[1] * c + e2[1] * s, center[2] + e1[2] * c + e2[2] * s];
+    });
+    const a = ring(from, radius);
+    const b = ring(to, radiusEnd);
+    const inside: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
+    const first = this.triangles;
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      this.triangle(a[i]!, a[j]!, b[j]!, color, inside);
+      this.triangle(a[i]!, b[j]!, b[i]!, color, inside);
+    }
+    for (let i = 1; i < segments - 1; i++) {
+      if (radius > 0) this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
+      if (radiusEnd > 0) this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
+    }
+    this.prims.push({ start: first, end: this.triangles, solid: true });
+  }
+
+  /**
+   * Closed convex volume between two planar rings of the same length, point i of one facing point
+   * i of the other: a pipe section cut by mitre planes. The caller keeps it convex.
+   */
+  loft(a: readonly Vec3[], b: readonly Vec3[], color: RGB) {
+    const n = a.length;
+    const inside = [...a, ...b].reduce<Vec3>((sum, p) => [sum[0] + p[0] / (2 * n), sum[1] + p[1] / (2 * n), sum[2] + p[2] / (2 * n)], [0, 0, 0]);
+    const first = this.triangles;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.triangle(a[i]!, a[j]!, b[j]!, color, inside);
+      this.triangle(a[i]!, b[j]!, b[i]!, color, inside);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
+      this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
+    }
+    this.prims.push({ start: first, end: this.triangles, solid: true });
+  }
+
+  /**
+   * Faceted sphere (a closed convex volume): `segments` around its axis, `rings` bands from the
+   * south pole to the north one. The axis leans by `tilt` radians about z, from +y towards +x.
+   * `paint(segment, ring)` colours each facet (maps, stripes): 2 × segments × (rings − 1) triangles.
+   */
+  sphere(center: Vec3, radius: number, segments: number, rings: number, paint: (segment: number, ring: number) => RGB, tilt = 0) {
+    const c = Math.cos(tilt);
+    const s = Math.sin(tilt);
+    const point = (i: number, j: number): Vec3 => {
+      const lat = -Math.PI / 2 + j * Math.PI / rings;
+      const lon = i * 2 * Math.PI / segments;
+      const x = Math.cos(lat) * Math.sin(lon) * radius;
+      const y = Math.sin(lat) * radius;
+      const z = Math.cos(lat) * Math.cos(lon) * radius;
+      return [center[0] + x * c + y * s, center[1] - x * s + y * c, center[2] + z];
+    };
+    const start = this.triangles;
+    for (let j = 0; j < rings; j++) {
+      for (let i = 0; i < segments; i++) {
+        const color = paint(i, j);
+        const a = point(i, j);
+        const b = point(i + 1, j);
+        const p = point(i + 1, j + 1);
+        const q = point(i, j + 1);
+        if (j > 0) this.triangle(a, b, p, color, center);
+        if (j < rings - 1) this.triangle(a, p, q, color, center);
+      }
+    }
+    this.prims.push({ start, end: this.triangles, solid: true });
+  }
+
   /** One flat quad (corners in order around it), facing along `outward`. */
   quad(a: Vec3, b: Vec3, c: Vec3, d: Vec3, color: RGB, outward: Vec3) {
     const centre: Vec3 = [(a[0] + b[0] + c[0] + d[0]) / 4, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4];

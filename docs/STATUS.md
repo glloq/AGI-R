@@ -19,6 +19,269 @@ Base `5e831ec` (`main`), branche `claude/focused-turing-67w9dv`. Commits : `7989
 - **Décision à connaître** : D37 excluait un éditeur de clés ; la mission le demande. D39 le consigne : le mode « Animer » n'est ni un second modal ni un second éditeur, il travaille sur le document de la salle et son historique.
 - **Prochaines tâches** : qualification sur matériel ancien (ANIM-06 de 0 à 500, les trois profils) ; compter les mises à jour d'ombres dues aux objets animés ; session longue et onglet masqué ; tampons typés pour les valeurs si le matériel le demande ; collisions des pièces qui tournent (décision du concepteur) ; un modèle importé de référence pour `model.part`.
 
+## Nouveaux modèles du kit, lot 9 : robotique et IA (2026-12-03)
+
+Base `2795ed9`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (collection `verdicts-decor-9`).
+
+**État : implémenté et testé ; quatorze « OK », servomoteur repris (plus petit, sans fils), cinq retirés (buste humanoïde, écran visage, pince, exosquelette, cœur d’IA ; [compte rendu](reviews/2026-12-03-lot-9-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux, quinze gardés** pour la robotique et l’IA, sans doublon des modèles existants (bras robotisé, carcasse de robot, station de recharge, console AGI-R, baie serveur), sans mécanique nouvelle.
+  - Kit à 277 modèles après retraits ; 3 026 triangles pour les quinze, de 72 (batterie) à 394 (quadrupède).
+  - Cinq voyants `lamp` : scanner lidar (bande), baie de calcul (voyants des tiroirs), caméra de vision (anneau), armoire de commande (colonne lumineuse), imprimante 3D (plateau).
+  - Cinq objets saisissables (tête de robot, servomoteur, pupitre d’apprentissage, robot aspirateur, batterie) et un bloc poussable (robot mobile autonome).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-9.ts`.
+- **Studio.** Deux modèles plats non solides (servomoteur, pupitre). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 567 réussis, 2 ignorés (118 fichiers) au premier passage ; 1 552 réussis, 2 ignorés après les retraits. Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - `npm run test:e2e` (Chromium) sur `653fba8` : 151 réussis en 9,3 min.
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; robots immobiles, sans articulation pilotée ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Lots 6 à 9 sur `main` (demandé par le concepteur le 2026-12-03), après une passe e2e complète.
+  2. Pistes restantes de docs/38 (sanitaires, serre, abandon, structure) ; scène Lab de présentation des lots 1 à 9.
+
+## Nouveaux modèles du kit, lot 8 : bureau et archives (2026-12-03)
+
+Base `7ee4e63`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (collection `verdicts-decor-8`).
+
+**État : implémenté et testé ; dix-sept « OK », trois retirés (massicot, téléphone à cadran, agrafeuse et perforatrice ; [compte rendu](reviews/2026-12-03-lot-8-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Vingt modèles procéduraux, dix-sept gardés** pour le bureau et les archives, sans doublon des modèles existants (bureau, classeur, imprimante, piles de dossiers), sans mécanique nouvelle.
+  - Kit à 262 modèles après retraits ; 3 160 triangles pour les dix-sept, de 66 (afficheur) à 378 (rayonnages mobiles).
+  - Cinq voyants `lamp` : destructeur (voyant prêt), photocopieur (écran), standard (quinze lampes), afficheur de file (chiffres), lecteur de microfiches (écran).
+  - Un bloc poussable (chariot d’archives).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-8.ts`.
+- **Studio.** Deux modèles muraux (afficheur, poste pneumatique). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 519 réussis, 2 ignorés (119 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - `npm run test:e2e` : la passe lancée sur `70175f9` a été interrompue par un redémarrage du conteneur ; relancée avec le lot 9.
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; volants, porte du coffre et bras du massicot décoratifs ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du lot 8 et du second passage du lot 7, puis reprises.
+  2. Lots 6, 7 et 8 sur `main` sur votre feu vert.
+  3. Une scène Lab de présentation des lots 1 à 8.
+
+## Nouveaux modèles du kit, lot 7 : labo scientifique (2026-12-03)
+
+Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (collection `verdicts-decor-7`).
+
+**État : implémenté et testé ; dix-sept « OK » au premier passage ([compte rendu](reviews/2026-12-03-lot-7-nouveaux-modeles.json)), trois reprises en second passage ([page](https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk), collection `verdicts-decor-7b`) ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Reprises du premier passage.**
+  - Bec Bunsen : la flamme n’est plus allumée en permanence. Nouveau champ de catalogue `lightWhenOn` (`KitAssetInfo`, générique) : la partie lumineuse n’est visible que lorsque le voyant est actif, et disparaît en simple décor, lots statiques compris (`tests/kit-light-when-on.test.ts`). Tuyau de gaz complet jusqu’à un robinet arrière, socle rond ; 0,12 × 0,18 × 0,24 m, 114 → 248 triangles.
+  - Balance de précision simplifiée (sans cage ni nacelle) ; 0,20 × 0,09 × 0,26 m, 154 → 100 triangles.
+  - Agitateur chauffant : façade inclinée, bécher haut et lisible (liquide, verre, bec, graduations) ; 0,20 × 0,20 × 0,28 m, 114 → 182 triangles.
+  - Limite : un modèle exporté en GLB puis réimporté perd le masquage (le glTF n’a pas de visibilité de nœud) ; la flamme y reste dessinée, éteinte.
+- **Second passage ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)).** Agitateur « OK ». Bec Bunsen « pas de flamme » : flamme retirée, le bec devient un décor éteint, et le champ `lightWhenOn` (qui ne servait qu’à lui) est retiré avec son test, `scene.ts` revient à l’identique. Balance « juste un cercle » : plateau en disque plat sur le corps, sans tige (70 triangles, hauteur 0,06 m). Troisième passage : [page](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma), collection `verdicts-decor-7c` : bec et balance « OK » ([compte rendu](reviews/2026-12-03-lot-7-troisieme-passage.json)) ; lot 7 validé.
+- **Vingt modèles procéduraux** pour le labo scientifique, tous sans mécanique nouvelle.
+  - Kit à 245 modèles ; 4 885 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
+  - Quatre voyants `lamp` : sorbonne (plafond), incubateur (fond), bec Bunsen (flamme), agitateur chauffant (plaque).
+  - Quatre objets saisissables (bocaux, boîtes de Petri, portoir à tubes) et un bloc poussable (bonbonne d’azote).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-7.ts`. La roulette et le piètement à cinq branches passent de `assets-decor-6.ts` dans `parts.ts`, partagés par les lots 6 et 7 (géométrie du lot 6 inchangée).
+- **Vitres.** Aucune vitre transparente : cadres seuls (sorbonne, balance) ou vitre fumée opaque (boîte à gants, centrifugeuse) ; verrerie opaque pâle, liquide sur la face avant.
+- **Studio.** Deux modèles muraux ; un modèle plat non solide. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 456 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - `npm run test:e2e` (Chromium) sur `652a0ff` : 151 réussis en 7,7 min.
+  - Après reprises : `npm run typecheck`, `npm run lint` passent ; `npm test` : 1 459 réussis, 2 ignorés (119 fichiers).
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; flamme et plaque chauffante sans effet sur le niveau ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du second passage du lot 7 ; lots 6 et 7 sur `main` sur votre feu vert.
+  2. Lot 8 : bureau / archives (demandé).
+  3. Une scène Lab de présentation des lots 1 à 7.
+
+## Nouveaux modèles du kit, lot 6 : infirmerie (2026-12-03)
+
+Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (collection `verdicts-decor-6`).
+
+**État : implémenté et testé ; vingt « OK » du concepteur au premier passage ([compte rendu](reviews/2026-12-03-lot-6-nouveaux-modeles.json)) ; prêt pour `main` (avance rapide), en attente de votre feu vert ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pour une infirmerie, tous sans mécanique nouvelle.
+  - Kit à 225 modèles ; 4 624 triangles pour les vingt, de 54 (trousse murale) à 388 (pied à perfusion, fauteuil roulant).
+  - Quatre voyants `lamp` : moniteur (écran), défibrillateur (bandeau), lampe d’examen, négatoscope.
+  - Deux objets saisissables (stéthoscope, flacons) ; quatre blocs poussables (brancard, fauteuil roulant, chariot de soins, bouteille d’oxygène).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-6.ts`. Aides locales : piètement à cinq roulettes (perfusion, lampe), croix, E d’acuité, cœur.
+- **Supports d’indices.** Pesée sur les fléaux, orientation des E, couleurs des tiroirs et des étiquettes, clé sur la radio.
+- **Studio.** Quatre modèles muraux ; deux modèles plats non solides. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 396 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `a3bef47` : 151 réussis sur 151 (7,9 min).
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; armoire à pharmacie sans vitre (cadres seuls) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Pistes restantes de docs/38 (labo scientifique, sanitaires, serre, abandon).
+  2. Une scène Lab de présentation des lots 1 à 6.
+
+## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
+
+Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Pages de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`), [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`).
+
+**État : implémenté et testé ; les dix-huit modèles sont validés par le concepteur (quatre après reprise) ; poussé sur `main` ; rien n’est qualifié sur matériel.**
+
+- **Revues reçues.**
+  - Lot 5, premier passage : 14 « OK », 4 à reprendre, 2 retirés ([compte rendu](reviews/2026-12-03-lot-5-nouveaux-modeles.json)).
+  - Lot 5, second passage : rack de batteries, panneau danger, multimètre et station de soudage « OK » ([compte rendu](reviews/2026-12-03-lot-5-second-passage.json)).
+  - Lot 4 : vingt « OK » ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
+  - Second passage du lot 3 : coude, extincteur, cible, chariot « OK » ; le badge d’accès est retiré, sans migration (jamais sur `main`) ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
+- **Dix-huit modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
+  - Kit à 204 modèles ; 4 407 triangles pour les dix-huit, de 18 (panneau danger) à 443 (transformateur).
+  - Trois voyants `lamp` : loupe lumineuse, oscilloscope (écran), chaudière (fenêtre de flamme).
+  - Deux objets saisissables (carte électronique, multimètre) ; un bloc poussable (compresseur).
+- **Reprises.**
+  - Rack de batteries : moitié moins haut (0,45 m), une seule étagère ; 468 → 260 triangles.
+  - Panneau danger : éclair plein (bande inclinée et pointe) au lieu de trois traits ; 21 → 18.
+  - Multimètre : écran vide ; chaque pointe reliée à sa borne par un cordon de sa couleur, sans croisement ; 236 → 272.
+  - Station de soudage : afficheur vide ; cordon visible du fer jusqu’à une prise en façade ; 148 → 178.
+- **Retraits.** Armoire électrique ouverte et platine d’essai : jamais livrées sur `main`, pas de migration.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-5.ts`. `slab` et `digit` passent dans `parts.ts`, partagés par les lots 4 et 5.
+- **Écrans en retrait.** Multimètre, station de soudage et oscilloscope : les couches imprimées sont au fond d’un cadre, sans vide visible de profil.
+- **Studio.** Cinq modèles muraux ; quatre modèles plats non solides. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 202 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - Tests navigateur sur la version revue (`261f91d`, vingt modèles) : 131 réussis sur 131 (9,1 min, Chromium headless, 3 workers).
+- **Synchronisation avec `main`** (`2698d0d`, 44 commits : moteur L00–L17, lampes LO-2/3/8, schémas v21–v24, projecteur à disquette). Fusion sans perte : seul `docs/STATUS.md` était en conflit, les deux suites d’entrées sont gardées. Après fusion : `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` 1 336 réussis, 2 ignorés (118 fichiers) ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 151 réussis sur 151 (8,9 min).
+- **Limites.** Indices figés dans la géométrie (cordons, carte en défaut, sinusoïde) ; sectionneur et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Lot 6 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
+  2. Une scène Lab de présentation des lots 1 à 5.
+
+## Nouveaux modèles du kit, lot 4 : ceux d’avant, indices, labo photo, échelle du robot (2026-12-03)
+
+Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 4](https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m) (collection `verdicts-decor-4`).
+
+**État : implémenté et testé ; vingt « OK » (section précédente) ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pris dans les pistes proposées au concepteur, tous sans mécanique nouvelle.
+  - Kit à 187 modèles ; 2 956 triangles pour les vingt, de 42 (flèche au sol) à 262 (carcasse de robot).
+  - Trois voyants `lamp` : station de recharge, lampe inactinique, rétroprojecteur (vitre).
+  - Un objet saisissable (tampon et encreur) ; trois blocs poussables (carcasse de robot, bac de pièces, pile de livres).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-4.ts` ; `stroke` passe dans `parts.ts`, partagé par les lots 3 et 4. Aides locales : chiffres en sept segments, plaques entre bornes absolues.
+- **Revue du lot 3 appliquée à la conception.** Rien de posé à plat ne flotte : feuilles, étiquettes et tirages sont des plaques fines sur leur support.
+- **Studio.** Six modèles muraux ; deux modèles plats non solides (flèche, passe-câbles). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 151 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - `npm run build` passe.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `3debef2` : 131 réussis sur 131 (9,0 min).
+- **Limites.** Indices figés dans la géométrie (plan d’évacuation, numéro, tableau d’enquête, plan, tirages) ; rétroprojecteur et agrandisseur ne projettent rien (moteur optique, docs/27) ; passe-câbles plat, que le robot traverse ; bras robotisé figé ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du lot 4 et second verdict du lot 3, puis reprises.
+  2. Lot 5 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
+  3. Une scène Lab de présentation des lots 1 à 4.
+
+## Nouveaux modèles du kit, lot 3 : reprises après la revue (2026-12-03)
+
+Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`).
+
+**État : implémenté et testé ; second verdict reçu (badge retiré, quatre « OK » : section du lot 5) ; rien n’est qualifié sur matériel.**
+
+- **Revue du lot 3.** 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer.
+- **Reprises.**
+  - Coude : un seul tuyau plié par deux onglets à 45°, sans tube qui en traverse un autre ; 128 → 104 triangles.
+  - Extincteur : poignée et levier attachés à la tête ; tuyau collé à la bouteille, lance tenue par un collier ; 190 → 200.
+  - Badge : chaque couche est une plaque posée sur la précédente, plus de vide de profil ; 26 → 82.
+  - Cible : boîte de 4 à 18 cm de profondeur, fléchettes qui sortent de 14 cm ; 306.
+  - Chariot de ménage : poubelle rigide sur roulettes à la place du sac, planche sur le dessus ; 294 → 302.
+- **Retraits.** Bidon, paire de bottes, sac de couchage : retirés du kit, sans migration (jamais sur `main`). Kit à 167 modèles ; lot 3 à 3 440 triangles pour vingt-quatre modèles.
+- **Nouvelle primitive.** `Mesher.loft` : volume convexe fermé entre deux anneaux plans (tronçons coupés en onglet), vérifié par le test de convexité de chaque modèle.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 091 réussis, 2 ignorés (100 fichiers) ; neuf tests de moins avec les trois modèles retirés.
+  - `npm run build` passe.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `fcd400f` : 131 réussis sur 131 (9,7 min).
+- **Suite.**
+  1. Second verdict sur les cinq modèles repris.
+  2. Lot 4 (mécaniques ou rendus nouveaux, voir la section suivante).
+
+## Nouveaux modèles du kit, lot 3 : conduites, sécurité, chantier, petits objets, loisirs, ménage (2026-12-03)
+
+Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (collection `verdicts-decor-3`).
+
+**État : implémenté et testé ; revue reçue (section précédente) ; rien n’est qualifié sur matériel.**
+
+- **Second passage du lot 2.**
+  - 5 « OK » : ventilateur, panneau à outils, chariot de soudure, gravats, globe.
+  - Réveil : pieds retirés, 136 → 112 triangles ; revu dans la page du lot 3.
+  - Téléphone à cadran : retiré du kit, sans migration (jamais sur `main`).
+  - [Compte rendu](reviews/2026-12-03-lot-2-second-passage.json).
+- **Vingt-sept modèles procéduraux** pris dans la liste de docs/38, tous sans mécanique nouvelle.
+  - Kit à 170 modèles ; 3 743 triangles pour les vingt-sept, de 19 (post-it) à 358 (échiquier).
+  - Trois voyants `lamp` : bloc de secours « sortie », gyrophare, veilleuse au sol.
+  - Six objets saisissables : extincteur, photo, post-it, badge, parapluie, sac à dos.
+  - Cinq blocs poussables : jerrican, bouteille de gaz, bidon, seau et serpillière, chariot de ménage.
+- **Découpage.** `src/rendering/kit/parts.ts` regroupe ce que les constructeurs partagent (types, palette, `skin`, `fitted`, `rod`, `flatQuad`, `tri`). Le lot 3 vit dans `src/rendering/kit/assets-decor-3.ts` au lieu d’allonger `assets.ts` (2 600 lignes). `assets.ts` réexporte `KitParts` et `KitSpec` ; aucune interface publique ne change.
+- **Nouvelle primitive.** `Mesher.tube` : prisme fermé entre deux points quelconques (coudes, manches, pieds inclinés), avec son test.
+- **Studio.** Quatre modèles muraux ; cinq modèles plats non solides (`src/content/pieces.ts`). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 100 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `e2bfd46` : 130 réussis sur 130 (10,0 min).
+- **Limites.** Indices figés dans la géométrie (jour entouré, planning, position d’échecs, photo) ; gyrophare immobile ; les voyants n’éclairent pas la salle ; écrits figurés par des traits ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du lot 3 et du réveil, puis reprises : faits (section précédente).
+  2. Lot 4 avec ce qui reste dans la liste de docs/38 et qui demande une mécanique ou un rendu nouveau : caméra qui suit le joueur, interphone, écran de projection, néon qui pend.
+  3. Une scène Lab de présentation des lots 1 à 3.
+
+## Nouveaux modèles du kit, lot 2 : reprises après la revue (2026-12-03)
+
+Base `3bf0679`, code en `717dc8d`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`).
+
+**État : implémenté et testé ; second passage reçu (5 « OK », réveil sans pieds, téléphone retiré : section du lot 3, plus haut) ; rien n’est qualifié sur matériel.**
+
+- **Revue du lot 2.** 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer.
+- **Reprises.**
+  - Réveil : 226 → 136 triangles (boîtier octogonal, cadran et aiguilles en faces plates).
+  - Ventilateur sur pied : grille retirée, grande hélice ; 296 → 186.
+  - Chariot de soudure : tuyaux des deux bouteilles réunis par un collier, tuyau enroulé au sol jusqu’au chalumeau posé ; boîte portée à 0,60 m de profondeur ; 294 → 476 (budget 600).
+  - Panneau à outils refait : marteau, trois pinces, quatre clés mixtes (fourche et œil), trois tournevis, clé à molette ; 366.
+  - Téléphone (208), globe (208) et gravats (140) retravaillés sans remarque écrite : combiné à écouteurs ronds et cordon spiralé ; sphère inclinée à continents peints ; tas irrégulier à blocs posés.
+- **Retrait.** La boîte à lunch est supprimée du kit (144 modèles). Elle n’a jamais été sur `main` ni dans une salle : pas de migration.
+- **Défaut trouvé.** Les pales vrillées de l’ancien ventilateur n’étaient pas convexes : leurs grandes faces se retournaient et l’hélice ne se voyait presque pas. Le nouveau test `volumes convexes` (`tests/kit-geometry.test.ts`) vérifie tous les volumes du kit à deux tailles ; aucun autre modèle n’est touché.
+- **Nouvelle primitive.** `Mesher.sphere` : sphère à facettes, fermée, peinte facette par facette, axe incliné (globe), avec son test.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 021 réussis, 2 ignorés (100 fichiers).
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `717dc8d` : 131 réussis sur 131 (8,9 min).
+- **Limites.** Hélice et globe immobiles ; outils du panneau non détachables ; chariot de soudure le plus lourd du lot (476 triangles).
+- **Suite.**
+  1. Second passage reçu ; lot 3 construit (section plus haut).
+
+## Nouveaux modèles du kit, lot 2 : bureau, atelier, technique, abandon (2026-12-03)
+
+Base `75d7c74`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt-six modèles procéduraux** ajoutés au kit (kit à 145 modèles), 3 436 triangles pour les vingt-six, de 34 (grille de caniveau) à 296 (ventilateur sur pied). Six sont des objets saisissables (marteau, clé à molette, tournevis, réveil, thermos, boîte à lunch).
+- **Aides de construction** dans `src/rendering/kit/assets.ts` : `rod` (barre entre deux points), `digit` (chiffre à sept segments en faces plates), `flatQuad` (face posée et tournée), `facetPatch` (face sur une facette de cylindre).
+- **Studio.** Cinq modèles muraux, les câbles pendants au plafond, quatre modèles plats non solides (`src/content/pieces.ts`). Aucun changement de schéma.
+- **Vérification.** `npm run typecheck` et `npm run lint` passent. `npm test` : 877 réussis, 2 ignorés (100 fichiers) ; chaque modèle passe les tests de géométrie (deux tailles), de boîte d’entité, de rotation et de pack (cinq tailles extrêmes). `npm run build` passe. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 130 réussis sur 131 (9,7 min) ; l’échec est un dépassement du délai de 30 s dans « transporte deux modules et ouvre la porte avec les deux socles » (Sandbox, sans nouveau modèle), qui passe seul en 15 s.
+- **Limites.** Indices figés dans la géométrie ; disjoncteurs sans mécanique ; le marteau ne se repose pas sur son panneau ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du concepteur sur le lot 2 : reçus, reprises dans la section précédente (plus haut).
+
+## Nouveaux modèles du kit, lot 1 : bureau, technique, signalétique (2026-12-03)
+
+Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG).
+
+**État : implémenté, testé et validé par le concepteur (onze verdicts « OK », [compte rendu](reviews/2026-12-03-lot-1-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel.**
+
+- **Onze modèles procéduraux** ajoutés au kit : pointeuse (104 triangles), casier de cartes de pointage (146), poste radio à ondes courtes (134), magnétophone à cassette (128), dictaphone (62), boîte à clés murale (296), manomètre à aiguille (154), radiateur en fonte (268), climatiseur mural (32), bande de marquage au sol (38), arrêt d’urgence sous capot (124, tête rouge allumée par l’interrupteur). 1 486 triangles pour les onze ; kit à 119 modèles.
+- **Studio.** Les six modèles muraux se posent au mur ; le climatiseur est placé à 2 m ; la bande au sol n’est pas solide, comme le tapis (`src/content/pieces.ts`). Aucun changement de schéma : ajouter un identifiant au kit ne demande pas de migration.
+- **Outil de revue.** `tools/model-audit/run.mjs` accepte `--only` (une liste de modèles), `--batch` (collection de verdicts à part) et `--title` ; la page affiche alors le total de triangles, la moyenne et le modèle le plus lourd face au budget.
+- **Test adapté.** `tests/editor.test.ts` posait toute la palette dans une seule salle, qui dépasse maintenant 150 entités : le test continue dans une nouvelle salle quand la précédente est pleine.
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 825 réussis, 2 ignorés (100 fichiers) ; le test de géométrie couvre les onze modèles à deux tailles (aucune face superposée), les tests de boîte d’entité, de rotation et de pack à cinq tailles extrêmes. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 130 réussis sur 131 (9,8 min), lancé sur une version intermédiaire où le manomètre sortait de sa boîte et faisait échouer l’export du pack de kit ; après correction, ce test relancé seul passe (`-g "fenêtre Exporter"`). La suite complète n’a pas été relancée sur le commit final.
+- **Limites.** Indices figés dans la géométrie (heure, poches et crochets vides, aiguille) faute de variante par entité ; aiguille du manomètre non pilotée par un signal ; pas de porte sur la boîte à clés ; aucun son ; aucun modèle n’est encore utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Lot 2 : construit, en revue (section suivante, plus haut).
+
 ## CI : test du profil initial rendu indépendant de la vitesse du runner (2026-12-03)
 
 Base `ff2ba85` (`main`), branche `claude/eloquent-shannon-py7f6e`.

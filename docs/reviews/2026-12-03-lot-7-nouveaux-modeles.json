@@ -1,0 +1,92 @@
+{
+  "batch": "decor-7",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "652a0ff",
+  "source": "https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D (collection verdicts-decor-7)",
+  "models": {
+    "kit-autoclave": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-bunsen-burner": {
+      "status": "rework",
+      "note": "pas allumé tout le temps ? ; tuyau de gaz complet",
+      "answer": "La flamme n’est plus dessinée qu’allumée : nouveau drapeau de catalogue `lightWhenOn` (générique, données), la partie lumineuse est masquée éteinte et retirée en simple décor, statiques compris. Socle rond, tuyau orange complet : manchon sur l’embout, descend derrière le socle, longe la table jusqu’à un robinet de gaz à l’arrière. Taille 0,12 × 0,18 × 0,24 m. 114 → 248 triangles."
+    },
+    "kit-centrifuge": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-chemical-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-distillation-setup": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fume-hood": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-glovebox": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-incubator": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lab-bench": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lab-coat": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lab-stool": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-nitrogen-dewar": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-periodic-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-petri-dishes": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pipette-stand": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-precision-balance": {
+      "status": "rework",
+      "note": "plus simple",
+      "answer": "Cage pare-vent et nacelle retirées : corps bas, écran et deux touches en façade, plateau rond sur sa tige, bulle de niveau. Taille 0,2 × 0,09 × 0,26 m. 154 → 100 triangles."
+    },
+    "kit-safety-shower": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-specimen-jars": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-stirrer-hotplate": {
+      "status": "rework",
+      "note": "bécher plus lisible ; façade inclinée",
+      "answer": "Façade de commande inclinée (deux boutons, voyants chauffe et agitation) sur un socle sombre. Bécher plus haut : liquide bleu en bas, verre clair au-dessus, bord blanc, bec verseur, graduations. Taille 0,2 × 0,2 × 0,28 m. 114 → 182 triangles."
+    },
+    "kit-test-tube-rack": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

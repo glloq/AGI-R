@@ -1,6 +1,9 @@
 /**
  * Audit of the 3D models:
  *   node tools/model-audit/run.mjs [dossier de sortie] [--review revue.json --baseline review-data.json]
+ *   node tools/model-audit/run.mjs [dossier] --only time-clock,dictaphone --batch nom [--title "Titre"]
+ * `--only` keeps the listed kit models (a batch of new models), `--batch` names the batch: its page
+ * keeps its verdicts apart (collection `verdicts-<nom>`).
  * `--review` is the record of the previous review (docs/reviews/): each model then carries the
  * verdict it got and what was done about it. `--baseline` is the `review-data.json` of that
  * review: the models whose geometry changed since also carry their previous shape.
@@ -22,6 +25,9 @@ const option = name => {
 };
 const reviewFile = option('--review');
 const baselineFile = option('--baseline');
+const only = option('--only')?.split(',').map(id => id.trim()).filter(Boolean);
+const batch = option('--batch');
+const title = option('--title');
 const out = resolve(args[0] ?? join(here, 'out'));
 mkdirSync(out, { recursive: true });
 
@@ -37,7 +43,13 @@ try {
 const base64 = typed => Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength).toString('base64');
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
-const models = collected.models.map(model => {
+if (only) {
+  const known = new Set(collected.models.map(model => model.id));
+  const missing = only.filter(id => !known.has(`kit-${id}`) && !known.has(id));
+  if (missing.length) throw new Error(`Modèles inconnus : ${missing.join(', ')}`);
+}
+const picked = only ? collected.models.filter(model => only.includes(model.id) || only.includes(model.id.replace(/^kit-/, ''))) : collected.models;
+const models = picked.map(model => {
   const a = model.audit;
   const visible = a.conflicts.filter(conflict => conflict.visible);
   const open = visible.filter(conflict => !conflict.solved);
@@ -103,8 +115,9 @@ writeFileSync(join(out, 'models.json'), JSON.stringify({ ...summary, models: fig
 // One array, one model per line: the page fetches it beside itself.
 writeFileSync(join(out, 'review-data.json'), `[\n${models.map(model => JSON.stringify(model)).join(',\n')}\n]\n`);
 const template = readFileSync(join(here, 'page.html'), 'utf8');
-const meta = { commit, date: summary.date, rooms: collected.rooms, ...(review ? { round: review.round + 1, previousDate: review.date } : {}) };
-writeFileSync(join(out, 'review.html'), template.replace('/*__META__*/null', () => JSON.stringify(meta)));
+const meta = { commit, date: summary.date, rooms: collected.rooms, ...(review ? { round: review.round + 1, previousDate: review.date } : {}), ...(batch ? { batch } : {}), ...(title ? { title } : {}) };
+const page = template.replace('/*__META__*/null', () => JSON.stringify(meta));
+writeFileSync(join(out, 'review.html'), title ? page.replace(/<title>[^<]*<\/title>/, () => `<title>${title.replace(/[<&]/g, '')}</title>`) : page);
 
 const total = models.reduce((sum, model) => sum + model.triangles, 0);
 const kept = models.reduce((sum, model) => sum + model.kept, 0);
