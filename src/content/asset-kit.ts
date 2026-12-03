@@ -59,6 +59,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'eye-chart': '#f4f4f0', stethoscope: '#2a5f9e', 'pill-bottles': '#a0581e', 'patient-monitor': '#d9dde0',
   defibrillator: '#2e9e5b', 'medical-waste-bin': '#f2c230', 'exam-lamp': '#e8eef0', 'hand-basin': '#bfe0e6',
   'treatment-cart': '#5a8fb0', 'xray-viewer': '#d9dde0', crutches: '#9aa3a9', 'oxygen-cylinder': '#3f8f6a',
+  'lab-bench': '#d9dde0', 'fume-hood': '#e8eef0', centrifuge: '#e8eef0', incubator: '#d9dde0', 'specimen-jars': '#d9c77a',
+  'nitrogen-dewar': '#b9c2c7', glovebox: '#b9c2c7', 'safety-shower': '#e2c23c', 'chemical-cabinet': '#f2c230',
+  'petri-dishes': '#e9d27a', 'test-tube-rack': '#e8eef0', 'pipette-stand': '#8fb3d9', 'bunsen-burner': '#6c7a83',
+  'precision-balance': '#e8eef0', 'lab-stool': '#2a3f5f', 'stirrer-hotplate': '#e8eef0', 'periodic-table': '#f4f4f0',
+  'lab-coat': '#f2f4f5', 'distillation-setup': '#b4e3ee', autoclave: '#b9c2c7',
 };
 
 const logic: MechanismType[] = [
@@ -298,6 +303,27 @@ export const kitAssets = {
   'xray-viewer': { label: 'Négatoscope', size: [0.8, 0.55, 0.1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   crutches: { label: 'Béquilles', size: [0.32, 1.25, 0.25], category: 'décor', mechanisms: [], decor: true },
   'oxygen-cylinder': { label: 'Bouteille d’oxygène sur chariot', size: [0.35, 1.2, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
+  // Lot 7 : labo scientifique (docs/38).
+  'lab-bench': { label: 'Paillasse de laboratoire', size: [1.8, 1.5, 0.75], category: 'décor', mechanisms: [], decor: true },
+  'fume-hood': { label: 'Sorbonne', size: [1.2, 2.2, 0.8], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  centrifuge: { label: 'Centrifugeuse', size: [0.45, 0.35, 0.5], category: 'décor', mechanisms: [], decor: true },
+  incubator: { label: 'Incubateur', size: [0.7, 0.9, 0.65], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'specimen-jars': { label: 'Bocaux d’échantillons', size: [0.4, 0.25, 0.15], category: 'décor', mechanisms: ['item'], decor: true },
+  'nitrogen-dewar': { label: 'Bonbonne d’azote liquide', size: [0.45, 0.9, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
+  glovebox: { label: 'Boîte à gants', size: [1.2, 1.1, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'safety-shower': { label: 'Douche de sécurité et rince-œil', size: [0.7, 2.3, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'chemical-cabinet': { label: 'Armoire à produits inflammables', size: [0.6, 1, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'petri-dishes': { label: 'Boîtes de Petri', size: [0.12, 0.06, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
+  'test-tube-rack': { label: 'Portoir à tubes à essai', size: [0.25, 0.14, 0.08], category: 'décor', mechanisms: ['item'], decor: true },
+  'pipette-stand': { label: 'Support de micropipettes', size: [0.2, 0.3, 0.12], category: 'décor', mechanisms: [], decor: true },
+  'bunsen-burner': { label: 'Bec Bunsen', size: [0.1, 0.18, 0.1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'precision-balance': { label: 'Balance de précision', size: [0.25, 0.32, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'lab-stool': { label: 'Tabouret de laboratoire', size: [0.4, 0.65, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'stirrer-hotplate': { label: 'Agitateur chauffant', size: [0.2, 0.12, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'periodic-table': { label: 'Tableau périodique', size: [1, 0.6, 0.01], category: 'décor', mechanisms: [], decor: true },
+  'lab-coat': { label: 'Blouse sur sa patère', size: [0.55, 1.1, 0.18], category: 'décor', mechanisms: [], decor: true },
+  'distillation-setup': { label: 'Montage de distillation', size: [0.7, 0.7, 0.3], category: 'décor', mechanisms: [], decor: true },
+  autoclave: { label: 'Autoclave', size: [0.6, 0.5, 0.6], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -422,6 +448,9 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'iv-stand': 'metal', crutches: 'metal', 'medical-scale': 'gloss', 'patient-monitor': 'gloss', defibrillator: 'gloss',
   'medical-waste-bin': 'gloss', 'hand-basin': 'gloss', 'treatment-cart': 'gloss', 'oxygen-cylinder': 'gloss', stethoscope: 'gloss',
   'pill-bottles': 'gloss', 'eye-chart': 'matte', 'folding-screen': 'matte',
+  'fume-hood': 'gloss', centrifuge: 'gloss', incubator: 'gloss', 'nitrogen-dewar': 'metal', glovebox: 'metal', autoclave: 'metal',
+  'chemical-cabinet': 'gloss', 'specimen-jars': 'gloss', 'petri-dishes': 'gloss', 'test-tube-rack': 'gloss', 'bunsen-burner': 'metal',
+  'precision-balance': 'gloss', 'stirrer-hotplate': 'gloss', 'distillation-setup': 'gloss', 'periodic-table': 'matte', 'lab-coat': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

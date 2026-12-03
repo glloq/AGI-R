@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, darkSteel, fitted, glass, hazard, paper, rod, shades, skin, slab, steel, stroke, tri, white,
+  alarm, black, caster, darkSteel, fitted, glass, hazard, paper, rod, shades, skin, slab, starBase, steel, stroke, tri, white,
   type Builder,
 } from './parts';
 
@@ -18,28 +18,6 @@ const frameGray = rgb('#c9ced2');
 const amber = rgb('#a0581e');
 const blue = rgb('#2a5f9e');
 const bone = rgb('#d9dde0');
-
-/** Caster wheel turning about x, resting on the floor at (x, z). */
-function caster(m: Mesher, x: number, z: number, y0: number, r: number) {
-  m.prism([0, y0 + r, z], 0, x - 0.4 * r, x + 0.4 * r, r, 8, black);
-}
-
-/** Five-legged base on casters (drip stand, examination lamp); returns the height of its hub top. */
-function starBase(m: Mesher, [w, h, d]: Vec3, color: RGB) {
-  const y0 = -h / 2;
-  const r = Math.min(0.03, 0.06 * Math.min(w, d), 0.03 * h);
-  const half = Math.min(0.012, 0.4 * r);
-  const reach = 0.5 * Math.min(w, d) - 1.2 * r;
-  const y = y0 + 2 * r + half;
-  for (let k = 0; k < 5; k++) {
-    const a = Math.PI / 2 + 2 * Math.PI * k / 5;
-    const [x, z] = [reach * Math.cos(a), reach * Math.sin(a)];
-    rod(m, [0, y, 0], [x, y, z], half, color);
-    caster(m, x, z, y0, r);
-  }
-  m.prism([0, 0, 0], 1, y - half, y + 3 * half, 2.5 * half, 8, color);
-  return y + 3 * half;
-}
 
 /** Greek cross facing +z, arms of half-length `a`: vertical bar and two side arms, no overlap. */
 function cross(m: Mesher, cx: number, cy: number, a: number, z: number, color: RGB) {

@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 7 : labo scientifique (2026-12-03)
+
+Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (collection `verdicts-decor-7`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Vingt modèles procéduraux** pour le labo scientifique, tous sans mécanique nouvelle.
+  - Kit à 245 modèles ; 4 737 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
+  - Quatre voyants `lamp` : sorbonne (plafond), incubateur (fond), bec Bunsen (flamme), agitateur chauffant (plaque).
+  - Quatre objets saisissables (bocaux, boîtes de Petri, portoir à tubes) et un bloc poussable (bonbonne d’azote).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-7.ts`. La roulette et le piètement à cinq branches passent de `assets-decor-6.ts` dans `parts.ts`, partagés par les lots 6 et 7 (géométrie du lot 6 inchangée).
+- **Vitres.** Aucune vitre transparente : cadres seuls (sorbonne, balance) ou vitre fumée opaque (boîte à gants, centrifugeuse) ; verrerie opaque pâle, liquide sur la face avant.
+- **Studio.** Deux modèles muraux ; un modèle plat non solide. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 456 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - E2E_LOT7
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; flamme et plaque chauffante sans effet sur le niveau ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du lot 7, puis reprises ; lots 6 et 7 sur `main` sur votre feu vert.
+  2. Pistes restantes de docs/38 (sanitaires, serre, abandon, structure).
+  3. Une scène Lab de présentation des lots 1 à 7.
+
 ## Nouveaux modèles du kit, lot 6 : infirmerie (2026-12-03)
 
 Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (collection `verdicts-decor-6`).

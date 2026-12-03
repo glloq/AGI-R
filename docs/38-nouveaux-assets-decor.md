@@ -250,15 +250,55 @@ Limites du lot 6 :
 - Les portes vitrées de l’armoire à pharmacie n’ont que leurs cadres : pas de vitre, pour que les flacons restent lisibles dans tous les profils.
 - La poche de perfusion, la tubulure et le débitmètre sont opaques ; aucun liquide ne coule.
 
+## Lot 7 : labo scientifique, construit, en revue
+
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : le labo scientifique, autour du microscope et du portoir à béchers) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (verdicts dans la collection `verdicts-decor-7`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Paillasse de laboratoire (`lab-bench`) | 1,80 × 1,50 × 0,75 | 382 | décor | Trois tiroirs et deux portes, plan noir, étagère à réactifs et sept flacons, robinet et vanne de gaz, cahier ouvert | 🟡 |
+| Sorbonne (`fume-hood`) | 1,20 × 2,20 × 0,80 | 262 | voyant (`lamp`) | Le plafond de l’enceinte s’allume sur signal ; guillotine à mi-hauteur (cadre seul), voyant de débit, verrerie à l’intérieur, gaine | 🟡 |
+| Centrifugeuse (`centrifuge`) | 0,45 × 0,35 × 0,50 | 144 | décor | Couvercle rond à hublot, afficheur vide, deux touches, bouton | 🟡 |
+| Incubateur (`incubator`) | 0,70 × 0,90 × 0,65 | 252 | voyant (`lamp`) | Le fond s’allume sur signal ; porte à fenêtre, deux niveaux de boîtes de Petri, afficheur | 🟡 |
+| Bocaux d’échantillons (`specimen-jars`) | 0,40 × 0,25 × 0,15 | 112 | objet (`item`) | Trois bocaux carrés : grenouille, cerveau, serpent enroulé, étiquettes | 🟡 |
+| Bonbonne d’azote liquide (`nitrogen-dewar`) | 0,45 × 0,90 × 0,45 | 304 | bloc poussable | Sur chariot à roulettes ; poignées, bouchon, étiquette bleue, triangle de danger | 🟡 |
+| Boîte à gants (`glovebox`) | 1,20 × 1,10 × 0,70 | 348 | décor | Sur piètement ; vitre fumée, deux hublots à gants, sas latéral à volant, manomètre | 🟡 |
+| Douche de sécurité et rince-œil (`safety-shower`) | 0,70 × 2,30 × 0,60 | 320 | décor | Pommeau et tirette, vasque rince-œil à palette, panneau vert | 🟡 |
+| Armoire à produits inflammables (`chemical-cabinet`) | 0,60 × 1,00 × 0,50 | 95 | décor | Deux portes jaunes, pictogrammes flamme et point d’exclamation, bande rouge, aérations | 🟡 |
+| Boîtes de Petri (`petri-dishes`) | 0,12 × 0,06 × 0,12 | 136 | objet (`item`) | Non solide ; pile de trois, la dernière ouverte sur la gélose : cinq colonies de couleur | 🟡 |
+| Portoir à tubes à essai (`test-tube-rack`) | 0,25 × 0,14 × 0,08 | 240 | objet (`item`) | Six tubes, liquides de couleurs et de niveaux différents, deux bouchés | 🟡 |
+| Support de micropipettes (`pipette-stand`) | 0,20 × 0,30 × 0,12 | 314 | décor | Trois micropipettes à poussoir bleu, jaune, rouge | 🟡 |
+| Bec Bunsen (`bunsen-burner`) | 0,10 × 0,18 × 0,10 | 114 | voyant (`lamp`) | La flamme bleue s’allume sur signal ; socle, bague d’air, arrivée de gaz et tuyau | 🟡 |
+| Balance de précision (`precision-balance`) | 0,25 × 0,32 × 0,40 | 154 | décor | Cage (cadres seuls), plateau et nacelle, afficheur vide, deux touches | 🟡 |
+| Tabouret de laboratoire (`lab-stool`) | 0,40 × 0,65 × 0,40 | 412 | décor | Piètement à roulettes, vérin, repose-pieds, assise ronde | 🟡 |
+| Agitateur chauffant (`stirrer-hotplate`) | 0,20 × 0,12 × 0,30 | 114 | voyant (`lamp`) | La plaque rougeoie sur signal ; deux boutons, voyants, bécher de liquide bleu gradué | 🟡 |
+| Tableau périodique (`periodic-table`) | 1,00 × 0,60 × 0,01 | 254 | décor | Mural ; blocs s, d, p, gaz nobles et bloc f en couleur, une case en rouge (période 4, colonne 8) | 🟡 |
+| Blouse sur sa patère (`lab-coat`) | 0,55 × 1,10 × 0,18 | 144 | décor | Murale ; revers, boutons, poches, deux stylos, badge de chercheur | 🟡 |
+| Montage de distillation (`distillation-setup`) | 0,70 × 0,70 × 0,30 | 388 | décor | Chauffe-ballon, ballon à demi plein, thermomètre, réfrigérant et tuyaux, erlenmeyer de recette, potences | 🟡 |
+| Autoclave (`autoclave`) | 0,60 × 0,50 × 0,60 | 248 | décor | Porte ronde à volant, afficheur, voyants, manomètre, soupape | 🟡 |
+
+Total du lot : 4 737 triangles pour vingt modèles, 237 en moyenne ; le plus lourd est le tabouret (412, sous le budget de 600).
+
+Placement dans le Studio : tableau périodique et blouse se posent au mur ; les boîtes de Petri ne bloquent pas le robot.
+
+Supports d’indices : niveaux et couleurs des tubes, colonies de la boîte ouverte, case rouge du tableau périodique, couleurs des poussoirs de micropipettes, contenu des bocaux, badge de la blouse.
+
+Vitres : aucune vitre transparente. La sorbonne et la balance n’ont que leurs cadres ; la boîte à gants et la centrifugeuse ont une vitre fumée opaque ; la verrerie est d’une teinte pâle opaque, et le liquide se lit sur sa face avant.
+
+Limites du lot 7 :
+
+- Indices figés dans la géométrie (niveaux, colonies, case rouge, couleurs) ; les rendre réglables demande une variante par entité.
+- La flamme du bec Bunsen et la plaque chauffante sont des voyants : elles s’allument, sans chaleur ni effet sur le reste du niveau.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
 
 | Groupe | Assets | Mécanique |
 |---|---|---|
-| Ceux d’avant | Blouse et casque sur une patère, mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
+| Ceux d’avant | Blouse et casque sur une patère (blouse : 🟡 lot 7), mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
 | Supports d’indices | Autocollants de danger, tube à plans | décor |
-| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote | décor ; vitres à vérifier côté rendu |
+| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote : 🟡 lot 7 | décor ; vitres en cadres seuls ou opaques |
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |

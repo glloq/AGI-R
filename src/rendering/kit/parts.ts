@@ -95,6 +95,28 @@ export function slab(m: Mesher, x: readonly [number, number], y: readonly [numbe
   m.box([(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color);
 }
 
+/** Caster wheel turning about x, resting on the floor at (x, z). */
+export function caster(m: Mesher, x: number, z: number, y0: number, r: number) {
+  m.prism([0, y0 + r, z], 0, x - 0.4 * r, x + 0.4 * r, r, 8, black);
+}
+
+/** Five-legged base on casters (drip stand, examination lamp); returns the height of its hub top. */
+export function starBase(m: Mesher, [w, h, d]: Vec3, color: RGB) {
+  const y0 = -h / 2;
+  const r = Math.min(0.03, 0.06 * Math.min(w, d), 0.03 * h);
+  const half = Math.min(0.012, 0.4 * r);
+  const reach = 0.5 * Math.min(w, d) - 1.2 * r;
+  const y = y0 + 2 * r + half;
+  for (let k = 0; k < 5; k++) {
+    const a = Math.PI / 2 + 2 * Math.PI * k / 5;
+    const [x, z] = [reach * Math.cos(a), reach * Math.sin(a)];
+    rod(m, [0, y, 0], [x, y, z], half, color);
+    caster(m, x, z, y0, r);
+  }
+  m.prism([0, 0, 0], 1, y - half, y + 3 * half, 2.5 * half, 8, color);
+  return y + 3 * half;
+}
+
 /** Seven-segment strokes of the digit `digit` in a cell centred on (x, y), facing +z at depth `z`. */
 const segments: Record<string, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
