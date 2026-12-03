@@ -1,0 +1,90 @@
+{
+  "batch": "decor-11",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "2dac91c",
+  "source": "https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP (collection verdicts-decor-11)",
+  "models": {
+    "kit-airlock-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-airlock-frame": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-airlock-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-badge-reader": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-bricked-doorway": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-bulkhead-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cell-bars": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-door-frame": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-door-threshold": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-door-wedge": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-elevator-doors": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-elevator-landing": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-floor-hatch": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-glass-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-intercom": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pass-through-hatch": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rollup-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-strip-curtain": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-vault-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wooden-door": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

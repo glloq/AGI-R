@@ -1,0 +1,91 @@
+{
+  "batch": "decor-10",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "21a028c",
+  "source": "https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf (collection verdicts-decor-10)",
+  "models": {
+    "kit-cage-ladder": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-changing-bench": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-dry-riser": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-duct-elbow": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-duct-straight": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fire-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-floor-grating": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-guard-rail": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hand-dryer": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-industrial-window": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-restroom-sign": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-shower-stall": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-sink-counter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-soap-dispenser": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-steel-column": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-toilet": {
+      "status": "redo",
+      "note": "",
+      "answer": "Refait : modèle public sans abattant, cuvette ovale, lunette ouverte, eau visible, réservoir posé sur la cuvette ; second passage."
+    },
+    "kit-toilet-cubicle": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-towel-dispenser": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-truss-beam": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-urinal": {
+      "status": "redo",
+      "note": "",
+      "answer": "Refait : coque en céramique creusée, joues hautes qui descendent vers une lèvre basse, fond et bonde, chasse chromée ; second passage."
+    }
+  }
+}

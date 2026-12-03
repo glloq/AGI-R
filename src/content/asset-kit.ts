@@ -74,6 +74,26 @@ export const kitColors: Readonly<Record<string, string>> = {
   'vision-camera': '#3a4148',
   'robot-vacuum': '#e8eef0', 'robot-controller': '#d9d4c7', 'printer-3d': '#3a4148', 'battery-pack': '#2a3f5f',
   'calibration-target': '#f4f4f0',
+  toilet: '#f2f4f5', urinal: '#f2f4f5', 'sink-counter': '#5f6b75', 'toilet-cubicle': '#4f7f9a', 'hand-dryer': '#e8eef0',
+  'towel-dispenser': '#e8eef0', 'soap-dispenser': '#e8eef0', 'shower-stall': '#4f8fb0', 'changing-bench': '#c9ced2',
+  'restroom-sign': '#2a5f9e', 'steel-column': '#5f7a8c', 'truss-beam': '#c0582b', 'duct-straight': '#b9c2c7',
+  'duct-elbow': '#b9c2c7', 'fire-door': '#b8322a', 'guard-rail': '#e2b13c', 'cage-ladder': '#e2b13c',
+  'floor-grating': '#7d8790', 'dry-riser': '#c0392b', 'industrial-window': '#3a4148',
+  'wooden-door': '#8a5a3a', 'glass-door': '#b9c2c7', 'vault-door': '#7d8790', 'bulkhead-door': '#5f7a6c',
+  'airlock-door': '#c9ced2', 'rollup-door': '#9aa3a9', 'cell-bars': '#3a4148', 'floor-hatch': '#7d8790',
+  'elevator-doors': '#b9c2c7', 'door-frame': '#d9d4c7', 'airlock-frame': '#5f6b75', 'airlock-panel': '#d9dde0',
+  'badge-reader': '#3a4148', intercom: '#b9c2c7', 'door-threshold': '#b9c2c7',
+  'door-wedge': '#e8742b', 'bricked-doorway': '#c9c3b8', 'pass-through-hatch': '#d9d4c7', 'elevator-landing': '#b9c2c7',
+  'ivy-wall': '#3f7a3a', cobweb: '#d9dde0',
+  'broken-glass': '#cfe3ea', puddle: '#7d95a3', 'scattered-papers': '#f4f4f0',
+  'weeds-tuft': '#5f8f3a',
+  'hanging-neon': '#d9dde0', 'leaking-barrel': '#2a5f9e',
+  'smashed-crate': '#a67c52',
+  'wake-pod': '#e8eef0',
+  'diagnostic-station': '#d9dde0', 'robot-lockers': '#7d8f99', 'test-track': '#4a5258', 'track-marks': '#3a342c',
+  'researcher-notebook': '#5a3a22', 'robot-parts-bin': '#2a5f9e', 'spare-track': '#3a3f44', 'eye-tray': '#3a4148',
+  'robot-crate': '#a67c52',
+ 
 };
 
 const logic: MechanismType[] = [
@@ -369,6 +389,68 @@ export const kitAssets = {
   'printer-3d': { label: 'Imprimante 3D', size: [0.5, 0.6, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'battery-pack': { label: 'Pack batterie de robot', size: [0.3, 0.15, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
   'calibration-target': { label: 'Mire de calibration sur pied', size: [0.6, 1.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  // Lot 10 : sanitaires et structure (docs/38).
+  toilet: { label: 'WC au sol', size: [0.4, 0.8, 0.7], category: 'décor', mechanisms: [], decor: true },
+  urinal: { label: 'Urinoir mural', size: [0.4, 0.6, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'sink-counter': { label: 'Meuble vasque double', size: [1.4, 0.95, 0.55], category: 'décor', mechanisms: [], decor: true },
+  'toilet-cubicle': { label: 'Cabine de WC', size: [0.9, 2, 1.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'hand-dryer': { label: 'Sèche-mains mural', size: [0.3, 0.3, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'towel-dispenser': { label: 'Distributeur d’essuie-mains', size: [0.3, 0.4, 0.12], category: 'décor', mechanisms: [], decor: true },
+  'soap-dispenser': { label: 'Distributeur de savon', size: [0.12, 0.2, 0.1], category: 'décor', mechanisms: [], decor: true },
+  'shower-stall': { label: 'Cabine de douche', size: [0.9, 2.1, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'changing-bench': { label: 'Banc de vestiaire à patères', size: [1.2, 1.8, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'restroom-sign': { label: 'Plaque sanitaires', size: [0.3, 0.2, 0.02], category: 'décor', mechanisms: [], decor: true },
+  'steel-column': { label: 'Poteau métallique en H', size: [0.3, 3, 0.3], category: 'structure', mechanisms: [], decor: true },
+  'truss-beam': { label: 'Poutre treillis', size: [3, 0.5, 0.1], category: 'structure', mechanisms: [], decor: true },
+  'duct-straight': { label: 'Gaine de ventilation droite', size: [1.5, 0.4, 0.5], category: 'structure', mechanisms: [], decor: true },
+  'duct-elbow': { label: 'Coude de gaine de ventilation', size: [0.6, 0.4, 0.6], category: 'structure', mechanisms: [], decor: true },
+  'fire-door': { label: 'Porte coupe-feu coulissante', size: [1, 2.1, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'guard-rail': { label: 'Garde-corps', size: [1.5, 1.1, 0.08], category: 'structure', mechanisms: [], decor: true },
+  'cage-ladder': { label: 'Échelle à crinoline', size: [0.8, 3, 0.8], category: 'structure', mechanisms: [], decor: true },
+  'floor-grating': { label: 'Caillebotis', size: [1, 0.04, 1], category: 'structure', mechanisms: [], decor: true },
+  'dry-riser': { label: 'Colonne sèche', size: [0.5, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'industrial-window': { label: 'Fenêtre d’atelier', size: [1.5, 1.2, 0.12], category: 'structure', mechanisms: [], decor: true },
+  // Lot 11 : portes, sas et trappes (docs/38). Les vantaux suivent le signal de leur porte ; les cadres restent en place.
+  'wooden-door': { label: 'Porte en bois à panneaux', size: [1, 2.2, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'glass-door': { label: 'Porte vitrée coulissante', size: [1, 2.2, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'vault-door': { label: 'Porte de coffre-fort ronde', size: [1.4, 1.4, 0.35], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'bulkhead-door': { label: 'Porte étanche à volant', size: [0.8, 1.8, 0.12], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'airlock-door': { label: 'Porte de sas pressurisé', size: [1.4, 2.4, 0.15], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'rollup-door': { label: 'Rideau métallique à lames', size: [2, 2.2, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'cell-bars': { label: 'Grille de cellule', size: [1, 2.1, 0.06], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'floor-hatch': { label: 'Trappe de sol', size: [0.8, 0.06, 0.8], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'elevator-doors': { label: 'Portes palières d’ascenseur', size: [1, 2.1, 0.06], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'door-frame': { label: 'Huisserie de porte', size: [1.2, 2.3, 0.2], category: 'structure', mechanisms: [], decor: true },
+  'airlock-frame': { label: 'Encadrement de sas', size: [2, 2.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'airlock-panel': { label: 'Pupitre de cycle de sas', size: [0.3, 0.4, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'badge-reader': { label: 'Lecteur de badge', size: [0.08, 0.14, 0.04], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  intercom: { label: 'Interphone de porte', size: [0.12, 0.25, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'door-threshold': { label: 'Seuil de porte en rampe', size: [1, 0.04, 0.3], category: 'structure', mechanisms: [], decor: true },
+  'door-wedge': { label: 'Cale de porte', size: [0.06, 0.04, 0.14], category: 'décor', mechanisms: ['item'], decor: true },
+  'bricked-doorway': { label: 'Porte murée', size: [1.2, 2.3, 0.25], category: 'structure', mechanisms: [], decor: true },
+  'pass-through-hatch': { label: 'Guichet passe-plat', size: [0.6, 0.5, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'elevator-landing': { label: 'Encadrement palier d’ascenseur', size: [1.6, 2.5, 0.2], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  // Lot 12 : abandon et ruine (docs/38). Jamais devant un indice.
+  'ivy-wall': { label: 'Lierre grimpant', size: [1.2, 1.6, 0.08], category: 'décor', mechanisms: [], decor: true },
+  cobweb: { label: 'Toile d’araignée', size: [0.6, 0.6, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'broken-glass': { label: 'Éclats de verre', size: [0.6, 0.03, 0.5], category: 'décor', mechanisms: [], decor: true },
+  puddle: { label: 'Flaque d’eau', size: [1, 0.01, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'scattered-papers': { label: 'Papiers éparpillés', size: [0.8, 0.01, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'weeds-tuft': { label: 'Herbes dans une fissure', size: [0.5, 0.25, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'hanging-neon': { label: 'Néon décroché', size: [1.2, 0.8, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'leaking-barrel': { label: 'Fût renversé qui fuit', size: [0.9, 0.6, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'smashed-crate': { label: 'Caisse éventrée', size: [0.6, 0.45, 0.6], category: 'décor', mechanisms: [], decor: true },
+  // Lot 13 : les robots d’avant (docs/38). Numéros peints = lore, pas un indice imposé.
+  'wake-pod': { label: 'Capsule de réveil', size: [0.7, 1, 0.9], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'diagnostic-station': { label: 'Poste de diagnostic', size: [0.8, 1.4, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'robot-lockers': { label: 'Casiers de robots', size: [1.2, 1, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'test-track': { label: 'Piste d’essai', size: [2, 0.04, 1], category: 'décor', mechanisms: [], decor: true },
+  'track-marks': { label: 'Traces de chenilles', size: [1.5, 0.01, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'researcher-notebook': { label: 'Carnet de chercheur', size: [0.22, 0.02, 0.16], category: 'décor', mechanisms: ['item'], decor: true },
+  'robot-parts-bin': { label: 'Bac de pièces de robot', size: [0.5, 0.3, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'spare-track': { label: 'Chenille de rechange', size: [0.12, 0.08, 0.4], category: 'décor', mechanisms: ['item'], decor: true },
+  'eye-tray': { label: 'Plateau d’yeux-caméras', size: [0.3, 0.05, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  'robot-crate': { label: 'Caisse d’expédition de robot', size: [0.6, 0.5, 0.6], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -450,6 +532,15 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
     // Top, drawer block (right) and panel leg (left): the robot passes under the free middle.
     return [box([0, 0.94, 0], [1, 1, 1]), box([0.67, 0, 0.04], [0.97, 0.94, 0.96]), box([0, 0, 0.04], [0.05, 0.94, 0.96]), box([0.06, 0.52, 0.04], [0.64, 0.94, 0.09])];
   }
+  // Frames (lot 11): jambs and head only, the opening stays free for the robot.
+  const frames: Partial<Record<KitAssetId, [jamb: number, head: number]>> = {
+    'door-frame': [0.1, 0.93], 'airlock-frame': [0.15, 0.86], 'elevator-landing': [0.1875, 0.84],
+  };
+  const frame = frames[asset];
+  if (frame) {
+    const [jamb, head] = frame;
+    return [box([0, 0, 0], [jamb, 1, 1]), box([1 - jamb, 0, 0], [1, 1, 1]), box([jamb, head, 0], [1 - jamb, 1, 1])];
+  }
   if (asset === 'chair') {
     const leg = 0.08 * Math.min(w, d);
     return [box([0, 0.47, 0], [1, 0.53, 1]), box([0, 0.53, 0.88], [1, 1, 1]), ...legs(leg / 2, leg, 0.47)];
@@ -504,6 +595,26 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   quadruped: 'gloss', 'lidar-scanner': 'gloss', 'teach-pendant': 'gloss', 'ai-compute-rack': 'gloss',
   'vision-camera': 'gloss', 'robot-vacuum': 'gloss', 'robot-controller': 'paint',
   'printer-3d': 'gloss', 'battery-pack': 'gloss', 'calibration-target': 'matte',
+  toilet: 'gloss', urinal: 'gloss', 'sink-counter': 'gloss', 'toilet-cubicle': 'matte', 'hand-dryer': 'gloss',
+  'towel-dispenser': 'gloss', 'soap-dispenser': 'gloss', 'shower-stall': 'gloss', 'changing-bench': 'matte',
+  'restroom-sign': 'gloss', 'steel-column': 'metal', 'truss-beam': 'metal', 'duct-straight': 'metal', 'duct-elbow': 'metal',
+  'fire-door': 'paint', 'guard-rail': 'metal', 'cage-ladder': 'metal', 'floor-grating': 'metal', 'dry-riser': 'paint',
+  'industrial-window': 'metal',
+  'wooden-door': 'matte', 'glass-door': 'metal', 'vault-door': 'metal', 'bulkhead-door': 'paint', 'airlock-door': 'paint',
+  'rollup-door': 'metal', 'cell-bars': 'metal', 'floor-hatch': 'metal', 'elevator-doors': 'metal', 'door-frame': 'matte',
+  'airlock-frame': 'paint', 'airlock-panel': 'gloss', 'badge-reader': 'gloss', intercom: 'metal',
+  'door-threshold': 'metal', 'door-wedge': 'matte', 'bricked-doorway': 'matte', 'pass-through-hatch': 'matte',
+  'elevator-landing': 'metal',
+  'ivy-wall': 'matte', cobweb: 'matte',
+  'broken-glass': 'gloss', puddle: 'gloss', 'scattered-papers': 'matte',
+  'weeds-tuft': 'matte', 'hanging-neon': 'metal',
+  'leaking-barrel': 'paint', 'smashed-crate': 'matte',
+ 
+  'wake-pod': 'gloss',
+  'diagnostic-station': 'gloss', 'robot-lockers': 'metal', 'test-track': 'matte', 'track-marks': 'matte',
+  'researcher-notebook': 'matte', 'robot-parts-bin': 'gloss', 'spare-track': 'matte', 'eye-tray': 'metal',
+  'robot-crate': 'matte',
+ 
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

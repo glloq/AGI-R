@@ -1,0 +1,100 @@
+{
+  "batch": "decor-13",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "d0169e2",
+  "source": "https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU (collection verdicts-decor-13)",
+  "models": {
+    "kit-arm-on-trestles": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-assembly-jig": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-blueprint-table": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-diagnostic-station": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-evolution-board": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-eye-tray": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-legged-proto": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-proto-r00": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-prototype-plaque": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-prototype-showcase": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-researcher-notebook": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-crate": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-lockers": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-parts-bin": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-spare-track": {
+      "status": "pending",
+      "note": "",
+      "answer": "Pas de verdict au premier passage ; présentée de nouveau au second."
+    },
+    "kit-test-bench": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-test-track": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-track-marks": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wake-pod": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wheeled-proto": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    }
+  }
+}
