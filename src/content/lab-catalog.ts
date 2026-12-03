@@ -80,6 +80,21 @@ const scenes: readonly LabScene[] = [
     load: () => import('./focus-lab').then(module => module.focusRoom()) },
   { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
     load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
+  // Reference scenes of the animation workshop (docs/39): open them in the Studio, mode « Animer », to read how they are made.
+  { key: 'anim-eclairage', label: 'ANIM-01 · Éclairage industriel', roomId: 'anim-01-lighting', guide: 'Le chenillard et le néon défectueux tournent seuls : ce sont des effets décoratifs. Actionnez « Mise sous tension » : les néons s’allument en séquence, puis la lampe de travail, une vraie lumière qui révèle la consigne et allume la cellule. Les tubes du mur ne font que luire : ils n’éclairent rien. « Alarme » lance le gyrophare et l’éclairage de secours ; coupez-la pour les arrêter.',
+    load: () => import('./animation-scenes').then(module => module.animationLightingRoom()) },
+  { key: 'anim-convoyeur', label: 'ANIM-02 · Convoyeur', roomId: 'anim-02-conveyor', guide: 'Au fond, le tapis décoratif défile sans rien transporter. Au milieu, « Marche » lance le convoyeur fonctionnel : il accélère, emporte la caisse (et le robot s’il monte dessus), puis s’arrête seul quand la caisse tombe sur la plaque. Essayez les trois vitesses, le sens inverse, et baissez la barrière : la caisse reste bloquée contre elle.',
+    load: () => import('./animation-scenes').then(module => module.animationConveyorRoom()) },
+  { key: 'anim-cellule', label: 'ANIM-03 · Cellule robotique', roomId: 'anim-03-cell', guide: 'Lancez le convoyeur : le bac arrive sur la plaque, le tapis s’arrête et le bras fait son cycle de prise et dépose. « Pause du bras » le fige, la cadence change sa vitesse, « Cycle manuel » le relance. Dans le Studio, mode « Animer » : chaque segment du bras est une piste de rotation autour de son pivot, et les poses se capturent en tournant les pièces.',
+    load: () => import('./animation-scenes').then(module => module.animationCellRoom()) },
+  { key: 'anim-sequence', label: 'ANIM-04 · Séquence industrielle', roomId: 'anim-04-sequence', guide: '« Départ cycle » allume la ligne, puis la séquence attend « Carter fermé ». Le tapis tourne alors cinq secondes pendant que la balise clignote, la presse descend, la porte s’ouvre. « Arrêt » met tout en pause et le relâcher reprend ; « Remise à zéro » interrompt et remet la ligne au départ.',
+    load: () => import('./animation-scenes').then(module => module.animationSequenceRoom()) },
+  { key: 'anim-cinematique', label: 'ANIM-05 · Cinématique', roomId: 'anim-05-cinematic', guide: 'L’interrupteur vert lance un survol de la salle par la caméra : il peut être passé [Entrée]. Le bleu lance une cinématique où R-01 tourne la tête, roule jusqu’à la commande de la porte et l’actionne lui-même, suivi puis zoomé par la caméra ; les commandes vous sont rendues à la fin.',
+    load: () => import('./animation-scenes').then(module => module.animationCinematicRoom()) },
+  { key: 'anim-charge', label: 'ANIM-06 · Banc de charge', roomId: 'anim-06-stress', guide: 'Le bouton à crans choisit le nombre d’animations en même temps : 0, 10, 50, 100, 250 ou 500 (une animation = une propriété d’un objet). Affichez les statistiques pour lire le coût. 500 animations ne sont pas un besoin de jeu : le banc sert à mesurer les limites.',
+    load: () => import('./animation-stress').then(module => module.animationStressRoom()) },
+  { key: 'anim-enigme', label: 'ANIM-07 · Énigme temporelle', roomId: 'anim-07-puzzle', guide: 'La salle est hors tension. Faites amener la caisse de fusibles par le convoyeur. Lisez la consigne que la lampe de travail révèle, arrêtez le cadran au bon moment, photographiez le plan [E en vue robot], gardez la photo sur la disquette vierge, puis donnez-la au projecteur.',
+    load: () => import('./animation-scenes').then(module => module.animationPuzzleRoom()) },
 ];
 
 /**

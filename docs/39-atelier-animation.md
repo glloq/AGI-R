@@ -1,0 +1,648 @@
+# 39 — Atelier d'animation, de séquences et de cinématiques (lots AN-00 à AN-16)
+
+Date : 2026-12-03. Contrats en vigueur que ce document précise sans les remplacer : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [14 Chargement adaptatif](14-adaptive-loading.md), [15 Objectifs du bac à sable](15-sandbox-objectives.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [37 Modèles importés](37-modeles-importes.md). Décision : [ADR 0062](adr/0062-atelier-animation.md). Guide d'auteur : [40 Guide des animations](40-guide-animations.md).
+
+État : **implémenté et testé** (unitaire, intégration, navigateur en rendu logiciel). **Rien n'est qualifié sur matériel** : ce conteneur n'a ni carte graphique ni ancien PC. Les mesures du § 12 disent pour chacune d'où elle vient.
+
+Un auteur anime les objets d'un niveau dans AGI-R Lab (mode « Animer ») : clés, comportements prêts à l'emploi, convoyeurs, séquences reliées aux signaux, cinématiques. Tout est donnée JSON de la salle (schéma v25). Le jeu, le Studio et l'aperçu lisent ces données avec **le même moteur**.
+
+## 1. Où y accéder
+
+| Action | Où |
+|---|---|
+| Animer un objet, poser des clés, régler un comportement | Studio, bouton « Animer » de la barre du haut |
+| Relier une animation à un bouton, une plaque, un capteur | Onglet « Logique » du panneau « Animer », ou les blocs « Animation », « État d'animation », « Valeur d'animation » du catalogue |
+| Poser un convoyeur qui transporte | Catalogue → « Convoyeur » |
+| Régler une cinématique (caméras, verrou des commandes, passage) | Mode « Animer » → bibliothèque → « Caméras », réglages de l'animation → « Cinématique » |
+| Voir les scènes de référence | Lab → catalogue → ANIM-01 à ANIM-07 |
+| Mesurer | `npm run bench:anim`, scène ANIM-06, onglet « Diagnostic » |
+
+## 2. Audit de l'existant (lot AN-00)
+
+Ce qui existait avant le chantier, et ce qu'il en a été fait. Rien n'a été dupliqué : l'atelier ajoute un moteur de lecture et un éditeur, et se branche sur le reste.
+
+| Besoin | Existant avant | Décision |
+|---|---|---|
+| Temps | Tick fixe de 30 Hz (`core/clock.ts`), `World.step` | **Réutilisé.** Le moteur d'animation n'a ni horloge ni minuteur : il avance au tick du monde |
+| Rendu | Rendu à la demande, 20 images par seconde, 30 au plus (`apps/session.ts`, docs/03) | **Réutilisé.** Le lieur visuel dit si une valeur a changé ; sinon aucune image n'est dessinée |
+| Signaux | Graphe de signaux oui/non et nombres (`runtime/signals.ts`, docs/35), traits des mécanismes | **Réutilisé.** Un contrôleur d'animation est un mécanisme ordinaire, avec des entrées et une sortie |
+| Mouvements simulés | Portes, plateformes, coulisses, chariots, ascenseurs (`runtime/world.ts`, `elevators.ts`) | **Conservés.** Une animation ne remplace pas un mécanisme : le registre refuse `motion.offset` sur un objet qui en a un |
+| Séquence d'activations | Mécanisme `sequence` (ordre d'appuis, `runtime/sequence.ts`) | **Conservé**, sans rapport : il valide un ordre, il ne joue rien dans le temps |
+| Hiérarchie | Lien `parent` entre entités, arbre de scène (`content/hierarchy.ts`) | **Réutilisé** pour entraîner les enfants d'un objet animé (visuel) |
+| Modèles articulés | Mécanisme `articulated`, pièces et clips GLB, `ModelRig` (docs/37) | **Réutilisé.** La propriété `model.part` pilote une pièce ou un clip du modèle |
+| Humeurs de R-01 | `runtime/robot-mood.ts` (docs/36) | **Réutilisé** par l'événement `react` |
+| Sons | `audio/cues.ts` | **Réutilisé** par l'événement `sound` (liste fermée) |
+| Capacités du robot | Chenilles, cou, lampe, saut, pince (`tracked-drive.ts`, `gripper.ts`…) | **Réutilisées.** Une piste « robot » passe par elles : rien ne téléporte R-01 |
+| Caméra | Une caméra de jeu (`orbit-camera.ts`) | **Conservée, unique.** Les caméras virtuelles sont des données ; la cinématique pose la caméra du jeu |
+| Lumières et ombres | `rendering/room-lights.ts`, budget de lumières, politiques d'ombre (docs/38) | **Réutilisé.** Intensité et couleur animées ne redessinent pas les ombres ; `light.on` passe par la simulation |
+| Lots statiques | Regroupement des décors fixes (`content/static-entity.ts`, `level-manifest.ts`) | **Étendu** : un décor animé sort du lot |
+| Sauvegarde | Instantané du monde (`runtime/world-snapshot.ts`), points de reprise | **Étendu** : état des lecteurs et des convoyeurs |
+| Migrations | Chaîne v1 → v24 de `content/room.ts` | **Étendu** : v24 → v25, données optionnelles seulement |
+| Éditeur | Document de salle, annuler/rétablir, sélection, poignées, inspecteur généré (`apps/sandbox-editor.ts`, `entity-fields.ts`) | **Réutilisé.** Pas de second éditeur ni de seconde scène : même document, même historique |
+| Diagnostic | Contrôles de niveau (`content/level-checks.ts`), « Pourquoi ? » | **Étendu** : validation croisée et conflits d'écriture |
+| Catalogue du Lab | `content/lab-catalog.ts`, objectifs (`sandbox-objectives.ts`) | **Réutilisé** pour les sept scènes de référence |
+| Mesure | `tools/engine-audit` (bancs Node et navigateur) | **Étendu** : `animation-bench.test.ts` |
+
+Ce qui n'existait pas et a été ajouté : des clés éditées dans le navigateur, un registre des propriétés animables, des comportements procéduraux, un convoyeur fonctionnel, des blocs de lecture pour le graphe de signaux, des cinématiques, et l'éditeur.
+
+## 3. Architecture
+
+Le découpage suit les couches du dépôt (`core ← content ← runtime ← rendering ← apps`). Aucune couche ne connaît celle qui la suit.
+
+```mermaid
+flowchart TB
+  subgraph content["content/animation — données"]
+    schema["schema.ts<br/>clips, pistes, caméras"]
+    props["properties.ts<br/>registre des propriétés"]
+    behav["behaviours.ts<br/>comportements"]
+    easing["easing.ts"]
+    validate["validate.ts<br/>références, conflits"]
+    edit["edit.ts · presets.ts<br/>opérations pures"]
+  end
+  subgraph runtime["runtime/animation — simulation"]
+    compile["compile.ts<br/>clips compilés"]
+    engine["engine.ts<br/>un lecteur par clip"]
+    conveyors["conveyors.ts"]
+  end
+  world["runtime/world.ts<br/>tick 30 Hz, signaux, collisions, instantané"]
+  subgraph rendering["rendering/animation — image"]
+    binder["binder.ts<br/>liaisons visuelles"]
+    belt["belt.ts<br/>tapis"]
+  end
+  view["rendering/view.ts"]
+  session["apps/session.ts<br/>rendu à la demande, cinématique"]
+  subgraph studio["apps/animation-editor — Studio"]
+    dock["index.ts · panes.ts · timeline.ts"]
+    preview["preview.ts<br/>moteur d'aperçu"]
+    guides["guides.ts"]
+  end
+  content --> compile --> engine
+  engine <--> world
+  conveyors <--> world
+  engine --> binder --> view --> session
+  belt --> view
+  edit --> dock
+  dock --> preview --> engine
+  session --> dock
+```
+
+| Module | Rôle | Taille |
+|---|---|---|
+| `content/animation/schema.ts` | Schéma des clips, pistes, caméras ; limites | 203 lignes |
+| `content/animation/properties.ts` | Registre typé de ce qu'une animation peut changer | 173 |
+| `content/animation/behaviours.ts` | Comportements évalués depuis le temps seul | 210 |
+| `content/animation/easing.ts` | Interpolations, angles | 118 |
+| `content/animation/validate.ts` | Références croisées avec la salle, conflits d'écriture | 299 |
+| `content/animation/edit.ts`, `presets.ts` | Opérations d'édition pures, comportements prêts à l'emploi | 671, 217 |
+| `runtime/animation/compile.ts` | Clips aplatis, curseurs de clés | 367 |
+| `runtime/animation/engine.ts` | Lecteurs, portes, priorités, contrôleurs, cinématique | 942 |
+| `runtime/animation/conveyors.ts` | Convoyeur fonctionnel | 80 |
+| `rendering/animation/binder.ts`, `belt.ts` | Écriture des valeurs sur les objets Three.js | 421, 87 |
+| `apps/animation-editor/*` | Mode « Animer » (chargé à la demande) | 3 330 |
+
+Le mode « Animer » est un morceau chargé à la demande : un joueur ne le télécharge jamais.
+
+### 3.1 Deux domaines, deux cadences
+
+C'est la règle qui garde le système léger.
+
+| | Fonctionnel | Visuel |
+|---|---|---|
+| Ce que c'est | Ce dont une énigme peut dépendre : solide qui bouge, lumière allumée, signal, convoyeur | Ce qui ne change que l'image : rotation, échelle, émission, couleur, opacité, défilement, intensité |
+| Quand | À chaque tick de simulation (30 par seconde) | Quand la vue dessine (20 images par seconde, 30 au plus) |
+| Où | `runtime/animation/engine.ts`, par le monde | `rendering/animation/binder.ts`, par la vue |
+| Déterministe | Oui : fonction du nombre de ticks | Oui : fonction du temps du monde |
+| Dans la sauvegarde | Oui | Non (recalculé) |
+| Dépend du profil graphique | **Non, jamais** | Non (les mêmes valeurs ; « animations réduites » calme les clignotements rapides) |
+
+Un clip d'ambiance (boucle sans fin, démarrée avec le niveau, faite de pistes visuelles que rien ne commande) n'a **aucun état** : il se lit depuis le temps du monde, ne coûte rien à la simulation et n'entre pas dans la sauvegarde.
+
+### 3.2 Ordre dans un tick
+
+```mermaid
+sequenceDiagram
+  participant W as Monde (tick 30 Hz)
+  participant C as Contrôleurs
+  participant L as Lecteurs
+  participant S as Solides
+  participant G as Graphe de signaux
+  W->>C: lit les signaux du tick précédent
+  C->>L: démarre, arrête, met en pause, règle la vitesse
+  L->>L: avance (une porte d'attente peut retenir)
+  L->>S: déplace les solides si rien ne bloque
+  L->>W: événements (son, humeur, autre clip, robot)
+  L->>G: sorties : lumières, contrôleurs, blocs de lecture
+  W->>W: ascenseurs, convoyeurs, robot, plaques et zones
+```
+
+Un contrôleur lit les signaux du tick précédent : une boucle « animation → signal → animation » avance d'un tick par tour, elle ne peut pas tourner sans fin dans un tick.
+
+### 3.3 Chemin d'une image
+
+```mermaid
+flowchart LR
+  tick["Tick du monde"] --> rev{"Une valeur<br/>a changé ?"}
+  rev -- non --> idle["Aucune image<br/>data-render-state = idle"]
+  rev -- oui --> bind["Lieur : écrit position,<br/>matériau, lumière"]
+  bind --> draw["Une image<br/>(20/s, 30 au plus)"]
+```
+
+Le lieur garde la dernière valeur écrite de chaque propriété. Une valeur inchangée coûte une comparaison et rien d'autre. Un clip fini qui tient sa dernière pose n'écrit plus rien : le rendu revient au repos.
+
+## 4. Données (schéma v25)
+
+Une salle porte un bloc optionnel `animations` :
+
+```json
+{
+  "animations": {
+    "clips": [{
+      "id": "barriere", "label": "Barrière", "duration": 2, "loop": "none", "end": "hold",
+      "tracks": [{
+        "id": "leve", "type": "keys", "targets": ["barrier"], "property": "transform.rotation",
+        "pivot": [-0.9, 0, 0],
+        "keys": [{ "t": 0, "v": [0, 0, 0] }, { "t": 2, "v": [0, 0, 80], "ease": "ease-in-out" }]
+      }]
+    }],
+    "cameras": []
+  }
+}
+```
+
+Limites, identiques dans tous les profils : 64 clips par salle, 32 pistes par clip, 256 clés par piste, 32 cibles par piste, 16 caméras, 600 s par clip, 4 niveaux de sous-séquences.
+
+**Migration v24 → v25** : explicite (`content/room.ts`), elle n'ajoute que des données optionnelles. Une salle sans animation reste identique et ne crée aucun moteur d'animation (`World.animation` vaut `undefined`).
+
+**Aucun code dans les contenus** : une piste nomme une propriété du registre, un comportement de la bibliothèque ou une action d'une liste fermée. Ni chemin de script, ni expression.
+
+### 4.1 Réglages d'un clip
+
+| Champ | Effet |
+|---|---|
+| `duration`, `delay`, `speed`, `phase` | Durée, retard du premier départ, vitesse, décalage de départ |
+| `loop` : `none`, `loop`, `ping-pong` ; `repeat` | Boucle, aller-retour, nombre de passages |
+| `end` : `hold`, `reset` | À la fin : garder la dernière pose, ou rendre les valeurs de la salle |
+| `autoplay` | Démarre avec le niveau |
+| `priority` (−10 à 10) | Deux clips sur une même propriété : le plus prioritaire gagne, puis le dernier démarré |
+| `exclusive` : groupe + `interrupt`, `refuse`, `queue` | Clips qui ne jouent jamais ensemble |
+| `cinematic` : `lock` (`none`, `move`, `all`), `skippable` | Verrou des commandes, passage par Entrée |
+| `markers`, `folder` | Repères de la timeline, dossier de la bibliothèque |
+
+### 4.2 Pistes
+
+| Type | Contenu |
+|---|---|
+| `keys` | Clés d'une propriété sur 1 à 32 objets ; `blend: add`, `turn` (angles), `pivot`, `path: smooth`, `stagger` (décalage entre cibles) |
+| `behaviour` | Un comportement de la bibliothèque et ses paramètres, entre `start` et `end` |
+| `signal` | Un canal nommé (oui/non ou nombre) lu par le graphe de signaux |
+| `events` | Son, humeur, lecture d'un autre clip, attente d'un signal, attente d'un clip |
+| `camera` | Plans de la caméra de cinématique |
+| `robot` | Actions de R-01 par ses vraies capacités |
+| `sub` | Un autre clip joué dans celui-ci (vitesse, répétitions) |
+
+Chaque piste peut être muette (`enabled: false`), en solo, verrouillée, et rangée dans un groupe.
+
+Interpolations : `step`, `linear`, `ease-in`, `ease-out`, `ease-in-out`, `smoothstep`, `sine`, `bounce`, `elastic`. Angles : `raw` (tours complets gardés), `short`, `cw`, `ccw`, `slerp`.
+
+## 5. Registre des propriétés
+
+`content/animation/properties.ts` est la seule liste de ce qu'une animation peut changer. Chaque entrée dit le type, l'unité, les bornes, le contrôle d'inspecteur, le domaine, ce qu'un changement peut toucher (collisions, ombres, énigmes), la valeur neutre et pourquoi un objet la refuse. L'inspecteur du Studio est généré depuis ce registre ; `tests/animation-schema.test.ts` vérifie qu'il est fermé et cohérent (identifiants uniques, booléens sans interpolation, addition réservée aux nombres et aux vecteurs).
+
+| Propriété | Type | Domaine | Remarque |
+|---|---|---|---|
+| `motion.offset` | vecteur (m) | fonctionnel sur un solide, visuel sinon | Un solide s'arrête devant le robot et le porte |
+| `transform.rotation` | angles (°) | visuel | La collision ne tourne pas |
+| `transform.scale` | vecteur (×) | visuel | La collision ne change pas |
+| `light.on` | oui/non | fonctionnel | Capteurs de lumière et marquages révélés la suivent |
+| `light.intensity` | nombre (×) | visuel | Les capteurs ne la lisent pas ; les ombres ne sont pas recalculées |
+| `light.color` | couleur | visuel | |
+| `material.emission` | nombre (×) | visuel | Aucune lumière ni ombre de plus |
+| `material.color` | couleur | visuel | |
+| `material.opacity` | nombre | visuel | Un solide reste un obstacle |
+| `visible` | oui/non | visuel | Ne jamais cacher ainsi un indice nécessaire |
+| `uv.offset` | vecteur 2 (tour) | visuel | Défilement de texture, aucune géométrie ne bouge |
+| `model.part` | nombre 0–1 | visuel | Pièce ou clip d'un modèle importé |
+
+Un indice dont une énigme dépend doit passer par une propriété **fonctionnelle** (`light.on`, un solide, un signal). La règle d'AGENTS.md (« ne jamais retirer un indice nécessaire ») est tenue par construction : aucun profil ne change une valeur fonctionnelle, et les valeurs visuelles sont les mêmes dans tous les profils.
+
+## 6. Comportements
+
+Quatorze comportements procéduraux, évalués depuis le temps seul (aucun état, aucun tirage non reproductible) :
+
+| Famille | Comportements |
+|---|---|
+| Éclairage | `blink` clignotement, `pulse` pulsation, `flicker` scintillement, `neon` néon défectueux, `fade` fondu, `color-cycle` alternance de couleurs |
+| Rotation | `spin` rotation continue, `swing` oscillation, `index` rotation indexée |
+| Translation | `slide` va-et-vient, `steps` avance par paliers, `shake` vibration |
+| Matière | `scroll` défilement, `frames` suite d'images |
+
+Vingt et un **comportements prêts à l'emploi** (`presets.ts`) les assemblent pour l'auteur : clignotement, pulsation, scintillement, néon défectueux, chenillard, gyrophare, alternance de couleurs, montée en puissance, urgence, ventilateur, engrenages, plateau indexé, balancier, va-et-vient, vibration, porte coulissante, vérin, plateforme élévatrice, barrière levante, défilement de texture, disparition en fondu. Un préréglage crée de vraies pistes, que l'auteur peut ensuite modifier ; ce n'est pas une boîte noire.
+
+« Animations réduites » (réglage du jeu, ou préférence du système) remplace les clignotements rapides par une valeur stable. Cela ne touche que les propriétés visuelles.
+
+## 7. Animations et logique
+
+Trois mécanismes relient un clip au graphe de signaux. Ce sont des entités ordinaires : on les relie comme un bouton à une porte.
+
+| Bloc | Entrées | Sortie |
+|---|---|---|
+| **Animation** (contrôleur) | `start`, `stop`, `reset` (front montant) ; `pause`, `enable`, `reverse` (niveau) ; `speed`, `progress` (nombres) | Oui tant que le clip joue |
+| **État d'animation** | — | Oui ou non selon le réglage : en cours, terminé, en pause, en attente, en erreur, a bouclé, ou un canal oui/non du clip |
+| **Valeur d'animation** | — | Un nombre selon le réglage : progression, temps, étape (repères franchis), passages, ou un canal numérique du clip |
+
+Mode `trigger` : `start` lance le clip. Mode `follow` : le clip va vers sa fin tant que l'entrée est vraie et revient quand elle est fausse (une barrière qui suit un interrupteur). `enable` à faux arrête le clip. `progress` relié : le temps ne court plus, le nombre place la tête de lecture.
+
+Dans un clip, une piste `events` peut **attendre** : `wait` retient le clip jusqu'à ce qu'un signal ait la valeur demandée, `wait-clip` jusqu'à la fin d'un autre clip ; un délai (`timeout`) décide ensuite de continuer ou d'arrêter. C'est ce qui fait une séquence industrielle (ANIM-04) sans une ligne de script.
+
+Le **convoyeur** (`conveyor`) est fonctionnel : il transporte les blocs poussables et le robot à la vitesse réglée (entrées `in`, `reverse`, `speed`), et sa sortie dit si quelque chose est dessus. Son tapis est une texture qui défile de la distance simulée : un appel de dessin, aucune géométrie animée.
+
+```mermaid
+flowchart LR
+  btn["Bouton, plaque,<br/>capteur, sélecteur"] -- "start / stop / pause /<br/>enable / reverse / speed / progress" --> ctrl["Bloc « Animation »<br/>(contrôleur)"]
+  ctrl --> clip["Clip"]
+  clip -- "solide, lumière" --> sim["Simulation"]
+  clip -- "canal (piste signal)" --> val["« Valeur d'animation »"]
+  clip -- "statut" --> st["« État d'animation »"]
+  ctrl -- "joue : oui/non" --> out["Porte, lampe, compteur,<br/>autre contrôleur…"]
+  st --> out
+  val --> out
+  sim -- "capteur de lumière,<br/>plaque de poids" --> btn
+```
+
+Déroulement d'une séquence (ANIM-04) : le clip attend, lance deux autres clips, attend la fin de l'un, puis conclut.
+
+```mermaid
+sequenceDiagram
+  participant B as Bouton « Départ »
+  participant C as Contrôleur
+  participant S as Clip « séquence »
+  participant G as Interrupteur de sécurité
+  participant T as Clip « tapis »
+  participant P as Presse, porte
+  B->>C: start (front montant)
+  C->>S: joue
+  S->>G: wait (signal vrai ?)
+  Note over S: tête de lecture retenue
+  G-->>S: vrai
+  S->>T: play
+  S->>T: wait-clip
+  T-->>S: terminé
+  S->>P: clés : presse, puis porte
+  S-->>C: canal « done » = vrai
+```
+
+### 7.1 Conflits
+
+Deux pistes qui écrivent la même propriété du même objet sont départagées dans l'ordre : priorité du clip, puis dernier démarré ; une piste `add` s'ajoute au lieu de remplacer. `animationConflicts` les liste dans l'onglet « Diagnostic » avec la règle qui s'applique (même animation, priorité, ordre de départ). Ce n'est pas une erreur : l'auteur décide en connaissance de cause. Les clips d'un même groupe exclusif ne sont pas en conflit, puisqu'ils ne jouent jamais ensemble.
+
+## 8. Cinématiques
+
+Une cinématique est un clip qui a un réglage `cinematic`. Pendant qu'elle joue : les commandes sont verrouillées (`move` : conduite et actions ; `all` : la caméra aussi), une piste `camera` enchaîne des plans sur des caméras virtuelles (coupe ou transition, suivi d'un objet ou du robot, orbite, champ, roulis), une piste `robot` fait agir R-01.
+
+- **Une seule caméra de rendu.** Une caméra virtuelle est une pose ; la session la donne à la caméra du jeu. Aucune seconde vue, aucune seconde passe.
+- **R-01 n'est jamais téléporté.** `goto`, `turn`, `look`, `head`, `jump`, `lamp`, `interact`, `grip` passent par ses capacités : il roule, il est bloqué par les murs, il met le temps qu'il faut. Une action impossible prend fin après son délai.
+- **Passage** (touche Entrée) : seulement si la cinématique ne fait ni agir le robot ni attendre. La validation refuse `skippable` sur un clip qui attend un signal ou fait agir le robot, car le monde ne peut pas sauter l'état que ces actions produisent.
+- Le passage est une action du monde (`cinematic-skip`), rejouable et déterministe comme les autres.
+
+### 8.1 Contrôleur de caméra
+
+```mermaid
+flowchart LR
+  track["Piste « camera »<br/>plans : t, caméra, transition"] --> pose["engine.cameraPose()<br/>pose interpolée au tick"]
+  cams["Caméras virtuelles<br/>position, cible ou suivi,<br/>champ, roulis, orbite"] --> pose
+  pose --> q{"Un plan cadre<br/>l'image ?"}
+  q -- oui --> game["Caméra du jeu<br/>= pose de la cinématique"]
+  q -- non --> orbit["Caméra du jeu<br/>= orbite ou vue robot"]
+  game --> one["Une seule passe de rendu"]
+  orbit --> one
+```
+
+La pose est calculée par la simulation (elle suit un objet ou le robot là où le monde les met) ; la session la lit quand elle dessine. La vue robot attend la fin du plan : R-01 est dessiné tant qu'une cinématique le filme.
+
+### 8.2 Couches du robot
+
+```mermaid
+flowchart TB
+  subgraph clip["Clip de cinématique"]
+    rt["Piste « robot »<br/>goto, turn, look, head, jump,<br/>lamp, interact, grip, react"]
+  end
+  rt -- "action qui dure :<br/>porte d'attente" --> drive["engine.robotDrive()<br/>consigne gaz + direction"]
+  rt -- "action immédiate" --> host["host.robot(action)"]
+  drive --> world["World.drive()<br/>chenilles, collisions, pentes"]
+  host --> caps["Capacités réelles :<br/>cou, lampe, saut, pince, interaction"]
+  rt -- "react" --> mood["Humeur (présentation)"]
+  lock["Verrou cinématique"] -. "annule les commandes du joueur" .-> world
+  world --> state["État du monde<br/>(sauvegardé, rejouable)"]
+  caps --> state
+  mood --> view["Vue seulement"]
+```
+
+Une action qui dure (`goto`, `turn`) tient le clip à une porte : la tête de lecture attend que le robot soit arrivé. Bloqué, il abandonne après son délai et le clip continue ou s'arrête, selon `otherwise`.
+
+## 9. Sauvegarde et rejeu
+
+L'instantané du monde porte l'état des lecteurs (statut, tête de lecture, retard, porte tenue, ordre de départ) et des convoyeurs. Il est absent quand tout est au repos. Les clips d'ambiance n'y sont pas : ils se recalculent depuis le temps. `tests/animation-engine.test.ts` et `tests/animation-scenes.test.ts` vérifient qu'un monde restauré au milieu d'un clip finit dans le même état qu'un monde qui n'a pas été interrompu.
+
+## 10. Mode « Animer » du Studio
+
+Pas de second éditeur : le mode ajoute un panneau sous la vue d'édition, une bibliothèque à gauche et un inspecteur à droite, sur le **même document** et le **même historique** (annuler/rétablir) que le reste du Studio.
+
+| Zone | Contenu |
+|---|---|
+| Transport | Lecture, pause, arrêt, tick suivant, vitesse, tête de lecture, enregistrement, « Poser une clé », « Clé auto » |
+| Comportements | Les 21 préréglages, grisés avec la raison quand l'objet sélectionné ne les accepte pas |
+| Timeline | Canvas 2D : pistes, clés, repères ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes |
+| Logique | Création et liaison des contrôleurs et des blocs de lecture ; signaux forcés |
+| Diagnostic | État des clips, remarques, conflits, compteurs (pas simulés et au repos, évaluations, visuels écrits ou inchangés), signaux forcés, journal borné et filtrable |
+| Bibliothèque | Animations par dossier, caméras, import/export `agi-r-animations` |
+| Inspecteur | Champs générés depuis le registre des propriétés et la définition des comportements |
+
+**Aperçu non destructif.** L'aperçu est une seconde instance du moteur du jeu (`AnimationEngine` en mode `preview`) qui rejoue le document édité. Il n'écrit rien dans la salle : quitter le mode ou arrêter la lecture rend chaque objet à sa pose. Deux modes : *isolé* (le clip ouvert seul) et *synchronisé* (tous les clips du niveau). L'aperçu avance sur la boucle de la session ; il n'a pas de minuteur et ne dépasse pas la cadence de rendu.
+
+```mermaid
+flowchart TB
+  doc["Document de la salle<br/>(annuler / rétablir)"] -- "à chaque modification" --> prev["Moteur d'aperçu<br/>AnimationEngine (preview)"]
+  loop["Boucle de la session<br/>(pas de minuteur propre)"] -- "ticks entiers" --> prev
+  prev --> binder["Lieur visuel du jeu"]
+  binder -- "écrit sur les objets<br/>de la vue d'édition" --> view["Vue d'édition"]
+  stop["Arrêt, sortie du mode"] --> restore["Lieur : rend chaque objet<br/>à la pose de la salle"]
+  restore --> view
+  prev -. "n'écrit jamais" .-> doc
+```
+
+**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture ; « Poser une clé » l'écrit (ou « Clé auto », désactivée par défaut).
+
+**« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal.
+
+**Aides visuelles** (trajectoires, pivots, poses fantômes, caméras) : tracées dans la vue d'édition seulement, jamais dans le jeu.
+
+**Fenêtres étroites.** Sous 1 200 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 46 % de la hauteur.
+
+![Mode « Animer » dans une fenêtre de 1024 × 600](assets/animer/taille-1024x600.jpg)
+
+## 11. Scènes de référence (lot AN-14)
+
+Sept scènes du catalogue du Lab, faites uniquement de données génériques. Chacune a ses objectifs (docs/15) et un test qui la résout dans le monde (`tests/animation-scenes.test.ts`).
+
+| Scène | Clé | Ce qu'elle montre |
+|---|---|---|
+| ANIM-01 Éclairage industriel | `anim-eclairage` | Montée en puissance, néon défectueux, chenillard, alarme ; lumière fonctionnelle qui révèle une consigne et excite un capteur |
+| ANIM-02 Convoyeurs | `anim-convoyeur` | Tapis décoratif (texture) et convoyeur fonctionnel, inversion, trois vitesses, barrière qui suit un signal |
+| ANIM-03 Cellule robotisée | `anim-cellule` | Bras articulé par parenté, cycle de 8 s lancé par une plaque, cadence réglable |
+| ANIM-04 Séquence industrielle | `anim-sequence` | Séquence avec attentes de signaux, sous-clips, arrêt et remise à zéro |
+| ANIM-05 Cinématiques | `anim-cinematique` | Survol passable (6 caméras), visite où R-01 roule et actionne un interrupteur |
+| ANIM-06 Banc de charge | `anim-charge` | 0, 10, 50, 100, 250, 500 animations d'un bouton |
+| ANIM-07 Énigme temporelle | `anim-enigme` | Convoyeur, lumière fonctionnelle, cadran à arrêter au bon moment, projecteur et disquette photo |
+
+ANIM-07 respecte le contrat optique (docs/27, docs/28) : une projection photo, aucun pixel lu, mêmes plafonds dans tous les profils.
+
+## 11 bis. Étendre le système
+
+Trois extensions sont prévues par la structure. Chacune se fait sans toucher au format des salles existantes.
+
+**Ajouter une propriété animable**
+1. L'ajouter à `definitions` dans `content/animation/properties.ts` : identifiant, libellé, description, type, bornes, contrôle, domaine, impact, valeur neutre, et la fonction `unavailable` qui dit quels objets la refusent et pourquoi.
+2. Écrire son **adaptateur**, dans la couche de son domaine :
+   - visuelle : un cas de plus dans `AnimationBinder.bind` (quel champ lié) et l'écriture correspondante dans `update` (`rendering/animation/binder.ts`), avec la valeur de repos rendue à la fin ;
+   - fonctionnelle : l'effet passe par `AnimationHost` (`runtime/animation/engine.ts`), donc par le monde ; il faut alors dire ce qui entre dans l'instantané.
+3. L'inspecteur, la timeline, la validation et le schéma la prennent du registre : rien à y ajouter.
+4. Tests : `tests/animation-binder.test.ts` ou `tests/animation-engine.test.ts`.
+
+**Ajouter un comportement**
+1. Une entrée dans `behaviours` (`content/animation/behaviours.ts`) : paramètres typés avec bornes et valeurs par défaut, et une fonction pure `(temps, paramètres) → valeur`. Pas d'état, pas de `Math.random` : un tirage vient du hachage déterministe d'une graine.
+2. Si « animations réduites » doit le calmer, donner sa valeur stable.
+3. Facultatif : un préréglage dans `presets.ts`, qui apparaît alors dans l'onglet « Comportements ».
+4. Test : `tests/animation-easing.test.ts` (valeurs à des instants donnés, périodicité).
+
+**Ajouter un type de piste**
+1. Un membre de plus dans `trackSchema` (`schema.ts`) ; si le type change ce qu'une salle peut contenir, c'est une nouvelle version du schéma de salle et une migration.
+2. Sa compilation dans `compile.ts` (y compris à l'intérieur d'une sous-séquence), son exécution dans `engine.ts`, ses références dans `validate.ts`.
+3. Ses éléments datés dans `timedItems` / `replaceItem` (`edit.ts`) : déplacement, copie, étirement et inversion fonctionnent alors dans la timeline sans autre code.
+4. Son formulaire dans `apps/animation-editor/inspector.ts`.
+
+## 12. Performances
+
+Chaque chiffre dit d'où il vient. **Aucun ne qualifie un matériel** : ce conteneur n'a pas de carte graphique, et aucun ancien PC n'a été testé.
+
+### 12.1 Nature des mesures
+
+| Ce qui est donné | Nature | Outil, données |
+|---|---|---|
+| Coût du moteur d'animation : tick, image (moyenne, p95, p99), écritures, allocations, ouverture | **Mesure réelle**, processeur seul (Node 22, machine de développement, sans WebGL) ; médiane de 5 passes de 1 800 ticks | `npm run bench:anim` → `docs/engine/data/animation-bench.json` |
+| Simulation des niveaux existants, avant et après le chantier | **Mesure réelle**, processeur seul ; état final comparé par empreinte | `npm run bench:sim` → `sim-bench-anim-avant.json`, `sim-bench-anim-apres.json` |
+| Images par seconde, temps de script, appels de dessin, triangles, objets WebGL, tas, dans la page | **Mesure réelle en rendu logiciel** (Chromium sans écran, SwiftShader, 1280×720) | `tools/engine-audit/animation-browser.mjs` → `animation-browser.json` |
+| Rendu des scènes existantes, avant et après | **Mesure réelle en rendu logiciel** | `tools/engine-audit/render-bench.mjs` → `render-bench-anim-avant.json`, `render-bench-anim-apres.json` |
+| Libération des ressources entre deux scènes | **Comptage exact** des objets WebGL créés et détruits | `tools/engine-audit/room-cycles.mjs` → `room-cycles-anim.json` |
+| Taille du code livré | **Mesure réelle** (`npm run build`) | `dist/assets` |
+| Temps de la carte graphique, mémoire vidéo en octets | **Non mesuré** : le rendu logiciel ne les donne pas | — |
+| Intel HD 4400 / HD 520, Firefox, écran 60 Hz réel | **Non réalisé** : aucun matériel | — |
+| Session de plus d'une heure, onglet masqué pendant une animation | **Non réalisé** | — |
+| 20 images par seconde, 30 au plus, sur la configuration minimale | **Objectif** de [docs/03](03-performance.md), non vérifié sur cette configuration | — |
+
+Une « valeur animée » est une propriété d'un objet. Le banc (ANIM-06) anime jusqu'à quatre propriétés de 125 objets.
+
+### 12.2 Coût du moteur, processeur seul
+
+Mélange de rotations (comportement), lueurs (comportement), déplacements (clés) et couleurs (clés), tous en boucle. « Tick » : un pas de simulation du monde entier (30 par seconde). « Image » : une mise à jour des liaisons visuelles (20 par seconde).
+
+| Valeurs animées | Tick (µs) | Image, moyenne (µs) | p95 (µs) | p99 (µs) | Pire image (µs) | Écritures par image | Alloué par image (ko) | Ouverture du monde (ms) | Liaison des visuels (ms) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 2,6 | 0,3 | 0,4 | 0,6 | 279 | 0 | 2,8 | 3,21 | 3,47 |
+| 10 | 1,4 | 24,4 | 30,4 | 49,1 | 1 942 | 10 | 10,9 | 2,63 | 2,89 |
+| 50 | 1,4 | 47,2 | 67,2 | 98,6 | 2 443 | 50 | 21,6 | 3,12 | 3,14 |
+| 100 | 1,2 | 72,4 | 98,1 | 132,1 | 2 596 | 100 | 35,2 | 2,3 | 2,61 |
+| 250 | 1,5 | 122 | 164,2 | 218,9 | 5 080 | 250 | 60,2 | 2,64 | 2,7 |
+| 500 | 1,4 | 200,7 | 252,2 | 344,1 | 8 997 | 490,6 | 91,1 | 2,34 | 2,38 |
+
+- **La simulation ne voit pas les animations décoratives** : le tick reste entre 1 et 3 µs de 0 à 500 valeurs.
+- 500 valeurs coûtent 0,2 ms par image, soit **0,4 % des 50 ms** d'une image à 20 par seconde ; l'image la plus chère sur 100 (p99) coûte 0,34 ms. Le coût est proportionnel : environ 0,4 µs par valeur écrite, plus 0,2 µs par objet lié qui n'a rien à écrire.
+- « Pire image » : la plus longue des 6 000 images mesurées (ramasse-miettes compris). Jusqu'à 9 ms, une fois ; à surveiller sur une machine lente.
+- Ouvrir le monde et lier les visuels prend 2 à 3,5 ms, que la salle ait 0 ou 500 valeurs animées : les clips sont compilés une fois.
+
+Par famille, au plus haut palier de chacune :
+
+| Famille | Valeurs | Tick (µs) | Image, moyenne (µs) | p99 (µs) | Écritures par image | Alloué par image (ko) |
+|---|---:|---:|---:|---:|---:|---:|
+| Mélange (rotation, lueur, déplacement, couleur) | 500 | 1,4 | 200,7 | 344,1 | 490,6 | 91,1 |
+| Comportements seuls | 500 | 1,7 | 219,2 | 401,3 | 490,6 | 87,6 |
+| Clés seules | 500 | 1,7 | 206,7 | 403,4 | 490,6 | 87,3 |
+| Transformations (rotation, déplacement, échelle) | 375 | 1,4 | 144,2 | 277,6 | 365,6 | 62,2 |
+| Matière (lueur, couleur, opacité, défilement) | 500 | 1,5 | 152 | 261,6 | 496,9 | 71,3 |
+| Lumières (intensité, couleur, allumage) | 375 | 15,9 | 133,2 | 196,9 | 240,6 | 46 |
+| Clips terminés qui tiennent leur pose | 500 | 5,2 | 0,1 | 0,2 | 0 | 2,3 |
+| Solides simulés | 125 | 111,7 | 29,8 | 62,5 | 118,8 | 325,8 |
+
+- **Un clip terminé ne coûte rien** : 0 écriture, 0,1 µs par image. C'est le cas de la plupart des animations d'une énigme (une porte qui s'est ouverte, une séquence finie).
+- Les **lumières** coûtent 16 µs par tick parce que leur allumage est fonctionnel : il passe par le graphe de signaux.
+- Les **solides simulés** sont les seuls à peser sur la simulation : 112 µs par tick pour 125 solides qui bougent ensemble, 0,34 % des 33 ms d'un tick. Chaque solide est testé contre le robot et les blocs poussables.
+
+### 12.3 Optimisation faite pendant le lot
+
+La première mesure (`animation-bench-avant-optimisation.json`) a montré deux défauts, corrigés avant de conclure :
+
+- chaque image allouait de la mémoire pour chaque objet lié (fonctions locales, copies de vecteurs, un ensemble par matériau, couleurs relues par expression régulière) ;
+- chaque solide animé testait à chaque tick sa collision contre **tous** les corps de la salle, alors que seul lui bouge : coût quadratique, 1,9 ms par tick pour 125 solides.
+
+| Cas | Mesure | Avant | Après |
+|---|---|---:|---:|
+| 500 valeurs mélangées | image, moyenne (µs) | 408,1 | 200,7 |
+| | image, p99 (µs) | 910,4 | 344,1 |
+| | alloué par image (ko) | 362,3 | 91,1 |
+| 500 valeurs de matière | image, moyenne (µs) | 318,1 | 152 |
+| | image, p99 (µs) | 1 092,3 | 261,6 |
+| | alloué par image (ko) | 343,3 | 71,3 |
+| 375 valeurs de lumière | image, moyenne (µs) | 251 | 133,2 |
+| | image, p99 (µs) | 341,7 | 196,9 |
+| | alloué par image (ko) | 240,4 | 46 |
+| 10 valeurs (125 objets liés) | image, moyenne (µs) | 52,6 | 24,4 |
+| | image, p99 (µs) | 106,1 | 49,1 |
+| | alloué par image (ko) | 62 | 10,9 |
+| 10 solides simulés | tick (µs) | 193,9 | 59,4 |
+| | alloué par image (ko) | 593,9 | 161 |
+| 100 solides simulés | tick (µs) | 1 591,9 | 105,9 |
+| | alloué par image (ko) | 4 395,2 | 297,5 |
+| 125 solides simulés | tick (µs) | 1 852,3 | 111,7 |
+| | alloué par image (ko) | 5 456 | 325,8 |
+
+Ce qui a changé : le lieur garde ses valeurs dans des tableaux réutilisés et n'a plus de fonction locale ; les comportements écrivent leur vecteur dans un tampon ; une couleur se lit chiffre par chiffre et se mélange en une seule chaîne ; un solide qui bouge n'est testé que contre le robot et les blocs poussables (la liste est faite une fois). Le comportement est identique : les 79 tests d'animation et les 316 empreintes de § 12.5 n'ont pas bougé. Le banc refuse désormais un retour en arrière (plus de 180 ko alloués par image, ou plus de 0,9 ms par tick pour des solides).
+
+**Ce qui reste** : 91 ko alloués par image pour 500 valeurs, soit 1,8 Mo par seconde. Ce sont surtout des nombres : une valeur circule comme une valeur JavaScript générique (nombre, couleur ou vecteur), et un nombre à virgule rendu par une fonction est une petite allocation. Le ramasse-miettes mesuré dans la page reste sous 2,1 ms par seconde (§ 12.4). Les supprimer demanderait des tampons typés par propriété : lot d'évolution, à ne faire que si une mesure sur matériel le justifie.
+
+### 12.4 Dans la page (rendu logiciel)
+
+ANIM-06 jouée comme un joueur : R-01 roule jusqu'au bouton et l'actionne. Dix secondes par palier.
+
+| Profil | Valeurs animées | État du rendu | Images dessinées par seconde | Ticks par seconde | Script (ms/s) | Ramasse-miettes (ms/s) | Natif, dont le tramage logiciel (ms/s) | Appels de dessin | Triangles | Géométries | Textures | Tas JS (Mio) |
+|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Économique | 0 | repos | 0 | 30 | 7,6 | 0,13 | 13 | 142 | 2 178 | 18 | 3 | 14,6 |
+| Économique | 10 | actif | 20 | 30 | 45,2 | 0,99 | 336 | 142 | 2 178 | 18 | 3 | 16,8 |
+| Économique | 50 | actif | 20,1 | 30,1 | 42,6 | 1,38 | 339 | 142 | 2 178 | 18 | 3 | 17,5 |
+| Économique | 100 | actif | 20 | 30 | 41 | 0,8 | 329 | 142 | 2 178 | 18 | 3 | 19,3 |
+| Économique | 250 | actif | 20 | 30 | 43,3 | 1,95 | 340 | 142 | 2 178 | 18 | 3 | 19,2 |
+| Économique | 500 | actif | 20 | 30 | 43,7 | 1,88 | 330 | 142 | 2 178 | 18 | 3 | 22,4 |
+| Normal | 0 | repos | 0 | 30,1 | 7 | 0 | 10 | 142 | 2 178 | 18 | 5 | 18,6 |
+| Normal | 10 | actif | 20,1 | 30,1 | 50,1 | 1,39 | 846 | 142 | 2 178 | 18 | 5 | 18,4 |
+| Normal | 50 | actif | 20,1 | 30 | 45 | 0,65 | 799 | 142 | 2 178 | 18 | 5 | 18,6 |
+| Normal | 100 | actif | 20,2 | 30,2 | 42,8 | 1,05 | 807 | 142 | 2 178 | 18 | 5 | 19,4 |
+| Normal | 250 | actif | 20,2 | 30,1 | 45,2 | 2,07 | 791 | 142 | 2 178 | 18 | 5 | 20,9 |
+| Normal | 500 | actif | 20,2 | 30,4 | 54,3 | 1,96 | 814 | 142 | 2 178 | 18 | 5 | 22 |
+
+- **Au repos, rien n'est dessiné** (0 image par seconde) ; la simulation continue à 30 ticks par seconde.
+- **20 images par seconde tenues de 10 à 500 valeurs**, dans les deux profils. Le plafond de 30 n'est jamais approché : la boucle n'ajoute aucun rendu.
+- Le temps de script (41 à 54 ms par seconde, 4 à 5 % d'un cœur) est celui de **dessiner 20 images**, pas celui des animations : il ne change presque pas de 10 à 500.
+- **Appels de dessin, triangles, géométries et textures ne bougent pas** avec le nombre d'animations : aucune ressource n'est créée par image. Les 142 appels viennent des 125 objets de la scène, chacun animable donc sorti des lots statiques.
+- Le tas JavaScript monte de 18 à 22 Mio (copies des matériaux animés, une par objet).
+- La colonne « natif » est le tramage logiciel : elle ne dit rien d'une carte graphique.
+- Les valeurs animées sont les mêmes dans les deux profils (règle du § 3.1) ; seul le coût de dessin diffère.
+
+| Studio, mode « Animer » (ANIM-03) | État du rendu | Images dessinées par seconde | Script (ms/s) | Ramasse-miettes (ms/s) | Natif (ms/s) |
+|---|---|---:|---:|---:|---:|
+| mode Animer au repos | repos | 0 | 4 | 0 | 21 |
+| aperçu en lecture (cycle) | actif | 19,5 | 42,2 | 0,94 | 192 |
+| après « Arrêter » | repos | 0 | 3,8 | 0 | 23 |
+
+- Le mode « Animer » ouvert ne dessine rien tant que rien ne bouge.
+- En lecture, l'aperçu dessine **19,5 images par seconde** : il suit la cadence du jeu et ne la dépasse pas. Le script (42 ms par seconde) comprend le moteur d'aperçu, les liaisons et la timeline redessinée à chaque déplacement de la tête de lecture.
+- Après « Arrêter », le rendu revient au repos.
+
+### 12.5 Coût d'un niveau sans animation
+
+**Simulation.** Les 79 scènes du Lab et de la campagne qui existaient avant le chantier, dans 4 modes (repos, conduite, lampe, projecteur), 1 800 ticks chacune : **316 états finaux sur 316 ont la même empreinte** avant (`5e831ec`) et après. Tick moyen : 5,00 µs avant, 5,03 µs après (écart dans le bruit de la mesure). Une salle sans animation ne crée pas de moteur d'animation.
+
+**Rendu** (profil Normal, protocole court, rendu logiciel) :
+
+| Scénario | Scène | Images/s avant | après | CPU par image, médiane (ms) avant | après | Appels de dessin avant | après | Triangles avant | après | Textures (Mio) avant | après |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| B01 | kit | 19,9 | 19,9 | 1,1 | 1,1 | 40 | 40 | 4 450 | 4 450 | 17,1 | 17,1 |
+| B02 | hauteurs | 19 | 19 | 1,2 | 1,2 | 38 | 38 | 10 428 | 10 428 | 20,1 | 20,1 |
+| B03 | demo | 19,9 | 19,9 | 1,2 | 1,2 | 37 | 37 | 4 214 | 4 214 | 15,3 | 15,3 |
+| B04 | optique | 15,8 | 15,5 | 1,2 | 1,2 | 43 | 43 | 2 042 | 2 042 | 22,3 | 22,3 |
+| B05 | cinq scènes | 17 | 16,7 | 1,3 | 1,3 | 50 | 50 | 6 324 | 6 324 | 21,6 | 21,6 |
+| B06 | showcase | 18,2 | 17,5 | 1,6 | 1,6 | 76 | 78 | 7 154 | 7 194 | 31,2 | 31,2 |
+
+Aucun écart au-delà de la variation d'un passage à l'autre. Les 76 et 78 appels de B06 sont cette variation : deux passages de plus sur chaque version ont donné 78 et 76 avant, 78 et 78 après.
+
+**Code livré** (`npm run build` ; minifié et, entre parenthèses, compressé gzip, chiffres de Vite) :
+
+| Morceau | Avant | Après | Qui le charge |
+|---|---:|---:|---|
+| `session` (moteur de jeu) | 224,3 ko (78,2) | 244,3 ko (84,5) | Tout le monde : +20 ko (+6,3 compressés) pour le moteur d'animation, les liaisons et le convoyeur |
+| `lab-editing` (Studio) | 177,1 ko (60,6) | 195,4 ko (66,1) | Le Studio, en édition |
+| `animation-editor` (mode « Animer ») | — | 102,5 ko (35,4) | À la première ouverture du mode seulement |
+
+**Scènes de référence**, pour comparer (µs par tick, même banc) :
+
+| Scène | Au repos (µs par tick) | En conduite (µs par tick) |
+|---|---:|---:|
+| anim-eclairage | 2,75 | 5,37 |
+| anim-convoyeur | 3,22 | 5,95 |
+| anim-cellule | 2,99 | 5,89 |
+| anim-sequence | 3,44 | 6,65 |
+| anim-cinematique | 2,3 | 4,74 |
+| anim-charge | 3,85 | 9,59 |
+| anim-enigme | 4,53 | 11,39 |
+
+Elles coûtent autant qu'une scène ordinaire du Lab (5 µs en moyenne).
+
+### 12.6 Ressources
+
+15 allers-retours entre ANIM-01 et ANIM-03 (matériaux copiés, lumières animées, tapis) : textures 7, tampons 91, programmes 17, cibles 3, objets de sommets 29, **identiques du 1ᵉʳ au 15ᵉ**. Croissance par aller-retour entre le 5ᵉ et le 15ᵉ : 0 pour chaque type d'objet graphique. Le tas lu par la page monte de 69 ko par aller-retour ; c'est l'ordre de grandeur déjà relevé sur les scènes sans animation (30 ko, [docs/engine/11 § 18](engine/11-benchmarks.md)), où un ramasse-miettes complet avait montré qu'aucun objet ne restait. Ce contrôle complet n'a pas été refait ici.
+
+Les copies de matériau d'un objet animé sont détruites quand la salle se ferme ou que l'aperçu s'arrête (`tests/animation-binder.test.ts`).
+
+### 12.7 Ce que ces mesures ne disent pas
+
+- Le coût sur une carte graphique intégrée ancienne. Un objet animé est un appel de dessin de plus qu'un décor fixe ; c'est sur ce point qu'une mesure matérielle est attendue en premier.
+- Le coût des ombres : une rotation ou un déplacement d'objet qui porte une ombre redessine les cartes d'ombre concernées. Le lieur le signale à la vue, qui applique sa politique existante ([docs/38](38-audit-eclairage-ombres.md)) ; le nombre de mises à jour n'a pas été compté.
+- La tenue sur plusieurs heures, et le comportement quand l'onglet est masqué pendant une cinématique.
+
+## 13. Tests
+
+| Suite | Fichier | Tests |
+|---|---|---|
+| Interpolations, angles, couleurs, comportements | `tests/animation-easing.test.ts` | 12 |
+| Schéma, migration, registre | `tests/animation-schema.test.ts` | 7 |
+| Moteur (lecteurs, portes, priorités, solides, robot, instantané) | `tests/animation-engine.test.ts` | 20 |
+| Lieur visuel, pièce et clip d'un modèle importé | `tests/animation-binder.test.ts` | 7 |
+| Opérations d'édition | `tests/animation-edit.test.ts` | 18 |
+| Aperçu, aides visuelles | `tests/animation-preview.test.ts` | 4 |
+| Scènes de référence | `tests/animation-scenes.test.ts` | 11 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 8 |
+
+Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Il est rejoué à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080).
+
+Commandes et résultats exacts : [STATUS](STATUS.md).
+
+## 14. Limites connues
+
+Ce que le système ne fait pas, dit sans détour.
+
+**Physique**
+- Rotation et échelle sont **visuelles** : les collisions du moteur sont des boîtes alignées (docs/10) et ne tournent pas. Une barrière qui se lève à l'image reste un obstacle tant qu'un mécanisme ou un `motion.offset` ne l'écarte pas.
+- Les enfants solides d'un objet animé le suivent à l'image seulement.
+- Un solide animé porte le robot, pas les blocs poussables. Seul le convoyeur les transporte.
+- Un décor animé n'a pas d'ombre de contact statique.
+
+**Propriétés**
+- Pas de remplacement de texture par clé (`uv.offset` et `frames` défilent dans une texture existante). `uv.offset` demande un matériau texturé.
+- Une lumière ne tourne pas avec son support : `transform.rotation` tourne le visuel, pas le cône.
+- `light.intensity` et `light.color` sont décoratifs : les ombres ne sont pas redessinées et les capteurs ne les lisent pas.
+- `model.part` se règle par sa propre piste ; aucun modèle importé n'est livré dans le dépôt, donc ANIM-03 est faite de pièces du kit et aucun clip GLB n'est joué par une scène de référence.
+- Pas de champ « sens de lecture » sur un clip : l'inverse passe par l'entrée `reverse` d'un contrôleur.
+
+**Lecture**
+- Un comportement décalé (`stagger`) tient sa valeur de départ avant son décalage au premier passage ; pour un chenillard propre, utiliser des clés (ce que fait le préréglage).
+- Une cinématique passable ne peut contenir ni action du robot ni attente.
+- Les signaux forcés du mode « Tester » ne portent que sur des sorties d'entités.
+
+**Studio**
+- La capture de pose tourne autour de Y (touche R) ; les rotations X et Z se saisissent dans l'inspecteur.
+- Un préréglage crée son propre clip, en boucle et démarré avec le niveau ; pour le commander par un signal, décocher « Démarre avec le niveau ».
+- Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
+- La suppression d'une animation est confirmée par la boîte de dialogue du navigateur.
+
+**Capacité**
+- Une salle a 150 entités au plus. « 500 animations » veut dire 500 valeurs animées : 125 objets × 4 propriétés. Les familles « transformation » et « lumière » s'arrêtent à 375 (trois propriétés), la famille « fonctionnel » à 125.
+
+**Qualification**
+- Aucune mesure sur carte graphique, aucun ancien PC, Chromium seul. Voir § 12.

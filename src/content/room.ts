@@ -9,6 +9,8 @@ import { lightLanguageSchema } from './light-language';
 import { toNumberSignals } from './signal-migration';
 import { normalizeAnswer } from './answers';
 import { MODEL_ID } from './model-manifest';
+import { animationsSchema } from './animation/schema';
+import { validateAnimations } from './animation/validate';
 
 // zod/mini keeps the startup bundle small; these helpers keep the schema readable.
 const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
@@ -332,6 +334,28 @@ const mechanisms = z.discriminatedUnion('type', [
     reveal: z._default(z.enum(['always', 'robot-lamp', 'light']), 'always'),
     light: z.optional(id),
   }),
+  /**
+   * Animation controller (v25, docs/39): drives one clip of the room from the signal graph.
+   * Inputs `start`, `stop`, `reset` act on their rising edge; `pause`, `enable`, `reverse` while
+   * true; `speed` multiplies the clip speed; `progress` (0..1), when linked, places the clip
+   * instead of letting time run. Output: the clip is playing. Sampled at the tick like a memory.
+   */
+  z.strictObject({
+    type: z.literal('animation'), clip: id,
+    /** `follow`: plays towards its end while `start` is true and back to its beginning otherwise (door, barrier, dimmer). */
+    mode: z._default(z.enum(['trigger', 'follow']), 'trigger'),
+  }),
+  /** Yes/no read from a clip: its state, the tick of a loop, or one of its boolean signal tracks. */
+  z.strictObject({ type: z.literal('animation-state'), clip: id, read: z.enum(['running', 'done', 'paused', 'waiting', 'error', 'loop', 'channel']), channel: z.optional(id) }),
+  /** Number read from a clip: share played, time, markers passed, loops done, or a number signal track. */
+  z.strictObject({ type: z.literal('animation-value'), clip: id, read: z.enum(['progress', 'time', 'step', 'loops', 'channel']), channel: z.optional(id) }),
+  /**
+   * Functional conveyor (v25): what stands on its top face (robot, pushed blocks, objects put
+   * down) is carried along `axis` at `speed` m/s, reached with `acceleration`. Inputs: `in` runs
+   * it (without link: `on`), `reverse` inverts it, `speed` replaces the speed (m/s). Output:
+   * something is on the belt. Fixed-step and deterministic; no general physics.
+   */
+  z.strictObject({ type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true) }),
 ]);
 
 /** The schema of a mechanism (read by tests/mechanism-fields.test.ts to check the inspector covers it). */
@@ -396,6 +420,13 @@ export const ports: Record<MechanismType, Ports> = {
   selector: { output: 'number', interactive: true },
   'step-button': { output: 'number', interactive: true },
   keypad: { output: 'number', interactive: true },
+  animation: {
+    inputs: { start: 'boolean', stop: 'boolean', reset: 'boolean', pause: 'boolean', enable: 'boolean', reverse: 'boolean', speed: 'number', progress: 'number' },
+    output: 'boolean', delayed: true,
+  },
+  'animation-state': { output: 'boolean' },
+  'animation-value': { output: 'number' },
+  conveyor: { inputs: { in: 'boolean', reverse: 'boolean', speed: 'number' }, output: 'boolean', delayed: true },
 };
 
 /** A control the player operates (E, the gripper, a push): the same rule as the interaction prompt. */
@@ -437,7 +468,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 24;
+export const ROOM_SCHEMA_VERSION = 25;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -588,8 +619,16 @@ function toV24(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 24, entities };
 }
 
+/**
+ * v24 → v25: the animation workshop (docs/39). Only optional data is added (the `animations`
+ * block, the animation and conveyor mechanisms): an older room is unchanged but for its version.
+ */
+function toV25(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 25 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -627,6 +666,7 @@ function upgrade(document: Record<string, unknown>) {
  * v21 → v22 adds the fixed photo projector.
  * v22 → v23 adds the light language of the level (docs/engine/24).
  * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
+ * v24 → v25 adds animations: clips, virtual cameras, animation blocks and the conveyor (docs/39).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -932,7 +972,14 @@ export const roomDocumentSchema = z.strictObject({
     /** What the author must still check by eye (never evaluated). */
     note: z.optional(text(1, 400)),
   })),
+  /**
+   * Animations of the level (v25, docs/39): clips (tracks of keys, behaviours, signals, events,
+   * camera, robot, sub-sequences) and virtual cameras. Absent: nothing is animated and the
+   * animation engine is not even created.
+   */
+  animations: z.optional(animationsSchema),
 }).check(z.superRefine((room, context) => {
+  validateAnimations(room, entity => entity.mechanism && signalKind(entity.mechanism), (path, message) => context.addIssue({ code: 'custom', path, message }));
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const stepIds = new Set<string>();
   room.objectives?.steps.forEach((step, index) => {

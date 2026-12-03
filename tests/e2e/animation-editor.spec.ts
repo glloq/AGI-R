@@ -1,0 +1,312 @@
+// Atelier d’animation du Studio (docs/39, docs/40) : parcours complet, tailles de fenêtre, scènes de référence.
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { approachPrompt, openFiles, selectEntity } from './helpers';
+
+/**
+ * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
+ * set (how the pictures of docs/40-guide-animations.md are refreshed).
+ */
+const shots = process.env.AGI_R_ANIM_SHOTS;
+async function shot(page: Page, testInfo: { outputPath: (name: string) => string; attach: (name: string, options: { path: string; contentType: string }) => Promise<void> }, name: string) {
+  const path = shots ? `${shots}/${name}.jpg` : testInfo.outputPath(`${name}.jpg`);
+  if (shots) mkdirSync(shots, { recursive: true });
+  await page.screenshot({ path, type: 'jpeg', quality: 82 });
+  await testInfo.attach(name, { path, contentType: 'image/jpeg' });
+}
+
+async function animate(page: Page, scene: string) {
+  await page.goto(`./?page=sandbox&scene=${scene}`);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-animate-mode]').click();
+  await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'edit');
+  return canvas;
+}
+
+const seek = async (page: Page, seconds: number) => {
+  await page.locator('[data-anim-time]').fill(String(seconds));
+  await page.locator('[data-anim-time]').press('Enter');
+};
+const tab = (page: Page, name: 'behaviours' | 'timeline' | 'logic' | 'diagnostic') => page.locator(`[data-anim-tab="${name}"]`).click();
+const exportRoom = async (page: Page) => {
+  const dialog = await openFiles(page, 'Exporter');
+  const pending = page.waitForEvent('download');
+  await dialog.locator('[data-room-export]').click();
+  const stream = await (await pending).createReadStream();
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(chunk as Buffer);
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  return Buffer.concat(chunks).toString('utf8');
+};
+
+interface Exported {
+  entities: { id: string; mechanism?: { type: string; clip?: string } }[];
+  links: { from: string; to: string; input?: string }[];
+  animations: { clips: { id: string; loop: string; duration: number; tracks: { type: string; property?: string; params?: Record<string, unknown>; keys?: { t: number; v: unknown }[] }[] }[] };
+}
+
+test.describe('atelier d’animation', () => {
+  test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: shots ? 2 : 1 });
+
+  test('parcours complet : comportement, pistes, poses, timeline, déclencheur, test, annulation, export, réimport et jeu réel', async ({ page }, testInfo) => {
+    test.setTimeout(240_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('dialog', dialog => void dialog.accept());
+    // An action that cannot be done fails at once instead of waiting for the whole test budget.
+    page.setDefaultTimeout(15_000);
+
+    // 1–3. The Studio, a scene of the catalogue, the mode « Animer ».
+    const canvas = await animate(page, 'lampe');
+    const shell = page.locator('.studio-shell');
+    await expect(page.locator('[data-anim-tab="timeline"]')).toBeVisible();
+
+    // 4. An object.
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-left-tab="animations"]').click();
+
+    // 5. A behaviour of the library: it makes its own animation, opened at once.
+    await tab(page, 'behaviours');
+    await shot(page, testInfo, '01-comportements');
+    await page.locator('[data-anim-preset="shuttle"]').click();
+    await tab(page, 'timeline');
+    const tracks = page.locator('[data-anim-heads] [data-anim-track]');
+    await expect(tracks).toHaveCount(1);
+    await expect(tracks.first()).toHaveAttribute('data-type', 'behaviour');
+    const clipId = await page.locator('[data-anim-clip]').inputValue();
+    expect(clipId).not.toBe('');
+
+    // 6. Its parameters, from the inspector built from the behaviour's declaration.
+    await tracks.first().locator('.anim-head-name').click();
+    const period = page.locator('[data-anim-track-settings] [data-key="param.period"]').first();
+    await period.fill('2');
+    await period.press('Enter');
+    await expect(page.locator('[data-anim-track-settings] [data-key="param.period"]').first()).toHaveValue('2');
+
+    // 7. The effect, in the scene itself.
+    await page.locator('[data-anim-go="start"]').click();
+    await page.locator('[data-anim-go="play"]').click();
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    await expect(canvas).toHaveAttribute('data-animated-visuals', /^[1-9]/);
+    await expect.poll(async () => Number(await page.locator('[data-anim-time]').inputValue()), { timeout: 15_000 }).toBeGreaterThan(0.3);
+    await page.locator('[data-anim-go="stop"]').click();
+    await expect(page.locator('[data-anim-go="play"]')).not.toHaveAttribute('data-playing', 'true');
+    await expect(page.locator('[data-anim-time]')).toHaveValue('0');
+
+    // 8. A track of keys.
+    await page.locator('[data-anim-add]').selectOption('keys:material.emission');
+    await expect(tracks).toHaveCount(2);
+
+    // 9. Poses captured in the view: record, move the play head, turn the object, key.
+    await page.locator('button[data-anim-record]').click();
+    await expect(shell).toHaveAttribute('data-anim-recording', 'true');
+    for (const seconds of [1, 2]) {
+      await seek(page, seconds);
+      await canvas.focus();
+      await page.keyboard.press('r');
+      await expect(page.locator('[data-anim-key]')).toHaveClass(/is-waiting/);
+      if (seconds === 1) await shot(page, testInfo, '02-pose-en-attente');
+      await page.locator('[data-anim-key]').click();
+      await expect(page.locator('[data-anim-key]')).not.toHaveClass(/is-waiting/);
+    }
+    await page.locator('button[data-anim-record]').click();
+    await expect(shell).toHaveAttribute('data-anim-recording', 'false');
+    await expect(tracks).toHaveCount(3);
+    await expect(page.locator('[data-anim-heads] [data-anim-track][data-type="keys"]')).toHaveCount(2);
+
+    // 10. The timeline: every key of the pose track, nudged one snap step to the right.
+    await page.locator('[data-anim-do="fit"]').click();
+    await tracks.nth(2).locator('.anim-head-name').click();
+    const timeline = page.locator('[data-anim-timeline]');
+    await timeline.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('ArrowRight');
+    await shot(page, testInfo, '03-timeline');
+
+    // 11. A trigger: the animation no longer starts with the level, a controller starts it from the switch of the room.
+    // The inspector shows the selected keys and their track first: the animation's own settings are folded below.
+    const settings = page.locator('[data-anim-clip-settings]');
+    if (!await settings.evaluate(element => (element as HTMLDetailsElement).open)) await settings.locator('summary').click();
+    const autoplay = settings.locator('[data-key="clip.autoplay"]');
+    await expect(autoplay).toBeChecked();
+    await autoplay.uncheck();
+    await expect(page.locator('[data-anim-clip-settings] [data-key="clip.autoplay"]')).not.toBeChecked();
+    await tab(page, 'logic');
+    await page.locator('[data-anim-add-controller]').click();
+    const controller = page.locator('[data-anim-controller]');
+    await expect(controller).toHaveCount(1);
+    await controller.locator('[data-anim-input="start"]').selectOption('lamp-switch');
+    await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('lamp-switch');
+    await shot(page, testInfo, '04-logique');
+
+    // 12–13. The sequence, tried from the preview by forcing the controller's input.
+    await controller.locator('[data-anim-force$=":start"]').selectOption('true');
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    await tab(page, 'diagnostic');
+    await expect(page.locator(`[data-anim-state="${clipId}"]`)).toContainText('en lecture');
+    await expect(page.locator('[data-anim-forced-list]')).toContainText('oui');
+    await page.locator('[data-anim-go="stop"]').click();
+    await tab(page, 'logic');
+    await controller.locator('[data-anim-force$=":start"]').selectOption('');
+
+    // 15–16. Undo, redo (the last change of the document is the link of the trigger).
+    await page.locator('[data-edit-undo]').click();
+    await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('');
+    await page.locator('[data-edit-redo]').click();
+    await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('lamp-switch');
+
+    // 12–14. The same in the real simulation: pause, one tick, a forced signal, restart.
+    await page.locator('[data-edit-mode]').click();
+    await expect(shell).toHaveAttribute('data-animate', 'test');
+    await expect(canvas).toHaveAttribute('data-animation-clips', /:idle$/);
+    await page.locator('[data-anim-test-pause]').click();
+    const before = Number(await canvas.getAttribute('data-simulation-ticks'));
+    await page.locator('[data-anim-test-step]').click();
+    await expect.poll(async () => Number(await canvas.getAttribute('data-simulation-ticks'))).toBe(before + 1);
+    await page.locator('[data-anim-test-force]').selectOption({ label: 'Interrupteur de la lampe = oui' });
+    await expect(page.locator('[data-anim-forced-list]')).toContainText('Interrupteur de la lampe');
+    await page.locator('[data-anim-test-step]').click();
+    await page.locator('[data-anim-test-step]').click();
+    await page.locator('[data-anim-test-step]').click();
+    await expect(canvas).toHaveAttribute('data-animation-clips', /:playing$/);
+    await shot(page, testInfo, '05-test');
+    await page.locator('[data-anim-test-restart]').click();
+    await expect(canvas).toHaveAttribute('data-animation-clips', /:idle$/);
+    await expect(page.locator('[data-anim-forced-list]')).toContainText('Aucun signal forcé');
+    await page.locator('[data-edit-mode]').click();
+    await expect(shell).toHaveAttribute('data-animate', 'edit');
+
+    // 17. Export.
+    await page.locator('[data-animate-mode]').click();
+    await expect(shell).not.toHaveAttribute('data-animate', /./);
+    const exported = await exportRoom(page);
+    const room = JSON.parse(exported) as Exported;
+    expect(room.animations.clips).toHaveLength(1);
+    const clip = room.animations.clips[0]!;
+    expect(clip.id).toBe(clipId);
+    expect(clip.loop).toBe('loop');
+    expect(clip.tracks.map(track => `${track.type}:${track.property}`)).toEqual(['behaviour:motion.offset', 'keys:material.emission', 'keys:transform.rotation']);
+    expect(clip.tracks[0]!.params).toMatchObject({ period: 2 });
+    // The rest pose at 0, then the two captured poses, all moved by one snap step (0.05 s).
+    expect(clip.tracks[2]!.keys!.map(key => key.t)).toEqual([0.05, 1.05, 2.05]);
+    expect(clip.tracks[2]!.keys!.map(key => (key.v as number[])[1])).toEqual([0, 10, 20]);
+    const block = room.entities.find(entity => entity.mechanism?.type === 'animation')!;
+    expect(block.mechanism!.clip).toBe(clip.id);
+    expect(room.links).toContainEqual({ from: 'lamp-switch', to: block.id, input: 'start' });
+
+    // 18. Re-import in a fresh Studio: the document comes back identical.
+    await page.goto('./?page=sandbox&scene=switch');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+    const load = await openFiles(page, 'Charger');
+    await load.locator('[data-room-file]').setInputFiles({ name: 'animee.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
+    const again = page.locator('canvas[data-robot-model]');
+    await expect(again).toHaveAttribute('data-animation-clips', `${clip.id}:idle`, { timeout: 20_000 });
+    expect(JSON.parse(await exportRoom(page))).toEqual(room);
+
+    // 19. The real level (a loaded room opens in the editor: « Tester » plays it): R-01 presses the switch, the animation plays.
+    if (await load.isVisible()) await load.getByRole('button', { name: 'Fermer' }).click();
+    if (await page.locator('[data-edit-mode]').getAttribute('aria-pressed') === 'true') await page.locator('[data-edit-mode]').click();
+    await expect(page.locator('.studio-shell')).toHaveAttribute('data-mode', 'play');
+    await again.focus();
+    await approachPrompt(page, 1.107, 'Interrupteur de la lampe');
+    await page.keyboard.press('e');
+    await expect(again).toHaveAttribute('data-animation-clips', `${clip.id}:playing`);
+    await expect(page.locator('[data-trace]')).toContainText(`${block.id} · actif`);
+    expect(errors).toEqual([]);
+  });
+
+  test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto('./?page=sandbox&scene=anim-cellule');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+    const before = JSON.parse(await exportRoom(page)) as unknown;
+    await page.locator('[data-animate-mode]').click();
+    await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+    await page.locator('[data-anim-clip]').selectOption('cycle');
+    await seek(page, 2.3);
+    await page.locator('[data-anim-go="play"]').click();
+    await expect.poll(async () => Number(await page.locator('[data-anim-time]').inputValue()), { timeout: 15_000 }).toBeGreaterThan(2.6);
+    await page.locator('[data-anim-go="stop"]').click();
+    // Nothing to undo: the preview never wrote to the document.
+    await expect(page.locator('[data-edit-undo]')).toBeDisabled();
+    await page.locator('[data-animate-mode]').click();
+    expect(JSON.parse(await exportRoom(page))).toEqual(before);
+  });
+});
+
+for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 1080]] as const) {
+  test(`le mode « Animer » reste utilisable en ${width} × ${height}`, async ({ browser }, testInfo) => {
+    test.setTimeout(90_000);
+    const context = await browser.newContext({ viewport: { width, height }, baseURL: testInfo.project.use.baseURL! });
+    const page = await context.newPage();
+    const canvas = await animate(page, 'anim-cellule');
+    await page.locator('[data-anim-clip]').selectOption('cycle');
+    // Transport, record and tabs are reachable; the view keeps a usable height; the page does not scroll sideways.
+    for (const selector of ['[data-anim-go="play"]', 'button[data-anim-record]', '[data-anim-tab="diagnostic"]', '[data-anim-collapse]']) {
+      await expect(page.locator(selector)).toBeVisible();
+    }
+    const view = (await canvas.boundingBox())!;
+    expect(view.height).toBeGreaterThanOrEqual(190);
+    expect(view.width).toBeGreaterThan(300);
+    const timeline = (await page.locator('[data-anim-timeline]').boundingBox())!;
+    expect(timeline.width).toBeGreaterThan(width < 1200 ? 380 : 250);
+    // On a narrow window the library is folded to leave the room to the view and the timeline; its edge button brings it back.
+    if (width < 1200) {
+      await expect(page.locator('.studio-shell')).toHaveAttribute('data-hide-left', '');
+      await page.locator('[data-toggle-panel="left"]').click();
+      await expect(page.locator('[data-anim-clip-row]').first()).toBeVisible();
+      await page.locator('[data-toggle-panel="left"]').click();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await shot(page, testInfo, `taille-${width}x${height}`);
+    // Folded, the dock gives its height back to the view.
+    await page.locator('[data-anim-collapse]').click();
+    await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'true');
+    expect((await canvas.boundingBox())!.height).toBeGreaterThan(view.height);
+    await context.close();
+  });
+}
+
+test('les scènes de référence s’ouvrent, animent leurs visuels et retrouvent le repos quand rien ne bouge', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const expected: Record<string, RegExp> = {
+    'anim-eclairage': /^1[0-9]$/, 'anim-convoyeur': /^[1-9]$/, 'anim-cellule': /^[1-9]$/, 'anim-sequence': /^[1-9]$/,
+    'anim-cinematique': /^[1-9]$/, 'anim-charge': /^125$/, 'anim-enigme': /^[1-9]$/,
+  };
+  for (const [scene, visuals] of Object.entries(expected)) {
+    await page.goto(`./?page=sandbox&scene=${scene}`);
+    const canvas = page.locator('canvas[data-robot-model]');
+    await expect(canvas, scene).toHaveAttribute('data-robot-position', /,/);
+    await expect(canvas, scene).toHaveAttribute('data-animated-visuals', visuals);
+  }
+  // No ambient loop in these two: once the level is loaded nothing is drawn any more.
+  for (const scene of ['anim-cinematique', 'anim-charge']) {
+    await page.goto(`./?page=sandbox&scene=${scene}`);
+    await expect(page.locator('canvas[data-robot-model]'), scene).toHaveAttribute('data-render-state', 'idle', { timeout: 15_000 });
+  }
+  // An ambient loop keeps the picture alive (the chaser of ANIM-01).
+  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  const lit = page.locator('canvas[data-robot-model]');
+  await expect(lit).toHaveAttribute('data-robot-position', /,/);
+  await page.waitForTimeout(1500);
+  await expect(lit).toHaveAttribute('data-render-state', 'active');
+  expect(errors).toEqual([]);
+});
+
+test('en jeu, la mise sous tension d’ANIM-01 joue sa séquence et révèle la consigne', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
+  await canvas.focus();
+  await approachPrompt(page, Math.atan2(1.2, 0.8), 'Mise sous tension');
+  await page.keyboard.press('e');
+  await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:playing alarme:idle');
+  await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:done alarme:idle', { timeout: 20_000 });
+  await expect(page.locator('[data-trace]')).toContainText('consigne · actif');
+  await expect(page.locator('[data-trace]')).toContainText('work-light · actif');
+});

@@ -27,7 +27,7 @@ export type Field =
     readonly fallback?: number; readonly optional?: boolean;
   }
   | Base & { readonly kind: 'choice'; readonly options: readonly (readonly [string, string])[]; readonly none?: string; readonly fallback?: string }
-  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' }
+  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' | 'clips' }
   | Base & { readonly kind: 'sequence'; readonly options: readonly (readonly [string, string])[]; readonly min: number; readonly max: number }
   /** A travel vector, as a direction and a distance (doors, sliders). */
   | Base & { readonly kind: 'travel' }
@@ -173,6 +173,26 @@ export const mechanismFields: MechanismFields = {
     facing: display, content: display, text: display, textStyle: display, symbol: display, texture: display, artwork: display, document: display, frame: display,
     match: custom('Écran de superposition'), clue: reveal, reveal, light: reveal,
   },
+  animation: {
+    clip: { kind: 'text', label: 'Animation commandée', maxLength: 64, identifier: true, suggest: 'clips', help: 'Identifiant d’une animation de la salle (mode « Animer »).' },
+    mode: { kind: 'choice', label: 'Commande', fallback: 'trigger', options: [['trigger', 'Par impulsions (start, stop, reset)'], ['follow', 'Suit le signal start (aller tant que vrai, retour sinon)']] },
+  },
+  'animation-state': {
+    clip: { kind: 'text', label: 'Animation lue', maxLength: 64, identifier: true, suggest: 'clips' },
+    read: { kind: 'choice', label: 'Sortie', options: [['running', 'En cours de lecture'], ['done', 'Terminée'], ['paused', 'En pause'], ['waiting', 'En attente d’un signal'], ['error', 'Bloquée ou en erreur'], ['loop', 'Impulsion à chaque boucle'], ['channel', 'Signal de l’animation']] },
+    channel: { kind: 'text', label: 'Nom du signal', maxLength: 64, identifier: true, when: mechanism => mechanism.type === 'animation-state' && mechanism.read === 'channel' },
+  },
+  'animation-value': {
+    clip: { kind: 'text', label: 'Animation lue', maxLength: 64, identifier: true, suggest: 'clips' },
+    read: { kind: 'choice', label: 'Sortie', options: [['progress', 'Avancement (0 à 1)'], ['time', 'Temps (s)'], ['step', 'Repères passés'], ['loops', 'Boucles faites'], ['channel', 'Signal de l’animation']] },
+    channel: { kind: 'text', label: 'Nom du signal', maxLength: 64, identifier: true, when: mechanism => mechanism.type === 'animation-value' && mechanism.read === 'channel' },
+  },
+  conveyor: {
+    axis: { kind: 'choice', label: 'Sens de la bande', options: [['x', 'X (gauche-droite)'], ['z', 'Z (avant-arrière)']] },
+    speed: { kind: 'number', label: 'Vitesse', unit: 'm/s', min: -3, max: 3, step: 0.05, help: 'Négative : la bande va dans l’autre sens.' },
+    acceleration: { kind: 'number', label: 'Accélération', unit: 'm/s²', min: 0.1, max: 20, step: 0.1, fallback: 2, advanced: true },
+    on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur l’entrée « in », le convoyeur tourne (ou non) dès le départ.' },
+  },
 };
 
 /** Value shown in a number field, from the stored value. */
@@ -245,6 +265,10 @@ export function removeDetent(detents: readonly number[], index: number) {
 
 /** What a mechanism without settings does, in one line (its section is then this line only). */
 export const mechanismHints: Partial<Record<Mechanism['type'], string>> = {
+  animation: 'Entrées : start, stop, reset (sur front montant) ; pause, enable, reverse (tant que vrai) ; speed et progress (nombres). Sortie : l’animation joue.',
+  'animation-state': 'Donne au graphe de signaux un état de l’animation : il peut ouvrir une porte, lancer une autre animation, valider un objectif.',
+  'animation-value': 'Donne au graphe de signaux un nombre de l’animation : avancement, temps, repères, boucles ou piste de signal.',
+  conveyor: 'Transporte ce qui est posé sur sa bande. Entrées : in (marche), reverse (sens inverse), speed (m/s). Sortie : quelque chose est sur la bande.',
   plate: 'Active tant que le robot ou un bloc est posé dessus.',
   zone: 'Volume invisible en jeu : actif tant que le robot est dedans.',
   lamp: 'S’allume quand son entrée est active.',

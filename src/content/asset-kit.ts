@@ -99,6 +99,7 @@ export const kitColors: Readonly<Record<string, string>> = {
 const logic: MechanismType[] = [
   'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'sum',
   'number-select', 'boolean-select', 'compare', 'to-number',
+  'animation', 'animation-state', 'animation-value',
 ];
 
 export const kitAssets = {
@@ -186,7 +187,7 @@ export const kitAssets = {
   'beaker-rack': { label: 'Portoir à béchers', size: [0.4, 0.24, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
   'computer-tower': { label: 'Unité centrale', size: [0.2, 0.45, 0.45], category: 'décor', mechanisms: [], decor: true },
   'drill-press': { label: 'Perceuse à colonne', size: [0.5, 1.6, 0.6], category: 'décor', mechanisms: [], decor: true },
-  conveyor: { label: 'Convoyeur', size: [2, 0.8, 0.6], category: 'décor', mechanisms: [], decor: true },
+  conveyor: { label: 'Convoyeur', size: [2, 0.8, 0.6], category: 'décor', mechanisms: ['conveyor'], decor: true },
   'optical-table': { label: 'Table optique', size: [1.4, 0.8, 0.9], category: 'décor', mechanisms: [], decor: true },
   'laser-emitter': { label: 'Émetteur laser', size: [0.18, 0.16, 0.3], category: 'optique', mechanisms: ['projector'] },
   key: { label: 'Clé', size: [0.16, 0.04, 0.08], category: 'mécanisme', mechanisms: ['item'] },

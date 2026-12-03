@@ -131,6 +131,20 @@ export class PushBlocks {
     return found;
   }
 
+  /**
+   * Slides a block carried by a belt by (dx, dz) when nothing is in the way (`free`: the robot is
+   * not there), then rests it on what is under it: at the end of the belt it drops to the floor.
+   */
+  carry(block: Entity, dx: number, dz: number, locate: Locate, free: (at: Position, size: Position) => boolean) {
+    const from = locate(block);
+    const to: Position = [from[0] + dx, from[1], from[2] + dz];
+    const others = this.solids.filter(entity => entity.id !== block.id);
+    if (!free(to, block.size) || others.some(entity => overlaps(to, block.size, locate(entity), entity.size))) return false;
+    to[1] = this.supportUnder(block, to, locate, BLOCK_STEP) + block.size[1] / 2;
+    this.positions.set(block.id, to);
+    return true;
+  }
+
   /** Moves blocks vertically (carried by a lift). */
   raise(blocks: readonly Entity[], delta: number, locate: Locate) {
     for (const block of blocks) {

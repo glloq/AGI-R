@@ -220,7 +220,7 @@ export function mount(host: HTMLElement) {
   }
   // The first click on a control of the editing tools loads them, then reaches the control.
   // The host outlives the Lab (the page element): both listeners leave with it.
-  const intents = '[data-edit-mode], [data-open-new]';
+  const intents = '[data-edit-mode], [data-open-new], [data-animate-mode]';
   host.addEventListener('click', event => {
     const control = (event.target as Element | null)?.closest<HTMLElement>(intents);
     if (editing || !control) return;

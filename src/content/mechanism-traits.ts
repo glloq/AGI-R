@@ -77,4 +77,10 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   'ai-console': { initial: off },
   'photo-projector': { showsState: true, initial: off },
   zone: { initial: off },
+  /** v25 (docs/39): outputs owned by the animation engine, written at each tick. */
+  animation: { showsState: true, initial: off },
+  'animation-state': { showsState: true, initial: off },
+  'animation-value': { initial: () => 0 },
+  /** Output: something stands on the belt. */
+  conveyor: { initial: off },
 };

@@ -52,6 +52,11 @@ export class Gripper {
     return (this.angles.get(id) ?? 0) + (followsChassis ? heading - this.pickupHeading : 0);
   }
 
+  /** Moves an object that was put down (carried by a belt). */
+  shift(entity: Entity, position: Position) {
+    if (this.held !== entity) this.placements.set(entity.id, position);
+  }
+
   rotate(direction: -1 | 1) {
     if (!this.held || !turnable(this.held)) return false;
     const id = this.held.id;

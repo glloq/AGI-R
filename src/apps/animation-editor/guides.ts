@@ -1,0 +1,130 @@
+import type { AnimationClip, AnimationCamera, AnimationTrack } from '../../content/animation/schema';
+import type { Entity } from '../../content/room';
+import { trackValueAt } from '../../runtime/animation/compile';
+import type { Aid } from './workbench';
+
+/**
+ * Helper lines of the mode « Animer », drawn by the edit view only (never in the game, never in
+ * an export): paths of the moves, pivots and axes of the rotations, ghost poses at the keys of
+ * the active track, virtual cameras, and the stand-in robot of a cinematic. Plain segments in
+ * room coordinates: the view draws them all in one call.
+ */
+export interface Guide { readonly points: number[]; readonly color: readonly [number, number, number] }
+
+const COLOURS = {
+  path: [1, 0.72, 0.3], key: [1, 0.92, 0.6], ghost: [0.55, 0.8, 1], x: [1, 0.35, 0.3], y: [0.45, 0.9, 0.4], z: [0.35, 0.6, 1],
+  camera: [0.4, 0.75, 0.9], looking: [1, 0.85, 0.3], robot: [0.9, 0.5, 0.6],
+} as const satisfies Record<string, readonly [number, number, number]>;
+
+const segment = (points: number[], a: readonly number[], b: readonly number[]) => { points.push(a[0]!, a[1]!, a[2]!, b[0]!, b[1]!, b[2]!); };
+const add = (a: readonly number[], b: readonly number[]) => [a[0]! + b[0]!, a[1]! + b[1]!, a[2]! + b[2]!];
+
+function cross(points: number[], at: readonly number[], size: number) {
+  segment(points, [at[0]! - size, at[1]!, at[2]!], [at[0]! + size, at[1]!, at[2]!]);
+  segment(points, [at[0]!, at[1]! - size, at[2]!], [at[0]!, at[1]! + size, at[2]!]);
+  segment(points, [at[0]!, at[1]!, at[2]! - size], [at[0]!, at[1]!, at[2]! + size]);
+}
+
+function box(points: number[], centre: readonly number[], size: readonly number[]) {
+  const corner = (index: number) => [0, 1, 2].map(axis => centre[axis]! + (index >> axis & 1 ? 0.5 : -0.5) * size[axis]!);
+  for (let index = 0; index < 8; index++) {
+    for (let axis = 0; axis < 3; axis++) if (!(index >> axis & 1)) segment(points, corner(index), corner(index | 1 << axis));
+  }
+}
+
+const SAMPLES = 24;
+const GHOSTS = 8;
+
+/** Path of a moving track for one entity: the sampled curve, and a small cross at each key. */
+function path(track: Extract<AnimationTrack, { type: 'keys' }>, entity: Entity, lines: number[], marks: number[]) {
+  const first = track.keys[0]!.t;
+  const last = track.keys[track.keys.length - 1]!.t;
+  if (last > first) {
+    let previous: number[] | undefined;
+    for (let index = 0; index <= SAMPLES; index++) {
+      const value = trackValueAt(track, first + (last - first) * index / SAMPLES);
+      const here = add(entity.position, value as readonly number[]);
+      if (previous) segment(lines, previous, here);
+      previous = here;
+    }
+  }
+  for (const key of track.keys) cross(marks, add(entity.position, key.v as readonly number[]), 0.05);
+}
+
+/** A camera as a small pyramid opening towards what it looks at, and a line to its target. */
+function camera(points: number[], view: AnimationCamera, target: readonly number[]) {
+  const from = view.position;
+  const forward = [target[0]! - from[0], target[1]! - from[1], target[2]! - from[2]];
+  const length = Math.hypot(forward[0]!, forward[1]!, forward[2]!) || 1;
+  const f = forward.map(value => value / length);
+  // A right and an up vector for the pyramid base (the roll is not drawn).
+  const flat = Math.hypot(f[0]!, f[2]!);
+  const right = flat > 1e-4 ? [-f[2]! / flat, 0, f[0]! / flat] : [1, 0, 0];
+  const up = [right[1]! * f[2]! - right[2]! * f[1]!, right[2]! * f[0]! - right[0]! * f[2]!, right[0]! * f[1]! - right[1]! * f[0]!];
+  const depth = 0.35;
+  const half = Math.tan(view.fov * Math.PI / 360) * depth;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => [0, 1, 2].map(axis => from[axis]! + f[axis]! * depth + right[axis]! * half * 1.6 * sx! + up[axis]! * half * sy!));
+  corners.forEach((corner, index) => {
+    segment(points, from, corner);
+    segment(points, corner, corners[(index + 1) % 4]!);
+  });
+  segment(points, from, target);
+}
+
+export interface GuideInput {
+  readonly clip: AnimationClip | undefined;
+  readonly activeTrack: string | undefined;
+  readonly cameras: readonly AnimationCamera[];
+  readonly looking: string | undefined;
+  entity(id: string): Entity | undefined;
+  /** Where the preview shows an entity or the robot now (a camera that follows it). */
+  locate(id: string): readonly number[] | undefined;
+  readonly robot: { readonly position: readonly number[]; readonly heading: number } | undefined;
+  aid(name: Aid): boolean;
+  /** Where the editor's own camera stands: a virtual camera at that very place would only frame the whole view. */
+  readonly eye: readonly number[] | undefined;
+}
+
+export function buildGuides(input: GuideInput): Guide[] {
+  const lines = { path: [] as number[], key: [] as number[], ghost: [] as number[], x: [] as number[], y: [] as number[], z: [] as number[], camera: [] as number[], looking: [] as number[], robot: [] as number[] };
+  for (const track of input.clip?.tracks ?? []) {
+    if ((track.type !== 'keys' && track.type !== 'behaviour') || !track.enabled) continue;
+    for (const id of track.targets) {
+      const entity = input.entity(id);
+      if (!entity) continue;
+      if (track.type === 'keys' && track.property === 'motion.offset') {
+        if (input.aid('paths')) path(track, entity, lines.path, lines.key);
+        if (input.aid('ghosts') && track.id === input.activeTrack) {
+          const step = Math.max(1, Math.ceil(track.keys.length / GHOSTS));
+          for (let index = 0; index < track.keys.length; index += step) box(lines.ghost, add(entity.position, track.keys[index]!.v as readonly number[]), entity.size);
+        }
+      }
+      if (input.aid('pivots') && (track.property === 'transform.rotation' || track.property === 'transform.scale')) {
+        const at = add(entity.position, track.pivot ?? [0, 0, 0]);
+        const reach = Math.max(0.15, Math.max(...entity.size) * 0.6);
+        segment(lines.x, [at[0]! - reach, at[1]!, at[2]!], [at[0]! + reach, at[1]!, at[2]!]);
+        segment(lines.y, [at[0]!, at[1]! - reach, at[2]!], [at[0]!, at[1]! + reach, at[2]!]);
+        segment(lines.z, [at[0]!, at[1]!, at[2]! - reach], [at[0]!, at[1]!, at[2]! + reach]);
+      }
+    }
+  }
+  if (input.aid('cameras')) {
+    for (const view of input.cameras) {
+      if (view.id === input.looking || (input.eye && Math.hypot(view.position[0] - input.eye[0]!, view.position[1] - input.eye[1]!, view.position[2] - input.eye[2]!) < 0.6)) continue;
+      const target = (view.follow !== undefined ? input.locate(view.follow) : undefined) ?? view.target;
+      camera(lines.camera, view, target);
+    }
+  }
+  if (input.robot && input.clip?.tracks.some(track => track.type === 'robot')) {
+    // Stand-in robot of the preview: a ring on the floor and where it heads.
+    const { position, heading } = input.robot;
+    const radius = 0.22;
+    for (let index = 0; index < 12; index++) {
+      const a = index / 12 * Math.PI * 2;
+      const b = (index + 1) / 12 * Math.PI * 2;
+      segment(lines.robot, [position[0]! + Math.cos(a) * radius, 0.03, position[2]! + Math.sin(a) * radius], [position[0]! + Math.cos(b) * radius, 0.03, position[2]! + Math.sin(b) * radius]);
+    }
+    segment(lines.robot, [position[0]!, 0.03, position[2]!], [position[0]! - Math.sin(heading) * radius * 2, 0.03, position[2]! - Math.cos(heading) * radius * 2]);
+  }
+  return (Object.keys(lines) as (keyof typeof lines)[]).filter(name => lines[name].length).map(name => ({ points: lines[name], color: COLOURS[name] }));
+}

@@ -34,6 +34,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-actions">
           <button class="has-icon" type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button class="has-icon" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
+          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : comportements, timeline, séquences et cinématiques de la salle (panneau sous la vue)">${icon('film')}<span>Animer</span></button>
           <button class="has-icon" type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
@@ -107,9 +108,11 @@ ${floorPlanMarkup}
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
             <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
+            <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
           </div>
           <div data-left-catalog>${catalogMarkup}</div>
           ${sceneTreeMarkup}
+          <div class="anim-library" data-anim-library hidden></div>
         </aside>
         <div class="studio-splitter" data-splitter="left" role="separator" aria-orientation="vertical" aria-label="Largeur du catalogue" tabindex="0"></div>
         <div class="studio-center">
@@ -122,10 +125,12 @@ ${floorPlanMarkup}
             <p class="stage-toast" data-toast hidden></p>
             <output data-trace hidden></output>
           </div>
+          <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
           <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
         <aside class="panel studio-right" data-panel="right" aria-label="Inspecteur">
+          <section class="anim-inspector" data-anim-inspector aria-label="Animation" hidden></section>
           ${inspector}
         </aside>
       </div>
@@ -181,13 +186,14 @@ ${floorPlanMarkup}
   // Home and End move between tabs (WAI-ARIA tabs pattern, as in the level dialog).
   const leftTabs = [...host.querySelectorAll<HTMLButtonElement>('[data-left-tab]')];
   const chooseLeft = (tab: HTMLButtonElement) => {
-    const tree = tab.dataset.leftTab === 'tree';
+    const chosen = tab.dataset.leftTab;
     for (const other of leftTabs) {
       other.setAttribute('aria-selected', String(other === tab));
       other.tabIndex = other === tab ? 0 : -1;
     }
-    host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = tree;
-    host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = !tree;
+    host.querySelector<HTMLElement>('[data-left-catalog]')!.hidden = chosen !== 'catalog';
+    host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
+    host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
   };
   for (const [index, tab] of leftTabs.entries()) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;

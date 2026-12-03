@@ -1,0 +1,214 @@
+import { addCamera, addClip, clipReferences, clipUsers, duplicateClip, exportLibrary, importLibrary, newClip, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
+import { ANIMATION_LIMITS, animationLibrarySchema, type AnimationCamera, type AnimationClip } from '../../content/animation/schema';
+import { describeError } from '../../content/validation-messages';
+import { button, el, hint } from '../dom';
+import { icon } from '../icons';
+import { download } from '../layout';
+import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
+import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
+
+/** Entities a clip animates, in the order its tracks name them. */
+function clipTargets(clip: AnimationClip) {
+  return [...new Set(clip.tracks.flatMap(track => (track.type === 'keys' || track.type === 'behaviour' ? track.targets : [])))];
+}
+
+/**
+ * Left panel of the mode « Animer »: the animations of the room by folder, its virtual cameras,
+ * the exchange file of the library (export, import onto the selection) and the visual aids of
+ * the edit view.
+ */
+export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
+  let cameraOpen: string | undefined;
+  const picker = el('input', { type: 'file', accept: '.json,application/json', hidden: true });
+  picker.dataset.animImport = '';
+  picker.onchange = async () => {
+    const file = picker.files?.[0];
+    picker.value = '';
+    const room = bench.room();
+    if (!file || !room) return;
+    try {
+      const library = animationLibrarySchema.parse(JSON.parse(await file.text()));
+      const known = new Set(room.entities.map(entity => entity.id));
+      const { animations, report } = importLibrary(room.animations, library, known, bench.selected().map(entity => entity.id));
+      if (animations.clips.length > ANIMATION_LIMITS.clips || animations.cameras.length > ANIMATION_LIMITS.cameras) return bench.report('Import refusé : la salle dépasserait le nombre maximal d’animations ou de caméras.');
+      const done = bench.changeAnimations(animations,
+        `${report.clips.length} animation(s) et ${report.cameras.length} caméra(s) importées${report.retargeted ? `, ${report.retargeted} piste(s) reportée(s) sur la sélection` : ''}${report.dropped.length ? ` ; ignoré : ${report.dropped.join(' ; ')}` : ''}.`);
+      if (done && report.clips[0]) bench.openClip(report.clips[0]);
+    } catch (error) {
+      bench.report(`Fichier d’animations refusé : ${describeError(error)}`);
+    }
+  };
+
+  function create() {
+    const room = bench.room();
+    if (!room) return;
+    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
+    const clip = newClip(room.animations, `Animation ${bench.animations().clips.length + 1}`);
+    if (bench.changeAnimations(addClip(room.animations, clip), `« ${clip.label} » créée : sélectionnez un objet, puis « Enregistrer » ou un comportement.`)) bench.openClip(clip.id);
+  }
+
+  function remove(clip: AnimationClip) {
+    const room = bench.room();
+    if (!room) return;
+    const users = clipUsers(room, clip.id);
+    const references = clipReferences(bench.animations(), clip.id);
+    const consequences = [
+      users.length ? `${users.length} bloc(s) de signal qui la commandent ou la lisent (${users.map(entity => entity.label).join(', ')}) seront supprimés avec leurs liens` : '',
+      references.length ? `${references.length} animation(s) qui la lancent, l’attendent ou la contiennent perdront cette référence` : '',
+    ].filter(Boolean);
+    if (consequences.length && !confirm(`Supprimer « ${clip.label} » ?\n\n${consequences.join(' ;\n')}.\n\nCtrl+Z annule la suppression.`)) return;
+    const { room: next } = removeClip(room, clip.id);
+    if (bench.changeRoom(next, `« ${clip.label} » supprimée (Ctrl+Z pour revenir).`) && bench.clip() === undefined) bench.openClip(next.animations?.clips[0]?.id);
+  }
+
+  function clipRow(clip: AnimationClip) {
+    const open = bench.clip()?.id === clip.id;
+    const line = el('div', { className: `anim-clip-row${open ? ' is-open' : ''}` });
+    line.dataset.animClipRow = clip.id;
+    const name = button(clip.label, () => bench.openClip(clip.id), `${clip.id} · ${clip.duration} s · ${clip.tracks.length} piste(s)`);
+    name.className = 'anim-clip-name';
+    name.setAttribute('aria-current', String(open));
+    const badges = el('span', { className: 'anim-badges' });
+    if (clip.autoplay) badges.append(el('small', { className: 'anim-badge', title: 'Démarre avec le niveau' }, 'auto'));
+    if (clip.loop !== 'none') badges.append(el('small', { className: 'anim-badge', title: clip.loop === 'loop' ? 'En boucle' : 'Aller-retour' }, clip.loop === 'loop' ? '∞' : '⇄'));
+    if (clip.cinematic) badges.append(el('small', { className: 'anim-badge', title: 'Cinématique' }, 'ciné'));
+    line.append(name, badges,
+      iconButton(icon('copy'), 'Dupliquer', () => {
+        const copy = duplicateClip(bench.animations(), clip.id);
+        if (copy && bench.changeAnimations(copy.animations)) bench.openClip(copy.id);
+      }),
+      iconButton(icon('trash'), 'Supprimer', () => remove(clip)));
+    return line;
+  }
+
+  function clipsSection() {
+    const clips = bench.animations().clips;
+    const box = section(`Animations (${clips.length}/${ANIMATION_LIMITS.clips})`);
+    box.dataset.animClips = '';
+    const create_ = button('Nouvelle animation', create);
+    create_.dataset.animNew = '';
+    create_.classList.add('primary');
+    box.append(create_);
+    if (!clips.length) box.append(hint('Aucune animation. Créez-en une, ou choisissez un comportement prêt à l’emploi dans le panneau du bas (onglet « Comportements »).'));
+    const folders = new Map<string, AnimationClip[]>();
+    for (const clip of clips) folders.set(clip.folder ?? '', [...folders.get(clip.folder ?? '') ?? [], clip]);
+    for (const [folder, list] of [...folders].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
+      if (!folder) { box.append(...list.map(clipRow)); continue; }
+      const group = el('details', { className: 'anim-folder', open: true }, el('summary', {}, `${folder} (${list.length})`));
+      group.append(...list.map(clipRow));
+      box.append(group);
+    }
+    return box;
+  }
+
+  /** A copy of the open clip for the selected objects (a second machine, a prefab placed again). */
+  function reuseSection() {
+    const clip = bench.clip();
+    const box = section('Réutiliser');
+    const all = button('Exporter la bibliothèque…', () => {
+      const room = bench.room();
+      if (room) download(`${room.id}.animations.json`, JSON.stringify(exportLibrary(room.animations), null, 2), 'application/json');
+    }, 'Toutes les animations et caméras de la salle, dans un fichier réutilisable dans une autre salle.');
+    all.dataset.animExportAll = '';
+    all.disabled = !bench.animations().clips.length;
+    const one = button('Exporter cette animation…', () => {
+      const room = bench.room();
+      if (room && clip) download(`${clip.id}.animation.json`, JSON.stringify(exportLibrary(room.animations, [clip.id]), null, 2), 'application/json');
+    }, 'L’animation ouverte, avec les animations et caméras qu’elle utilise.');
+    one.dataset.animExportOne = '';
+    one.disabled = !clip;
+    const load = button('Importer…', () => picker.click(), 'Ajoute les animations d’un fichier. Une piste dont la cible n’existe pas ici est reportée sur la sélection, sinon ignorée (et signalée).');
+    const targets = clip ? clipTargets(clip) : [];
+    const selected = bench.selected().map(entity => entity.id);
+    const apply = button('Copier pour la sélection', () => {
+      if (!clip) return;
+      const mapping = new Map(targets.map((target, index) => [target, selected[index]!] as const).filter(([, to]) => to !== undefined));
+      const copy = retargetClip(bench.animations(), clip.id, mapping, `${clip.label} · ${bench.entityLabel(selected[0]!)}`);
+      if (copy && bench.changeAnimations(copy.animations, `Copie de « ${clip.label} » pour ${mapping.size} objet(s) : vérifiez que chaque propriété leur convient.`)) bench.openClip(copy.id);
+    }, 'Une copie de l’animation ouverte dont les cibles sont remplacées, dans l’ordre, par les objets sélectionnés.');
+    apply.dataset.animRetarget = '';
+    apply.disabled = !clip || !targets.length || !selected.length || selected.every(id => targets.includes(id));
+    box.append(el('div', { className: 'anim-row anim-wrap' }, all, one, load, apply), picker);
+    return box;
+  }
+
+  function cameraFields(camera: AnimationCamera) {
+    const change = (patch: Partial<AnimationCamera>) => bench.changeAnimations(updateCamera(bench.animations(), camera.id, current => ({ ...current, ...patch })));
+    const room = bench.room();
+    const follow = [['', 'Rien (point fixe)'], ['robot', 'Le robot'], ...(room?.entities ?? []).filter(entity => !entity.structure).map(entity => [entity.id, entity.label] as const)] as readonly (readonly [string, string])[];
+    return el('div', { className: 'anim-camera-fields' },
+      textField(`cam.${camera.id}.label`, 'Nom', camera.label, 60, label => change({ label })),
+      el('label', { className: 'anim-field' }, el('span', {}, 'Position (m)'), vectorInput(`cam.${camera.id}.position`, camera.position, { min: -100, max: 100, step: 0.1 }, position => change({ position: position as [number, number, number] }))),
+      el('label', { className: 'anim-field' }, el('span', {}, 'Point regardé (m)'), vectorInput(`cam.${camera.id}.target`, camera.target, { min: -100, max: 100, step: 0.1 }, target => change({ target: target as [number, number, number] }))),
+      selectField(`cam.${camera.id}.follow`, 'Suit du regard', camera.follow ?? '', follow, value => {
+        const next = { ...camera };
+        delete next.follow;
+        bench.changeAnimations(updateCamera(bench.animations(), camera.id, () => (value ? { ...next, follow: value } : next)));
+      }, 'La caméra regarde cet objet où qu’il soit, au lieu du point fixe.'),
+      numberField(`cam.${camera.id}.fov`, 'Champ', camera.fov, { min: 15, max: 100, step: 1, unit: '°' }, fov => change({ fov })),
+      numberField(`cam.${camera.id}.roll`, 'Roulis', camera.roll, { min: -180, max: 180, step: 1, unit: '°' }, roll => change({ roll })),
+      numberField(`cam.${camera.id}.orbit`, 'Tourne autour de sa cible', camera.orbit, { min: -360, max: 360, step: 1, unit: '°/s' }, orbit => change({ orbit })),
+      el('div', { className: 'anim-row' },
+        button('Reprendre la vue actuelle', () => {
+          const pose = bench.session().edit.cameraPose;
+          bench.lookThrough(undefined);
+          change({ position: pose.position.map(value => Number(value.toFixed(3))) as [number, number, number], target: pose.target.map(value => Number(value.toFixed(3))) as [number, number, number] });
+        }, 'Place la caméra là où se trouve la vue de l’éditeur.'),
+        button('Supprimer', () => {
+          const used = bench.animations().clips.filter(clip => clip.tracks.some(track => track.type === 'camera' && track.shots.some(shot => shot.camera === camera.id)));
+          if (used.length && !confirm(`« ${camera.label} » est utilisée par ${used.map(clip => `« ${clip.label} »`).join(', ')} : ses plans seront supprimés. Continuer ?`)) return;
+          if (bench.looking() === camera.id) bench.lookThrough(undefined);
+          bench.changeAnimations(removeCamera(bench.animations(), camera.id), `Caméra « ${camera.label} » supprimée (Ctrl+Z pour revenir).`);
+        }),
+      ));
+  }
+
+  function camerasSection() {
+    const cameras = bench.animations().cameras;
+    const box = section(`Caméras virtuelles (${cameras.length}/${ANIMATION_LIMITS.cameras})`);
+    box.dataset.animCameras = '';
+    const add = button('Caméra depuis la vue', () => {
+      const room = bench.room();
+      if (!room) return;
+      const pose = bench.session().edit.cameraPose;
+      const round = (values: readonly number[]) => values.map(value => Number(Math.max(-100, Math.min(100, value)).toFixed(3))) as [number, number, number];
+      const made = addCamera(room.animations, { label: `Caméra ${cameras.length + 1}`, position: round(pose.position), target: round(pose.target), fov: 55, roll: 0, orbit: 0 });
+      if (bench.changeAnimations(made.animations, 'Caméra créée à l’emplacement de la vue. Une piste « Caméra » d’une animation la met à l’image.')) { cameraOpen = made.id; bench.refresh(); }
+    }, 'Une caméra virtuelle placée où se trouve la vue de l’éditeur. Le jeu garde son unique caméra : une caméra virtuelle n’est qu’un cadrage.');
+    add.dataset.animAddCamera = '';
+    add.disabled = cameras.length >= ANIMATION_LIMITS.cameras;
+    box.append(add);
+    for (const camera of cameras) {
+      const looking = bench.looking() === camera.id;
+      const line = el('div', { className: `anim-clip-row${cameraOpen === camera.id ? ' is-open' : ''}` });
+      line.dataset.animCameraRow = camera.id;
+      const name = button(camera.label, () => { cameraOpen = cameraOpen === camera.id ? undefined : camera.id; bench.refresh(); }, 'Réglages de la caméra');
+      name.className = 'anim-clip-name';
+      line.append(name, iconButton(icon('camera'), looking ? 'Quitter la vue de cette caméra' : 'Regarder par cette caméra', () => bench.lookThrough(looking ? undefined : camera.id), { pressed: looking }));
+      box.append(line);
+      if (cameraOpen === camera.id) box.append(cameraFields(camera));
+    }
+    return box;
+  }
+
+  function aidsSection() {
+    const box = section('Aides visuelles');
+    box.dataset.animAids = '';
+    box.append(hint('Tracées dans la vue d’édition seulement : jamais en jeu, jamais dans un export.'));
+    for (const name of aidNames) box.append(checkField(`aid.${name}`, aidLabels[name][0], bench.aid(name), value => bench.setAid(name, value), aidLabels[name][1]));
+    return box;
+  }
+
+  return {
+    render() {
+      keepFocus(root, () => {
+        root.replaceChildren();
+        if (!bench.room()) {
+          root.append(hint('Le niveau joue. « Éditer » rouvre la bibliothèque d’animations.'));
+          return;
+        }
+        root.append(clipsSection(), reuseSection(), camerasSection(), aidsSection());
+      });
+    },
+  };
+}

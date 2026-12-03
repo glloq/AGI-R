@@ -32,6 +32,7 @@ export const mechanismNames: Record<Mechanism['type'], string> = {
   'photo-matrix': 'Matrice photosensible', crank: 'Manivelle', lever: 'Levier',
   gear: 'Transmission (× et +)', mirror: 'Miroir', lens: 'Lentille', elevator: 'Ascenseur', light: 'Lumière',
   'light-sensor': 'Capteur de lumière', decal: 'Affichage',
+  animation: 'Contrôleur d’animation', 'animation-state': 'État d’animation', 'animation-value': 'Valeur d’animation', conveyor: 'Convoyeur',
 };
 const structureNames: Record<NonNullable<Entity['structure']>, string> = {
   wall: 'Mur du plan', floor: 'Sol du plan', ceiling: 'Plafond du plan', lintel: 'Linteau du plan', door: 'Porte du plan',

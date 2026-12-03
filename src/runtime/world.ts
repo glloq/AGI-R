@@ -5,6 +5,9 @@ import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
+import { TICK_SECONDS } from '../core/clock';
+import { AnimationEngine, type AnimationHost } from './animation/engine';
+import { Conveyors } from './animation/conveyors';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
@@ -84,6 +87,14 @@ const FREE_ACTIONS: ReadonlySet<WorldAction['type']> = new Set(['head', 'lamp', 
 
 export class World {
   readonly room: Room;
+  /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
+  readonly animation: AnimationEngine | undefined;
+  private readonly conveyors: Conveyors;
+  /** Bodies of each solid an animation moves, and the objects a belt may carry. */
+  private readonly animatedBodies = new Map<string, Entity[]>();
+  private readonly grippables: Entity[];
+  /** Signals forced by a test tool of the Studio (never saved, never replayed). */
+  private readonly forced = new Map<string, Signal>();
   /** Entities by id (per-frame lookups of the view). */
   private readonly entities: Map<string, Entity>;
   /** Sockets that take each item, and the source of each input port: asked for every entity and frame. */
@@ -197,6 +208,11 @@ export class World {
       if (power) this.slidePower.set(id, power.from);
     }
     this.blocks = new PushBlocks(this.bodies);
+    this.conveyors = new Conveyors(this.room.entities);
+    this.grippables = this.room.entities.filter(entity => entity.grippable === true);
+    const usesAnimation = this.room.animations !== undefined && (this.room.animations.clips.length > 0 || this.room.animations.cameras.length > 0);
+    this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
+    for (const id of this.animation?.offsets.keys() ?? []) this.animatedBodies.set(id, this.bodies.filter(body => body.id === id));
     this.elevators = new Elevators(this.room.entities);
     for (const link of this.room.links) {
       if (this.room.entities.some(entity => entity.id === link.to && entity.mechanism?.type === 'elevator')) this.liftInputs.set(link.to, link.from);
@@ -207,7 +223,7 @@ export class World {
     this.lights = this.room.entities.filter(entity => entity.mechanism?.type === 'light');
     this.lightSensors = this.room.entities.filter(entity => entity.mechanism?.type === 'light-sensor');
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
-    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined));
+    this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || this.animatedBodies.has(entity.id)));
     this.decals = this.room.entities.filter(entity => entity.mechanism?.type === 'decal');
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
@@ -398,6 +414,8 @@ export class World {
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
+      ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
+      ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
     };
   }
 
@@ -459,6 +477,9 @@ export class World {
     if (!this.gripper.restore(state.gripper, id => entities.get(id)?.grippable ? entities.get(id) : undefined)) return false;
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
+    if (!this.conveyors.restore(state.conveyors)) return false;
+    if (state.animations && !this.animation) return false;
+    if (this.animation && !this.animation.restore(state.animations)) return false;
     if (!this.body.restore(state.body)) return false;
     const isDisk = (id: string) => {
       const mechanism = entities.get(id)?.mechanism;
@@ -513,6 +534,11 @@ export class World {
   apply(action: WorldAction): boolean | ReturnType<World['toggleGrip']> | ReturnType<World['submitAnswer']> {
     // An empty battery stops every powered action; the room has to be restarted.
     if (this.body.empty) return false;
+    if (action.type === 'cinematic-skip') return this.animation?.skip(TICK_SECONDS) === true && this.changed(true);
+    // A cinematic that locks the controls refuses the player's actions (the head still follows the
+    // camera when only driving and actions are locked).
+    const lock = this.animation?.cinematic?.lock;
+    if (lock === 'all' || (lock === 'move' && action.type !== 'aim')) return false;
     const result = this.perform(action);
     if (result === true || result === 'picked' || result === 'placed' || result === 'accepted') {
       if (!FREE_ACTIONS.has(action.type)) this.body.spend(this.room.battery?.perAction ?? 0);
@@ -560,6 +586,7 @@ export class World {
       const target = this.entities.get(action.entity);
       return target ? this.readPhoto(target, action.code) : false;
     }
+    if (action.type === 'cinematic-skip') return false;
     return this.rotateGrip(action.direction);
   }
 
@@ -967,8 +994,31 @@ export class World {
     return this.optics;
   }
 
+  /**
+   * Test tool of the Studio: holds the signal of `id` at `value` whatever its inputs say
+   * (undefined releases it). Never saved nor replayed; the Studio marks forced signals.
+   */
+  force(id: string, value: Signal | undefined) {
+    if (!this.entities.get(id)?.mechanism) return false;
+    if (value === undefined) this.forced.delete(id);
+    else this.forced.set(id, value);
+    this.commitOutputs([], true);
+    this.changes++;
+    return true;
+  }
+
+  get forcedSignals(): ReadonlyMap<string, Signal> {
+    return this.forced;
+  }
+
   private refreshSignals() {
-    const direct = this.graph.evaluate(this.outputs, new Set());
+    // Forced signals take the place of an output: the graph then never computes that entity.
+    const outputs = this.forced.size ? new Map([...this.outputs, ...this.forced]) : this.outputs;
+    return this.refreshFrom(outputs);
+  }
+
+  private refreshFrom(outputs: ReadonlyMap<string, Signal>) {
+    const direct = this.graph.evaluate(outputs, new Set());
     // Validation excludes immediate feedback from detectors to optical controls.
     const scene = opticalScene(this.bodies, id => {
       const value = direct.get(id);
@@ -978,7 +1028,7 @@ export class World {
     this.optics = traceOptics(scene.elements, scene.sources);
     this.photoOptics = scene.elements.filter(element => ['mirror', 'lens', 'filter', 'splitter', 'prism'].includes(element.kind)) as typeof this.photoOptics;
     this.apertures = scene.elements.filter(element => element.kind === 'aperture') as typeof this.apertures;
-    this.signals = this.optics.receivers.size ? this.graph.evaluate(this.outputs, this.optics.receivers) : direct;
+    this.signals = this.optics.receivers.size ? this.graph.evaluate(outputs, this.optics.receivers) : direct;
   }
 
   /** Value reaching input `port` of entity `id` (a gimbal mirror's `tilt`). */
@@ -998,6 +1048,11 @@ export class World {
     }
     const [x, base, z] = this.gripper.position(entity, this.player, this.heading) ?? this.blocks.position(entity) ?? entity.position;
     const mechanism = entity.mechanism;
+    if (!mechanism && this.animatedBodies.size) {
+      // A solid moved by an animation: where its clips put it at this tick.
+      const shift = this.animation!.offsets.get(entity.id);
+      if (shift) return [x + shift[0], base + shift[1], z + shift[2]];
+    }
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
     if (mechanism?.type === 'door' && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
@@ -1011,15 +1066,19 @@ export class World {
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
-    return this.bodies.some(entity => {
-      if (!entity.solid) return false;
-      const [cx, cy, cz] = this.position(entity);
-      // Ledges up to a step are climbed (terrain), not walls.
-      return cy - entity.size[1] / 2 < floor + this.body.height &&
-        cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
-        Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
-        Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
-    });
+    for (const entity of this.bodies) if (this.hits(entity, x, z, floor)) return true;
+    return false;
+  }
+
+  /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
+  private hits(entity: Entity, x: number, z: number, floor: number) {
+    if (!entity.solid) return false;
+    const [cx, cy, cz] = this.position(entity);
+    // Ledges up to a step are climbed (terrain), not walls.
+    return cy - entity.size[1] / 2 < floor + this.body.height &&
+      cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
+      Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
+      Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
   }
 
   /**
@@ -1093,6 +1152,154 @@ export class World {
       this.commitOutputs(this.elevators.atTop(), true);
       this.changes++;
     }
+  }
+
+  /** Robot standing on the top face of `entity` (its footprint under the robot, feet on its top). */
+  private ridesOn(entity: Entity) {
+    const [cx, cy, cz] = this.position(entity);
+    return this.fall === 0 && Math.abs(this.player[1] - (cy + entity.size[1] / 2)) < 0.02 &&
+      Math.abs(this.player[0] - cx) < entity.size[0] / 2 + robotDimensions.radius && Math.abs(this.player[2] - cz) < entity.size[2] / 2 + robotDimensions.radius;
+  }
+
+  /** What the animation engine may ask of the world: signals, solids that move, the robot's real actions. */
+  private animationHost(): AnimationHost {
+    const seconds = () => this.time;
+    const overlaps = (a: Position, sizeA: readonly number[], b: Position, sizeB: readonly number[]) =>
+      Math.abs(a[0] - b[0]) < (sizeA[0]! + sizeB[0]!) / 2 - 1e-6 && Math.abs(a[1] - b[1]) < (sizeA[1]! + sizeB[1]!) / 2 - 1e-6 &&
+      Math.abs(a[2] - b[2]) < (sizeA[2]! + sizeB[2]!) / 2 - 1e-6;
+    // The bodies of a room never change: the blocks an animated solid may run into are listed once.
+    const pushables = this.bodies.filter(body => body.mechanism?.type === 'push-block');
+    return {
+      get seconds() { return seconds(); },
+      input: (entity, port) => this.inputValue(entity, port),
+      signal: entity => this.signals.get(entity),
+      output: entity => this.outputs.get(entity),
+      commit: updates => this.commitOutputs(updates),
+      blocked: (id, offset) => {
+        const bodies = this.animatedBodies.get(id);
+        const current = this.animation?.offsets.get(id);
+        if (!bodies || !current) return true;
+        // Called for every moving solid at every tick: nothing is allocated here beyond positions.
+        const [sx, sy, sz] = current;
+        let riding = false;
+        for (const body of bodies) riding ||= this.ridesOn(body);
+        const [px, py, pz] = this.player;
+        current[0] = offset[0]; current[1] = offset[1]; current[2] = offset[2];
+        let hit = false;
+        if (riding) {
+          // Carried along: the robot must be free of everything where the solid takes it.
+          this.player[0] += offset[0] - sx;
+          this.player[2] += offset[2] - sz;
+          if (offset[1] > sy) this.player[1] += offset[1] - sy;
+          hit = this.collides(this.player[0], this.player[2]);
+          this.player[0] = px; this.player[1] = py; this.player[2] = pz;
+        } else {
+          // The robot stays where it is: only the solid that moves can come onto it.
+          for (const body of bodies) hit ||= this.hits(body, px, pz, py);
+        }
+        if (!hit && pushables.length) {
+          for (const body of bodies) {
+            if (!body.solid) continue;
+            const place = this.position(body);
+            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+          }
+        }
+        current[0] = sx; current[1] = sy; current[2] = sz;
+        return hit;
+      },
+      shift: (id, offset) => {
+        const bodies = this.animatedBodies.get(id);
+        const current = this.animation?.offsets.get(id);
+        if (!bodies || !current) return;
+        if (bodies.some(body => this.ridesOn(body))) {
+          this.player[0] += offset[0] - current[0];
+          this.player[2] += offset[2] - current[2];
+          if (offset[1] > current[1]) this.player[1] += offset[1] - current[1];
+          this.moving = true;
+        }
+      },
+      moved: () => {
+        this.commitOutputs([], true);
+        this.changes++;
+      },
+      robot: action => {
+        switch (action.do) {
+          case 'look': return this.perform({ type: 'aim', yaw: action.yaw * Math.PI / 180, pitch: action.pitch * Math.PI / 180, roll: 0 }) === true;
+          case 'head': {
+            let done = false;
+            for (let step = 0; step < action.steps; step++) done = this.moveHead(action.direction === 'up' ? 1 : -1) || done;
+            return done;
+          }
+          case 'jump': return this.jump(action.power);
+          case 'lamp': return this.body.lamp === action.on || this.perform({ type: 'lamp' }) === true;
+          case 'interact': return this.interact(action.entity);
+          case 'grip': { const result = this.toggleGrip(); return result === 'picked' || result === 'placed'; }
+          default: return false;
+        }
+      },
+      robotPose: () => ({ position: this.player, heading: this.heading, turning: this.traction.state.angularSpeed }),
+      locate: id => { const entity = this.entities.get(id); return entity && this.position(entity); },
+    };
+  }
+
+  /**
+   * Belts run after the lifts and before the robot drives: what stands on a belt (robot, pushed
+   * blocks, objects put down) is carried one step, unless something is in its way.
+   */
+  private moveConveyors(seconds: number) {
+    let shifted = false;
+    const locate = (item: Entity) => this.position(item);
+    const { outputs, ran } = this.conveyors.advance(seconds, {
+      input: (id, port) => this.inputValue(id, port),
+      carry: (belt, dx, dz) => {
+        const [cx, cy, cz] = this.position(belt);
+        const top = cy + belt.size[1] / 2;
+        const over = (x: number, z: number) => Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2;
+        let occupied = false;
+        if (this.fall === 0 && Math.abs(this.player[1] - top) < 0.02 && over(this.player[0], this.player[2])) {
+          occupied = true;
+          if (dx !== 0 && this.canStand(this.player[0] + dx, this.player[2])) { this.player[0] += dx; this.moving = true; }
+          if (dz !== 0 && this.canStand(this.player[0], this.player[2] + dz)) { this.player[2] += dz; this.moving = true; }
+        }
+        const cargo = this.blocks.cargo(belt, locate);
+        if (cargo.length) occupied = true;
+        // A block is not carried into the robot.
+        const free = (at: Position, size: Position) => !(Math.abs(this.player[0] - at[0]) < size[0] / 2 + robotDimensions.radius &&
+          Math.abs(this.player[2] - at[2]) < size[2] / 2 + robotDimensions.radius &&
+          at[1] - size[1] / 2 < this.player[1] + this.body.height && at[1] + size[1] / 2 > this.player[1] + 1e-6);
+        if (dx !== 0 || dz !== 0) for (const block of cargo) shifted = this.blocks.carry(block, dx, dz, locate, free) || shifted;
+        for (const item of this.grippables) {
+          if (this.gripper.held === item || !this.visible(item)) continue;
+          const at = this.position(item);
+          if (Math.abs(at[1] - item.size[1] / 2 - top) > 0.03 || !over(at[0], at[2])) continue;
+          occupied = true;
+          if (dx === 0 && dz === 0) continue;
+          const next: Position = [at[0] + dx, at[1], at[2] + dz];
+          // Past the end of the belt, the object rests on what is under it (the floor: 0).
+          if (!over(next[0], next[2])) {
+            let support = 0;
+            for (const body of this.bodies) {
+              if (!body.solid || body.id === item.id || body.id === belt.id) continue;
+              const [bx, by, bz] = this.position(body);
+              const bodyTop = by + body.size[1] / 2;
+              if (Math.abs(next[0] - bx) < body.size[0] / 2 && Math.abs(next[2] - bz) < body.size[2] / 2 && bodyTop <= top + 1e-6 && bodyTop > support) support = bodyTop;
+            }
+            next[1] = support + item.size[1] / 2;
+          }
+          this.gripper.shift(item, next);
+          shifted = true;
+        }
+        return occupied;
+      },
+    });
+    if (shifted) this.commitOutputs(this.blocks.signals(), true);
+    this.commitOutputs(outputs);
+    if (ran) this.changes++;
+  }
+
+  /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
+  beltTravel(id: string) {
+    return this.conveyors.travel(id);
   }
 
   /** Free of walls and not against the high side of a ramp. */
@@ -1253,6 +1460,12 @@ export class World {
   }
 
   drive(throttle: number, steering: number, seconds: number) {
+    if (this.animation) {
+      // A cinematic drives the robot through its tracks, or at least keeps the player from doing so.
+      const directed = this.animation.robotDrive();
+      if (directed) ({ throttle, steering } = directed);
+      else if (this.animation.locked) throttle = steering = 0;
+    }
     const heading = this.heading;
     const [x, , z] = this.player;
     const empty = this.body.empty;
@@ -1300,7 +1513,10 @@ export class World {
   }
 
   step(x: number, z: number, seconds: number, turn = true, speed: number = robotDimensions.speed) {
+    // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
+    if (this.animation && !this.animation.idle) this.animation.step(seconds);
     if (this.elevators.count) this.moveElevators(seconds);
+    if (this.conveyors.count) this.moveConveyors(seconds);
     const length = Math.hypot(x, z);
     this.moving = false;
     if (length > 0) {

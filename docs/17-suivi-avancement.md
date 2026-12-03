@@ -36,6 +36,7 @@ Mis à jour le 2026-12-01 : AGI-R Lab refondu (en-tête, panneaux sur les bords,
 | SB‑08 Diagnostics et rejeu | ✅ | Rejeu versionné, export JSON, vérification dans la page, couches de débogage (collisions, lumières, zones) | — |
 | SB‑09 Persistance et échanges | ✅ | Schéma v4, migrations, brouillon Studio, pack de kit actif, base locale de textures et pack de textures, salle + images en un fichier validé (`agi-r-room-bundle` v1) | — |
 | SB‑10 Benchmark et gate | 🟡 🔬 | B07, B01–B06 (protocole complet et essai court), critères du profil normal, endurance, budgets de lumières | Mesures B01–B06 sur matériel |
+| AN Atelier d’animation | ✅ 🔬 | Mode « Animer » du Studio : comportements prêts à l’emploi, timeline multipiste, capture de poses, contrôleurs reliés aux signaux, convoyeur fonctionnel, séquences avec attentes, cinématiques (caméras virtuelles, R‑01 par ses vraies capacités), aperçu non destructif, import/export ; sept scènes ANIM‑01 à ANIM‑07 ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) | Rotation et échelle sans effet sur les collisions, pas de remplacement de texture par clé, mesure sur matériel ancien |
 
 ## 3. Étapes suivantes : Sandbox entièrement éditable et personnalisable
 
