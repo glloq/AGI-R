@@ -4,10 +4,15 @@
 
 Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (collection `verdicts-decor-7`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+**État : implémenté et testé ; dix-sept « OK » au premier passage ([compte rendu](reviews/2026-12-03-lot-7-nouveaux-modeles.json)), trois reprises en second passage ([page](https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk), collection `verdicts-decor-7b`) ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
 
+- **Reprises du premier passage.**
+  - Bec Bunsen : la flamme n’est plus allumée en permanence. Nouveau champ de catalogue `lightWhenOn` (`KitAssetInfo`, générique) : la partie lumineuse n’est visible que lorsque le voyant est actif, et disparaît en simple décor, lots statiques compris (`tests/kit-light-when-on.test.ts`). Tuyau de gaz complet jusqu’à un robinet arrière, socle rond ; 0,12 × 0,18 × 0,24 m, 114 → 248 triangles.
+  - Balance de précision simplifiée (sans cage ni nacelle) ; 0,20 × 0,09 × 0,26 m, 154 → 100 triangles.
+  - Agitateur chauffant : façade inclinée, bécher haut et lisible (liquide, verre, bec, graduations) ; 0,20 × 0,20 × 0,28 m, 114 → 182 triangles.
+  - Limite : un modèle exporté en GLB puis réimporté perd le masquage (le glTF n’a pas de visibilité de nœud) ; la flamme y reste dessinée, éteinte.
 - **Vingt modèles procéduraux** pour le labo scientifique, tous sans mécanique nouvelle.
-  - Kit à 245 modèles ; 4 737 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
+  - Kit à 245 modèles ; 4 885 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
   - Quatre voyants `lamp` : sorbonne (plafond), incubateur (fond), bec Bunsen (flamme), agitateur chauffant (plaque).
   - Quatre objets saisissables (bocaux, boîtes de Petri, portoir à tubes) et un bloc poussable (bonbonne d’azote).
 - **Fichier du lot.** `src/rendering/kit/assets-decor-7.ts`. La roulette et le piètement à cinq branches passent de `assets-decor-6.ts` dans `parts.ts`, partagés par les lots 6 et 7 (géométrie du lot 6 inchangée).
@@ -16,12 +21,13 @@ Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et ava
 - **Vérification.**
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
   - `npm test` : 1 456 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
-  - E2E_LOT7
+  - `npm run test:e2e` (Chromium) sur `652a0ff` : 151 réussis en 7,7 min.
+  - Après reprises : `npm run typecheck`, `npm run lint` passent ; `npm test` : 1 459 réussis, 2 ignorés (119 fichiers).
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie ; flamme et plaque chauffante sans effet sur le niveau ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdict du lot 7, puis reprises ; lots 6 et 7 sur `main` sur votre feu vert.
-  2. Pistes restantes de docs/38 (sanitaires, serre, abandon, structure).
+  1. Verdict du second passage du lot 7 ; lots 6 et 7 sur `main` sur votre feu vert.
+  2. Lot 8 : bureau / archives (demandé).
   3. Une scène Lab de présentation des lots 1 à 7.
 
 ## Nouveaux modèles du kit, lot 6 : infirmerie (2026-12-03)

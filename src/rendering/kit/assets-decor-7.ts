@@ -361,36 +361,56 @@ const pipetteStand: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Bunsen burner: hexagonal base, barrel, air collar, gas inlet with hose; the flame lights on signal. */
+/**
+ * Bunsen burner: round base, barrel with its air collar, the gas inlet and an orange hose down to
+ * a tap at the back. The flame is the light part: drawn only while lit (asset-kit `lightWhenOn`).
+ */
 const bunsenBurner: Builder = ({ body, light: lamp }, { size }) => {
   const [w, h, d] = size;
   const y0 = -h / 2;
-  const R = 0.48 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.08 * h, R, 6, darkSteel, 0.85 * R);
-  body.prism([0, 0, 0], 1, y0 + 0.08 * h, y0 + 0.62 * h, 0.18 * R, 8, steel);
-  body.prism([0, 0, 0], 1, y0 + 0.18 * h, y0 + 0.26 * h, 0.26 * R, 8, steel);
-  body.prism([0, y0 + 0.14 * h, 0], 2, -0.3 * d, -0.1 * d, 0.08 * R, 6, steel);
-  body.prism([0, y0 + 0.14 * h, 0], 2, -0.5 * d, -0.3 * d, 0.14 * R, 6, rgb('#d9622b'));
-  lamp.prism([0, 0, 0], 1, y0 + 0.62 * h, h / 2, 0.16 * R, 8, rgb('#4f8ff0'), 0);
+  const Rb = 0.48 * Math.min(w, 0.5 * d);
+  const zc = d / 2 - Rb;
+  const top = y0 + 0.62 * h;
+  const rb = 0.2 * Rb;
+  body.prism([0, 0, zc], 1, y0, y0 + 0.07 * h, Rb, 12, darkSteel, 0.8 * Rb);
+  body.prism([0, 0, zc], 1, y0 + 0.07 * h, top, rb, 8, steel);
+  body.prism([0, 0, zc], 1, y0 + 0.17 * h, y0 + 0.25 * h, 1.5 * rb, 8, steel);
+  // Gas inlet, then the hose: sleeve over the nozzle, down behind the base, along the table.
+  const yn = y0 + 0.13 * h;
+  const rh = Math.min(0.14 * Rb, 0.04 * h);
+  const zn = zc - 1.05 * Rb;
+  body.prism([0, yn, 0], 2, zn, zc, 0.5 * rh, 6, steel);
+  const hose = rgb('#d9622b');
+  const bend: Vec3 = [0, yn, zn - 1.5 * rh];
+  const foot: Vec3 = [0.15 * w, y0 + rh, zn - 4 * rh];
+  const tap = -0.42 * d;
+  const end: Vec3 = [0.32 * w, y0 + rh, tap];
+  body.tube([0, yn, zn + 0.4 * Rb], bend, rh, 6, hose);
+  body.tube(bend, foot, rh, 6, hose);
+  body.tube(foot, end, rh, 6, hose);
+  for (const joint of [bend, foot]) body.sphere(joint, rh, 6, 4, () => hose);
+  // Gas tap at the back edge, its lever on top.
+  const put = fitted(size);
+  put(body, [0.2, 0.45], [0, 0.2], [-0.5, -0.42], steel);
+  put(body, [0.24, 0.41], [0.2, 0.24], [-0.48, -0.45], rgb('#e0b030'));
+  lamp.prism([0, 0, zc], 1, top, h / 2, 0.9 * rb, 8, rgb('#4f8ff0'), 0);
 };
 
-/** Precision balance: base with display and keys, draft shield frame, pan with a weighing boat. */
+/** Precision balance, kept simple: low body, display and two keys at the front, round pan on a stem, level bubble. */
 const precisionBalance: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.25], [-0.5, 0.46], c.base);
-  put(body, [-0.45, 0.45], [0.03, 0.21], [0.46, 0.48], darkSteel);
-  const zf = 0.48 * d + skin;
-  body.face([-0.12 * w, y0 + 0.12 * h, zf], [0.4 * w, 0.1 * h, 0], 2, 1, rgb('#9fb59a'));
-  for (const x of [0.18, 0.3]) body.face([x * w, y0 + 0.12 * h, zf], [0.08 * w, 0.06 * h, 0], 2, 1, frameGray);
-  for (const x of [[-0.45, -0.42], [0.42, 0.45]] as const) for (const z of [[-0.45, -0.42], [0.37, 0.4]] as const) put(body, x, [0.25, 0.95], z, frameGray);
-  for (const z of [[-0.45, -0.42], [0.37, 0.4]] as const) put(body, [-0.42, 0.42], [0.92, 0.95], z, frameGray);
-  for (const x of [[-0.45, -0.42], [0.42, 0.45]] as const) put(body, x, [0.92, 0.95], [-0.42, 0.37], frameGray);
-  put(body, [-0.1, 0.1], [0.95, 0.99], [0.37, 0.4], darkSteel);
-  body.prism([0, 0, -0.02 * d], 1, y0 + 0.25 * h, y0 + 0.28 * h, Math.min(0.3 * w, 0.2 * d), 12, steel);
-  put(body, [-0.08, 0.08], [0.28, 0.29], [-0.1, 0.06], white);
+  put(body, [-0.5, 0.5], [0, 0.55], [-0.5, 0.47], c.base);
+  const zf = 0.47 * d + skin;
+  body.face([-0.15 * w, y0 + 0.28 * h, zf], [0.45 * w, 0.3 * h, 0], 2, 1, rgb('#9fb59a'));
+  for (const x of [0.2, 0.36]) body.face([x * w, y0 + 0.28 * h, zf], [0.1 * w, 0.18 * h, 0], 2, 1, darkSteel);
+  const R = Math.min(0.42 * w, 0.32 * d);
+  const zp = -0.08 * d;
+  body.prism([0, 0, zp], 1, y0 + 0.55 * h, y0 + 0.85 * h, 0.3 * R, 8, darkSteel);
+  body.prism([0, 0, zp], 1, y0 + 0.85 * h, h / 2, 0.9 * R, 16, steel, R);
+  body.disc([0.38 * w, y0 + 0.55 * h + skin, 0.4 * d], 1, 0.05 * Math.min(w, d), 8, tint, 1);
 };
 
 /** Lab stool: five-legged base on casters, gas lift, foot ring, round seat. */
@@ -411,24 +431,54 @@ const labStool: Builder = ({ body }, { size, color }) => {
   body.prism([0, 0, 0], 1, y0 + 0.86 * h, h / 2, 0.45 * Math.min(w, d), 12, c.base);
 };
 
-/** Hotplate stirrer: white base with two knobs and lights, the plate glows; a beaker of blue liquid on it. */
+/**
+ * Hotplate stirrer: body with a sloped control panel (two knobs, heating and stirring lights), the
+ * plate glows; a tall beaker of blue liquid with graduations, rim and spout.
+ */
 const stirrerHotplate: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.45], [-0.5, 0.44], c.base);
-  const zf = 0.44 * d;
-  for (const x of [-0.25, 0.25]) body.prism([x * w, y0 + 0.22 * h, 0], 2, zf, 0.5 * d, Math.min(0.08 * w, 0.15 * h), 8, darkSteel);
-  body.face([0, y0 + 0.3 * h, zf + skin], [0.06 * w, 0.06 * h, 0], 2, 1, alarm);
-  body.face([0, y0 + 0.14 * h, zf + skin], [0.06 * w, 0.06 * h, 0], 2, 1, green);
-  put(lamp, [-0.42, 0.42], [0.45, 0.5], [-0.45, 0.3], rgb('#e8743b'));
-  const rb = Math.min(0.28 * w, 0.18 * d);
-  const zb = -0.08 * d;
-  body.prism([0, 0, zb], 1, y0 + 0.5 * h, h / 2, rb, 10, tint);
+  const x = w / 2;
+  const yl = y0 + 0.08 * h;
+  const yt = y0 + 0.3 * h;
+  const zt = 0.15 * d;
+  put(body, [-0.5, 0.5], [0, 0.08], [-0.5, 0.5], c.dark);
+  body.hexahedron([
+    [-x, yl, -d / 2], [x, yl, -d / 2], [-x, yt, -d / 2], [x, yt, -d / 2],
+    [-x, yl, d / 2], [x, yl, d / 2], [-x, yt, zt], [x, yt, zt],
+  ], c.base);
+  // Sloped panel frame: s runs from the front edge (0) to the top deck (1), `off` along its normal.
+  const L = Math.hypot(yt - yl, d / 2 - zt);
+  const ny = (d / 2 - zt) / L;
+  const nz = (yt - yl) / L;
+  const at = (px: number, sv: number, off: number): Vec3 => [px, yl + sv * (yt - yl) + off * ny, d / 2 + sv * (zt - d / 2) + off * nz];
+  const kr = Math.min(0.08 * w, 0.18 * L, 0.1 * d);
+  for (const px of [-0.28 * w, 0.28 * w]) body.tube(at(px, 0.5, 0), at(px, 0.5, 0.6 * kr), kr, 8, darkSteel);
+  const e = 0.25 * kr;
+  const lightAt = (sv: number, colour: RGB) => {
+    const se = e / L;
+    body.quad(at(-e, sv - se, skin), at(e, sv - se, skin), at(e, sv + se, skin), at(-e, sv + se, skin), colour, [0, ny, nz]);
+  };
+  lightAt(0.3, green);
+  lightAt(0.7, alarm);
+  put(lamp, [-0.42, 0.42], [0.3, 0.33], [-0.45, 0.12], rgb('#e8743b'));
+  // Beaker: liquid below, clear glass above, a rim and a spout.
+  const rb = Math.min(0.3 * w, 0.26 * d);
+  const zb = -0.165 * d;
+  const yp = y0 + 0.33 * h;
+  const yl2 = y0 + 0.72 * h;
+  const yr = y0 + 0.95 * h;
+  body.prism([0, 0, zb], 1, yp, yl2, rb, 10, rgb('#3f86d6'));
+  body.prism([0, 0, zb], 1, yl2, yr, rb, 10, tint);
+  body.prism([0, 0, zb], 1, yr, h / 2, 1.08 * rb, 10, white);
+  const spout = (r: number, y: number): Vec3 => [-r * Math.SQRT1_2, y, zb + r * Math.SQRT1_2];
+  const sp = Math.min(0.12 * rb, 0.015 * h);
+  body.tube(spout(0.9 * rb, h / 2 - 0.035 * h), spout(1.3 * rb, h / 2 - 1.5 * sp), sp, 4, white, 0.5 * sp);
   const front = zb + rb * Math.cos(Math.PI / 10) + skin;
-  body.face([0, y0 + 0.68 * h, front], [0.55 * rb, 0.32 * h, 0], 2, 1, rgb('#4f8fd0'));
-  for (const y of [0.62, 0.72, 0.82]) stroke(body, [-0.2 * rb, y0 + y * h], [0.2 * rb, y0 + y * h], 0.015 * h, front + skin, white);
+  for (const y of [0.42, 0.52, 0.62]) stroke(body, [-0.28 * rb, y0 + y * h], [0, y0 + y * h], 0.012 * h, front, white);
+  for (const y of [0.8, 0.88]) stroke(body, [-0.28 * rb, y0 + y * h], [0, y0 + y * h], 0.012 * h, front, darkSteel);
 };
 
 /** Periodic table poster: s, d, p blocks and noble gases in their colours, the f block below, one cell in red. */

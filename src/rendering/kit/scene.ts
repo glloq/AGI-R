@@ -2,7 +2,7 @@ import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Material,
   type Object3D, type Texture,
 } from 'three';
-import { kitAssetFor, kitFinish, type KitFinish } from '../../content/asset-kit';
+import { kitAssetFor, kitFinish, kitLightWhenOn, type KitFinish } from '../../content/asset-kit';
 import { localSize, orientationMatrix, visualQuarterTurns } from '../../content/room-edit';
 import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
@@ -209,6 +209,9 @@ export class KitLibrary {
       parts = { body: geometryOf(body), light: light.geometry(false), whole: false };
     } else if (emissive) {
       parts = { light: body.geometry(false), whole: true };
+    } else if (kitLightWhenOn(asset)) {
+      // A light that exists only while on (a flame): no mechanism can light it, it is dropped.
+      parts = { body: geometryOf(body), whole: false };
     } else {
       // Non-functional highlights (lens, glass) simply join the body.
       const merged = new BatchBuffer();
@@ -288,7 +291,12 @@ export class KitLibrary {
       light.castShadow = cast && parts.whole;
       light.receiveShadow = true;
       group.add(light);
-      indicator = on => { light.material = on ? active : inactive; };
+      const whenOn = !parts.whole && kitLightWhenOn(kitAssetFor(entity));
+      light.visible = !whenOn;
+      indicator = on => {
+        light.material = on ? active : inactive;
+        if (whenOn) light.visible = on;
+      };
     }
     group.rotation.y = visualQuarterTurns(entity) * Math.PI / 2;
     // A prop lying on a side: Rz·Rx·Ry, i.e. Euler order ZXY.
@@ -340,7 +348,7 @@ export class KitLibrary {
       let geometries = built.get(key);
       if (!geometries) {
         const { body, light } = buildKitAsset(asset, { size, color: entity.color, slope: entity.slope });
-        geometries = [body, light].flatMap(mesher => mesher.geometry(true) ?? []);
+        geometries = (kitLightWhenOn(asset) ? [body] : [body, light]).flatMap(mesher => mesher.geometry(true) ?? []);
         built.set(key, geometries);
       }
       for (const geometry of geometries) {

@@ -17,6 +17,11 @@ export interface KitAssetInfo {
   readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor' | 'éclairage';
   readonly mechanisms: readonly MechanismType[];
   readonly decor?: true;
+  /**
+   * The light part (a flame, a glowing element) exists only while the mechanism is on: it is not
+   * drawn when idle nor when the asset is placed as plain decor.
+   */
+  readonly lightWhenOn?: true;
 }
 
 /**
@@ -316,10 +321,10 @@ export const kitAssets = {
   'petri-dishes': { label: 'Boîtes de Petri', size: [0.12, 0.06, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
   'test-tube-rack': { label: 'Portoir à tubes à essai', size: [0.25, 0.14, 0.08], category: 'décor', mechanisms: ['item'], decor: true },
   'pipette-stand': { label: 'Support de micropipettes', size: [0.2, 0.3, 0.12], category: 'décor', mechanisms: [], decor: true },
-  'bunsen-burner': { label: 'Bec Bunsen', size: [0.1, 0.18, 0.1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  'precision-balance': { label: 'Balance de précision', size: [0.25, 0.32, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'bunsen-burner': { label: 'Bec Bunsen', size: [0.12, 0.18, 0.24], category: 'mécanisme', mechanisms: ['lamp'], decor: true, lightWhenOn: true },
+  'precision-balance': { label: 'Balance de précision', size: [0.2, 0.09, 0.26], category: 'décor', mechanisms: [], decor: true },
   'lab-stool': { label: 'Tabouret de laboratoire', size: [0.4, 0.65, 0.4], category: 'décor', mechanisms: [], decor: true },
-  'stirrer-hotplate': { label: 'Agitateur chauffant', size: [0.2, 0.12, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'stirrer-hotplate': { label: 'Agitateur chauffant', size: [0.2, 0.2, 0.28], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'periodic-table': { label: 'Tableau périodique', size: [1, 0.6, 0.01], category: 'décor', mechanisms: [], decor: true },
   'lab-coat': { label: 'Blouse sur sa patère', size: [0.55, 1.1, 0.18], category: 'décor', mechanisms: [], decor: true },
   'distillation-setup': { label: 'Montage de distillation', size: [0.7, 0.7, 0.3], category: 'décor', mechanisms: [], decor: true },
@@ -367,6 +372,11 @@ export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.mechanism?.type === 'mirror' && Math.abs(entity.mechanism.curvature ?? 0) >= 0.05) return entity.mechanism.curvature! > 0 ? 'mirror-concave' : 'mirror-convex';
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';
+}
+
+/** Whether the light part of the asset is drawn only while its mechanism is on (KitAssetInfo). */
+export function kitLightWhenOn(asset: KitAssetId) {
+  return (kitAssets[asset] as KitAssetInfo).lightWhenOn === true;
 }
 
 /** Whether `asset` may represent an entity with this mechanism (undefined = static prop). */
