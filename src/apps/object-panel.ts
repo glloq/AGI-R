@@ -9,6 +9,7 @@ import { comparisonText, type Comparison } from '../content/signal-migration';
 import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, moveDetent, removeDetent, readTravel, resizePattern, shownNumber, storedNumber, travelDirections, type Field } from '../content/mechanism-fields';
 import type { mountSandboxEditor } from './sandbox-editor';
 import { capabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
+import { el, field } from './dom';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Artwork = (typeof ArtworkIds)[number];
@@ -26,13 +27,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
 
-  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-    const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-    Object.assign(node, props);
-    node.append(...children);
-    return node;
-  };
-  const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
 
   /** A slider's change waiting to be recorded (one undo step per gesture, not per pixel). */
   let pending: (() => void) | undefined;

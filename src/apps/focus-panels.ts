@@ -8,6 +8,7 @@ import { paintArtwork, paintDocument } from '../rendering/surfaces/artworks';
 import { decalExtent, paintMarking } from '../rendering/surfaces/marking';
 import type { artworkIds } from '../content/surface-materials';
 import { detentsWidget, dialWidget, type StepWidget } from './focus-widgets';
+import { el } from './dom';
 
 /**
  * Contents of the focus panels (docs/22), loaded on first use. A panel shows what the world
@@ -38,13 +39,6 @@ export interface Panel {
   result?(action: WorldAction, result: unknown): void;
   focus(): void;
 }
-
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> & Record<string, unknown> = {}, ...children: (Node | string)[]) => {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-};
 
 const statusLine = () => el('p', { className: 'focus-status' }, '');
 

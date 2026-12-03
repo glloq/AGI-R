@@ -2,19 +2,13 @@ import { planLights, plannedLights, type LightProfile } from '../content/light-b
 import { lampShadowRule } from '../content/engine-settings';
 import type { Entity, Mechanism, Room } from '../content/room';
 import type { mountSandboxEditor } from './sandbox-editor';
+import { el, field } from './dom';
 export { lightingPanelMarkup } from './studio-markup';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type LightMechanism = Extract<Mechanism, { type: 'light' }>;
 
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] => {
-  const node: HTMLElementTagNameMap[K] = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-};
-const field = (label: string, control: HTMLElement) => el('label', {}, label, control);
 const range = (min: number, max: number, step: number, value: number, label: string) =>
   el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value), title: label, ariaLabel: label });
 

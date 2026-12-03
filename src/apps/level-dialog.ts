@@ -16,7 +16,7 @@ import {
   BROWSER_STYLES, browserStyleLabels, clearGameCookies, createBrowserProtocol, gameCookies, gamePath,
   type BrowserCookie, type BrowserMessage, type BrowserProtocol,
 } from './browser-protocol';
-import { button, el, field, hint } from './dom';
+import { button, el, field, hint, tabStep } from './dom';
 import { darkRoom } from '../content/engine-settings';
 import { blinks, LANGUAGE_COLORS, NIGHT_GLOW, nightGlow } from '../content/light-language';
 import { engineTab } from './level-engine-tab';
@@ -112,10 +112,8 @@ export function mountLevelDialog(host: HTMLElement, editor: Editor, actions: Lev
   // Arrows move between tabs (WAI-ARIA tabs pattern).
   tablist.addEventListener('keydown', event => {
     const order = TABS.map(tab => tab.id);
-    const index = order.indexOf(current);
-    const next = event.key === 'ArrowRight' ? order[(index + 1) % order.length]
-      : event.key === 'ArrowLeft' ? order[(index + order.length - 1) % order.length]
-        : event.key === 'Home' ? order[0] : event.key === 'End' ? order[order.length - 1] : undefined;
+    const step = tabStep(event.key, order.indexOf(current), order.length);
+    const next = step === undefined ? undefined : order[step];
     if (!next) return;
     event.preventDefault();
     show(next);

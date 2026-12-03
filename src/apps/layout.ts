@@ -94,6 +94,33 @@ export function reducedAnimations(on?: boolean): boolean {
   return reduced;
 }
 
+/** The graphics profile choice of « Réglages »: the same three lines in the Player and the Lab. */
+export const profileField = `<label>Profil <select data-profile>
+          <option value="normal">Normal · 20 FPS</option>
+          <option value="eco">Économique · 20 FPS</option>
+          <option value="fluid">Qualité · 30 FPS</option>
+        </select></label>`;
+
+/** The player's own preferences (kept by the browser), in the order « Réglages » shows them. */
+const PREFERENCES = [
+  { data: 'show-metrics', label: 'Afficher les mesures (images par seconde, appels de rendu)', value: showMetrics },
+  { data: 'sound', label: 'Sons (commandes, portes, plaques, réponses)', value: soundEnabled },
+  { data: 'reduced-motion', label: 'Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)', value: reducedAnimations },
+  { data: 'adaptive-resolution', label: 'Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)', value: adaptiveResolution },
+] as const;
+
+/** Their check boxes, for the « Réglages » dialog of the Player and of the Lab. */
+export const preferenceFields = PREFERENCES.map(({ data, label }) => `<label class="inline"><input type="checkbox" data-${data}> ${label}</label>`).join('\n        ');
+
+/** Shows each preference as it is kept and keeps what the player changes. */
+export function wirePreferences(host: HTMLElement) {
+  for (const { data, value } of PREFERENCES) {
+    const box = host.querySelector<HTMLInputElement>(`[data-${data}]`)!;
+    box.checked = value();
+    box.onchange = () => value(box.checked);
+  }
+}
+
 /**
  * Page of a playable view (Player, room test, benchmark): one bar with the title and the
  * buttons, the game view below over the whole height. Controls are in « Aide », the graphics
@@ -117,15 +144,8 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
         <h2>Réglages</h2>
-        <label>Profil <select data-profile>
-          <option value="normal">Normal · 20 FPS</option>
-          <option value="eco">Économique · 20 FPS</option>
-          <option value="fluid">Qualité · 30 FPS</option>
-        </select></label>
-        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
-        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
-        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
-        <label class="inline"><input type="checkbox" data-adaptive-resolution> Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)</label>
+        ${profileField}
+        ${preferenceFields}
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
       <div class="stage">
@@ -140,18 +160,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
-  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
-  metrics.checked = showMetrics();
-  metrics.onchange = () => showMetrics(metrics.checked);
-  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
-  sound.checked = soundEnabled();
-  sound.onchange = () => soundEnabled(sound.checked);
-  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
-  motion.checked = reducedAnimations();
-  motion.onchange = () => reducedAnimations(motion.checked);
-  const resolution = host.querySelector<HTMLInputElement>('[data-adaptive-resolution]')!;
-  resolution.checked = adaptiveResolution();
-  resolution.onchange = () => adaptiveResolution(resolution.checked);
+  wirePreferences(host);
   return host.querySelector<HTMLElement>('.stage')!;
 }
 

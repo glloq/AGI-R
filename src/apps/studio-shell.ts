@@ -1,8 +1,9 @@
 import { roomTemplates } from '../content/room-template-list';
 import { catalogMarkup, lightingPanelMarkup, sceneTreeMarkup } from './studio-markup';
 import { floorPlanMarkup } from './floor-plan-markup';
-import { adaptiveResolution, controlsHelp, reducedAnimations, showMetrics, soundEnabled } from './layout';
+import { controlsHelp, preferenceFields, profileField, wirePreferences } from './layout';
 import { icon } from './icons';
+import { tabStep } from './dom';
 
 /**
  * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
@@ -91,20 +92,13 @@ ${floorPlanMarkup}
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages">
         <h2>Réglages</h2>
-        <label>Profil <select data-profile>
-          <option value="normal">Normal · 20 FPS</option>
-          <option value="eco">Économique · 20 FPS</option>
-          <option value="fluid">Qualité · 30 FPS</option>
-        </select></label>
+        ${profileField}
         <label>Chargement de la prochaine scène <select data-next-loading>
           <option value="auto">Automatique</option>
           <option value="eco">Économique</option>
           <option value="fast">Rapide</option>
         </select></label>
-        <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
-        <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>
-        <label class="inline"><input type="checkbox" data-reduced-motion> Animations réduites (le robot ne s’ennuie pas, ne dort pas, n’a pas le vertige)</label>
-        <label class="inline"><input type="checkbox" data-adaptive-resolution> Résolution adaptative (sur une machine lente : moins de netteté plutôt que moins d’images)</label>
+        ${preferenceFields}
         <output data-load-details></output>
         <form method="dialog"><button>Fermer</button></form>
       </dialog>
@@ -199,9 +193,8 @@ ${floorPlanMarkup}
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
     tab.onclick = () => chooseLeft(tab);
     tab.onkeydown = event => {
-      const next = event.key === 'ArrowRight' ? leftTabs[(index + 1) % leftTabs.length]
-        : event.key === 'ArrowLeft' ? leftTabs[(index + leftTabs.length - 1) % leftTabs.length]
-          : event.key === 'Home' ? leftTabs[0] : event.key === 'End' ? leftTabs[leftTabs.length - 1] : undefined;
+      const step = tabStep(event.key, index, leftTabs.length);
+      const next = step === undefined ? undefined : leftTabs[step];
       if (!next) return;
       event.preventDefault();
       // The view's own arrow keys (camera) must not also answer.
@@ -213,18 +206,7 @@ ${floorPlanMarkup}
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
-  const metrics = host.querySelector<HTMLInputElement>('[data-show-metrics]')!;
-  metrics.checked = showMetrics();
-  metrics.onchange = () => showMetrics(metrics.checked);
-  const sound = host.querySelector<HTMLInputElement>('[data-sound]')!;
-  sound.checked = soundEnabled();
-  sound.onchange = () => soundEnabled(sound.checked);
-  const motion = host.querySelector<HTMLInputElement>('[data-reduced-motion]')!;
-  motion.checked = reducedAnimations();
-  motion.onchange = () => reducedAnimations(motion.checked);
-  const resolution = host.querySelector<HTMLInputElement>('[data-adaptive-resolution]')!;
-  resolution.checked = adaptiveResolution();
-  resolution.onchange = () => adaptiveResolution(resolution.checked);
+  wirePreferences(host);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;
 }

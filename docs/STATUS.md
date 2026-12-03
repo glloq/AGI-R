@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Interfaces : réglages communs au Player et au Lab, assistants DOM partagés (R2, R3) (2026-12-03)
+
+Base `HEAD` du lot précédent, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/10 § 12.2](engine/10-audit-interfaces.md).
+
+**État : implémenté et testé. Aucun gain de temps visé ni mesuré : fin d'une double maintenance.**
+
+- **R2** : le choix du profil et les quatre préférences du joueur ont un seul balisage et un seul câblage (`src/apps/layout.ts`), pour le Player et le Lab.
+- **R3** : les cinq dernières copies identiques de `el` et deux de `field` remplacées par `src/apps/dom.ts` ; pas au clavier des onglets commun (`tabStep`, testé).
+- **Non faits, sans objet** : un assistant d'ouverture de fenêtre (les neuf ouvertures sont un appel au navigateur) ; un module de champs (rien de dupliqué).
+- **Mesure** : 9 fichiers, +53 / −82 lignes ; paquets 1 836 038 → 1 834 362 octets (−0,09 %), `lab` −1 214, `session` +29, `index` +31.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 117 fichiers, 934 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,6 min).
+- **Restent à décider par le concepteur** (docs/engine/10 § 12.2) : R1 (jetons de style), R4 (bus de l'éditeur), R5 (scission de la feuille de style), qui changent l'aspect ou le cœur de l'éditeur.
+
 ## Tri mesuré des propositions d'éclairage restantes ; reflet sans lumière diffuse ; reflet peint du miroir (2026-12-03)
 
 Base `6329ecd`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/26](engine/26-tri-des-propositions-d-eclairage.md). Décisions D34 à D36 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). Clôt les lots LO-4 à LO-7 et LO-9 de [docs/38](38-audit-eclairage-ombres.md).

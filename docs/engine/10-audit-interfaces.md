@@ -338,6 +338,17 @@ Test : `tests/e2e/interface.spec.ts`.
 | R8 | Politique de la région vivante de la ligne d'état | `layout.ts:96` | lecteur d'écran moins bavard | moyen : à valider avec un lecteur d'écran | faible |
 | R9 | Découper `object-panel.ts` et `floor-plan-dialog.ts` par section | `object-panel.ts`, `floor-plan-dialog.ts` | maintenance | moyen | élevé |
 
+**État au 2026-12-03 (R2, R3).** Mesure : `git diff --shortstat -- src` et taille des fichiers de `dist/assets` avant et après, même machine.
+
+| N° | État | Ce qui a été fait ou pourquoi non |
+|---|---|---|
+| R2 | **Fait, testé** pour les réglages | Le choix du profil et les quatre préférences du joueur (mesures, sons, animations réduites, résolution adaptative) ont un seul balisage et un seul câblage (`profileField`, `preferenceFields`, `wirePreferences`, `src/apps/layout.ts`), utilisés par le Player et le Lab. L'aide partageait déjà son texte (`controlsHelp`) ; le Lab garde ses lignes propres (chargement de la scène suivante, aide de l'édition). |
+| R3 | **Fait en partie, testé** | `src/apps/dom.ts` (créé par un lot précédent) remplace les cinq dernières copies identiques de `el` (`focus-panels`, `lighting-panel`, `floor-plan-dialog`, `object-panel`, `uv-dialog`) et deux copies de `field`. Le pas au clavier des onglets est une fonction commune (`tabStep`), utilisée par les réglages du niveau et le panneau de gauche. Restent deux assistants différents par nature (`robot-view-hud` écrit du balisage, `model-dialog` pose des attributs). |
+| R3, `ui/dialog.ts` | Non fait | Les neuf ouvertures sont un appel à `showModal()` : Échap et le retour du focus sont déjà ceux du navigateur. Un assistant n'enlèverait aucun code. |
+| R3, `ui/fields.ts` | Non fait | `range`, `slider`, `checkbox` existent en un exemplaire chacun, avec des signatures propres à leur panneau : rien de dupliqué à réunir. |
+
+Résultat : 9 fichiers, 53 lignes ajoutées, 82 retirées ; paquets 1 836 038 → 1 834 362 octets (−1 676, −0,09 %), dont `lab` −1 214 ; `session` +29 et `index` +31 (les préférences communes y vivent). Aucun gain de temps visé ni mesuré : c'est une fin de double maintenance. Comportement vérifié par la suite navigateur complète (réglages du Player et du Lab, onglets, panneaux).
+
 **Ordre conseillé.** U1 à U4 d'abord (boucle de jeu, mesure avant/après), puis U5, U6, U10 (éditeur et vue robot), puis U14 (compatibilité des anciens navigateurs), U7, U8, U11, U12 (nettoyage sans effet visible), U13, U9. R2 et R3 peuvent suivre sans décision de design ; R1, R4 et R5 demandent un accord préalable.
 
 ## 13. Composants communs proposés (sans framework)

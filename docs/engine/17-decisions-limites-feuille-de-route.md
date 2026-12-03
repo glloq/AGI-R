@@ -91,7 +91,7 @@
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, profil graphique d'un premier lancement, implémentés et testés ; aucun qualifié sur matériel | [13](13-contrat-ordonnanceur.md), [21](21-profil-graphique-initial.md), ADR 0055 |
 | L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : quatre règles ajoutées, outil de mesure des allers-retours, test court dans la suite | [14](14-contrat-ressources.md) |
-| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; de l'audit des interfaces, U1 à U5, U7, U9, U11 à U14 et R7 appliqués ([10 § 12.1](10-audit-interfaces.md)) ; U6, U8, U10 écartés faute de gain mesurable | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
+| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; de l'audit des interfaces, U1 à U5, U7, U9, U11 à U14 et R7 appliqués ([10 § 12.1](10-audit-interfaces.md)) ; U6, U8, U10 écartés faute de gain mesurable ; R2 (réglages communs au Player et au Lab) et R3 en partie (assistants DOM, pas des onglets) appliqués, sans gain de temps visé ; R1, R4, R5 à décider par le concepteur | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
 | L17 | Qualification | **Non commencé** (aucun matériel) | — |
 
 ## 5. Feuille de route proposée
