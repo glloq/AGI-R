@@ -278,33 +278,6 @@ const pigeonholeRack: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Rotary dial telephone: body, dial with ten finger holes, handset on its cradle, coiled cord. */
-const rotaryPhone: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.42, 0.42], [0, 0.45], [-0.4, 0.3], c.base);
-  body.frustum([0, y0 + 0.525 * h, -0.07 * d], [0.84 * w, 0.15 * h, 0.66 * d], [0.6 * w, 0.4 * d], c.base);
-  const R = Math.min(0.28 * w, 0.4 * h);
-  const yd = y0 + 0.24 * h;
-  const zf = 0.3 * d;
-  body.prism([0, yd, 0], 2, zf, zf + 0.04 * d, Math.min(R, 0.22 * h), 12, white);
-  const r = Math.min(R, 0.22 * h);
-  for (let k = 0; k < 10; k++) {
-    const a = Math.PI * (0.25 + 1.5 * k / 9);
-    body.disc([0.68 * r * Math.cos(a), yd + 0.68 * r * Math.sin(a), zf + 0.04 * d + skin], 2, 0.13 * r, 6, darkSteel, 1);
-  }
-  body.disc([0, yd, zf + 0.04 * d + skin], 2, 0.3 * r, 8, paper, 1);
-  for (const x of [[-0.3, -0.2], [0.2, 0.3]] as const) put(body, x, [0.6, 0.68], [-0.12, -0.02], c.dark);
-  put(body, [-0.48, -0.26], [0.68, 0.9], [-0.18, 0.04], c.base);
-  put(body, [0.26, 0.48], [0.68, 0.9], [-0.18, 0.04], c.base);
-  put(body, [-0.26, 0.26], [0.84, 0.94], [-0.1, -0.04], c.base);
-  const cord = Math.min(0.006, 0.03 * h, 0.02 * w);
-  const points: Vec3[] = [[-0.4 * w, y0 + 0.7 * h, -0.2 * d], [-0.44 * w, y0 + 0.4 * h, -0.3 * d], [-0.42 * w, y0 + 0.2 * h, -0.4 * d], [-0.3 * w, y0 + 0.15 * h, -0.42 * d]];
-  for (let i = 0; i + 1 < points.length; i++) rod(body, points[i]!, points[i + 1]!, cord, c.dark);
-};
-
 /** Fax machine: low body, paper feeder at the back, a sheet coming out at the front, keypad and screen, handset on the side. */
 const faxMachine: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -331,26 +304,6 @@ const faxMachine: Builder = ({ body }, { size, color }) => {
   put(body, [-0.48, -0.34], [0.4, 0.7], [-0.42, -0.2], black);
   put(body, [-0.48, -0.34], [0.4, 0.7], [0.2, 0.42], black);
   put(body, [-0.46, -0.36], [0.58, 0.66], [-0.2, 0.2], black);
-};
-
-/** Guillotine paper cutter: gridded board, back fence, raised blade arm with its handle, a sheet on the board. */
-const paperCutter: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.08], [-0.5, 0.5], rgb('#e8e4da'));
-  const top = y0 + 0.08 * h;
-  for (let i = 1; i < 5; i++) body.face([(-0.3 + 0.16 * i) * w, top + skin, 0.02 * d], [0.004 * w + 0.002, 0, 0.84 * d], 1, 1, slate);
-  for (let j = 1; j < 4; j++) body.face([0.08 * w, top + 2 * skin, (-0.4 + 0.2 * j) * d], [0.8 * w, 0, 0.004 * d + 0.002], 1, 1, slate);
-  put(body, [-0.38, 0.5], [0.08, 0.16], [-0.5, -0.44], c.base);
-  body.face([0.1 * w, top + 3 * skin, 0.05 * d], [0.4 * w, 0, 0.5 * d], 1, 1, white);
-  put(body, [-0.5, -0.4], [0.08, 0.11], [-0.46, 0.46], steel);
-  const p: Vec3 = [-0.45 * w, y0 + 0.15 * h, -0.4 * d];
-  const q: Vec3 = [-0.45 * w, y0 + 0.88 * h, 0.36 * d];
-  rod(body, p, q, Math.min(0.03 * w, 0.06 * h, 0.05 * d), c.base);
-  body.prism([0, p[1], p[2]], 0, -0.49 * w, -0.38 * w, Math.min(0.06 * h, 0.04 * d), 8, darkSteel);
-  body.tube([-0.42 * w, q[1], q[2]], [-0.2 * w, q[1], q[2]], Math.min(0.06 * h, 0.03 * d), 8, black);
 };
 
 /** Shelf of lever-arch binders: metal frame, three levels of coloured binders with labels and finger holes, one leaning. */
@@ -385,31 +338,6 @@ const binderShelf: Builder = ({ body }, { size, color }) => {
   const cx = x1 + Math.sin(a) * lh / 2;
   const cy = yb + Math.cos(a) * lh / 2 + Math.sin(a) * lw / 2;
   body.orientedBox([cx, cy, -0.01 * d], [[Math.cos(a), -Math.sin(a), 0], [Math.sin(a), Math.cos(a), 0], [0, 0, 1]], [lw / 2, lh / 2, 0.41 * d], binders[4]!);
-};
-
-/** Stapler and hole punch side by side on the desk. */
-const staplerPunch: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  // Stapler (left), its length along z: base, hinge block at the back, arm slightly open.
-  put(body, [-0.46, -0.22], [0, 0.14], [-0.48, 0.44], darkSteel);
-  put(body, [-0.42, -0.26], [0.14, 0.42], [-0.48, -0.32], darkSteel);
-  const len = 0.9 * d;
-  const thick = Math.min(0.24 * h, 0.3 * d);
-  const a = Math.min(0.08, Math.asin(Math.min(1, 0.15 * h / len)));
-  const u: Vec3 = [0, Math.sin(a), Math.cos(a)];
-  const v: Vec3 = [0, Math.cos(a), -Math.sin(a)];
-  const pivot: Vec3 = [-0.34 * w, y0 + 0.42 * h, -0.42 * d];
-  const center: Vec3 = [pivot[0], pivot[1] + u[1] * len / 2 + v[1] * thick / 2, pivot[2] + u[2] * len / 2 + v[2] * thick / 2];
-  body.orientedBox(center, [[1, 0, 0], v, u], [0.1 * w, thick / 2, len / 2], c.base);
-  // Hole punch (right): base, plate, two posts, lever arm and its grip.
-  put(body, [0, 0.48], [0, 0.2], [-0.4, 0.4], black);
-  put(body, [0.04, 0.44], [0.2, 0.24], [-0.36, 0.36], rgb('#7d8790'));
-  for (const x of [[0.1, 0.16], [0.32, 0.38]] as const) put(body, x, [0.24, 0.6], [-0.08, 0.06], steel);
-  put(body, [0.04, 0.44], [0.6, 0.8], [-0.36, 0.3], c.base);
-  put(body, [0.12, 0.36], [0.8, 0.86], [-0.3, 0.2], c.dark);
 };
 
 /** Microfiche reader: hood with a large lit screen showing lines of a document, glass carrier with a fiche, focus knobs. */
@@ -542,8 +470,8 @@ const tambourCabinet: Builder = ({ body }, { size, color }) => {
 export const decorLot8Builders = {
   'mobile-shelving': mobileShelving, shredder, photocopier, 'office-safe': officeSafe, switchboard,
   'ticket-dispenser': ticketDispenser, 'queue-display': queueDisplay, 'archive-boxes': archiveBoxes, 'card-catalog': cardCatalog,
-  'pigeonhole-rack': pigeonholeRack, 'rotary-phone': rotaryPhone, 'fax-machine': faxMachine, 'paper-cutter': paperCutter,
-  'binder-shelf': binderShelf, 'stapler-punch': staplerPunch, 'microfiche-reader': microficheReader,
+  'pigeonhole-rack': pigeonholeRack, 'fax-machine': faxMachine,
+  'binder-shelf': binderShelf, 'microfiche-reader': microficheReader,
   'pneumatic-station': pneumaticStation, 'reception-counter': receptionCounter, 'archive-cart': archiveCart,
   'tambour-cabinet': tambourCabinet,
 } satisfies Partial<Record<KitAssetId, Builder>>;

@@ -250,9 +250,9 @@ Limites du lot 6 :
 - Les portes vitrées de l’armoire à pharmacie n’ont que leurs cadres : pas de vitre, pour que les flacons restent lisibles dans tous les profils.
 - La poche de perfusion, la tubulure et le débitmètre sont opaques ; aucun liquide ne coule.
 
-## Lot 7 : labo scientifique, second passage en revue
+## Lot 7 : labo scientifique, troisième passage en revue
 
-Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : le labo scientifique, autour du microscope et du portoir à béchers) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (verdicts dans la collection `verdicts-decor-7`). Premier passage : dix-sept « OK », trois reprises ([compte rendu](reviews/2026-12-03-lot-7-nouveaux-modeles.json)). Second passage : [Lot 7 — labo, second passage](https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk) (collection `verdicts-decor-7b`).
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : le labo scientifique, autour du microscope et du portoir à béchers) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (verdicts dans la collection `verdicts-decor-7`). Premier passage : dix-sept « OK », trois reprises ([compte rendu](reviews/2026-12-03-lot-7-nouveaux-modeles.json)). Second passage : [Lot 7 — labo, second passage](https://claude.ai/artifact/BVXR2qFpT3uSkXuKu1dXTk) (collection `verdicts-decor-7b`) : agitateur « OK », bec et balance repris ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)). Troisième passage : [Lot 7 — labo, troisième passage](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma) (collection `verdicts-decor-7c`).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
@@ -268,16 +268,16 @@ Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : l
 | Boîtes de Petri (`petri-dishes`) | 0,12 × 0,06 × 0,12 | 136 | objet (`item`) | Non solide ; pile de trois, la dernière ouverte sur la gélose : cinq colonies de couleur |✅ |
 | Portoir à tubes à essai (`test-tube-rack`) | 0,25 × 0,14 × 0,08 | 240 | objet (`item`) | Six tubes, liquides de couleurs et de niveaux différents, deux bouchés |✅ |
 | Support de micropipettes (`pipette-stand`) | 0,20 × 0,30 × 0,12 | 314 | décor | Trois micropipettes à poussoir bleu, jaune, rouge |✅ |
-| Bec Bunsen (`bunsen-burner`) | 0,12 × 0,18 × 0,24 | 248 | voyant (`lamp`) | La flamme bleue n’existe qu’allumée (`lightWhenOn`) ; socle rond, bague d’air, tuyau de gaz complet jusqu’au robinet arrière | 🟡 reprise |
-| Balance de précision (`precision-balance`) | 0,20 × 0,09 × 0,26 | 100 | décor | Simplifiée : corps bas, afficheur vide et deux touches, plateau rond, bulle de niveau | 🟡 reprise |
+| Bec Bunsen (`bunsen-burner`) | 0,12 × 0,18 × 0,24 | 246 | décor | Éteint, sans flamme ; socle rond, canon haut et bague d’air, tuyau de gaz complet jusqu’au robinet arrière | 🟡 reprise |
+| Balance de précision (`precision-balance`) | 0,20 × 0,06 × 0,26 | 70 | décor | Corps bas, afficheur vide et deux touches, plateau en simple disque plat, bulle de niveau | 🟡 reprise |
 | Tabouret de laboratoire (`lab-stool`) | 0,40 × 0,65 × 0,40 | 412 | décor | Piètement à roulettes, vérin, repose-pieds, assise ronde |✅ |
-| Agitateur chauffant (`stirrer-hotplate`) | 0,20 × 0,20 × 0,28 | 182 | voyant (`lamp`) | La plaque rougeoie sur signal ; façade inclinée à deux boutons et deux voyants, haut bécher (liquide bleu, verre clair, bec, graduations) | 🟡 reprise |
+| Agitateur chauffant (`stirrer-hotplate`) | 0,20 × 0,20 × 0,28 | 182 | voyant (`lamp`) | La plaque rougeoie sur signal ; façade inclinée à deux boutons et deux voyants, haut bécher (liquide bleu, verre clair, bec, graduations) | ✅ |
 | Tableau périodique (`periodic-table`) | 1,00 × 0,60 × 0,01 | 254 | décor | Mural ; blocs s, d, p, gaz nobles et bloc f en couleur, une case en rouge (période 4, colonne 8) |✅ |
 | Blouse sur sa patère (`lab-coat`) | 0,55 × 1,10 × 0,18 | 144 | décor | Murale ; revers, boutons, poches, deux stylos, badge de chercheur |✅ |
 | Montage de distillation (`distillation-setup`) | 0,70 × 0,70 × 0,30 | 388 | décor | Chauffe-ballon, ballon à demi plein, thermomètre, réfrigérant et tuyaux, erlenmeyer de recette, potences |✅ |
 | Autoclave (`autoclave`) | 0,60 × 0,50 × 0,60 | 248 | décor | Porte ronde à volant, afficheur, voyants, manomètre, soupape |✅ |
 
-Total du lot : 4 885 triangles pour vingt modèles, 244 en moyenne ; le plus lourd est le tabouret (412, sous le budget de 600).
+Total du lot : 4 853 triangles pour vingt modèles, 243 en moyenne ; le plus lourd est le tabouret (412, sous le budget de 600).
 
 Placement dans le Studio : tableau périodique et blouse se posent au mur ; les boîtes de Petri ne bloquent pas le robot.
 
@@ -288,45 +288,42 @@ Vitres : aucune vitre transparente. La sorbonne et la balance n’ont que leurs 
 Limites du lot 7 :
 
 - Indices figés dans la géométrie (niveaux, colonies, case rouge, couleurs) ; les rendre réglables demande une variante par entité.
-- La flamme du bec Bunsen et la plaque chauffante sont des voyants : elles s’allument, sans chaleur ni effet sur le reste du niveau.
+- La plaque chauffante est un voyant : elle s’allume, sans chaleur ni effet sur le reste du niveau. Le bec Bunsen est un décor éteint.
 
-## Lot 8 : bureau et archives, construit, en revue
+## Lot 8 : bureau et archives, validé
 
-Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : bureau, classeur à tiroirs, imprimante, piles de dossiers) ; aucune mécanique nouvelle, aucun doublon des modèles existants. Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (verdicts dans la collection `verdicts-decor-8`).
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : bureau, classeur à tiroirs, imprimante, piles de dossiers) ; aucune mécanique nouvelle, aucun doublon des modèles existants. Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (verdicts dans la collection `verdicts-decor-8`). Dix-sept « OK » ; massicot, téléphone à cadran, agrafeuse et perforatrice retirés ([compte rendu](reviews/2026-12-03-lot-8-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Rayonnages mobiles d’archives (`mobile-shelving`) | 1,80 × 2,00 × 1,20 | 378 | décor | Trois blocs sur rails, volants de manœuvre, étiquettes ; allée ouverte sur les étagères et les dos de boîtes | 🟡 |
-| Destructeur de documents (`shredder`) | 0,40 × 0,65 × 0,30 | 74 | voyant (`lamp`) | Le voyant « prêt » s’allume sur signal ; feuille dans la fente, lanières visibles par la fenêtre | 🟡 |
-| Photocopieur (`photocopier`) | 0,70 × 1,15 × 0,65 | 122 | voyant (`lamp`) | L’écran du pupitre s’allume sur signal ; deux bacs à papier, bac de sortie latéral, touches | 🟡 |
-| Coffre-fort (`office-safe`) | 0,55 × 0,75 × 0,55 | 243 | décor | Cadran gradué et son index rouge, poignée à trois branches, charnières, plaque de laiton, serrure | 🟡 |
-| Standard téléphonique à fiches (`switchboard`) | 0,90 × 1,30 × 0,70 | 208 | voyant (`lamp`) | Les quinze lampes du panneau s’allument sur signal ; deux cordons branchés, fiches, tickets | 🟡 |
-| Distributeur de tickets d’attente (`ticket-dispenser`) | 0,35 × 1,30 × 0,35 | 105 | décor | Ticket « 57 » qui pend de la fente, flèche, socle lesté | 🟡 |
-| Afficheur de file d’attente (`queue-display`) | 0,50 × 0,25 × 0,08 | 66 | voyant (`lamp`) | Mural ; les chiffres « 042 » s’allument sur signal (couleur de l’entité), bandeau écrit | 🟡 |
-| Boîtes d’archives (`archive-boxes`) | 0,40 × 0,40 × 0,35 | 78 | décor | Trois boîtes debout (une sortie du rang), une couchée dessus ; étiquettes et trous de préhension | 🟡 |
-| Meuble à fiches (`card-catalog`) | 0,80 × 1,10 × 0,50 | 268 | décor | Vingt-quatre tiroirs à porte-étiquette en laiton, un tiroir sorti sur ses fiches | 🟡 |
-| Casier de tri du courrier (`pigeonhole-rack`) | 0,80 × 0,60 × 0,30 | 212 | décor | Douze cases, lettres dans huit d’entre elles, bandes de noms | 🟡 |
-| Téléphone à cadran (`rotary-phone`) | 0,22 × 0,12 × 0,24 | 204 | objet (`item`) | Cadran à dix trous, combiné sur sa fourche, cordon | 🟡 |
-| Télécopieur (`fax-machine`) | 0,36 × 0,14 × 0,32 | 116 | décor | Feuille qui sort à l’avant, chargeur incliné à l’arrière, clavier, écran, combiné | 🟡 |
-| Massicot (`paper-cutter`) | 0,45 × 0,30 × 0,38 | 114 | décor | Plateau quadrillé, butée, bras levé et sa poignée, feuille posée | 🟡 |
-| Étagère de classeurs (`binder-shelf`) | 1,00 × 1,20 × 0,35 | 330 | décor | Dix-sept classeurs de six couleurs, étiquettes, trous de doigt ; un classeur penché | 🟡 |
-| Agrafeuse et perforatrice (`stapler-punch`) | 0,30 × 0,08 × 0,16 | 94 | objet (`item`) | Agrafeuse entrouverte, perforatrice à deux poinçons | 🟡 |
-| Lecteur de microfiches (`microfiche-reader`) | 0,45 × 0,55 × 0,50 | 108 | voyant (`lamp`) | L’écran s’allume sur signal et montre des lignes de texte ; porte-fiche vitré, molettes | 🟡 |
-| Poste pneumatique (`pneumatic-station`) | 0,40 × 0,90 × 0,30 | 244 | décor | Mural ; tube d’arrivée, porte à hublot, deux boutons, cartouche dans le panier | 🟡 |
-| Comptoir d’accueil (`reception-counter`) | 1,60 × 1,10 × 0,70 | 176 | décor | Tablette haute, sonnette, chevalet écrit, bandeau ; plan de travail avec registre | 🟡 |
-| Chariot d’archives (`archive-cart`) | 0,90 × 1,00 × 0,45 | 340 | bloc poussable (`push-block`) | Trois plateaux de boîtes étiquetées et de classeurs, poignée, roulettes | 🟡 |
-| Armoire à rideau (`tambour-cabinet`) | 1,00 × 1,00 × 0,45 | 92 | décor | Rideau droit à lames, rideau gauche ouvert sur trois rangs de classeurs, poignée, serrure | 🟡 |
+| Rayonnages mobiles d’archives (`mobile-shelving`) | 1,80 × 2,00 × 1,20 | 378 | décor | Trois blocs sur rails, volants de manœuvre, étiquettes ; allée ouverte sur les étagères et les dos de boîtes | ✅ |
+| Destructeur de documents (`shredder`) | 0,40 × 0,65 × 0,30 | 74 | voyant (`lamp`) | Le voyant « prêt » s’allume sur signal ; feuille dans la fente, lanières visibles par la fenêtre | ✅ |
+| Photocopieur (`photocopier`) | 0,70 × 1,15 × 0,65 | 122 | voyant (`lamp`) | L’écran du pupitre s’allume sur signal ; deux bacs à papier, bac de sortie latéral, touches | ✅ |
+| Coffre-fort (`office-safe`) | 0,55 × 0,75 × 0,55 | 243 | décor | Cadran gradué et son index rouge, poignée à trois branches, charnières, plaque de laiton, serrure | ✅ |
+| Standard téléphonique à fiches (`switchboard`) | 0,90 × 1,30 × 0,70 | 208 | voyant (`lamp`) | Les quinze lampes du panneau s’allument sur signal ; deux cordons branchés, fiches, tickets | ✅ |
+| Distributeur de tickets d’attente (`ticket-dispenser`) | 0,35 × 1,30 × 0,35 | 105 | décor | Ticket « 57 » qui pend de la fente, flèche, socle lesté | ✅ |
+| Afficheur de file d’attente (`queue-display`) | 0,50 × 0,25 × 0,08 | 66 | voyant (`lamp`) | Mural ; les chiffres « 042 » s’allument sur signal (couleur de l’entité), bandeau écrit | ✅ |
+| Boîtes d’archives (`archive-boxes`) | 0,40 × 0,40 × 0,35 | 78 | décor | Trois boîtes debout (une sortie du rang), une couchée dessus ; étiquettes et trous de préhension | ✅ |
+| Meuble à fiches (`card-catalog`) | 0,80 × 1,10 × 0,50 | 268 | décor | Vingt-quatre tiroirs à porte-étiquette en laiton, un tiroir sorti sur ses fiches | ✅ |
+| Casier de tri du courrier (`pigeonhole-rack`) | 0,80 × 0,60 × 0,30 | 212 | décor | Douze cases, lettres dans huit d’entre elles, bandes de noms | ✅ |
+| Télécopieur (`fax-machine`) | 0,36 × 0,14 × 0,32 | 116 | décor | Feuille qui sort à l’avant, chargeur incliné à l’arrière, clavier, écran, combiné | ✅ |
+| Étagère de classeurs (`binder-shelf`) | 1,00 × 1,20 × 0,35 | 330 | décor | Dix-sept classeurs de six couleurs, étiquettes, trous de doigt ; un classeur penché | ✅ |
+| Lecteur de microfiches (`microfiche-reader`) | 0,45 × 0,55 × 0,50 | 108 | voyant (`lamp`) | L’écran s’allume sur signal et montre des lignes de texte ; porte-fiche vitré, molettes | ✅ |
+| Poste pneumatique (`pneumatic-station`) | 0,40 × 0,90 × 0,30 | 244 | décor | Mural ; tube d’arrivée, porte à hublot, deux boutons, cartouche dans le panier | ✅ |
+| Comptoir d’accueil (`reception-counter`) | 1,60 × 1,10 × 0,70 | 176 | décor | Tablette haute, sonnette, chevalet écrit, bandeau ; plan de travail avec registre | ✅ |
+| Chariot d’archives (`archive-cart`) | 0,90 × 1,00 × 0,45 | 340 | bloc poussable (`push-block`) | Trois plateaux de boîtes étiquetées et de classeurs, poignée, roulettes | ✅ |
+| Armoire à rideau (`tambour-cabinet`) | 1,00 × 1,00 × 0,45 | 92 | décor | Rideau droit à lames, rideau gauche ouvert sur trois rangs de classeurs, poignée, serrure | ✅ |
 
-Total du lot : 3 572 triangles pour vingt modèles, 179 en moyenne ; le plus lourd est le rayonnage mobile (378, sous le budget de 600).
+Total du lot : 3 160 triangles pour dix-sept modèles, 186 en moyenne ; le plus lourd est le rayonnage mobile (378, sous le budget de 600).
 
-Placement dans le Studio : afficheur de file d’attente et poste pneumatique se posent au mur ; téléphone et agrafeuse ne bloquent pas le robot.
+Placement dans le Studio : afficheur de file d’attente et poste pneumatique se posent au mur.
 
 Supports d’indices : numéro de l’afficheur et du ticket, cordons du standard (quelle fiche dans quel jack), tiroir sorti du meuble à fiches, couleurs et ordre des classeurs, lettres présentes dans le casier, dos de boîtes de l’allée ouverte.
 
 Limites du lot 8 :
 
 - Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; les rendre réglables demande une variante par entité.
-- Rayonnages, coffre et massicot ne bougent pas : leurs volants, porte et bras sont décoratifs.
+- Rayonnages et coffre ne bougent pas : leurs volants et leur porte sont décoratifs.
 
 ## Pistes pour les lots suivants
 

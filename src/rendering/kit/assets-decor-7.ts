@@ -361,20 +361,18 @@ const pipetteStand: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/**
- * Bunsen burner: round base, barrel with its air collar, the gas inlet and an orange hose down to
- * a tap at the back. The flame is the light part: drawn only while lit (asset-kit `lightWhenOn`).
- */
-const bunsenBurner: Builder = ({ body, light: lamp }, { size }) => {
+/** Bunsen burner, unlit: round base, tall barrel with its air collar, gas inlet and an orange hose down to a tap at the back. */
+const bunsenBurner: Builder = ({ body }, { size }) => {
   const [w, h, d] = size;
   const y0 = -h / 2;
   const Rb = 0.48 * Math.min(w, 0.5 * d);
   const zc = d / 2 - Rb;
-  const top = y0 + 0.62 * h;
+  const top = y0 + 0.9 * h;
   const rb = 0.2 * Rb;
   body.prism([0, 0, zc], 1, y0, y0 + 0.07 * h, Rb, 12, darkSteel, 0.8 * Rb);
   body.prism([0, 0, zc], 1, y0 + 0.07 * h, top, rb, 8, steel);
   body.prism([0, 0, zc], 1, y0 + 0.17 * h, y0 + 0.25 * h, 1.5 * rb, 8, steel);
+  body.disc([0, top + skin, zc], 1, 0.7 * rb, 8, black, 1);
   // Gas inlet, then the hose: sleeve over the nozzle, down behind the base, along the table.
   const yn = y0 + 0.13 * h;
   const rh = Math.min(0.14 * Rb, 0.04 * h);
@@ -383,8 +381,7 @@ const bunsenBurner: Builder = ({ body, light: lamp }, { size }) => {
   const hose = rgb('#d9622b');
   const bend: Vec3 = [0, yn, zn - 1.5 * rh];
   const foot: Vec3 = [0.15 * w, y0 + rh, zn - 4 * rh];
-  const tap = -0.42 * d;
-  const end: Vec3 = [0.32 * w, y0 + rh, tap];
+  const end: Vec3 = [0.32 * w, y0 + rh, -0.42 * d];
   body.tube([0, yn, zn + 0.4 * Rb], bend, rh, 6, hose);
   body.tube(bend, foot, rh, 6, hose);
   body.tube(foot, end, rh, 6, hose);
@@ -393,24 +390,21 @@ const bunsenBurner: Builder = ({ body, light: lamp }, { size }) => {
   const put = fitted(size);
   put(body, [0.2, 0.45], [0, 0.2], [-0.5, -0.42], steel);
   put(body, [0.24, 0.41], [0.2, 0.24], [-0.48, -0.45], rgb('#e0b030'));
-  lamp.prism([0, 0, zc], 1, top, h / 2, 0.9 * rb, 8, rgb('#4f8ff0'), 0);
 };
 
-/** Precision balance, kept simple: low body, display and two keys at the front, round pan on a stem, level bubble. */
+/** Precision balance, kept simple: low body, display and two keys at the front, a flat round pan on top, level bubble. */
 const precisionBalance: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.55], [-0.5, 0.47], c.base);
+  put(body, [-0.5, 0.5], [0, 0.8], [-0.5, 0.47], c.base);
   const zf = 0.47 * d + skin;
-  body.face([-0.15 * w, y0 + 0.28 * h, zf], [0.45 * w, 0.3 * h, 0], 2, 1, rgb('#9fb59a'));
-  for (const x of [0.2, 0.36]) body.face([x * w, y0 + 0.28 * h, zf], [0.1 * w, 0.18 * h, 0], 2, 1, darkSteel);
+  body.face([-0.15 * w, y0 + 0.4 * h, zf], [0.45 * w, 0.4 * h, 0], 2, 1, rgb('#9fb59a'));
+  for (const x of [0.2, 0.36]) body.face([x * w, y0 + 0.4 * h, zf], [0.1 * w, 0.24 * h, 0], 2, 1, darkSteel);
   const R = Math.min(0.42 * w, 0.32 * d);
-  const zp = -0.08 * d;
-  body.prism([0, 0, zp], 1, y0 + 0.55 * h, y0 + 0.85 * h, 0.3 * R, 8, darkSteel);
-  body.prism([0, 0, zp], 1, y0 + 0.85 * h, h / 2, 0.9 * R, 16, steel, R);
-  body.disc([0.38 * w, y0 + 0.55 * h + skin, 0.4 * d], 1, 0.05 * Math.min(w, d), 8, tint, 1);
+  body.prism([0, 0, -0.08 * d], 1, y0 + 0.8 * h, h / 2, R, 16, steel);
+  body.disc([0.38 * w, y0 + 0.8 * h + skin, 0.4 * d], 1, 0.05 * Math.min(w, d), 8, tint, 1);
 };
 
 /** Lab stool: five-legged base on casters, gas lift, foot ring, round seat. */

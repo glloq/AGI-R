@@ -17,11 +17,6 @@ export interface KitAssetInfo {
   readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor' | 'éclairage';
   readonly mechanisms: readonly MechanismType[];
   readonly decor?: true;
-  /**
-   * The light part (a flame, a glowing element) exists only while the mechanism is on: it is not
-   * drawn when idle nor when the asset is placed as plain decor.
-   */
-  readonly lightWhenOn?: true;
 }
 
 /**
@@ -71,8 +66,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'lab-coat': '#f2f4f5', 'distillation-setup': '#b4e3ee', autoclave: '#b9c2c7',
   'mobile-shelving': '#c9ced2', shredder: '#3a4148', photocopier: '#e3dfd3', 'office-safe': '#3d5a4a', switchboard: '#6b4a2e',
   'ticket-dispenser': '#c0392b', 'queue-display': '#ff6a3d', 'archive-boxes': '#c8a46e', 'card-catalog': '#8a6440',
-  'pigeonhole-rack': '#a67c52', 'rotary-phone': '#7a2430', 'fax-machine': '#d9d4c7', 'paper-cutter': '#3f7d5a',
-  'binder-shelf': '#7d8790', 'stapler-punch': '#2a5f9e', 'microfiche-reader': '#d9d4c7', 'pneumatic-station': '#8a949a',
+  'pigeonhole-rack': '#a67c52', 'fax-machine': '#d9d4c7',
+  'binder-shelf': '#7d8790', 'microfiche-reader': '#d9d4c7', 'pneumatic-station': '#8a949a',
   'reception-counter': '#7a5c3e', 'archive-cart': '#5f6b75', 'tambour-cabinet': '#b9c0c6',
 };
 
@@ -326,8 +321,8 @@ export const kitAssets = {
   'petri-dishes': { label: 'Boîtes de Petri', size: [0.12, 0.06, 0.12], category: 'décor', mechanisms: ['item'], decor: true },
   'test-tube-rack': { label: 'Portoir à tubes à essai', size: [0.25, 0.14, 0.08], category: 'décor', mechanisms: ['item'], decor: true },
   'pipette-stand': { label: 'Support de micropipettes', size: [0.2, 0.3, 0.12], category: 'décor', mechanisms: [], decor: true },
-  'bunsen-burner': { label: 'Bec Bunsen', size: [0.12, 0.18, 0.24], category: 'mécanisme', mechanisms: ['lamp'], decor: true, lightWhenOn: true },
-  'precision-balance': { label: 'Balance de précision', size: [0.2, 0.09, 0.26], category: 'décor', mechanisms: [], decor: true },
+  'bunsen-burner': { label: 'Bec Bunsen', size: [0.12, 0.18, 0.24], category: 'décor', mechanisms: [], decor: true },
+  'precision-balance': { label: 'Balance de précision', size: [0.2, 0.06, 0.26], category: 'décor', mechanisms: [], decor: true },
   'lab-stool': { label: 'Tabouret de laboratoire', size: [0.4, 0.65, 0.4], category: 'décor', mechanisms: [], decor: true },
   'stirrer-hotplate': { label: 'Agitateur chauffant', size: [0.2, 0.2, 0.28], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'periodic-table': { label: 'Tableau périodique', size: [1, 0.6, 0.01], category: 'décor', mechanisms: [], decor: true },
@@ -345,11 +340,8 @@ export const kitAssets = {
   'archive-boxes': { label: 'Boîtes d’archives', size: [0.4, 0.4, 0.35], category: 'décor', mechanisms: [], decor: true },
   'card-catalog': { label: 'Meuble à fiches', size: [0.8, 1.1, 0.5], category: 'décor', mechanisms: [], decor: true },
   'pigeonhole-rack': { label: 'Casier de tri du courrier', size: [0.8, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
-  'rotary-phone': { label: 'Téléphone à cadran', size: [0.22, 0.12, 0.24], category: 'décor', mechanisms: ['item'], decor: true },
   'fax-machine': { label: 'Télécopieur', size: [0.36, 0.14, 0.32], category: 'décor', mechanisms: [], decor: true },
-  'paper-cutter': { label: 'Massicot', size: [0.45, 0.3, 0.38], category: 'décor', mechanisms: [], decor: true },
   'binder-shelf': { label: 'Étagère de classeurs', size: [1, 1.2, 0.35], category: 'décor', mechanisms: [], decor: true },
-  'stapler-punch': { label: 'Agrafeuse et perforatrice', size: [0.3, 0.08, 0.16], category: 'décor', mechanisms: ['item'], decor: true },
   'microfiche-reader': { label: 'Lecteur de microfiches', size: [0.45, 0.55, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'pneumatic-station': { label: 'Poste pneumatique', size: [0.4, 0.9, 0.3], category: 'décor', mechanisms: [], decor: true },
   'reception-counter': { label: 'Comptoir d’accueil', size: [1.6, 1.1, 0.7], category: 'décor', mechanisms: [], decor: true },
@@ -398,11 +390,6 @@ export function kitAssetFor(entity: VisualEntity): KitAssetId {
   if (entity.mechanism?.type === 'mirror' && Math.abs(entity.mechanism.curvature ?? 0) >= 0.05) return entity.mechanism.curvature! > 0 ? 'mirror-concave' : 'mirror-convex';
   if (type === 'slider') return Math.min(entity.size[0], entity.size[1]) < 0.5 ? 'shutter' : 'blast-door';
   return (type && defaults[type]) ?? 'block';
-}
-
-/** Whether the light part of the asset is drawn only while its mechanism is on (KitAssetInfo). */
-export function kitLightWhenOn(asset: KitAssetId) {
-  return (kitAssets[asset] as KitAssetInfo).lightWhenOn === true;
 }
 
 /** Whether `asset` may represent an entity with this mechanism (undefined = static prop). */
@@ -489,7 +476,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'precision-balance': 'gloss', 'stirrer-hotplate': 'gloss', 'distillation-setup': 'gloss', 'periodic-table': 'matte', 'lab-coat': 'matte',
   'mobile-shelving': 'metal', shredder: 'gloss', photocopier: 'gloss', 'office-safe': 'paint', switchboard: 'matte',
   'ticket-dispenser': 'gloss', 'queue-display': 'gloss', 'archive-boxes': 'matte', 'card-catalog': 'matte', 'pigeonhole-rack': 'matte',
-  'rotary-phone': 'gloss', 'fax-machine': 'gloss', 'paper-cutter': 'matte', 'binder-shelf': 'metal', 'stapler-punch': 'gloss',
+  'fax-machine': 'gloss', 'binder-shelf': 'metal',
   'microfiche-reader': 'gloss', 'pneumatic-station': 'metal', 'reception-counter': 'matte', 'archive-cart': 'metal', 'tambour-cabinet': 'metal',
 };
 

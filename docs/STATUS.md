@@ -4,18 +4,18 @@
 
 Base `7ee4e63`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (collection `verdicts-decor-8`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+**État : implémenté et testé ; dix-sept « OK », trois retirés (massicot, téléphone à cadran, agrafeuse et perforatrice ; [compte rendu](reviews/2026-12-03-lot-8-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
 
-- **Vingt modèles procéduraux** pour le bureau et les archives, sans doublon des modèles existants (bureau, classeur, imprimante, piles de dossiers), sans mécanique nouvelle.
-  - Kit à 265 modèles ; 3 572 triangles pour les vingt, de 66 (afficheur) à 378 (rayonnages mobiles).
+- **Vingt modèles procéduraux, dix-sept gardés** pour le bureau et les archives, sans doublon des modèles existants (bureau, classeur, imprimante, piles de dossiers), sans mécanique nouvelle.
+  - Kit à 262 modèles après retraits ; 3 160 triangles pour les dix-sept, de 66 (afficheur) à 378 (rayonnages mobiles).
   - Cinq voyants `lamp` : destructeur (voyant prêt), photocopieur (écran), standard (quinze lampes), afficheur de file (chiffres), lecteur de microfiches (écran).
-  - Deux objets saisissables (téléphone à cadran, agrafeuse et perforatrice) et un bloc poussable (chariot d’archives).
+  - Un bloc poussable (chariot d’archives).
 - **Fichier du lot.** `src/rendering/kit/assets-decor-8.ts`.
-- **Studio.** Deux modèles muraux (afficheur, poste pneumatique) ; deux modèles plats non solides (téléphone, agrafeuse). Aucun changement de schéma.
+- **Studio.** Deux modèles muraux (afficheur, poste pneumatique). Aucun changement de schéma.
 - **Vérification.**
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
   - `npm test` : 1 519 réussis, 2 ignorés (119 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
-  - `npm run test:e2e` (Chromium) : lancé sur ce commit, résultat à suivre.
+  - `npm run test:e2e` : la passe lancée sur `70175f9` a été interrompue par un redémarrage du conteneur ; relancée avec le lot 9.
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; volants, porte du coffre et bras du massicot décoratifs ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
@@ -34,6 +34,7 @@ Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et ava
   - Balance de précision simplifiée (sans cage ni nacelle) ; 0,20 × 0,09 × 0,26 m, 154 → 100 triangles.
   - Agitateur chauffant : façade inclinée, bécher haut et lisible (liquide, verre, bec, graduations) ; 0,20 × 0,20 × 0,28 m, 114 → 182 triangles.
   - Limite : un modèle exporté en GLB puis réimporté perd le masquage (le glTF n’a pas de visibilité de nœud) ; la flamme y reste dessinée, éteinte.
+- **Second passage ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)).** Agitateur « OK ». Bec Bunsen « pas de flamme » : flamme retirée, le bec devient un décor éteint, et le champ `lightWhenOn` (qui ne servait qu’à lui) est retiré avec son test, `scene.ts` revient à l’identique. Balance « juste un cercle » : plateau en disque plat sur le corps, sans tige (70 triangles, hauteur 0,06 m). Troisième passage : [page](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma), collection `verdicts-decor-7c`.
 - **Vingt modèles procéduraux** pour le labo scientifique, tous sans mécanique nouvelle.
   - Kit à 245 modèles ; 4 885 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
   - Quatre voyants `lamp` : sorbonne (plafond), incubateur (fond), bec Bunsen (flamme), agitateur chauffant (plaque).
