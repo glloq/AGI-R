@@ -1,0 +1,89 @@
+{
+  "batch": "decor-4",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "d204440",
+  "source": "https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m (collection verdicts-decor-4)",
+  "models": {
+    "kit-book-stack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cable-protector": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-charging-dock": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-developing-trays": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drafting-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drying-line": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-evacuation-plan": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-file-stack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-floor-arrow": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-investigation-board": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-old-robot": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-overhead-projector": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-parts-bin": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-photo-enlarger": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-arm": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-room-plate": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rubber-stamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-safelight": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-typewriter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wall-hatch": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

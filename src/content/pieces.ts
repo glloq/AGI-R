@@ -110,7 +110,8 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
-  'floor-nightlight', 'instant-photo', 'sticky-note', 'access-badge', 'floor-arrow', 'cable-protector'];
+  'floor-nightlight', 'instant-photo', 'sticky-note', 'floor-arrow', 'cable-protector',
+  'cable-coil', 'circuit-card', 'multimeter', 'breadboard', 'power-strip'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -176,7 +177,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
     'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard',
     'kit:exit-sign', 'kit:wall-calendar', 'kit:planning-board', 'kit:dartboard',
-    'kit:evacuation-plan', 'kit:room-plate', 'kit:investigation-board', 'kit:drying-line', 'kit:safelight', 'kit:wall-hatch'].includes(choice)) return 'wall';
+    'kit:evacuation-plan', 'kit:room-plate', 'kit:investigation-board', 'kit:drying-line', 'kit:safelight', 'kit:wall-hatch',
+    'kit:patch-panel', 'kit:industrial-socket', 'kit:disconnect-switch', 'kit:danger-sign', 'kit:boiler'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables'].includes(choice)) return 'ceiling';
   return 'floor';
 }

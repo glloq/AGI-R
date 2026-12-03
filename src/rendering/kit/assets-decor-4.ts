@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
-import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
+import { mix, rgb, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, copper, darkSteel, fitted, glass, grass, hazard, paper, rod, rust, shades, skin, steel, stroke, tri, white, wood,
+  alarm, black, copper, darkSteel, digit, fitted, glass, grass, hazard, paper, rod, rust, shades, skin, slab, steel, stroke, tri, white, wood,
   type Builder,
 } from './parts';
 
@@ -16,33 +16,6 @@ import {
 const blue = rgb('#2a6f97');
 const green = rgb('#3f8f4a');
 const gray = rgb('#9aa3a9');
-
-/** Box between absolute bounds. */
-function slab(m: Mesher, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], color: RGB) {
-  m.box([(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color);
-}
-
-/** Seven-segment strokes of the digit `digit` in a cell centred on (x, y), facing +z at depth `z`. */
-const segments: Record<string, string> = {
-  0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
-};
-function digit(m: Mesher, value: string, x: number, y: number, width: number, height: number, line: number, z: number, color: RGB) {
-  const l = x - width / 2;
-  const r = x + width / 2;
-  const t = y + height / 2;
-  const b = y - height / 2;
-  const ends: Record<string, [[number, number], [number, number]]> = {
-    a: [[l, t], [r, t]], b: [[r, t], [r, y]], c: [[r, y], [r, b]], d: [[l, b], [r, b]],
-    e: [[l, y], [l, b]], f: [[l, t], [l, y]], g: [[l, y], [r, y]],
-  };
-  for (const segment of segments[value] ?? '') {
-    const [p, q] = ends[segment]!;
-    // Trimmed by half a line so that the bars meet without overlapping (no coplanar overlap).
-    const horizontal = p[1] === q[1];
-    const trim = line / 2;
-    stroke(m, horizontal ? [p[0] + trim, p[1]] : [p[0], p[1] - trim], horizontal ? [q[0] - trim, q[1]] : [q[0], q[1] + trim], line, z, color);
-  }
-}
 
 /* ---------- Ceux d’avant ---------- */
 

@@ -42,7 +42,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'alarm-clock': '#c0392b', thermos: '#2a6f97', boombox: '#2a8f8a', 'playing-cards': '#2a6f97', 'desk-globe': '#2a6f97',
   'fire-extinguisher': '#c0392b', jerrycan: '#4b5d3a', 'gas-bottle': '#2a6f97', 'chain-posts': '#3a3f44',
   'site-barrier': '#c0392b', 'exit-sign': '#2e9e5b', 'rotating-beacon': '#f08a24', 'floor-nightlight': '#7fd3e6', 'instant-photo': '#f2efe6',
-  'sticky-note': '#f4e285', 'access-badge': '#2a6f97', 'wall-calendar': '#c0392b', 'planning-board': '#d9dde0', chessboard: '#8a6440',
+  'sticky-note': '#f4e285', 'wall-calendar': '#c0392b', 'planning-board': '#d9dde0', chessboard: '#8a6440',
   dartboard: '#1b1f23', umbrella: '#2f4858', backpack: '#c0392b', 'camp-bed': '#556b2f',
   'mop-bucket': '#e2b13c', 'cleaning-cart': '#2a6f97', stepladder: '#9aa3a9',
   'old-robot': '#8a7f6a', 'charging-dock': '#2e9e5b', 'robot-arm': '#e07b24', 'parts-bin': '#2a6f97', 'evacuation-plan': '#2e9e5b',
@@ -50,6 +50,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'investigation-board': '#b08d63', 'drafting-table': '#d9dde0', 'photo-enlarger': '#2c343a', 'developing-trays': '#e8eef0',
   'drying-line': '#3a3f44', safelight: '#c0392b', 'overhead-projector': '#f2efe6', 'cable-protector': '#2b2f33', 'book-stack': '#6e5033',
   'wall-hatch': '#b9c2c7',
+  'electrical-cabinet': '#c9ccc8', transformer: '#6f7f6a', 'patch-panel': '#1b1f23', 'industrial-socket': '#b9c2c7',
+  'disconnect-switch': '#b9c2c7', 'danger-sign': '#e2b13c', 'battery-rack': '#5e6f78', 'cable-coil': '#e07b24', 'card-rack': '#3a4148',
+  'circuit-card': '#2f6b3a', 'soldering-station': '#2a5f9e', 'magnifier-lamp': '#e8eef0', multimeter: '#e2b13c', oscilloscope: '#8a949a',
+  breadboard: '#eceae2', 'power-strip': '#e8eef0', 'tape-drive': '#c9c5b8', compressor: '#c0392b', pump: '#6c7a83', boiler: '#f08a24',
 };
 
 const logic: MechanismType[] = [
@@ -217,7 +221,6 @@ export const kitAssets = {
   'floor-nightlight': { label: 'Veilleuse au sol', size: [0.18, 0.02, 0.18], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'instant-photo': { label: 'Photo instantanée', size: [0.088, 0.006, 0.107], category: 'décor', mechanisms: ['item'], decor: true },
   'sticky-note': { label: 'Post-it', size: [0.076, 0.004, 0.076], category: 'décor', mechanisms: ['item'], decor: true },
-  'access-badge': { label: 'Badge d’accès', size: [0.054, 0.006, 0.086], category: 'décor', mechanisms: ['item'], decor: true },
   'wall-calendar': { label: 'Calendrier mural', size: [0.3, 0.45, 0.02], category: 'décor', mechanisms: [], decor: true },
   'planning-board': { label: 'Planning à fiches', size: [0.9, 0.6, 0.04], category: 'décor', mechanisms: [], decor: true },
   chessboard: { label: 'Échiquier', size: [0.4, 0.1, 0.4], category: 'décor', mechanisms: [], decor: true },
@@ -249,6 +252,27 @@ export const kitAssets = {
   'cable-protector': { label: 'Passe-câbles au sol', size: [0.9, 0.06, 0.3], category: 'décor', mechanisms: [], decor: true },
   'book-stack': { label: 'Pile de livres', size: [0.3, 0.26, 0.22], category: 'décor', mechanisms: ['push-block'], decor: true },
   'wall-hatch': { label: 'Trappe de visite', size: [0.4, 0.4, 0.04], category: 'décor', mechanisms: [], decor: true },
+  // Lot 5 : électrique et technique (docs/38).
+  'electrical-cabinet': { label: 'Armoire électrique ouverte', size: [0.8, 1.8, 0.8], category: 'décor', mechanisms: [], decor: true },
+  transformer: { label: 'Transformateur', size: [0.8, 1, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'patch-panel': { label: 'Panneau de brassage', size: [0.5, 0.2, 0.1], category: 'décor', mechanisms: [], decor: true },
+  'industrial-socket': { label: 'Prises industrielles', size: [0.22, 0.3, 0.14], category: 'décor', mechanisms: [], decor: true },
+  'disconnect-switch': { label: 'Sectionneur rotatif', size: [0.25, 0.4, 0.18], category: 'décor', mechanisms: [], decor: true },
+  'danger-sign': { label: 'Panneau danger électrique', size: [0.3, 0.27, 0.01], category: 'décor', mechanisms: [], decor: true },
+  'battery-rack': { label: 'Rack de batteries', size: [0.8, 0.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'cable-coil': { label: 'Rallonge enroulée', size: [0.5, 0.05, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'card-rack': { label: 'Rack de cartes électroniques', size: [0.5, 0.4, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'circuit-card': { label: 'Carte électronique', size: [0.16, 0.012, 0.1], category: 'décor', mechanisms: ['item'], decor: true },
+  'soldering-station': { label: 'Station de soudage', size: [0.25, 0.12, 0.18], category: 'décor', mechanisms: [], decor: true },
+  'magnifier-lamp': { label: 'Loupe lumineuse à bras', size: [0.4, 0.6, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  multimeter: { label: 'Multimètre', size: [0.13, 0.04, 0.17], category: 'décor', mechanisms: ['item'], decor: true },
+  oscilloscope: { label: 'Oscilloscope', size: [0.4, 0.22, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  breadboard: { label: 'Platine d’essai', size: [0.18, 0.03, 0.07], category: 'décor', mechanisms: [], decor: true },
+  'power-strip': { label: 'Multiprise', size: [0.35, 0.04, 0.07], category: 'décor', mechanisms: [], decor: true },
+  'tape-drive': { label: 'Lecteur à bandes', size: [0.6, 1.7, 0.6], category: 'décor', mechanisms: [], decor: true },
+  compressor: { label: 'Compresseur', size: [0.7, 0.6, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
+  pump: { label: 'Pompe', size: [0.6, 0.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  boiler: { label: 'Chaudière murale', size: [0.6, 1.2, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -361,13 +385,15 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'junction-box': 'gloss', 'electric-meter': 'gloss', 'alarm-clock': 'gloss', thermos: 'gloss', boombox: 'gloss', 'desk-globe': 'gloss',
   'tool-pegboard': 'matte', 'fallen-ceiling-tile': 'matte', 'rubble-pile': 'matte', 'playing-cards': 'matte', 'hanging-cables': 'matte',
   'pipe-elbow': 'metal', 'pipe-tee': 'metal', 'pipe-flange': 'metal', 'chain-posts': 'metal', 'floor-nightlight': 'metal', stepladder: 'metal',
-  'fire-extinguisher': 'gloss', 'exit-sign': 'gloss', 'rotating-beacon': 'gloss', 'access-badge': 'gloss', chessboard: 'gloss',
+  'fire-extinguisher': 'gloss', 'exit-sign': 'gloss', 'rotating-beacon': 'gloss', chessboard: 'gloss',
   'mop-bucket': 'gloss', 'instant-photo': 'matte', 'sticky-note': 'matte', 'wall-calendar': 'matte', 'planning-board': 'matte',
   dartboard: 'matte', umbrella: 'matte', backpack: 'matte', 'camp-bed': 'matte',
   'robot-arm': 'gloss', 'charging-dock': 'gloss', typewriter: 'gloss', safelight: 'gloss', 'overhead-projector': 'gloss',
   'evacuation-plan': 'matte', 'room-plate': 'matte', 'floor-arrow': 'matte', 'file-stack': 'matte', 'investigation-board': 'matte',
   'drafting-table': 'matte', 'developing-trays': 'gloss', 'drying-line': 'matte', 'book-stack': 'matte', 'cable-protector': 'matte',
   'old-robot': 'metal', 'photo-enlarger': 'metal',
+  transformer: 'paint', 'battery-rack': 'metal', 'card-rack': 'metal', 'circuit-card': 'matte', 'cable-coil': 'gloss',
+  oscilloscope: 'gloss', multimeter: 'gloss', 'tape-drive': 'gloss', compressor: 'gloss', pump: 'metal', boiler: 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

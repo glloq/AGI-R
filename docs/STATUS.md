@@ -1,10 +1,36 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
+
+Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 5](LOT5_URL) (collection `verdicts-decor-5`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Revues reçues.**
+  - Lot 4 : vingt « OK » ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
+  - Second passage du lot 3 : coude, extincteur, cible, chariot « OK » ; le badge d’accès est retiré, sans migration (jamais sur `main`) ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
+- **Vingt modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
+  - Kit à 206 modèles ; 5 148 triangles pour les vingt, de 21 (panneau danger) à 476 (rack de batteries).
+  - Trois voyants `lamp` : loupe lumineuse, oscilloscope (écran), chaudière (fenêtre de flamme).
+  - Deux objets saisissables (carte électronique, multimètre) ; un bloc poussable (compresseur).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-5.ts`. `slab` et `digit` passent dans `parts.ts`, partagés par les lots 4 et 5 ; chiffres couchés (`flatDigit`) pour le multimètre.
+- **Écrans en retrait.** Multimètre, station de soudage et oscilloscope : les couches imprimées sont au fond d’un cadre, sans vide visible de profil.
+- **Studio.** Cinq modèles muraux ; cinq modèles plats non solides. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 208 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - E2E_LOT5
+- **Limites.** Indices figés dans la géométrie (disjoncteur déclenché, cordons, carte en défaut, valeurs affichées) ; sectionneur, disjoncteurs et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; l’armoire ouverte prend aussi le volume de ses portes ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du lot 5, puis reprises.
+  2. Lot 6 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
+  3. Une scène Lab de présentation des lots 1 à 5.
+
 ## Nouveaux modèles du kit, lot 4 : ceux d’avant, indices, labo photo, échelle du robot (2026-12-03)
 
 Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 4](https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m) (collection `verdicts-decor-4`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; vingt « OK » (section précédente) ; rien n’est qualifié sur matériel.**
 
 - **Vingt modèles procéduraux** pris dans les pistes proposées au concepteur, tous sans mécanique nouvelle.
   - Kit à 187 modèles ; 2 956 triangles pour les vingt, de 42 (flèche au sol) à 262 (carcasse de robot).
@@ -16,7 +42,8 @@ Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Vérification.**
   - `npm run typecheck` et `npm run lint` passent.
   - `npm test` : 1 151 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
-  - E2E_LOT4
+  - `npm run build` passe.
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `3debef2` : 131 réussis sur 131 (9,0 min).
 - **Limites.** Indices figés dans la géométrie (plan d’évacuation, numéro, tableau d’enquête, plan, tirages) ; rétroprojecteur et agrandisseur ne projettent rien (moteur optique, docs/27) ; passe-câbles plat, que le robot traverse ; bras robotisé figé ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
   1. Verdict du lot 4 et second verdict du lot 3, puis reprises.
@@ -27,7 +54,7 @@ Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 
 Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`).
 
-**État : implémenté et testé ; en attente du second verdict sur les cinq modèles repris ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; second verdict reçu (badge retiré, quatre « OK » : section du lot 5) ; rien n’est qualifié sur matériel.**
 
 - **Revue du lot 3.** 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer.
 - **Reprises.**

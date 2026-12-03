@@ -13,7 +13,6 @@ import {
 const sky = rgb('#9fd3ea');
 const blue = rgb('#2a6f97');
 const green = rgb('#3f8f4a');
-const gold = rgb('#c98b12');
 
 /** A face on the facet of a vertical n-gon prism that looks towards +z (labels on bottles). */
 function facetLabel(m: Mesher, x: number, y: number, radius: number, segments: number, height: number, color: RGB) {
@@ -308,24 +307,6 @@ const stickyNote: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.quad([0.5 * w, h / 2, 0.24 * d], [0.5 * w, h / 2, 0.5 * d], [0.24 * w, h / 2, 0.5 * d], [0.24 * w, h / 2, 0.5 * d], c.light, [0, 1, 0]);
 };
 
-/** Access badge lying flat: coloured band, photo, name lines, chip, clip slot. */
-const accessBadge: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const y0 = -h / 2;
-  const top = h / 2 - 2 * skin;
-  const print = h / 2 - skin;
-  // Every print is a thin slab resting on what is under it: no sheet floats over the card.
-  const slab = (x: number, z: number, from: number, to: number, sx: number, sz: number, tint: RGB) =>
-    body.box([x, (from + to) / 2, z], [sx, to - from, sz], tint);
-  slab(0, 0, y0, top, w, d, white);
-  slab(0, -0.36 * d, top, print, w, 0.28 * d, c.base);
-  slab(0, -0.42 * d, print, h / 2, 0.28 * w, 0.06 * d, black);
-  slab(-0.2 * w, -0.04 * d, top, print, 0.4 * w, 0.28 * d, rgb('#9aa3a9'));
-  slab(-0.2 * w, -0.02 * d, print, h / 2, 0.16 * w, 0.14 * d, rgb('#c9a27a'));
-  for (const [z, length] of [[0.18, 0.36], [0.26, 0.26]] as const) slab((length - 0.42) * w, z * d, top, print, 2 * length * w, 0.04 * d, darkSteel);
-  slab(0.24 * w, 0, top, print, 0.2 * w, 0.12 * d, gold);
-};
-
 /* ---------- Loisirs ---------- */
 
 /** Chess pieces of the game in progress: [file a–h, rank 1–8, kind, side]. White plays from the front (+z). */
@@ -611,7 +592,7 @@ export const decorLot3Builders = {
   'pipe-elbow': pipeElbow, 'pipe-tee': pipeTee, 'pipe-flange': pipeFlange, 'fire-extinguisher': fireExtinguisher, jerrycan,
   'gas-bottle': gasBottle, 'chain-posts': chainPosts, 'site-barrier': siteBarrier, 'exit-sign': exitSign,
   'rotating-beacon': rotatingBeacon, 'floor-nightlight': floorNightlight, 'instant-photo': instantPhoto, 'sticky-note': stickyNote,
-  'access-badge': accessBadge, 'wall-calendar': wallCalendar, 'planning-board': planningBoard, chessboard,
+  'wall-calendar': wallCalendar, 'planning-board': planningBoard, chessboard,
   dartboard, umbrella, backpack, 'camp-bed': campBed,
   'mop-bucket': mopBucket, 'cleaning-cart': cleaningCart, stepladder,
 } satisfies Partial<Record<KitAssetId, Builder>>;

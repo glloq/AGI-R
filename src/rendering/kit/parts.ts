@@ -89,3 +89,30 @@ export function stroke(m: Mesher, p: readonly [number, number], q: readonly [num
   const ny = dx / length * width / 2;
   m.quad([p[0] + nx, p[1] + ny, z], [q[0] + nx, q[1] + ny, z], [q[0] - nx, q[1] - ny, z], [p[0] - nx, p[1] - ny, z], color, [0, 0, 1]);
 }
+
+/** Box between absolute bounds. */
+export function slab(m: Mesher, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], color: RGB) {
+  m.box([(x[0] + x[1]) / 2, (y[0] + y[1]) / 2, (z[0] + z[1]) / 2], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color);
+}
+
+/** Seven-segment strokes of the digit `digit` in a cell centred on (x, y), facing +z at depth `z`. */
+const segments: Record<string, string> = {
+  0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
+};
+export function digit(m: Mesher, value: string, x: number, y: number, width: number, height: number, line: number, z: number, color: RGB) {
+  const l = x - width / 2;
+  const r = x + width / 2;
+  const t = y + height / 2;
+  const b = y - height / 2;
+  const ends: Record<string, [[number, number], [number, number]]> = {
+    a: [[l, t], [r, t]], b: [[r, t], [r, y]], c: [[r, y], [r, b]], d: [[l, b], [r, b]],
+    e: [[l, y], [l, b]], f: [[l, t], [l, y]], g: [[l, y], [r, y]],
+  };
+  for (const segment of segments[value] ?? '') {
+    const [p, q] = ends[segment]!;
+    // Trimmed by half a line so that the bars meet without overlapping (no coplanar overlap).
+    const horizontal = p[1] === q[1];
+    const trim = line / 2;
+    stroke(m, horizontal ? [p[0] + trim, p[1]] : [p[0], p[1] - trim], horizontal ? [q[0] - trim, q[1]] : [q[0], q[1] + trim], line, z, color);
+  }
+}
