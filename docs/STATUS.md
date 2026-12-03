@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Lot 18 validé, lit superposé repris ; lot 19 : salle de contrôle et poste de sécurité (2026-12-03)
+
+Base `bab59e4`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 18](reviews/2026-12-03-lot-18-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (collection `verdicts-decor-19`).
+
+**État : lot 18 validé sauf le lit superposé (repris, en revue) ; cuve IBC du lot 17 validée ; lot 19 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 18.** Seize « OK » sur la page, dont la cuve IBC reprise. Quatre modèles sans verdict (vide-linge, bac des objets trouvés, valises, étagère à produits) comptés validés par le « Ok » du concepteur.
+  - Lit superposé « à reprendre », sans commentaire. Reprise proposée : sommiers en contreplaqué sous les matelas, garde-corps à deux lisses sur toute la longueur au fond et aux extrémités et jusqu’à l’échelle à l’avant, échelle accrochée au garde-corps avec cinq barreaux réguliers. 266 → 326 triangles.
+- **Lot 19 : vingt modèles procéduraux** pour une salle de contrôle et un poste de sécurité.
+  - Salle de contrôle : mur de neuf écrans numérotés, pupitre de supervision à trois écrans, tableau synoptique, fauteuil d’opérateur, pupitre de commande, baie radio, casque-micro, registre de ronde, table à plans, onduleur.
+  - Poste de sécurité : caméra murale, caméra dôme, téléphone d’urgence, centrale d’alarme incendie, sirène à flash, barrière levante, portique de détection, scanner à bagages, guérite, chargeur de talkies-walkies.
+  - Kit à 452 modèles ; 3 816 triangles pour les vingt (après faces cachées), de 64 (caméra murale) à 316 (baie radio).
+  - Quinze voyants `lamp` (écrans, voyants, afficheurs, feux) ; un objet `item` (casque-micro). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-19.ts` ; aides locales `cameraView` (vue de caméra dessinée sur un écran lumineux), `yawAxes` et `yawQuad` (écrans orientés), `slope` (pupitre incliné).
+- **Studio.** Caméra dôme au plafond (2,34 m) ; synoptique, registre, caméra murale, téléphone, centrale et sirène au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 156 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai (le test du kit a rattrapé un afficheur du portique qui dépassait de 0,6 mm à la plus petite hauteur).
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 19 et du lit superposé.
+  2. Pousser les lots 14 à 19 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 350 modèles dans « Décor »).
+
 ## Lot 17 validé, cuve IBC reprise ; lot 18 : dortoir et buanderie (2026-12-03)
 
 Base `f6f20ca`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 17](reviews/2026-12-03-lot-17-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (collection `verdicts-decor-18`).

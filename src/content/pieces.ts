@@ -111,7 +111,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
-  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'grow-lamp': 2.1,
+  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'grow-lamp': 2.1, 'dome-camera': 2.34,
 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
@@ -193,7 +193,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
     'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
     'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:logo-wall', 'kit:staff-mailboxes',
-    'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute'].includes(choice)) return 'wall';
-  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp'].includes(choice)) return 'ceiling';
+    'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute',
+    'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera'].includes(choice)) return 'ceiling';
   return 'floor';
 }

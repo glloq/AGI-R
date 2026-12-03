@@ -644,7 +644,7 @@ Limites du lot 16 :
 - Feuillages en volumes facettés et en plaques, sans découpe transparente.
 - Rien ne pousse, ne coule ni ne tourne ; seules les LED et les écrans s’allument.
 
-## Lot 17 : agriculture hydroponique, validé (trois modèles retirés, cuve IBC reprise)
+## Lot 17 : agriculture hydroponique, validé (trois modèles retirés, cuve IBC reprise et validée)
 
 Lancé le 2026-12-03 sur « plus d’assets agriculture hydroponie », à la suite de la serre du lot 16 ; sans doublon de l’étagère à LED, de la tour hydroponique, de la lampe horticole, de la station nutritive ni de la plaque de semis. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (verdicts dans la collection `verdicts-decor-17`). Verdicts du 2026-12-03 : seize « OK », la cuve IBC « à reprendre » (« niveau eau autour »), la ruche, la perche de sonde climatique et le bassin d’aquaponie « à retirer » ([compte rendu](reviews/2026-12-03-lot-17-nouveaux-modeles.json)).
 
@@ -657,7 +657,7 @@ Lancé le 2026-12-03 sur « plus d’assets agriculture hydroponie », à la sui
 | Armoire de germination (`germination-cabinet`) | 0,80 × 1,80 × 0,60 | 238 | voyant (`lamp`) | Carcasse acier, porte en cadre seul, quatre plateaux de pousses, réglettes LED et afficheur d’humidité « 85 » qui s’allument | ✅ |
 | Palette de laine de roche (`rockwool-pallet`) | 1,20 × 1,00 × 0,80 | 130 | décor | Palette bois, six ballots imprimés, celui du dessus ouvert sur sa grille de cubes | ✅ |
 | Testeur de pH de poche (`ph-meter`) | 0,05 × 0,20 × 0,03 | 76 | objet (`item`) | Sonde, boîtier, écran gris-vert « 5.8 », deux boutons | ✅ |
-| Cuve IBC de 1 000 L (`ibc-tank`) | 1,20 × 1,15 × 1,00 | 322 | décor | Palette plastique, cuve dépolie, niveau d’eau visible sur les quatre faces, graduations, bouchon, vanne de vidange, cage galvanisée | 🔁 lot 18 |
+| Cuve IBC de 1 000 L (`ibc-tank`) | 1,20 × 1,15 × 1,00 | 322 | décor | Palette plastique, cuve dépolie, niveau d’eau visible sur les quatre faces, graduations, bouchon, vanne de vidange, cage galvanisée | ✅ lot 18 |
 | Refroidisseur d’eau (`water-chiller`) | 0,70 × 0,80 × 0,50 | 156 | décor | Caisson sur pieds, ventilateur sous grille sur le dessus, ouïes latérales, afficheur « 18 », piquages colorés | ✅ |
 | Station de filtration UV (`uv-filter-skid`) | 1,20 × 1,20 × 0,60 | 360 | voyant (`lamp`) | Filtre à sable avec vanne et manomètre, pompe, stérilisateur UV dont la fenêtre s’allume, coffret de commande | ✅ |
 | Chariot de récolte (`harvest-cart`) | 0,60 × 1,00 × 1,20 | 392 | bloc poussable (`push-block`) | Plateau à roulettes et poignée, trois caisses dont deux pleines de salades | ✅ |
@@ -684,32 +684,32 @@ Limites du lot 17 :
 - Eau, plastique dépoli et cuve en volumes opaques ; pas de réfraction.
 - Rien ne coule ni ne tourne ; seules les LED, la fenêtre UV et les afficheurs s’allument.
 
-## Lot 18 : quartiers du personnel, dortoir et buanderie, en revue
+## Lot 18 : quartiers du personnel, dortoir et buanderie, validé (lit superposé repris)
 
-Lancé le 2026-12-03 sur « go suite thème suivant », dans une pièce encore absente du kit : les quartiers où dormait et se changeait le personnel. Sans doublon du lit de camp, du casier, du portemanteau, du tapis, du réveil ni du chariot de ménage. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (verdicts dans la collection `verdicts-decor-18`), avec la cuve IBC reprise du lot 17.
+Lancé le 2026-12-03 sur « go suite thème suivant », dans une pièce encore absente du kit : les quartiers où dormait et se changeait le personnel. Sans doublon du lit de camp, du casier, du portemanteau, du tapis, du réveil ni du chariot de ménage. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (verdicts dans la collection `verdicts-decor-18`), avec la cuve IBC reprise du lot 17. Verdicts du 2026-12-03 : seize « OK » sur la page dont la cuve IBC, le lit superposé « à reprendre » sans commentaire ; vide-linge, bac des objets trouvés, valises et étagère à produits validés par message (« Ok ») ([compte rendu](reviews/2026-12-03-lot-18-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps, échelle | ⬜ |
-| Armoire penderie (`wardrobe`) | 1,00 × 2,00 × 0,60 | 80 | décor | Socle, corniche, deux portes à panneaux et poignées, tiroir du bas, serrure, étiquette nominative | ⬜ |
-| Table de chevet (`nightstand`) | 0,45 × 0,60 × 0,40 | 170 | décor | Pieds, tiroir à bouton, niche à livres, lampe de lecture, livre et verre d’eau | ⬜ |
-| Commode (`dresser`) | 1,00 × 0,85 × 0,50 | 204 | décor | Six tiroirs, celui du haut à droite tiré avec des vêtements pliés, cadre photo et serviette dessus | ⬜ |
-| Cantine de pied de lit (`footlocker`) | 0,80 × 0,42 × 0,45 | 194 | décor | Malle kaki sur patins, coins métalliques, deux sangles, fermoir, poignées, plaque nominative | ⬜ |
-| Meuble à chaussures (`shoe-rack`) | 0,80 × 0,55 × 0,30 | 306 | décor | Deux étagères à lattes, cinq paires de chaussures et une botte | ⬜ |
-| Panier à linge (`laundry-hamper`) | 0,45 × 0,60 × 0,35 | 98 | décor | Panier tressé à bandes, couvercle soulevé par le linge, manche qui dépasse | ⬜ |
-| Lave-linge (`washing-machine`) | 0,60 × 0,85 × 0,60 | 176 | voyant (`lamp`) | Hublot avec linge, bac à lessive, bouton de programme, afficheur « 40 » qui s’allume | ⬜ |
-| Sèche-linge (`tumble-dryer`) | 0,60 × 0,85 × 0,60 | 180 | voyant (`lamp`) | Porte à anneau blanc, tambour sombre, filtre, ouïes, afficheur « 45 » qui s’allume | ⬜ |
-| Planche à repasser (`ironing-board`) | 1,30 × 0,95 × 0,40 | 196 | décor | Plateau effilé à housse rayée, pieds croisés, fer et son cordon, chemise pliée | ⬜ |
-| Chariot à linge (`laundry-cart`) | 0,90 × 0,90 × 0,55 | 288 | bloc poussable (`push-block`) | Cadre acier à roulettes, sac en toile étiqueté, draps et serviettes en tas | ⬜ |
-| Étendoir à linge (`drying-rack`) | 1,40 × 1,00 × 0,60 | 270 | décor | Deux cadres en A, barreaux sur les deux pans, trois serviettes étendues, chaussettes en haut | ⬜ |
-| Piles de linge plié (`folded-linen`) | 0,50 × 0,40 × 0,40 | 160 | décor | Pile de serviettes en couleurs alternées et pile de draps, plis visibles | ⬜ |
-| Étagère à produits de lessive (`detergent-shelf`) | 0,90 × 1,60 × 0,40 | 412 | décor | Rayonnage acier, bidons étiquetés, barils de poudre, vaporisateur, chiffons, boîte de pastilles | ⬜ |
-| Bac à laver (`laundry-sink`) | 0,70 × 0,90 × 0,60 | 236 | décor | Bac profond en inox sur pieds, mitigeur à poignées rouge et bleue, savon, seau sur l’étagère basse | ⬜ |
-| Portant à vêtements (`clothes-rail`) | 1,40 × 1,70 × 0,50 | 460 | décor | Portant à roulettes, sept vêtements sur cintres (blouses, combinaison orange, vestes), bottes sur la barre basse | ⬜ |
-| Aspirateur traîneau (`vacuum-cleaner`) | 0,50 × 0,90 × 0,35 | 222 | décor | Corps rouge sur roues, flexible en arc, tube debout sur sa brosse, boutons | ⬜ |
-| Vide-linge mural (`laundry-chute`) | 0,50 × 0,70 × 0,20 | 54 | décor | Plaque murale, trappe basculante entrouverte à poignée, ouverture sombre, étiquette et pictogramme | ⬜ |
-| Bac des objets trouvés (`lost-and-found`) | 0,60 × 0,50 × 0,40 | 208 | décor | Bac étiqueté : écharpe sur le bord, casquette, gourde, téléphone, parapluie plié | ⬜ |
-| Valises (`suitcases`) | 0,70 × 0,75 × 0,35 | 186 | décor | Deux valises couchées (dont une en cuir sanglée), une rigide debout à roulettes, poignée sortie, étiquette | ⬜ |
+| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers en contreplaqué à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps à deux lisses sur trois côtés, échelle accrochée au garde-corps | 🔁 lot 19 |
+| Armoire penderie (`wardrobe`) | 1,00 × 2,00 × 0,60 | 80 | décor | Socle, corniche, deux portes à panneaux et poignées, tiroir du bas, serrure, étiquette nominative | ✅ |
+| Table de chevet (`nightstand`) | 0,45 × 0,60 × 0,40 | 170 | décor | Pieds, tiroir à bouton, niche à livres, lampe de lecture, livre et verre d’eau | ✅ |
+| Commode (`dresser`) | 1,00 × 0,85 × 0,50 | 204 | décor | Six tiroirs, celui du haut à droite tiré avec des vêtements pliés, cadre photo et serviette dessus | ✅ |
+| Cantine de pied de lit (`footlocker`) | 0,80 × 0,42 × 0,45 | 194 | décor | Malle kaki sur patins, coins métalliques, deux sangles, fermoir, poignées, plaque nominative | ✅ |
+| Meuble à chaussures (`shoe-rack`) | 0,80 × 0,55 × 0,30 | 306 | décor | Deux étagères à lattes, cinq paires de chaussures et une botte | ✅ |
+| Panier à linge (`laundry-hamper`) | 0,45 × 0,60 × 0,35 | 98 | décor | Panier tressé à bandes, couvercle soulevé par le linge, manche qui dépasse | ✅ |
+| Lave-linge (`washing-machine`) | 0,60 × 0,85 × 0,60 | 176 | voyant (`lamp`) | Hublot avec linge, bac à lessive, bouton de programme, afficheur « 40 » qui s’allume | ✅ |
+| Sèche-linge (`tumble-dryer`) | 0,60 × 0,85 × 0,60 | 180 | voyant (`lamp`) | Porte à anneau blanc, tambour sombre, filtre, ouïes, afficheur « 45 » qui s’allume | ✅ |
+| Planche à repasser (`ironing-board`) | 1,30 × 0,95 × 0,40 | 196 | décor | Plateau effilé à housse rayée, pieds croisés, fer et son cordon, chemise pliée | ✅ |
+| Chariot à linge (`laundry-cart`) | 0,90 × 0,90 × 0,55 | 288 | bloc poussable (`push-block`) | Cadre acier à roulettes, sac en toile étiqueté, draps et serviettes en tas | ✅ |
+| Étendoir à linge (`drying-rack`) | 1,40 × 1,00 × 0,60 | 270 | décor | Deux cadres en A, barreaux sur les deux pans, trois serviettes étendues, chaussettes en haut | ✅ |
+| Piles de linge plié (`folded-linen`) | 0,50 × 0,40 × 0,40 | 160 | décor | Pile de serviettes en couleurs alternées et pile de draps, plis visibles | ✅ |
+| Étagère à produits de lessive (`detergent-shelf`) | 0,90 × 1,60 × 0,40 | 412 | décor | Rayonnage acier, bidons étiquetés, barils de poudre, vaporisateur, chiffons, boîte de pastilles | ✅ |
+| Bac à laver (`laundry-sink`) | 0,70 × 0,90 × 0,60 | 236 | décor | Bac profond en inox sur pieds, mitigeur à poignées rouge et bleue, savon, seau sur l’étagère basse | ✅ |
+| Portant à vêtements (`clothes-rail`) | 1,40 × 1,70 × 0,50 | 460 | décor | Portant à roulettes, sept vêtements sur cintres (blouses, combinaison orange, vestes), bottes sur la barre basse | ✅ |
+| Aspirateur traîneau (`vacuum-cleaner`) | 0,50 × 0,90 × 0,35 | 222 | décor | Corps rouge sur roues, flexible en arc, tube debout sur sa brosse, boutons | ✅ |
+| Vide-linge mural (`laundry-chute`) | 0,50 × 0,70 × 0,20 | 54 | décor | Plaque murale, trappe basculante entrouverte à poignée, ouverture sombre, étiquette et pictogramme | ✅ |
+| Bac des objets trouvés (`lost-and-found`) | 0,60 × 0,50 × 0,40 | 208 | décor | Bac étiqueté : écharpe sur le bord, casquette, gourde, téléphone, parapluie plié | ✅ |
+| Valises (`suitcases`) | 0,70 × 0,75 × 0,35 | 186 | décor | Deux valises couchées (dont une en cuir sanglée), une rigide debout à roulettes, poignée sortie, étiquette | ✅ |
 
 Total du lot : 4 380 triangles pour vingt modèles, 219 en moyenne ; le plus lourd est le portant à vêtements (460, sous le budget de 600).
 
@@ -724,6 +724,48 @@ Limites du lot 18 :
 - Tissus en volumes facettés et opaques ; rien ne pend ni ne se plie de façon souple.
 - Portes, tiroirs et couvercles fixes ; seuls les afficheurs des machines s’allument.
 
+## Lot 19 : salle de contrôle et poste de sécurité, en revue
+
+Lancé le 2026-12-03 (« 1 go », première des pistes proposées). Sans doublon de l’écran, de la console terminal, du clavier mural, du lecteur de badge, de l’interphone de porte, de la boîte à clés ni du gyrophare. Les écrans, voyants et afficheurs sont des faces `lamp` ; ce qu’ils montrent (vues de caméras, plans, mesures) est dessiné sur la même géométrie lumineuse. Aucune mécanique nouvelle : les caméras sont fixes, celle qui suit le joueur reste à faire (capteur d’orientation). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (verdicts dans la collection `verdicts-decor-19`), avec le lit superposé repris du lot 18.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Mur d’écrans de surveillance (`monitor-wall`) | 2,40 × 1,60 × 0,30 | 236 | voyant (`lamp`) | Pieds, montants, neuf écrans numérotés de 1 à 9 qui s’allument : couloirs, salles, clôture, mire | ⬜ |
+| Pupitre de supervision (`supervision-desk`) | 2,40 × 1,20 × 1,00 | 244 | voyant (`lamp`) | Deux caissons, voile de fond, trois écrans (caméras, plan avec une alerte rouge, journal d’événements), claviers, joystick de caméra | ⬜ |
+| Tableau synoptique du site (`mimic-board`) | 2,00 × 1,40 × 0,12 | 158 | voyant (`lamp`) | Plan de six salles, réseaux d’eau et d’électricité, voyants de salle (un rouge, un orange), titre, légende | ⬜ |
+| Fauteuil d’opérateur (`operator-chair`) | 0,65 × 1,20 × 0,65 | 308 | décor | Piétement étoile, vérin, assise, haut dossier incliné à appui-tête, accoudoirs | ⬜ |
+| Pupitre de commande (`control-console`) | 0,90 × 1,10 × 0,70 | 298 | voyant (`lamp`) | Pupitre incliné : six boutons, arrêt d’urgence, trois inverseurs (un baissé), serrure à clé, cinq voyants ; trois cadrans | ⬜ |
+| Baie radio (`radio-rack`) | 0,60 × 1,60 × 0,60 | 316 | voyant (`lamp`) | Deux émetteurs-récepteurs aux canaux « 14 » et « 27 » qui s’allument, alimentation à cadran, haut-parleur, micro à main suspendu | ⬜ |
+| Casque-micro d’opérateur (`headset`) | 0,20 × 0,22 × 0,10 | 200 | objet (`item`) | Arceau rembourré, deux écouteurs, perche de micro | ⬜ |
+| Registre de ronde (`patrol-clipboard`) | 0,35 × 0,45 × 0,04 | 126 | décor | Planchette à pince, feuille de ronde à colonnes, six passages cochés, crayon au bout d’une ficelle | ⬜ |
+| Caméra de surveillance murale (`cctv-camera`) | 0,15 × 0,15 × 0,35 | 64 | voyant (`lamp`) | Platine, bras, caisson à pare-soleil, objectif, voyant rouge qui s’allume | ⬜ |
+| Caméra dôme au plafond (`dome-camera`) | 0,20 × 0,12 × 0,20 | 136 | voyant (`lamp`) | Embase, dôme fumé, voyant rouge qui s’allume | ⬜ |
+| Téléphone d’urgence mural (`hotline-phone`) | 0,25 × 0,35 × 0,12 | 152 | voyant (`lamp`) | Boîtier rouge, combiné sur son crochet, cordon spiralé, étiquette, feu rouge qui s’allume | ⬜ |
+| Centrale d’alarme incendie (`fire-alarm-panel`) | 0,50 × 0,60 × 0,15 | 174 | voyant (`lamp`) | Écran lumineux, huit voyants de zone numérotés (zone 3 en alarme), boutons, serrure à clé | ⬜ |
+| Sirène à flash (`strobe-siren`) | 0,20 × 0,25 × 0,15 | 104 | voyant (`lamp`) | Socle rouge, diffuseur à anneaux, flash orange qui s’allume | ⬜ |
+| Onduleur (`ups-unit`) | 0,45 × 0,80 × 0,70 | 118 | voyant (`lamp`) | Tour noire sur patins, afficheur « 230 » et jauge de batterie qui s’allument, boutons, ouïes | ⬜ |
+| Barrière levante (`boom-barrier`) | 3,00 × 1,10 × 0,40 | 182 | voyant (`lamp`) | Coffret à porte, feu orange qui s’allume, pivot, lisse rouge et blanche posée sur sa fourche | ⬜ |
+| Portique de détection (`metal-detector`) | 0,90 × 2,20 × 0,70 | 108 | voyant (`lamp`) | Deux panneaux à rampes de LED (vert, orange, rouge), compteur « 07 », tapis de sol | ⬜ |
+| Scanner à bagages (`xray-scanner`) | 2,20 × 1,30 × 0,90 | 234 | voyant (`lamp`) | Tunnel à rideaux plombés, convoyeurs d’entrée et de sortie, bac avec un sac, écran d’opérateur à image radioscopique, arrêt d’urgence | ⬜ |
+| Guérite de gardien (`guard-booth`) | 1,40 × 2,40 × 1,40 | 202 | décor | Soubassement, poteaux d’angle, fenêtres en cadres seuls sur trois côtés, porte à hublot, toit à enseigne, bureau et écran à l’intérieur | ⬜ |
+| Chargeur de talkies-walkies (`radio-charger`) | 0,40 × 0,25 × 0,15 | 178 | voyant (`lamp`) | Socle à quatre logements et voyants (vert, orange, rouge), trois talkies-walkies, un logement vide | ⬜ |
+| Table à plans du site (`site-map-table`) | 1,40 × 0,95 × 1,00 | 278 | décor | Plan de cinq salles sous cadre, épingles de couleur, cercle rouge, règle et feutre | ⬜ |
+
+Total du lot : 3 816 triangles pour vingt modèles, 191 en moyenne ; le plus lourd est la baie radio (316, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au plafond : caméra dôme (2,34 m).
+- Au mur : tableau synoptique, registre de ronde, caméra murale, téléphone d’urgence, centrale d’alarme, sirène.
+
+Supports d’indices : numéros des neuf caméras, voyants du synoptique, zone 3 de la centrale, canaux radio « 14 » et « 27 », inverseur baissé et serrure du pupitre, rondes cochées du registre, épingles et cercle rouge de la table à plans, compteur du portique, logement vide du chargeur.
+
+Limites du lot 19 :
+
+- Les images des écrans sont fixes et dessinées en aplats ; une image du jeu peut se poser par-dessus avec un marquage, comme pour l’écran de visioconférence.
+- Les caméras ne tournent pas ; la lisse de la barrière ne se lève pas.
+- Fenêtres de la guérite en cadres seuls, sans vitre.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -736,7 +778,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (lot 18) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (lot 19) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

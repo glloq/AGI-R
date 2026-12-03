@@ -47,38 +47,48 @@ const bunkBed: Builder = ({ body }, { size, color }) => {
   const pd = Math.min(0.04, 0.06 * d);
   const rh = Math.min(0.05, 0.04 * h);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) body.box([sx * (w / 2 - pw / 2), 0, sz * (d / 2 - pd / 2)], [pw, h, pd], c.base);
-  const rails = (y: number) => {
-    for (const s of [-1, 1]) {
-      body.box([0, y, s * (d / 2 - pd / 2)], [w - 2 * pw, rh, pd], c.base);
-      body.box([s * (w / 2 - pw / 2), y, 0], [pw, rh, d - 2 * pd], c.base);
-    }
+  const side = (y: number, s: number, xb: number, xe: number) => body.box([(xb + xe) / 2, y, s * (d / 2 - pd / 2)], [xe - xb, rh, pd], c.base);
+  const ends = (y: number) => {
+    for (const s of [-1, 1]) body.box([s * (w / 2 - pw / 2), y, 0], [pw, rh, d - 2 * pd], c.base);
   };
   const mh = Math.min(0.14, 0.08 * h);
   const bed = (y: number, blanket: RGB) => {
-    rails(y);
-    const yb = y - rh / 2;
-    const top = yb + mh;
-    body.box([0, (yb + top) / 2, 0], [w - 2 * pw - 2 * skin, mh, d - 2 * pd - 2 * skin], mattress);
+    for (const s of [-1, 1]) side(y, s, -w / 2 + pw, w / 2 - pw);
+    ends(y);
+    // Plywood deck between the rails, the mattress lying on it.
+    body.box([0, y - rh / 4, 0], [w - 2 * pw, rh / 2, d - 2 * pd], c.dark);
+    const top = y + mh;
+    body.box([0, (y + top) / 2, 0], [w - 2 * pw - 2 * skin, mh, d - 2 * pd - 2 * skin], mattress);
     const xb = -0.15 * w;
     const xe = w / 2 - pw;
     const bt = Math.min(0.03, 0.02 * h);
     body.box([(xb + xe) / 2, top - mh / 4 + bt / 2, 0], [xe - xb, mh / 2 + bt, d - 2 * pd], blanket);
     body.face([xb + 0.04 * w, top + bt + skin, 0], [0.06 * w, 0, d - 2 * pd - 0.01], 1, 1, white);
     const pl = Math.min(0.35, 0.16 * w);
-    body.box([-w / 2 + pw + 0.02 * w + pl / 2, top + Math.min(0.06, 0.04 * h) / 2, 0], [pl, Math.min(0.06, 0.04 * h), 0.6 * (d - 2 * pd)], white);
+    const ph = Math.min(0.06, 0.04 * h);
+    body.box([-w / 2 + pw + 0.02 * w + pl / 2, top + ph / 2, 0], [pl, ph, 0.6 * (d - 2 * pd)], white);
   };
+  const yUp = y0 + 0.62 * h;
   bed(y0 + 0.2 * h, navy);
-  bed(y0 + 0.66 * h, blanketRed);
-  const yTop = h / 2 - rh / 2;
-  body.box([-0.2 * w, yTop, d / 2 - pd / 2], [0.6 * w - 2 * pw, rh, pd], c.base);
-  body.box([0, yTop, -d / 2 + pd / 2], [w - 2 * pw, rh, pd], c.base);
-  for (const s of [-1, 1]) body.box([s * (w / 2 - pw / 2), yTop, 0], [pw, rh, d - 2 * pd], c.base);
-  body.box([0.3 * w - pw / 2 + 0.02 * w, (y0 + 0.66 * h + yTop) / 2, d / 2 - pd / 2], [pw, yTop - y0 - 0.66 * h, pd], c.base);
+  bed(yUp, blanketRed);
+  // Guard rails around the top bunk: full length at the back and the ends, on the front up to the ladder.
+  const xg = 0.3 * w;
+  for (const y of [y0 + 0.81 * h, h / 2 - rh / 2]) {
+    side(y, -1, -w / 2 + pw, w / 2 - pw);
+    side(y, 1, -w / 2 + pw, xg - pw / 2);
+    ends(y);
+  }
+  body.box([xg, (yUp + rh / 2 + h / 2) / 2, d / 2 - pd / 2], [pw, h / 2 - yUp - rh / 2, pd], c.base);
+  // Ladder hooked over the top rail, rungs evenly spaced up to it.
   const half = Math.min(0.012, 0.3 * pd, 0.01 * h);
   const zl = d / 2 - pd / 2;
-  const ladder = [0.36 * w, 0.46 * w - pw];
-  for (const x of ladder) rod(body, [x, y0 + half, zl], [x, y0 + 0.66 * h, zl], half, c.dark);
-  for (const t of [0.12, 0.27, 0.42, 0.57]) rod(body, [ladder[0]!, y0 + t * h, zl], [ladder[1]!, y0 + t * h, zl], half, c.dark);
+  const [xa, xb] = [xg + 0.06 * w, w / 2 - pw - 0.03 * w];
+  const yh = h / 2 - half;
+  for (const x of [xa, xb]) rod(body, [x, y0 + half, zl], [x, yh, zl], half, c.dark);
+  for (let k = 1; k <= 5; k++) {
+    const y = y0 + k * (yh - y0) / 6;
+    rod(body, [xa, y, zl], [xb, y, zl], half, c.dark);
+  }
 };
 
 /** Wooden wardrobe: plinth, cornice, two doors with raised panels and handles, bottom drawer, keyhole, name card. */
