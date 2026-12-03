@@ -149,8 +149,7 @@ export function engineTab(room: Room, context: EngineTabContext): Node[] {
     table('Objets du niveau', ['', 'Nombre'], [
       ['Objets', counts.entities],
       ['Décor fusionné au chargement (par matériau et rôle d’ombre)', counts.statics],
-      ['Mécanismes immobiles (corps fusionné au décor en jeu, voyant dessiné à part)', counts.still],
-      ['Objets dessinés séparément (mécanismes mobiles, objets saisissables ou tournés)', counts.separate],
+      ['Objets dessinés séparément (mécanismes, objets saisissables ou tournés)', counts.separate],
       ['Corps mobiles ou saisissables', `${counts.moving + counts.grippable} (budgets indicatifs ${PROFILES.map(profile => BODY_BUDGET[profile]).join(' / ')})`],
       ['Objets que le robot peut actionner ou lire', counts.interactive],
       ['Modèles importés distincts', counts.importedModels],

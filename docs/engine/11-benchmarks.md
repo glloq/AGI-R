@@ -12,6 +12,7 @@ Sept outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matéri
 | Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |
 | Recensement du préchauffage | `node tools/engine-audit/warmup-census.mjs <nom> [--scene showcase] [--profiles …]` | programmes liés jusqu'à la fin du préchauffage, par jeu de lumières, sources liées plusieurs fois | `data/warmup-census-<nom>.json` |
 | Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
+| Appels de dessin en jeu | `node tools/engine-audit/draw-calls.mjs <nom> [--scenes …] [--profiles …] [--seconds 6] [--passes 2] [--dist <copie de dist>]` | appels de dessin par image (minimum, maximum, moyenne sur un tour complet du robot), triangles, images par seconde, script par image ; `--dist` sert une autre construction pour comparer deux révisions | `data/draw-calls-<nom>.json` |
 | Projecteur à disquette | `node tools/engine-audit/fixed-projector.mjs <nom> [--profiles …] [--seconds 8]` | scène du Lab, disquette dehors puis dedans, deux passes alternées : images dessinées par seconde, script par image, appels de dessin | `data/fixed-projector-<nom>.json` |
 | Boucle au repos | `node tools/engine-audit/idle-loop.mjs <nom> [--scenes …] [--profiles …] [--seconds 10] [--dev]` | ms de script, de ramasse-miettes et de travail natif par seconde de repos, écritures d'attribut, réveils d'image ; `--dev` donne les fonctions | `data/idle-loop-<nom>.json` |
 
@@ -181,6 +182,40 @@ Script : −32 à −36 %. Travail natif du navigateur : −33 à −39 %. Les �
 
 **Non fait.** L'attribut `data-simulation-ticks` est toujours écrit à chaque passe (22 écritures par seconde) : les tests et les outils l'attendent. Le tick au repos (≈ 2,5 ms/s dans la Vitrine) n'est pas touché ici.
 
+## 10. Corps des mécanismes immobiles fusionnés au décor — mesuré, écarté (D26)
+
+Recommandation 1 de [06 § 7](06-audit-geometrie.md). Essai complet au commit `c531d7b`, retiré au commit suivant : en jeu, le corps d'un mécanisme qui ne bouge, ne tourne, ne disparaît ni ne se déforme jamais (interrupteur, porte logique, capteur, socle, terminal, lampe…) rejoignait les lots statiques ; seul son voyant restait un objet. Trait `still` par type de mécanisme, règle partagée avec le manifeste, trois tests (aucun mécanisme « immobile » ne bouge dans les 79 salles pendant une conduite ; corps fusionné + voyant = objet entier, même matériau, même rôle d'ombre, même place).
+
+Outil : `tools/engine-audit/draw-calls.mjs`. Le robot tourne sur place, chaque appel de dessin WebGL de la page est compté par image dessinée (la caméra suit le robot : le compte change avec ce qui est en vue). 1280×720, 6 s par passe. Fichiers `data/draw-calls-*.json`.
+
+**Appels de dessin par image, profil Éco (exact, sans bruit)** — de … à …, moyenne :
+
+| Scène | Avant | Après | Moyenne | Pic |
+|---|---|---|---|---|
+| `showcase` | 23 à 80, 43,6 | 24 à 69, 40,0 | −8 % | −14 % |
+| `logique` | 15 à 63, 33,5 | 16 à 47, 28,3 | −16 % | −25 % |
+| `optique` | 16 à 60, 33,3 | 18 à 50, 30,7 | −8 % | −17 % |
+| `portes` | 17 à 49, 31,0 | 17 à 39, 26,9 | −13 % | −20 % |
+| `kit` | 21 à 53, 33,9 | 22 à 41, 29,7 | −12 % | −23 % |
+| `hauteurs` | 19 à 36, 25,3 | 19 à 31, 23,3 | −8 % | −14 % |
+
+**Temps, profil Normal (rendu logiciel, deux passes alternées)** — images par seconde ; script par image dessinée :
+
+| Scène | Avant | Après | Écart |
+|---|---|---|---|
+| `showcase` | 13,60 / 14,71 ; 2,40 / 2,01 ms | 13,66 / 12,61 ; 2,16 / 2,34 ms | dans le bruit |
+| `logique` | 16,98 / 16,23 ; 1,67 / 1,57 ms | 15,84 / 15,32 ; 1,71 / 1,71 ms | −6 % d'images, les deux passes dans le même sens |
+| `optique` | 15,41 / 14,91 ; 1,63 / 1,81 ms | 15,47 / 14,69 ; 1,65 / 1,76 ms | nul |
+| `kit` | 17,67 / 18,72 ; 1,73 / 1,62 ms | 17,81 / 17,43 ; 1,73 / 1,66 ms | dans le bruit |
+
+- **Image** : identique (captures de `showcase`, `logique`, `kit` au départ : 0,0000 à 0,0001 % des pixels au-delà de 8/255).
+- **Triangles par image** : en hausse (`logique` 950 → 2 734 en fin de passe) : un lot fusionné est dessiné en entier dès qu'un de ses morceaux est en vue, alors que chaque petit corps était écarté seul hors du champ.
+- **Poids** : `session` +0,6 kB.
+
+**Conclusion.** La baisse des appels est réelle, mais aucun temps ne baisse : ni les images par seconde, ni le script par image (4 à 16 appels de moins sur 30 à 45, quand une image coûte 50 à 80 ms de remplissage de pixels). Sur carte graphique, le gain attendu reste inférieur à 1 % du budget d'une image à 20 FPS (quelques dizaines de microsecondes par appel évité). En échange : un chemin de plus dans le remplacement des visuels (packs de kit, modèles importés) et un trait de plus à tenir juste pour chaque nouveau mécanisme. **Non gardé**, selon la règle de la mission (pas d'optimisation complexe sans gain mesurable).
+
+**Ce que la mesure apporte quand même.** Le « 78 appels » de l'audit pour `showcase` était un comptage statique, toutes entités en vue. En jeu, la passe principale va de 23 à 80 appels selon la visée, 41 à 44 en moyenne : la moyenne est sous le budget indicatif de 50 du profil Éco (docs/03), le pic au-dessus. À rouvrir si une salle réelle dépasse durablement 100 appels, ou si une mesure sur HD 4400 / HD 520 montre un coût par appel plus élevé que prévu : l'essai se rejoue depuis `c531d7b`.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -195,5 +230,6 @@ Script : −32 à −36 %. Travail natif du navigateur : −33 à −39 %. Les �
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |
 | Boucle au repos sur un ancien PC et dans Firefox | NON MESURÉ (§ 9) |
+| Coût d'un appel de dessin sur une vraie carte | NON MESURÉ (§ 10 : fusion des corps immobiles sans gain de temps en rendu logiciel) |
 | Coût d'un projecteur à disquette allumé sur une vraie carte | NON MESURÉ ([20 § 7](20-projecteur-a-disquette.md) : ≈ −30 % d'images/s en Normal en rendu logiciel) |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

@@ -32,6 +32,8 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 
 **Essayé, mesuré, retiré** : le saut des lumières sans effet dans le shader (B3 de docs/38). Quatre passes alternées : +13 % dans un scénario, −10 % dans un autre, six sans écart au-delà du bruit ([ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [11 § 5](11-benchmarks.md)).
 
+**Essayé, mesuré, retiré aussi** : la fusion du corps des mécanismes immobiles dans les lots statiques (recommandation 1 de l'audit de géométrie). Appels de dessin −8 à −16 % en moyenne, image identique, aucun temps en baisse ([11 § 10](11-benchmarks.md), essai rejouable depuis `c531d7b`).
+
 **Anomalies de l'audit**, toutes deux instruites : « 59 programmes en Éco sur B06 » est un artefact du protocole court ([11 § 7](11-benchmarks.md)) ; la tâche de 1,8 s au chargement en Qualité est l'environnement de reflets, filtré par la carte pendant que la page attend ([11 § 8](11-benchmarks.md)). Une version intermédiaire de ce dossier l'avait mis hors de cause sur la foi d'un chronomètre JavaScript : corrigé.
 
 État de tous les lots, décisions à valider et feuille de route : [17](17-decisions-limites-feuille-de-route.md).

@@ -5,7 +5,7 @@ import { levelNeeds } from '../src/content/level-needs';
 import { compileLevel, LEVEL_MANIFEST_VERSION, manifestCurrent, manifestSource, WORST_CASE } from '../src/content/level-manifest';
 import { LIGHT_BUDGET, planLights, plannedLights } from '../src/content/light-budget';
 import { ROOM_SCHEMA_VERSION, roomSchema, type Room } from '../src/content/room';
-import { isStatic, isStill } from '../src/rendering/kit/scene';
+import { isStatic } from '../src/rendering/kit/scene';
 import { loadLabScenes } from './lab-scenes';
 
 const base = roomSchema.parse(fixture);
@@ -35,9 +35,7 @@ describe('compilateur de niveau', () => {
   it('compte ce que la vue fusionne avec la même règle qu’elle', () => {
     const manifest = compileLevel(base);
     expect(manifest.counts.statics).toBe(base.entities.filter(isStatic).length);
-    expect(manifest.counts.still).toBe(base.entities.filter(isStill).length);
-    expect(manifest.counts.still).toBeGreaterThan(0);
-    expect(manifest.counts.statics + manifest.counts.still + manifest.counts.separate).toBe(base.entities.length);
+    expect(manifest.counts.statics + manifest.counts.separate).toBe(base.entities.length);
     expect(manifest.needs).toEqual(levelNeeds(base));
     expect(manifest.modules).toEqual(Object.entries(manifest.needs).filter(([, needed]) => needed).map(([name]) => name));
   });

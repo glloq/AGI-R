@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Fusion des corps de mécanismes immobiles : essayée, mesurée, non gardée (2026-12-03)
+
+Base `62dafa5`, branche `claude/eloquent-shannon-py7f6e`. Détail et tableaux : [docs/engine/11 § 10](engine/11-benchmarks.md). Décision D26 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Aucun changement du moteur à l'issue du lot.**
+
+- **Essai** (commit `c531d7b`, retiré au commit suivant) : en jeu, le corps des mécanismes qui ne bougent jamais rejoignait les lots statiques, le voyant restant un objet. Trait `still`, règle partagée avec le manifeste, trois tests unitaires.
+- **Mesure** (`tools/engine-audit/draw-calls.mjs`, nouvel outil gardé) : appels de dessin par image −8 à −16 % en moyenne et −14 à −25 % au pic sur six scènes (exact) ; image identique (0,0000 à 0,0001 % des pixels) ; images par seconde et script par image sans gain en Normal sur deux passes alternées (`logique` −6 %, les autres dans le bruit) ; triangles par image en hausse (lot dessiné en entier).
+- **Décision** : non gardé. La baisse des appels ne se traduit en aucun temps, et le coût attendu d'un appel sur carte graphique reste sous 1 % du budget d'une image.
+- **Acquis** : les appels de dessin réels en jeu sont mesurés (Vitrine : 23 à 80 par image selon la visée, 41 à 44 en moyenne ; l'audit donnait 78 à plat).
+- **Tests** sur l'état final (`src/` et `tests/` identiques à `62dafa5`, vérifié par `git diff`) : `npm run typecheck`, `npm run lint` réussis ; `npm test` 108 fichiers, 755 réussis, 2 ignorés ; suite navigateur non rejouée, le code étant celui de la passe à 146 réussis. Sur l'essai lui-même : typecheck, lint et 758 tests unitaires réussis, suite navigateur non jouée.
+- **Limites** : rendu logiciel seulement ; coût d'un appel de dessin sur HD 4400 / HD 520 NON MESURÉ.
+
 ## Projecteur indépendant à disquette, schéma v22 (2026-12-03)
 
 Base `f2683d8`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0054](adr/0054-projecteur-a-disquette.md). Détail : [docs/engine/20](engine/20-projecteur-a-disquette.md). Point V6 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md), § 13 de la mission. **Implémenté et testé ; coût de rendu non qualifié sur matériel.**

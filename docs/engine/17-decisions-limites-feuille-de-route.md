@@ -29,6 +29,7 @@
 | D23 | Objectifs de niveau dans la salle (schéma v21) : des références à des signaux, suivies par le monde, lues par le Lab ; jamais lues par la simulation | 312 empreintes identiques, tick dans le bruit, `play` inchangé | [19](19-objectifs-de-niveau.md), ADR 0053 |
 | D24 | Les raisons d'un détecteur (lecteur photo, matrice, plaque de poids, séquence) sortent du test que le tick applique, par une lecture seule hors du tick ; la tolérance du comparateur est un champ facultatif, sans nouveau mode | Aucun second calcul à tenir en accord ; 312 empreintes identiques ; `play` inchangé (36,89 kB) | [18 § 5 et § 8](18-diagnostic-pourquoi.md) |
 | D25 | Projecteur à disquette (schéma v22) : une seule liste de projections par salle, plafond de 3 partagé par rang (image directe de chaque source d'abord), deux projecteurs fixes au plus ; ni liste `accepts`, ni calage automatique, ni ombre du robot dans le faisceau | Parité robot / projecteur fixe testée ; 308 empreintes sur 312 identiques ; tick inchangé hors de la scène ; rendu : ≈ −30 % d'images/s en Normal, projecteur allumé (rendu logiciel) | [20](20-projecteur-a-disquette.md), ADR 0054 |
+| D26 | Ne pas fusionner le corps des mécanismes immobiles dans les lots statiques | Essai complet (`c531d7b`) : appels de dessin −8 à −16 % en moyenne et −14 à −25 % au pic, image identique, mais ni images par seconde ni script par image en baisse, plus de triangles par image, un chemin de plus dans le remplacement des visuels | [11 § 10](11-benchmarks.md) |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -66,7 +67,7 @@
 | L02 | Modularisation | **Partiel** : frontières verrouillées par test, un module déplacé ; découpage des trois gros fichiers documenté, non fait | `tests/architecture.test.ts` |
 | L03 | Compilation des niveaux | **Partiel** : manifeste implémenté et testé ; pas de classement des lumières ni de zones | [12](12-contrat-compilateur-niveau.md) |
 | L04 | Visibilité | **Écarté sur mesure** | [06 § 4](06-audit-geometrie.md) |
-| L05 | Géométrie et assets | **Audit seul** | [06](06-audit-geometrie.md) |
+| L05 | Géométrie et assets | **Audit ; fusion des corps de mécanismes immobiles essayée, mesurée, non gardée** (D26) ; appels de dessin réels mesurés en jeu | [06](06-audit-geometrie.md), [11 § 10](11-benchmarks.md) |
 | L06 | Éclairage et ombres | **Partiel** : une lecture, ombre de la lampe dans le noir ; lumières fixes non faites | ADR 0046 |
 | L07 | Matériaux | **Audit seul** | [02 § 2](02-etat-des-fonctionnalites.md) |
 | L08 | Mémoire et compression | **Partiel** : allers-retours mesurés, deux fuites corrigées et testées (robot bas-polygone ; environnement de reflets, 4,0 Mio par salle en Qualité) ; compression écartée sur mesure | [11 § 6 et § 8](11-benchmarks.md), [04 § 4](04-audit-cpu-gpu-memoire.md) |

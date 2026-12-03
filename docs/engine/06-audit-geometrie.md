@@ -87,6 +87,8 @@ Lecture :
 | `kit` | 15 | 15 | 11 | 8 |
 | `hauteurs` | 11 | 11 | 11 | 6 |
 
+> Mesure du 2026-12-03 ([11 § 10](11-benchmarks.md)) : ce tableau compte toutes les entités, en vue ou non. En jeu, la passe principale de `showcase` va de 23 à 80 appels selon la visée (41 à 44 en moyenne).
+
 « Immobile » = mécanisme sans trait `rotates` (`src/content/mechanism-traits.ts:14`), hors porte, coulisse, ascenseur, bloc, objet, décal, diaphragme, articulé, monté ou saisissable. Comptage statique ; le gain en temps d'image est **NON MESURÉ**.
 
 ## 3. § 7 — État de chaque technique
@@ -209,7 +211,7 @@ Verdict : **récupérable en partie.**
 
 | # | Action | Où | Gain attendu | Risque | Mesure exigée |
 |---|---|---|---|---|---|
-| 1 | Fusionner le **corps** des mécanismes immobiles dans les lots statiques ; ne garder dynamique que le voyant | `kit/scene.ts:24`, `kit/scene.ts:289`, `view.ts:929` | −18 appels sur 78 (`showcase`), −23 sur `logique` | Moyen : sélection, édition, pack de kit | Appels avant/après sur 6 scènes |
+| 1 | ~~Fusionner le **corps** des mécanismes immobiles dans les lots statiques ; ne garder dynamique que le voyant~~ **Essayé le 2026-12-03, mesuré, non gardé** ([11 § 10](11-benchmarks.md)) | `kit/scene.ts:24`, `kit/scene.ts:289`, `view.ts:929` | Mesuré : pic −14 à −25 % d'appels, moyenne −8 à −16 % ; aucun gain de temps | Moyen : sélection, édition, pack de kit | Faite : appels avant/après sur 6 scènes, temps sur 4 |
 | 2 | Étiqueter chaque entité par zone et masquer les zones non reliées | `kit/scene.ts:297`, `content/room-groups.ts:29`, `view.ts:461` | Nul en mono-pièce ; fort sur plans d'étage | Élevé : ombres, projections, indices | Scène 4 pièces + test de lisibilité |
 | 3 | Reprendre `removeHiddenFaces` et l'index, avec cache par asset | `kit/mesher.ts:156`, `kit/build.ts:8` | Triangles : NON MESURÉ ; tampons −30 % | Faible | Triangles par asset, temps de `buildStatic` |
 | 4 | Avertir à l'import au-delà de 8 maillages par modèle | `imported-model.ts:155` | Évite 24 appels par instance | Nul | — |

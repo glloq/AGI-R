@@ -14,52 +14,47 @@ export interface MechanismTraits {
   readonly rotates?: true;
   /** Output owned by the mechanism itself (not computed from inputs), with its initial value. */
   readonly initial?: (mechanism: Mechanism) => Signal;
-  /**
-   * The visual never moves, turns, hides nor changes shape: only its indicator shows a state. In
-   * play, its body joins the merged decor (content/static-entity.ts, docs/engine/21).
-   */
-  readonly still?: true;
 }
 
 const off = () => false;
 
 export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
-  switch: { showsState: true, initial: mechanism => mechanism.type === 'switch' && mechanism.initial, still: true },
-  exit: { still: true },
+  switch: { showsState: true, initial: mechanism => mechanism.type === 'switch' && mechanism.initial },
+  exit: {},
   door: {},
   slider: {},
-  terminal: { showsState: true, initial: off, still: true },
-  'boolean-select': { still: true },
-  'number-select': { still: true },
-  'to-number': { still: true },
-  lamp: { showsState: true, still: true },
+  terminal: { showsState: true, initial: off },
+  'boolean-select': {},
+  'number-select': {},
+  'to-number': {},
+  lamp: { showsState: true },
   articulated: {},
-  'photo-clue': { still: true },
-  'photo-reader': { showsState: true, initial: off, still: true },
+  'photo-clue': {},
+  'photo-reader': { showsState: true, initial: off },
   item: {},
-  socket: { showsState: true, initial: off, still: true },
-  not: { still: true },
-  and: { still: true },
-  or: { still: true },
-  xor: { still: true },
-  sum: { still: true },
-  compare: { still: true },
-  plate: { showsState: true, still: true },
+  socket: { showsState: true, initial: off },
+  not: {},
+  and: {},
+  or: {},
+  xor: {},
+  sum: {},
+  compare: {},
+  plate: { showsState: true },
   'push-block': {},
-  'weight-plate': { showsState: true, still: true },
-  'facing-sensor': { showsState: true, still: true },
-  'signal-timer': { showsState: true, initial: off, still: true },
-  latch: { showsState: true, initial: mechanism => mechanism.type === 'latch' && mechanism.initial, still: true },
-  'tick-delay': { showsState: true, initial: mechanism => mechanism.type === 'tick-delay' && mechanism.initial, still: true },
-  sequence: { showsState: true, initial: off, still: true },
-  counter: { showsState: true, initial: off, still: true },
-  'timed-button': { showsState: true, initial: off, still: true },
+  'weight-plate': { showsState: true },
+  'facing-sensor': { showsState: true },
+  'signal-timer': { showsState: true, initial: off },
+  latch: { showsState: true, initial: mechanism => mechanism.type === 'latch' && mechanism.initial },
+  'tick-delay': { showsState: true, initial: mechanism => mechanism.type === 'tick-delay' && mechanism.initial },
+  sequence: { showsState: true, initial: off },
+  counter: { showsState: true, initial: off },
+  'timed-button': { showsState: true, initial: off },
   /** v18 (docs/35): multi-step controls; a selector and a step button start on step 1, a keypad on 0. */
   selector: { rotates: true, initial: () => 1 },
-  'step-button': { initial: () => 1, still: true },
-  keypad: { initial: () => 0, still: true },
+  'step-button': { initial: () => 1 },
+  keypad: { initial: () => 0 },
   projector: {},
-  receiver: { showsState: true, still: true },
+  receiver: { showsState: true },
   'optical-filter': {},
   /** v16: a lever or crank sends its step, 1 at the start (docs/35). */
   crank: { rotates: true, initial: () => 1 },
@@ -71,12 +66,12 @@ export const mechanismTraits: Record<MechanismType, MechanismTraits> = {
   aperture: {},
   splitter: { rotates: true },
   prism: { rotates: true },
-  'photo-matrix': { showsState: true, initial: off, still: true },
+  'photo-matrix': { showsState: true, initial: off },
   /** Output: platform at the top of its travel. */
   elevator: { initial: off },
   /** Lit fixture glows; an unlinked light keeps its configured `on` state (handled by World). */
-  light: { showsState: true, still: true },
-  'light-sensor': { showsState: true, initial: off, still: true },
+  light: { showsState: true },
+  'light-sensor': { showsState: true, initial: off },
   /** Output: the marking is visible (always, or once revealed by light). Computed by World. */
   decal: {},
   'ai-console': { initial: off },
