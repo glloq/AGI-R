@@ -690,7 +690,7 @@ Lancé le 2026-12-03 sur « go suite thème suivant », dans une pièce encore a
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers en contreplaqué à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps à deux lisses sur trois côtés, échelle accrochée au garde-corps | 🔁 lot 19 |
+| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers en contreplaqué à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps à deux lisses sur trois côtés, échelle fixée au longeron du lit du haut | 🔁 lot 19 |
 | Armoire penderie (`wardrobe`) | 1,00 × 2,00 × 0,60 | 80 | décor | Socle, corniche, deux portes à panneaux et poignées, tiroir du bas, serrure, étiquette nominative | ✅ |
 | Table de chevet (`nightstand`) | 0,45 × 0,60 × 0,40 | 170 | décor | Pieds, tiroir à bouton, niche à livres, lampe de lecture, livre et verre d’eau | ✅ |
 | Commode (`dresser`) | 1,00 × 0,85 × 0,50 | 204 | décor | Six tiroirs, celui du haut à droite tiré avec des vêtements pliés, cadre photo et serviette dessus | ✅ |
