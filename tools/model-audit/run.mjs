@@ -1,5 +1,9 @@
 /**
- * Audit of the 3D models: `node tools/model-audit/run.mjs [dossier de sortie]`.
+ * Audit of the 3D models:
+ *   node tools/model-audit/run.mjs [dossier de sortie] [--review revue.json --baseline review-data.json]
+ * `--review` is the record of the previous review (docs/reviews/): each model then carries the
+ * verdict it got and what was done about it. `--baseline` is the `review-data.json` of that
+ * review: the models whose geometry changed since also carry their previous shape.
  * Loads the production builders through Vite (TypeScript, same module graph as the game), then
  * writes `models.json` (figures), `review-data.json` (figures and geometry, one model per line)
  * and `review.html` (the review page, which fetches `review-data.json`).
@@ -11,7 +15,14 @@ import { execSync } from 'node:child_process';
 import { createServer } from 'vite';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const out = resolve(process.argv[2] ?? join(here, 'out'));
+const args = process.argv.slice(2);
+const option = name => {
+  const at = args.indexOf(name);
+  return at < 0 ? undefined : args.splice(at, 2)[1];
+};
+const reviewFile = option('--review');
+const baselineFile = option('--baseline');
+const out = resolve(args[0] ?? join(here, 'out'));
 mkdirSync(out, { recursive: true });
 
 const server = await createServer({ configFile: false, root: resolve(here, '../..'), server: { middlewareMode: true }, appType: 'custom', logLevel: 'error', define: { __AGI_R_COMMIT__: '"audit"' } });
@@ -62,18 +73,37 @@ const models = collected.models.map(model => {
   };
 });
 
+// Second round and later: what was said about each model, and its shape at the time.
+const review = reviewFile ? JSON.parse(readFileSync(reviewFile, 'utf8')) : undefined;
+const baseline = new Map((baselineFile ? JSON.parse(readFileSync(baselineFile, 'utf8')) : []).map(model => [model.id, model]));
+if (review) {
+  for (const model of models) {
+    const said = review.models[model.id];
+    const old = baseline.get(model.id);
+    if (!old) {
+      model.answer = said?.answer;
+      continue;
+    }
+    const same = old.geometry.positions === model.geometry.positions && old.geometry.colors === model.geometry.colors && old.geometry.part === model.geometry.part;
+    model.previous = {
+      status: said?.status ?? '', note: said?.note ?? '', answer: said?.answer ?? '', triangles: old.triangles,
+      ...(same ? {} : { geometry: old.geometry, parts: old.parts }),
+    };
+  }
+}
+
 let commit = 'inconnu';
 try {
   commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
 } catch { /* not a checkout */ }
 const summary = { commit, date: new Date().toISOString().slice(0, 10), rooms: collected.rooms, models };
 
-const figures = models.map(model => ({ ...model, geometry: undefined }));
+const figures = models.map(model => ({ ...model, geometry: undefined, previous: model.previous && { ...model.previous, geometry: undefined, parts: undefined } }));
 writeFileSync(join(out, 'models.json'), JSON.stringify({ ...summary, models: figures }, null, 1));
 // One array, one model per line: the page fetches it beside itself.
 writeFileSync(join(out, 'review-data.json'), `[\n${models.map(model => JSON.stringify(model)).join(',\n')}\n]\n`);
 const template = readFileSync(join(here, 'page.html'), 'utf8');
-const meta = { commit, date: summary.date, rooms: collected.rooms };
+const meta = { commit, date: summary.date, rooms: collected.rooms, ...(review ? { round: review.round + 1, previousDate: review.date } : {}) };
 writeFileSync(join(out, 'review.html'), template.replace('/*__META__*/null', () => JSON.stringify(meta)));
 
 const total = models.reduce((sum, model) => sum + model.triangles, 0);

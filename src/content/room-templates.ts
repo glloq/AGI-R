@@ -136,6 +136,7 @@ export function buildTemplate(template: TemplateId, size: TemplateSize, id = 'st
         prop('vending', 'Distributeur', 'vending-machine', [east - 0.4, 0.925, -0.2], [0.8, 1.85, 0.9], '#8c2f39', { yaw: 3 }),
         prop('table', 'Table', 'table', [west + 0.75, 0.375, 0.1], [0.9, 0.75, 0.9], '#c8b08a', { colliders: kitColliders('table', [0.9, 0.75, 0.9]) }),
         prop('chair', 'Chaise', 'chair', [west + 0.75, 0.5, -0.6], [0.5, 1, 0.5], '#2f4858', { yaw: 2, colliders: kitColliders('chair', [0.5, 1, 0.5]) }),
+        prop('mug', 'Tasse', 'mug', [west + 0.6, 0.8, 0.2], [0.11, 0.1, 0.09], '#e8eef0', { solid: false }),
         prop('bin', 'Corbeille', 'trash-bin', [east - 0.25, 0.225, d / 2 - 0.25], [0.32, 0.45, 0.32], '#3d4a52'),
         { id: 'menu', label: 'Note de service', position: [west + 0.005, 1.4, 0.1], size: [0.01, 0.3, 0.21], color: '#f4f1e8', solid: false,
           mechanism: { type: 'decal', facing: '+x', content: 'document', document: { title: 'Pause', lines: ['Café : 2 crédits', 'Lavez vos tasses', 'Merci !'] }, frame: 'none', clue: false, reveal: 'always' } },

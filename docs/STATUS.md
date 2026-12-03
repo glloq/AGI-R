@@ -1,29 +1,44 @@
 # État du prototype AGI-R
 
-## Audit des modèles 3D, revue en cours (2026-12-03)
+## Revue des modèles 3D : kit allégé et modèles repris (2026-12-03)
 
-Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. **Outil d’audit implémenté et testé ; aucun modèle du jeu n’est encore modifié.** La réduction et les corrections attendent les verdicts du concepteur, modèle par modèle.
+Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. Décision : [ADR 0045](adr/0045-faces-cachees-du-kit.md). Verdicts du concepteur et réponse modèle par modèle : [docs/reviews/2026-12-03-modeles-3d.json](reviews/2026-12-03-modeles-3d.json).
 
-- **Outil.** `node tools/model-audit/run.mjs [dossier]` construit chaque modèle par les constructeurs de production (kit, R‑01 low poly) et lit le GLB du R‑01 détaillé. Il écrit `models.json` (mesures), `review-data.json` (mesures et géométrie) et `review.html` (page de revue : vue 3D, état actuel ou réduit, faces superposées, verdict par modèle).
-  - `tools/model-audit/geometry.ts`, pur et testé : pour chaque face plane de chaque volume convexe, ce que les autres volumes laissent visible. Une face entièrement dans l’union des autres volumes (enfermée, ou plaquée contre une face opposée) est invisible : la retirer ne change ni l’image ni les ombres. Deux faces de même sens sur le même plan qui se recouvrent sont signalées (z-fighting) ; à moins de 0,5 mm aussi.
-  - Les pièces mobiles du R‑01 ne se cachent pas entre elles (un groupe rigide par maillage).
-- **Mesures (taille de référence de chaque modèle).**
+**État : implémenté et testé ; les nouvelles versions attendent la validation du concepteur (deuxième passage de revue) ; rien n’est qualifié sur matériel.**
 
-  | Mesure | Valeur |
-  |---|---|
-  | Modèles du kit | 106 |
-  | Triangles du kit | 12 052 |
-  | Après retrait des faces invisibles | 9 355 (−22 %) |
-  | Médiane par modèle après retrait | 78 ; maximum 364 (bibliothèque) |
-  | Zones de faces superposées visibles | 182, dans 33 modèles |
-  | Faces à moins de 0,5 mm sans être sur le même plan | 0 |
-  | Modèles du kit jamais posés dans les 33 salles livrées | 23 |
-  | R‑01 low poly | 552 triangles, 544 après retrait |
-  | R‑01 détaillé (GLB) | 4 673 triangles affichés, 64 maillages, 12 matériaux, non analysé (maillages quelconques) |
+- **Revue.** 107 modèles sur 108 ont reçu un verdict : 69 OK, 31 à retravailler, 5 à refaire, 2 à retirer (`shadow-glyph`, R‑01 détaillé GLB). Le R‑01 low poly n’a pas de verdict et n’est pas modifié.
+- **Faces cachées retirées à la construction.** `buildKitAsset` retire les faces entièrement dans l’union des autres volumes du modèle (`src/rendering/kit/solids.ts`, partagé avec l’audit). Ni l’image ni les ombres ne changent. Le voyant ne cache jamais le corps, qui reste fermé quand le voyant est dessiné à part. `Mesher` garde les plages de ses primitives et gagne `face()` (détail plat en 2 triangles) et `remove()`.
+- **Faces superposées.** Plus aucune dans le kit (182 zones dans 33 modèles avant). Sur les 16 modèles OK concernés, la forme ne change pas : le détail dépasse de 2 mm ou devient une face à plat. Deux défauts trouvés en passant sont corrigés : le fût flottait à 2 cm du sol, les livres à 1 cm de leurs étagères.
+- **Modèles repris** d’après les remarques (36) : pièces flottantes reliées (chaise, fauteuil de bureau, terminal, établi, projecteur) ; formes refaites (engrenage, disquette, palette, cône, vanne, serrure à vrai trou, imprimante, fontaine à eau, manivelle, levier, interrupteur à bascule, module logique, ventilateur, distributeur, porte-manteau, plante) ; écran et panneau laissés vierges pour recevoir une image ou un texte ; porte industrielle réduite à une dalle, un panneau et une bande de danger.
+- **Nouveaux modèles** : `mug` (la tasse sortie de la machine à café, posée dans le modèle de salle de pause), `plant-snake`, `plant-cactus`.
+- **Mesures** (taille de catalogue, triangles livrés au GPU).
 
-- **Vérification.** `npm run typecheck` et `npm run lint` passent (l’outil est dans `tsconfig.json`). `npm test` : 689 tests passent, 2 ignorés sans Blender, dont `tests/model-audit.test.ts` (6 tests : contact, emboîtement, recouvrement par deux voisins, pièces mobiles, superposition, quasi-superposition). Page vérifiée en Chromium SwiftShader à 1400 px et 400 px, thèmes clair et sombre, sans erreur de console.
-- **Limites.** Les faces partiellement cachées restent entières (les découper créerait des jonctions en T). Mesures à la taille de référence seulement. Le GLB du R‑01 n’a pas de recherche de faces cachées. Pas de mesure sur matériel.
-- **Suite.** Après la revue : retrait des faces invisibles dans le mailleur du kit pour les modèles gardés, correction des superpositions dans chaque constructeur avec un test de non-régression, propositions pour les modèles à retravailler ou à refaire, et pour chaque modèle à retirer la liste des salles touchées et un remplaçant.
+  | Mesure | Avant | Maintenant |
+  |---|---|---|
+  | Les 106 modèles revus | 12 052 | 9 365 (−22 %) |
+  | dont les 69 OK | 8 180 | 6 181 (−24 %) |
+  | dont les 31 à retravailler | 2 944 | 2 624 (−11 %) |
+  | dont les 5 à refaire | 856 | 494 (−42 %) |
+  | Porte industrielle (48 poses dans 19 salles) | 168 | 20 |
+  | Kit entier (109 modèles avec les 3 nouveaux) | | 9 685 |
+  | Médiane par modèle ; maximum | 78 ; 364 | 78 ; 336 (console IA) |
+  | Zones de faces superposées visibles | 182 dans 33 modèles | 0 |
+  | Coût de la passe au chargement | | 0,42 ms par modèle distinct (Node, machine de développement) |
+
+  Quatorze modèles repris sont plus lourds qu’avant, parce que la remarque demandait des pièces en plus : fontaine à eau 76 → 142, microscope 60 → 104, levier 52 → 80, perceuse 96 → 120, palette 168 → 186, manivelle 60 → 76, projecteur 120 → 136, fauteuil de bureau 128 → 142, module logique 96 → 106, ventilateur 124 → 134, et quatre autres de 2 triangles.
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 804 réussis, 2 ignorés (100 fichiers) au commit `913c942`, soit avant l’ajout de la tasse au modèle de salle de pause ; à relancer sur ce commit. Nouveaux tests : `tests/kit-geometry.test.ts` (112 tests : `face`, `remove`, voyant, puis chaque modèle à deux tailles : triangles livrés égaux à ceux de l’audit, même boîte, aucune superposition visible). Les tests existants de boîte d’entité et de rotation ont attrapé trois dépassements de 0,5 à 1 mm pendant la reprise, corrigés. `npm run test:e2e` : en cours au moment de ce commit, résultat noté au commit suivant.
+- **Outil de revue.** `node tools/model-audit/run.mjs dossier --review docs/reviews/2026-12-03-modeles-3d.json --baseline review-data.json` produit la page du deuxième passage : pour chaque modèle modifié, vue « Avant » et « Maintenant », verdict et remarque précédents, ce qui a été fait. `--baseline` est le `review-data.json` du premier passage, qui n’est pas versionné : pour le refaire, lancer l’outil sur le commit `6cd0115`.
+- **Limites.**
+  - Les faces partiellement cachées restent entières.
+  - Le coût de la passe n’est pas mesuré sur un ancien PC, ni le gain en images par seconde.
+  - L’écran et le panneau sont vierges : l’affichage d’une image ou d’un texte sur leur surface reste à brancher dans le moteur.
+  - La plante n’a pas de champ « variante » : les variantes sont trois modèles du catalogue.
+  - Aucune des 33 salles livrées n’a été rejouée à la main avec les nouveaux modèles.
+- **Suite.**
+  1. Deuxième passage de revue par le concepteur sur les 55 modèles modifiés ou nouveaux.
+  2. Retrait de `shadow-glyph` : il est la silhouette de la scène Lab « Lampes, ombres et capteurs » ; il faut un remplaçant et une migration des salles enregistrées qui le citent. En attente de la décision du concepteur.
+  3. Retrait du R‑01 détaillé (GLB, option « robot détaillé ») : il porte les tests du chargement progressif (`tests/e2e/loading.spec.ts`), le benchmark de chargement et `robot-loading.ts` ; son `rig.json` reste, le R‑01 low poly le lit. En attente de la décision du concepteur.
+  4. Allègements supplémentaires possibles sur les modèles OK les plus lourds (console IA 336, bibliothèque 254, rayonnage 250, cuve 194), qui changeraient leur aspect : à proposer.
 
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
 

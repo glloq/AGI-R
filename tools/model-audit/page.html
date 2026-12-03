@@ -59,6 +59,10 @@
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 12px; }
   .empty { padding: 28px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
 
+  .chip.changed { background: var(--ok); color: var(--surface); border-color: transparent; }
+  .previous { border-left: 3px solid var(--line); padding: 2px 0 2px 10px; display: grid; gap: 4px; }
+  .previous p { margin: 0; }
+  .previous q { font-style: italic; }
   .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
   .card[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .thumb { position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--stage); aspect-ratio: 4 / 3; }
@@ -133,7 +137,7 @@
 <div class="wrap">
   <header class="intro">
     <h1>Revue des modèles 3D d’AGI‑R</h1>
-    <p class="lead">Chaque modèle du jeu est mesuré tel qu’il est construit aujourd’hui. Donnez un verdict par modèle : il est enregistré aussitôt et je le relis depuis la conversation. « Réduit » montre le modèle une fois ses faces invisibles retirées (aucun pixel ne change) ; les zones roses sont des faces superposées sur le même plan, qui scintillent en jeu.</p>
+    <p class="lead" id="lead">Chaque modèle du jeu est mesuré tel qu’il est construit aujourd’hui. Donnez un verdict par modèle : il est enregistré aussitôt et je le relis depuis la conversation. « Réduit » montre le modèle une fois ses faces invisibles retirées (aucun pixel ne change) ; les zones roses sont des faces superposées sur le même plan, qui scintillent en jeu.</p>
     <div class="figures" id="figures"></div>
     <div class="progress">
       <div class="bar" id="bar" role="img" aria-label="Avancement de la revue"></div>
@@ -153,7 +157,7 @@
           <option value="rework">À retravailler</option><option value="redo">À refaire</option><option value="remove">À retirer</option>
         </select></label>
         <label>Signalement<select id="f-flag">
-          <option value="all">Tous</option><option value="clash">Faces superposées</option><option value="heavy">Lourds (150 △ et plus)</option>
+          <option value="all">Tous</option><option value="changed" hidden>Modifiés ou nouveaux</option><option value="clash">Faces superposées</option><option value="heavy">Lourds (150 △ et plus)</option>
           <option value="hidden">30 % de faces invisibles et plus</option><option value="simple">Très simples (3 volumes au plus)</option><option value="unused">Jamais utilisés</option>
         </select></label>
         <label>Tri<select id="f-sort">
@@ -190,6 +194,10 @@
         <label class="check"><input type="checkbox" id="v-scale"> Gabarit R‑01</label>
         <button class="icon-btn" id="v-reset">Recadrer</button>
       </div>
+      <div id="b-previous" hidden>
+        <h2>Revue précédente</h2>
+        <div class="previous" style="margin-top:6px"><p id="b-previous-verdict"></p><p id="b-previous-answer"></p></div>
+      </div>
       <div>
         <h2>Votre verdict</h2>
         <div class="verdicts" id="b-verdicts" style="margin-top:6px"></div>
@@ -211,7 +219,7 @@
 
   <section class="done">
     <h2>Quand la revue est finie</h2>
-    <p>Dites‑le dans la conversation : je relis vos verdicts ici. Sur les modèles « OK », j’applique la réduction automatique et je corrige les faces superposées ; pour « à retravailler » et « à refaire », je vous propose une nouvelle version ; pour « à retirer », je liste les salles touchées et un remplaçant avant de supprimer quoi que ce soit.</p>
+    <p id="done-text">Dites‑le dans la conversation : je relis vos verdicts ici. Sur les modèles « OK », j’applique la réduction automatique et je corrige les faces superposées ; pour « à retravailler » et « à refaire », je vous propose une nouvelle version ; pour « à retirer », je liste les salles touchées et un remplaçant avant de supprimer quoi que ce soit.</p>
     <div class="done-row">
       <button class="btn" id="copy">Copier le bilan</button>
       <span class="muted" id="copy-state">Secours si l’enregistrement ne répond pas : collez le bilan dans la conversation.</span>
@@ -222,6 +230,9 @@
 
 <script>
 const META = /*__META__*/null;
+/** Review round: from the second one on, each model carries what was said and done before. */
+const ROUND = META.round || 1;
+const COLLECTION = ROUND > 1 ? 'verdicts' + ROUND : 'verdicts';
 const VERDICTS = [
   { key: 'ok', label: 'OK', long: 'OK' },
   { key: 'rework', label: 'Retravailler', long: 'À retravailler' },
@@ -247,11 +258,11 @@ const fr = value => value.toLocaleString('fr-FR');
 const state = {
   models: [], byId: new Map(), order: [], selected: null,
   verdicts: new Map(), // id -> { status, note }
-  view: { after: false, clash: true, edges: false, xray: false, scale: false, yaw: 0.62, pitch: 0.38, zoom: 1 },
+  view: { after: ROUND > 1, old: false, clash: true, edges: false, xray: false, scale: false, yaw: 0.62, pitch: 0.38, zoom: 1 },
 };
 
 /* ---------- Verdict storage: shared database when available, this browser otherwise ---------- */
-const LOCAL_KEY = 'agir-model-review-v1';
+const LOCAL_KEY = 'agir-model-review-v' + ROUND;
 const store = { db: null, synced: false, writing: new Set(), queued: new Set(), dirty: new Set() };
 function loadLocal() {
   try {
@@ -274,7 +285,7 @@ async function push(id) {
   setSync('saving', 'Enregistrement…');
   try {
     const entry = state.verdicts.get(id);
-    const ref = store.db.doc('verdicts/' + id);
+    const ref = store.db.doc(COLLECTION + '/' + id);
     if (entry && (entry.status || entry.note)) await ref.set({ status: entry.status, note: entry.note, at: new Date().toISOString() });
     else await ref.delete();
     store.dirty.delete(id);
@@ -300,7 +311,7 @@ async function initStore() {
   store.db = db;
   setSync('saving', 'Lecture des verdicts enregistrés…');
   const slow = setTimeout(() => setSync('error', 'Les verdicts enregistrés ne répondent pas encore ; ceux de ce navigateur sont affichés.'), 10000);
-  db.collection('verdicts').onSnapshot(snapshot => {
+  db.collection(COLLECTION).onSnapshot(snapshot => {
     clearTimeout(slow);
     const remote = new Map();
     for (const doc of snapshot.docs) {
@@ -449,7 +460,9 @@ function createRenderer(canvas) {
 
   /** `view`: { yaw, pitch, zoom, after, clash, edges, xray, scale }. */
   function draw(model, view, options = {}) {
-    const mesh = meshOf(model);
+    const old = Boolean(view.old && model.previous && model.previous.geometry);
+    const mesh = meshOf(old ? model.previous : model);
+    const after = view.after && !old;
     const width = canvas.width, height = canvas.height;
     gl.viewport(0, 0, width, height);
     gl.clearColor(0, 0, 0, 0);
@@ -510,7 +523,7 @@ function createRenderer(canvas) {
       gl.depthMask(true);
     } else {
       gl.disable(gl.BLEND);
-      gl.uniform1f(loc(lit, 'uCull'), view.after ? 1 : 0);
+      gl.uniform1f(loc(lit, 'uCull'), after ? 1 : 0);
       gl.uniform4fv(loc(lit, 'uTint'), [0, 0, 0, 0]);
       gl.uniform1f(loc(lit, 'uAlpha'), 1);
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
@@ -519,7 +532,7 @@ function createRenderer(canvas) {
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.BLEND);
     gl.depthFunc(gl.LEQUAL);
-    if (view.edges) flatDraw(mvp, mesh.edges(view.after || view.xray), gl.LINES, [0.02, 0.05, 0.07, 0.55]);
+    if (view.edges) flatDraw(mvp, mesh.edges(after || view.xray), gl.LINES, [0.02, 0.05, 0.07, 0.55]);
     if (view.clash && mesh.overlay.length) {
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(-2, -2);
@@ -551,7 +564,8 @@ function findings(model) {
   if (n) list.push(['clash', `${n} zone${n > 1 ? 's' : ''} de faces superposées sur le même plan (scintillement en jeu), à corriger dans le modèle.`]);
   if (model.conflicts.solved) list.push(['good', `${model.conflicts.solved} superposition${model.conflicts.solved > 1 ? 's' : ''} disparaissent avec la réduction automatique.`]);
   const removed = model.triangles - model.kept;
-  if (removed) list.push([gain(model) >= 0.3 ? 'heavy' : '', `${removed} triangles invisibles (${Math.round(100 * gain(model))} %) : enfermés dans un autre volume ou plaqués contre lui.`]);
+  if (removed && ROUND > 1 && isKit(model)) list.push(['good', `${removed} triangles invisibles retirés à la construction : le jeu en dessine ${model.kept} sur les ${model.triangles} que décrit le modèle.`]);
+  else if (removed) list.push([gain(model) >= 0.3 ? 'heavy' : '', `${removed} triangles invisibles (${Math.round(100 * gain(model))} %) : enfermés dans un autre volume ou plaqués contre lui.`]);
   else if (isKit(model) || model.id === 'robot-lowpoly') list.push(['', 'Aucune face entièrement invisible.']);
   if (model.kept >= HEAVY && model.family !== 'robot') list.push(['heavy', `Lourd pour le kit : ${model.kept} triangles après réduction (médiane du kit : ${state.median}).`]);
   if (isKit(model) && model.primitives <= 3) list.push(['', `Très simple : ${model.primitives} volume${model.primitives > 1 ? 's' : ''} seulement.`]);
@@ -565,12 +579,16 @@ function findings(model) {
   return list;
 }
 
+/** Changed since the previous round (or new): what this round is about. */
+const changed = model => !model.previous || Boolean(model.previous.geometry);
+
 function matches(model) {
   const family = $('f-family').value, status = $('f-status').value, flag = $('f-flag').value;
   const query = $('f-search').value.trim().toLowerCase();
   const verdict = state.verdicts.get(model.id)?.status || '';
   if (family !== 'all' && model.family !== family) return false;
   if (status === 'todo' ? verdict !== '' : status !== 'all' && verdict !== status) return false;
+  if (flag === 'changed' && !changed(model)) return false;
   if (flag === 'clash' && !clashes(model)) return false;
   if (flag === 'heavy' && model.kept < HEAVY) return false;
   if (flag === 'hidden' && gain(model) < 0.3) return false;
@@ -607,9 +625,13 @@ function buildCard(model) {
   const chips = el('div', { class: 'chips' });
   const n = clashes(model);
   if (n) chips.append(el('span', { class: 'chip clash', text: `${n} superposition${n > 1 ? 's' : ''}` }));
+  if (ROUND > 1 && changed(model)) chips.append(el('span', { class: 'chip changed', text: model.previous ? 'modifié' : 'nouveau' }));
   if (model.kept >= HEAVY && model.family !== 'robot') chips.append(el('span', { class: 'chip heavy', text: 'lourd' }));
   if (isKit(model) && !model.uses.entities) chips.append(el('span', { class: 'chip', text: 'jamais utilisé' }));
-  const stats = model.kept < model.triangles
+  const was = model.previous && model.previous.triangles;
+  const stats = ROUND > 1 && isKit(model)
+    ? (was && was !== model.kept ? `${fr(was)} → ${fr(model.kept)} △ (${model.kept < was ? '−' : '+'}${Math.abs(Math.round(100 * (1 - model.kept / was)))} %)` : `${fr(model.kept)} △`)
+    : model.kept < model.triangles
     ? `${fr(model.triangles)} → ${fr(model.kept)} △ (−${Math.round(100 * gain(model))} %)`
     : `${fr(model.triangles)} △`;
   const card = el('article', { class: 'card', 'data-id': model.id },
@@ -692,9 +714,13 @@ function select(id, open) {
   $('b-id').textContent = `${model.id} · ${FAMILIES[model.family] || model.family} · ${model.source}`;
   const removed = model.triangles - model.kept;
   const n = clashes(model);
+  const before = model.previous && model.previous.triangles;
   $('b-measures').replaceChildren(
-    measure('Triangles actuels', fr(model.triangles) + (model.budget ? ` / ${model.budget}` : '')),
-    measure('Après réduction', removed ? `${fr(model.kept)} (−${Math.round(100 * gain(model))} %)` : 'inchangé'),
+    ...(ROUND > 1
+      ? [measure('Avant la revue', before ? fr(before) : 'nouveau modèle'),
+        measure('Maintenant', fr(model.kept) + (before && before !== model.kept ? ` (${model.kept < before ? '−' : '+'}${Math.abs(Math.round(100 * (1 - model.kept / before)))} %)` : ''))]
+      : [measure('Triangles actuels', fr(model.triangles) + (model.budget ? ` / ${model.budget}` : '')),
+        measure('Après réduction', removed ? `${fr(model.kept)} (−${Math.round(100 * gain(model))} %)` : 'inchangé')]),
     measure('Faces superposées', n ? `${n} zone${n > 1 ? 's' : ''}` : 'aucune'),
     measure('Volumes', model.primitives ? fr(model.primitives) : '—'),
     measure('Maillages', String(model.meshes)),
@@ -704,6 +730,20 @@ function select(id, open) {
   $('b-findings').replaceChildren(...findings(model).map(([kind, text]) => el('li', { class: kind, text })));
   $('b-note').textContent = model.note || '';
   $('b-verdicts').replaceChildren(...verdictButtons(model, false).children);
+  const said = model.previous;
+  $('b-previous').hidden = !(ROUND > 1 && (said ? said.status || said.answer : model.answer));
+  if (!$('b-previous').hidden) {
+    const verdict = said && VERDICTS.find(v => v.key === said.status);
+    const line = $('b-previous-verdict');
+    line.replaceChildren(verdict ? `Votre verdict : ${verdict.long.toLowerCase()}.` : said ? '' : 'Nouveau modèle, absent de la revue précédente.');
+    if (said && said.note) line.append(' ', el('q', { text: said.note.trim() }));
+    $('b-previous-answer').textContent = (said ? said.answer : model.answer) || '';
+  }
+  const hasOld = Boolean(said && said.geometry);
+  if (ROUND > 1) {
+    $('v-before').disabled = !hasOld;
+    if (!hasOld && state.view.old) { state.view.old = false; $('v-before').setAttribute('aria-pressed', 'false'); $('v-after').setAttribute('aria-pressed', 'true'); }
+  }
   $('v-clash').disabled = !n;
   $('v-xray').disabled = !removed;
   refreshBenchVerdict();
@@ -746,7 +786,7 @@ function bindViewer() {
     requestDraw();
   }, { passive: false });
   const mode = after => {
-    state.view.after = after;
+    if (ROUND > 1) state.view.old = !after; else state.view.after = after;
     $('v-before').setAttribute('aria-pressed', String(!after));
     $('v-after').setAttribute('aria-pressed', String(after));
     requestDraw();
@@ -778,7 +818,7 @@ function bindViewer() {
 
 /* ---------- Report (fallback when the shared store does not answer) ---------- */
 function report() {
-  const lines = [`Revue des modèles 3D AGI-R (commit ${META.commit}, ${META.date})`];
+  const lines = [`Revue des modèles 3D AGI-R, passage ${ROUND} (commit ${META.commit}, ${META.date})`];
   for (const verdict of VERDICTS) {
     const models = state.models.filter(model => state.verdicts.get(model.id)?.status === verdict.key);
     lines.push('', `${verdict.long} (${models.length})`);
@@ -861,6 +901,24 @@ async function start() {
     const count = models.filter(model => model.family === key).length;
     if (count) family.append(el('option', { value: key, text: `${label} (${count})` }));
   }
+  if (ROUND > 1) {
+    const reviewed = models.filter(model => model.previous);
+    const before = reviewed.reduce((sum, model) => sum + model.previous.triangles, 0);
+    const now = reviewed.reduce((sum, model) => sum + model.kept, 0);
+    $('lead').textContent = `Deuxième passage, après votre revue du ${new Date(META.previousDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}. Les modèles validés ont été allégés sans changer d’aspect ; ceux que vous vouliez reprendre ont une nouvelle version. « Avant » et « Maintenant » comparent les deux dans la vue 3D, et chaque fiche rappelle votre remarque et ce qui a été fait. Donnez un verdict aux modèles modifiés : OK s’il convient, sinon dites ce qui reste à reprendre.`;
+    $('figures').replaceChildren(
+      figure(String(models.filter(changed).length), `modèles modifiés ou nouveaux sur ${models.length}`),
+      figure(`${fr(before)} → ${fr(now)}`, `triangles pour les modèles déjà revus, soit −${Math.round(100 * (1 - now / before))} %`),
+      figure(String(models.filter(clashes).length), 'modèles avec des faces superposées'),
+      figure(String(models.filter(model => !model.previous).length), 'nouveaux modèles'));
+    $('v-before').textContent = 'Avant';
+    $('v-after').textContent = 'Maintenant';
+    $('v-before').setAttribute('aria-pressed', 'false');
+    $('v-after').setAttribute('aria-pressed', 'true');
+    $('f-flag').querySelector('[value="changed"]').hidden = false;
+    $('f-flag').value = 'changed';
+    $('done-text').textContent = 'Dites‑le dans la conversation : je relis vos verdicts ici. Les modèles « OK » sont acquis ; je reprends ceux que vous marquez « à retravailler » ou « à refaire » d’après vos remarques.';
+  }
   for (const model of models) buildCard(model);
   for (const id of ['f-family', 'f-status', 'f-flag', 'f-sort']) $(id).addEventListener('change', renderGrid);
   $('f-search').addEventListener('input', renderGrid);
@@ -877,7 +935,7 @@ async function start() {
   offscreen.width = 416; offscreen.height = 312;
   const painter = createRenderer(offscreen);
   if (painter) {
-    const still = { yaw: 0.62, pitch: 0.38, zoom: 1, after: false, clash: false, edges: false, xray: false, scale: false };
+    const still = { yaw: 0.62, pitch: 0.38, zoom: 1, after: ROUND > 1, old: false, clash: false, edges: false, xray: false, scale: false };
     let next = 0;
     const paint = () => {
       const until = performance.now() + 8;

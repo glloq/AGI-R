@@ -1,0 +1,499 @@
+{
+ "round": 1,
+ "date": "2026-12-03",
+ "commit": "6cd0115",
+ "source": "https://claude.ai/artifact/LNg47ERBHXYmdZKEMhJu95 (collection verdicts)",
+ "models": {
+  "kit-ai-console": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-armchair": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : l'assise tient entre les accoudoirs, qui descendent jusqu'aux pieds."
+  },
+  "kit-barrel": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées ; le fût ne flottait plus à 2 cm du sol : ses cercles extérieurs posent au sol et portent le couvercle."
+  },
+  "kit-beacon": {
+   "status": "ok",
+   "note": "",
+   "answer": "Face superposée corrigée à l'arrière, forme inchangée."
+  },
+  "kit-beaker-rack": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-beam-splitter": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-blast-door": {
+   "status": "redo",
+   "note": "porte a faire beaucoup plus cimple que ca ",
+   "answer": "Refaite en beaucoup plus simple : une dalle, un panneau en retrait et une bande de danger en bas, des deux côtés. 20 triangles au lieu de 168, plus aucune face superposée."
+  },
+  "kit-block": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-bookcase": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : fond et étagères tiennent entre les montants ; les livres reposent sur les étagères (ils flottaient à 1 cm) et vont jusqu'au fond."
+  },
+  "kit-cable-reel": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-cable-tray": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : le fond tient entre les deux rives."
+  },
+  "kit-cardboard-box": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées. Ruban adhésif sur le dessus, rabattu sur les deux bouts ; étiquette d'expédition avec son code-barres. 22 triangles au lieu de 36."
+  },
+  "kit-cargo-crate": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-chair": {
+   "status": "rework",
+   "note": "dossier chaise volant, doit etre relié a la base de la chaisse",
+   "answer": "Les pieds arrière montent d'un seul tenant et portent le dossier et une traverse : plus rien ne flotte."
+  },
+  "kit-clock": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-coat-rack": {
+   "status": "rework",
+   "note": "moche, ca ressemble pas",
+   "answer": "Refait : pied rond, mât, quatre patères qui montent en biais depuis le haut et un embout. Le manteau en bloc bleu est retiré."
+  },
+  "kit-coffee-machine": {
+   "status": "rework",
+   "note": "mug a mettre en dehorsdu mesh machine a café",
+   "answer": "La tasse est sortie du maillage et devient un modèle à part (« Tasse », kit-mug). La machine gagne une buse et une grille d'égouttage."
+  },
+  "kit-coffee-table": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées sur le plateau : les pieds s'arrêtent sous lui."
+  },
+  "kit-computer-tower": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-conveyor": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées aux deux bouts du tapis."
+  },
+  "kit-corkboard": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-crank": {
+   "status": "rework",
+   "note": "moche",
+   "answer": "Refaite : embase large, arbre, bras effilé du moyeu vers la poignée, poignée debout au bout du bras."
+  },
+  "kit-desk": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-desk-lamp": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-drill-press": {
+   "status": "rework",
+   "note": "",
+   "answer": "Sans remarque : j'ai relié la table à la colonne par un collier (elle flottait), ajouté la broche, le mandrin et un levier de descente avec son pommeau."
+  },
+  "kit-exit-hatch": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-fan": {
+   "status": "redo",
+   "note": "helices tres moche a refaire ",
+   "answer": "Hélice refaite : cinq pales vrillées, plus larges en bout qu'au moyeu ; le moyeu est tenu au cadre par une croix à l'arrière."
+  },
+  "kit-filing-cabinet": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : chaque tiroir a sa poignée et son porte-étiquette à plat, juste devant la façade."
+  },
+  "kit-filter-frame": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-floor-plate": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-floppy": {
+   "status": "rework",
+   "note": "partie metalique disquette a replacer pour que ca ressemblea une disquette ",
+   "answer": "Le volet métallique est au bord de la disquette et l'enveloppe, avec sa fenêtre ; l'étiquette occupe l'autre moitié ; moyeu métallique dessous."
+  },
+  "kit-fridge": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : porte de congélateur au-dessus de la porte principale, deux poignées en barre qui dépassent vraiment, plinthe."
+  },
+  "kit-gear": {
+   "status": "rework",
+   "note": "dents engrenage pas bien faite, le bout doit etre plus petit que la base",
+   "answer": "Dents trapézoïdales, plus étroites au bout qu'à la base, chacune centrée sur un pan de la roue. Faces superposées supprimées (il y en avait 20)."
+  },
+  "kit-generator": {
+   "status": "ok",
+   "note": "",
+   "answer": "Face superposée corrigée : l'étiquette est à plat, juste devant son panneau."
+  },
+  "kit-girder": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-key": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-keyhole": {
+   "status": "rework",
+   "note": "trou serrure a faire en trou dans la serrure",
+   "answer": "Le trou est une vraie ouverture dans une platine épaisse, évasée vers le bas, avec un fond sombre. Le voyant passe au-dessus du trou."
+  },
+  "kit-keypad": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-kitchen-counter": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-ladder": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lamp-bulb": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lamp-ceiling": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lamp-floor": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lamp-spot": {
+   "status": "rework",
+   "note": "manquecontacts entre support et partie lampe ",
+   "answer": "La lampe est tenue par deux axes dans un étrier en U boulonné au socle : tout se touche."
+  },
+  "kit-lamp-strip": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lamp-wall": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-laser-emitter": {
+   "status": "ok",
+   "note": "",
+   "answer": "Face superposée corrigée : la sortie lumineuse est un disque à plat devant l'objectif."
+  },
+  "kit-lens": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lens-mount": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-lever": {
+   "status": "rework",
+   "note": "moche",
+   "answer": "Refait : tambour de pivot, tige effilée et pommeau à facettes."
+  },
+  "kit-lift-platform": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : les chevrons sont peints à plat, juste au-dessus du plateau."
+  },
+  "kit-light-sensor": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-locker": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées autour de la plinthe."
+  },
+  "kit-logic-unit": {
+   "status": "redo",
+   "note": "moche",
+   "answer": "Refait en puce électronique : boîtier chanfreiné sur six pattes, fenêtre lumineuse et point de repère sur le dessus."
+  },
+  "kit-microscope": {
+   "status": "rework",
+   "note": "",
+   "answer": "Sans remarque : platine reliée à la potence, objectif sous la tête, tube oculaire incliné vers l'utilisateur, molettes de mise au point, lampe dans le pied."
+  },
+  "kit-microwave": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : porte avec vitre sombre et poignée, bandeau de commande avec afficheur et deux boutons ronds."
+  },
+  "kit-mirror": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-mirror-concave": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-mirror-convex": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-module": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées entre la poignée et ses deux montants."
+  },
+  "kit-monitor": {
+   "status": "rework",
+   "note": "partie ecran doit etre enfoncé dans le chasit ecran, l'ecran sera utilisé pour afficher plusieurs images ou texte different",
+   "answer": "La dalle est enfoncée dans un cadre et laissée vierge (les fausses lignes de texte sont retirées) : c'est une surface plane prête à recevoir une image ou un texte. L'affichage lui-même reste à brancher dans le moteur."
+  },
+  "kit-mug": {
+   "answer": "Nouveau modèle : la tasse sortie de la machine à café, avec son anse."
+  },
+  "kit-office-chair": {
+   "status": "rework",
+   "note": "dossier et repose bras voant",
+   "answer": "Le dossier tient par une colonne fixée à l'assise et chaque accoudoir par son montant. Piètement en étoile refait avec cinq vraies branches."
+  },
+  "kit-optical-carriage": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-optical-diaphragm": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-optical-rail": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-optical-table": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : le quadrillage du plateau est peint à plat, dans les deux sens."
+  },
+  "kit-pallet": {
+   "status": "rework",
+   "note": "manque 3 planche verticale pour relier les barres horizontale",
+   "answer": "Trois planches traversières relient les planches du dessus aux neuf dés (les planches flottaient à 1,5 cm des dés)."
+  },
+  "kit-photodiode-array": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pillar": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pipe-horizontal": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-pipe-vertical": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-plant": {
+   "status": "redo",
+   "note": "très moche, refaire desvariantes ",
+   "answer": "Refaite en arbuste : pot en terre cuite avec rebord et terreau, tronc court, feuillage en trois étages à facettes. Deux variantes ajoutées au catalogue : sansevière (kit-plant-snake) et cactus (kit-plant-cactus)."
+  },
+  "kit-plant-cactus": {
+   "answer": "Nouveau modèle : variante de plante, une colonne et deux bras coudés."
+  },
+  "kit-plant-snake": {
+   "answer": "Nouveau modèle : variante de plante, sept lames dressées de hauteurs différentes."
+  },
+  "kit-platform-block": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : les montants d'angle dépassent de 2 mm du corps."
+  },
+  "kit-platform-plate": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-printer": {
+   "status": "rework",
+   "note": "faire une partie avec bloc papier a l'arriere et une partie pour lespapiers imprimé a l'avant ",
+   "answer": "Bac d'alimentation à l'arrière avec son dosseret et une pile de papier ; à l'avant, fente de sortie, tablette et feuilles imprimées posées dessus."
+  },
+  "kit-prism": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-projector": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-push-button": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-ramp": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-receiver": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-rug": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : une seule dalle, le champ, deux bandes et le médaillon sont tissés à plat. 20 triangles au lieu de 36."
+  },
+  "kit-server-rack": {
+   "status": "rework",
+   "note": "les face supperposé doivent etre mise legerement en avant pour les leds",
+   "answer": "Les LED sont à plat, 4 mm devant les façades des serveurs ; une deuxième LED par unité."
+  },
+  "kit-shadow-glyph": {
+   "status": "remove",
+   "note": "",
+   "answer": "Pas encore retiré : il sert de silhouette à ombre dans la scène Lab d'éclairage. Proposition de remplacement dans la conversation."
+  },
+  "kit-shelf": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-shutter": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-sign": {
+   "status": "rework",
+   "note": "retirer les retangle noir, la panneau serivra a affichier du texte ou une image ",
+   "answer": "Rectangles noirs et bandes retirés : un panneau vierge encadré, blanc des deux côtés, prêt à recevoir un texte ou une image. L'affichage lui-même reste à brancher dans le moteur."
+  },
+  "kit-signal-lamp": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-socket": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-sofa": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : assise entre les accoudoirs, deux coussins d'assise et deux coussins de dossier."
+  },
+  "kit-stacked-boxes": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-stairs": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : le nez de marche est une bande peinte à plat sur la marche (122 triangles livrés au lieu de 240)."
+  },
+  "kit-storage-rack": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-switch-panel": {
+   "status": "rework",
+   "note": "pas assez ressemblant a un interupteur",
+   "answer": "Refait en interrupteur à bascule : une touche inclinée, enfoncée d'un côté, dans son enjoliveur noir, sur un boîtier vissé aux quatre coins. La touche est le voyant."
+  },
+  "kit-table": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-tank": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-terminal": {
+   "status": "rework",
+   "note": "ecran volan pas delié a la base et ecran trop large",
+   "answer": "L'écran est plus étroit (68 % de la largeur au lieu de 92 %) et son bord bas est planté dans le pupitre."
+  },
+  "kit-toolbox": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées (poignée, fermoir à plat sur la façade)."
+  },
+  "kit-traffic-cone": {
+   "status": "rework",
+   "note": "double ligne blanche a utiliser ",
+   "answer": "Deux bandes blanches au lieu d'une."
+  },
+  "kit-trash-bin": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-tv-stand": {
+   "status": "ok",
+   "note": "",
+   "answer": "Faces superposées corrigées : portes et écran à plat, juste devant leur support (30 triangles de moins)."
+  },
+  "kit-valve": {
+   "status": "rework",
+   "note": "volant rouge a refaire ",
+   "answer": "Volant refait : un octogone de huit segments assemblés en onglet sur deux rayons croisés, au-dessus du corps de vanne."
+  },
+  "kit-vending-machine": {
+   "status": "redo",
+   "note": "moche a refaire ",
+   "answer": "Refait : produits sur quatre rayons derrière une vitrine en retrait, colonne de commande (écran, clavier, monnayeur), trappe de distribution et bandeau lumineux. 108 triangles au lieu de 312."
+  },
+  "kit-vent": {
+   "status": "ok",
+   "note": ""
+  },
+  "kit-water-cooler": {
+   "status": "rework",
+   "note": "c'est moche ca ressemble pas aune fontaine a eau (faire une version avec juste un distributeur d'eau et une bouteille qui ressemble a une bouteille)",
+   "answer": "Refaite : un meuble avec une niche de service, deux robinets (bleu et rouge) et une grille, sous une bonbonne retournée qui a un goulot, une épaule et un fond."
+  },
+  "kit-whiteboard": {
+   "status": "rework",
+   "note": "",
+   "answer": "Faces superposées supprimées : surface blanche à plat dans son cadre, auget avec deux feutres."
+  },
+  "kit-workbench": {
+   "status": "rework",
+   "note": "tiroir qui vole, doit etre relié au desous de la table ",
+   "answer": "Le bloc tiroir est suspendu sous le plateau, avec sa façade et sa poignée ; la plaque d'acier est encastrée à plat."
+  },
+  "robot-r01-v4-1": {
+   "status": "remove",
+   "note": "",
+   "answer": "Pas encore retiré : il sert de cas d'essai au chargement progressif. Plan de retrait dans la conversation."
+  }
+ }
+}
