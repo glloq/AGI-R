@@ -45,6 +45,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'sticky-note': '#f4e285', 'access-badge': '#2a6f97', 'wall-calendar': '#c0392b', 'planning-board': '#d9dde0', chessboard: '#8a6440',
   dartboard: '#1b1f23', umbrella: '#2f4858', backpack: '#c0392b', 'camp-bed': '#556b2f',
   'mop-bucket': '#e2b13c', 'cleaning-cart': '#2a6f97', stepladder: '#9aa3a9',
+  'old-robot': '#8a7f6a', 'charging-dock': '#2e9e5b', 'robot-arm': '#e07b24', 'parts-bin': '#2a6f97', 'evacuation-plan': '#2e9e5b',
+  'room-plate': '#2a4f6f', 'floor-arrow': '#e2b13c', typewriter: '#3f5e4a', 'rubber-stamp': '#2a4f6f', 'file-stack': '#2a6f97',
+  'investigation-board': '#b08d63', 'drafting-table': '#d9dde0', 'photo-enlarger': '#2c343a', 'developing-trays': '#e8eef0',
+  'drying-line': '#3a3f44', safelight: '#c0392b', 'overhead-projector': '#f2efe6', 'cable-protector': '#2b2f33', 'book-stack': '#6e5033',
+  'wall-hatch': '#b9c2c7',
 };
 
 const logic: MechanismType[] = [
@@ -223,6 +228,27 @@ export const kitAssets = {
   'mop-bucket': { label: 'Seau et serpillière', size: [0.4, 1.2, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
   'cleaning-cart': { label: 'Chariot de ménage', size: [0.9, 1, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
   stepladder: { label: 'Escabeau', size: [0.5, 1.2, 0.7], category: 'décor', mechanisms: [], decor: true },
+  // Lot 4 : ceux d’avant, supports d’indices, labo photo, échelle du robot (docs/38).
+  'old-robot': { label: 'Carcasse de robot', size: [0.5, 0.42, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'charging-dock': { label: 'Station de recharge', size: [0.5, 0.24, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'robot-arm': { label: 'Bras robotisé d’atelier', size: [0.6, 1.2, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'parts-bin': { label: 'Bac de pièces détachées', size: [0.5, 0.25, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'evacuation-plan': { label: 'Plan d’évacuation', size: [0.6, 0.42, 0.02], category: 'décor', mechanisms: [], decor: true },
+  'room-plate': { label: 'Plaque de salle', size: [0.3, 0.12, 0.02], category: 'décor', mechanisms: [], decor: true },
+  'floor-arrow': { label: 'Flèche au sol', size: [0.6, 0.004, 0.3], category: 'décor', mechanisms: [], decor: true },
+  typewriter: { label: 'Machine à écrire', size: [0.45, 0.2, 0.38], category: 'décor', mechanisms: [], decor: true },
+  'rubber-stamp': { label: 'Tampon et encreur', size: [0.12, 0.1, 0.08], category: 'décor', mechanisms: ['item'], decor: true },
+  'file-stack': { label: 'Pile de dossiers', size: [0.32, 0.18, 0.25], category: 'décor', mechanisms: [], decor: true },
+  'investigation-board': { label: 'Tableau d’enquête', size: [1, 0.7, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'drafting-table': { label: 'Table à dessin', size: [1.2, 1, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'photo-enlarger': { label: 'Agrandisseur photo', size: [0.4, 0.9, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'developing-trays': { label: 'Bacs de développement', size: [0.9, 0.06, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'drying-line': { label: 'Fil de séchage et tirages', size: [1.2, 0.35, 0.06], category: 'décor', mechanisms: [], decor: true },
+  safelight: { label: 'Lampe inactinique', size: [0.18, 0.18, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'overhead-projector': { label: 'Rétroprojecteur', size: [0.4, 0.6, 0.4], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'cable-protector': { label: 'Passe-câbles au sol', size: [0.9, 0.06, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'book-stack': { label: 'Pile de livres', size: [0.3, 0.26, 0.22], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'wall-hatch': { label: 'Trappe de visite', size: [0.4, 0.4, 0.04], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -338,6 +364,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'fire-extinguisher': 'gloss', 'exit-sign': 'gloss', 'rotating-beacon': 'gloss', 'access-badge': 'gloss', chessboard: 'gloss',
   'mop-bucket': 'gloss', 'instant-photo': 'matte', 'sticky-note': 'matte', 'wall-calendar': 'matte', 'planning-board': 'matte',
   dartboard: 'matte', umbrella: 'matte', backpack: 'matte', 'camp-bed': 'matte',
+  'robot-arm': 'gloss', 'charging-dock': 'gloss', typewriter: 'gloss', safelight: 'gloss', 'overhead-projector': 'gloss',
+  'evacuation-plan': 'matte', 'room-plate': 'matte', 'floor-arrow': 'matte', 'file-stack': 'matte', 'investigation-board': 'matte',
+  'drafting-table': 'matte', 'developing-trays': 'gloss', 'drying-line': 'matte', 'book-stack': 'matte', 'cable-protector': 'matte',
+  'old-robot': 'metal', 'photo-enlarger': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

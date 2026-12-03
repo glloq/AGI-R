@@ -79,3 +79,13 @@ export function flatQuad(m: Mesher, cx: number, cz: number, y: number, hw: numbe
 export function tri(m: Mesher, a: Vec3, b: Vec3, c: Vec3, color: RGB, outward: Vec3) {
   m.quad(a, b, c, c, color, outward);
 }
+
+/** A flat bar in the plane z = `z`, from `p` to `q` (x, y), facing +z: pictograms, handwriting. */
+export function stroke(m: Mesher, p: readonly [number, number], q: readonly [number, number], width: number, z: number, color: RGB) {
+  const dx = q[0] - p[0];
+  const dy = q[1] - p[1];
+  const length = Math.hypot(dx, dy);
+  const nx = -dy / length * width / 2;
+  const ny = dx / length * width / 2;
+  m.quad([p[0] + nx, p[1] + ny, z], [q[0] + nx, q[1] + ny, z], [q[0] - nx, q[1] - ny, z], [p[0] - nx, p[1] - ny, z], color, [0, 0, 1]);
+}

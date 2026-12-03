@@ -6,6 +6,7 @@ import {
   type Builder,
 } from './parts';
 import { decorLot3Builders } from './assets-decor-3';
+import { decorLot4Builders } from './assets-decor-4';
 
 export type { KitParts, KitSpec } from './parts';
 
@@ -2607,4 +2608,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'hanging-cables': hangingCables, 'fallen-ceiling-tile': fallenCeilingTile, 'rubble-pile': rubblePile, 'alarm-clock': alarmClock,
   thermos, boombox, 'playing-cards': playingCards, 'desk-globe': deskGlobe,
   ...decorLot3Builders,
+  ...decorLot4Builders,
 };

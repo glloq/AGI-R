@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, darkSteel, fitted, flatQuad, grass, hazard, paper, rod, shades, skin, steel, tri, white, wood, type Builder,
+  alarm, black, darkSteel, fitted, flatQuad, grass, hazard, paper, rod, shades, skin, steel, stroke, tri, white, wood, type Builder,
 } from './parts';
 
 /*
@@ -14,16 +14,6 @@ const sky = rgb('#9fd3ea');
 const blue = rgb('#2a6f97');
 const green = rgb('#3f8f4a');
 const gold = rgb('#c98b12');
-
-/** A flat bar in the plane z = `z`, from `p` to `q` (x, y), facing +z: pictograms, handwriting. */
-function stroke(m: Mesher, p: readonly [number, number], q: readonly [number, number], width: number, z: number, color: RGB) {
-  const dx = q[0] - p[0];
-  const dy = q[1] - p[1];
-  const length = Math.hypot(dx, dy);
-  const nx = -dy / length * width / 2;
-  const ny = dx / length * width / 2;
-  m.quad([p[0] + nx, p[1] + ny, z], [q[0] + nx, q[1] + ny, z], [q[0] - nx, q[1] - ny, z], [p[0] - nx, p[1] - ny, z], color, [0, 0, 1]);
-}
 
 /** A face on the facet of a vertical n-gon prism that looks towards +z (labels on bottles). */
 function facetLabel(m: Mesher, x: number, y: number, radius: number, segments: number, height: number, color: RGB) {

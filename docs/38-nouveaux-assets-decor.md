@@ -131,6 +131,61 @@ Limites du lot 3 :
 - Les fléchettes ne se retirent pas ; le planning n’est pas un mécanisme d’ordre.
 - Écrits illisibles : le texte du post-it, du badge et de la photo est figuré par des traits.
 
+## Lot 4 : construit, en revue
+
+Pris le 2026-12-03 dans les pistes proposées au concepteur (section « Pistes ») : ceux d’avant, supports d’indices, labo photo, échelle du robot ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 4](LOT4_URL) (verdicts dans la collection `verdicts-decor-4`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Carcasse de robot (`old-robot`) | 0,50 × 0,42 × 0,45 | 262 | bloc poussable | Robot d’avant éteint : chenilles, trappe ouverte et fils, tête affaissée, un bras arraché | 🟡 |
+| Station de recharge (`charging-dock`) | 0,50 × 0,24 × 0,35 | 66 | voyant (`lamp`) | Socle à deux rails de contact, tour avec voyant de charge et éclair | 🟡 |
+| Bras robotisé d’atelier (`robot-arm`) | 0,60 × 1,20 × 0,50 | 236 | décor | Figé en plein geste : socle, tourelle, bras, avant-bras, pince à deux doigts | 🟡 |
+| Bac de pièces détachées (`parts-bin`) | 0,50 × 0,25 × 0,35 | 212 | bloc poussable | Engrenages, moteur, carte électronique, boulons ; étiquette vierge en façade | 🟡 |
+| Plan d’évacuation (`evacuation-plan`) | 0,60 × 0,42 × 0,02 | 84 | décor | Mural ; cinq salles autour d’un couloir, « vous êtes ici », itinéraire vert vers la sortie, légende | 🟡 |
+| Plaque de salle (`room-plate`) | 0,30 × 0,12 × 0,02 | 43 | décor | Murale ; pictogramme de fiole, numéro 107 en sept segments | 🟡 |
+| Flèche au sol (`floor-arrow`) | 0,60 × 0,004 × 0,30 | 42 | décor | Peinte, non solide ; deux tirets de queue | 🟡 |
+| Machine à écrire (`typewriter`) | 0,45 × 0,20 × 0,38 | 232 | décor | Rangées de touches en gradins, barre d’espace, rouleau, feuille tapée, levier de retour | 🟡 |
+| Tampon et encreur (`rubber-stamp`) | 0,12 × 0,10 × 0,08 | 88 | objet (`item`) | Tampon debout sur son caoutchouc, encreur ouvert | 🟡 |
+| Pile de dossiers (`file-stack`) | 0,32 × 0,18 × 0,25 | 114 | décor | Six chemises de travers, feuilles qui dépassent, étiquette, élastique | 🟡 |
+| Tableau d’enquête (`investigation-board`) | 1,00 × 0,70 × 0,04 | 160 | décor | Mural ; trois photos, deux notes, une carte entourée, six fils rouges entre les punaises | 🟡 |
+| Table à dessin (`drafting-table`) | 1,20 × 1,00 × 0,80 | 134 | décor | Plateau incliné, plan bleu tracé en blanc, règle parallèle, crayon | 🟡 |
+| Agrandisseur photo (`photo-enlarger`) | 0,40 × 0,90 × 0,50 | 206 | décor | Colonne, tête, soufflet plissé, objectif, filtre rouge ; margeur jaune avec une feuille | 🟡 |
+| Bacs de développement (`developing-trays`) | 0,90 × 0,06 × 0,35 | 224 | décor | Révélateur, arrêt, fixateur ; un tirage qui trempe, deux pinces | 🟡 |
+| Fil de séchage et tirages (`drying-line`) | 1,20 × 0,35 × 0,06 | 172 | décor | Mural ; quatre tirages pincés : paysage à la porte, cercle, grille, tirage sous-exposé | 🟡 |
+| Lampe inactinique (`safelight`) | 0,18 × 0,18 × 0,12 | 84 | voyant (`lamp`) | Murale ; vitre rouge en retrait dans sa lunette, étrier | 🟡 |
+| Rétroprojecteur (`overhead-projector`) | 0,40 × 0,60 × 0,40 | 114 | voyant (`lamp`) | La vitre s’allume sur signal ; colonne, molette, tête à miroir. Ne projette rien (docs/27) | 🟡 |
+| Passe-câbles au sol (`cable-protector`) | 0,90 × 0,06 × 0,30 | 96 | décor | Non solide : le robot passe dessus ; chevrons jaunes, deux câbles | 🟡 |
+| Pile de livres (`book-stack`) | 0,30 × 0,26 × 0,22 | 248 | bloc poussable | Six livres de travers : plats, dos, bloc de pages en retrait | 🟡 |
+| Trappe de visite (`wall-hatch`) | 0,40 × 0,40 × 0,04 | 139 | décor | Murale, à hauteur du robot ; deux serrures quart de tour, charnières, pictogramme de danger, étiquette | 🟡 |
+
+Total du lot : 2 956 triangles pour vingt modèles, 148 en moyenne ; le plus lourd est la carcasse de robot (262).
+
+Placement dans le Studio : plan d’évacuation, plaque de salle, tableau d’enquête, fil de séchage, lampe inactinique et trappe se posent au mur ; la flèche et le passe-câbles ne bloquent pas le robot.
+
+Règle reprise de la revue du lot 3 : tout ce qui est posé à plat (feuilles, étiquette, tirage dans son bac) est une plaque fine posée sur son support, jamais une feuille qui flotte au-dessus. Les impressions murales restent des faces à `skin` de leur support.
+
+Limites du lot 4 :
+
+- Indices figés dans la géométrie : plan d’évacuation, numéro de salle, tableau d’enquête, plan de la table à dessin, tirages. Les rendre réglables demande une variante par entité.
+- Le rétroprojecteur et l’agrandisseur ne projettent rien : il faudra le moteur optique (docs/27, lots O).
+- Le passe-câbles est un décor plat : le robot ne monte pas dessus, il le traverse.
+- Le bras robotisé est figé.
+
+## Pistes pour les lots suivants
+
+Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
+
+| Groupe | Assets | Mécanique |
+|---|---|---|
+| Ceux d’avant | Blouse et casque sur une patère, mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
+| Supports d’indices | Autocollants de danger, tube à plans | décor |
+| Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, oscilloscope, platine d’essai, bocaux d’échantillons, boîte à gants, bonbonne d’azote | décor ; vitres à vérifier côté rendu |
+| Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières | rampe et passage à créer |
+| Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
+| Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
+| Plus tard | Aquarium | réfraction (docs/27) |
+
 ## Lots suivants : à créer
 
 Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués pour ne pas les refaire.

@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 4 : ceux d’avant, indices, labo photo, échelle du robot (2026-12-03)
+
+Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 4](LOT4_URL) (collection `verdicts-decor-4`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pris dans les pistes proposées au concepteur, tous sans mécanique nouvelle.
+  - Kit à 187 modèles ; 2 956 triangles pour les vingt, de 42 (flèche au sol) à 262 (carcasse de robot).
+  - Trois voyants `lamp` : station de recharge, lampe inactinique, rétroprojecteur (vitre).
+  - Un objet saisissable (tampon et encreur) ; trois blocs poussables (carcasse de robot, bac de pièces, pile de livres).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-4.ts` ; `stroke` passe dans `parts.ts`, partagé par les lots 3 et 4. Aides locales : chiffres en sept segments, plaques entre bornes absolues.
+- **Revue du lot 3 appliquée à la conception.** Rien de posé à plat ne flotte : feuilles, étiquettes et tirages sont des plaques fines sur leur support.
+- **Studio.** Six modèles muraux ; deux modèles plats non solides (flèche, passe-câbles). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 151 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - E2E_LOT4
+- **Limites.** Indices figés dans la géométrie (plan d’évacuation, numéro, tableau d’enquête, plan, tirages) ; rétroprojecteur et agrandisseur ne projettent rien (moteur optique, docs/27) ; passe-câbles plat, que le robot traverse ; bras robotisé figé ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du lot 4 et second verdict du lot 3, puis reprises.
+  2. Lot 5 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
+  3. Une scène Lab de présentation des lots 1 à 4.
+
 ## Nouveaux modèles du kit, lot 3 : reprises après la revue (2026-12-03)
 
 Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`).
