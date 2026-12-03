@@ -9,6 +9,18 @@
       "status": "ok",
       "note": ""
     },
+    "kit-airlock-frame": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-airlock-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-badge-reader": {
+      "status": "ok",
+      "note": ""
+    },
     "kit-bricked-doorway": {
       "status": "ok",
       "note": ""
@@ -29,7 +41,15 @@
       "status": "ok",
       "note": ""
     },
+    "kit-door-wedge": {
+      "status": "ok",
+      "note": ""
+    },
     "kit-elevator-doors": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-elevator-landing": {
       "status": "ok",
       "note": ""
     },
@@ -42,14 +62,6 @@
       "note": ""
     },
     "kit-intercom": {
-      "status": "ok",
-      "note": ""
-    },
-    "kit-item": {
-      "status": "ok",
-      "note": ""
-    },
-    "kit-lamp": {
       "status": "ok",
       "note": ""
     },

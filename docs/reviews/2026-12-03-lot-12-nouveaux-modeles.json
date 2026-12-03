@@ -48,11 +48,11 @@
       "note": "",
       "answer": "Retiré du kit (constructeur, catalogue, Studio)."
     },
-    "kit-ivy-wall": {
+    "kit-hanging-neon": {
       "status": "ok",
       "note": ""
     },
-    "kit-lamp": {
+    "kit-ivy-wall": {
       "status": "ok",
       "note": ""
     },
@@ -67,7 +67,7 @@
     "kit-scattered-papers": {
       "status": "rework",
       "note": "",
-      "answer": "Repris ; second passage."
+      "answer": "Repris : chemise ouverte, petite pile, feuilles éparses à l’écriture plus foncée, deux boulettes ; hauteur 0,04 m ; second passage."
     },
     "kit-smashed-crate": {
       "status": "ok",

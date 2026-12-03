@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Verdicts des lots 10 à 13 appliqués, `main` avancée (2026-12-03)
+
+Base `d0169e2`, branche `claude/eloquent-volta-838q3s`. Comptes rendus : [lot 10](reviews/2026-12-03-lot-10-nouveaux-modeles.json), [lot 11](reviews/2026-12-03-lot-11-nouveaux-modeles.json), [lot 12](reviews/2026-12-03-lot-12-nouveaux-modeles.json), [lot 13](reviews/2026-12-03-lot-13-nouveaux-modeles.json) ; détail dans [docs/38](38-nouveaux-assets-decor.md).
+
+**État : 54 modèles validés par le concepteur, implémentés et testés ; rien n’est qualifié sur matériel.**
+
+- **Verdicts.**
+  - Lot 10 : dix-huit « OK » ; cuvette et urinoir à refaire.
+  - Lot 11 : dix-neuf « OK » ; rideau à lanières retiré.
+  - Lot 12 : huit « OK » ; papiers éparpillés à reprendre ; onze retirés.
+  - Lot 13 : neuf « OK » ; chenille de rechange sans verdict ; dix retirés.
+- **Retraits.** Vingt-deux modèles sortis du kit (constructeur, catalogue, couleurs, finitions, listes du Studio). Kit à 335 modèles. La liste `passable` de `pieces.ts`, qui ne servait qu’au rideau à lanières, est supprimée. Jamais livrés sur `main` : pas de migration.
+- **Vérification sur `bd1461b`.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - `npm run test:e2e` (`--workers 3`) : 151 réussis en 8,5 min.
+- **`main`.** Avancée en avance rapide à la demande du concepteur (« pousser les mesh validés »). Les quatre modèles en second passage y sont dans leur forme du premier passage, marqués 🟡 dans docs/38.
+- **Suite.** Second passage des quatre modèles restants (cuvette, urinoir, papiers, chenille).
+
 ## Nouveaux modèles du kit, lot 13 : les robots d’avant (2026-12-03)
 
 Base `955035a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (collection `verdicts-decor-13`).

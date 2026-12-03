@@ -20,20 +20,25 @@
       "note": "",
       "answer": "Retiré du kit (constructeur, catalogue, Studio)."
     },
+    "kit-diagnostic-station": {
+      "status": "ok",
+      "note": ""
+    },
     "kit-evolution-board": {
       "status": "remove",
       "note": "",
       "answer": "Retiré du kit (constructeur, catalogue, Studio)."
     },
-    "kit-item": {
-      "status": "ok",
-      "note": ""
-    },
-    "kit-lamp": {
+    "kit-eye-tray": {
       "status": "ok",
       "note": ""
     },
     "kit-legged-proto": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-proto-r00": {
       "status": "remove",
       "note": "",
       "answer": "Retiré du kit (constructeur, catalogue, Studio)."
@@ -48,6 +53,10 @@
       "note": "",
       "answer": "Retiré du kit (constructeur, catalogue, Studio)."
     },
+    "kit-researcher-notebook": {
+      "status": "ok",
+      "note": ""
+    },
     "kit-robot-crate": {
       "status": "ok",
       "note": ""
@@ -60,11 +69,25 @@
       "status": "ok",
       "note": ""
     },
+    "kit-spare-track": {
+      "status": "pending",
+      "note": "",
+      "answer": "Pas de verdict au premier passage ; présentée de nouveau au second."
+    },
+    "kit-test-bench": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
     "kit-test-track": {
       "status": "ok",
       "note": ""
     },
     "kit-track-marks": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wake-pod": {
       "status": "ok",
       "note": ""
     },

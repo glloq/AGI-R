@@ -45,10 +45,6 @@
       "status": "ok",
       "note": ""
     },
-    "kit-lamp": {
-      "status": "ok",
-      "note": ""
-    },
     "kit-restroom-sign": {
       "status": "ok",
       "note": ""
@@ -72,7 +68,11 @@
     "kit-toilet": {
       "status": "redo",
       "note": "",
-      "answer": "Refait ; second passage."
+      "answer": "Refait : modèle public sans abattant, cuvette ovale, lunette ouverte, eau visible, réservoir posé sur la cuvette ; second passage."
+    },
+    "kit-toilet-cubicle": {
+      "status": "ok",
+      "note": ""
     },
     "kit-towel-dispenser": {
       "status": "ok",
@@ -85,7 +85,7 @@
     "kit-urinal": {
       "status": "redo",
       "note": "",
-      "answer": "Refait ; second passage."
+      "answer": "Refait : coque en céramique creusée, joues hautes qui descendent vers une lèvre basse, fond et bonde, chasse chromée ; second passage."
     }
   }
 }
