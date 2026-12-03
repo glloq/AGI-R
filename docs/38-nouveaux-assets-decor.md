@@ -559,6 +559,49 @@ Limites du lot 14 :
 - Rien ne bout ni ne fume ; seules les flammes et les lampes s’allument.
 - Glissières des chariots en deux faces chacune, pour tenir le budget.
 
+## Lot 15 : salle de réunion et accueil, en revue
+
+Demandé par le concepteur le 2026-12-03 (« d’autres assets », thème choisi : salle de réunion et accueil). Sans doublon du comptoir d’accueil, du tableau blanc, du rétroprojecteur, du panneau de liège, du planning, du plan d’évacuation, du canapé, du fauteuil, de la table basse, des plantes, de l’horloge, de la fontaine à eau, du portemanteau, du parapluie, des poteaux à chaîne ni du standard. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (verdicts dans la collection `verdicts-decor-15`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Table de conférence (`conference-table`) | 2,40 × 0,75 × 1,10 | 175 | décor | Plateau à bouts arrondis sur deux pieds-panneaux, pieuvre de conférence triangulaire, boîtier de prises, blocs-notes | ⬜ |
+| Chaise de réunion (`meeting-chair`) | 0,55 × 0,85 × 0,55 | 146 | décor | Piètement luge chromé, assise et dossier rembourrés, accoudoirs | ⬜ |
+| Vidéoprojecteur au plafond (`ceiling-projector`) | 0,40 × 0,50 × 0,35 | 94 | voyant (`lamp`) | Platine, tube de descente, berceau, objectif qui s’allume, ouïes | ⬜ |
+| Paperboard (`flipchart`) | 0,70 × 1,80 × 0,60 | 94 | décor | Trépied, bloc de papier avec histogramme à quatre barres, pince, auget, feuilles rabattues derrière | ⬜ |
+| Écran de visioconférence (`video-conference-screen`) | 1,40 × 0,95 × 0,12 | 92 | voyant (`lamp`) | Quatre vignettes de participants qui s’allument, caméra au-dessus, barre de son dessous | ⬜ |
+| Pupitre d’orateur (`lectern`) | 0,60 × 1,20 × 0,50 | 78 | décor | Façade évasée à bandeau bleu, tablette inclinée, micro col-de-cygne, socle | ⬜ |
+| Écran de réservation de salle (`room-booking-panel`) | 0,30 × 0,22 × 0,04 | 78 | voyant (`lamp`) | Heure « 14:30 », bandeau d’état vert, liserés lumineux | ⬜ |
+| Plateau carafe et verres (`carafe-tray`) | 0,40 × 0,30 × 0,40 | 256 | décor | Plateau rond, carafe, quatre verres sur sous-verres | ⬜ |
+| Présentoir à brochures (`brochure-rack`) | 0,50 × 1,40 × 0,40 | 202 | décor | Panneau incliné, six poches acryliques de dépliants colorés, pied | ⬜ |
+| Banquette d’attente (`waiting-bench`) | 1,80 × 0,85 × 0,65 | 244 | décor | Trois sièges en tôle rainurée sur poutre, deux pieds en T, accoudoirs | ⬜ |
+| Tourniquet d’accès (`turnstile`) | 0,90 × 1,00 × 0,50 | 86 | voyant (`lamp`) | Caisson inox, tripode, lecteur de badge, flèche verte qui s’allume | ⬜ |
+| Registre des visiteurs (`visitor-register`) | 0,50 × 1,10 × 0,40 | 100 | décor | Pupitre sur colonne, registre ouvert à lignes de noms et d’heures, stylo | ⬜ |
+| Logo AGI-R mural (`logo-wall`) | 1,60 × 0,60 × 0,08 | 156 | décor | Lettres « AGI-R » en relief sur plaque brossée, trait dessous | ⬜ |
+| Maquette du site (`site-model`) | 1,20 × 1,20 × 0,90 | 184 | voyant (`lamp`) | Socle, terrain, routes, cinq bâtiments, arbres, vitrine en cadres seuls ; les fenêtres d’un bâtiment s’allument | ⬜ |
+| Totem d’orientation (`directory-totem`) | 0,60 × 1,80 × 0,20 | 150 | décor | Bandeau, cinq lignes flèche + numéro de salle (01, 02, 07, 12, 15) + nom | ⬜ |
+| Casiers à courrier (`staff-mailboxes`) | 0,90 × 0,60 × 0,30 | 94 | décor | Douze portillons à étiquette et serrure, un ouvert avec une lettre | ⬜ |
+| Porte-parapluies (`umbrella-stand`) | 0,30 × 0,75 × 0,30 | 184 | décor | Seau acier creux, deux parapluies fermés à poignée-canne | ⬜ |
+| Téléphone de bureau (`desk-phone`) | 0,22 × 0,10 × 0,20 | 154 | décor | Socle incliné, douze touches, afficheur, combiné sur son support, cordon spiralé | ⬜ |
+| Vitrine à trophées (`trophy-cabinet`) | 1,00 × 1,80 × 0,40 | 386 | décor | Portes en cadres seuls, étagères en verre dépoli, trois coupes, deux plaques, médaille, diplôme | ⬜ |
+| Tapis d’entrée (`entrance-mat`) | 1,50 × 0,015 × 0,90 | 56 | décor | Bordure caoutchouc, champ rainuré, « AGI-R » tissé lisible depuis l’entrée | ⬜ |
+
+Total du lot : 3 009 triangles pour vingt modèles, 150 en moyenne ; le plus lourd est la vitrine à trophées (386, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au plafond : vidéoprojecteur (hauteur 2,2 m).
+- Au mur : écran de visioconférence, écran de réservation, logo, casiers à courrier.
+- Plat, sans bloquer le robot : tapis d’entrée.
+
+Supports d’indices : heure de l’écran de réservation, numéros de salle du totem, histogramme du paperboard, bâtiment allumé de la maquette, casier ouvert.
+
+Limites du lot 15 :
+
+- Verres, carafe, poches et étagères en verre opaques et pâles ; vitrine et maquette en cadres seuls.
+- Le téléphone est un décor fixe ; il pourra devenir un objet (`item`) si une énigme le demande.
+- Le tripode du tourniquet ne tourne pas.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

@@ -1,5 +1,35 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 15 : salle de réunion et accueil (2026-12-03)
+
+Base `fd44ad2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (collection `verdicts-decor-15`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pour la salle de réunion et l’accueil, sans doublon du mobilier de bureau existant.
+  - Réunion : table de conférence, chaise, vidéoprojecteur au plafond, paperboard, écran de visioconférence, pupitre, écran de réservation, plateau carafe et verres.
+  - Accueil : présentoir à brochures, banquette d’attente, tourniquet, registre des visiteurs, logo AGI-R, maquette du site, totem d’orientation, casiers à courrier, porte-parapluies, téléphone, vitrine à trophées, tapis d’entrée.
+  - Kit à 375 modèles ; 3 009 triangles pour les vingt (après faces cachées), de 56 (tapis) à 386 (vitrine).
+  - Cinq voyants `lamp` (vidéoprojecteur, écran de visioconférence, écran de réservation, tourniquet, maquette). Aucune mécanique nouvelle.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-15.ts`.
+  - Deux aides locales : bande posée à plat (`strokeUp`) et tracé des lettres « AGI-R » (`logoStrokes`), partagé par le logo mural et le tapis.
+- **Studio.** Aucun changement de schéma.
+  - Un modèle au plafond (vidéoprojecteur, 2,2 m).
+  - Quatre modèles muraux.
+  - Un modèle plat non solide (tapis).
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 925 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Verres et poches opaques ; vitrine et maquette en cadres seuls.
+  - Le tripode du tourniquet ne tourne pas.
+- **Suite.**
+  1. Appliquer les verdicts du lot 15.
+  2. Pousser les lots 14 et 15 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème.
+
 ## Lot 14, WC et chenille validés (2026-12-03)
 
 Base `3907698`, branche `claude/eloquent-volta-838q3s`. Comptes rendus : [lot 14](reviews/2026-12-03-lot-14-nouveaux-modeles.json), [WC, quatrième passage](reviews/2026-12-03-wc-quatrieme-passage.json).

@@ -111,7 +111,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
-  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2,
+  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2,
 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
@@ -119,7 +119,7 @@ const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drai
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
   'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating',
   'door-threshold', 'door-wedge', 'broken-glass', 'puddle', 'scattered-papers', 'weeds-tuft',
-  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray', 'meal-tray'];
+  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray', 'meal-tray', 'entrance-mat'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -191,7 +191,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
-    'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood'].includes(choice)) return 'wall';
-  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon'].includes(choice)) return 'ceiling';
+    'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
+    'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:logo-wall', 'kit:staff-mailboxes'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector'].includes(choice)) return 'ceiling';
   return 'floor';
 }

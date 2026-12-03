@@ -97,6 +97,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'industrial-stove': '#c3ccd1', 'range-hood': '#c3ccd1', stockpot: '#c3ccd1', 'dishwasher-hood': '#c3ccd1', 'prep-table': '#c3ccd1',
   'cold-room-door': '#e8eef0', 'dry-store-shelf': '#9aa3a8', 'menu-board': '#8a6440', 'cutlery-station': '#c3ccd1', 'meal-tray': '#a0522d',
   'bread-crates': '#2e7d4f', 'pan-rack': '#2c343a', 'gastronorm-trolley': '#c3ccd1', 'waste-sorting': '#5f6b75', 'drink-dispenser': '#c3ccd1',
+  'conference-table': '#8a6a4a', 'meeting-chair': '#3c4f6b', 'ceiling-projector': '#e4e6e8', flipchart: '#c9ced2', 'video-conference-screen': '#2c343a',
+  lectern: '#6e5038', 'room-booking-panel': '#2c343a', 'carafe-tray': '#2c343a', 'brochure-rack': '#c9ced2', 'waiting-bench': '#5f6b75',
+  turnstile: '#c3ccd1', 'visitor-register': '#6e5038', 'logo-wall': '#c3ccd1', 'site-model': '#3a3f44', 'directory-totem': '#2c343a',
+  'staff-mailboxes': '#8f989f', 'umbrella-stand': '#8f989f', 'desk-phone': '#2c343a', 'trophy-cabinet': '#6e5038', 'entrance-mat': '#3a3f44',
 };
 
 const logic: MechanismType[] = [
@@ -475,6 +479,27 @@ export const kitAssets = {
   'gastronorm-trolley': { label: 'Échelle à bacs gastro', size: [0.5, 1.7, 0.65], category: 'décor', mechanisms: [], decor: true },
   'waste-sorting': { label: 'Poubelles de tri', size: [1, 1, 0.45], category: 'décor', mechanisms: [], decor: true },
   'drink-dispenser': { label: 'Fontaine à jus', size: [0.4, 0.6, 0.4], category: 'décor', mechanisms: [], decor: true },
+  // Lot 15 : salle de réunion et accueil (docs/38).
+  'conference-table': { label: 'Table de conférence', size: [2.4, 0.75, 1.1], category: 'décor', mechanisms: [], decor: true },
+  'meeting-chair': { label: 'Chaise de réunion', size: [0.55, 0.85, 0.55], category: 'décor', mechanisms: [], decor: true },
+  'ceiling-projector': { label: 'Vidéoprojecteur au plafond', size: [0.4, 0.5, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  flipchart: { label: 'Paperboard', size: [0.7, 1.8, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'video-conference-screen': { label: 'Écran de visioconférence', size: [1.4, 0.95, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  lectern: { label: 'Pupitre d’orateur', size: [0.6, 1.2, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'room-booking-panel': { label: 'Écran de réservation de salle', size: [0.3, 0.22, 0.04], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'carafe-tray': { label: 'Plateau carafe et verres', size: [0.4, 0.3, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'brochure-rack': { label: 'Présentoir à brochures', size: [0.5, 1.4, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'waiting-bench': { label: 'Banquette d’attente', size: [1.8, 0.85, 0.65], category: 'décor', mechanisms: [], decor: true },
+  turnstile: { label: 'Tourniquet d’accès', size: [0.9, 1, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'visitor-register': { label: 'Registre des visiteurs', size: [0.5, 1.1, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'logo-wall': { label: 'Logo AGI-R mural', size: [1.6, 0.6, 0.08], category: 'décor', mechanisms: [], decor: true },
+  'site-model': { label: 'Maquette du site', size: [1.2, 1.2, 0.9], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'directory-totem': { label: 'Totem d’orientation', size: [0.6, 1.8, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'staff-mailboxes': { label: 'Casiers à courrier', size: [0.9, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'umbrella-stand': { label: 'Porte-parapluies', size: [0.3, 0.75, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'desk-phone': { label: 'Téléphone de bureau', size: [0.22, 0.1, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  'trophy-cabinet': { label: 'Vitrine à trophées', size: [1, 1.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'entrance-mat': { label: 'Tapis d’entrée', size: [1.5, 0.015, 0.9], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -641,6 +666,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'industrial-stove': 'metal', 'range-hood': 'metal', stockpot: 'metal', 'dishwasher-hood': 'metal', 'prep-table': 'metal',
   'cold-room-door': 'gloss', 'dry-store-shelf': 'metal', 'menu-board': 'matte', 'cutlery-station': 'metal', 'meal-tray': 'gloss',
   'bread-crates': 'gloss', 'pan-rack': 'metal', 'gastronorm-trolley': 'metal', 'waste-sorting': 'gloss', 'drink-dispenser': 'metal',
+  'conference-table': 'gloss', 'meeting-chair': 'matte', 'ceiling-projector': 'gloss', flipchart: 'metal', 'video-conference-screen': 'gloss',
+  lectern: 'gloss', 'room-booking-panel': 'gloss', 'carafe-tray': 'metal', 'brochure-rack': 'metal', 'waiting-bench': 'metal',
+  turnstile: 'metal', 'visitor-register': 'gloss', 'logo-wall': 'metal', 'site-model': 'matte', 'directory-totem': 'gloss',
+  'staff-mailboxes': 'metal', 'umbrella-stand': 'metal', 'desk-phone': 'gloss', 'trophy-cabinet': 'gloss', 'entrance-mat': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
