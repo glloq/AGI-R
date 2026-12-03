@@ -172,11 +172,11 @@ Limites du lot 4 :
 - Le passe-câbles est un décor plat : le robot ne monte pas dessus, il le traverse.
 - Le bras robotisé est figé.
 
-## Lot 5 : électrique et technique, revu, quatre modèles repris (second passage)
+## Lot 5 : électrique et technique, validé, quatre modèles repris (second passage)
 
 Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope. Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (verdicts dans la collection `verdicts-decor-5`).
 
-Premier passage : 14 « OK », 4 à reprendre, 2 à retirer (armoire électrique ouverte, platine d’essai, jamais livrées sur `main` : pas de migration) ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-5-nouveaux-modeles.json](reviews/2026-12-03-lot-5-nouveaux-modeles.json). Second passage sur les quatre modèles repris : [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`), ancienne forme à côté de la nouvelle.
+Premier passage : 14 « OK », 4 à reprendre, 2 à retirer (armoire électrique ouverte, platine d’essai, jamais livrées sur `main` : pas de migration) ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-5-nouveaux-modeles.json](reviews/2026-12-03-lot-5-nouveaux-modeles.json). Second passage sur les quatre modèles repris : [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`), ancienne forme à côté de la nouvelle : les quatre « OK » ([compte rendu](reviews/2026-12-03-lot-5-second-passage.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
@@ -184,14 +184,14 @@ Premier passage : 14 « OK », 4 à reprendre, 2 à retirer (armoire électrique
 | Panneau de brassage (`patch-panel`) | 0,50 × 0,20 × 0,10 | 368 | décor | Mural ; deux rangées de douze ports, huit cordons de couleur branchés (ports 1, 3, 4, 6, 9, 14, 17, 22) | ✅ |
 | Prises industrielles (`industrial-socket`) | 0,22 × 0,30 × 0,14 | 144 | décor | Murales ; prise bleue (monophasé) et rouge (triphasé), clapets relevés, fenêtre de disjoncteurs | ✅ |
 | Sectionneur rotatif (`disconnect-switch`) | 0,25 × 0,40 × 0,18 | 122 | décor | Mural ; poignée rouge sur 0, cadenassée ; plaque jaune marquée 0 et I | ✅ |
-| Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 18 | décor | Mural ; triangle jaune bordé de noir, éclair plein | 🟡 repris (second passage) |
-| Rack de batteries (`battery-rack`) | 0,80 × 0,45 × 0,40 | 260 | décor | Une étagère de quatre batteries reliées en série, bornes rouges et noires, étiquettes | 🟡 repris (second passage) |
+| Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 18 | décor | Mural ; triangle jaune bordé de noir, éclair plein | ✅ |
+| Rack de batteries (`battery-rack`) | 0,80 × 0,45 × 0,40 | 260 | décor | Une étagère de quatre batteries reliées en série, bornes rouges et noires, étiquettes | ✅ |
 | Rallonge enroulée (`cable-coil`) | 0,50 × 0,05 × 0,50 | 312 | décor | Au sol, non solide ; trois boucles et la fiche | ✅ |
 | Rack de cartes électroniques (`card-rack`) | 0,50 × 0,40 × 0,35 | 270 | décor | Huit cartes à voyants (une en défaut, voyant rouge), un emplacement vide qui montre le connecteur | ✅ |
 | Carte électronique (`circuit-card`) | 0,16 × 0,012 × 0,10 | 134 | objet (`item`) | Non solide ; doigts dorés, trois puces, condensateurs, pistes. Peut aller dans un socle | ✅ |
-| Station de soudage (`soldering-station`) | 0,25 × 0,12 × 0,18 | 178 | décor | Afficheur vide, bouton, support en spirale avec le fer, éponge ; cordon du fer jusqu’à la prise en façade | 🟡 repris (second passage) |
+| Station de soudage (`soldering-station`) | 0,25 × 0,12 × 0,18 | 178 | décor | Afficheur vide, bouton, support en spirale avec le fer, éponge ; cordon du fer jusqu’à la prise en façade | ✅ |
 | Loupe lumineuse à bras (`magnifier-lamp`) | 0,40 × 0,60 × 0,30 | 230 | voyant (`lamp`) | Socle lesté, bras à ressort, tête ronde : l’anneau s’allume sur signal, lentille dessus et dessous | ✅ |
-| Multimètre (`multimeter`) | 0,13 × 0,04 × 0,17 | 272 | objet (`item`) | Couché, non solide ; écran vide en retrait, sélecteur, bornes, deux pointes de touche reliées à leur borne | 🟡 repris (second passage) |
+| Multimètre (`multimeter`) | 0,13 × 0,04 × 0,17 | 272 | objet (`item`) | Couché, non solide ; écran vide en retrait, sélecteur, bornes, deux pointes de touche reliées à leur borne | ✅ |
 | Oscilloscope (`oscilloscope`) | 0,40 × 0,22 × 0,35 | 280 | voyant (`lamp`) | L’écran s’allume sur signal ; graticule, une sinusoïde, six boutons, deux prises BNC | ✅ |
 | Multiprise (`power-strip`) | 0,35 × 0,04 × 0,07 | 102 | décor | Au sol, non solide ; quatre prises, interrupteur rouge, deux fiches branchées | ✅ |
 | Lecteur à bandes (`tape-drive`) | 0,60 × 1,70 × 0,60 | 292 | décor | Deux bobines (l’une presque pleine), tête et chemin de bande, boutons et voyants, grille | ✅ |
@@ -237,7 +237,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
 | Antenne relais, parabole | décor | Extérieur ou toit | ⬜ |
 | Paillasse, tabouret de labo, hotte aspirante, armoire à produits | décor | La table optique et l’établi existent | ⬜ |
-| Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | Poste à souder et multimètre repris (second passage) | 🟡 lot 5 |
+| Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | Poste à souder et multimètre repris, validés au second passage | ✅ lot 5 |
 | Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | ✅ lot 5 |
 | Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
 | Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ✅ lot 3 |

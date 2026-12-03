@@ -4,10 +4,11 @@
 
 Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Pages de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`), [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`).
 
-**État : implémenté et testé ; 14 modèles validés, 4 repris en attente du second passage ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; les dix-huit modèles sont validés par le concepteur (quatre après reprise) ; poussé sur `main` ; rien n’est qualifié sur matériel.**
 
 - **Revues reçues.**
   - Lot 5, premier passage : 14 « OK », 4 à reprendre, 2 retirés ([compte rendu](reviews/2026-12-03-lot-5-nouveaux-modeles.json)).
+  - Lot 5, second passage : rack de batteries, panneau danger, multimètre et station de soudage « OK » ([compte rendu](reviews/2026-12-03-lot-5-second-passage.json)).
   - Lot 4 : vingt « OK » ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
   - Second passage du lot 3 : coude, extincteur, cible, chariot « OK » ; le badge d’accès est retiré, sans migration (jamais sur `main`) ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
 - **Dix-huit modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
@@ -30,9 +31,8 @@ Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Synchronisation avec `main`** (`2698d0d`, 44 commits : moteur L00–L17, lampes LO-2/3/8, schémas v21–v24, projecteur à disquette). Fusion sans perte : seul `docs/STATUS.md` était en conflit, les deux suites d’entrées sont gardées. Après fusion : `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` 1 336 réussis, 2 ignorés (118 fichiers) ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 151 réussis sur 151 (8,9 min).
 - **Limites.** Indices figés dans la géométrie (cordons, carte en défaut, sinusoïde) ; sectionneur et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Second passage des quatre modèles repris.
-  2. Lot 6 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
-  3. Une scène Lab de présentation des lots 1 à 5.
+  1. Lot 6 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
+  2. Une scène Lab de présentation des lots 1 à 5.
 
 ## Nouveaux modèles du kit, lot 4 : ceux d’avant, indices, labo photo, échelle du robot (2026-12-03)
 
