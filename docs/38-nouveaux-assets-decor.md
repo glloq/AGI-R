@@ -516,6 +516,49 @@ Limites du lot 13 :
 - Rien ne bouge : seuls la capsule et le poste de diagnostic ont un voyant.
 - Le premier `parts-bin` du kit garde son nom ; celui du lot 13 s’appelle `robot-parts-bin`.
 
+## Lot 14 : cantine et cuisine collective, en revue
+
+Demandé par le concepteur le 2026-12-03 (piste « cantine et cuisine collective » de la proposition sur les pièces peu couvertes) ; sans doublon du réfrigérateur, du plan de travail avec évier, de la machine à café, du micro-ondes, du distributeur, de la fontaine à eau, de la table, de la chaise ni de la tasse. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (verdicts dans la collection `verdicts-decor-14`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Table de cantine à bancs (`canteen-table`) | 1,80 × 0,75 × 1,40 | 138 | décor | Plateau stratifié, deux bancs fixés au même piètement acier | 🟡 |
+| Pile de chaises empilables (`stacked-chairs`) | 0,50 × 1,30 × 0,55 | 264 | décor | Cinq coques en plastique emboîtées sur piètements chromés | 🟡 |
+| Comptoir de self (`serving-counter`) | 1,80 × 1,30 × 0,80 | 186 | voyant (`lamp`) | Meuble chauffant, trois bacs de plats, glissière à plateaux, pare-haleine ; les lampes chauffantes s’allument | 🟡 |
+| Pile de plateaux (`tray-stack`) | 0,45 × 0,35 × 0,35 | 316 | décor | Seize plateaux sur un chariot bas à roulettes | 🟡 |
+| Chariot de débarrassage (`tray-return`) | 0,70 × 1,60 × 0,60 | 458 | bloc poussable (`push-block`) | Huit glissières, quatre plateaux laissés avec assiette, tasse et couverts | 🟡 |
+| Fourneau à six feux (`industrial-stove`) | 1,20 × 0,90 × 0,80 | 396 | voyant (`lamp`) | Deux portes de four, manettes, grilles en fonte ; les flammes bleues s’allument | 🟡 |
+| Hotte de cuisine (`range-hood`) | 1,40 × 0,60 × 0,90 | 58 | voyant (`lamp`) | Hotte murale à façade inclinée, cheminée, filtres à graisse et deux lumières dessous | 🟡 |
+| Marmite de soupe (`stockpot`) | 0,45 × 0,45 × 0,45 | 192 | décor | Grande marmite ouverte, soupe, deux anses, louche | 🟡 |
+| Lave-vaisselle à capot (`dishwasher-hood`) | 0,70 × 1,50 × 0,75 | 268 | décor | Capot relevé sur ses montants, panier d’assiettes dans la cuve | 🟡 |
+| Table de préparation (`prep-table`) | 1,40 × 1,00 × 0,70 | 266 | décor | Inox à dosseret, étagère basse et bacs, planche, couteau, légumes, cul-de-poule | 🟡 |
+| Porte de chambre froide (`cold-room-door`) | 1,00 × 2,00 × 0,12 | 202 | porte (`door`, `slider`) | Vantail isolé, joints, poignée à levier, thermomètre « 04 », bouton rouge de sécurité côté intérieur | 🟡 |
+| Étagère de réserve (`dry-store-shelf`) | 1,20 × 1,80 × 0,50 | 338 | décor | Rayonnage chromé : sacs de farine, grosses boîtes, cartons, fût d’huile, plateaux | 🟡 |
+| Ardoise du menu (`menu-board`) | 0,80 × 0,60 × 0,03 | 136 | décor | Ardoise encadrée : titre, quatre plats et leurs prix à deux chiffres | 🟡 |
+| Desserte à couverts (`cutlery-station`) | 0,50 × 0,90 × 0,40 | 360 | décor | Meuble, trois godets de couverts, distributeur de serviettes, verres | 🟡 |
+| Plateau-repas abandonné (`meal-tray`) | 0,45 × 0,08 × 0,35 | 176 | décor | Assiette entamée, bol, verre, couverts, serviette froissée ; plat | 🟡 |
+| Caisses de pain (`bread-crates`) | 0,60 × 0,50 × 0,40 | 272 | décor | Deux caisses ajourées empilées, baguettes et pain rond | 🟡 |
+| Barre à casseroles (`pan-rack`) | 1,00 × 0,60 × 0,25 | 288 | décor | Barre murale, crochets, deux poêles, une casserole, louche et fouet | 🟡 |
+| Échelle à bacs gastro (`gastronorm-trolley`) | 0,50 × 1,70 × 0,65 | 386 | décor | Échelle roulante, huit glissières, cinq bacs à couvercle, poignée | 🟡 |
+| Poubelles de tri (`waste-sorting`) | 1,00 × 1,00 × 0,45 | 142 | décor | Quatre bacs aux couvercles de couleur, fentes et pictogrammes (verre, papier, emballages, déchets alimentaires) | 🟡 |
+| Fontaine à jus (`drink-dispenser`) | 0,40 × 0,60 × 0,40 | 144 | décor | Deux cuves (orange, rouge), couvercles, robinets, égouttoir | 🟡 |
+
+Total du lot : 4 986 triangles pour vingt modèles, 249 en moyenne ; le plus lourd est le chariot de débarrassage (458, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : ardoise du menu, barre à casseroles, hotte.
+- Plat, sans bloquer le robot : plateau-repas.
+- Porte de chambre froide : vantail `door`/`slider` dessiné sur ses deux faces, comme ceux du lot 11.
+
+Supports d’indices : prix de l’ardoise, thermomètre de la chambre froide, couleurs et pictogrammes des poubelles de tri.
+
+Limites du lot 14 :
+
+- Pare-haleine et cuves de la fontaine opaques : aucune transparence.
+- Rien ne bout ni ne fume ; seules les flammes et les lampes s’allument.
+- Glissières des chariots en deux faces chacune, pour tenir le budget.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

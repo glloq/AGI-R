@@ -119,7 +119,7 @@ const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drai
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
   'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating',
   'door-threshold', 'door-wedge', 'broken-glass', 'puddle', 'scattered-papers', 'weeds-tuft',
-  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray'];
+  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray', 'meal-tray'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -191,7 +191,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
-    'kit:cobweb'].includes(choice)) return 'wall';
+    'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon'].includes(choice)) return 'ceiling';
   return 'floor';
 }

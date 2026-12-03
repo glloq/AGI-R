@@ -1,5 +1,34 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 14 : cantine et cuisine collective (2026-12-03)
+
+Base `1b570d7` (= `main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (collection `verdicts-decor-14`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pour la cantine et la cuisine collective, sans doublon des modèles de pause existants.
+  - Salle : table à bancs, chaises empilées, comptoir de self, plateaux, chariot de débarrassage, desserte à couverts, plateau-repas, ardoise du menu, poubelles de tri, fontaine à jus.
+  - Cuisine : fourneau, hotte, marmite, lave-vaisselle à capot, table de préparation, porte de chambre froide, étagère de réserve, caisses de pain, barre à casseroles, échelle à bacs.
+  - Kit à 355 modèles ; 4 986 triangles pour les vingt (après faces cachées), de 58 (hotte) à 458 (chariot de débarrassage).
+  - Trois voyants `lamp` (comptoir, fourneau, hotte) ; une porte `door`/`slider` (chambre froide) ; un bloc poussable (chariot de débarrassage). Aucune mécanique nouvelle.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-14.ts`.
+  - Deux aides locales : récipient ouvert (`vessel`) et glissière en deux faces (`runner`).
+- **Studio.** Aucun changement de schéma.
+  - Trois modèles muraux.
+  - Un modèle plat non solide.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 865 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Pare-haleine et cuves opaques.
+  - Rien ne bout ni ne fume.
+- **Catalogue.** Ces vingt modèles tombent encore dans la catégorie « Décor » générale, comme les 237 précédents ; le rangement par thème reste à faire.
+- **Suite.**
+  1. Appliquer les verdicts du lot 14, du WC (quatrième passage) et de la chenille de rechange.
+  2. Ranger le catalogue par thème.
+
 ## WC allégé, `main` avancée (2026-12-03)
 
 Base `6ef08d6`, branche `claude/eloquent-volta-838q3s`. Troisième passage : [compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json). Page de revue : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).

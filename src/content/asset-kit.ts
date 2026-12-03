@@ -93,7 +93,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'diagnostic-station': '#d9dde0', 'robot-lockers': '#7d8f99', 'test-track': '#4a5258', 'track-marks': '#3a342c',
   'researcher-notebook': '#5a3a22', 'robot-parts-bin': '#2a5f9e', 'spare-track': '#3a3f44', 'eye-tray': '#3a4148',
   'robot-crate': '#a67c52',
- 
+  'canteen-table': '#e8d9a8', 'stacked-chairs': '#d9682b', 'serving-counter': '#c3ccd1', 'tray-stack': '#7b5a3c', 'tray-return': '#c3ccd1',
+  'industrial-stove': '#c3ccd1', 'range-hood': '#c3ccd1', stockpot: '#c3ccd1', 'dishwasher-hood': '#c3ccd1', 'prep-table': '#c3ccd1',
+  'cold-room-door': '#e8eef0', 'dry-store-shelf': '#9aa3a8', 'menu-board': '#8a6440', 'cutlery-station': '#c3ccd1', 'meal-tray': '#a0522d',
+  'bread-crates': '#2e7d4f', 'pan-rack': '#2c343a', 'gastronorm-trolley': '#c3ccd1', 'waste-sorting': '#5f6b75', 'drink-dispenser': '#c3ccd1',
 };
 
 const logic: MechanismType[] = [
@@ -451,6 +454,27 @@ export const kitAssets = {
   'spare-track': { label: 'Chenille de rechange', size: [0.12, 0.08, 0.4], category: 'décor', mechanisms: ['item'], decor: true },
   'eye-tray': { label: 'Plateau d’yeux-caméras', size: [0.3, 0.05, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
   'robot-crate': { label: 'Caisse d’expédition de robot', size: [0.6, 0.5, 0.6], category: 'décor', mechanisms: [], decor: true },
+  // Lot 14 : cantine et cuisine collective (docs/38).
+  'canteen-table': { label: 'Table de cantine à bancs', size: [1.8, 0.75, 1.4], category: 'décor', mechanisms: [], decor: true },
+  'stacked-chairs': { label: 'Pile de chaises empilables', size: [0.5, 1.3, 0.55], category: 'décor', mechanisms: [], decor: true },
+  'serving-counter': { label: 'Comptoir de self', size: [1.8, 1.3, 0.8], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'tray-stack': { label: 'Pile de plateaux', size: [0.45, 0.35, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'tray-return': { label: 'Chariot de débarrassage', size: [0.7, 1.6, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'industrial-stove': { label: 'Fourneau à six feux', size: [1.2, 0.9, 0.8], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'range-hood': { label: 'Hotte de cuisine', size: [1.4, 0.6, 0.9], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  stockpot: { label: 'Marmite de soupe', size: [0.45, 0.45, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'dishwasher-hood': { label: 'Lave-vaisselle à capot', size: [0.7, 1.5, 0.75], category: 'décor', mechanisms: [], decor: true },
+  'prep-table': { label: 'Table de préparation', size: [1.4, 1, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'cold-room-door': { label: 'Porte de chambre froide', size: [1, 2, 0.12], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'dry-store-shelf': { label: 'Étagère de réserve', size: [1.2, 1.8, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'menu-board': { label: 'Ardoise du menu', size: [0.8, 0.6, 0.03], category: 'décor', mechanisms: [], decor: true },
+  'cutlery-station': { label: 'Desserte à couverts', size: [0.5, 0.9, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'meal-tray': { label: 'Plateau-repas abandonné', size: [0.45, 0.08, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'bread-crates': { label: 'Caisses de pain', size: [0.6, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'pan-rack': { label: 'Barre à casseroles', size: [1, 0.6, 0.25], category: 'décor', mechanisms: [], decor: true },
+  'gastronorm-trolley': { label: 'Échelle à bacs gastro', size: [0.5, 1.7, 0.65], category: 'décor', mechanisms: [], decor: true },
+  'waste-sorting': { label: 'Poubelles de tri', size: [1, 1, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'drink-dispenser': { label: 'Fontaine à jus', size: [0.4, 0.6, 0.4], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -609,12 +633,14 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'broken-glass': 'gloss', puddle: 'gloss', 'scattered-papers': 'matte',
   'weeds-tuft': 'matte', 'hanging-neon': 'metal',
   'leaking-barrel': 'paint', 'smashed-crate': 'matte',
- 
   'wake-pod': 'gloss',
   'diagnostic-station': 'gloss', 'robot-lockers': 'metal', 'test-track': 'matte', 'track-marks': 'matte',
   'researcher-notebook': 'matte', 'robot-parts-bin': 'gloss', 'spare-track': 'matte', 'eye-tray': 'metal',
   'robot-crate': 'matte',
- 
+  'canteen-table': 'matte', 'stacked-chairs': 'gloss', 'serving-counter': 'metal', 'tray-stack': 'gloss', 'tray-return': 'metal',
+  'industrial-stove': 'metal', 'range-hood': 'metal', stockpot: 'metal', 'dishwasher-hood': 'metal', 'prep-table': 'metal',
+  'cold-room-door': 'gloss', 'dry-store-shelf': 'metal', 'menu-board': 'matte', 'cutlery-station': 'metal', 'meal-tray': 'gloss',
+  'bread-crates': 'gloss', 'pan-rack': 'metal', 'gastronorm-trolley': 'metal', 'waste-sorting': 'gloss', 'drink-dispenser': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
