@@ -97,7 +97,7 @@ Lecture :
 - `tests/profile-advisor.test.ts` : cadence tenue → aucun conseil, puis plus d'observation ; 13 images par seconde → un seul conseil, après l'attente et une fenêtre ; démarrage, pauses, à-coups isolés ignorés ; jugement par rapport à la cadence visée (30 en Qualité) ; une moitié de fenêtre lente ne suffit pas ; expiration, horloge reculée et valeurs illisibles ; taille de la vue ; profil de départ.
 - `tests/e2e/profile.spec.ts` :
   1. Player en rendu logiciel : « Économique » dès l'ouverture, annoncé, vue dessinée à 0,65 ; le choix « Normal » du joueur s'applique, fait disparaître la phrase, tient au rechargement ; le Lab le reprend.
-  2. Player avec une carte annoncée, vue 1920×1080 : « Normal » d'abord, « Économique » une fois la mesure faite, gardé au rechargement, oublié en 1280×720.
+  2. Player avec une carte annoncée, vue 1280×720, chaque image retenue 80 ms par le test une fois la salle jouable : « Normal » d'abord, « Économique » une fois la mesure faite, gardé au rechargement, oublié en 800×450. Le ralentissement est imposé par le test : la première version comptait sur la lenteur du rendu logiciel en 1920×1080, vraie dans le conteneur de développement (13 images par seconde) et fausse sur le runner de la CI, où le test a échoué à chaque passage jusqu'à cette correction.
 
 ## 7. Écarts avec la proposition M2 et limites
 

@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## CI : test du profil initial rendu indépendant de la vitesse du runner (2026-12-03)
+
+Base `ff2ba85` (`main`), branche `claude/eloquent-shannon-py7f6e`.
+
+**État : corrigé et testé ici ; résultat de la CI à lire sur le commit de cette entrée.**
+
+- **Constat** : le travail « e2e reste 4/5 » de la CI échouait depuis le commit `05d5e62` (profil graphique d'un premier lancement), sur la branche puis sur `main` après la fusion. La CI n'avait pas été consultée pendant le chantier : les suites étaient jouées dans le conteneur de développement seulement. C'est une erreur de méthode, et l'entrée de fusion ci-dessous annonçait à tort « tous les tests passent ».
+- **Test en cause** : `tests/e2e/profile.spec.ts`, « carte graphique annoncée : Normal d'abord, Économique après quelques secondes sous la cadence ». Il attendait que le rendu logiciel soit trop lent en « Normal » à 1920×1080. Vrai dans le conteneur (13 images par seconde), faux sur le runner : le profil y restait `default` pendant 60 s, trois essais sur trois, dans les six passages dont le journal a pu être lu.
+- **Reproduction** : dans le conteneur, une vue de 640×360 tient 20,1 images par seconde en « Normal » et le profil reste `default` après 20 s de rotation, comme sur le runner. Avec chaque image retenue 80 ms : 10,3 images par seconde, bascule en « Économique » mesuré.
+- **Correction, dans le test seulement** : il simule lui-même la machine trop lente (chaque image dessinée retient la page 80 ms, une fois la salle jouable) et n'utilise plus la taille de la vue pour être lent (1280×720, puis 800×450 pour la vue « nettement plus petite »). Le moteur n'est pas modifié : sur une machine qui tient la cadence, ne rien changer est le comportement voulu.
+- **Non établi** : la cadence réelle du runner en 1920×1080 n'a pas été mesurée (l'artefact d'échec de la CI n'est pas joignable d'ici). L'explication repose sur la reproduction ci-dessus.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `profile.spec.ts` joué 4 fois de suite, 8 réussis sur 8.
+
 ## Chantier du moteur : synchronisation avec `main` et fusion (2026-12-03)
 
 Branche `claude/eloquent-shannon-py7f6e`, 40 commits d'avance sur `main` (`7ec4b61`), aucun de retard : `main` n'a rien reçu depuis la dernière fusion dans la branche (`4111081`), il n'y avait rien à synchroniser. Vue d'ensemble du chantier : [docs/engine/README.md](engine/README.md) ; décisions, limites, état des lots L00 à L17 et feuille de route : [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
