@@ -1,5 +1,35 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 11 : portes, sas et trappes (2026-12-03)
+
+Base `21a028c`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 11](https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP) (collection `verdicts-decor-11`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel. Le lot 10 attend aussi ses verdicts.**
+
+- **Vingt modèles procéduraux** autour des ouvertures, sans mécanique nouvelle.
+  - Kit à 317 modèles ; 2 817 triangles pour les vingt, de 18 (seuil, cale) à 440 (porte étanche).
+  - **Neuf vantaux `door`/`slider`.** Porte en bois, porte vitrée, coffre-fort rond, porte étanche, porte de sas, rideau métallique, grille de cellule, trappe de sol, portes palières. Chacun est dessiné sur ses deux faces, puisque le moteur déplace toute l’entité.
+  - **Onze cadres et accessoires fixes.** L’huisserie, l’encadrement de sas et le palier d’ascenseur sont à la taille de leur vantail. Leurs collisions (`kitColliders`) couvrent montants et traverse et laissent l’ouverture libre.
+  - **Quatre voyants `lamp`.** Encadrement de sas, pupitre de cycle, lecteur de badge, palier d’ascenseur.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-11.ts`.
+- **Studio.** Aucun changement de schéma.
+  - Quatre modèles muraux.
+  - Seuil et cale plats.
+  - Nouvelle liste `passable` pour le rideau à lanières, non solide.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 672 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Pas de rotation sur gonds ni d’iris : les vantaux coulissent ou montent.
+  - Volant, taquets et cadran figés.
+  - Verres opaques.
+  - Aucun de ces modèles n’est posé dans une salle.
+- **Suite.**
+  1. Appliquer les verdicts des lots 10 et 11.
+  2. Scène Lab montrant chaque vantail dans son cadre, ouvert et fermé.
+
 ## Nouveaux modèles du kit, lot 10 : sanitaires et structure (2026-12-03)
 
 Base `67f2429`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (collection `verdicts-decor-10`).

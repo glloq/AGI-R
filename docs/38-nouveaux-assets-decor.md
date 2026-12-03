@@ -401,6 +401,60 @@ Limites du lot 10 :
 - Rideau de douche, ouvrant de la fenêtre et témoin de la cabine figés dans la géométrie ; seul le témoin s’allume.
 - Gaine non praticable : le robot ne peut pas y entrer (piste « Échelle du robot » à part).
 
+## Lot 11 : portes, sas et trappes, en revue
+
+Demandé par le concepteur le 2026-12-03 (« portes, sas, trappes… en rapport avec une ouverture ») ; sans doublon de la porte industrielle, de la porte coupe-feu, du rideau métallique à lames d’optique, de la trappe de sortie, de la trappe de visite ni de la plaque d’égout. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 11](https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP) (verdicts dans la collection `verdicts-decor-11`).
+
+Deux familles :
+
+- **Neuf vantaux** (`door`, `slider`, catégorie structure). Le mécanisme de porte déplace toute l’entité de sa course quand le signal est vrai ; un vantail ne porte donc ni cadre ni mur. Il est dessiné sur ses deux faces et se choisit comme modèle d’une porte dans le Studio ou le Lab.
+- **Onze cadres et accessoires**, fixes. L’huisserie, l’encadrement de sas et le palier d’ascenseur ont des collisions sur les montants et la traverse seulement : le robot passe dans l’ouverture. Chaque cadre a la taille de son vantail :
+
+| Cadre | Ouverture (m) | Vantail |
+|---|---|---|
+| Huisserie de porte | 0,96 × 2,14 | porte en bois, porte vitrée (1,00 m, recouvre les chambranles) |
+| Encadrement de sas | 1,40 × 2,41 | porte de sas |
+| Encadrement palier d’ascenseur | 1,00 × 2,10 | portes palières |
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Porte en bois à panneaux (`wooden-door`) | 1,00 × 2,20 × 0,05 | 140 | vantail (`door`, `slider`) | Quatre panneaux en relief sur chaque face, béquilles, entrée de clé | 🟡 |
+| Porte vitrée coulissante (`glass-door`) | 1,00 × 2,20 × 0,05 | 144 | vantail (`door`, `slider`) | Cadre aluminium, verre dépoli avec bande de repérage, barres de tirage sur entretoises | 🟡 |
+| Porte de coffre-fort ronde (`vault-door`) | 1,40 × 1,40 × 0,35 | 318 | vantail (`door`, `slider`) | Disque épais, huit têtes de pênes, moyeu, volant à six branches, cadran de combinaison | 🟡 |
+| Porte étanche à volant (`bulkhead-door`) | 0,80 × 1,80 × 0,12 | 440 | vantail (`door`, `slider`) | Coins arrondis, quatre taquets, hublot et volant rouge sur chaque face | 🟡 |
+| Porte de sas pressurisé (`airlock-door`) | 1,40 × 2,40 × 0,15 | 102 | vantail (`door`, `slider`) | Bande de chevrons, fente de vision, deux raidisseurs, numéro « 02 » | 🟡 |
+| Rideau métallique à lames (`rollup-door`) | 2,00 × 2,20 × 0,08 | 214 | vantail (`door`, `slider`) | Quatorze lames, barre basse, serrure et poignées | 🟡 |
+| Grille de cellule (`cell-bars`) | 1,00 × 2,10 × 0,06 | 176 | vantail (`door`, `slider`) | Cadre, traverse, sept barreaux ronds, boîtier de serrure | 🟡 |
+| Trappe de sol (`floor-hatch`) | 0,80 × 0,06 × 0,80 | 114 | vantail (`door`, `slider`) | Tôle à pointes de diamant, poignée encastrée, deux charnières | 🟡 |
+| Portes palières d’ascenseur (`elevator-doors`) | 1,00 × 2,10 × 0,06 | 44 | vantail (`door`, `slider`) | Deux vantaux inox et leur joint, panneaux, autocollants d’avertissement | 🟡 |
+| Huisserie de porte (`door-frame`) | 1,20 × 2,30 × 0,20 | 142 | décor | Montants, traverse, chambranles sur les deux faces, trois paumelles, gâche, seuil, numéro ; passage libre | 🟡 |
+| Encadrement de sas (`airlock-frame`) | 2,00 × 2,80 × 0,50 | 216 | voyant (`lamp`) | Les deux gyrophares et le voyant vert s’allument sur signal ; montants épais, chevrons, boîtier de commande ; passage libre | 🟡 |
+| Pupitre de cycle de sas (`airlock-panel`) | 0,30 × 0,40 × 0,08 | 120 | voyant (`lamp`) | La barre d’état s’allume sur signal ; manomètre, bouton de cycle vert, chevrons | 🟡 |
+| Lecteur de badge (`badge-reader`) | 0,08 × 0,14 × 0,04 | 28 | voyant (`lamp`) | La diode verte s’allume sur signal ; plage de lecture et ondes sans contact | 🟡 |
+| Interphone de porte (`intercom`) | 0,12 × 0,25 × 0,04 | 78 | décor | Caméra, grille de haut-parleur, étiquette, bouton d’appel | 🟡 |
+| Rideau à lanières (`strip-curtain`) | 1,20 × 2,10 × 0,05 | 112 | décor, traversable | Rail et dix lanières qui se recouvrent ; le robot passe à travers | 🟡 |
+| Seuil de porte en rampe (`door-threshold`) | 1,00 × 0,04 × 0,30 | 18 | décor | Rampe aluminium à rainures antidérapantes ; plate, sans bloquer le robot | 🟡 |
+| Cale de porte (`door-wedge`) | 0,06 × 0,04 × 0,14 | 18 | objet (`item`) | Cale en caoutchouc à trois nervures | 🟡 |
+| Porte murée (`bricked-doorway`) | 1,20 × 2,30 × 0,25 | 150 | décor | Ancien cadre en bois, briques en quinconce, deux briques sombres, croix rouge | 🟡 |
+| Guichet passe-plat (`pass-through-hatch`) | 0,60 × 0,50 × 0,30 | 162 | décor | Tablette sur consoles, volet dépoli à moitié levé, sonnette, plaque | 🟡 |
+| Encadrement palier d’ascenseur (`elevator-landing`) | 1,60 × 2,50 × 0,20 | 81 | voyant (`lamp`) | La flèche de l’indicateur et les boutons d’appel s’allument sur signal ; indicateur « 3 » ; passage libre | 🟡 |
+
+Total du lot : 2 817 triangles pour vingt modèles, 141 en moyenne ; le plus lourd est la porte étanche (440, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : pupitre de sas, lecteur de badge, interphone, guichet.
+- Plats, sans bloquer le robot : seuil, cale.
+- Traversable : rideau à lanières.
+
+Supports d’indices : numéro « 02 » de la porte de sas, indicateur « 3 » du palier, cadran du coffre, voyants du sas et du lecteur, briques sombres de la porte murée.
+
+Limites du lot 11 :
+
+- Les vantaux coulissent ou montent comme toute porte du moteur : pas de rotation sur des gonds, pas d’ouverture en iris.
+- Le volant, les taquets et le cadran sont figés ; seule la porte entière bouge.
+- Verres opaques et dépolis.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

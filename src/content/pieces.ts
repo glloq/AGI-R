@@ -115,7 +115,10 @@ const raised: Partial<Record<KitAssetId, number>> = {
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
   'floor-nightlight', 'instant-photo', 'sticky-note', 'floor-arrow', 'cable-protector',
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
-  'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating'];
+  'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating',
+  'door-threshold', 'door-wedge'];
+/** Decor the robot walks through (strip curtain). */
+const passable: readonly KitAssetId[] = ['strip-curtain'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -139,7 +142,7 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     const info = kitAssets[asset];
     if (!info) throw new Error(`Élément inconnu : ${choice}`);
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
-    const solid = raised[asset] === undefined && !flat.includes(asset);
+    const solid = raised[asset] === undefined && !flat.includes(asset) && !passable.includes(asset);
     const colliders = solid ? kitColliders(asset, info.size) : undefined;
     return {
       id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
@@ -186,7 +189,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:first-aid-cabinet', 'kit:eye-chart', 'kit:defibrillator', 'kit:xray-viewer',
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
-    'kit:industrial-window'].includes(choice)) return 'wall';
+    'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow'].includes(choice)) return 'ceiling';
   return 'floor';
 }

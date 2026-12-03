@@ -13,6 +13,7 @@ import { decorLot7Builders } from './assets-decor-7';
 import { decorLot8Builders } from './assets-decor-8';
 import { decorLot9Builders } from './assets-decor-9';
 import { decorLot10Builders } from './assets-decor-10';
+import { decorLot11Builders } from './assets-decor-11';
 
 export type { KitParts, KitSpec } from './parts';
 
@@ -2655,4 +2656,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   ...decorLot8Builders,
   ...decorLot9Builders,
   ...decorLot10Builders,
+  ...decorLot11Builders,
 };

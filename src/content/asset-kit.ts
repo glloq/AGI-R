@@ -79,6 +79,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'restroom-sign': '#2a5f9e', 'steel-column': '#5f7a8c', 'truss-beam': '#c0582b', 'duct-straight': '#b9c2c7',
   'duct-elbow': '#b9c2c7', 'fire-door': '#b8322a', 'guard-rail': '#e2b13c', 'cage-ladder': '#e2b13c',
   'floor-grating': '#7d8790', 'dry-riser': '#c0392b', 'industrial-window': '#3a4148',
+  'wooden-door': '#8a5a3a', 'glass-door': '#b9c2c7', 'vault-door': '#7d8790', 'bulkhead-door': '#5f7a6c',
+  'airlock-door': '#c9ced2', 'rollup-door': '#9aa3a9', 'cell-bars': '#3a4148', 'floor-hatch': '#7d8790',
+  'elevator-doors': '#b9c2c7', 'door-frame': '#d9d4c7', 'airlock-frame': '#5f6b75', 'airlock-panel': '#d9dde0',
+  'badge-reader': '#3a4148', intercom: '#b9c2c7', 'strip-curtain': '#a9c4cc', 'door-threshold': '#b9c2c7',
+  'door-wedge': '#e8742b', 'bricked-doorway': '#c9c3b8', 'pass-through-hatch': '#d9d4c7', 'elevator-landing': '#b9c2c7',
 };
 
 const logic: MechanismType[] = [
@@ -394,6 +399,27 @@ export const kitAssets = {
   'floor-grating': { label: 'Caillebotis', size: [1, 0.04, 1], category: 'structure', mechanisms: [], decor: true },
   'dry-riser': { label: 'Colonne sèche', size: [0.5, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
   'industrial-window': { label: 'Fenêtre d’atelier', size: [1.5, 1.2, 0.12], category: 'structure', mechanisms: [], decor: true },
+  // Lot 11 : portes, sas et trappes (docs/38). Les vantaux suivent le signal de leur porte ; les cadres restent en place.
+  'wooden-door': { label: 'Porte en bois à panneaux', size: [1, 2.2, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'glass-door': { label: 'Porte vitrée coulissante', size: [1, 2.2, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'vault-door': { label: 'Porte de coffre-fort ronde', size: [1.4, 1.4, 0.35], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'bulkhead-door': { label: 'Porte étanche à volant', size: [0.8, 1.8, 0.12], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'airlock-door': { label: 'Porte de sas pressurisé', size: [1.4, 2.4, 0.15], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'rollup-door': { label: 'Rideau métallique à lames', size: [2, 2.2, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'cell-bars': { label: 'Grille de cellule', size: [1, 2.1, 0.06], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'floor-hatch': { label: 'Trappe de sol', size: [0.8, 0.06, 0.8], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'elevator-doors': { label: 'Portes palières d’ascenseur', size: [1, 2.1, 0.06], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'door-frame': { label: 'Huisserie de porte', size: [1.2, 2.3, 0.2], category: 'structure', mechanisms: [], decor: true },
+  'airlock-frame': { label: 'Encadrement de sas', size: [2, 2.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'airlock-panel': { label: 'Pupitre de cycle de sas', size: [0.3, 0.4, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'badge-reader': { label: 'Lecteur de badge', size: [0.08, 0.14, 0.04], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  intercom: { label: 'Interphone de porte', size: [0.12, 0.25, 0.04], category: 'décor', mechanisms: [], decor: true },
+  'strip-curtain': { label: 'Rideau à lanières', size: [1.2, 2.1, 0.05], category: 'structure', mechanisms: [], decor: true },
+  'door-threshold': { label: 'Seuil de porte en rampe', size: [1, 0.04, 0.3], category: 'structure', mechanisms: [], decor: true },
+  'door-wedge': { label: 'Cale de porte', size: [0.06, 0.04, 0.14], category: 'décor', mechanisms: ['item'], decor: true },
+  'bricked-doorway': { label: 'Porte murée', size: [1.2, 2.3, 0.25], category: 'structure', mechanisms: [], decor: true },
+  'pass-through-hatch': { label: 'Guichet passe-plat', size: [0.6, 0.5, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'elevator-landing': { label: 'Encadrement palier d’ascenseur', size: [1.6, 2.5, 0.2], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -475,6 +501,15 @@ export function kitColliders(asset: KitAssetId, size: readonly [number, number, 
     // Top, drawer block (right) and panel leg (left): the robot passes under the free middle.
     return [box([0, 0.94, 0], [1, 1, 1]), box([0.67, 0, 0.04], [0.97, 0.94, 0.96]), box([0, 0, 0.04], [0.05, 0.94, 0.96]), box([0.06, 0.52, 0.04], [0.64, 0.94, 0.09])];
   }
+  // Frames (lot 11): jambs and head only, the opening stays free for the robot.
+  const frames: Partial<Record<KitAssetId, [jamb: number, head: number]>> = {
+    'door-frame': [0.1, 0.93], 'airlock-frame': [0.15, 0.86], 'elevator-landing': [0.1875, 0.84],
+  };
+  const frame = frames[asset];
+  if (frame) {
+    const [jamb, head] = frame;
+    return [box([0, 0, 0], [jamb, 1, 1]), box([1 - jamb, 0, 0], [1, 1, 1]), box([jamb, head, 0], [1 - jamb, 1, 1])];
+  }
   if (asset === 'chair') {
     const leg = 0.08 * Math.min(w, d);
     return [box([0, 0.47, 0], [1, 0.53, 1]), box([0, 0.53, 0.88], [1, 1, 1]), ...legs(leg / 2, leg, 0.47)];
@@ -534,6 +569,11 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'restroom-sign': 'gloss', 'steel-column': 'metal', 'truss-beam': 'metal', 'duct-straight': 'metal', 'duct-elbow': 'metal',
   'fire-door': 'paint', 'guard-rail': 'metal', 'cage-ladder': 'metal', 'floor-grating': 'metal', 'dry-riser': 'paint',
   'industrial-window': 'metal',
+  'wooden-door': 'matte', 'glass-door': 'metal', 'vault-door': 'metal', 'bulkhead-door': 'paint', 'airlock-door': 'paint',
+  'rollup-door': 'metal', 'cell-bars': 'metal', 'floor-hatch': 'metal', 'elevator-doors': 'metal', 'door-frame': 'matte',
+  'airlock-frame': 'paint', 'airlock-panel': 'gloss', 'badge-reader': 'gloss', intercom: 'metal', 'strip-curtain': 'gloss',
+  'door-threshold': 'metal', 'door-wedge': 'matte', 'bricked-doorway': 'matte', 'pass-through-hatch': 'matte',
+  'elevator-landing': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
