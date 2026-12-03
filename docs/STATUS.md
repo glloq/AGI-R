@@ -16,7 +16,7 @@ Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avance
 - **Vérification.**
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
   - `npm test` : 1 396 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
-  - E2E_LOT6
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `a3bef47` : 151 réussis sur 151 (7,9 min).
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie ; armoire à pharmacie sans vitre (cadres seuls) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
