@@ -2,7 +2,7 @@
 
 ## Nouveaux modèles du kit, lot 3 : reprises après la revue (2026-12-03)
 
-Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](LOT3B_URL) (collection `verdicts-decor-3b`).
+Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`).
 
 **État : implémenté et testé ; en attente du second verdict sur les cinq modèles repris ; rien n’est qualifié sur matériel.**
 

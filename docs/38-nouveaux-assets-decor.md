@@ -87,7 +87,7 @@ Limites du lot 2 :
 
 Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
 
-Premier passage : 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage sur les cinq modèles repris : [Lot 3 — second passage](LOT3B_URL) (collection `verdicts-decor-3b`), ancienne forme à côté de la nouvelle.
+Premier passage : 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage sur les cinq modèles repris : [Lot 3 — second passage](https://claude.ai/artifact/2FtWncwhfSdSJY4Qmg2BJW) (collection `verdicts-decor-3b`), ancienne forme à côté de la nouvelle.
 
 Le bidon (`plastic-drum`), la paire de bottes (`rubber-boots`) et le sac de couchage (`sleeping-bag`) sont retirés du kit à la demande du concepteur ; jamais livrés sur `main` : aucune migration.
 
