@@ -1,5 +1,29 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 6 : infirmerie (2026-12-03)
+
+Base `14a4311` (`main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 6](https://claude.ai/artifact/SkhC1y4bQbpDzcxziQsspK) (collection `verdicts-decor-6`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Vingt modèles procéduraux** pour une infirmerie, tous sans mécanique nouvelle.
+  - Kit à 225 modèles ; 4 624 triangles pour les vingt, de 54 (trousse murale) à 388 (pied à perfusion, fauteuil roulant).
+  - Quatre voyants `lamp` : moniteur (écran), défibrillateur (bandeau), lampe d’examen, négatoscope.
+  - Deux objets saisissables (stéthoscope, flacons) ; quatre blocs poussables (brancard, fauteuil roulant, chariot de soins, bouteille d’oxygène).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-6.ts`. Aides locales : piètement à cinq roulettes (perfusion, lampe), croix, E d’acuité, cœur.
+- **Supports d’indices.** Pesée sur les fléaux, orientation des E, couleurs des tiroirs et des étiquettes, clé sur la radio.
+- **Studio.** Quatre modèles muraux ; deux modèles plats non solides. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 396 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - E2E_LOT6
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; armoire à pharmacie sans vitre (cadres seuls) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdict du lot 6, puis reprises.
+  2. Pistes restantes de docs/38 (labo scientifique, sanitaires, serre, abandon).
+  3. Une scène Lab de présentation des lots 1 à 6.
+
 ## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
 
 Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Pages de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`), [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`).

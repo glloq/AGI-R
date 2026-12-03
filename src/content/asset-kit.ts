@@ -54,6 +54,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'disconnect-switch': '#b9c2c7', 'danger-sign': '#e2b13c', 'battery-rack': '#5e6f78', 'cable-coil': '#e07b24', 'card-rack': '#3a4148',
   'circuit-card': '#2f6b3a', 'soldering-station': '#2a5f9e', 'magnifier-lamp': '#e8eef0', multimeter: '#e2b13c', oscilloscope: '#8a949a',
   'power-strip': '#e8eef0', 'tape-drive': '#c9c5b8', compressor: '#c0392b', pump: '#6c7a83', boiler: '#f08a24',
+  'hospital-bed': '#5a8fb0', 'iv-stand': '#e8eef0', stretcher: '#3a7d8c', 'first-aid-cabinet': '#e8eef0',
+  'medicine-cabinet': '#e8eef0', 'folding-screen': '#a9c9d8', wheelchair: '#2a3f5f', 'medical-scale': '#e8eef0',
+  'eye-chart': '#f4f4f0', stethoscope: '#2a5f9e', 'pill-bottles': '#a0581e', 'patient-monitor': '#d9dde0',
+  defibrillator: '#2e9e5b', 'medical-waste-bin': '#f2c230', 'exam-lamp': '#e8eef0', 'hand-basin': '#bfe0e6',
+  'treatment-cart': '#5a8fb0', 'xray-viewer': '#d9dde0', crutches: '#9aa3a9', 'oxygen-cylinder': '#3f8f6a',
 };
 
 const logic: MechanismType[] = [
@@ -272,6 +277,27 @@ export const kitAssets = {
   compressor: { label: 'Compresseur', size: [0.7, 0.6, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
   pump: { label: 'Pompe', size: [0.6, 0.4, 0.3], category: 'décor', mechanisms: [], decor: true },
   boiler: { label: 'Chaudière murale', size: [0.6, 1.2, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  // Lot 6 : infirmerie (docs/38).
+  'hospital-bed': { label: 'Lit médicalisé', size: [0.95, 0.95, 2.1], category: 'décor', mechanisms: [], decor: true },
+  'iv-stand': { label: 'Pied à perfusion', size: [0.55, 1.9, 0.55], category: 'décor', mechanisms: [], decor: true },
+  stretcher: { label: 'Brancard', size: [0.62, 0.9, 1.95], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'first-aid-cabinet': { label: 'Trousse de secours murale', size: [0.36, 0.42, 0.14], category: 'décor', mechanisms: [], decor: true },
+  'medicine-cabinet': { label: 'Armoire à pharmacie', size: [0.7, 1.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'folding-screen': { label: 'Paravent', size: [1.5, 1.7, 0.42], category: 'décor', mechanisms: [], decor: true },
+  wheelchair: { label: 'Fauteuil roulant', size: [0.65, 0.92, 0.95], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'medical-scale': { label: 'Balance à toise', size: [0.42, 1.95, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'eye-chart': { label: 'Échelle d’acuité visuelle', size: [0.32, 0.56, 0.012], category: 'décor', mechanisms: [], decor: true },
+  stethoscope: { label: 'Stéthoscope', size: [0.28, 0.03, 0.24], category: 'décor', mechanisms: ['item'], decor: true },
+  'pill-bottles': { label: 'Flacons de médicaments', size: [0.16, 0.11, 0.07], category: 'décor', mechanisms: ['item'], decor: true },
+  'patient-monitor': { label: 'Moniteur de surveillance', size: [0.36, 0.3, 0.24], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  defibrillator: { label: 'Défibrillateur mural', size: [0.36, 0.44, 0.16], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'medical-waste-bin': { label: 'Poubelle à déchets de soins', size: [0.36, 0.5, 0.34], category: 'décor', mechanisms: [], decor: true },
+  'exam-lamp': { label: 'Lampe d’examen sur pied', size: [0.5, 1.7, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'hand-basin': { label: 'Lave-mains sur colonne', size: [0.55, 1.35, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'treatment-cart': { label: 'Chariot de soins', size: [0.65, 1, 0.48], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'xray-viewer': { label: 'Négatoscope', size: [0.8, 0.55, 0.1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  crutches: { label: 'Béquilles', size: [0.32, 1.25, 0.25], category: 'décor', mechanisms: [], decor: true },
+  'oxygen-cylinder': { label: 'Bouteille d’oxygène sur chariot', size: [0.35, 1.2, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -393,6 +419,9 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'old-robot': 'metal', 'photo-enlarger': 'metal',
   transformer: 'paint', 'battery-rack': 'metal', 'card-rack': 'metal', 'circuit-card': 'matte', 'cable-coil': 'gloss',
   oscilloscope: 'gloss', multimeter: 'gloss', 'tape-drive': 'gloss', compressor: 'gloss', pump: 'metal', boiler: 'gloss',
+  'iv-stand': 'metal', crutches: 'metal', 'medical-scale': 'gloss', 'patient-monitor': 'gloss', defibrillator: 'gloss',
+  'medical-waste-bin': 'gloss', 'hand-basin': 'gloss', 'treatment-cart': 'gloss', 'oxygen-cylinder': 'gloss', stethoscope: 'gloss',
+  'pill-bottles': 'gloss', 'eye-chart': 'matte', 'folding-screen': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
