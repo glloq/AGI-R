@@ -1,0 +1,899 @@
+<title>Revue des modèles 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: a scrolling catalogue of model cards on the left, a sticky inspection bench (3D view,
+     measures, verdict) on the right; on a phone the bench opens over the catalogue. */
+  :root {
+    --bg: #eef1f3; --surface: #ffffff; --sunken: #e3e8eb; --line: #cfd7dc; --fg: #182227; --muted: #56646c;
+    --accent: #14708f; --accent-fg: #ffffff; --stage: #d3dbe0; --stage-line: #a9b6bd;
+    --ok: #23794a; --rework: #9a6a05; --redo: #b84f16; --remove: #a32c3d; --clash: #b0127a;
+    --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12181b; --surface: #1b2327; --sunken: #232d32; --line: #33414a; --fg: #e6edf0; --muted: #9aaab3;
+      --accent: #58bfdf; --accent-fg: #06222c; --stage: #56646c; --stage-line: #77878f;
+      --ok: #5fcf91; --rework: #e8b84a; --redo: #f08a55; --remove: #f07a8a; --clash: #ff7fd0; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12181b; --surface: #1b2327; --sunken: #232d32; --line: #33414a; --fg: #e6edf0; --muted: #9aaab3;
+    --accent: #58bfdf; --accent-fg: #06222c; --stage: #56646c; --stage-line: #77878f;
+    --ok: #5fcf91; --rework: #e8b84a; --redo: #f08a55; --remove: #f07a8a; --clash: #ff7fd0; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+  .wrap { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 20px 48px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; font-weight: 600; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+  h2 { font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; }
+  p { margin: 0; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .intro { display: grid; gap: 14px; margin-bottom: 18px; }
+  .intro .lead { max-width: 74ch; color: var(--muted); }
+  .figures { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+  .figure b { font-family: var(--mono); font-weight: 500; font-size: 1.25rem; }
+  .figure span { color: var(--muted); margin-left: 6px; }
+  .progress { display: grid; gap: 6px; }
+  .bar { display: flex; height: 8px; background: var(--sunken); border-radius: 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; }
+  .bar .ok { background: var(--ok); } .bar .rework { background: var(--rework); } .bar .redo { background: var(--redo); } .bar .remove { background: var(--remove); }
+  .progress-line { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; justify-content: space-between; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 0.86rem; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+  .sync { font-size: 0.86rem; color: var(--muted); }
+  .sync[data-state="saved"] { color: var(--ok); } .sync[data-state="error"], .sync[data-state="local"] { color: var(--redo); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 460px); gap: 22px; align-items: start; }
+  .browser { min-width: 0; display: grid; gap: 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .toolbar label { display: grid; gap: 2px; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .toolbar select, .toolbar input { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; min-width: 0; font-size: 0.9rem; text-transform: none; letter-spacing: 0; color: var(--fg); }
+  .toolbar input { width: 11rem; }
+  .count { margin-left: auto; color: var(--muted); font-size: 0.86rem; align-self: end; padding-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 12px; }
+  .empty { padding: 28px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); text-align: center; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; grid-template-rows: auto 1fr auto; }
+  .card[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .thumb { position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--stage); aspect-ratio: 4 / 3; }
+  .thumb canvas { display: block; width: 100%; height: 100%; }
+  .flag { position: absolute; left: 8px; top: 8px; font-size: 0.72rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; background: var(--surface); border: 1px solid currentColor; }
+  .flag[data-v="ok"] { color: var(--ok); } .flag[data-v="rework"] { color: var(--rework); } .flag[data-v="redo"] { color: var(--redo); } .flag[data-v="remove"] { color: var(--remove); }
+  .card-body { padding: 9px 10px 4px; display: grid; gap: 4px; align-content: start; }
+  .card-title { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .card-id { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); overflow-wrap: anywhere; }
+  .card-stats { font-family: var(--mono); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 0.72rem; padding: 1px 6px; border-radius: 4px; background: var(--sunken); color: var(--muted); white-space: nowrap; }
+  .chip.clash { color: var(--clash); background: color-mix(in srgb, var(--clash) 12%, var(--surface)); }
+  .chip.heavy { color: var(--redo); background: color-mix(in srgb, var(--redo) 12%, var(--surface)); }
+  .verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 8px 10px 10px; }
+  .verdicts button { border: 1px solid var(--line); background: var(--surface); border-radius: 5px; padding: 5px 4px; font-size: 0.8rem; line-height: 1.2; }
+  .verdicts button:hover { border-color: var(--muted); }
+  .verdicts button[aria-pressed="true"] { color: var(--surface); font-weight: 600; }
+  .verdicts button[data-v="ok"][aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+  .verdicts button[data-v="rework"][aria-pressed="true"] { background: var(--rework); border-color: var(--rework); }
+  .verdicts button[data-v="redo"][aria-pressed="true"] { background: var(--redo); border-color: var(--redo); }
+  .verdicts button[data-v="remove"][aria-pressed="true"] { background: var(--remove); border-color: var(--remove); }
+
+  .bench { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100dvh - 24px); overflow-y: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; }
+  .bench > * { flex: none; }
+  .bench-head { display: flex; gap: 8px; align-items: start; }
+  .bench-head > div { min-width: 0; flex: 1; }
+  .bench-title { font-size: 1.1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .icon-btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; min-width: 34px; height: 34px; padding: 0 8px; }
+  .icon-btn:hover { border-color: var(--muted); }
+  .close-bench { display: none; }
+  .stage { position: relative; background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--stage) 78%, white), var(--stage)); border-radius: 8px; aspect-ratio: 3 / 2; max-width: 100%; overflow: hidden; }
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .stage canvas:active { cursor: grabbing; }
+  .stage-note { position: absolute; left: 8px; bottom: 6px; font-size: 0.72rem; color: #1b2327; background: rgba(255, 255, 255, 0.6); padding: 1px 6px; border-radius: 4px; pointer-events: none; }
+  .view-tools { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; background: var(--surface); padding: 5px 10px; font-size: 0.86rem; }
+  .seg button + button { border-left: 1px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  .check { display: inline-flex; gap: 5px; align-items: center; font-size: 0.86rem; }
+  .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px 14px; margin: 0; }
+  .measures div { min-width: 0; }
+  .measures dt { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .measures dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .findings { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+  .findings li.clash { color: var(--clash); } .findings li.heavy { color: var(--redo); } .findings li.good { color: var(--ok); }
+  .note-small { font-size: 0.82rem; color: var(--muted); }
+  .bench .verdicts { grid-template-columns: repeat(4, 1fr); padding: 0; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; }
+  .warn { color: var(--remove); font-size: 0.86rem; }
+  kbd { font-family: var(--mono); font-size: 0.78rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg); }
+
+  .done { margin-top: 26px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 10px; }
+  .done-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .btn { border: 1px solid var(--accent); background: var(--accent); color: var(--accent-fg); border-radius: 6px; padding: 7px 14px; font-weight: 600; }
+  .export { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 0.78rem; }
+  .loading { padding: 40px 0; color: var(--muted); }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .bench { display: none; position: fixed; inset: 0; z-index: 20; max-height: none; border-radius: 0; border: 0;
+      padding: calc(env(safe-area-inset-top, 0px) + 12px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 16px) max(16px, env(safe-area-inset-left, 0px)); }
+    body.inspecting .bench { display: flex; }
+    body.inspecting { overflow: hidden; }
+    .close-bench { display: inline-block; }
+    .toolbar input { width: 100%; }
+    .count { margin-left: 0; }
+  }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>Revue des modèles 3D d’AGI‑R</h1>
+    <p class="lead">Chaque modèle du jeu est mesuré tel qu’il est construit aujourd’hui. Donnez un verdict par modèle : il est enregistré aussitôt et je le relis depuis la conversation. « Réduit » montre le modèle une fois ses faces invisibles retirées (aucun pixel ne change) ; les zones roses sont des faces superposées sur le même plan, qui scintillent en jeu.</p>
+    <div class="figures" id="figures"></div>
+    <div class="progress">
+      <div class="bar" id="bar" role="img" aria-label="Avancement de la revue"></div>
+      <div class="progress-line">
+        <div class="legend" id="legend"></div>
+        <div class="sync" id="sync" data-state="idle" role="status"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="browser" aria-label="Catalogue des modèles">
+      <div class="toolbar">
+        <label>Famille<select id="f-family"></select></label>
+        <label>Verdict<select id="f-status">
+          <option value="all">Tous</option><option value="todo">À revoir</option><option value="ok">OK</option>
+          <option value="rework">À retravailler</option><option value="redo">À refaire</option><option value="remove">À retirer</option>
+        </select></label>
+        <label>Signalement<select id="f-flag">
+          <option value="all">Tous</option><option value="clash">Faces superposées</option><option value="heavy">Lourds (150 △ et plus)</option>
+          <option value="hidden">30 % de faces invisibles et plus</option><option value="simple">Très simples (3 volumes au plus)</option><option value="unused">Jamais utilisés</option>
+        </select></label>
+        <label>Tri<select id="f-sort">
+          <option value="catalog">Ordre du catalogue</option><option value="tris">Triangles (du plus lourd)</option><option value="gain">Faces invisibles (%)</option>
+          <option value="clash">Faces superposées</option><option value="uses">Usage dans les salles</option>
+        </select></label>
+        <label>Recherche<input id="f-search" type="search" placeholder="porte, lamp, kit-…" autocomplete="off"></label>
+        <div class="count" id="count"></div>
+      </div>
+      <div class="grid" id="grid"><div class="loading" id="loading">Chargement des modèles…</div></div>
+    </section>
+
+    <aside class="bench" id="bench" aria-label="Inspection du modèle">
+      <div class="bench-head">
+        <div>
+          <div class="bench-title" id="b-title">Choisissez un modèle</div>
+          <div class="card-id" id="b-id"></div>
+        </div>
+        <button class="icon-btn" id="b-prev" title="Modèle précédent (←)" aria-label="Modèle précédent">←</button>
+        <button class="icon-btn" id="b-next" title="Modèle suivant (→)" aria-label="Modèle suivant">→</button>
+        <button class="icon-btn close-bench" id="b-close" aria-label="Fermer l’inspection">Fermer</button>
+      </div>
+      <div class="stage">
+        <canvas id="viewer" aria-label="Vue 3D du modèle : glisser pour tourner, molette ou pincement pour zoomer"></canvas>
+        <div class="stage-note" id="stage-note">carreaux de 10 cm</div>
+      </div>
+      <div class="view-tools">
+        <div class="seg" role="group" aria-label="État du modèle">
+          <button id="v-before" aria-pressed="true">Actuel</button><button id="v-after" aria-pressed="false">Réduit</button>
+        </div>
+        <label class="check"><input type="checkbox" id="v-clash" checked> Superpositions</label>
+        <label class="check"><input type="checkbox" id="v-edges"> Arêtes</label>
+        <label class="check"><input type="checkbox" id="v-xray"> Faces invisibles</label>
+        <label class="check"><input type="checkbox" id="v-scale"> Gabarit R‑01</label>
+        <button class="icon-btn" id="v-reset">Recadrer</button>
+      </div>
+      <div>
+        <h2>Votre verdict</h2>
+        <div class="verdicts" id="b-verdicts" style="margin-top:6px"></div>
+        <p class="warn" id="b-warn" hidden></p>
+      </div>
+      <dl class="measures" id="b-measures"></dl>
+      <div>
+        <h2>Constat automatique</h2>
+        <ul class="findings" id="b-findings"></ul>
+        <p class="note-small" id="b-note"></p>
+      </div>
+      <label>
+        <h2>Remarques</h2>
+        <textarea id="b-text" placeholder="Ce qui ne va pas, ce que vous voulez à la place, une référence…" style="margin-top:6px"></textarea>
+      </label>
+      <p class="note-small">Clavier : <kbd>←</kbd> <kbd>→</kbd> changer de modèle · <kbd>1</kbd> OK · <kbd>2</kbd> retravailler · <kbd>3</kbd> refaire · <kbd>4</kbd> retirer · <kbd>0</kbd> effacer.</p>
+    </aside>
+  </div>
+
+  <section class="done">
+    <h2>Quand la revue est finie</h2>
+    <p>Dites‑le dans la conversation : je relis vos verdicts ici. Sur les modèles « OK », j’applique la réduction automatique et je corrige les faces superposées ; pour « à retravailler » et « à refaire », je vous propose une nouvelle version ; pour « à retirer », je liste les salles touchées et un remplaçant avant de supprimer quoi que ce soit.</p>
+    <div class="done-row">
+      <button class="btn" id="copy">Copier le bilan</button>
+      <span class="muted" id="copy-state">Secours si l’enregistrement ne répond pas : collez le bilan dans la conversation.</span>
+    </div>
+    <textarea class="export" id="export" readonly hidden aria-label="Bilan de la revue"></textarea>
+  </section>
+</div>
+
+<script>
+const META = /*__META__*/null;
+const VERDICTS = [
+  { key: 'ok', label: 'OK', long: 'OK' },
+  { key: 'rework', label: 'Retravailler', long: 'À retravailler' },
+  { key: 'redo', label: 'Refaire', long: 'À refaire' },
+  { key: 'remove', label: 'Retirer', long: 'À retirer' },
+];
+const FAMILIES = { 'mécanisme': 'Mécanismes', optique: 'Optique', structure: 'Structure', 'décor': 'Décor', 'éclairage': 'Éclairage', robot: 'Robot' };
+const HEAVY = 150;
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else if (key.startsWith('data-') || key.startsWith('aria-') || key === 'title' || key === 'type') node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children);
+  return node;
+};
+const fr = value => value.toLocaleString('fr-FR');
+
+const state = {
+  models: [], byId: new Map(), order: [], selected: null,
+  verdicts: new Map(), // id -> { status, note }
+  view: { after: false, clash: true, edges: false, xray: false, scale: false, yaw: 0.62, pitch: 0.38, zoom: 1 },
+};
+
+/* ---------- Verdict storage: shared database when available, this browser otherwise ---------- */
+const LOCAL_KEY = 'agir-model-review-v1';
+const store = { db: null, synced: false, writing: new Set(), queued: new Set(), dirty: new Set() };
+function loadLocal() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || '{}');
+    for (const [id, value] of Object.entries(saved)) if (value && typeof value === 'object') state.verdicts.set(id, { status: value.status || '', note: value.note || '' });
+  } catch { /* storage unavailable */ }
+}
+function saveLocal() {
+  try { localStorage.setItem(LOCAL_KEY, JSON.stringify(Object.fromEntries(state.verdicts))); } catch { /* storage unavailable */ }
+}
+function setSync(stateName, text) {
+  const node = $('sync');
+  node.dataset.state = stateName;
+  node.textContent = text;
+}
+async function push(id) {
+  if (!store.db) return;
+  if (store.writing.has(id)) { store.queued.add(id); return; }
+  store.writing.add(id);
+  setSync('saving', 'Enregistrement…');
+  try {
+    const entry = state.verdicts.get(id);
+    const ref = store.db.doc('verdicts/' + id);
+    if (entry && (entry.status || entry.note)) await ref.set({ status: entry.status, note: entry.note, at: new Date().toISOString() });
+    else await ref.delete();
+    store.dirty.delete(id);
+    if (!store.queued.size && store.writing.size === 1) setSync('saved', 'Verdicts enregistrés');
+  } catch {
+    setSync('error', 'Enregistrement refusé : verdicts gardés dans ce navigateur, utilisez « Copier le bilan ».');
+  } finally {
+    store.writing.delete(id);
+    if (store.queued.delete(id)) push(id);
+  }
+}
+function setVerdict(id, patch) {
+  const entry = { status: '', note: '', ...state.verdicts.get(id), ...patch };
+  if (entry.status || entry.note) state.verdicts.set(id, entry); else state.verdicts.delete(id);
+  store.dirty.add(id);
+  saveLocal();
+  push(id);
+}
+async function initStore() {
+  let db = null;
+  try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch { db = null; }
+  if (!db) { setSync('local', 'Verdicts gardés dans ce navigateur seulement : utilisez « Copier le bilan ».'); return; }
+  store.db = db;
+  setSync('saving', 'Lecture des verdicts enregistrés…');
+  const slow = setTimeout(() => setSync('error', 'Les verdicts enregistrés ne répondent pas encore ; ceux de ce navigateur sont affichés.'), 10000);
+  db.collection('verdicts').onSnapshot(snapshot => {
+    clearTimeout(slow);
+    const remote = new Map();
+    for (const doc of snapshot.docs) {
+      const data = doc.data() || {};
+      remote.set(doc.id, { status: typeof data.status === 'string' ? data.status : '', note: typeof data.note === 'string' ? data.note : '' });
+    }
+    if (!store.synced) {
+      // First answer: verdicts given offline in this browser are sent, the rest follows the store.
+      store.synced = true;
+      for (const id of state.verdicts.keys()) if (!remote.has(id)) { store.dirty.add(id); push(id); }
+    }
+    for (const [id, entry] of remote) if (!store.dirty.has(id)) state.verdicts.set(id, entry);
+    for (const id of [...state.verdicts.keys()]) if (!remote.has(id) && !store.dirty.has(id)) state.verdicts.delete(id);
+    saveLocal();
+    if (!store.writing.size) setSync('saved', 'Verdicts enregistrés');
+    refreshVerdicts();
+  }, () => {
+    clearTimeout(slow);
+    setSync('error', 'Enregistrement indisponible : verdicts gardés dans ce navigateur, utilisez « Copier le bilan ».');
+  });
+}
+
+/* ---------- Geometry decoding ---------- */
+function bytes(base64) {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+/** Interleaved vertices: position 3, normal 3, colour 3, hidden 1, light 1. */
+function meshOf(model) {
+  if (model.mesh) return model.mesh;
+  const g = model.geometry;
+  const raw = bytes(g.positions);
+  const positions = new Float32Array(raw.buffer, 0, raw.length / 4);
+  const colors = bytes(g.colors);
+  const hidden = bytes(g.hidden);
+  const part = bytes(g.part);
+  const lightPart = model.parts.indexOf('light');
+  const count = model.triangles;
+  const data = new Float32Array(count * 3 * 11);
+  for (let t = 0; t < count; t++) {
+    const p = positions.subarray(t * 9, t * 9 + 9);
+    const ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2];
+    const vx = p[6] - p[0], vy = p[7] - p[1], vz = p[8] - p[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz) || 1;
+    nx /= length; ny /= length; nz /= length;
+    for (let k = 0; k < 3; k++) {
+      const o = (t * 3 + k) * 11;
+      data[o] = p[k * 3]; data[o + 1] = p[k * 3 + 1]; data[o + 2] = p[k * 3 + 2];
+      data[o + 3] = nx; data[o + 4] = ny; data[o + 5] = nz;
+      data[o + 6] = colors[t * 3] / 255; data[o + 7] = colors[t * 3 + 1] / 255; data[o + 8] = colors[t * 3 + 2] / 255;
+      data[o + 9] = hidden[t]; data[o + 10] = part[t] === lightPart ? 1 : 0;
+    }
+  }
+  const edges = keptOnly => {
+    const lines = [];
+    for (let t = 0; t < count; t++) {
+      if (keptOnly && hidden[t]) continue;
+      for (let k = 0; k < 3; k++) {
+        const a = t * 9 + k * 3, b = t * 9 + ((k + 1) % 3) * 3;
+        lines.push(positions[a], positions[a + 1], positions[a + 2], positions[b], positions[b + 1], positions[b + 2]);
+      }
+    }
+    return new Float32Array(lines);
+  };
+  const overlayRaw = bytes(g.overlay);
+  model.mesh = { data, count: count * 3, edges, overlay: new Float32Array(overlayRaw.buffer, 0, overlayRaw.length / 4) };
+  return model.mesh;
+}
+
+/* ---------- Small WebGL renderer (flat-shaded triangles, like the kit) ---------- */
+const mat = {
+  perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
+  },
+  lookAt(eye, target) {
+    let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+    const zl = Math.hypot(zx, zy, zz); zx /= zl; zy /= zl; zz /= zl;
+    let xx = zz, xy = 0, xz = -zx; // up × z, with up = +Y
+    const xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xz /= xl;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]), -(yx * eye[0] + yy * eye[1] + yz * eye[2]), -(zx * eye[0] + zy * eye[1] + zz * eye[2]), 1]);
+  },
+  multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return out;
+  },
+};
+const VS = `attribute vec3 aPos; attribute vec3 aNormal; attribute vec3 aColor; attribute vec2 aFlag;
+uniform mat4 uMVP; uniform float uCull; varying vec3 vN; varying vec3 vC; varying float vLight;
+void main() { vN = aNormal; vC = aColor; vLight = aFlag.y;
+  bool drop = (uCull > 0.5 && uCull < 1.5 && aFlag.x > 0.5) || (uCull > 1.5 && aFlag.x < 0.5);
+  gl_Position = drop ? vec4(2.0, 2.0, 2.0, 1.0) : uMVP * vec4(aPos, 1.0); }`;
+const FS = `precision mediump float; varying vec3 vN; varying vec3 vC; varying float vLight;
+uniform vec3 uKey; uniform vec3 uFill; uniform vec4 uTint; uniform float uAlpha;
+void main() { vec3 n = normalize(vN);
+  float key = max(dot(n, uKey), 0.0); float fill = max(dot(n, uFill), 0.0); float sky = 0.5 + 0.5 * n.y;
+  vec3 lit = vC * (0.3 + 0.2 * sky + 0.6 * key + 0.16 * fill);
+  lit = mix(lit, min(vC * 1.08 + 0.04, 1.0), vLight * 0.75);
+  lit = mix(lit, uTint.rgb, uTint.a);
+  gl_FragColor = vec4(lit * uAlpha, uAlpha); }`;
+const FLAT_VS = 'attribute vec3 aPos; uniform mat4 uMVP; void main() { gl_Position = uMVP * vec4(aPos, 1.0); }';
+const FLAT_FS = 'precision mediump float; uniform vec4 uColor; void main() { gl_FragColor = vec4(uColor.rgb * uColor.a, uColor.a); }';
+
+function createRenderer(canvas) {
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true });
+  if (!gl) return null;
+  const compile = (vs, fs) => {
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    return program;
+  };
+  const lit = compile(VS, FS);
+  const flat = compile(FLAT_VS, FLAT_FS);
+  const loc = (program, name) => gl.getUniformLocation(program, name);
+  const buffer = gl.createBuffer();
+  const lineBuffer = gl.createBuffer();
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  function flatDraw(mvp, vertices, mode, color) {
+    if (!vertices.length) return;
+    gl.useProgram(flat);
+    gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
+    const at = gl.getAttribLocation(flat, 'aPos');
+    gl.enableVertexAttribArray(at);
+    gl.vertexAttribPointer(at, 3, gl.FLOAT, false, 0, 0);
+    gl.uniformMatrix4fv(loc(flat, 'uMVP'), false, mvp);
+    gl.uniform4fv(loc(flat, 'uColor'), color);
+    gl.drawArrays(mode, 0, vertices.length / 3);
+  }
+
+  /** `view`: { yaw, pitch, zoom, after, clash, edges, xray, scale }. */
+  function draw(model, view, options = {}) {
+    const mesh = meshOf(model);
+    const width = canvas.width, height = canvas.height;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const { min, max } = model.bounds;
+    const centre = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2];
+    const radius = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) / 2 || 0.1;
+    const fov = 30 * Math.PI / 180;
+    const aspect = width / height;
+    const fit = radius / Math.sin(Math.min(fov, 2 * Math.atan(Math.tan(fov / 2) * aspect)) / 2);
+    const distance = fit * 1.08 / view.zoom;
+    const eye = [centre[0] + distance * Math.cos(view.pitch) * Math.sin(view.yaw), centre[1] + distance * Math.sin(view.pitch), centre[2] + distance * Math.cos(view.pitch) * Math.cos(view.yaw)];
+    // Depth range of the game camera (near 0.1 m, far 100 m), brought closer for tiny props.
+    const mvp = mat.multiply(mat.perspective(fov, aspect, Math.min(0.1, distance / 8), 100), mat.lookAt(eye, centre));
+
+    if (options.ground !== false) {
+      const cell = radius > 1.2 ? 0.5 : 0.1;
+      const cells = Math.min(24, Math.ceil(radius * 1.5 / cell));
+      const lines = [];
+      const gx = Math.round(centre[0] / cell) * cell, gz = Math.round(centre[2] / cell) * cell, y = min[1] - 0.0005;
+      for (let i = -cells; i <= cells; i++) {
+        lines.push(gx + i * cell, y, gz - cells * cell, gx + i * cell, y, gz + cells * cell, gx - cells * cell, y, gz + i * cell, gx + cells * cell, y, gz + i * cell);
+      }
+      gl.enable(gl.BLEND);
+      flatDraw(mvp, new Float32Array(lines), gl.LINES, [0.1, 0.14, 0.16, 0.16]);
+      options.cell = cell;
+    }
+
+    gl.useProgram(lit);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh.data, gl.DYNAMIC_DRAW);
+    const stride = 44;
+    for (const [name, size, offset] of [['aPos', 3, 0], ['aNormal', 3, 12], ['aColor', 3, 24], ['aFlag', 2, 36]]) {
+      const at = gl.getAttribLocation(lit, name);
+      gl.enableVertexAttribArray(at);
+      gl.vertexAttribPointer(at, size, gl.FLOAT, false, stride, offset);
+    }
+    gl.uniformMatrix4fv(loc(lit, 'uMVP'), false, mvp);
+    // Key light over the viewer's left shoulder, fill from the right: they follow the camera.
+    const dir = (yaw, pitch) => [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+    gl.uniform3fv(loc(lit, 'uKey'), dir(view.yaw - 0.7, 0.85));
+    gl.uniform3fv(loc(lit, 'uFill'), dir(view.yaw + 1.1, 0.15));
+    if (model.family === 'robot' && model.id !== 'robot-lowpoly') gl.disable(gl.CULL_FACE); else gl.enable(gl.CULL_FACE);
+    gl.enable(gl.POLYGON_OFFSET_FILL);
+    gl.polygonOffset(1, 1);
+    if (view.xray) {
+      gl.disable(gl.BLEND);
+      gl.uniform1f(loc(lit, 'uCull'), 2);
+      gl.uniform4fv(loc(lit, 'uTint'), [0.92, 0.16, 0.2, 0.8]);
+      gl.uniform1f(loc(lit, 'uAlpha'), 1);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      gl.enable(gl.BLEND);
+      gl.depthMask(false);
+      gl.uniform1f(loc(lit, 'uCull'), 1);
+      gl.uniform4fv(loc(lit, 'uTint'), [0, 0, 0, 0]);
+      gl.uniform1f(loc(lit, 'uAlpha'), 0.2);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      gl.depthMask(true);
+    } else {
+      gl.disable(gl.BLEND);
+      gl.uniform1f(loc(lit, 'uCull'), view.after ? 1 : 0);
+      gl.uniform4fv(loc(lit, 'uTint'), [0, 0, 0, 0]);
+      gl.uniform1f(loc(lit, 'uAlpha'), 1);
+      gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.disable(gl.CULL_FACE);
+    gl.enable(gl.BLEND);
+    gl.depthFunc(gl.LEQUAL);
+    if (view.edges) flatDraw(mvp, mesh.edges(view.after || view.xray), gl.LINES, [0.02, 0.05, 0.07, 0.55]);
+    if (view.clash && mesh.overlay.length) {
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(-2, -2);
+      flatDraw(mvp, mesh.overlay, gl.TRIANGLES, [1, 0.12, 0.72, 0.5]);
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
+    if (view.scale) {
+      // R-01: 40 cm wide, 38 cm tall, 42 cm long, standing beside the model.
+      const x0 = max[0] + 0.12, y0 = min[1], z0 = centre[2] - 0.21, x1 = x0 + 0.4, y1 = y0 + 0.38, z1 = z0 + 0.42;
+      const c = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+      const lines = [];
+      for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]]) lines.push(...c[a], ...c[b]);
+      flatDraw(mvp, new Float32Array(lines), gl.LINES, [0.95, 0.71, 0.2, 0.95]);
+    }
+    gl.depthFunc(gl.LESS);
+    return options;
+  }
+  return { draw, gl };
+}
+
+/* ---------- Catalogue ---------- */
+const clashes = model => model.conflicts.exact + model.conflicts.near;
+const gain = model => model.triangles ? 1 - model.kept / model.triangles : 0;
+const isKit = model => model.id.startsWith('kit-');
+
+function findings(model) {
+  const list = [];
+  const n = clashes(model);
+  if (n) list.push(['clash', `${n} zone${n > 1 ? 's' : ''} de faces superposées sur le même plan (scintillement en jeu), à corriger dans le modèle.`]);
+  if (model.conflicts.solved) list.push(['good', `${model.conflicts.solved} superposition${model.conflicts.solved > 1 ? 's' : ''} disparaissent avec la réduction automatique.`]);
+  const removed = model.triangles - model.kept;
+  if (removed) list.push([gain(model) >= 0.3 ? 'heavy' : '', `${removed} triangles invisibles (${Math.round(100 * gain(model))} %) : enfermés dans un autre volume ou plaqués contre lui.`]);
+  else if (isKit(model) || model.id === 'robot-lowpoly') list.push(['', 'Aucune face entièrement invisible.']);
+  if (model.kept >= HEAVY && model.family !== 'robot') list.push(['heavy', `Lourd pour le kit : ${model.kept} triangles après réduction (médiane du kit : ${state.median}).`]);
+  if (isKit(model) && model.primitives <= 3) list.push(['', `Très simple : ${model.primitives} volume${model.primitives > 1 ? 's' : ''} seulement.`]);
+  if (model.covered >= 0.3) list.push(['', `${Math.round(100 * model.covered)} % de la surface restante est recouverte par un autre volume (emboîtements) : marge pour un modèle plus économe.`]);
+  if (isKit(model) && model.tiny.triangles / model.triangles >= 0.25) list.push(['', `${model.tiny.triangles} triangles dans ${model.tiny.primitives} tout petits détails.`]);
+  if (isKit(model)) {
+    list.push(model.uses.entities
+      ? ['', `Utilisé ${model.uses.entities} fois dans ${model.uses.rooms} des ${META.rooms} salles livrées.`]
+      : ['', 'Jamais utilisé dans les salles livrées (seulement proposé au catalogue du Studio).']);
+  }
+  return list;
+}
+
+function matches(model) {
+  const family = $('f-family').value, status = $('f-status').value, flag = $('f-flag').value;
+  const query = $('f-search').value.trim().toLowerCase();
+  const verdict = state.verdicts.get(model.id)?.status || '';
+  if (family !== 'all' && model.family !== family) return false;
+  if (status === 'todo' ? verdict !== '' : status !== 'all' && verdict !== status) return false;
+  if (flag === 'clash' && !clashes(model)) return false;
+  if (flag === 'heavy' && model.kept < HEAVY) return false;
+  if (flag === 'hidden' && gain(model) < 0.3) return false;
+  if (flag === 'simple' && !(isKit(model) && model.primitives <= 3)) return false;
+  if (flag === 'unused' && !(isKit(model) && !model.uses.entities)) return false;
+  if (query && !(model.label.toLowerCase().includes(query) || model.id.includes(query))) return false;
+  return true;
+}
+function sorted(models) {
+  const key = $('f-sort').value;
+  const by = { tris: m => -m.triangles, gain: m => -gain(m), clash: m => -clashes(m), uses: m => -m.uses.entities }[key];
+  return by ? [...models].sort((a, b) => by(a) - by(b) || a.index - b.index) : models;
+}
+
+function verdictButtons(model, compact) {
+  const box = el('div', { class: 'verdicts' });
+  for (const verdict of VERDICTS) {
+    const button = el('button', { type: 'button', 'data-v': verdict.key, 'aria-pressed': 'false', text: compact ? verdict.label : verdict.long });
+    button.addEventListener('click', () => choose(model.id, verdict.key));
+    box.append(button);
+  }
+  return box;
+}
+function choose(id, key) {
+  const current = state.verdicts.get(id)?.status || '';
+  setVerdict(id, { status: current === key ? '' : key });
+  refreshVerdicts();
+}
+
+function buildCard(model) {
+  const canvas = el('canvas', { width: 416, height: 312 });
+  const thumb = el('button', { class: 'thumb', type: 'button', title: 'Inspecter ' + model.label }, canvas, el('span', { class: 'flag', hidden: true }));
+  thumb.addEventListener('click', () => select(model.id, true));
+  const chips = el('div', { class: 'chips' });
+  const n = clashes(model);
+  if (n) chips.append(el('span', { class: 'chip clash', text: `${n} superposition${n > 1 ? 's' : ''}` }));
+  if (model.kept >= HEAVY && model.family !== 'robot') chips.append(el('span', { class: 'chip heavy', text: 'lourd' }));
+  if (isKit(model) && !model.uses.entities) chips.append(el('span', { class: 'chip', text: 'jamais utilisé' }));
+  const stats = model.kept < model.triangles
+    ? `${fr(model.triangles)} → ${fr(model.kept)} △ (−${Math.round(100 * gain(model))} %)`
+    : `${fr(model.triangles)} △`;
+  const card = el('article', { class: 'card', 'data-id': model.id },
+    thumb,
+    el('div', { class: 'card-body' }, el('div', { class: 'card-title', text: model.label }), el('div', { class: 'card-id', text: model.id }), el('div', { class: 'card-stats', text: stats }), chips),
+    verdictButtons(model, true));
+  model.card = card;
+  model.thumb = canvas;
+  return card;
+}
+
+function renderGrid() {
+  const list = sorted(state.models.filter(matches));
+  state.order = list.map(model => model.id);
+  const grid = $('grid');
+  grid.replaceChildren(...(list.length ? list.map(model => model.card) : [el('div', { class: 'empty', text: 'Aucun modèle ne correspond à ces filtres.' })]));
+  $('count').textContent = `${list.length} modèle${list.length > 1 ? 's' : ''} sur ${state.models.length}`;
+}
+
+function refreshVerdicts() {
+  const counts = { ok: 0, rework: 0, redo: 0, remove: 0 };
+  for (const model of state.models) {
+    const verdict = state.verdicts.get(model.id)?.status || '';
+    if (counts[verdict] !== undefined) counts[verdict]++;
+    for (const button of model.card.querySelectorAll('.verdicts button')) button.setAttribute('aria-pressed', String(button.dataset.v === verdict));
+    const flag = model.card.querySelector('.flag');
+    flag.hidden = !verdict;
+    if (verdict) { flag.dataset.v = verdict; flag.textContent = VERDICTS.find(v => v.key === verdict).long; }
+  }
+  const total = state.models.length || 1;
+  const done = counts.ok + counts.rework + counts.redo + counts.remove;
+  $('bar').replaceChildren(...VERDICTS.map(v => el('i', { class: v.key, style: `width:${100 * counts[v.key] / total}%` })));
+  $('legend').replaceChildren(
+    el('span', { text: `${done} revus sur ${state.models.length}` }),
+    ...VERDICTS.map(v => { const item = el('span', {}, el('span', { class: 'dot', style: `background:var(--${v.key})` })); item.append(`${v.long} : ${counts[v.key]}`); return item; }));
+  if ($('f-status').value !== 'all') renderGrid();
+  refreshBenchVerdict();
+  if (!$('export').hidden) $('export').value = report();
+}
+
+/* ---------- Inspection bench ---------- */
+let viewer = null;
+let frame = 0;
+function requestDraw() {
+  if (frame || !viewer) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    const model = state.byId.get(state.selected);
+    if (!model) return;
+    const canvas = $('viewer');
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const width = Math.max(2, Math.round(canvas.clientWidth * ratio)), height = Math.max(2, Math.round(canvas.clientHeight * ratio));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const info = viewer.draw(model, state.view, {});
+    $('stage-note').textContent = `carreaux de ${info.cell === 0.5 ? '50' : '10'} cm`;
+  });
+}
+function measure(label, value) {
+  return el('div', {}, el('dt', { text: label }), el('dd', { text: value }));
+}
+function refreshBenchVerdict() {
+  const model = state.byId.get(state.selected);
+  if (!model) return;
+  const entry = state.verdicts.get(model.id) || { status: '', note: '' };
+  for (const button of $('b-verdicts').querySelectorAll('button')) button.setAttribute('aria-pressed', String(button.dataset.v === entry.status));
+  const text = $('b-text');
+  if (document.activeElement !== text) text.value = entry.note;
+  const warn = $('b-warn');
+  warn.hidden = !(entry.status === 'remove' && model.uses.entities > 0 && isKit(model));
+  if (!warn.hidden) warn.textContent = `Ce modèle est posé ${model.uses.entities} fois dans ${model.uses.rooms} salles : je vous proposerai un remplaçant pour chacune avant de le retirer.`;
+}
+function select(id, open) {
+  const model = state.byId.get(id);
+  if (!model) return;
+  if (state.selected) state.byId.get(state.selected)?.card.removeAttribute('aria-current');
+  state.selected = id;
+  model.card.setAttribute('aria-current', 'true');
+  state.view.zoom = 1; state.view.yaw = 0.62; state.view.pitch = 0.38;
+  $('b-title').textContent = model.label;
+  $('b-id').textContent = `${model.id} · ${FAMILIES[model.family] || model.family} · ${model.source}`;
+  const removed = model.triangles - model.kept;
+  const n = clashes(model);
+  $('b-measures').replaceChildren(
+    measure('Triangles actuels', fr(model.triangles) + (model.budget ? ` / ${model.budget}` : '')),
+    measure('Après réduction', removed ? `${fr(model.kept)} (−${Math.round(100 * gain(model))} %)` : 'inchangé'),
+    measure('Faces superposées', n ? `${n} zone${n > 1 ? 's' : ''}` : 'aucune'),
+    measure('Volumes', model.primitives ? fr(model.primitives) : '—'),
+    measure('Maillages', String(model.meshes)),
+    measure('Taille (cm)', model.size.map(v => Math.round(v * 1000) / 10).join(' × ')),
+    measure('Usage', isKit(model) ? `${model.uses.entities} poses, ${model.uses.rooms} salles` : 'robot du joueur'),
+    measure('Finition', model.finish || '—'));
+  $('b-findings').replaceChildren(...findings(model).map(([kind, text]) => el('li', { class: kind, text })));
+  $('b-note').textContent = model.note || '';
+  $('b-verdicts').replaceChildren(...verdictButtons(model, false).children);
+  $('v-clash').disabled = !n;
+  $('v-xray').disabled = !removed;
+  refreshBenchVerdict();
+  if (open) document.body.classList.add('inspecting');
+  if (open && window.matchMedia('(min-width: 981px)').matches) model.card.scrollIntoView({ block: 'nearest' });
+  requestDraw();
+}
+function step(delta) {
+  if (!state.order.length) return;
+  const index = state.order.indexOf(state.selected);
+  const next = state.order[(index + delta + state.order.length) % state.order.length];
+  select(next, document.body.classList.contains('inspecting'));
+  state.byId.get(next).card.scrollIntoView({ block: 'nearest' });
+}
+
+function bindViewer() {
+  const canvas = $('viewer');
+  const pointers = new Map();
+  let pinch = 0;
+  canvas.addEventListener('pointerdown', event => { canvas.setPointerCapture(event.pointerId); pointers.set(event.pointerId, [event.clientX, event.clientY]); pinch = 0; });
+  canvas.addEventListener('pointermove', event => {
+    const last = pointers.get(event.pointerId);
+    if (!last) return;
+    pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    if (pointers.size === 1) {
+      state.view.yaw -= (event.clientX - last[0]) * 0.01;
+      state.view.pitch = Math.max(-1.45, Math.min(1.45, state.view.pitch + (event.clientY - last[1]) * 0.01));
+    } else if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const span = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) state.view.zoom = Math.max(0.4, Math.min(12, state.view.zoom * span / pinch));
+      pinch = span;
+    }
+    requestDraw();
+  });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, event => { pointers.delete(event.pointerId); pinch = 0; });
+  canvas.addEventListener('wheel', event => {
+    event.preventDefault();
+    state.view.zoom = Math.max(0.4, Math.min(12, state.view.zoom * Math.exp(-event.deltaY * 0.0015)));
+    requestDraw();
+  }, { passive: false });
+  const mode = after => {
+    state.view.after = after;
+    $('v-before').setAttribute('aria-pressed', String(!after));
+    $('v-after').setAttribute('aria-pressed', String(after));
+    requestDraw();
+  };
+  $('v-before').addEventListener('click', () => mode(false));
+  $('v-after').addEventListener('click', () => mode(true));
+  for (const key of ['clash', 'edges', 'xray', 'scale']) $('v-' + key).addEventListener('change', event => { state.view[key] = event.target.checked; requestDraw(); });
+  $('v-reset').addEventListener('click', () => { state.view.zoom = 1; state.view.yaw = 0.62; state.view.pitch = 0.38; requestDraw(); });
+  $('b-prev').addEventListener('click', () => step(-1));
+  $('b-next').addEventListener('click', () => step(1));
+  $('b-close').addEventListener('click', () => document.body.classList.remove('inspecting'));
+  let typing = 0;
+  $('b-text').addEventListener('input', event => {
+    const id = state.selected, note = event.target.value;
+    clearTimeout(typing);
+    typing = setTimeout(() => { setVerdict(id, { note }); if (!$('export').hidden) $('export').value = report(); }, 500);
+  });
+  $('b-text').addEventListener('blur', event => { clearTimeout(typing); if (state.selected && (state.verdicts.get(state.selected)?.note || '') !== event.target.value) setVerdict(state.selected, { note: event.target.value }); });
+  window.addEventListener('resize', requestDraw);
+  document.addEventListener('keydown', event => {
+    if (event.target.closest('input, textarea, select') || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === 'ArrowRight') { step(1); event.preventDefault(); }
+    else if (event.key === 'ArrowLeft') { step(-1); event.preventDefault(); }
+    else if (event.key === 'Escape') document.body.classList.remove('inspecting');
+    else if (state.selected && '1234'.includes(event.key) && event.key.length === 1) choose(state.selected, VERDICTS[Number(event.key) - 1].key);
+    else if (state.selected && event.key === '0') { setVerdict(state.selected, { status: '' }); refreshVerdicts(); }
+  });
+}
+
+/* ---------- Report (fallback when the shared store does not answer) ---------- */
+function report() {
+  const lines = [`Revue des modèles 3D AGI-R (commit ${META.commit}, ${META.date})`];
+  for (const verdict of VERDICTS) {
+    const models = state.models.filter(model => state.verdicts.get(model.id)?.status === verdict.key);
+    lines.push('', `${verdict.long} (${models.length})`);
+    for (const model of models) {
+      const note = state.verdicts.get(model.id).note.trim().replace(/\s+/g, ' ');
+      lines.push(`- ${model.id}${note ? ' : ' + note : ''}`);
+    }
+  }
+  const noted = state.models.filter(model => !state.verdicts.get(model.id)?.status && state.verdicts.get(model.id)?.note);
+  if (noted.length) {
+    lines.push('', `Remarques sans verdict (${noted.length})`);
+    for (const model of noted) lines.push(`- ${model.id} : ${state.verdicts.get(model.id).note.trim().replace(/\s+/g, ' ')}`);
+  }
+  const todo = state.models.filter(model => !state.verdicts.get(model.id)?.status);
+  lines.push('', `Non revus (${todo.length})`, todo.map(model => model.id).join(', ') || '-');
+  return lines.join('\n');
+}
+$('copy').addEventListener('click', async () => {
+  const text = report();
+  const area = $('export');
+  area.hidden = false;
+  area.value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+    $('copy-state').textContent = 'Bilan copié : collez‑le dans la conversation.';
+  } catch {
+    area.focus();
+    area.select();
+    $('copy-state').textContent = 'Copie refusée ici : le bilan est sélectionné ci‑dessous, copiez‑le à la main.';
+  }
+});
+
+/* ---------- Start ---------- */
+async function fetchModels() {
+  const response = await fetch('review-data.json');
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const reader = response.body && response.body.getReader ? response.body.getReader() : null;
+  if (!reader) return response.json();
+  const chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    $('loading').textContent = `Chargement des modèles… ${fr(Math.round(received / 1024))} Ko`;
+  }
+  const all = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.length; }
+  return JSON.parse(new TextDecoder().decode(all));
+}
+
+async function start() {
+  loadLocal();
+  let models;
+  try {
+    models = await fetchModels();
+  } catch (error) {
+    $('loading').textContent = `Les modèles n’ont pas pu être chargés (${error.message}). Rechargez la page.`;
+    return;
+  }
+  models.forEach((model, index) => { model.index = index; });
+  state.models = models;
+  state.byId = new Map(models.map(model => [model.id, model]));
+  const kit = models.filter(isKit);
+  const keptSorted = kit.map(model => model.kept).sort((a, b) => a - b);
+  state.median = keptSorted[keptSorted.length >> 1] || 0;
+  const before = kit.reduce((sum, model) => sum + model.triangles, 0);
+  const after = kit.reduce((sum, model) => sum + model.kept, 0);
+  const figure = (value, label) => el('div', { class: 'figure' }, el('b', { text: value }), el('span', { text: label }));
+  $('figures').replaceChildren(
+    figure(String(models.length), `modèles (${kit.length} du kit, 2 robots)`),
+    figure(`${fr(before)} → ${fr(after)}`, `triangles du kit, soit −${Math.round(100 * (1 - after / before))} % sans rien changer à l’image`),
+    figure(String(models.filter(clashes).length), 'modèles avec des faces superposées'),
+    figure(String(kit.filter(model => !model.uses.entities).length), 'jamais utilisés dans les salles'));
+  const family = $('f-family');
+  family.append(el('option', { value: 'all', text: 'Toutes' }));
+  for (const [key, label] of Object.entries(FAMILIES)) {
+    const count = models.filter(model => model.family === key).length;
+    if (count) family.append(el('option', { value: key, text: `${label} (${count})` }));
+  }
+  for (const model of models) buildCard(model);
+  for (const id of ['f-family', 'f-status', 'f-flag', 'f-sort']) $(id).addEventListener('change', renderGrid);
+  $('f-search').addEventListener('input', renderGrid);
+  renderGrid();
+  refreshVerdicts();
+
+  viewer = createRenderer($('viewer'));
+  bindViewer();
+  if (!viewer) $('stage-note').textContent = 'WebGL indisponible : aperçu 3D désactivé.';
+  select(models[0].id, false);
+
+  // Thumbnails: one off-screen WebGL canvas, copied into each card.
+  const offscreen = document.createElement('canvas');
+  offscreen.width = 416; offscreen.height = 312;
+  const painter = createRenderer(offscreen);
+  if (painter) {
+    const still = { yaw: 0.62, pitch: 0.38, zoom: 1, after: false, clash: false, edges: false, xray: false, scale: false };
+    let next = 0;
+    const paint = () => {
+      const until = performance.now() + 8;
+      while (next < models.length && performance.now() < until) {
+        const model = models[next++];
+        painter.draw(model, still, { ground: false });
+        const context = model.thumb.getContext('2d');
+        context.clearRect(0, 0, 416, 312);
+        context.drawImage(offscreen, 0, 0);
+        if (model.id !== state.selected) model.mesh = null;
+      }
+      if (next < models.length) requestAnimationFrame(paint);
+    };
+    requestAnimationFrame(paint);
+  }
+  initStore();
+}
+start();
+</script>

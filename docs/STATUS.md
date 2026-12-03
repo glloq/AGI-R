@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Audit des modèles 3D, revue en cours (2026-12-03)
+
+Base `0ff6c45`, branche `claude/affectionate-heisenberg-prixtd`. **Outil d’audit implémenté et testé ; aucun modèle du jeu n’est encore modifié.** La réduction et les corrections attendent les verdicts du concepteur, modèle par modèle.
+
+- **Outil.** `node tools/model-audit/run.mjs [dossier]` construit chaque modèle par les constructeurs de production (kit, R‑01 low poly) et lit le GLB du R‑01 détaillé. Il écrit `models.json` (mesures), `review-data.json` (mesures et géométrie) et `review.html` (page de revue : vue 3D, état actuel ou réduit, faces superposées, verdict par modèle).
+  - `tools/model-audit/geometry.ts`, pur et testé : pour chaque face plane de chaque volume convexe, ce que les autres volumes laissent visible. Une face entièrement dans l’union des autres volumes (enfermée, ou plaquée contre une face opposée) est invisible : la retirer ne change ni l’image ni les ombres. Deux faces de même sens sur le même plan qui se recouvrent sont signalées (z-fighting) ; à moins de 0,5 mm aussi.
+  - Les pièces mobiles du R‑01 ne se cachent pas entre elles (un groupe rigide par maillage).
+- **Mesures (taille de référence de chaque modèle).**
+
+  | Mesure | Valeur |
+  |---|---|
+  | Modèles du kit | 106 |
+  | Triangles du kit | 12 052 |
+  | Après retrait des faces invisibles | 9 355 (−22 %) |
+  | Médiane par modèle après retrait | 78 ; maximum 364 (bibliothèque) |
+  | Zones de faces superposées visibles | 182, dans 33 modèles |
+  | Faces à moins de 0,5 mm sans être sur le même plan | 0 |
+  | Modèles du kit jamais posés dans les 33 salles livrées | 23 |
+  | R‑01 low poly | 552 triangles, 544 après retrait |
+  | R‑01 détaillé (GLB) | 4 673 triangles affichés, 64 maillages, 12 matériaux, non analysé (maillages quelconques) |
+
+- **Vérification.** `npm run typecheck` et `npm run lint` passent (l’outil est dans `tsconfig.json`). `npm test` : 689 tests passent, 2 ignorés sans Blender, dont `tests/model-audit.test.ts` (6 tests : contact, emboîtement, recouvrement par deux voisins, pièces mobiles, superposition, quasi-superposition). Page vérifiée en Chromium SwiftShader à 1400 px et 400 px, thèmes clair et sombre, sans erreur de console.
+- **Limites.** Les faces partiellement cachées restent entières (les découper créerait des jonctions en T). Mesures à la taille de référence seulement. Le GLB du R‑01 n’a pas de recherche de faces cachées. Pas de mesure sur matériel.
+- **Suite.** Après la revue : retrait des faces invisibles dans le mailleur du kit pour les modèles gardés, correction des superpositions dans chaque constructeur avec un test de non-régression, propositions pour les modèles à retravailler ou à refaire, et pour chaque modèle à retirer la liste des salles touchées et un remplaçant.
+
 ## Modèles importés de Blender, lots P3a à P3d (2026-12-02)
 
 Base `d46a8a6`, branche `claude/magical-johnson-wfz100`, fusionnée avec `main` `cd5d950` (humeurs de R-01 en v17, commandes à crans en v18). Guide : [docs/37](37-modeles-importes.md) ; décision : [ADR 0044](adr/0044-modeles-importes.md). **Implémenté et testé (dont allers-retours dans Blender 5.3 réel), non qualifié matériel.**
