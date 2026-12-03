@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 2 : bureau, atelier, technique, abandon (2026-12-03)
+
+Base `75d7c74`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt-six modèles procéduraux** ajoutés au kit (kit à 145 modèles), 3 436 triangles pour les vingt-six, de 34 (grille de caniveau) à 296 (ventilateur sur pied). Six sont des objets saisissables (marteau, clé à molette, tournevis, réveil, thermos, boîte à lunch).
+- **Aides de construction** dans `src/rendering/kit/assets.ts` : `rod` (barre entre deux points), `digit` (chiffre à sept segments en faces plates), `flatQuad` (face posée et tournée), `facetPatch` (face sur une facette de cylindre).
+- **Studio.** Cinq modèles muraux, les câbles pendants au plafond, quatre modèles plats non solides (`src/content/pieces.ts`). Aucun changement de schéma.
+- **Vérification.** `npm run typecheck` et `npm run lint` passent. `npm test` : 877 réussis, 2 ignorés (100 fichiers) ; chaque modèle passe les tests de géométrie (deux tailles), de boîte d’entité, de rotation et de pack (cinq tailles extrêmes).
+- **Limites.** Indices figés dans la géométrie ; disjoncteurs sans mécanique ; le marteau ne se repose pas sur son panneau ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du concepteur sur le lot 2, puis reprises.
+  2. Lot 3 d’après la liste de docs/38.
+  3. Une scène Lab de présentation des lots 1 et 2.
+
 ## Nouveaux modèles du kit, lot 1 : bureau, technique, signalétique (2026-12-03)
 
 Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG).
@@ -13,8 +29,7 @@ Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 825 réussis, 2 ignorés (100 fichiers) ; le test de géométrie couvre les onze modèles à deux tailles (aucune face superposée), les tests de boîte d’entité, de rotation et de pack à cinq tailles extrêmes. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 130 réussis sur 131 (9,8 min), lancé sur une version intermédiaire où le manomètre sortait de sa boîte et faisait échouer l’export du pack de kit ; après correction, ce test relancé seul passe (`-g "fenêtre Exporter"`). La suite complète n’a pas été relancée sur le commit final.
 - **Limites.** Indices figés dans la géométrie (heure, poches et crochets vides, aiguille) faute de variante par entité ; aiguille du manomètre non pilotée par un signal ; pas de porte sur la boîte à clés ; aucun son ; aucun modèle n’est encore utilisé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Lot 2 d’après la liste de docs/38.
-  2. Une scène Lab de présentation des nouveaux modèles.
+  1. Lot 2 : construit, en revue (section suivante, plus haut).
 
 ## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 

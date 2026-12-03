@@ -107,9 +107,9 @@ export type PieceKind = keyof typeof pieces;
 export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
-const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2 };
+const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2 };
 /** Flat floor covers: the robot drives over them. */
-const flat: readonly KitAssetId[] = ['rug', 'floor-tape'];
+const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -172,7 +172,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
-    'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop'].includes(choice)) return 'wall';
-  if (['kit:cable-tray', 'kit:girder'].includes(choice)) return 'ceiling';
+    'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
+    'kit:breaker-panel', 'kit:electric-meter', 'kit:junction-box', 'kit:extractor-fan', 'kit:tool-pegboard'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables'].includes(choice)) return 'ceiling';
   return 'floor';
 }
