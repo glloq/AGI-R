@@ -108,6 +108,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       restart: () => lab.rebuild(lab.session().world.room, false),
+      editLight: editView,
     }));
     animation = await animationLoading;
     if (disposed) {

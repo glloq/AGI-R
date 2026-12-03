@@ -1,4 +1,4 @@
-import { behaviour as findBehaviour, behaviours, type BehaviourParam, type ParamValue } from '../../content/animation/behaviours';
+import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { easingLabels, easings, type Easing } from '../../content/animation/easing';
 import {
   deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setStagger, setTargets,
@@ -8,7 +8,8 @@ import { functionalOn, properties, propertyIds, type PropertyId } from '../../co
 import { animationCues, animationMoods, type AnimationClip, type AnimationEvent, type AnimationTrack, type RobotAction, type Stagger } from '../../content/animation/schema';
 import { ports, signalKind } from '../../content/room';
 import { button, el, hint } from '../dom';
-import { checkField, colorInput, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
+import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
+import { paramField } from './params';
 import type { Panel, Workbench } from './workbench';
 
 const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
@@ -171,31 +172,14 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     return el('label', { className: 'anim-field' }, el('span', {}, label), input);
   }
 
-  function paramField(track: Extract<AnimationTrack, { type: 'behaviour' }>, param: BehaviourParam, locked: boolean) {
-    const key = `param.${param.id}`;
-    const value: ParamValue = track.params[param.id] ?? param.fallback;
-    const set = (next: ParamValue) => bench.changeClip(clip => updateTrack(clip, track.id, item => (item.type === 'behaviour' ? { ...item, params: { ...item.params, [param.id]: (typeof next === 'object' ? [...next] : next) as number | boolean | string | number[] } } : item)));
-    const title = param.description ?? '';
-    switch (param.kind) {
-      case 'number': {
-        const field = numberField(key, param.label, typeof value === 'number' ? value : 0, { min: param.min, max: param.max, step: param.step, unit: param.unit, disabled: locked }, set);
-        field.title = title;
-        return field;
-      }
-      case 'toggle': return checkField(key, param.label, value === true, set, title, locked);
-      case 'color': return el('label', { className: 'anim-field', title }, el('span', {}, param.label), colorInput(key, typeof value === 'string' ? value : '#ffffff', set, locked));
-      case 'axis': case 'choice': return selectField(key, param.label, String(value), (param.options ?? []) as readonly (readonly [string, string])[], set, title, locked);
-      case 'vec3': return el('label', { className: 'anim-field', title }, el('span', {}, param.unit ? `${param.label} (${param.unit})` : param.label),
-        vectorInput(key, Array.isArray(value) ? value as number[] : [0, 0, 0], { min: param.min, max: param.max, step: param.step, disabled: locked }, set));
-    }
-  }
-
   function trackSection(clip: AnimationClip, track: AnimationTrack) {
     const locked = track.locked === true;
     const change = (next: (item: AnimationTrack) => AnimationTrack, message?: string) => bench.changeClip(current => updateTrack(current, track.id, next), message);
     const box = section(`Piste · ${TRACK_TYPES[track.type]}`);
     box.dataset.animTrackSettings = track.id;
-    box.append(
+    // What an author changes most comes first; name, group, flags and order close the section.
+    const organisation: HTMLElement[] = [];
+    organisation.push(
       optionalText('track.label', 'Nom', track.label, 60, label => change(item => (label ? { ...item, label } : without(item, 'label'))), false, `Sans nom : « ${trackTitle(without(track, 'label'))} ».`),
       optionalText('track.group', 'Groupe', track.group, 40, group => change(item => (group ? { ...item, group } : without(item, 'group'))), false, 'Les pistes d’un même groupe se replient ensemble dans la timeline.'),
       row(
@@ -215,13 +199,20 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       button('Supprimer', () => { if (bench.changeClip(current => removeTracks(current, new Set([track.id])), 'Piste supprimée (Ctrl+Z pour revenir).')) bench.setTrack(undefined); }),
     );
     actions.classList.add('anim-actions');
-    box.append(actions);
+    organisation.push(actions);
 
     if (track.type === 'keys' || track.type === 'behaviour') {
       const property = properties[track.property];
       const room = bench.room()!;
       const linked = new Set(room.links.map(link => link.to));
       const accepts = (id: string) => { const entity = bench.entity(id); return entity !== undefined && property.unavailable(entity, linked.has(id)) === undefined; };
+      const definition = track.type === 'behaviour' ? findBehaviour(track.behaviour) : undefined;
+      if (track.type === 'behaviour') {
+        const sameType = behaviours.filter(item => item.type === property.type);
+        box.append(selectField('track.behaviour', 'Comportement', track.behaviour, sameType.map(item => [item.id, item.label] as const),
+          id => change(item => (item.type === 'behaviour' ? { ...item, behaviour: id, params: {} } : item)), definition?.description ?? '', locked));
+        if (definition) for (const param of definition.params) box.append(paramField(bench, track, param, locked));
+      }
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
       const targets = el('div', { className: 'anim-list' });
       targets.dataset.animTargets = '';
@@ -240,10 +231,6 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('div', { className: 'anim-sub' }, `Cibles (${track.targets.length})`), targets, row(addSelection, replace));
 
       if (track.type === 'behaviour') {
-        const definition = findBehaviour(track.behaviour);
-        const sameType = behaviours.filter(item => item.type === property.type);
-        box.append(selectField('track.behaviour', 'Comportement', track.behaviour, sameType.map(item => [item.id, item.label] as const),
-          id => change(item => (item.type === 'behaviour' ? { ...item, behaviour: id, params: {} } : item)), definition?.description ?? '', locked));
         const compatible = propertyIds.filter(id => properties[id].procedural && properties[id].type === property.type && id !== 'model.part' && track.targets.every(target => {
           const entity = bench.entity(target);
           return entity !== undefined && properties[id].unavailable(entity, linked.has(target)) === undefined;
@@ -252,7 +239,6 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           box.append(selectField<PropertyId>('track.property', 'Propriété', track.property, compatible.map(id => [id, properties[id].label] as const),
             next => change(item => (item.type === 'behaviour' ? { ...without(without(item, 'pivot'), 'blend'), property: next } : item)), '', locked));
         }
-        if (definition) for (const param of definition.params) box.append(paramField(track, param, locked));
         box.append(
           numberField('track.start', 'Début', track.start, { min: 0, max: clip.duration, step: 0.05, unit: 's', disabled: locked }, start => change(item => (item.type === 'behaviour' ? { ...item, start, ...(item.end !== undefined ? { end: Math.max(start, item.end) } : {}) } : item))),
           optionalNumber('track.end', 'Fin (vide : fin de l’animation)', track.end, { min: track.start, max: clip.duration, step: 0.05 }, end => change(item => (item.type !== 'behaviour' ? item : end === undefined ? without(item, 'end') : { ...item, end }))),
@@ -308,6 +294,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         numberField('track.subRepeat', 'Répétitions', track.repeat, { min: 1, max: 64, step: 1, disabled: locked }, repeat => change(item => (item.type === 'sub' ? { ...item, repeat: Math.round(repeat) } : item))),
       );
     }
+    box.append(el('div', { className: 'anim-sub' }, 'Organisation'), ...organisation);
     return box;
   }
 
@@ -517,12 +504,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           return;
         }
         const clip = bench.clip();
-        root.append(selectionSection(clip));
-        if (!clip) return;
+        if (!clip) { root.append(selectionSection(clip)); return; }
+        // What was just chosen in the timeline comes first, then the selected objects, then the animation.
         const track = bench.track();
         const item = itemSection(clip);
         if (item) root.append(item);
         if (track) root.append(trackSection(clip, track));
+        root.append(selectionSection(clip));
         const settings = clipSection(clip);
         // The clip settings fold away while a track or an item is being edited.
         settings.open = !track && !item;

@@ -2,6 +2,7 @@ import type { ItemSelection } from '../../content/animation/edit';
 import type { AnimationValue, PropertyId } from '../../content/animation/properties';
 import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
 import type { Entity, Room } from '../../content/room';
+import type { EditLight } from '../../rendering/view';
 import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
@@ -65,6 +66,13 @@ export interface Workbench {
 
   aid(name: Aid): boolean;
   setAid(name: Aid, value: boolean): void;
+  /**
+   * Shows the lamps of the room lit in the edit view when one of these entities is a light and the
+   * view is on the work light, where an animated lamp would show nothing. True when the view changed.
+   */
+  lightsFor(targets: readonly Entity[]): boolean;
+  editLight(): EditLight;
+  setEditLight(mode: EditLight): void;
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;

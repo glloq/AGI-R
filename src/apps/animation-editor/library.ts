@@ -1,6 +1,8 @@
 import { addCamera, addClip, clipReferences, clipUsers, duplicateClip, exportLibrary, importLibrary, newClip, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
 import { ANIMATION_LIMITS, animationLibrarySchema, type AnimationCamera, type AnimationClip } from '../../content/animation/schema';
+import { roomSize } from '../../content/room-edit';
 import { describeError } from '../../content/validation-messages';
+import type { EditLight } from '../../rendering/view';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { download } from '../layout';
@@ -136,7 +138,14 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const change = (patch: Partial<AnimationCamera>) => bench.changeAnimations(updateCamera(bench.animations(), camera.id, current => ({ ...current, ...patch })));
     const room = bench.room();
     const follow = [['', 'Rien (point fixe)'], ['robot', 'Le robot'], ...(room?.entities ?? []).filter(entity => !entity.structure).map(entity => [entity.id, entity.label] as const)] as readonly (readonly [string, string])[];
+    // The editor's overview stands outside the room: a camera taken from it may look at a wall or the ceiling.
+    const size = room ? roomSize(room) : undefined;
+    const [x, y, z] = camera.position;
+    const outside = size !== undefined && (Math.abs(x) > size.width / 2 || Math.abs(z) > size.depth / 2 || y > size.height || y < 0);
+    const warning = el('p', { className: 'hint anim-warning' }, 'Hors de la salle : un mur ou le plafond peut cacher la scène. Vérifiez le plan avec « Vue caméra », ou rapprochez la vue puis « Reprendre la vue actuelle ».');
+    warning.dataset.animCameraOutside = '';
     return el('div', { className: 'anim-camera-fields' },
+      ...(outside ? [warning] : []),
       textField(`cam.${camera.id}.label`, 'Nom', camera.label, 60, label => change({ label })),
       el('label', { className: 'anim-field' }, el('span', {}, 'Position (m)'), vectorInput(`cam.${camera.id}.position`, camera.position, { min: -100, max: 100, step: 0.1 }, position => change({ position: position as [number, number, number] }))),
       el('label', { className: 'anim-field' }, el('span', {}, 'Point regardé (m)'), vectorInput(`cam.${camera.id}.target`, camera.target, { min: -100, max: 100, step: 0.1 }, target => change({ target: target as [number, number, number] }))),
@@ -196,6 +205,10 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     box.dataset.animAids = '';
     box.append(hint('Tracées dans la vue d’édition seulement : jamais en jeu, jamais dans un export.'));
     for (const name of aidNames) box.append(checkField(`aid.${name}`, aidLabels[name][0], bench.aid(name), value => bench.setAid(name, value), aidLabels[name][1]));
+    // A lamp that an animation dims or tints shows nothing under the work light.
+    box.append(selectField<EditLight>('view.light', 'Éclairage de la vue', bench.editLight(),
+      [['work', 'Lumière de travail'], ['lit', 'Lampes allumées'], ['start', 'Comme au départ']], mode => bench.setEditLight(mode),
+      'Lumière de travail : salle lisible, lampes telles que le câblage les laisse. Lampes allumées : éclairage du jeu, toutes les lampes allumées, pour régler une animation de lumière. Comme au départ : éclairage du jeu au début du niveau.'));
     return box;
   }
 

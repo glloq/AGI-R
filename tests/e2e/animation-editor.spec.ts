@@ -217,6 +217,70 @@ test.describe('atelier d’animation', () => {
     expect(errors).toEqual([]);
   });
 
+  test('un comportement en deux gestes : réglages à côté de la liste, lampe visible, coût affiché, déclencheur qui décoche le départ automatique', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(15_000);
+    const canvas = await animate(page, 'lampe');
+    const message = page.locator('[data-anim-message]');
+    await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+
+    // One object, one click: the list says what each behaviour costs and why one is refused.
+    await selectEntity(page, 'centre-lamp');
+    await tab(page, 'behaviours');
+    await expect(page.locator('[data-anim-preset="neon"]')).toHaveAttribute('data-cost', 'low');
+    await expect(page.locator('[data-anim-preset="fan"]')).toHaveAttribute('data-cost', 'high');
+    await expect(page.locator('[data-anim-preset="shuttle"]')).toBeDisabled();
+    await expect(page.locator('[data-anim-preset="shuttle"]')).toHaveAttribute('title', /Indisponible ici/);
+    await page.locator('[data-anim-preset="neon"]').click();
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    // A lamp shows nothing under the work light: the view lights the lamps, and says so on the line of feedback.
+    await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
+    await expect(message).toContainText('créée');
+    await expect(message).toContainText('Lampes allumées');
+    expect((await message.boundingBox())!.width).toBeGreaterThan(400);
+
+    // Its settings are beside the list, and the preview follows them while it plays.
+    const side = page.locator('[data-anim-behaviour-settings]');
+    const fault = side.locator('[data-key="param.fault"]');
+    await expect(fault).toBeVisible();
+    await fault.fill('0.8');
+    await fault.press('Enter');
+    await expect(page.locator('[data-anim-track-settings] [data-key="param.fault"]')).toHaveValue('0.8');
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    // The inspector opens on the track; the timeline names whose track it is.
+    await expect(page.locator('[data-anim-inspector] > :first-child')).toHaveAttribute('data-anim-track-settings', /./);
+    await tab(page, 'timeline');
+    await expect(page.locator('[data-anim-heads] [data-anim-track]').first()).toContainText('Lampe centrale');
+    await page.locator('[data-anim-go="stop"]').click();
+
+    // A start signal on an animation that starts with the level: the box is unchecked with the link, in one undo step.
+    await tab(page, 'logic');
+    const autoplay = page.locator('[data-key="logic.autoplay"]');
+    await expect(autoplay).toBeChecked();
+    await page.locator('[data-anim-add-controller]').click();
+    const controller = page.locator('[data-anim-controller]');
+    await expect(controller.locator('[data-anim-input="pause"]')).toBeHidden();
+    await controller.locator('[data-anim-input="start"]').selectOption('lamp-switch');
+    await expect(autoplay).not.toBeChecked();
+    await expect(message).toContainText('décoché');
+    await page.locator('[data-edit-undo]').click();
+    await expect(autoplay).toBeChecked();
+    await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('');
+    await controller.locator('[data-anim-more-inputs] summary').click();
+    await expect(controller.locator('[data-anim-input="pause"]')).toBeVisible();
+
+    // The lighting of the view is a setting of the mode; a camera taken from the overview is outside the room, and says so.
+    await page.locator('[data-left-tab="animations"]').click();
+    await expect(page.locator('[data-key="view.light"]')).toHaveValue('lit');
+    await page.locator('[data-key="view.light"]').selectOption('work');
+    await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+    await page.locator('[data-anim-library]').getByRole('button', { name: 'Caméra depuis la vue' }).click();
+    await expect(page.locator('[data-anim-camera-outside]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./?page=sandbox&scene=anim-cellule');
@@ -251,9 +315,12 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(view.height).toBeGreaterThanOrEqual(190);
     expect(view.width).toBeGreaterThan(300);
     const timeline = (await page.locator('[data-anim-timeline]').boundingBox())!;
-    expect(timeline.width).toBeGreaterThan(width < 1200 ? 380 : 250);
+    expect(timeline.width).toBeGreaterThan(width < 1300 ? 380 : 250);
+    // Each bar of the dock holds on one line, and the line of feedback is in sight under the panes.
+    for (const bar of await page.locator('[data-anim-dock] .anim-bar').all()) expect((await bar.boundingBox())!.height).toBeLessThan(40);
+    await expect(page.locator('[data-anim-message]')).toBeVisible();
     // On a narrow window the library is folded to leave the room to the view and the timeline; its edge button brings it back.
-    if (width < 1200) {
+    if (width < 1300) {
       await expect(page.locator('.studio-shell')).toHaveAttribute('data-hide-left', '');
       await page.locator('[data-toggle-panel="left"]').click();
       await expect(page.locator('[data-anim-clip-row]').first()).toBeVisible();
@@ -265,6 +332,10 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     await page.locator('[data-anim-collapse]').click();
     await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'true');
     expect((await canvas.boundingBox())!.height).toBeGreaterThan(view.height);
+    // …and unfolds from the same button.
+    await page.locator('[data-anim-collapse]').click();
+    await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'false');
+    await expect(page.locator('[data-anim-tab="timeline"]')).toBeVisible();
     await context.close();
   });
 }

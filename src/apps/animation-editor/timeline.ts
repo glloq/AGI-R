@@ -21,7 +21,7 @@ export interface TimelineHost {
   /** Duration of a clip played inside a sub-sequence bar. */
   clipDuration(id: string): number | undefined;
   /** Name of a camera, an entity or a clip shown on an item. */
-  label(kind: 'camera' | 'clip', id: string): string;
+  label(kind: 'camera' | 'clip' | 'behaviour', id: string): string;
   scrub(time: number): void;
   select(selection: Map<string, Set<number>>, track: string | undefined): void;
   /** The selected items were dragged by `delta` seconds (one change). */
@@ -336,7 +336,7 @@ export class Timeline {
         context.rect(x, y - 7, barWidth, 14);
         context.clip();
         context.fillStyle = picked?.has(0) ? '#132129' : '#f2f7f8';
-        context.fillText(track.type === 'sub' ? this.host.label('clip', track.clip) : track.behaviour, x + 5, y);
+        context.fillText(track.type === 'sub' ? this.host.label('clip', track.clip) : this.host.label('behaviour', track.behaviour), x + 5, y);
         context.restore();
       } else {
         const items = timedItems(track);

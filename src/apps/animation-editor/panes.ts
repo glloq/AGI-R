@@ -1,12 +1,14 @@
-import { addClip, clipUsers, entityUsage, freshId, newClip } from '../../content/animation/edit';
-import { animationPresets, presetRefusal, type AnimationPreset } from '../../content/animation/presets';
+import { behaviour as findBehaviour } from '../../content/animation/behaviours';
+import { addClip, clipUsers, entityUsage, freshId, newClip, trackTitle } from '../../content/animation/edit';
+import { animationPresets, presetCostLabels, presetRefusal, type AnimationPreset } from '../../content/animation/presets';
 import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/schema';
 import { animationConflicts } from '../../content/animation/validate';
 import { properties, type PropertyId } from '../../content/animation/properties';
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
 import { button, el, hint } from '../dom';
-import { keepFocus, selectInput, tidy } from './fields';
+import { checkField, keepFocus, selectField, selectInput, tidy } from './fields';
+import { paramField, type BehaviourTrack } from './params';
 import type { Panel, Workbench } from './workbench';
 
 const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row' }, ...children);
@@ -24,51 +26,102 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
     const built = preset.build(targets);
     const label = `${preset.label} · ${targets.length === 1 ? targets[0]!.label : `${targets.length} objets`}`.slice(0, 60);
     const clip = newClip(room.animations, label, { ...built, folder: preset.category });
-    if (!bench.changeAnimations(addClip(room.animations, clip), `« ${label} » créée${built.autoplay ? ' : elle démarre avec le niveau' : ''}. Réglez-la dans l’inspecteur ou dans l’onglet « Timeline ».`)) return;
+    if (!bench.changeAnimations(addClip(room.animations, clip))) return;
     bench.openClip(clip.id);
+    // Its first track is the active one: the inspector and the settings beside the list show it at once.
+    bench.setTrack(clip.tracks.find(track => track.type === 'behaviour')?.id ?? clip.tracks[0]?.id);
+    const lit = bench.lightsFor(targets);
+    bench.report(`« ${label} » créée : ${built.autoplay ? 'elle démarre avec le niveau' : 'à déclencher (onglet « Logique »)'}. Coût ${presetCostLabels[preset.cost][0].toLowerCase()}.${lit ? ' La vue passe en « Lampes allumées » pour montrer l’effet.' : ''} Réglages à droite de la liste.`);
     play();
+  }
+
+  /** Settings of the open animation, beside the list: what an author changes right after choosing a behaviour. */
+  function settings(): HTMLElement {
+    const side = el('div', { className: 'anim-behaviour-settings' });
+    side.dataset.animBehaviourSettings = '';
+    const clip = bench.clip();
+    if (!clip) {
+      side.append(heading('Réglages'), hint('Choisissez un comportement : ses réglages s’affichent ici, et l’aperçu les suit pendant la lecture.'));
+      return side;
+    }
+    const tracks = clip.tracks.filter((track): track is BehaviourTrack => track.type === 'behaviour');
+    const active = bench.track();
+    const track = tracks.find(item => item.id === active?.id) ?? tracks[0];
+    side.append(heading(`Réglages · ${clip.label}`));
+    if (!track) {
+      side.append(hint('Cette animation est faite de clés : l’onglet « Timeline » les montre, l’inspecteur les règle.'));
+    } else {
+      if (tracks.length > 1) {
+        side.append(el('label', { className: 'anim-field' }, el('span', {}, 'Piste'),
+          selectInput('behaviour.track', track.id, tracks.map(item => [item.id, `${trackTitle(item)} · ${item.targets.length === 1 ? bench.entityLabel(item.targets[0]!) : `${item.targets.length} objets`}`] as const), id => bench.setTrack(id))));
+      }
+      const definition = findBehaviour(track.behaviour);
+      side.dataset.track = track.id;
+      if (definition) for (const param of definition.params) side.append(paramField(bench, track, param, track.locked === true));
+    }
+    side.append(
+      selectField('quick.loop', 'Lecture', clip.loop, [['none', 'Une fois'], ['loop', 'En boucle'], ['ping-pong', 'Aller-retour']], loop => bench.changeClip(current => ({ ...current, loop }))),
+      checkField('quick.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay }), autoplay ? undefined : 'Elle ne démarre plus seule : reliez un bouton ou un capteur dans l’onglet « Logique ».'),
+        'Décochée : l’animation attend un contrôleur (onglet « Logique ») ou une autre animation.'),
+    );
+    return side;
   }
 
   return {
     render() {
-      root.replaceChildren();
-      const room = bench.room();
-      if (!room) return;
-      const selected = bench.selected();
-      const linked = new Set(room.links.map(link => link.to));
-      root.append(el('p', { className: 'hint' }, selected.length
-        ? `Appliqué à ${selected.length === 1 ? `« ${selected[0]!.label} »` : `${selected.length} objets sélectionnés`} : un clic crée l’animation et la joue en aperçu.`
-        : 'Sélectionnez un ou plusieurs objets dans la vue, puis choisissez un comportement.'));
-      const categories = [...new Set(animationPresets.map(preset => preset.category))];
-      const grid = el('div', { className: 'anim-presets' });
-      for (const category of categories) {
-        const column = el('div', { className: 'anim-preset-column' }, heading(category));
-        for (const preset of animationPresets.filter(item => item.category === category)) {
-          const refusals = selected.map(entity => presetRefusal(preset, entity, linked.has(entity.id)));
-          const targets = selected.filter((_, index) => refusals[index] === undefined);
-          const card = button(preset.label, () => apply(preset, targets), targets.length ? preset.description : `${preset.description}\n${refusals.find(reason => reason !== undefined) ?? 'Sélectionnez d’abord un objet.'}`);
-          card.className = 'anim-preset';
-          card.dataset.animPreset = preset.id;
-          card.disabled = !targets.length;
-          if (targets.length && targets.length < selected.length) card.append(el('small', {}, ` ${targets.length}/${selected.length}`));
-          column.append(card);
+      keepFocus(root, () => {
+        root.replaceChildren();
+        const room = bench.room();
+        if (!room) return;
+        const selected = bench.selected();
+        const linked = new Set(room.links.map(link => link.to));
+        const list = el('div', { className: 'anim-behaviour-list' });
+        list.append(el('p', { className: 'hint' }, selected.length
+          ? `Pour ${selected.length === 1 ? `« ${selected[0]!.label} »` : `${selected.length} objets sélectionnés`} : un clic crée l’animation et la joue en aperçu.`
+          : 'Sélectionnez un ou plusieurs objets dans la vue, puis choisissez un comportement.'));
+        const categories = [...new Set(animationPresets.map(preset => preset.category))];
+        const grid = el('div', { className: 'anim-presets' });
+        for (const category of categories) {
+          const chips = el('div', { className: 'anim-preset-chips' });
+          for (const preset of animationPresets.filter(item => item.category === category)) {
+            const refusals = selected.map(entity => presetRefusal(preset, entity, linked.has(entity.id)));
+            const targets = selected.filter((_, index) => refusals[index] === undefined);
+            const [cost, costs] = presetCostLabels[preset.cost];
+            const card = button(preset.label, () => apply(preset, targets), targets.length
+              ? `${preset.description}\nCoût : ${cost.toLowerCase()}. ${costs}`
+              : `${preset.description}\n${selected.length ? `Indisponible ici : ${refusals.find(reason => reason !== undefined) ?? ''}` : 'Sélectionnez d’abord un objet.'}`);
+            card.className = 'anim-preset';
+            card.dataset.animPreset = preset.id;
+            card.dataset.cost = preset.cost;
+            card.disabled = !targets.length;
+            if (targets.length && targets.length < selected.length) card.append(el('small', {}, ` ${targets.length}/${selected.length}`));
+            chips.append(card);
+          }
+          grid.append(heading(category), chips);
         }
-        grid.append(column);
-      }
-      root.append(grid);
-      // What already animates the selection, to open it rather than stack a second animation.
-      const usage = selected.flatMap(entity => entityUsage(room.animations, entity.id).filter(use => use.clip));
-      if (usage.length) {
-        const list = el('div', { className: 'anim-list' });
-        const seen = new Set<string>();
-        for (const use of usage) {
-          const key = `${use.clip}\n${use.track}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          list.append(row(el('span', {}, use.label), button('Ouvrir', () => { bench.openClip(use.clip); bench.setTrack(use.track); })));
+        list.append(grid);
+        const legend = el('p', { className: 'anim-cost-legend' }, 'Coût pendant la lecture : ');
+        for (const cost of ['low', 'medium', 'high', 'once'] as const) {
+          const item = el('span', { title: presetCostLabels[cost][1] }, presetCostLabels[cost][0]);
+          item.dataset.cost = cost;
+          legend.append(item);
         }
-        root.append(heading('Déjà animé par'), list);
-      }
+        list.append(legend);
+        // What already animates the selection, to open it rather than stack a second animation.
+        const usage = selected.flatMap(entity => entityUsage(room.animations, entity.id).filter(use => use.clip));
+        if (usage.length) {
+          const used = el('div', { className: 'anim-list' });
+          const seen = new Set<string>();
+          for (const use of usage) {
+            const key = `${use.clip}\n${use.track}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            used.append(row(el('span', {}, use.label), button('Ouvrir', () => { bench.openClip(use.clip); bench.setTrack(use.track); })));
+          }
+          list.append(heading('Déjà animé par'), used);
+        }
+        root.append(list, settings());
+      });
     },
   };
 }
@@ -117,6 +170,9 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     if (room) bench.changeRoom({ ...room, entities: room.entities.filter(other => other.id !== entity.id), links: room.links.filter(link => link.from !== entity.id && link.to !== entity.id) }, `« ${entity.label} » supprimé avec ses liens.`);
   };
 
+  /** Controllers whose secondary commands the author unfolded. */
+  const unfolded = new Set<string>();
+
   /** Three states of a forced yes/no signal: free, forced on, forced off. */
   function forceSelect(key: string, title: string) {
     const current = bench.forced().get(key);
@@ -128,7 +184,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     return select;
   }
 
-  function controller(room: Room, entity: Entity) {
+  function controller(room: Room, clip: AnimationClip, entity: Entity) {
     const mechanism = entity.mechanism as Extract<NonNullable<Entity['mechanism']>, { type: 'animation' }>;
     const box = el('div', { className: 'anim-card' });
     box.dataset.animController = entity.id;
@@ -137,19 +193,33 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
       selectInput(`ctl.${entity.id}.mode`, mechanism.mode, [['trigger', 'Déclenchée par des impulsions'], ['follow', 'Suit le signal « Démarrer »']], mode => setMechanism(entity.id, current => ({ ...current, mode } as Entity['mechanism']))),
       button('Supprimer', () => remove(entity)),
     ));
+    // The three commands an author wires first; the others unfold when asked for, or when one is linked.
     const table = el('div', { className: 'anim-inputs' });
+    const others = el('div', { className: 'anim-inputs' });
+    let otherLinks = 0;
     for (const [port, kind] of Object.entries(ports.animation.inputs ?? {})) {
       const link = room.links.find(item => item.to === entity.id && (item.input ?? 'in') === port);
       const sources = room.entities.filter(other => other.id !== entity.id && other.mechanism && signalKind(other.mechanism) === kind);
       const select = selectInput(`ctl.${entity.id}.${port}`, link?.from ?? '', [['', '— aucun —'], ...sources.map(other => [other.id, other.label] as const)], from => {
         const links = room.links.filter(item => !(item.to === entity.id && (item.input ?? 'in') === port));
-        bench.changeRoom({ ...room, links: from ? [...links, { from, to: entity.id, input: port }] : links });
+        const next = { ...room, links: from ? [...links, { from, to: entity.id, input: port }] : links };
+        // A start signal on an animation that already starts with the level would change nothing.
+        if (port === 'start' && from && clip.autoplay) {
+          const animations = bench.animations();
+          bench.changeRoom({ ...next, animations: { ...animations, clips: animations.clips.map(item => (item.id === clip.id ? { ...item, autoplay: false } : item)) } },
+            `« ${clip.label} » attend maintenant ce signal : « Démarre avec le niveau » a été décoché (à recocher ci-dessus si elle doit aussi partir seule).`);
+        } else bench.changeRoom(next);
       });
       select.dataset.animInput = port;
       const [label, title] = INPUTS[port] ?? [port, ''];
-      table.append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher à la salle (retiré en quittant le mode « Animer »).') : el('span'));
+      const main = port === 'start' || port === 'stop' || port === 'reset';
+      if (!main && link) otherLinks++;
+      (main ? table : others).append(el('label', { title }, el('span', {}, label), select), kind === 'boolean' ? forceSelect(`${entity.id}:${port}`, 'Aperçu : force cette entrée sans toucher à la salle (retiré en quittant le mode « Animer »).') : el('span'));
     }
-    box.append(table);
+    const more = el('details', { className: 'anim-more', open: otherLinks > 0 || unfolded.has(entity.id) }, el('summary', {}, `Autres commandes : pause, autorisation, sens, vitesse, avancement${otherLinks ? ` (${otherLinks} reliée${otherLinks > 1 ? 's' : ''})` : ''}`), others);
+    more.dataset.animMoreInputs = '';
+    more.ontoggle = () => { if (more.open) unfolded.add(entity.id); else unfolded.delete(entity.id); };
+    box.append(table, more);
     return box;
   }
 
@@ -211,9 +281,12 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
         const readers = users.filter(entity => entity.mechanism?.type !== 'animation');
         const left = el('div', { className: 'anim-logic-column' }, heading(`Ce qui commande « ${clip.label} »`));
         left.dataset.animControllers = '';
-        if (clip.autoplay) left.append(hint('Cette animation démarre avec le niveau ; un contrôleur peut en plus l’arrêter, la mettre en pause ou la relancer.'));
-        if (!controllers.length) left.append(hint('Aucun contrôleur. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'));
-        for (const entity of controllers) left.append(controller(room, entity));
+        left.append(checkField('logic.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => bench.changeClip(current => ({ ...current, autoplay })),
+          'Cochée : l’animation part seule au début du niveau ; un contrôleur peut encore l’arrêter, la mettre en pause ou la relancer. Décochée : elle attend un contrôleur ou une autre animation.'));
+        if (!controllers.length) left.append(hint(clip.autoplay
+          ? 'Aucun contrôleur : rien ne l’arrête. Un contrôleur relie des boutons, capteurs ou blocs logiques aux commandes de l’animation.'
+          : 'Aucun contrôleur : rien ne la démarre. Ajoutez-en un et reliez « Démarrer » à un bouton ou à un capteur.'));
+        for (const entity of controllers) left.append(controller(room, clip, entity));
         const addController = button('Ajouter un contrôleur', () => add(clip, 'animation'));
         addController.dataset.animAddController = '';
         left.append(addController);
