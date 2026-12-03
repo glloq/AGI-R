@@ -4,23 +4,23 @@
 
 Base `2795ed9`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (collection `verdicts-decor-9`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+**État : implémenté et testé ; quatorze « OK », servomoteur repris (plus petit, sans fils), cinq retirés (buste humanoïde, écran visage, pince, exosquelette, cœur d’IA ; [compte rendu](reviews/2026-12-03-lot-9-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel.**
 
-- **Vingt modèles procéduraux** pour la robotique et l’IA, sans doublon des modèles existants (bras robotisé, carcasse de robot, station de recharge, console AGI-R, baie serveur), sans mécanique nouvelle.
-  - Kit à 282 modèles ; 4 556 triangles pour les vingt, de 52 (écran visage) à 564 (cœur d’IA).
-  - Huit voyants `lamp` : buste humanoïde (yeux), scanner lidar (bande), baie de calcul (voyants des tiroirs), écran visage, caméra de vision (anneau), armoire de commande (colonne lumineuse), imprimante 3D (plateau), cœur d’IA (sphère).
-  - Six objets saisissables (tête de robot, servomoteur, pupitre d’apprentissage, pince, robot aspirateur, batterie) et un bloc poussable (robot mobile autonome).
+- **Vingt modèles procéduraux, quinze gardés** pour la robotique et l’IA, sans doublon des modèles existants (bras robotisé, carcasse de robot, station de recharge, console AGI-R, baie serveur), sans mécanique nouvelle.
+  - Kit à 277 modèles après retraits ; 3 026 triangles pour les quinze, de 72 (batterie) à 394 (quadrupède).
+  - Cinq voyants `lamp` : scanner lidar (bande), baie de calcul (voyants des tiroirs), caméra de vision (anneau), armoire de commande (colonne lumineuse), imprimante 3D (plateau).
+  - Cinq objets saisissables (tête de robot, servomoteur, pupitre d’apprentissage, robot aspirateur, batterie) et un bloc poussable (robot mobile autonome).
 - **Fichier du lot.** `src/rendering/kit/assets-decor-9.ts`.
-- **Studio.** Un modèle mural (écran visage) ; deux modèles plats non solides (servomoteur, pupitre). Aucun changement de schéma.
+- **Studio.** Deux modèles plats non solides (servomoteur, pupitre). Aucun changement de schéma.
 - **Vérification.**
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
-  - `npm test` : 1 567 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
-  - `npm run test:e2e` (Chromium) : passe en cours sur ce commit, résultat ajouté au commit suivant.
+  - `npm test` : 1 567 réussis, 2 ignorés (118 fichiers) au premier passage ; 1 552 réussis, 2 ignorés après les retraits. Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - `npm run test:e2e` (Chromium) sur `653fba8` : 151 réussis en 9,3 min.
   - Audit : aucune face superposée visible dans les vingt modèles.
 - **Limites.** Indices figés dans la géométrie ; robots immobiles, sans articulation pilotée ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdicts du lot 9 et du troisième passage du lot 7 (bec, balance), puis reprises.
-  2. Lots 6 à 9 sur `main` sur votre feu vert.
+  1. Lots 6 à 9 sur `main` (demandé par le concepteur le 2026-12-03), après une passe e2e complète.
+  2. Pistes restantes de docs/38 (sanitaires, serre, abandon, structure) ; scène Lab de présentation des lots 1 à 9.
 
 ## Nouveaux modèles du kit, lot 8 : bureau et archives (2026-12-03)
 
@@ -56,7 +56,7 @@ Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et ava
   - Balance de précision simplifiée (sans cage ni nacelle) ; 0,20 × 0,09 × 0,26 m, 154 → 100 triangles.
   - Agitateur chauffant : façade inclinée, bécher haut et lisible (liquide, verre, bec, graduations) ; 0,20 × 0,20 × 0,28 m, 114 → 182 triangles.
   - Limite : un modèle exporté en GLB puis réimporté perd le masquage (le glTF n’a pas de visibilité de nœud) ; la flamme y reste dessinée, éteinte.
-- **Second passage ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)).** Agitateur « OK ». Bec Bunsen « pas de flamme » : flamme retirée, le bec devient un décor éteint, et le champ `lightWhenOn` (qui ne servait qu’à lui) est retiré avec son test, `scene.ts` revient à l’identique. Balance « juste un cercle » : plateau en disque plat sur le corps, sans tige (70 triangles, hauteur 0,06 m). Troisième passage : [page](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma), collection `verdicts-decor-7c`.
+- **Second passage ([compte rendu](reviews/2026-12-03-lot-7-second-passage.json)).** Agitateur « OK ». Bec Bunsen « pas de flamme » : flamme retirée, le bec devient un décor éteint, et le champ `lightWhenOn` (qui ne servait qu’à lui) est retiré avec son test, `scene.ts` revient à l’identique. Balance « juste un cercle » : plateau en disque plat sur le corps, sans tige (70 triangles, hauteur 0,06 m). Troisième passage : [page](https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma), collection `verdicts-decor-7c` : bec et balance « OK » ([compte rendu](reviews/2026-12-03-lot-7-troisieme-passage.json)) ; lot 7 validé.
 - **Vingt modèles procéduraux** pour le labo scientifique, tous sans mécanique nouvelle.
   - Kit à 245 modèles ; 4 885 triangles pour les vingt, de 95 (armoire à produits) à 412 (tabouret).
   - Quatre voyants `lamp` : sorbonne (plafond), incubateur (fond), bec Bunsen (flamme), agitateur chauffant (plaque).

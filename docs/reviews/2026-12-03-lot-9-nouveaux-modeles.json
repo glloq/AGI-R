@@ -1,0 +1,95 @@
+{
+  "batch": "decor-9",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "653fba8",
+  "source": "https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR (collection verdicts-decor-9)",
+  "models": {
+    "kit-agv": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ai-compute-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ai-core": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-ai-face-screen": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-battery-pack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-calibration-target": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drone": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-exoskeleton": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-humanoid-torso": {
+      "status": "rework",
+      "note": "",
+      "answer": "Sur question, le concepteur a choisi « Retirer » : retiré du kit."
+    },
+    "kit-lidar-scanner": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-printer-3d": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-quadruped": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-controller": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-gripper": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-robot-head": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-robot-vacuum": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-safety-fence": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-servo-motor": {
+      "status": "rework",
+      "note": "plus petit et pas de câbles",
+      "answer": "Taille 0,07 × 0,055 × 0,04 m (au lieu de 0,12 × 0,10 × 0,08), fils retirés. 132 → 102 triangles."
+    },
+    "kit-teach-pendant": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-vision-camera": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

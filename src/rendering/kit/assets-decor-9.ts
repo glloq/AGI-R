@@ -1,5 +1,5 @@
 import type { KitAssetId } from '../../content/asset-kit';
-import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
+import { rgb, type Mesher, type Vec3 } from './mesher';
 import {
   alarm, black, copper, darkSteel, fitted, hazard, rod, shades, skin, steel, stroke, tri, white,
   type Builder,
@@ -82,35 +82,6 @@ const agv: Builder = ({ body }, { size, color }) => {
   body.prism([-0.34 * w, 0, -0.34 * d], 1, y0 + 0.84 * h, y0 + 0.92 * h, re, 8, alarm);
 };
 
-/** Humanoid robot bust on a stand: chest with an open panel, shoulders and hanging arms, head with a visor and two eyes that light. */
-const humanoidTorso: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.04 * h, 0.45 * m, 12, darkSteel);
-  body.prism([0, 0, 0], 1, y0 + 0.04 * h, y0 + 0.45 * h, 0.04 * m, 8, steel);
-  put(body, [-0.15, 0.15], [0.45, 0.52], [-0.2, 0.2], darkSteel);
-  put(body, [-0.3, 0.3], [0.52, 0.8], [-0.35, 0.35], c.base);
-  const zc = 0.35 * d + skin;
-  body.face([0, y0 + 0.66 * h, zc], [0.3 * w, 0.14 * h, 0], 2, 1, rgb('#2f6b3a'));
-  for (const y of [0.62, 0.66, 0.7]) stroke(body, [-0.12 * w, y0 + y * h], [0.08 * w, y0 + y * h], 0.008 * h, zc + skin, copper);
-  const rs = Math.min(0.07 * w, 0.05 * h, 0.2 * d);
-  for (const side of [-1, 1]) {
-    body.sphere([side * 0.37 * w, y0 + 0.76 * h, 0], rs, 8, 6, () => c.dark);
-    put(body, mirrored(side, 0.33, 0.43), [0.48, 0.72], [-0.12, 0.12], c.base);
-    put(body, mirrored(side, 0.34, 0.42), [0.3, 0.48], [-0.1, 0.1], c.dark);
-    put(body, mirrored(side, 0.35, 0.41), [0.24, 0.3], [-0.08, 0.08], black);
-    body.prism([0, y0 + 0.92 * h, 0], 0, side * 0.13 * w, side * 0.16 * w, 0.03 * Math.min(w, h), 8, darkSteel);
-  }
-  body.prism([0, 0, 0], 1, y0 + 0.8 * h, y0 + 0.84 * h, 0.05 * m, 8, darkSteel);
-  put(body, [-0.13, 0.13], [0.84, 1], [-0.25, 0.25], c.light);
-  const zv = 0.25 * d + skin;
-  body.face([0, y0 + 0.925 * h, zv], [0.22 * w, 0.09 * h, 0], 2, 1, black);
-  for (const x of [-0.05, 0.05]) lamp.face([x * w, y0 + 0.925 * h, zv + skin], [0.04 * w, 0.03 * h, 0], 2, 1, cyan);
-};
-
 /** Detached robot head: visor with two eyes, mouth grille, ears, antenna, cables out of the neck. */
 const robotHead: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -136,28 +107,23 @@ const robotHead: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Hobby servo motor: case with mounting tabs, output horn, three-wire lead. */
+/** Small hobby servo motor: case with mounting tabs, label, output horn. */
 const servoMotor: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.34, 0.34], [0, 0.7], [-0.46, 0.46], c.base);
+  put(body, [-0.34, 0.34], [0, 0.7], [-0.38, 0.38], c.base);
   for (const side of [-1, 1]) {
-    put(body, mirrored(side, 0.34, 0.5), [0.5, 0.56], [-0.4, 0.4], c.base);
+    put(body, mirrored(side, 0.34, 0.5), [0.5, 0.56], [-0.34, 0.34], c.base);
     body.disc([side * 0.42 * w, y0 + 0.56 * h + skin, 0], 1, 0.03 * Math.min(w, d), 6, black, 1);
   }
-  sticker(body, -0.05 * w, y0 + 0.32 * h, 0.46 * d + skin, 0.4 * w, 0.3 * h);
+  sticker(body, -0.05 * w, y0 + 0.32 * h, 0.38 * d + skin, 0.4 * w, 0.3 * h);
   const m = Math.min(w, d);
   body.prism([0.16 * w, 0, 0], 1, y0 + 0.7 * h, y0 + 0.78 * h, 0.18 * m, 10, white);
   put(body, [0.12, 0.2], [0.78, 0.86], [-0.45, 0.45], white);
   put(body, [-0.08, 0.4], [0.78, 0.86], [-0.06, 0.06], white);
   body.disc([0.16 * w, y0 + 0.86 * h + skin, 0], 1, 0.05 * m, 6, darkSteel, 1);
-  const half = Math.min(0.002, 0.02 * h, 0.02 * d);
-  for (const [k, tint] of [[-1, rgb('#6b3e1e')], [0, alarm], [1, orange]] as const) {
-    const z = k * 3 * half;
-    rod(body, [-0.3 * w, y0 + 0.15 * h, z], [-0.48 * w + 1.5 * half, y0 + 1.5 * half, z + 0.3 * d], half, tint);
-  }
 };
 
 /** Quadcopter drone: body, four arms with motors and two-blade propellers, skids, camera gimbal, navigation lights. */
@@ -281,28 +247,6 @@ const aiComputeRack: Builder = ({ body, light: lamp }, { size, color }) => {
   put(body, [0.38, 0.5], [0.95, 1], [0.3, 0.5], steel);
 };
 
-/** Wall screen with the face of the AI: two eyes and a smile that light, speaker grille, camera dot. */
-const aiFaceScreen: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.2], darkSteel);
-  put(body, [-0.46, 0.46], [0.12, 0.94], [0.2, 0.3], black);
-  const z = 0.3 * d + skin;
-  for (const x of [-0.18, 0.18]) lamp.face([x * w, y0 + 0.62 * h, z], [0.12 * w, 0.22 * h, 0], 2, 1, c.base);
-  const line = 0.04 * Math.min(w, h);
-  const smile: [number, number][] = [[-0.2, 0.38], [-0.07, 0.29], [0.07, 0.29], [0.2, 0.38]];
-  for (let i = 0; i + 1 < smile.length; i++) {
-    stroke(lamp, [smile[i]![0] * w, y0 + smile[i]![1] * h], [smile[i + 1]![0] * w, y0 + smile[i + 1]![1] * h], line, z, c.base);
-  }
-  for (let i = 0; i < 7; i++) {
-    const x = (-0.15 + 0.05 * i) * w;
-    stroke(body, [x, y0 + 0.03 * h], [x, y0 + 0.09 * h], 0.012 * w, 0.2 * d + skin, black);
-  }
-  body.disc([0, y0 + 0.97 * h, 0.2 * d + skin], 2, 0.015 * Math.min(w, h), 8, black, 1);
-};
-
 /** Industrial vision camera on a stand: weighted base, pole, camera with lens and a ring light. */
 const visionCamera: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
@@ -321,53 +265,6 @@ const visionCamera: Builder = ({ body, light: lamp }, { size, color }) => {
   body.face([0, y0 + 0.93 * h, 0.25 * d + skin], [0.08 * w, 0.02 * h, 0], 2, 1, green);
   const half = Math.min(0.004, 0.015 * m);
   rod(body, [0.1 * w, y0 + 0.86 * h, -0.2 * d], [0.06 * m + half, y0 + 0.6 * h, 0], half, black);
-};
-
-/** Robot gripper on a display stand: flange, pneumatic body, two fingers with pads, air lines. */
-const robotGripper: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.06], [-0.5, 0.5], darkSteel);
-  put(body, [-0.06, 0.06], [0.06, 0.5], [-0.06, 0.06], steel);
-  body.prism([0, 0, 0], 1, y0 + 0.5 * h, y0 + 0.56 * h, 0.25 * Math.min(w, d), 12, steel);
-  put(body, [-0.3, 0.3], [0.56, 0.76], [-0.3, 0.3], c.base);
-  for (const side of [-1, 1]) {
-    put(body, mirrored(side, 0.2, 0.3), [0.76, 1], [-0.2, 0.2], darkSteel);
-    body.face([side * (0.2 * w - skin), y0 + 0.9 * h, 0], [0, 0.12 * h, 0.3 * d], 0, side > 0 ? -1 : 1, black);
-  }
-  const rf = Math.min(0.04 * w, 0.06 * h, 0.05 * d);
-  const half = Math.min(0.003, 0.5 * rf);
-  for (const x of [-0.12, 0.12]) {
-    body.prism([x * w, y0 + 0.66 * h, 0], 2, 0.3 * d, 0.38 * d, rf, 8, steel);
-    rod(body, [x * w, y0 + 0.66 * h, 0.36 * d], [x * 1.5 * w, y0 + 0.06 * h + half, 0.42 * d], half, blue);
-  }
-};
-
-/** Exoskeleton hanging on its stand: back plate, hip belt, leg struts with hip and knee actuators, foot plates, straps. */
-const exoskeleton: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.02], [-0.5, -0.2], darkSteel);
-  put(body, [-0.03, 0.03], [0.02, 0.95], [-0.45, -0.39], darkSteel);
-  put(body, [-0.3, 0.3], [0.88, 0.92], [-0.45, -0.39], darkSteel);
-  put(body, [-0.2, 0.2], [0.6, 0.85], [-0.39, -0.3], c.base);
-  put(body, [-0.25, 0.25], [0.5, 0.58], [-0.3, 0.1], c.dark);
-  const ra = Math.min(0.03 * h, 0.08 * d, 0.05 * w);
-  for (const side of [-1, 1]) {
-    body.prism([0, y0 + 0.54 * h, -0.1 * d], 0, side * 0.25 * w, side * 0.3 * w, ra, 10, black);
-    put(body, mirrored(side, 0.24, 0.28), [0.3, 0.5], [-0.14, -0.06], c.base);
-    body.prism([0, y0 + 0.3 * h, -0.1 * d], 0, side * 0.23 * w, side * 0.3 * w, 0.8 * ra, 10, black);
-    put(body, mirrored(side, 0.24, 0.28), [0.04, 0.3], [-0.14, -0.06], c.base);
-    put(body, mirrored(side, 0.16, 0.32), [0, 0.04], [-0.14, 0.2], darkSteel);
-    put(body, mirrored(side, 0.14, 0.24), [0.4, 0.44], [-0.12, 0.06], black);
-    put(body, mirrored(side, 0.14, 0.24), [0.14, 0.18], [-0.12, 0.06], black);
-    put(body, mirrored(side, 0.08, 0.14), [0.85, 0.88], [-0.3, 0], black);
-    put(body, mirrored(side, 0.08, 0.14), [0.7, 0.85], [-0.03, 0], black);
-  }
 };
 
 /** Robot vacuum cleaner: round body with its bumper skirt, top lid, lidar turret, button and status light. */
@@ -484,42 +381,10 @@ const calibrationTarget: Builder = ({ body }, { size }) => {
   }
 };
 
-/** AI core: stepped hexagonal plinth, three pillars, a glowing sphere held in two rings, hexagonal cap. */
-const aiCore: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.1 * h, 0.48 * m, 6, darkSteel);
-  body.prism([0, 0, 0], 1, y0 + 0.1 * h, y0 + 0.16 * h, 0.38 * m, 6, steel);
-  body.prism([0, 0, 0], 1, y0 + 0.92 * h, h / 2, 0.42 * m, 6, darkSteel);
-  body.prism([0, 0, 0], 1, y0 + 0.88 * h, y0 + 0.92 * h, 0.2 * m, 10, steel);
-  const pr = 0.04 * m;
-  for (let k = 0; k < 3; k++) {
-    const a = Math.PI / 2 + k * 2 * Math.PI / 3;
-    body.box([0.36 * m * Math.cos(a), y0 + 0.54 * h, 0.36 * m * Math.sin(a)], [2 * pr, 0.76 * h, 2 * pr], c.dark);
-  }
-  const yc = y0 + 0.54 * h;
-  const r = Math.min(0.24 * m, 0.3 * h);
-  const glow = rgb('#7fe3f0');
-  lamp.sphere([0, yc, 0], r, 12, 8, (_, ring) => (ring % 2 ? cyan : glow));
-  const R = 0.32 * m;
-  const half = 0.012 * m;
-  const ring = (tilt: number, tint: RGB) => {
-    const at = (k: number): Vec3 => {
-      const t = k * Math.PI / 6;
-      return [R * Math.cos(t), yc + R * Math.sin(t) * Math.sin(tilt), R * Math.sin(t) * Math.cos(tilt)];
-    };
-    for (let k = 0; k < 12; k++) rod(body, at(k), at(k + 1), half, tint);
-  };
-  ring(0, steel);
-  ring(Math.PI / 3, copper);
-};
-
 export const decorLot9Builders = {
-  'safety-fence': safetyFence, agv, 'humanoid-torso': humanoidTorso, 'robot-head': robotHead, 'servo-motor': servoMotor,
+  'safety-fence': safetyFence, agv, 'robot-head': robotHead, 'servo-motor': servoMotor,
   drone, quadruped, 'lidar-scanner': lidarScanner, 'teach-pendant': teachPendant, 'ai-compute-rack': aiComputeRack,
-  'ai-face-screen': aiFaceScreen, 'vision-camera': visionCamera, 'robot-gripper': robotGripper, exoskeleton,
+  'vision-camera': visionCamera,
   'robot-vacuum': robotVacuum, 'robot-controller': robotController, 'printer-3d': printer3d, 'battery-pack': batteryPack,
-  'calibration-target': calibrationTarget, 'ai-core': aiCore,
+  'calibration-target': calibrationTarget,
 } satisfies Partial<Record<KitAssetId, Builder>>;

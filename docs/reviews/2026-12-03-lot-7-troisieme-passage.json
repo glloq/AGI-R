@@ -1,0 +1,17 @@
+{
+  "batch": "decor-7c",
+  "round": 3,
+  "date": "2026-12-03",
+  "commit": "2795ed9",
+  "source": "https://claude.ai/artifact/7zzwuvFngQhJgKkczV5cma (collection verdicts-decor-7c)",
+  "models": {
+    "kit-bunsen-burner": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-precision-balance": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}
