@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## WC et urinoir : troisième passage (2026-12-03)
+
+Base `b2b0656`, branche `claude/eloquent-volta-838q3s`. Page de revue : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`), ancienne forme à côté de la nouvelle. Second passage : [compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json).
+
+**État : implémenté et testé, en attente des verdicts ; pas encore sur `main`.**
+
+- **Second passage.** Papiers éparpillés « OK ». WC et urinoir « pas assez réalistes ». Chenille de rechange toujours sans verdict.
+- **WC refait.** Modèle à réservoir attenant :
+  - cuvette galbée sur un pied évasé, avec l’intérieur jusqu’à l’eau ;
+  - lunette, abattant relevé et appuyé contre le réservoir ;
+  - double chasse, robinet d’arrêt et flexible, cache-vis.
+  - 274 → 526 triangles (sous 600).
+- **Urinoir refait.** Modèle mural à capot :
+  - cuve galbée fermée en haut, grande ouverture en façade, lèvre, fond et bonde ;
+  - robinet de chasse apparent qui sort du mur.
+  - Hauteur 0,60 → 0,80 m pour loger le robinet ; 170 → 342 triangles.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (deux modèles seulement).
+
 ## Lots 10 à 13 : second passage (2026-12-03)
 
 Base `e2a0eec` (= `main`), branche `claude/eloquent-volta-838q3s`. Page de revue : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle.

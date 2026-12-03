@@ -1,0 +1,28 @@
+{
+  "batch": "decor-10-13b",
+  "round": 2,
+  "date": "2026-12-03",
+  "commit": "b2b0656",
+  "source": "https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh (collection verdicts-decor-10-13b)",
+  "models": {
+    "kit-scattered-papers": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-spare-track": {
+      "status": "pending",
+      "note": "",
+      "answer": "Toujours sans verdict ; reste en revue."
+    },
+    "kit-toilet": {
+      "status": "rework",
+      "note": "pas assez realiste",
+      "answer": "Refait d’après un WC à réservoir attenant : cuvette galbée sur un pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible, cache-vis. Troisième passage."
+    },
+    "kit-urinal": {
+      "status": "rework",
+      "note": "pas assez realiste",
+      "answer": "Refait d’après un urinoir mural à capot : cuve galbée fermée en haut, grande ouverture en façade, lèvre, fond et bonde, robinet de chasse apparent qui sort du mur. Hauteur 0,60 → 0,80 m. Troisième passage."
+    }
+  }
+}
