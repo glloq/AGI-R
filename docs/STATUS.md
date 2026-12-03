@@ -1,10 +1,39 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 3 : conduites, sécurité, chantier, petits objets, loisirs, ménage (2026-12-03)
+
+Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 3](LOT3_URL) (collection `verdicts-decor-3`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Second passage du lot 2.**
+  - 5 « OK » : ventilateur, panneau à outils, chariot de soudure, gravats, globe.
+  - Réveil : pieds retirés, 136 → 112 triangles ; revu dans la page du lot 3.
+  - Téléphone à cadran : retiré du kit, sans migration (jamais sur `main`).
+  - [Compte rendu](reviews/2026-12-03-lot-2-second-passage.json).
+- **Vingt-sept modèles procéduraux** pris dans la liste de docs/38, tous sans mécanique nouvelle.
+  - Kit à 170 modèles ; 3 743 triangles pour les vingt-sept, de 19 (post-it) à 358 (échiquier).
+  - Trois voyants `lamp` : bloc de secours « sortie », gyrophare, veilleuse au sol.
+  - Six objets saisissables : extincteur, photo, post-it, badge, parapluie, sac à dos.
+  - Cinq blocs poussables : jerrican, bouteille de gaz, bidon, seau et serpillière, chariot de ménage.
+- **Découpage.** `src/rendering/kit/parts.ts` regroupe ce que les constructeurs partagent (types, palette, `skin`, `fitted`, `rod`, `flatQuad`, `tri`). Le lot 3 vit dans `src/rendering/kit/assets-decor-3.ts` au lieu d’allonger `assets.ts` (2 600 lignes). `assets.ts` réexporte `KitParts` et `KitSpec` ; aucune interface publique ne change.
+- **Nouvelle primitive.** `Mesher.tube` : prisme fermé entre deux points quelconques (coudes, manches, pieds inclinés), avec son test.
+- **Studio.** Quatre modèles muraux ; cinq modèles plats non solides (`src/content/pieces.ts`). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 100 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - E2E_LOT3
+- **Limites.** Indices figés dans la géométrie (jour entouré, planning, position d’échecs, photo) ; gyrophare immobile ; les voyants n’éclairent pas la salle ; écrits figurés par des traits ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du lot 3 et du réveil, puis reprises.
+  2. Lot 4 avec ce qui reste dans la liste de docs/38 et qui demande une mécanique ou un rendu nouveau : caméra qui suit le joueur, interphone, écran de projection, néon qui pend.
+  3. Une scène Lab de présentation des lots 1 à 3.
+
 ## Nouveaux modèles du kit, lot 2 : reprises après la revue (2026-12-03)
 
 Base `3bf0679`, code en `717dc8d`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`).
 
-**État : implémenté et testé ; dix-huit modèles validés, sept repris en attente du second verdict ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; second passage reçu (5 « OK », réveil sans pieds, téléphone retiré : section du lot 3, plus haut) ; rien n’est qualifié sur matériel.**
 
 - **Revue du lot 2.** 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer.
 - **Reprises.**
@@ -19,12 +48,10 @@ Base `3bf0679`, code en `717dc8d`, branche `claude/eloquent-volta-838q3s`. Verdi
 - **Vérification.**
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
   - `npm test` : 1 021 réussis, 2 ignorés (100 fichiers).
-  - Tests navigateur : en cours au moment de ce commit (résultat dans le commit suivant).
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `717dc8d` : 131 réussis sur 131 (8,9 min).
 - **Limites.** Hélice et globe immobiles ; outils du panneau non détachables ; chariot de soudure le plus lourd du lot (476 triangles).
 - **Suite.**
-  1. Verdicts du second passage.
-  2. Lot 3 d’après la liste de docs/38.
-  3. Une scène Lab de présentation des lots 1 et 2.
+  1. Second passage reçu ; lot 3 construit (section plus haut).
 
 ## Nouveaux modèles du kit, lot 2 : bureau, atelier, technique, abandon (2026-12-03)
 

@@ -1,37 +1,13 @@
 import type { KitAssetId } from '../../content/asset-kit';
-import type { Mechanism } from '../../content/room';
 import { mix, rgb, type Axis, type Mesher, type RGB, type Vec3 } from './mesher';
 import { consoleScreenRect } from './console-layout';
+import {
+  alarm, black, copper, darkSteel, fitted, flatQuad, glass, grass, hazard, paper, rod, rust, sand, shades, skin, steel, white, wood,
+  type Builder,
+} from './parts';
+import { decorLot3Builders } from './assets-decor-3';
 
-export interface KitParts {
-  /** Vertex-coloured body sharing one material across the whole kit. */
-  readonly body: Mesher;
-  /** Functional indicator: rendered with a state material (dim when inactive, emissive when active). */
-  readonly light: Mesher;
-}
-
-export interface KitSpec {
-  readonly size: Vec3;
-  readonly color: string;
-  readonly mechanism?: Mechanism;
-  /** Rising direction of a ramp (entity `slope`). */
-  readonly slope?: '+x' | '-x' | '+z' | '-z';
-}
-
-type Builder = (parts: KitParts, spec: KitSpec) => void;
-
-const steel = rgb('#6c7a83');
-const darkSteel = rgb('#2c343a');
-const black = rgb('#1b1f23');
-const hazard = rgb('#e2b13c');
-const glass = rgb('#b4e3ee');
-const wood = rgb('#8a6440');
-const white = rgb('#e8eef0');
-
-/** A detail sits this far proud of the face it decorates: two faces on one plane flicker (z-fighting). */
-const skin = 0.002;
-
-const shades = (color: string) => ({ base: rgb(color), dark: rgb(color, 0.5), light: rgb(color, 1.35) });
+export type { KitParts, KitSpec } from './parts';
 
 /** Indices of the two axes other than `axis`, longest first. */
 function planar(size: Vec3, axis: Axis): [Axis, Axis] {
@@ -50,16 +26,6 @@ function sized(axis: Axis, length: number, other: number, otherAxis: Axis, third
   size[axis] = length;
   size[otherAxis] = other;
   return size;
-}
-
-/**
- * Boxes placed by their extents in fractions of the entity box: x and z from −0.5 to 0.5, y from 0
- * (floor) to 1 (top). Parts that must touch then share a figure, which is easy to check by eye.
- */
-function fitted([w, h, d]: Vec3) {
-  return (m: Mesher, x: readonly [number, number], y: readonly [number, number], z: readonly [number, number], color: RGB) =>
-    m.box([(x[0] + x[1]) / 2 * w, ((y[0] + y[1]) / 2 - 0.5) * h, (z[0] + z[1]) / 2 * d],
-      [(x[1] - x[0]) * w, (y[1] - y[0]) * h, (z[1] - z[0]) * d], color);
 }
 
 /** Square frame of four bars in the plane perpendicular to `normal`, filling width × height. */
@@ -1681,9 +1647,6 @@ const keyhole: Builder = ({ body, light }, { size: [w, h, d], color }) => {
 
 /* ---------- Bureau, technique et signalétique (docs/38) ---------- */
 
-const paper = rgb('#efe6c8');
-const alarm = rgb('#c0392b');
-
 /** A flat bar in the plane z = `z`, from the centre along the clock angle `angle` (clockwise from up). */
 function hand(m: Mesher, center: Vec3, angle: number, length: number, width: number, thick: number, color: RGB) {
   const u: Vec3 = [Math.sin(angle), Math.cos(angle), 0];
@@ -1967,25 +1930,6 @@ const emergencyStop: Builder = ({ body, light }, { size, color }) => {
 
 /* ---------- Lot 2 : bureau, atelier, technique, abandon (docs/38) ---------- */
 
-const copper = rgb('#c98b12');
-const rust = rgb('#8a4b2a');
-const grass = rgb('#3f8f4a');
-const sand = rgb('#c9b26a');
-
-/** A square-section bar from `p` to `q` (cables, rods, arms). */
-function rod(m: Mesher, p: Vec3, q: Vec3, half: number, color: RGB) {
-  const dir: Vec3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-  const length = Math.hypot(...dir);
-  const u: Vec3 = [dir[0] / length, dir[1] / length, dir[2] / length];
-  const ref: Vec3 = Math.abs(u[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-  const dot = ref[0] * u[0] + ref[1] * u[1] + ref[2] * u[2];
-  const raw: Vec3 = [ref[0] - dot * u[0], ref[1] - dot * u[1], ref[2] - dot * u[2]];
-  const n = Math.hypot(...raw);
-  const v: Vec3 = [raw[0] / n, raw[1] / n, raw[2] / n];
-  const t: Vec3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-  m.orientedBox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [u, v, t], [length / 2, half, half], color);
-}
-
 /** Seven-segment digit drawn with flat faces in the plane z = `z`, facing +z. */
 const digitSegments = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
 function digit(m: Mesher, cx: number, cy: number, z: number, cw: number, ch: number, value: number, color: RGB) {
@@ -2000,48 +1944,6 @@ function digit(m: Mesher, cx: number, cy: number, z: number, cw: number, ch: num
     m.face([x, y, z], [sw, sh, 0], 2, 1, color);
   }
 }
-
-/** A flat quad turned by `angle` about the vertical, at height `y` (cards, patterns on the floor). */
-function flatQuad(m: Mesher, cx: number, cz: number, y: number, hw: number, hd: number, angle: number, color: RGB, diamond = false) {
-  const c = Math.cos(angle);
-  const s = Math.sin(angle);
-  const at = (x: number, z: number): Vec3 => [cx + c * x - s * z, y, cz + s * x + c * z];
-  if (diamond) m.quad(at(0, -hd), at(hw, 0), at(0, hd), at(-hw, 0), color, [0, 1, 0]);
-  else m.quad(at(-hw, -hd), at(hw, -hd), at(hw, hd), at(-hw, hd), color, [0, 1, 0]);
-}
-
-/**
- * Rotary phone: sloped base, dial with ten finger holes, finger stop and number card; the handset
- * (bar and two round cups) rests on its cradle forks, its coiled cord runs down the left side.
- */
-const rotaryPhone: Builder = ({ body }, { size, color }) => {
-  const c = shades(color);
-  const [w, h, d] = size;
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const top = y0 + 0.5 * h;
-  body.frustum([0, y0 + 0.25 * h, 0], [w, 0.5 * h, d], [0.82 * w, 0.9 * d], c.base, [0, -0.05 * d]);
-  const r = 0.21 * Math.min(w, d);
-  const dial: Vec3 = [0, 0, 0.15 * d];
-  const plate = top + 0.06 * h;
-  body.prism(dial, 1, top, plate, r, 8, steel);
-  for (let i = 0; i < 10; i++) {
-    const angle = -0.4 * Math.PI + i * 0.16 * Math.PI;
-    body.disc([Math.sin(angle) * 0.68 * r, plate + skin, dial[2] - Math.cos(angle) * 0.68 * r], 1, 0.14 * r, 5, black, 1);
-  }
-  body.disc([0, plate + skin, dial[2]], 1, 0.36 * r, 8, white, 1);
-  body.box([Math.sin(0.62 * Math.PI) * 0.9 * r, plate + 0.03 * h, dial[2] - Math.cos(0.62 * Math.PI) * 0.9 * r], [0.08 * r, 0.06 * h, 0.08 * r], steel);
-  // Cradle forks, handset bar and its two cups (wider at the mouth, turned down).
-  for (const x of [-0.27, 0.27]) put(body, [x - 0.04, x + 0.04], [0.5, 0.7], [-0.32, -0.24], c.dark);
-  put(body, [-0.4, 0.4], [0.7, 0.82], [-0.34, -0.22], c.base);
-  const cup = 0.13 * Math.min(w, d);
-  for (const x of [-0.36, 0.36]) body.prism([x * w, 0, -0.28 * d], 1, y0 + 0.54 * h, y0 + 0.8 * h, cup, 8, c.base, 0.7 * cup);
-  // Coiled cord: a zigzag from the left cup down the side into the base.
-  const k = 0.02 * Math.min(w, h, d);
-  const cord: Vec3[] = [[-0.36, 0.6, -0.28], [-0.47, 0.46, -0.2], [-0.47, 0.34, -0.36], [-0.47, 0.22, -0.2], [-0.42, 0.1, -0.28]]
-    .map(([x, y, z]): Vec3 => [x! * w, y0 + y! * h, z! * d]);
-  for (let i = 0; i < cord.length - 1; i++) rod(body, cord[i]!, cord[i + 1]!, k, black);
-};
 
 /** Letter tray: three shelves between two side panels, papers in the bottom and top ones. */
 const letterTray: Builder = ({ body }, { size, color }) => {
@@ -2557,15 +2459,16 @@ function flatHand(m: Mesher, cx: number, cy: number, z: number, angle: number, l
 }
 
 /**
- * Mechanical alarm clock, hands stopped at ten to five: octagonal case, painted bezel and dial,
- * two bells and their hammer, square legs, winding key. Flat dial details keep it near 120 triangles.
+ * Mechanical alarm clock, hands stopped at ten to five: octagonal case standing on its flat bottom,
+ * painted bezel and dial, two bells and their hammer, winding key. Flat dial details keep it light.
  */
 const alarmClock: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const y0 = -h / 2;
   const r = 0.38 * Math.min(w, h);
-  const cy = y0 + 0.1 * h + r;
+  // The octagon has a flat side at the bottom: the case stands on it.
+  const cy = y0 + r * Math.cos(Math.PI / 8);
   const face = Math.min(0.35 * d, 0.5 * d - 6 * skin);
   body.prism([0, cy, 0], 2, -0.4 * d, face, r, 8, c.base);
   body.disc([0, cy, face + skin], 2, 0.94 * r, 8, steel, 1);
@@ -2577,11 +2480,7 @@ const alarmClock: Builder = ({ body }, { size, color }) => {
   flatHand(body, 0, cy, face + 4 * skin, (4 + 50 / 60) / 12 * 2 * Math.PI, 0.42 * r, 0.09 * r, black);
   flatHand(body, 0, cy, face + 5 * skin, 50 / 60 * 2 * Math.PI, 0.62 * r, 0.06 * r, black);
   const bell = Math.min(0.32 * r, 0.4 * d);
-  const leg = Math.min(0.14 * r, 0.4 * d);
-  for (const sx of [-1, 1]) {
-    body.prism([sx * 0.55 * r, 0, -0.05 * d], 1, cy + 0.72 * r, cy + 1.12 * r, bell, 6, steel, 0.35 * bell);
-    body.box([sx * 0.55 * r, (y0 + cy - 0.8 * r) / 2, 0], [leg, cy - 0.8 * r - y0, leg], steel);
-  }
+  for (const sx of [-1, 1]) body.prism([sx * 0.55 * r, 0, -0.05 * d], 1, cy + 0.72 * r, cy + 1.12 * r, bell, 6, steel, 0.35 * bell);
   body.box([0, cy + 1.02 * r, -0.05 * d], [0.12 * r, 0.2 * r, Math.min(0.12 * r, 0.3 * d)], steel);
   body.box([0, cy, -0.45 * d], [0.3 * r, 0.3 * r, 0.1 * d], steel);
 };
@@ -2701,10 +2600,11 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   'time-clock': timeClock, 'timecard-rack': timecardRack, 'shortwave-radio': shortwaveRadio, 'cassette-recorder': cassetteRecorder,
   dictaphone, 'key-cabinet': keyCabinet, 'pressure-gauge': pressureGauge, 'cast-iron-radiator': castIronRadiator, 'wall-ac': wallAc,
   'floor-tape': floorTape, 'emergency-stop': emergencyStop,
-  'rotary-phone': rotaryPhone, 'letter-tray': letterTray, 'architect-lamp': architectLamp, 'breaker-panel': breakerPanel,
+  'letter-tray': letterTray, 'architect-lamp': architectLamp, 'breaker-panel': breakerPanel,
   'electric-meter': electricMeter, 'junction-box': junctionBox, 'pedestal-fan': pedestalFan, 'extractor-fan': extractorFan,
   'manhole-cover': manholeCover, 'drain-grate': drainGrate, 'bench-vise': benchVise, 'tool-pegboard': toolPegboard, hammer,
   'adjustable-wrench': adjustableWrench, screwdriver, 'hand-truck': handTruck, 'welding-cart': weldingCart,
   'hanging-cables': hangingCables, 'fallen-ceiling-tile': fallenCeilingTile, 'rubble-pile': rubblePile, 'alarm-clock': alarmClock,
   thermos, boombox, 'playing-cards': playingCards, 'desk-globe': deskGlobe,
+  ...decorLot3Builders,
 };

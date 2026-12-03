@@ -36,41 +36,42 @@ Limites du lot 1 :
 - Le poste radio, le magnétophone et le dictaphone ne jouent aucun son : l’audio en jeu est à créer (docs/21 § 5 et § 9).
 - Aucun de ces modèles n’est encore utilisé dans une salle livrée ni dans une scène du Lab.
 
-## Lot 2 : revu, second passage en revue
+## Lot 2 : validé, sauf le réveil (troisième passage)
 
 Choisis par le concepteur le 2026-12-03 dans une liste complémentaire. Premier passage : [Nouveaux modèles, lot 2](https://claude.ai/artifact/2icEpu8raTTc8PPrAUgoJA) (collection `verdicts-decor-2`) ; 18 « OK », 6 à retravailler, 1 à refaire, 1 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-2-nouveaux-modeles.json](reviews/2026-12-03-lot-2-nouveaux-modeles.json). Second passage sur les sept modèles repris : [Lot 2 — second passage](https://claude.ai/artifact/2e5AUw7W3ppCw9yC8VfQMb) (collection `verdicts-decor-2b`), qui montre l’ancienne forme à côté de la nouvelle.
 
-La boîte à lunch (`lunch-box`) est retirée du kit à la demande du concepteur. Elle n’a jamais été livrée sur `main` ni posée dans une salle : aucune migration de schéma.
+Second passage : 5 « OK » (ventilateur, panneau à outils, chariot de soudure, gravats, globe), le réveil sans ses pieds, le téléphone à cadran retiré ([compte rendu](reviews/2026-12-03-lot-2-second-passage.json)). Le réveil repris est revu dans la page du lot 3.
+
+La boîte à lunch (`lunch-box`) et le téléphone à cadran (`rotary-phone`) sont retirés du kit à la demande du concepteur. Ils n’ont jamais été livrés sur `main` ni posés dans une salle : aucune migration de schéma.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Téléphone à cadran (`rotary-phone`) | 0,22 × 0,12 × 0,24 | 208 | décor | Dix trous de cadran, carte du numéro ; combiné à écouteurs ronds, cordon spiralé | 🟡 repris |
 | Corbeille à courrier (`letter-tray`) | 0,34 × 0,24 × 0,26 | 100 | décor | Trois étages, celui du milieu vide | ✅ |
 | Lampe d’architecte à pince (`architect-lamp`) | 0,35 × 0,75 × 0,25 | 146 | décor | Pince en C, deux bras, abat-jour conique | ✅ |
 | Tableau de disjoncteurs (`breaker-panel`) | 0,40 × 0,50 × 0,10 | 180 | décor | Douze disjoncteurs, un déclenché (manette basse) | ✅ |
 | Compteur électrique (`electric-meter`) | 0,20 × 0,32 × 0,12 | 120 | décor | Index 04172 en chiffres à sept segments, repère du disque | ✅ |
 | Boîte de dérivation (`junction-box`) | 0,20 × 0,30 × 0,08 | 136 | décor | Trois câbles de couleur qui descendent | ✅ |
-| Ventilateur sur pied (`pedestal-fan`) | 0,45 × 1,30 × 0,35 | 186 | décor | Sans grille ; grande hélice à trois pales inclinées | 🟡 repris |
+| Ventilateur sur pied (`pedestal-fan`) | 0,45 × 1,30 × 0,35 | 186 | décor | Sans grille ; grande hélice à trois pales inclinées | ✅ |
 | Extracteur d’air (`extractor-fan`) | 0,30 × 0,30 × 0,10 | 128 | décor | Platine murale, cinq lames | ✅ |
 | Plaque d’égout (`manhole-cover`) | 0,70 × 0,03 × 0,70 | 66 | décor | À plat, non solide ; deux trous de levage | ✅ |
 | Grille de caniveau (`drain-grate`) | 0,60 × 0,02 × 0,25 | 34 | décor | À plat, non solide ; barreaux selon la longueur | ✅ |
 | Étau (`bench-vise`) | 0,22 × 0,18 × 0,30 | 144 | décor | Mâchoires ouvertes, vis et levier | ✅ |
-| Panneau à outils (`tool-pegboard`) | 1,00 × 0,60 × 0,05 | 366 | décor | Marteau, trois pinces, quatre clés mixtes, trois tournevis, clé à molette | 🟡 refait |
+| Panneau à outils (`tool-pegboard`) | 1,00 × 0,60 × 0,05 | 366 | décor | Marteau, trois pinces, quatre clés mixtes, trois tournevis, clé à molette | ✅ |
 | Marteau (`hammer`) | 0,30 × 0,035 × 0,11 | 62 | objet (`item`) | | ✅ |
 | Clé à molette (`adjustable-wrench`) | 0,25 × 0,02 × 0,07 | 52 | objet (`item`) | | ✅ |
 | Tournevis (`screwdriver`) | 0,20 × 0,025 × 0,025 | 64 | objet (`item`) | | ✅ |
 | Diable (`hand-truck`) | 0,50 × 1,20 × 0,45 | 176 | décor | | ✅ |
-| Chariot de soudure (`welding-cart`) | 0,50 × 1,10 × 0,60 | 476 | décor | Tuyaux des bouteilles regroupés, tuyau enroulé au sol jusqu’au chalumeau posé | 🟡 repris |
+| Chariot de soudure (`welding-cart`) | 0,50 × 1,10 × 0,60 | 476 | décor | Tuyaux des bouteilles regroupés, tuyau enroulé au sol jusqu’au chalumeau posé | ✅ |
 | Câbles pendants (`hanging-cables`) | 0,60 × 0,80 × 0,30 | 116 | décor | Placés au plafond (centre à 2 m), non solides ; cuivre à nu au bout de trois câbles | ✅ |
 | Dalle de plafond tombée (`fallen-ceiling-tile`) | 0,60 × 0,03 × 0,60 | 54 | décor | Cassée en deux, à plat, non solide | ✅ |
-| Tas de gravats (`rubble-pile`) | 0,60 × 0,30 × 0,50 | 140 | décor | Deux monticules, blocs basculés, dalle appuyée, fers à béton | 🟡 repris |
-| Réveil mécanique (`alarm-clock`) | 0,12 × 0,14 × 0,06 | 136 | objet (`item`) | Aiguilles arrêtées à 4 h 50 | 🟡 repris |
+| Tas de gravats (`rubble-pile`) | 0,60 × 0,30 × 0,50 | 140 | décor | Deux monticules, blocs basculés, dalle appuyée, fers à béton | ✅ |
+| Réveil mécanique (`alarm-clock`) | 0,12 × 0,14 × 0,06 | 112 | objet (`item`) | Aiguilles arrêtées à 4 h 50 ; sans pieds | 🟡 repris (page du lot 3) |
 | Thermos (`thermos`) | 0,09 × 0,30 × 0,09 | 148 | objet (`item`) | | ✅ |
 | Radio-cassette portable (`boombox`) | 0,50 × 0,25 × 0,14 | 202 | décor | Deux haut-parleurs, platine cassette | ✅ |
 | Jeu de cartes étalé (`playing-cards`) | 0,40 × 0,012 × 0,18 | 38 | décor | Quatre cartes face visible (couleurs rouge et noire), paquet retourné ; non solide | ✅ |
-| Globe terrestre (`desk-globe`) | 0,30 × 0,45 × 0,30 | 208 | décor | Sphère à facettes inclinée à 23,5°, continents peints, demi-méridien | 🟡 repris |
+| Globe terrestre (`desk-globe`) | 0,30 × 0,45 × 0,30 | 208 | décor | Sphère à facettes inclinée à 23,5°, continents peints, demi-méridien | ✅ |
 
-Total du lot : 3 686 triangles pour vingt-cinq modèles, 147 en moyenne ; le plus lourd est le chariot de soudure (476, sous le budget de 600), qui porte maintenant son tuyau enroulé et le chalumeau.
+Total du lot : 3 454 triangles pour vingt-quatre modèles, 144 en moyenne ; le plus lourd est le chariot de soudure (476, sous le budget de 600), qui porte son tuyau enroulé et le chalumeau.
 
 Placement dans le Studio : disjoncteurs, compteur, boîte de dérivation, extracteur et panneau à outils se posent au mur ; les câbles pendants au plafond ; la plaque d’égout, la grille, la dalle tombée et les cartes ne bloquent pas le robot.
 
@@ -81,6 +82,53 @@ Limites du lot 2 :
 - Le panneau à outils est complet et ses outils font partie du décor : ils ne se décrochent pas (le marteau, la clé à molette et le tournevis saisissables sont des modèles à part).
 - L’hélice du ventilateur ne tourne pas.
 - Le globe ne tourne pas ; ses continents sont schématiques (une facette par lettre d’une carte 10 × 6) et ne servent pas de carte.
+
+## Lot 3 : construit, en revue
+
+Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](LOT3_URL) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Coude de conduite (`pipe-elbow`) | 0,60 × 0,60 × 0,30 | 128 | décor | Raccorde les conduites droite verticale et horizontale ; coude à onglet, colliers aux deux bouts | 🟡 |
+| Té de conduite (`pipe-tee`) | 0,90 × 0,60 × 0,30 | 144 | décor | Piquage vers le bas au milieu | 🟡 |
+| Bride de conduite (`pipe-flange`) | 0,20 × 0,36 × 0,36 | 208 | décor | Deux brides, joint noir, six boulons ; sur une conduite horizontale | 🟡 |
+| Extincteur (`fire-extinguisher`) | 0,18 × 0,55 × 0,16 | 190 | objet (`item`) | Étiquette, manomètre, goupille jaune, tuyau et lance | 🟡 |
+| Jerrican (`jerrycan`) | 0,36 × 0,46 × 0,17 | 116 | bloc poussable, objet | Croix emboutie des deux côtés, poignée à trois barres | 🟡 |
+| Bouteille de gaz (`gas-bottle`) | 0,30 × 0,60 × 0,30 | 206 | bloc poussable | Collerette de protection percée, robinet, étiquette | 🟡 |
+| Bidon (`plastic-drum`) | 0,32 × 0,50 × 0,32 | 188 | bloc poussable | Bidon plastique cerclé, deux bouchons | 🟡 |
+| Poteaux et chaîne (`chain-posts`) | 1,20 × 0,90 × 0,30 | 256 | décor | Chaîne rouge et blanche qui pend entre deux poteaux | 🟡 |
+| Barrière de chantier (`site-barrier`) | 1,50 × 1,00 × 0,45 | 116 | décor | Deux lisses rayées rouge et blanc sur les deux faces | 🟡 |
+| Bloc de secours « sortie » (`exit-sign`) | 0,36 × 0,14 × 0,08 | 43 | voyant (`lamp`) | Mural ; diffuseur vert allumé par un signal, homme qui court, porte, flèche | 🟡 |
+| Gyrophare (`rotating-beacon`) | 0,16 × 0,20 × 0,16 | 88 | voyant (`lamp`) | Dôme orange allumé par un signal (il ne tourne pas) | 🟡 |
+| Veilleuse au sol (`floor-nightlight`) | 0,18 × 0,02 × 0,18 | 60 | voyant (`lamp`) | Encastrée, non solide ; verre allumé par un signal | 🟡 |
+| Photo instantanée (`instant-photo`) | 0,088 × 0,006 × 0,11 | 22 | objet (`item`) | Paysage avec une porte sombre, légende ; non solide | 🟡 |
+| Post-it (`sticky-note`) | 0,076 × 0,004 × 0,076 | 19 | objet (`item`) | Trois lignes écrites, coin relevé ; non solide | 🟡 |
+| Badge d’accès (`access-badge`) | 0,054 × 0,006 × 0,086 | 26 | objet (`item`) | Bandeau de couleur, photo, nom, puce ; non solide | 🟡 |
+| Calendrier mural (`wall-calendar`) | 0,30 × 0,45 × 0,02 | 66 | décor | Mural ; un jour entouré en rouge (3e ligne, 5e colonne) | 🟡 |
+| Planning à fiches (`planning-board`) | 0,90 × 0,60 × 0,04 | 122 | décor | Mural ; huit colonnes, dix lignes, fiches de cinq couleurs | 🟡 |
+| Échiquier (`chessboard`) | 0,40 × 0,10 × 0,40 | 358 | décor | Partie en cours : onze pièces (Blancs Rg1 Dh5 Te1 f2 g2 ; Noirs Rg8 Tf8 Fe7 Cc6 g7 h7) | 🟡 |
+| Cible de fléchettes (`dartboard`) | 0,45 × 0,45 × 0,12 | 306 | décor | Murale ; vingt secteurs, doubles et triples, trois fléchettes plantées | 🟡 |
+| Parapluie (`umbrella`) | 0,10 × 0,85 × 0,10 | 120 | objet (`item`) | Fermé, debout sur sa pointe, poignée en crosse | 🟡 |
+| Paire de bottes (`rubber-boots`) | 0,30 × 0,38 × 0,32 | 132 | décor |  | 🟡 |
+| Sac à dos (`backpack`) | 0,32 × 0,45 × 0,20 | 120 | objet (`item`) | Rabat à deux boucles, poche avant, bretelles au dos | 🟡 |
+| Lit de camp (`camp-bed`) | 1,90 × 0,42 × 0,75 | 128 | décor | Toile sur pieds en X, oreiller, couverture pliée | 🟡 |
+| Sac de couchage (`sleeping-bag`) | 1,90 × 0,12 × 0,75 | 33 | décor | À plat, non solide ; coin rabattu sur la doublure | 🟡 |
+| Seau et serpillière (`mop-bucket`) | 0,40 × 1,20 × 0,35 | 134 | bloc poussable | Eau sale, anse, balai appuyé | 🟡 |
+| Chariot de ménage (`cleaning-cart`) | 0,90 × 1,00 × 0,50 | 294 | bloc poussable | Sac jaune sur son cerceau, vaporisateurs, seau | 🟡 |
+| Escabeau (`stepladder`) | 0,50 × 1,20 × 0,70 | 120 | décor | Trois marches, entretoises | 🟡 |
+
+Total du lot : 3 743 triangles pour vingt-sept modèles, 139 en moyenne ; le plus lourd est l’échiquier (358).
+
+Placement dans le Studio : bloc de secours, calendrier, planning et cible se posent au mur ; la veilleuse, le sac de couchage, la photo, le post-it et le badge ne bloquent pas le robot.
+
+Nouveaux outils de construction : `Mesher.tube` (cylindre entre deux points quelconques : coude, manche, crosse) et le module `src/rendering/kit/parts.ts` (palette, `fitted`, `rod`, `flatQuad`, `tri`) partagé par `assets.ts` et le fichier du lot, `src/rendering/kit/assets-decor-3.ts`.
+
+Limites du lot 3 :
+
+- Indices figés dans la géométrie : jour entouré, fiches du planning, position d’échecs, photo, lignes du post-it. Les rendre réglables demande une variante par entité.
+- Le gyrophare ne tourne pas ; le bloc de secours, le gyrophare et la veilleuse n’éclairent pas la salle (voyants, pas lumières).
+- Les fléchettes ne se retirent pas ; le planning n’est pas un mécanisme d’ordre.
+- Écrits illisibles : le texte du post-it, du badge et de la photo est figuré par des traits.
 
 ## Lots suivants : à créer
 
@@ -96,22 +144,22 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | | ⬜ |
 | Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | ⬜ |
 | Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
-| Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ⬜ |
-| Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | ⬜ |
+| Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | 🟡 lot 3 |
+| Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | 🟡 lot 3 |
 | Néon décroché qui pend | lumière | La réglette existe : variante suspendue en biais | ⬜ |
-| Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 | ⬜ |
-| Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | ⬜ |
-| Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | ⬜ |
+| Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 | 🟡 lot 3 |
+| Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | 🟡 lot 3 |
+| Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | 🟡 lot 3 |
 | Armoire électrique ouverte, transformateur | décor | | ⬜ |
 | Pompe, compresseur, chaudière | décor | Le générateur et la citerne existent | ⬜ |
-| Extincteur | décor, `item` | | ⬜ |
-| Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe | ⬜ |
-| Lit de camp, sac de couchage | décor | | ⬜ |
-| Échiquier avec une partie en cours | décor | Position des pièces en géométrie | ⬜ |
-| Cible de fléchettes | décor | | ⬜ |
-| Parapluie, paire de bottes, sac à dos oublié | décor, `item` | | ⬜ |
-| Seau et serpillière, chariot de ménage | décor, bloc poussable | | ⬜ |
-| Escabeau | décor | Obstacle d’échelle | ⬜ |
+| Extincteur | décor, `item` | | 🟡 lot 3 |
+| Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe | 🟡 lot 3 |
+| Lit de camp, sac de couchage | décor | | 🟡 lot 3 |
+| Échiquier avec une partie en cours | décor | Position des pièces en géométrie | 🟡 lot 3 |
+| Cible de fléchettes | décor | | 🟡 lot 3 |
+| Parapluie, paire de bottes, sac à dos oublié | décor, `item` | | 🟡 lot 3 |
+| Seau et serpillière, chariot de ménage | décor, bloc poussable | | 🟡 lot 3 |
+| Escabeau | décor | Obstacle d’échelle | 🟡 lot 3 |
 
 ## Procédure de revue d’un lot
 

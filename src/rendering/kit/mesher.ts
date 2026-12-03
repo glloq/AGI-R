@@ -136,6 +136,41 @@ export class Mesher {
   }
 
   /**
+   * Regular n-gon prism (or truncated cone) between two arbitrary points: a leaning leg, a pipe
+   * bend, a handle. Same faces as `prism`, whose axis must be x, y or z.
+   */
+  tube(from: Vec3, to: Vec3, radius: number, segments: number, color: RGB, radiusEnd = radius) {
+    const axis = sub(to, from);
+    const length = Math.hypot(...axis);
+    const u: Vec3 = [axis[0] / length, axis[1] / length, axis[2] / length];
+    const ref: Vec3 = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let e1 = cross(u, ref);
+    const n1 = Math.hypot(...e1);
+    e1 = [e1[0] / n1, e1[1] / n1, e1[2] / n1];
+    const e2 = cross(u, e1);
+    const ring = (center: Vec3, r: number) => Array.from({ length: segments }, (_, i): Vec3 => {
+      const angle = Math.PI / segments + i * 2 * Math.PI / segments;
+      const c = Math.cos(angle) * r;
+      const s = Math.sin(angle) * r;
+      return [center[0] + e1[0] * c + e2[0] * s, center[1] + e1[1] * c + e2[1] * s, center[2] + e1[2] * c + e2[2] * s];
+    });
+    const a = ring(from, radius);
+    const b = ring(to, radiusEnd);
+    const inside: Vec3 = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2];
+    const first = this.triangles;
+    for (let i = 0; i < segments; i++) {
+      const j = (i + 1) % segments;
+      this.triangle(a[i]!, a[j]!, b[j]!, color, inside);
+      this.triangle(a[i]!, b[j]!, b[i]!, color, inside);
+    }
+    for (let i = 1; i < segments - 1; i++) {
+      if (radius > 0) this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
+      if (radiusEnd > 0) this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
+    }
+    this.prims.push({ start: first, end: this.triangles, solid: true });
+  }
+
+  /**
    * Faceted sphere (a closed convex volume): `segments` around its axis, `rings` bands from the
    * south pole to the north one. The axis leans by `tilt` radians about z, from +y towards +x.
    * `paint(segment, ring)` colours each facet (maps, stripes): 2 × segments × (rings − 1) triangles.

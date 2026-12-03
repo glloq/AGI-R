@@ -35,11 +35,16 @@ export const kitColors: Readonly<Record<string, string>> = {
   'time-clock': '#8f8a7a', 'timecard-rack': '#6e5033', 'shortwave-radio': '#3a3f44', 'cassette-recorder': '#2c343a', dictaphone: '#9aa3a9',
   'key-cabinet': '#6c7a83', 'pressure-gauge': '#2c343a', 'cast-iron-radiator': '#c8bfae', 'wall-ac': '#e8eef0', 'floor-tape': '#e2b13c',
   'emergency-stop': '#c0392b',
-  'rotary-phone': '#d8c9a3', 'letter-tray': '#3a3f44', 'architect-lamp': '#3d6b4f', 'breaker-panel': '#b9bfc4', 'electric-meter': '#3a3f44',
+  'letter-tray': '#3a3f44', 'architect-lamp': '#3d6b4f', 'breaker-panel': '#b9bfc4', 'electric-meter': '#3a3f44',
   'junction-box': '#9aa3a9', 'pedestal-fan': '#d9dde0', 'extractor-fan': '#d9dde0', 'manhole-cover': '#3a3f44', 'drain-grate': '#5b666d',
   'bench-vise': '#2f5d8a', 'tool-pegboard': '#b08d63', hammer: '#2b2b2b', 'adjustable-wrench': '#8b9399', screwdriver: '#c0392b',
   'hand-truck': '#c0392b', 'welding-cart': '#3d4a52', 'hanging-cables': '#1b1f23', 'fallen-ceiling-tile': '#d9d6cc', 'rubble-pile': '#8b8478',
   'alarm-clock': '#c0392b', thermos: '#2a6f97', boombox: '#2a8f8a', 'playing-cards': '#2a6f97', 'desk-globe': '#2a6f97',
+  'fire-extinguisher': '#c0392b', jerrycan: '#4b5d3a', 'gas-bottle': '#2a6f97', 'plastic-drum': '#2b5d8a', 'chain-posts': '#3a3f44',
+  'site-barrier': '#c0392b', 'exit-sign': '#2e9e5b', 'rotating-beacon': '#f08a24', 'floor-nightlight': '#7fd3e6', 'instant-photo': '#f2efe6',
+  'sticky-note': '#f4e285', 'access-badge': '#2a6f97', 'wall-calendar': '#c0392b', 'planning-board': '#d9dde0', chessboard: '#8a6440',
+  dartboard: '#1b1f23', umbrella: '#2f4858', 'rubber-boots': '#3f6b3a', backpack: '#c0392b', 'camp-bed': '#556b2f', 'sleeping-bag': '#2a6f97',
+  'mop-bucket': '#e2b13c', 'cleaning-cart': '#2a6f97', stepladder: '#9aa3a9',
 };
 
 const logic: MechanismType[] = [
@@ -169,7 +174,6 @@ export const kitAssets = {
   'floor-tape': { label: 'Bande de marquage au sol', size: [1.2, 0.004, 0.08], category: 'décor', mechanisms: [], decor: true },
   'emergency-stop': { label: 'Arrêt d’urgence sous capot', size: [0.16, 0.24, 0.2], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'], decor: true },
   // Lot 2 : bureau, atelier, technique, abandon (docs/38).
-  'rotary-phone': { label: 'Téléphone à cadran', size: [0.22, 0.12, 0.24], category: 'décor', mechanisms: [], decor: true },
   'letter-tray': { label: 'Corbeille à courrier', size: [0.34, 0.24, 0.26], category: 'décor', mechanisms: [], decor: true },
   'architect-lamp': { label: 'Lampe d’architecte à pince', size: [0.35, 0.75, 0.25], category: 'décor', mechanisms: [], decor: true },
   'breaker-panel': { label: 'Tableau de disjoncteurs', size: [0.4, 0.5, 0.1], category: 'décor', mechanisms: [], decor: true },
@@ -194,6 +198,34 @@ export const kitAssets = {
   boombox: { label: 'Radio-cassette portable', size: [0.5, 0.25, 0.14], category: 'décor', mechanisms: [], decor: true },
   'playing-cards': { label: 'Jeu de cartes étalé', size: [0.4, 0.012, 0.18], category: 'décor', mechanisms: [], decor: true },
   'desk-globe': { label: 'Globe terrestre', size: [0.3, 0.45, 0.3], category: 'décor', mechanisms: [], decor: true },
+  // Lot 3 : conduites, sécurité, chantier, petits objets, loisirs, effets oubliés, ménage (docs/38).
+  'pipe-elbow': { label: 'Coude de conduite', size: [0.6, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'pipe-tee': { label: 'Té de conduite', size: [0.9, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'pipe-flange': { label: 'Bride de conduite', size: [0.2, 0.36, 0.36], category: 'décor', mechanisms: [], decor: true },
+  'fire-extinguisher': { label: 'Extincteur', size: [0.18, 0.55, 0.16], category: 'décor', mechanisms: ['item'], decor: true },
+  jerrycan: { label: 'Jerrican', size: [0.36, 0.46, 0.17], category: 'décor', mechanisms: ['push-block', 'item'], decor: true },
+  'gas-bottle': { label: 'Bouteille de gaz', size: [0.3, 0.6, 0.3], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'plastic-drum': { label: 'Bidon', size: [0.32, 0.5, 0.32], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'chain-posts': { label: 'Poteaux et chaîne', size: [1.2, 0.9, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'site-barrier': { label: 'Barrière de chantier', size: [1.5, 1, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'exit-sign': { label: 'Bloc de secours « sortie »', size: [0.36, 0.14, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'rotating-beacon': { label: 'Gyrophare', size: [0.16, 0.2, 0.16], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'floor-nightlight': { label: 'Veilleuse au sol', size: [0.18, 0.02, 0.18], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'instant-photo': { label: 'Photo instantanée', size: [0.088, 0.006, 0.107], category: 'décor', mechanisms: ['item'], decor: true },
+  'sticky-note': { label: 'Post-it', size: [0.076, 0.004, 0.076], category: 'décor', mechanisms: ['item'], decor: true },
+  'access-badge': { label: 'Badge d’accès', size: [0.054, 0.006, 0.086], category: 'décor', mechanisms: ['item'], decor: true },
+  'wall-calendar': { label: 'Calendrier mural', size: [0.3, 0.45, 0.02], category: 'décor', mechanisms: [], decor: true },
+  'planning-board': { label: 'Planning à fiches', size: [0.9, 0.6, 0.04], category: 'décor', mechanisms: [], decor: true },
+  chessboard: { label: 'Échiquier', size: [0.4, 0.1, 0.4], category: 'décor', mechanisms: [], decor: true },
+  dartboard: { label: 'Cible de fléchettes', size: [0.45, 0.45, 0.04], category: 'décor', mechanisms: [], decor: true },
+  umbrella: { label: 'Parapluie', size: [0.1, 0.85, 0.1], category: 'décor', mechanisms: ['item'], decor: true },
+  'rubber-boots': { label: 'Paire de bottes', size: [0.3, 0.38, 0.32], category: 'décor', mechanisms: [], decor: true },
+  backpack: { label: 'Sac à dos', size: [0.32, 0.45, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  'camp-bed': { label: 'Lit de camp', size: [1.9, 0.42, 0.75], category: 'décor', mechanisms: [], decor: true },
+  'sleeping-bag': { label: 'Sac de couchage', size: [1.9, 0.12, 0.75], category: 'décor', mechanisms: [], decor: true },
+  'mop-bucket': { label: 'Seau et serpillière', size: [0.4, 1.2, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'cleaning-cart': { label: 'Chariot de ménage', size: [0.9, 1, 0.5], category: 'décor', mechanisms: ['push-block'], decor: true },
+  stepladder: { label: 'Escabeau', size: [0.5, 1.2, 0.7], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -303,8 +335,12 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'key-cabinet': 'metal', 'pressure-gauge': 'metal', 'cast-iron-radiator': 'paint', 'timecard-rack': 'matte', 'floor-tape': 'matte',
   'shortwave-radio': 'gloss', 'cassette-recorder': 'gloss', dictaphone: 'gloss', 'wall-ac': 'gloss', 'time-clock': 'paint',
   'manhole-cover': 'metal', 'drain-grate': 'metal', 'bench-vise': 'metal', 'adjustable-wrench': 'metal', 'hand-truck': 'metal', 'welding-cart': 'metal',
-  'junction-box': 'gloss', 'electric-meter': 'gloss', 'rotary-phone': 'gloss', 'alarm-clock': 'gloss', thermos: 'gloss', boombox: 'gloss', 'desk-globe': 'gloss',
+  'junction-box': 'gloss', 'electric-meter': 'gloss', 'alarm-clock': 'gloss', thermos: 'gloss', boombox: 'gloss', 'desk-globe': 'gloss',
   'tool-pegboard': 'matte', 'fallen-ceiling-tile': 'matte', 'rubble-pile': 'matte', 'playing-cards': 'matte', 'hanging-cables': 'matte',
+  'pipe-elbow': 'metal', 'pipe-tee': 'metal', 'pipe-flange': 'metal', 'chain-posts': 'metal', 'floor-nightlight': 'metal', stepladder: 'metal',
+  'fire-extinguisher': 'gloss', 'plastic-drum': 'gloss', 'exit-sign': 'gloss', 'rotating-beacon': 'gloss', 'access-badge': 'gloss', chessboard: 'gloss',
+  'rubber-boots': 'gloss', 'mop-bucket': 'gloss', 'instant-photo': 'matte', 'sticky-note': 'matte', 'wall-calendar': 'matte', 'planning-board': 'matte',
+  dartboard: 'matte', umbrella: 'matte', backpack: 'matte', 'camp-bed': 'matte', 'sleeping-bag': 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

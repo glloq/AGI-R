@@ -36,6 +36,25 @@ describe('géométrie du kit : faces cachées et faces superposées', () => {
     expect(mesher.normals.slice(0, 3)).toEqual([0, 0, 1]);
   });
 
+  it('Mesher.tube : prisme fermé entre deux points quelconques', () => {
+    const mesher = new Mesher();
+    const from: Vec3 = [0.1, 0.2, 0.3];
+    const to: Vec3 = [0.7, 1.1, -0.2];
+    mesher.tube(from, to, 0.2, 8, [1, 0, 0], 0.1);
+    expect(mesher.triangles).toBe(2 * 8 + 2 * 6);
+    expect(mesher.prims).toEqual([{ start: 0, end: 28, solid: true }]);
+    const axis = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    const length = Math.hypot(...axis);
+    for (let i = 0; i < mesher.positions.length; i += 3) {
+      const p = [mesher.positions[i]! - from[0], mesher.positions[i + 1]! - from[1], mesher.positions[i + 2]! - from[2]];
+      const along = (p[0]! * axis[0]! + p[1]! * axis[1]! + p[2]! * axis[2]!) / length;
+      const off = Math.sqrt(Math.max(0, p[0]! ** 2 + p[1]! ** 2 + p[2]! ** 2 - along ** 2));
+      // Every vertex is on one of the two end rings.
+      expect(Math.abs(along) < 1e-9 ? off : along).toBeCloseTo(Math.abs(along) < 1e-9 ? 0.2 : length, 9);
+      if (Math.abs(along) >= 1e-9) expect(off).toBeCloseTo(0.1, 9);
+    }
+  });
+
   it('Mesher.sphere : sphère fermée à facettes peintes, axe incliné', () => {
     const mesher = new Mesher();
     const tilt = 0.4;
