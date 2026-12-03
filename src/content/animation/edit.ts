@@ -140,6 +140,17 @@ export function addTrack(clip: AnimationClip, track: AnimationTrack, at = clip.t
   return { ...clip, tracks };
 }
 
+/**
+ * Adds tracks made elsewhere (a ready-made behaviour) to a clip: their ids are made unique in it
+ * and the clip grows to `duration` when they need more time. Undefined beyond the track limit.
+ */
+export function appendTracks(clip: AnimationClip, tracks: readonly AnimationTrack[], duration = 0): AnimationClip | undefined {
+  if (clip.tracks.length + tracks.length > ANIMATION_LIMITS.tracks) return undefined;
+  let next = clip;
+  for (const track of tracks) next = addTrack(next, { ...track, id: trackId(next, track.id) });
+  return duration > next.duration ? { ...next, duration } : next;
+}
+
 export function updateTrack(clip: AnimationClip, id: string, change: (track: AnimationTrack) => AnimationTrack): AnimationClip {
   return { ...clip, tracks: clip.tracks.map(track => (track.id === id ? change(track) : track)) };
 }

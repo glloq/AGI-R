@@ -11,9 +11,9 @@ export const part = (id: string, label: string, position: V3, size: V3, color: s
 export const device = (id: string, label: string, position: V3, size: V3, color: string, mechanism: More, solid = false, more: More = {}) =>
   part(id, label, position, size, color, solid, { mechanism, ...more });
 
-/** A logic block: a small box on the floor, out of the way (it has no visual role in play). */
+/** A logic block, backstage: it computes, the player never sees it (it has no visual role here). */
 export const block = (id: string, label: string, position: V3, mechanism: More) =>
-  device(id, label, position, [0.05, 0.02, 0.05], '#444444', mechanism);
+  device(id, label, position, [0.05, 0.02, 0.05], '#444444', mechanism, false, { backstage: true });
 
 export const toggle = (id: string, label: string, position: V3, color = '#e0a23c') =>
   device(id, label, position, [0.2, 0.2, 0.2], color, { type: 'switch', initial: false });

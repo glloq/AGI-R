@@ -18,7 +18,7 @@ Ouvrez AGI-R Lab, chargez une salle, puis cliquez sur **Animer** dans la barre d
 |---|---|
 | À gauche | La **bibliothèque** : les animations de la salle par dossier, les caméras, l'import et l'export |
 | Au centre | La vue d'édition. L'aperçu s'y joue, sans rien changer à la salle |
-| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les quatre onglets — **Comportements**, **Timeline**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait |
+| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les quatre onglets — **Comportements**, **Timeline**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait et, à droite, ce que le niveau coûte |
 | À droite | L'**inspecteur** : réglages de la clé, de la piste ou de l'animation choisie |
 
 Trois règles à garder en tête :
@@ -84,7 +84,7 @@ But : animer un objet en le plaçant à la main, instant par instant.
 1. Ouvrez ou créez une animation (**+**). Réglez sa durée dans l'inspecteur.
 2. Cliquez **Enregistrer**. À partir de là, manipuler un objet ne change plus la salle : cela prépare une pose.
 3. Placez la tête de lecture (clic dans la timeline, ou champ des secondes).
-4. Déplacez, tournez (touche R) ou redimensionnez l'objet dans la vue. Un bandeau annonce la **pose en attente**.
+4. Déplacez, tournez ou redimensionnez l'objet dans la vue. Pour tourner : outil **Tourner**, puis un clic sur un des trois anneaux (rouge X, vert Y, bleu Z) tourne la pose du pas réglé dans « Rotation » ; Maj+clic tourne dans l'autre sens, la touche R tourne autour de la verticale. La ligne d'état annonce la **pose en attente**.
 5. **Poser une clé** (Entrée). La piste est créée si elle n'existe pas.
 6. Avancez la tête de lecture, changez la pose, posez une clé. Recommencez.
 7. Cliquez de nouveau **Enregistrer** pour en sortir.
@@ -97,7 +97,7 @@ Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent
 
 ![Timeline : deux pistes et leurs clés](assets/animer/03-timeline.jpg)
 
-Limites : la capture tourne autour de l'axe vertical ; les rotations X et Z se saisissent dans l'inspecteur. Rotation et échelle sont visuelles.
+Limites : les anneaux tournent par pas (1° au plus fin) ; un angle exact se saisit dans l'inspecteur. Pendant l'enregistrement, les anneaux ne tournent jamais la salle elle-même. Rotation et échelle sont visuelles.
 
 ## 5. Animer un bras robotique
 
@@ -119,7 +119,7 @@ Limite : le bras est une image. Il ne pousse rien et ne bloque pas le robot au-d
 
 Trois moyens, du plus simple au plus souple.
 
-**Dans une animation** : toutes les pistes partagent la même tête de lecture. Un tapis, une presse et des voyants animés par trois pistes d'une même animation ne peuvent pas se décaler.
+**Dans une animation** : toutes les pistes partagent la même tête de lecture. Un tapis, une presse et des voyants animés par trois pistes d'une même animation ne peuvent pas se décaler. Pour y ajouter un comportement prêt à l'emploi : onglet **Comportements**, réglez « Le comportement va dans » sur **L'animation ouverte**, puis cliquez le comportement. Il devient une piste de plus et démarre, boucle et s'arrête avec l'animation.
 
 **Entre animations** : piste **Événements** (*Ajouter une piste* → *Séquence*).
 - *Lancer*, *arrêter*, *mettre en pause*, *reprendre* ou *remettre au début* une autre animation à un instant donné ; *jouer un son* ; *réaction du robot*.
@@ -134,7 +134,7 @@ La scène **ANIM-04** enchaîne les trois : attente d'un interrupteur de sécuri
 ## 7. Déclencher une animation par un signal
 
 1. Ouvrez l'animation.
-2. Onglet **Logique** → **Ajouter un contrôleur**. Un bloc « Animation » est posé dans la salle.
+2. Onglet **Logique** → **Ajouter un contrôleur**. Un bloc « Animation » est ajouté à la salle, **en coulisses** : il compte pour la logique, mais il n'est dessiné ni en jeu ni dans la vue (l'œil de l'arborescence le montre).
 3. Sur la ligne **Démarrer**, choisissez la source : un bouton, une plaque, un capteur, un bloc logique. Si l'animation démarrait avec le niveau, **Démarre avec le niveau** est décoché du même geste (sinon elle jouerait déjà) ; la ligne d'état le signale et **Annuler** défait les deux.
 4. Au besoin, reliez aussi **Arrêter** et **Remettre au début**. **Autres commandes** déplie Pause, Autoriser, Sens inverse, Vitesse et Avancement.
 
@@ -147,6 +147,16 @@ Deux modes :
 Pour essayer sans jouer : le bouton à côté de chaque entrée **force** le signal dans l'aperçu. Rien n'est écrit dans la salle, et tout est relâché en quittant le mode.
 
 Le contrôleur a une sortie (vrai tant que l'animation joue) : reliez-la à une lampe témoin si vous voulez.
+
+### Blocs logiques : en scène ou en coulisses
+
+Une porte ET, une mémoire, un contrôleur d'animation sont des objets de la salle, parce que c'est entre objets que passent les signaux. Par défaut un bloc posé depuis le catalogue est **en scène** : le joueur voit un petit module, dont le voyant s'allume pour les mémoires, les délais, les séquences et les blocs d'animation.
+
+- **Pour le retirer de l'image** : sélectionnez-le, inspecteur → *Présence en jeu* → cochez **En coulisses**. Il calcule exactement comme avant, mais le jeu ne le dessine plus et le robot ne peut ni le viser ni le saisir. Le Studio le cache à l'ouverture de la salle ; l'œil de l'arborescence, ou « Tout montrer » (Alt+H), l'affiche pour le régler.
+- **Pour en faire un élément d'énigme** : laissez-le en scène et placez-le là où le joueur doit le lire. Une rangée de mémoires dont les voyants disent lesquelles sont prises, une séquence dont on suit l'avancement, un module caché derrière une trappe qui explique ce qui commande une porte. Une porte ET, OU ou NON n'a pas de voyant : reliez sa sortie à un « Voyant » si le joueur doit la voir.
+- **Règle simple** : si le joueur n'a rien à apprendre du bloc, mettez-le en coulisses.
+
+Seuls les blocs de logique pure peuvent aller en coulisses. Un bouton, un capteur, une lampe restent toujours en scène.
 
 ## 8. Construire une cinématique
 
@@ -179,7 +189,7 @@ Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va acti
 
 **Onglet Diagnostic** (en édition) :
 - *Remarques* : cibles disparues, signaux inconnus, réglages incohérents.
-- *Conflits* : deux pistes qui écrivent la même propriété du même objet, et la règle qui les départage.
+- *Conflits* : deux pistes qui écrivent la même propriété du même objet, et la règle qui les départage. Dans la timeline, ces pistes portent un **!** orange : l'info-bulle dit qui d'autre écrit, le clic ouvre ce diagnostic.
 - *Compteurs* : animations et pistes, pas simulés (dont ceux au repos), évaluations au dernier pas, événements déclenchés, visuels animés (écrits ou inchangés à la dernière image).
 
 Si une animation ne part pas : vérifiez **Autoriser** (un lien faux bloque tout), puis « En attente » dans l'état (un signal attendu n'arrive pas), puis « Bloquée » (un solide animé est arrêté par le robot ou un bloc).
@@ -202,6 +212,7 @@ Les contrôleurs et leurs liens ne voyagent pas avec l'animation : ils appartien
 
 ## Garder un niveau léger
 
+- Regardez le **budget du niveau**, à droite de la ligne d'état : le nombre d'images par seconde que les animations demandent une fois le niveau lancé (20 au plus). « Niveau au repos » veut dire que la vue ne redessine rien tant que le joueur ne bouge pas. Les animations qui attendent un signal ne sont pas comptées.
 - Regardez la **couleur** des comportements : vert et bleu ne coûtent presque rien, orange redessine la vue en continu. Un niveau peut en porter plusieurs, mais gardez les « continus » pour ce que le joueur regarde.
 - Préférez une **lueur** (émission) à une lumière, et une **texture qui défile** à une géométrie qui bouge.
 - Une animation **finie** qui tient sa pose ne coûte plus rien. Une boucle coûte tant qu'elle tourne.

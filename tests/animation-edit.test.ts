@@ -2,11 +2,12 @@ import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room';
 import { animationLibrarySchema, type AnimationClip, type Animations, type TrackOf } from '../src/content/animation/schema';
 import {
-  addCamera, addClip, addTrack, clipReferences, copyItems, deleteItems, duplicateClip, duplicateItems, duplicateTrack, entityUsage, exportLibrary, freshId, importLibrary,
+  addCamera, addClip, addTrack, appendTracks, clipReferences, copyItems, deleteItems, duplicateClip, duplicateItems, duplicateTrack, entityUsage, exportLibrary, freshId, importLibrary,
   addItem, keyPose, moveItems, moveTrack, neighbourTime, newClip, pasteItems, poseTrack, replaceItem, reassignEntity, removeCamera, removeClip, removeEntityReferences, renameClip, resizeClip, retargetClip,
   reverseItems, scaleItems, setKey, setStagger, timedItems,
 } from '../src/content/animation/edit';
 import { animationPresets, presetRefusal } from '../src/content/animation/presets';
+import { trackConflicts } from '../src/apps/animation-editor/conflicts';
 import { animatedRoom, light, logic, prop } from './animation-helpers';
 
 const keysTrack = (id: string, target: string, times: number[]): TrackOf<'keys'> =>
@@ -260,4 +261,30 @@ test('remplacer ou ajouter un élément garde la piste triée', () => {
   expect(timedItems(added).map(item => item.t)).toEqual([0.5, 1]);
   // An item added at a taken time replaces the one there.
   expect(timedItems(addItem(added, { t: 1, do: 'sound', cue: 'thud' } as never))).toHaveLength(2);
+});
+
+test('un comportement prêt à l’emploi s’ajoute à une animation existante : identifiants uniques, durée allongée au besoin, limite de pistes tenue', () => {
+  const room = roomSchema.parse(animatedRoom({ entities: [prop('pales', [0, 1, 0])] }));
+  const target = room.entities.filter(entity => entity.id === 'pales');
+  const fan = animationPresets.find(preset => preset.id === 'fan')!.build(target);
+  const swing = animationPresets.find(preset => preset.id === 'pendulum')!.build(target);
+  const open = clipOf(fan.tracks, { duration: 1, loop: 'loop' });
+  const merged = appendTracks(open, swing.tracks, swing.duration)!;
+  expect(merged.tracks).toHaveLength(fan.tracks.length + swing.tracks.length);
+  expect(new Set(merged.tracks.map(track => track.id)).size).toBe(merged.tracks.length);
+  // The clip keeps its own playback and only grows when the added tracks need more time.
+  expect(merged.loop).toBe('loop');
+  expect(merged.duration).toBe(Math.max(1, swing.duration));
+  expect(appendTracks(clipOf(fan.tracks, { duration: 60 }), swing.tracks, swing.duration)!.duration).toBe(60);
+  expect(roomSchema.safeParse({ ...room, animations: { clips: [merged], cameras: [] } }).success).toBe(true);
+  // Beyond the limit nothing is added.
+  let full = open;
+  while (full.tracks.length + swing.tracks.length <= 32) full = appendTracks(full, swing.tracks)!;
+  expect(appendTracks(full, swing.tracks)).toBeUndefined();
+
+  // Both behaviours turn the same object: each track of the open clip is told who else writes, and the rule.
+  const lines = trackConflicts({ ...room, animations: { clips: [merged], cameras: [] } }, merged.id, id => `« ${id} »`);
+  expect([...lines.keys()].sort()).toEqual(merged.tracks.map(track => track.id).sort());
+  expect(lines.get(merged.tracks[0]!.id)![0]).toMatch(/« pales » · Rotation : écrit aussi par la piste « .+ » — dans une même animation, la piste la plus basse l’emporte\./);
+  expect(trackConflicts({ ...room, animations: { clips: [open], cameras: [] } }, open.id, id => id).size).toBe(0);
 });

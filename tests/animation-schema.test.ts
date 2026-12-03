@@ -15,13 +15,13 @@ const messages = (input: unknown) => {
   return result.success ? [] : result.error.issues.map(issue => issue.message);
 };
 
-test('une salle v24 sans animation migre en v25 sans autre changement', () => {
+test('une salle v24 sans animation migre jusqu’à la version courante sans autre changement', () => {
   const room = animatedRoom({ entities: [prop('crate', [1, 0.2, 1])] });
   const old = { ...room, schemaVersion: 24 };
   delete (old as { animations?: unknown }).animations;
   const migrated = roomSchema.parse(old);
-  expect(ROOM_SCHEMA_VERSION).toBe(25);
-  expect(migrated.schemaVersion).toBe(25);
+  expect(ROOM_SCHEMA_VERSION).toBe(26);
+  expect(migrated.schemaVersion).toBe(26);
   expect(migrated.animations).toBeUndefined();
   expect(migrated.entities).toEqual(room.entities);
 });

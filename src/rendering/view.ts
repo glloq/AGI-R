@@ -325,9 +325,17 @@ export class View {
     this.setLighting(world.room.lighting, world);
 
     const statics = [];
+    let backstage = 0;
     for (const entity of world.room.entities) {
+      // Backstage logic blocks are part of the simulation only: in play they have no object at all.
+      if (entity.backstage && !this.editable) {
+        backstage++;
+        continue;
+      }
       if (!this.addEntity(entity)) statics.push(entity);
     }
+    // Read by the browser tests: logic blocks kept out of the picture.
+    if (!this.editable) this.renderer.domElement.dataset.backstage = String(backstage);
     this.selection.visible = false;
     this.selection.renderOrder = 2;
     (this.selection.material as T.LineBasicMaterial).depthTest = false;
@@ -1232,6 +1240,8 @@ export class View {
       const axis = node.parent?.name.slice(-1) ?? node.name.slice(-1);
       material.color.set(hot && axis === hot ? 0xffe066 : material.userData.base);
     });
+    // Read by the browser tests: the tool shown and the handle under the pointer.
+    this.expose('editGizmo', this.gizmoMode ? `${this.gizmoMode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;
   }
 

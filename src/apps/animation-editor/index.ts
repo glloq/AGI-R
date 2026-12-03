@@ -14,7 +14,7 @@ import type { EditLight } from '../../rendering/view';
 import { button, el } from '../dom';
 import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
-import { tidy } from './fields';
+import { spoken, tidy } from './fields';
 import { buildGuides } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
@@ -22,6 +22,8 @@ import { mountBehaviours, mountDiagnostics, mountLogic } from './panes';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
 import type { Aid, Editor, Session, Workbench } from './workbench';
+import { trackConflicts } from './conflicts';
+import { mountBudget } from './budget';
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -101,7 +103,7 @@ const markup = `
         <button type="button" data-anim-do="reverse" title="Inverser les éléments choisis dans leur intervalle">Inverser</button>
         <button type="button" class="has-icon" data-anim-do="delete" aria-label="Supprimer" title="Supprimer les éléments choisis (Suppr)">${icon('trash')}</button>
         <span class="anim-gap"></span>
-        <label title="Pas d’aimantation des clés et de la tête de lecture">Aimant <select data-anim-snap aria-label="Aimantation">${SNAPS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label title="Pas d’aimantation des clés et de la tête de lecture"><span class="anim-label">Aimant </span><select data-anim-snap aria-label="Aimantation">${SNAPS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
         <button type="button" class="has-icon" data-anim-do="zoom-out" aria-label="Dézoomer" title="Dézoomer (Ctrl+molette)">${icon('zoomOut')}</button>
         <button type="button" class="has-icon" data-anim-do="zoom-in" aria-label="Zoomer" title="Zoomer (Ctrl+molette)">${icon('zoomIn')}</button>
         <button type="button" class="has-icon" data-anim-do="fit" aria-label="Tout voir" title="Ajuster : toute l’animation dans la largeur">${icon('fit')}</button>
@@ -114,7 +116,10 @@ const markup = `
     <div class="anim-pane" data-anim-pane="logic" role="tabpanel" hidden></div>
     <div class="anim-pane" data-anim-pane="diagnostic" role="tabpanel" hidden></div>
   </div>
-  <p class="anim-message" data-anim-message role="status"></p>`;
+  <div class="anim-status">
+    <p class="anim-message" data-anim-message role="status"></p>
+    <button type="button" class="anim-budget" data-anim-budget hidden></button>
+  </div>`;
 
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((value, index) => Math.abs(value - b[index]!) < 1e-6);
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
@@ -439,6 +444,37 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, « Annuler la pose » (Échap) l’abandonne.'); render(); });
       return 'held';
     },
+    turn(axis, degrees, ids) {
+      const open = clip();
+      const current = room();
+      if (!recording || !open || !current) return false;
+      const linked = new Set(current.links.map(link => link.to));
+      const index = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+      let refused: string | undefined;
+      let captured = 0;
+      for (const id of ids) {
+        const entity = bench.entity(id);
+        if (!entity) continue;
+        const reason = properties['transform.rotation'].unavailable(entity, linked.has(id));
+        if (reason) { refused ??= `« ${entity.label} » : ${reason}`; continue; }
+        const next = [...valueOf(id, 'transform.rotation') as readonly number[]];
+        next[index] = round3(next[index]! + degrees);
+        hold(id, 'transform.rotation', next);
+        captured++;
+      }
+      // The room is left as it is either way: while recording, a ring never turns the document.
+      if (!captured) { report(refused ?? 'Rien à tourner.'); return true; }
+      if (autoKey) {
+        const posed = keyPose(open, pending, time);
+        pending.clear();
+        if (posed) changeClip(() => posed, `Clé posée à ${tidy(time)} s (clé auto).`);
+        return true;
+      }
+      rebuildPreview();
+      report(`Pose en attente (rotation ${axis.toUpperCase()} de ${degrees > 0 ? '+' : ''}${spoken(degrees)}°) : « Poser une clé » (Entrée) l’enregistre, « Annuler la pose » (Échap) l’abandonne.`);
+      render();
+      return true;
+    },
     key(event) {
       const key = event.key;
       const ctrl = event.ctrlKey || event.metaKey;
@@ -694,6 +730,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     select,
     seek,
     changeClip, changeAnimations, changeRoom,
+    hideInView: ids => editor.setHidden(ids, true),
     keyValue(entities, property, value) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
@@ -743,7 +780,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   };
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
-  const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, play);
+  const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, () => { if (!preview?.running) play(); });
   const logicPane = mountLogic(q('[data-anim-pane="logic"]'), bench);
   const diagnostics = mountDiagnostics(q('[data-anim-pane="diagnostic"]'), bench, {
     playing: () => !editor.editing,
@@ -829,6 +866,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function renderHeads() {
     heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length}/${ANIMATION_LIMITS.tracks} pistes` : ''));
+    const current = room();
+    const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
       if (item.kind === 'group') {
         const fold = button(`${item.collapsed ? '▸' : '▾'} ${item.name}`, () => { if (item.collapsed) folded.delete(item.name); else folded.add(item.name); renderHeads(); timeline.invalidate(); }, 'Replier ou déplier ce groupe de pistes');
@@ -862,6 +901,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         flag('Verrou', 'V', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
         name,
       );
+      const clash = conflicts?.get(current.id);
+      if (clash) {
+        // Another track writes the same property: said where the author looks, not only in Diagnostic.
+        const mark = button('!', () => showTab('diagnostic'), `${clash.join('\n')}\nClic : ouvrir le diagnostic.`);
+        mark.className = 'anim-flag anim-conflict';
+        mark.dataset.animConflict = String(clash.length);
+        mark.setAttribute('aria-label', `Conflit d’écriture : ${clash.join(' ')}`);
+        line.append(mark);
+      }
       if (current.type !== 'behaviour' && current.type !== 'sub') {
         const add = button('◆', () => addItemAt(current.id, time), 'Ajouter une clé ou un élément à la tête de lecture');
         add.className = 'anim-flag';
@@ -876,6 +924,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function render() {
     if (!on) return;
+    budget.refresh();
     renderBar();
     renderHeads();
     timeline.invalidate();
@@ -997,14 +1046,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     render();
   };
   const tabButtons = [...dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')];
+  const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
+  function showTab(tab: Tab) {
+    prefs.tab = tab;
+    if (prefs.collapsed) setCollapsed(false);
+    savePrefs();
+    render();
+    if (tab === 'timeline') timeline.invalidate();
+  }
   for (const control of tabButtons) {
-    control.onclick = () => {
-      prefs.tab = control.dataset.animTab as Tab;
-      if (prefs.collapsed) setCollapsed(false);
-      savePrefs();
-      render();
-      if (prefs.tab === 'timeline') timeline.invalidate();
-    };
+    control.onclick = () => showTab(control.dataset.animTab as Tab);
     control.addEventListener('keydown', event => {
       const index = tabButtons.indexOf(control);
       const next = event.key === 'ArrowRight' ? (index + 1) % tabButtons.length : event.key === 'ArrowLeft' ? (index + tabButtons.length - 1) % tabButtons.length : -1;
@@ -1028,6 +1079,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const applyLayout = () => {
     const height = prefs.collapsed ? 46 : Math.max(160, Math.min(Math.round(window.innerHeight * 0.7), prefs.height));
     shell.style.setProperty('--anim-height', `${height}px`);
+    // What stands above the view is measured, not assumed: the Studio's top bar wraps on a narrow
+    // window, and the dock must still end inside it (19 px: the gap above the dock and the page's foot).
+    const stage = shell.querySelector<HTMLElement>('.studio-center .stage');
+    if (stage) shell.style.setProperty('--anim-top', `${Math.round(stage.getBoundingClientRect().top + window.scrollY) + 19}px`);
     dock.dataset.collapsed = String(prefs.collapsed);
     const collapse = q<HTMLButtonElement>('[data-anim-collapse]');
     collapse.innerHTML = icon(prefs.collapsed ? 'up' : 'down');
@@ -1091,6 +1146,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       dock.hidden = false;
       inspectorRoot.hidden = false;
       applyLayout();
+      // A room without any animation opens on the ready-made behaviours: the shortest way to a first one.
+      if (!room()?.animations?.clips.length) prefs.tab = 'behaviours';
       shownRoom = undefined;
       wasEditing = undefined;
       leftTab.click();
@@ -1134,6 +1191,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     delete shell.dataset.animate;
     delete shell.dataset.animRecording;
     shell.style.removeProperty('--anim-height');
+    shell.style.removeProperty('--anim-top');
     if (leftTab.getAttribute('aria-selected') === 'true') host.querySelector<HTMLButtonElement>('[data-left-tab="catalog"]')!.click();
     message.textContent = '';
   }
@@ -1153,6 +1211,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       clearTimeout(inspectorTimer);
       clearTimeout(guideTimer);
       timeline.dispose();
+      budget.dispose();
       dock.replaceChildren();
       libraryRoot.replaceChildren();
       inspectorRoot.replaceChildren();

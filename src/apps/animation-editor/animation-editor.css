@@ -1,8 +1,8 @@
 /* Mode « Animer » of the Studio (docs/39): dock under the view, library on the left, inspector on the right. */
-/* On a short window the dock takes at most 46 % of the height, whatever height was chosen on a larger one. */
-.studio-shell[data-animate] .studio-center .stage { height: max(200px, calc(100vh - 92px - min(var(--anim-height, 300px), 46vh))); }
+/* On a short window the dock takes at most 44 % of the height, whatever height was chosen on a larger one. */
+.studio-shell[data-animate] .studio-center .stage { height: max(170px, calc(100vh - var(--anim-top, 92px) - min(var(--anim-height, 300px), 44vh))); }
 .studio-shell[data-anim-recording="true"] .studio-center .stage { outline: 2px solid #ff5f4f; outline-offset: -2px; }
-.anim-dock { position: relative; display: flex; flex-direction: column; height: min(var(--anim-height, 300px), 46vh); margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: #141f29; min-width: 0; overflow: hidden; font-size: .82rem; }
+.anim-dock { position: relative; display: flex; flex-direction: column; height: min(var(--anim-height, 300px), 44vh); margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: #141f29; min-width: 0; overflow: hidden; font-size: .82rem; }
 .anim-dock[hidden], .anim-dock [hidden] { display: none !important; }
 /* A narrow dock (window of 1024 px): the two bars stay on one line each. Start and end keep their keys (Début, Fin). */
 .anim-dock { container-type: inline-size; }
@@ -10,12 +10,18 @@
   .anim-dock .anim-transport [data-anim-go="start"], .anim-dock .anim-transport [data-anim-go="end"] { display: none; }
   .anim-record [data-anim-key] span { display: none; }
   .anim-dock .anim-bar select[data-anim-clip] { width: 120px; flex-basis: 120px; }
+  /* The timeline's tools stay on one line too: the snap select keeps its tooltip, not its label. */
+  .anim-tools .anim-label { display: none; }
+  .anim-dock .anim-tools select[data-anim-add] { max-width: 118px; }
+  .anim-dock .anim-tools select[data-anim-snap] { max-width: 92px; }
 }
+/* The handles that fold the side panels stand beside the view, not over the dock's bars. */
+.studio-shell[data-animate] .studio-edge-left, .studio-shell[data-animate] .studio-edge-right { top: calc(max(170px, 100vh - var(--anim-top, 92px) - min(var(--anim-height, 300px), 44vh)) / 2); }
 .anim-dock button, .anim-dock select, .anim-dock input, .anim-library button, .anim-inspector button, .anim-inspector select, .anim-inspector input, .anim-library input, .anim-library select { font-size: .8rem; }
 .anim-resize { height: 6px; cursor: row-resize; flex: none; }
 .anim-resize:hover, .anim-resize:focus-visible { background: #3d535e; outline: none; }
 .anim-dock[data-collapsed="true"] .anim-resize { cursor: default; }
-.anim-dock[data-collapsed="true"] .anim-body, .anim-dock[data-collapsed="true"] .anim-bar-pose, .anim-dock[data-collapsed="true"] .anim-message { display: none; }
+.anim-dock[data-collapsed="true"] .anim-body, .anim-dock[data-collapsed="true"] .anim-bar-pose, .anim-dock[data-collapsed="true"] .anim-status { display: none; }
 .anim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 8px 6px; flex: none; }
 .anim-bar select[data-anim-clip] { width: 150px; min-width: 110px; flex: 0 1 150px; }
 .anim-bar-pose { padding-bottom: 0; border-bottom: 1px solid var(--line); }
@@ -39,7 +45,16 @@
 .anim-tabs button[aria-selected="true"] { background: #273942; color: var(--accent); font-weight: 700; }
 .anim-bar button[aria-pressed="true"]:not([data-anim-record]) { background: #273942; color: var(--accent); }
 /* One line of feedback under the panes, always in the same place: what was just done, what to do next. */
-.anim-message { margin: 0; flex: none; height: 22px; line-height: 22px; padding: 0 10px; border-top: 1px solid var(--line); background: #111c24; color: #f0d9a8; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.anim-status { flex: none; display: flex; align-items: center; height: 22px; border-top: 1px solid var(--line); background: #111c24; }
+.anim-message { margin: 0; flex: 1; min-width: 0; line-height: 22px; padding: 0 10px; color: #f0d9a8; font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The level's cost, always in sight (budget.ts): same colours as the behaviours' cost classes. */
+.anim-budget { flex: none; height: 18px; margin: 0 6px; padding: 0 8px; line-height: 16px; font-size: .74rem; border-radius: 9px; border: 1px solid var(--line); border-left-width: 4px; background: transparent; color: var(--text, #dfe8ee); white-space: nowrap; }
+.anim-budget[hidden] { display: none; }
+.anim-budget[data-cost="none"] { border-left-color: #7fa8c9; }
+.anim-budget[data-cost="low"] { border-left-color: #5fbf7f; }
+.anim-budget[data-cost="medium"] { border-left-color: #d7c064; }
+.anim-budget[data-cost="high"] { border-left-color: #e08a4f; }
+.anim-conflict { color: #132129; background: #e08a4f; border-color: #e08a4f; font-weight: 700; }
 .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Sélectionnez un objet, puis un comportement ou « Enregistrer ».'; color: var(--muted); }
 .anim-bar select, .anim-tools select, .anim-pane select { padding: 2px 4px; height: 26px; }
 .anim-pane input[type="number"], .anim-pane input[type="text"] { height: 24px; box-sizing: border-box; }

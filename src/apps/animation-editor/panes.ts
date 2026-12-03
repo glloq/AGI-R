@@ -1,5 +1,5 @@
 import { behaviour as findBehaviour } from '../../content/animation/behaviours';
-import { addClip, clipUsers, entityUsage, freshId, newClip, trackTitle } from '../../content/animation/edit';
+import { addClip, appendTracks, clipUsers, entityUsage, freshId, newClip, trackTitle } from '../../content/animation/edit';
 import { animationPresets, presetCostLabels, presetRefusal, type AnimationPreset } from '../../content/animation/presets';
 import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/schema';
 import { animationConflicts } from '../../content/animation/validate';
@@ -7,7 +7,8 @@ import { properties, type PropertyId } from '../../content/animation/properties'
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
 import { button, el, hint } from '../dom';
-import { checkField, keepFocus, selectField, selectInput, tidy } from './fields';
+import { checkField, keepFocus, selectField, selectInput, spoken, tidy } from './fields';
+import { conflictRule } from './conflicts';
 import { paramField, type BehaviourTrack } from './params';
 import type { Panel, Workbench } from './workbench';
 
@@ -19,9 +20,29 @@ const heading = (text: string) => el('h4', { className: 'anim-heading' }, text);
  * clip (the same tracks an author would set by hand), opened at once in the timeline.
  */
 export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () => void): Panel {
+  /** Where the next behaviour goes: its own animation, or one more track of the open one. */
+  let into: 'new' | 'open' = 'new';
+  let redraw = () => {};
+  /** A behaviour added to the open animation plays with it: same length, same loop, same start. */
+  function extend(preset: AnimationPreset, targets: readonly Entity[], open: AnimationClip) {
+    const built = preset.build(targets);
+    const merged = appendTracks(open, built.tracks, built.duration);
+    if (!merged) return bench.report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes : « ${open.label} » en a ${open.tracks.length}.`);
+    const added = merged.tracks.slice(open.tracks.length);
+    const lit = bench.lightsFor(targets);
+    const how = open.loop === 'none' ? 'une fois' : open.loop === 'loop' ? 'en boucle' : 'en aller-retour';
+    if (!bench.changeClip(() => merged, `« ${preset.label} » ajouté à « ${open.label} » : il joue avec elle (${how}, ${spoken(merged.duration)} s${merged.duration > open.duration ? ', durée allongée' : ''}). Coût ${presetCostLabels[preset.cost][0].toLowerCase()}.${lit ? ' La vue passe en « Lampes allumées » pour montrer l’effet.' : ''}`)) return;
+    bench.setTrack(added.find(track => track.type === 'behaviour')?.id ?? added[0]?.id);
+    return true;
+  }
   function apply(preset: AnimationPreset, targets: readonly Entity[]) {
     const room = bench.room();
     if (!room) return;
+    const open = bench.clip();
+    if (into === 'open' && open) {
+      if (extend(preset, targets, open)) play();
+      return;
+    }
     if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
     const built = preset.build(targets);
     const label = `${preset.label} · ${targets.length === 1 ? targets[0]!.label : `${targets.length} objets`}`.slice(0, 60);
@@ -67,7 +88,7 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
     return side;
   }
 
-  return {
+  const panel: Panel = {
     render() {
       keepFocus(root, () => {
         root.replaceChildren();
@@ -79,6 +100,13 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
         list.append(el('p', { className: 'hint' }, selected.length
           ? `Pour ${selected.length === 1 ? `« ${selected[0]!.label} »` : `${selected.length} objets sélectionnés`} : un clic crée l’animation et la joue en aperçu.`
           : 'Sélectionnez un ou plusieurs objets dans la vue, puis choisissez un comportement.'));
+        const open = bench.clip();
+        if (!open) into = 'new';
+        if (open) {
+          list.append(selectField<'new' | 'open'>('behaviour.into', 'Le comportement va dans', into,
+            [['new', 'Une nouvelle animation'], ['open', `L’animation ouverte « ${open.label} »`]], value => { into = value; redraw(); },
+            'Une nouvelle animation a sa propre lecture et son propre déclencheur. Dans l’animation ouverte, le comportement devient une piste de plus : il démarre, boucle et s’arrête avec elle.'));
+        }
         const categories = [...new Set(animationPresets.map(preset => preset.category))];
         const grid = el('div', { className: 'anim-presets' });
         for (const category of categories) {
@@ -124,6 +152,8 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
       });
     },
   };
+  redraw = () => panel.render();
+  return panel;
 }
 
 const INPUTS: Record<string, readonly [string, string]> = {
@@ -151,7 +181,8 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     const anchor = (target ? bench.entity(target)?.position : undefined) ?? room.spawn;
     const count = clipUsers(room, clip.id).length;
     const piece = createPiece(room, 'or', Number((anchor[0] + 0.3 + count * 0.2).toFixed(2)), Number((anchor[2] + 0.3).toFixed(2)));
-    return { ...piece, id: freshId(`${name}-${clip.id}`.slice(0, 50), room.entities.map(entity => entity.id)), label: label.slice(0, 80), mechanism } as Entity;
+    // Backstage: the block only exists for the signal graph, the player never sees it.
+    return { ...piece, id: freshId(`${name}-${clip.id}`.slice(0, 50), room.entities.map(entity => entity.id)), label: label.slice(0, 80), mechanism, backstage: true } as Entity;
   }
   function add(clip: AnimationClip, kind: 'animation' | 'animation-state' | 'animation-value') {
     const room = bench.room();
@@ -159,7 +190,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     const entity = kind === 'animation' ? block(room, clip, 'controle', `Contrôle · ${clip.label}`, { type: 'animation', clip: clip.id, mode: 'trigger' })
       : kind === 'animation-state' ? block(room, clip, 'etat', `État · ${clip.label}`, { type: 'animation-state', clip: clip.id, read: 'done' })
         : block(room, clip, 'valeur', `Valeur · ${clip.label}`, { type: 'animation-value', clip: clip.id, read: 'progress' });
-    bench.changeRoom({ ...room, entities: [...room.entities, entity] }, `« ${entity.label} » ajouté à la salle : un petit bloc logique, invisible en jeu, relié comme tout mécanisme.`);
+    if (bench.changeRoom({ ...room, entities: [...room.entities, entity] }, `« ${entity.label} » ajouté en coulisses : il compte pour la logique, mais n’est dessiné ni en jeu ni dans la vue (l’œil de l’arborescence le montre).`)) bench.hideInView([entity.id]);
   }
   const setMechanism = (id: string, change: (mechanism: NonNullable<Entity['mechanism']>) => Entity['mechanism']) => {
     const room = bench.room();
@@ -425,7 +456,7 @@ export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: Tes
         list.dataset.animConflicts = String(conflicts.length);
         for (const conflict of conflicts) {
           const names = conflict.writers.map(writer => `« ${clips.find(clip => clip.id === writer.clip)?.label ?? writer.clip} »${conflict.kind === 'priority' ? ` (priorité ${writer.priority})` : ''}`).join(', ');
-          const rule = conflict.kind === 'same-clip' ? 'dans une même animation, la piste la plus basse l’emporte' : conflict.kind === 'priority' ? 'la plus prioritaire l’emporte' : 'à priorité égale, la dernière lancée l’emporte';
+          const rule = conflictRule(conflict.kind);
           const item = el('li', {}, `${bench.entityLabel(conflict.target)} · ${properties[conflict.property as PropertyId]?.label ?? conflict.property} : ${names} — ${rule}. `);
           if (bench.room()) item.append(button('Ouvrir', () => { bench.openClip(conflict.writers[0]!.clip); bench.setTrack(conflict.writers[0]!.track); }));
           list.append(item);

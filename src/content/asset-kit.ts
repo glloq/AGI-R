@@ -96,7 +96,11 @@ export const kitColors: Readonly<Record<string, string>> = {
  
 };
 
-const logic: MechanismType[] = [
+/**
+ * Pure logic: mechanisms with signals only, nothing the robot touches. They are the ones that may
+ * be put backstage (`entity.backstage`, v26): computed, never drawn in play.
+ */
+export const logicMechanisms: readonly MechanismType[] = [
   'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'sum',
   'number-select', 'boolean-select', 'compare', 'to-number',
   'animation', 'animation-state', 'animation-value',
@@ -106,7 +110,7 @@ export const kitAssets = {
   block: { label: 'Bloc brut', size: [0.4, 0.4, 0.4], category: 'structure', mechanisms: ['photo-clue', 'photo-reader', 'door', 'slider', 'push-block'], decor: true },
   'switch-panel': { label: 'Boîtier interrupteur', size: [0.22, 0.12, 0.22], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'] },
   'push-button': { label: 'Bouton champignon', size: [0.18, 0.14, 0.18], category: 'mécanisme', mechanisms: ['switch', 'counter', 'timed-button', 'step-button'] },
-  'logic-unit': { label: 'Module logique', size: [0.15, 0.13, 0.15], category: 'mécanisme', mechanisms: logic },
+  'logic-unit': { label: 'Module logique', size: [0.15, 0.13, 0.15], category: 'mécanisme', mechanisms: logicMechanisms },
   'signal-lamp': { label: 'Voyant à dôme', size: [0.2, 0.16, 0.2], category: 'mécanisme', mechanisms: ['lamp'] },
   'blast-door': { label: 'Porte industrielle', size: [1.4, 1, 0.15], category: 'structure', mechanisms: ['door', 'slider'] },
   shutter: { label: 'Obturateur à lames', size: [0.3, 0.34, 0.12], category: 'optique', mechanisms: ['slider', 'door'] },
@@ -473,7 +477,7 @@ const defaults: Partial<Record<MechanismType, KitAssetId>> = {
   item: 'module', 'ai-console': 'ai-console', socket: 'socket', plate: 'floor-plate', 'weight-plate': 'floor-plate',
   'push-block': 'cargo-crate', terminal: 'terminal', exit: 'exit-hatch', 'facing-sensor': 'beacon', elevator: 'lift-platform', 'light-sensor': 'light-sensor',
 };
-for (const type of logic) defaults[type] = 'logic-unit';
+for (const type of logicMechanisms) defaults[type] = 'logic-unit';
 
 interface VisualEntity {
   readonly size: readonly [number, number, number];

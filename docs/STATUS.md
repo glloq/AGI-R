@@ -1,5 +1,36 @@
 # État du prototype AGI-R
 
+## Mode « Animer » : cinq compléments, et blocs logiques en coulisses (2026-12-03)
+
+Base `d537d3a` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.
+
+**État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Pas encore dans `main`.**
+
+- **Demande.** Les cinq premiers points de la liste proposée après la revue d'ergonomie, et une question de fond : pourquoi la logique passe par des objets de la scène 3D, comment s'en servir dans une énigme, comment les retirer quand ils ne servent à rien.
+- **Blocs logiques en coulisses (schéma v26, ADR 0063, décision D40).**
+  - *Pourquoi des objets.* Le graphe de signaux relie des entités de la salle par leur identifiant ; une porte, une mémoire ou un bloc d'animation est une entité comme une autre, dessinée avec le modèle « Module logique » (15 × 13 × 15 cm). Ce choix date d'avant l'atelier d'animation, qui a réutilisé le même câblage plutôt que d'en créer un second.
+  - *Ce qui change.* Champ optionnel `backstage` d'une entité, réservé aux 16 types de logique pure (`logicMechanisms`) et refusé sur tout autre type ou sur un bloc solide. Un bloc en coulisses est simulé à l'identique ; `World.visible` le dit absent ; la vue de jeu ne construit aucun objet pour lui (`canvas[data-backstage]` donne le nombre de blocs écartés) ; l'éditeur le masque à l'ouverture de la salle par le mécanisme de masquage existant (œil de l'arborescence, « Tout montrer »). Inspecteur : « Présence en jeu » → « En coulisses ».
+  - *Par défaut.* Les blocs créés depuis « Animer » naissent en coulisses, comme ceux des scènes ANIM. Migration v25 → v26 sans effet : les salles existantes gardent leurs blocs visibles.
+  - *Défaut corrigé au passage.* Le Studio annonçait un contrôleur « invisible en jeu » alors qu'il était dessiné. Le message est maintenant exact.
+- **Les cinq compléments.**
+  1. Conflit marqué sur la piste : un « ! » sur la tête de chaque piste qui écrit la même propriété de la même cible qu'une autre, avec la règle appliquée en info-bulle ; le clic ouvre le Diagnostic.
+  2. Comportement ajouté à l'animation ouverte : choix « Le comportement va dans » (nouvelle animation, ou celle qui est ouverte), limite de pistes respectée, un seul pas d'historique.
+  3. Budget du niveau toujours visible, à droite de la ligne d'état : images par seconde que les animations demandent une fois le niveau lancé, mesurées en rejouant le niveau sans l'afficher (`rendering/animation/demand.ts`), avec la couleur des classes de coût.
+  4. Pose sur les trois axes : pendant l'enregistrement d'une pose, les anneaux X, Y et Z de l'outil de rotation écrivent la rotation de la pose, au pas « Rotation » de l'éditeur.
+  5. Timeline à 1024 × 600 : barre d'outils sur une ligne (libellés repliés sous 700 px de large), onglet « Comportements » à l'ouverture quand la salle n'a aucune animation.
+- **Défauts trouvés en vérifiant, et corrigés.**
+  - À 1366 px de large et moins, la barre du haut du Studio passe sur deux lignes et le panneau débordait de la fenêtre de 47 px : la ligne d'état était coupée. La hauteur de la barre est maintenant mesurée (`--anim-top`), le panneau plafonné à 44 % de la fenêtre. Bas de la ligne d'état mesuré : 586 px à 1024 × 600, 754 à 1366 × 768, 886 à 1440 × 900.
+  - Ajouter un comportement à une animation en cours de lecture la mettait en pause : elle continue.
+  - L'inspecteur ne se redessinait pas après avoir décoché « En coulisses ».
+- **Correction d'un chiffre publié.** L'entrée précédente et docs/39 donnaient 244,4 ko pour `session`. Il manquait un second fichier, `engine` (23,6 ko, 8,4 compressés), que `session` importait : tout joueur chargeait déjà 268,0 ko (92,9 compressés). Les deux sont aujourd'hui en un seul fichier ; docs/39 § 12.5 est corrigé avec une note datée.
+- **Mesures.**
+  - Budget observé dans la page : ventilateur seul, « Niveau : 20 images/s (continu) » ; ANIM-01 en jeu, 3 blocs écartés de l'affichage.
+  - Coût de la mesure du budget (Node, machine de développement, médiane de 5 passages) : 2 à 10 ms pour les six scènes ANIM ; 14, 20 et 41 ms pour le banc de charge à 10, 100 et 500 animations. Elle part 300 ms après le dernier changement. Non mesuré dans un navigateur ni sur matériel ancien.
+  - Poids (`npm run build`, gzip selon Vite) : `session` 268,0 → 267,2 ko (92,9 → 92,1), `engine` compris des deux côtés ; `lab-editing` 195,4 → 196,6 ko (66,1 → 66,6) ; `animation-editor` 108,2 → 113,9 ko (37,3 → 39,2), feuille de style 11,8 → 12,8 ko (3,0 → 3,2).
+- **Tests.** `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` : 128 fichiers, 1814 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **162 réussis, 0 échec** (9,4 min), lancé avant une dernière retouche d'un texte d'aide de l'inspecteur ; après cette retouche et une nouvelle construction, `tests/e2e/animation-editor.spec.ts` seul : 11 réussis (52,3 s), captures de `docs/assets/animer/` régénérées. La suite complète sur l'arbre final est celle de la CI (ligne ci-dessous).
+- **Limites.** Un bloc en coulisses ne peut pas porter d'indice : c'est à l'auteur de laisser en scène ceux que le joueur doit lire ; les portes ET, OU, NON et le comparateur n'ont de toute façon aucun témoin (relier un voyant). Les marques de conflit ne couvrent que l'animation ouverte. Le budget ignore les animations déclenchées par un signal et n'est pas un temps de processeur graphique. Les anneaux tournent par pas (1° au plus fin). Avec l'outil de rotation, un clic hors des anneaux sélectionne un autre objet (comportement existant). À 1366 px et moins, la page défile encore à cause des panneaux latéraux du Studio (antérieur). Non mesuré : temps GPU, matériel ancien, Firefox.
+- **Prochaines tâches** : fusion dans `main` sur décision ; essai par un auteur humain ; points 6 à 14 de la liste (non commencés) ; qualification matérielle inchangée.
+
 ## Mode « Animer » : revue d'ergonomie, corrections et coût des préréglages (2026-12-03)
 
 Base `d331ac9` (`main`, qui contient déjà l'atelier d'animation fusionné), branche `claude/focused-turing-67w9dv`.

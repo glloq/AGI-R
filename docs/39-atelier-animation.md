@@ -37,7 +37,7 @@ Ce qui existait avant le chantier, et ce qu'il en a été fait. Rien n'a été d
 | Lumières et ombres | `rendering/room-lights.ts`, budget de lumières, politiques d'ombre (docs/38) | **Réutilisé.** Intensité et couleur animées ne redessinent pas les ombres ; `light.on` passe par la simulation |
 | Lots statiques | Regroupement des décors fixes (`content/static-entity.ts`, `level-manifest.ts`) | **Étendu** : un décor animé sort du lot |
 | Sauvegarde | Instantané du monde (`runtime/world-snapshot.ts`), points de reprise | **Étendu** : état des lecteurs et des convoyeurs |
-| Migrations | Chaîne v1 → v24 de `content/room.ts` | **Étendu** : v24 → v25, données optionnelles seulement |
+| Migrations | Chaîne v1 → v24 de `content/room.ts` | **Étendu** : v24 → v25 (animations), puis v25 → v26 (blocs logiques en coulisses, § 7.2) ; données optionnelles seulement |
 | Éditeur | Document de salle, annuler/rétablir, sélection, poignées, inspecteur généré (`apps/sandbox-editor.ts`, `entity-fields.ts`) | **Réutilisé.** Pas de second éditeur ni de seconde scène : même document, même historique |
 | Diagnostic | Contrôles de niveau (`content/level-checks.ts`), « Pourquoi ? » | **Étendu** : validation croisée et conflits d'écriture |
 | Catalogue du Lab | `content/lab-catalog.ts`, objectifs (`sandbox-objectives.ts`) | **Réutilisé** pour les sept scènes de référence |
@@ -149,7 +149,7 @@ flowchart LR
 
 Le lieur garde la dernière valeur écrite de chaque propriété. Une valeur inchangée coûte une comparaison et rien d'autre. Un clip fini qui tient sa dernière pose n'écrit plus rien : le rendu revient au repos.
 
-## 4. Données (schéma v25)
+## 4. Données (schéma v25, puis v26)
 
 Une salle porte un bloc optionnel `animations` :
 
@@ -170,6 +170,8 @@ Une salle porte un bloc optionnel `animations` :
 ```
 
 Limites, identiques dans tous les profils : 64 clips par salle, 32 pistes par clip, 256 clés par piste, 32 cibles par piste, 16 caméras, 600 s par clip, 4 niveaux de sous-séquences.
+
+**Migration v25 → v26** : elle n'ajoute que le champ optionnel `backstage` d'une entité (§ 7.2) ; une salle v25 reste identique et ses blocs logiques restent visibles.
 
 **Migration v24 → v25** : explicite (`content/room.ts`), elle n'ajoute que des données optionnelles. Une salle sans animation reste identique et ne crée aucun moteur d'animation (`World.animation` vaut `undefined`).
 
@@ -306,6 +308,29 @@ sequenceDiagram
 
 Deux pistes qui écrivent la même propriété du même objet sont départagées dans l'ordre : priorité du clip, puis dernier démarré ; une piste `add` s'ajoute au lieu de remplacer. `animationConflicts` les liste dans l'onglet « Diagnostic » avec la règle qui s'applique (même animation, priorité, ordre de départ). Ce n'est pas une erreur : l'auteur décide en connaissance de cause. Les clips d'un même groupe exclusif ne sont pas en conflit, puisqu'ils ne jouent jamais ensemble.
 
+### 7.2 Blocs logiques : en scène ou en coulisses (schéma v26)
+
+**Pourquoi un bloc logique est une entité de la salle.** Dans ce moteur, le graphe de signaux relie des entités : un lien va de la sortie d'une entité à une entrée d'une autre, par leurs identifiants. Une porte ET, une mémoire, un délai sont donc des entités, dessinées par le modèle « Module logique » du kit. Les trois blocs d'animation suivent la même règle plutôt que d'ouvrir un second système de câblage : même graphe, même validation, même sauvegarde, mêmes outils (signaux forcés, journal, diagnostic).
+
+**Ce que cela coûtait.** Un bloc qui ne sert qu'à la logique était quand même dessiné en jeu : un petit boîtier au sol, sans rôle pour le joueur. Le mode « Animer » annonçait même ses contrôleurs « invisibles en jeu », ce qui était faux.
+
+**Le réglage.** Une entité peut porter `backstage: true` (« en coulisses ») :
+
+| | En scène (par défaut) | En coulisses |
+|---|---|---|
+| Simulation, signaux, sauvegarde | oui | oui, à l'identique |
+| Dessiné en jeu | oui : module du kit, avec voyant d'état pour les mémoires, délais, séquences et blocs d'animation | **non** : aucun objet n'est créé dans la vue |
+| Visé, inspecté, saisi par le robot | selon le mécanisme | non |
+| Dans le Studio | montré | caché à l'ouverture de la salle ; l'œil de l'arborescence ou « Tout montrer » l'affiche |
+
+Règles du schéma : seuls les mécanismes de logique pure (`and`, `or`, `xor`, `not`, `latch`, `tick-delay`, `sequence`, `signal-timer`, `sum`, `number-select`, `boolean-select`, `compare`, `to-number`, `animation`, `animation-state`, `animation-value`) peuvent être en coulisses, et l'entité n'est pas solide. Un bouton, un capteur, une lampe ne le peuvent pas : le joueur doit les voir.
+
+**Où cela se règle.** Inspecteur d'un bloc logique → « Présence en jeu » → *En coulisses*. Les contrôleurs et blocs de lecture créés par l'onglet « Logique » du mode « Animer » naissent en coulisses. Les portes posées depuis le catalogue restent en scène tant que l'auteur ne coche pas la case : rien ne change dans les salles existantes.
+
+**Quand garder un bloc en scène.** Quand il fait partie de l'énigme : une armoire de relais dont les voyants disent quelles mémoires sont prises, une séquence dont le joueur lit l'avancement, un module qu'il doit repérer pour comprendre ce qui commande une porte. Les portes simples (ET, OU, NON) n'ont pas de voyant : pour montrer leur sortie, on leur relie un « Voyant ».
+
+Tests : `tests/backstage.test.ts` (schéma, migration, simulation identique, scènes ANIM) et deux tests de navigateur (le jeu ne dessine pas le bloc ; l'inspecteur le remet en scène).
+
 ## 8. Cinématiques
 
 Une cinématique est un clip qui a un réglage `cinematic`. Pendant qu'elle joue : les commandes sont verrouillées (`move` : conduite et actions ; `all` : la caméra aussi), une piste `camera` enchaîne des plans sur des caméras virtuelles (coupe ou transition, suivi d'un objet ou du robot, orbite, champ, roulis), une piste `robot` fait agir R-01.
@@ -362,9 +387,9 @@ Pas de second éditeur : le mode ajoute un panneau sous la vue d'édition, une b
 |---|---|
 | Barre de lecture | Choix de l'animation, nouvelle animation, lecture, pause, arrêt, tick suivant, début et fin, tête de lecture en secondes, vitesse de l'aperçu, repli du panneau |
 | Barre d'édition | Les quatre onglets, « Enregistrer », « Auto », « Poser une clé », abandon de la pose, vue caméra, aperçu isolé ou synchronisé (bouton à bascule) |
-| Ligne d'état | Sous le panneau, sur toute la largeur : ce que le dernier geste a fait et ce qu'il reste à faire |
-| Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
-| Timeline | Canvas 2D : pistes, clés, repères ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes |
+| Ligne d'état | Sous le panneau, sur toute la largeur : ce que le dernier geste a fait et ce qu'il reste à faire ; à droite, le **budget du niveau** (images par seconde que ses animations demandent une fois lancé) |
+| Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; un choix « nouvelle animation » ou « animation ouverte » ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
+| Timeline | Canvas 2D : pistes, clés, repères ; marque de conflit sur les pistes qui écrivent la même propriété ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes |
 | Logique | « Démarre avec le niveau », création et liaison des contrôleurs et des blocs de lecture (Démarrer, Arrêter, Remettre au début ; les autres entrées sous « Autres commandes ») ; signaux forcés |
 | Diagnostic | État des clips, remarques, conflits, compteurs (pas simulés et au repos, évaluations, visuels écrits ou inchangés), signaux forcés, journal borné et filtrable |
 | Bibliothèque | Animations par dossier, caméras (avec un avertissement quand une caméra est hors de la salle), aides visuelles et éclairage de la vue, import/export `agi-r-animations` |
@@ -383,7 +408,7 @@ flowchart TB
   prev -. "n'écrit jamais" .-> doc
 ```
 
-**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
+**Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture. Les **trois anneaux** de l'outil « Tourner » règlent la rotation X, Y et Z de la pose par le pas du réglage « Rotation » (Maj : sens inverse), sans tourner la salle ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
 
 **« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal.
 
@@ -395,7 +420,15 @@ flowchart TB
 
 **Démarrage et déclencheur.** Relier l'entrée « Démarrer » d'un contrôleur à une source décoche « Démarre avec le niveau » dans le même pas d'historique : sans cela l'animation jouerait déjà et le déclencheur ne se verrait pas.
 
-**Fenêtres étroites.** Sous 1 300 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 46 % de la hauteur. Sous 700 px de panneau, les boutons « début » et « fin » disparaissent (touches Début et Fin) et « Poser une clé » se réduit à son icône : les deux barres tiennent chacune sur une ligne aux quatre tailles testées.
+**Budget du niveau.** À chaque changement du document, le niveau est rejoué sans être affiché (`rendering/animation/demand.ts` : le vrai monde et le vrai lieur visuel sur des objets de substitution) et l'on compte les images que ses animations demandent : pendant les 4 premières secondes, puis une fois finis les mouvements ponctuels qui démarrent avec lui. La ligne d'état affiche la seconde valeur, avec la couleur des classes de coût (§ 6). Les animations qui attendent un signal ne comptent pas : c'est le coût du niveau laissé seul. Coût de cette mesure elle-même, relevé sous Node sur la machine de développement (médiane de 5 passages) : 2 à 10 ms pour les six scènes ANIM, 14, 20 et 41 ms pour le banc de charge à 10, 100 et 500 animations ; elle part 300 ms après le dernier changement, hors de l'image en cours. Non mesuré dans un navigateur ni sur matériel ancien.
+
+**Conflits.** Une piste qui écrit une propriété qu'une autre écrit aussi porte un « ! » sur sa tête ; l'info-bulle dit qui d'autre écrit et quelle règle départage, le clic ouvre le diagnostic.
+
+**Un comportement de plus dans l'animation ouverte.** Par défaut un préréglage crée sa propre animation. Le choix « L'animation ouverte » en fait des pistes de plus : il démarre, boucle et s'arrête avec elle ; la durée s'allonge si ses clés en ont besoin.
+
+**Ouverture.** Une salle sans animation ouvre le mode sur « Comportements » ; sinon sur l'onglet utilisé la dernière fois (Timeline par défaut).
+
+**Fenêtres étroites.** Sous 1 300 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 44 % de la hauteur, et sa hauteur tient compte de ce qui est réellement au-dessus de la vue (la barre du haut du Studio passe sur deux lignes à 1 366 px de large et moins) : il se termine toujours dans la fenêtre. Sous 700 px de panneau, les boutons « début » et « fin » disparaissent (touches Début et Fin), « Poser une clé » se réduit à son icône et l'aimantation perd son libellé : les deux barres et les outils de la timeline tiennent chacun sur une ligne aux quatre tailles testées. Les poignées qui replient les panneaux latéraux se placent à mi-hauteur de la vue, pas sur le panneau.
 
 ![Mode « Animer » dans une fenêtre de 1024 × 600](assets/animer/taille-1024x600.jpg)
 
@@ -585,9 +618,11 @@ Aucun écart au-delà de la variation d'un passage à l'autre. Les 76 et 78 appe
 
 | Morceau | Avant | Après | Qui le charge |
 |---|---:|---:|---|
-| `session` (moteur de jeu) | 224,3 ko (78,2) | 244,3 ko (84,5) | Tout le monde : +20 ko (+6,3 compressés) pour le moteur d'animation, les liaisons et le convoyeur |
-| `lab-editing` (Studio) | 177,1 ko (60,6) | 195,4 ko (66,1) | Le Studio, en édition |
-| `animation-editor` (mode « Animer ») | — | 108,2 ko (37,3) | À la première ouverture du mode seulement |
+| `session` (moteur de jeu) | 224,3 ko (78,2) | 267,2 ko (92,1) | Tout le monde : +42,9 ko (+13,9 compressés) pour le moteur d'animation, les liaisons et le convoyeur |
+| `lab-editing` (Studio) | 177,1 ko (60,6) | 196,6 ko (66,6) | Le Studio, en édition |
+| `animation-editor` (mode « Animer ») | — | 113,9 ko (39,2) | À la première ouverture du mode seulement |
+
+*Correction (2026-12-03).* La première version de ce tableau donnait 244,3 ko (84,5) pour `session`, soit +20 ko. Il manquait un second fichier, `engine` (le moteur d'animation, 23,6 ko, 8,4 compressés), que `session` importait et que tout joueur chargeait donc aussi : le vrai total était déjà de 268,0 ko (92,9). Les deux sont aujourd'hui réunis en un seul fichier ; le poids chargé par le joueur n'a pas changé depuis (268,0 → 267,2 ko).
 
 **Scènes de référence**, pour comparer (µs par tick, même banc) :
 
@@ -623,13 +658,15 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 | Schéma, migration, registre | `tests/animation-schema.test.ts` | 7 |
 | Moteur (lecteurs, portes, priorités, solides, robot, instantané) | `tests/animation-engine.test.ts` | 20 |
 | Lieur visuel, pièce et clip d'un modèle importé | `tests/animation-binder.test.ts` | 7 |
-| Opérations d'édition | `tests/animation-edit.test.ts` | 18 |
+| Opérations d'édition, conflits par piste | `tests/animation-edit.test.ts` | 19 |
 | Aperçu, aides visuelles | `tests/animation-preview.test.ts` | 4 |
 | Scènes de référence | `tests/animation-scenes.test.ts` | 11 |
 | Coût des 21 préréglages (classe déclarée = classe mesurée) | `tests/animation-preset-cost.test.ts` | 1 |
-| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 9 |
+| Budget d'un niveau (images demandées au départ et au repos) | `tests/animation-demand.test.ts` | 3 |
+| Blocs logiques en coulisses (schéma v26) | `tests/backstage.test.ts` | 4 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 11 |
 
-Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres sur une ligne, ligne d'état visible, panneau repliable.
+Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. Un troisième couvre le budget du niveau, un comportement ajouté à l'animation ouverte, la marque de conflit, une pose prise sur les anneaux X et Z, et un contrôleur créé en coulisses que le jeu ne dessine pas ; un quatrième remet un bloc en scène depuis l'inspecteur. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres et outils sur une ligne, ligne d'état dans la fenêtre, poignées hors du panneau, panneau repliable.
 
 Commandes et résultats exacts : [STATUS](STATUS.md).
 
@@ -656,7 +693,8 @@ Ce que le système ne fait pas, dit sans détour.
 - Les signaux forcés du mode « Tester » ne portent que sur des sorties d'entités.
 
 **Studio**
-- La capture de pose tourne autour de Y (touche R) ; les rotations X et Z se saisissent dans l'inspecteur.
+- La capture de pose par les anneaux tourne par pas (le réglage « Rotation », 1° au plus fin) ; une valeur exacte se saisit dans l'inspecteur. Les têtes de piste marquent les conflits de l'animation ouverte ; ceux des autres animations se lisent dans le diagnostic.
+- Le budget du niveau ne compte pas les animations déclenchées par un signal, et ne mesure pas un temps de processeur graphique.
 - Un préréglage crée son propre clip, en boucle et démarré avec le niveau ; pour le commander par un signal, décocher « Démarre avec le niveau ».
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
 - La suppression d'une animation est confirmée par la boîte de dialogue du navigateur.

@@ -58,6 +58,8 @@ export interface Workbench {
   changeClip(change: (clip: AnimationClip) => AnimationClip, message?: string): boolean;
   changeAnimations(next: Animations, message?: string): boolean;
   changeRoom(next: Room, message?: string): boolean;
+  /** Hides entities in the edit view only (backstage blocks: they are not part of the picture). */
+  hideInView(ids: readonly string[]): void;
   /** Writes a value as a key at the play head (the inspector's « clé »). */
   keyValue(entities: readonly string[], property: PropertyId, value: AnimationValue): boolean;
   report(text: string): void;
