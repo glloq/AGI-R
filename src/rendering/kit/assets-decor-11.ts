@@ -368,19 +368,6 @@ const intercom: Builder = ({ body }, { size, color }) => {
   body.prism([0, y0 + 0.16 * h, 0], 2, 0.3 * d, 0.48 * d, 0.14 * s, 12, steel);
 };
 
-/** Strip curtain: header rail and overlapping PVC strips, the robot passes through. */
-const stripCurtain: Builder = ({ body }, { size, color }) => {
-  const c = shades(color);
-  const put = fitted(size);
-  put(body, [-0.5, 0.5], [0.95, 1], [-0.5, 0.5], darkSteel);
-  const n = 10;
-  for (let i = 0; i < n; i++) {
-    const a = -0.5 + i / n - (i ? 0.01 : 0);
-    const b = -0.5 + (i + 1) / n + (i + 1 < n ? 0.01 : 0);
-    put(body, [a, b], [0.02, 0.95], i % 2 ? [0, 0.2] : [-0.2, 0], i % 2 ? c.base : c.light);
-  }
-};
-
 /** Door threshold ramp: sloped aluminium strip with anti-slip grooves. */
 const doorThreshold: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -508,7 +495,7 @@ export const decorLot11Builders = {
   'wooden-door': woodenDoor, 'glass-door': glassDoor, 'vault-door': vaultDoor, 'bulkhead-door': bulkheadDoor,
   'airlock-door': airlockDoor, 'rollup-door': rollupDoor, 'cell-bars': cellBars, 'floor-hatch': floorHatch,
   'elevator-doors': elevatorDoors, 'door-frame': doorFrame, 'airlock-frame': airlockFrame, 'airlock-panel': airlockPanel,
-  'badge-reader': badgeReader, intercom, 'strip-curtain': stripCurtain, 'door-threshold': doorThreshold,
+  'badge-reader': badgeReader, intercom, 'door-threshold': doorThreshold,
   'door-wedge': doorWedge, 'bricked-doorway': brickedDoorway, 'pass-through-hatch': passThroughHatch,
   'elevator-landing': elevatorLanding,
 } satisfies Partial<Record<KitAssetId, Builder>>;

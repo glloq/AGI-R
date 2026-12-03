@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, darkSteel, digit, fitted, glass, hazard, paper, rod, shades, skin, steel, stroke, tri, white, wood,
+  black, darkSteel, fitted, glass, paper, rod, shades, skin, steel, tri, white,
   type Builder,
 } from './parts';
 
@@ -9,7 +9,7 @@ import {
  * Lot 12 of the decor kit (docs/38): abandonment and ruin, beside the rubble pile, the fallen ceiling
  * tile and the hanging cables already in the kit. Same rules as the rest of the kit (ADR 0045): front
  * is +z, the entity box is centred on the origin, flat details sit `skin` proud of their support.
- * Scatter (leaves, shards, papers) comes from a fixed pseudo-random sequence: every build is the same.
+ * Scatter (shards, papers, weeds) comes from a fixed pseudo-random sequence: every build is the same.
  * Authoring rule (docs/38): this decor never sits in front of a clue.
  */
 
@@ -17,8 +17,6 @@ const frosted = mix(glass, white, 0.5);
 const stem = rgb('#5a4630');
 const wet = rgb('#33414a');
 const rust = rgb('#8a4a2a');
-const brick = rgb('#a5533a');
-const cyan = rgb('#2bb5c9');
 const straw = rgb('#d9b45a');
 
 /** Deterministic pseudo-random number in [0, 1) for the index `i`. */
@@ -75,13 +73,6 @@ function blot(m: Mesher, cx: number, cz: number, rx: number, rz: number, y: numb
     pts.push([cx + rx * k * Math.cos(a), y, cz + rz * k * Math.sin(a)]);
   }
   for (let i = 0; i < n; i++) tri(m, [cx, y, cz], pts[i]!, pts[(i + 1) % n]!, color, [0, 1, 0]);
-}
-
-/** A flat diamond facing up (leaf, scrap) at (x, y, z), long half `l`, turned by `a`. */
-function diamondUp(m: Mesher, x: number, y: number, z: number, l: number, a: number, color: RGB) {
-  const u: [number, number] = [Math.cos(a) * l, Math.sin(a) * l];
-  const v: [number, number] = [-Math.sin(a) * 0.5 * l, Math.cos(a) * 0.5 * l];
-  m.quad([x + u[0], y, z + u[1]], [x + v[0], y, z + v[1]], [x - u[0], y, z - u[1]], [x - v[0], y, z - v[1]], color, [0, 1, 0]);
 }
 
 // ——— Walls and corners ———
@@ -144,110 +135,6 @@ const cobweb: Builder = ({ body }, { size, color }) => {
   body.sphere([s[0], s[1], 0], sr, 6, 3, () => black);
 };
 
-/** Boarded-up window: frame and sill, dark void with glass shards in the corners, four nailed planks. */
-const boardedWindow: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.44, 0.5), [0.06, 0.94], [-0.5, 0.1], c.base);
-  put(body, [-0.5, 0.5], [0.94, 1], [-0.5, 0.1], c.base);
-  put(body, [-0.5, 0.5], [0, 0.06], [-0.5, 0.3], c.light);
-  put(body, [-0.44, 0.44], [0.06, 0.94], [-0.5, -0.4], rgb('#15191c'));
-  const zv = -0.4 * d + skin;
-  tri(body, [-0.44 * w, y0 + 0.94 * h, zv], [-0.25 * w, y0 + 0.94 * h, zv], [-0.44 * w, y0 + 0.72 * h, zv], frosted, [0, 0, 1]);
-  tri(body, [0.44 * w, y0 + 0.06 * h, zv], [0.44 * w, y0 + 0.3 * h, zv], [0.3 * w, y0 + 0.06 * h, zv], frosted, [0, 0, 1]);
-  const ph = Math.min(0.06 * h, 0.08 * w);
-  const hz = 0.05 * d;
-  const planks: [number, number][] = [[0.8, 0.08], [0.56, -0.12], [0.3, 0.05], [0.47, 0.3]];
-  planks.forEach(([fy, want], i) => {
-    const cy = y0 + fy * h;
-    const room = Math.min(cy - y0, h / 2 - cy) - ph;
-    const a = Math.sign(want) * Math.min(Math.abs(want), Math.atan(Math.max(0, room) / (0.47 * w)));
-    const L = 0.47 * w / Math.cos(a);
-    const zc = (-0.2 + 0.13 * i) * d;
-    const u: Vec3 = [Math.cos(a), Math.sin(a), 0];
-    const v: Vec3 = [-Math.sin(a), Math.cos(a), 0];
-    body.orientedBox([0, cy, zc], [u, v, [0, 0, 1]], [L, ph, hz], i % 2 ? wood : mix(wood, white, 0.15));
-    for (const k of [-1, 1]) body.disc([k * 0.85 * L * u[0], cy + k * 0.85 * L * u[1], zc + hz + skin], 2, 0.15 * ph, 6, darkSteel, 1);
-  });
-};
-
-/** Hole in a plastered wall: brickwork behind, jagged edges, cracks, plaster chunks at its foot. */
-const wallBreach: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.1], rgb('#b4ada3'));
-  const hole = { x: [-0.25, 0.2], y: [0.35, 0.75] } as const;
-  put(body, [-0.5, 0.5], [0, hole.y[0]], [-0.1, 0.25], c.base);
-  put(body, [-0.5, 0.5], [hole.y[1], 1], [-0.1, 0.25], c.base);
-  put(body, [-0.5, hole.x[0]], [hole.y[0], hole.y[1]], [-0.1, 0.25], c.base);
-  put(body, [hole.x[1], 0.5], [hole.y[0], hole.y[1]], [-0.1, 0.25], c.base);
-  const teeth: [[number, number], [number, number], [number, number]][] = [
-    [[-0.25, 0.42], [-0.25, 0.6], [-0.15, 0.5]], [[-0.25, 0.75], [-0.05, 0.75], [-0.18, 0.66]],
-    [[0.2, 0.7], [0.2, 0.5], [0.12, 0.62]], [[0.0, 0.35], [0.2, 0.35], [0.12, 0.43]], [[-0.25, 0.35], [-0.08, 0.35], [-0.25, 0.4]],
-  ];
-  for (const [a, b, e] of teeth) {
-    wedgeZ(body, [a[0] * w, y0 + a[1] * h], [b[0] * w, y0 + b[1] * h], [e[0] * w, y0 + e[1] * h], -0.1 * d, 0.25 * d, c.base);
-  }
-  // Brick courses seen through the hole.
-  const zb = -0.1 * d + skin;
-  const rows = 6;
-  for (let j = 0; j < rows; j++) {
-    const ya = hole.y[0] + (hole.y[1] - hole.y[0]) * j / rows + 0.006;
-    const yb = hole.y[0] + (hole.y[1] - hole.y[0]) * (j + 1) / rows - 0.006;
-    const shift = j % 2 ? 0.06 : 0;
-    for (let i = -1; i < 5; i++) {
-      const a = Math.max(hole.x[0], hole.x[0] + 0.12 * i + shift + 0.006);
-      const b = Math.min(hole.x[1], hole.x[0] + 0.12 * (i + 1) + shift - 0.006);
-      if (b - a < 0.02) continue;
-      body.face([(a + b) / 2 * w, y0 + (ya + yb) / 2 * h, zb], [(b - a) * w, (yb - ya) * h, 0], 2, 1, brick);
-    }
-  }
-  const zf = 0.25 * d + skin;
-  const lw = 0.008 * Math.min(w, h);
-  const cracks: [[number, number], [number, number], [number, number]][] = [
-    [[-0.25, 0.75], [-0.33, 0.86], [-0.4, 0.95]], [[0.2, 0.7], [0.3, 0.8], [0.42, 0.84]], [[0.0, 0.35], [0.08, 0.22], [0.05, 0.1]],
-  ];
-  for (const [a, b, e] of cracks) {
-    stroke(body, [a[0] * w, y0 + a[1] * h], [b[0] * w, y0 + b[1] * h], lw, zf, c.dark);
-    stroke(body, [b[0] * w, y0 + b[1] * h], [e[0] * w, y0 + e[1] * h], lw, zf, c.dark);
-  }
-  const s = Math.min(0.04 * w, 0.05 * h, 0.08 * d);
-  for (let i = 0; i < 3; i++) {
-    const a = rnd(40 + i) * Math.PI;
-    body.orientedBox([(-0.15 + 0.15 * i) * w, y0 + s, 0.38 * d], [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]], [s, s, s], c.base);
-  }
-};
-
-/** Graffiti on a concrete panel: red arrow with drips, cyan circle, yellow number "07", tie holes. */
-const graffitiPanel: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0.1], c.base);
-  const z = 0.1 * d + skin;
-  for (const x of [-0.42, 0.42]) for (const y of [0.12, 0.88]) body.disc([x * w, y0 + y * h, z], 2, 0.02 * Math.min(w, h), 8, c.dark, 1);
-  const s = Math.min(w, h);
-  const ya = y0 + 0.32 * h;
-  stroke(body, [-0.35 * w, ya], [0.13 * w, ya], 0.06 * s, z, alarm);
-  tri(body, [0.13 * w, ya + 0.09 * s, z], [0.13 * w, ya - 0.09 * s, z], [0.25 * w, ya, z], alarm, [0, 0, 1]);
-  for (const [x, l] of [[-0.3, 0.12], [-0.12, 0.08], [0.05, 0.15]] as const) stroke(body, [x * w, ya], [x * w, ya - l * h], 0.01 * s, z, alarm);
-  const cx = 0.3 * w;
-  const cy = y0 + 0.64 * h;
-  const R = 0.14 * s;
-  for (let i = 0; i < 10; i++) {
-    const a0 = i * Math.PI / 5;
-    const a1 = (i + 1) * Math.PI / 5;
-    stroke(body, [cx + R * Math.cos(a0), cy + R * Math.sin(a0)], [cx + R * Math.cos(a1), cy + R * Math.sin(a1)], 0.03 * s, z, cyan);
-  }
-  digit(body, '0', -0.25 * w, y0 + 0.68 * h, 0.08 * w, 0.22 * h, 0.03 * s, z, hazard);
-  digit(body, '7', -0.13 * w, y0 + 0.68 * h, 0.08 * w, 0.22 * h, 0.03 * s, z, hazard);
-};
-
 // ——— On the floor ———
 
 /** Broken glass: sixteen flat shards of two tints. */
@@ -270,28 +157,6 @@ const brokenGlass: Builder = ({ body }, { size }) => {
   }
 };
 
-/** Dead leaves: a low heap and leaves blown around it, in three browns. */
-const deadLeaves: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  const R = 0.3 * m;
-  body.prism([0.05 * w, 0, 0], 1, y0, y0 + 0.5 * h, R, 9, c.dark, 0.55 * R);
-  const browns = [c.dark, c.base, c.light];
-  const leaf = Math.min(0.03, 0.06 * m);
-  for (let i = 0; i < 30; i++) {
-    const k = i % 3;
-    const x = (rnd(i * 5 + 1) - 0.5) * (w - 2 * leaf);
-    const z = (rnd(i * 5 + 2) - 0.5) * (d - 2 * leaf);
-    diamondUp(body, x, y0 + (k + 1) * skin, z, leaf * (0.7 + 0.3 * rnd(i * 5 + 3)), rnd(i * 5 + 4) * Math.PI, browns[k]!);
-  }
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.3;
-    diamondUp(body, 0.05 * w + 0.25 * R * Math.cos(a), y0 + 0.5 * h + skin, 0.25 * R * Math.sin(a), 0.6 * leaf, a, browns[1 + (i % 2)]!);
-  }
-};
-
 /** Water puddle: dark wet blot with a lighter reflection. */
 const puddle: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -299,32 +164,6 @@ const puddle: Builder = ({ body }, { size, color }) => {
   const y0 = -h / 2;
   blot(body, 0, 0, 0.5 * w, 0.5 * d, y0 + 0.3 * h, 14, 11, wet);
   blot(body, -0.08 * w, -0.05 * d, 0.22 * w, 0.16 * d, y0 + 0.3 * h + skin, 9, 31, c.light);
-};
-
-/** Torn mattress: striped ticking, a ripped hole with foam bulging out, two springs, a stain. */
-const tornMattress: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.7], [-0.5, 0.5], c.base);
-  const top = y0 + 0.7 * h;
-  for (let i = 0; i < 7; i++) {
-    const z = (-0.42 + 0.14 * i) * d;
-    body.face([0, top + skin, z], [0.98 * w, 0, 0.02 * d], 1, 1, rgb('#9fb3c8'));
-  }
-  blot(body, 0.15 * w, 0.05 * d, 0.12 * w, 0.22 * d, top + 2 * skin, 10, 51, rgb('#4a3a2a'));
-  blot(body, -0.3 * w, -0.2 * d, 0.1 * w, 0.15 * d, top + 2 * skin, 8, 71, rgb('#b9a77a'));
-  body.frustum([0.15 * w, top + 0.1 * h, 0.05 * d], [0.14 * w, 0.2 * h, 0.24 * d], [0.08 * w, 0.14 * d], rgb('#e8c95a'));
-  const half = Math.min(0.003, 0.02 * h, 0.01 * w);
-  for (const [x, z] of [[0.08, -0.08], [0.24, 0.14]] as const) {
-    const pts: Vec3[] = [];
-    for (let k = 0; k <= 6; k++) {
-      const a = k * Math.PI * 0.8;
-      pts.push([x * w + 0.02 * w * Math.cos(a), top + 0.045 * k * h, z * d + 0.02 * w * Math.sin(a)]);
-    }
-    for (let k = 0; k + 1 < pts.length; k++) rod(body, pts[k]!, pts[k + 1]!, half, steel);
-  }
 };
 
 /** Scattered papers: nine sheets with lines of text, turned every way. */
@@ -394,65 +233,6 @@ const weedsTuft: Builder = ({ body }, { size, color }) => {
 
 // ——— Fallen and broken furniture ———
 
-/** Shelf unit fallen on its back: sides, ends, dividers, books and a box lying in the compartments. */
-const toppledShelf: Builder = ({ body }, { size, color }) => {
-  const c = shades(color);
-  const put = fitted(size);
-  put(body, [-0.5, 0.5], [0, 0.06], [-0.5, 0.5], c.dark);
-  for (const side of [-1, 1]) put(body, [-0.5, 0.5], [0.06, 1], mirrored(side, 0.47, 0.5), c.base);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.48, 0.5), [0.06, 1], [-0.47, 0.47], c.base);
-  for (let i = 1; i < 5; i++) {
-    const x = -0.5 + i / 5;
-    put(body, [x - 0.01, x + 0.01], [0.06, 0.95], [-0.47, 0.47], c.base);
-  }
-  const books = [rgb('#2a5f9e'), rgb('#c0392b'), rgb('#3f8f6a'), rgb('#e2b13c'), rgb('#6b4a8a')];
-  books.forEach((col, i) => {
-    const z = -0.42 + 0.17 * i;
-    put(body, [-0.46, -0.36 + 0.03 * (i % 2)], [0.06, 0.12 + 0.03 * (i % 3)], [z, z + 0.14], col);
-  });
-  put(body, [0.12, 0.28], [0.06, 0.6], [-0.3, 0.2], rgb('#c8a46e'));
-  for (let i = 0; i < 3; i++) put(body, [-0.08 + 0.04 * i, -0.05 + 0.04 * i], [0.06, 0.4], [0.1, 0.42], books[(i + 2) % 5]!);
-};
-
-/** Chair fallen on its back: backrest on the floor, seat upright, legs pointing out. */
-const toppledChair: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0], [0, 0.08], [-0.45, 0.45], c.base);
-  put(body, [0, 0.08], [0, 0.95], [-0.45, 0.45], c.light);
-  const half = Math.min(0.012, 0.03 * d, 0.03 * h);
-  for (const y of [0.12, 0.85]) {
-    for (const z of [-0.38, 0.38]) rod(body, [0.08 * w, y0 + y * h, z * d], [0.5 * w - half, y0 + y * h, z * d], half, steel);
-  }
-  for (const z of [-0.38, 0.38]) rod(body, [0.32 * w, y0 + 0.12 * h, z * d], [0.32 * w, y0 + 0.85 * h, z * d], 0.7 * half, steel);
-};
-
-/** Cracked monitor: flat screen on its stand, cracks spreading from an impact, a chip missing. */
-const crackedMonitor: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.2, 0.2], [0, 0.03], [-0.4, 0.3], darkSteel);
-  put(body, [-0.04, 0.04], [0.03, 0.3], [-0.2, -0.1], darkSteel);
-  put(body, [-0.5, 0.5], [0.25, 1], [-0.1, 0.1], c.base);
-  const zf = 0.1 * d + skin;
-  body.face([0, y0 + 0.625 * h, zf], [0.92 * w, 0.71 * h, 0], 2, 1, rgb('#1b1f24'));
-  const ix = 0.15 * w;
-  const iy = y0 + 0.7 * h;
-  const lw = 0.006 * Math.min(w, h);
-  const rays: [number, number][] = [[-0.44, 0.95], [-0.3, 0.4], [0.0, 0.3], [0.44, 0.5], [0.44, 0.9], [0.3, 0.97], [-0.1, 0.97]];
-  for (const [x, y] of rays) {
-    const mx = (ix + x * w) / 2 + 0.03 * w;
-    const my = (iy + y0 + y * h) / 2 - 0.02 * h;
-    stroke(body, [ix, iy], [mx, my], lw, zf + skin, rgb('#cfd6da'));
-    stroke(body, [mx, my], [x * w, y0 + y * h], lw, zf + skin, rgb('#cfd6da'));
-  }
-  tri(body, [ix - 0.04 * w, iy + 0.03 * h, zf + 2 * skin], [ix + 0.05 * w, iy + 0.02 * h, zf + 2 * skin], [ix, iy - 0.06 * h, zf + 2 * skin], rgb('#5b666d'), [0, 0, 1]);
-};
-
 /** Fluorescent fitting hanging by one chain, the other broken: tilted housing, tube that lights, loose wire. */
 const hangingNeon: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
@@ -492,44 +272,6 @@ const leakingBarrel: Builder = ({ body }, { size, color }) => {
   blot(body, 0.33 * w, 0.1 * d, 0.16 * w, 0.38 * d, y0 + skin, 12, 91, rgb('#3d5a2a'));
 };
 
-/** Collapsed steel beam: an I-section fallen at a slant, foot on the floor, head against the wall, debris. */
-const collapsedBeam: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const A: Vec3 = [-0.42 * w, y0 + 0.08 * h, 0];
-  const B: Vec3 = [0.42 * w, y0 + 0.92 * h, 0];
-  const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-  const u: Vec3 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L, 0];
-  const v: Vec3 = [-u[1], u[0], 0];
-  const T = 0.05 * Math.min(w, h);
-  const mid: Vec3 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 0];
-  const axes: [Vec3, Vec3, Vec3] = [u, v, [0, 0, 1]];
-  body.orientedBox(mid, axes, [L / 2, 0.8 * T, 0.06 * d], c.base);
-  for (const k of [-1, 1]) {
-    body.orientedBox([mid[0] + k * v[0] * 0.9 * T, mid[1] + k * v[1] * 0.9 * T, 0], axes, [L / 2, 0.1 * T, 0.45 * d], c.dark);
-  }
-  const s = Math.min(0.04 * w, 0.06 * h, 0.12 * d);
-  for (let i = 0; i < 3; i++) {
-    const a = rnd(60 + i) * Math.PI;
-    body.orientedBox([(-0.4 + 0.08 * i) * w, y0 + s, (i - 1) * 0.3 * d], [[Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)]], [s, s, s], rgb('#9a958c'));
-  }
-};
-
-/** Armchair under a dust sheet: skirt to the floor, seat, back and arms all draped, feet showing. */
-const dustSheetFurniture: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  for (const x of [[-0.45, -0.4], [0.4, 0.45]] as const) for (const z of [[-0.42, -0.36], [0.36, 0.42]] as const) put(body, x, [0, 0.06], z, wood);
-  body.frustum([0, y0 + 0.25 * h, 0], [w, 0.38 * h, d], [0.94 * w, 0.92 * d], c.base);
-  put(body, [-0.47, 0.47], [0.44, 0.5], [-0.46, 0.46], c.light);
-  body.frustum([0, y0 + 0.735 * h, -0.31 * d], [0.72 * w, 0.47 * h, 0.3 * d], [0.66 * w, 0.22 * d], c.light);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.36, 0.47), [0.5, 0.68], [-0.16, 0.46], c.base);
-  for (const x of [-0.2, 0.05, 0.25]) put(body, [x, x + 0.015], [0.1, 0.44], [0.47, 0.48], c.dark);
-};
-
 /** Smashed wooden crate: posts, missing and broken planks, straw inside. */
 const smashedCrate: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -557,28 +299,7 @@ const smashedCrate: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Broken water pipe against a wall: upper run with a crushed end, stub on its floor flange, fallen section, puddle. */
-const brokenPipe: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const R = Math.min(0.12 * w, 0.12 * d, 0.05 * h);
-  const zp = -0.1 * d;
-  blot(body, 0, 0.05 * d, 0.45 * w, 0.4 * d, y0 + skin, 12, 101, wet);
-  body.prism([0, 0, zp], 1, y0 + 0.55 * h, h / 2, R, 10, c.base);
-  body.prism([0, 0, zp], 1, y0 + 0.5 * h, y0 + 0.55 * h, R, 5, c.dark, 1.15 * R);
-  body.prism([0, 0, zp], 1, y0, y0 + 0.03 * h, 1.6 * R, 10, darkSteel);
-  body.prism([0, 0, zp], 1, y0 + 0.03 * h, y0 + 0.3 * h, R, 10, c.base);
-  body.prism([0, 0, zp], 1, y0 + 0.3 * h, y0 + 0.34 * h, R, 5, c.dark, 1.15 * R);
-  for (const y of [0.85, 0.15]) put(body, [-0.06, 0.06], [y - 0.02, y + 0.02], [-0.5, -0.1 - R / d], darkSteel);
-  body.prism([0.05 * w, y0 + R, 0.3 * d], 0, -0.35 * w, 0.35 * w, R, 10, c.base);
-};
-
 export const decorLot12Builders = {
-  'ivy-wall': ivyWall, cobweb, 'boarded-window': boardedWindow, 'wall-breach': wallBreach, 'graffiti-panel': graffitiPanel,
-  'broken-glass': brokenGlass, 'dead-leaves': deadLeaves, puddle, 'torn-mattress': tornMattress, 'scattered-papers': scatteredPapers,
-  'weeds-tuft': weedsTuft, 'toppled-shelf': toppledShelf, 'toppled-chair': toppledChair, 'cracked-monitor': crackedMonitor,
-  'hanging-neon': hangingNeon, 'leaking-barrel': leakingBarrel, 'collapsed-beam': collapsedBeam,
-  'dust-sheet-furniture': dustSheetFurniture, 'smashed-crate': smashedCrate, 'broken-pipe': brokenPipe,
+  'ivy-wall': ivyWall, cobweb, 'broken-glass': brokenGlass, puddle, 'scattered-papers': scatteredPapers,
+  'weeds-tuft': weedsTuft, 'hanging-neon': hangingNeon, 'leaking-barrel': leakingBarrel, 'smashed-crate': smashedCrate,
 } satisfies Partial<Record<KitAssetId, Builder>>;

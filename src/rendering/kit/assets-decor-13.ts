@@ -1,27 +1,24 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, darkSteel, digit, fitted, glass, paper, rod, shades, skin, steel, stroke, tri, white, wood,
+  alarm, black, darkSteel, digit, fitted, glass, paper, rod, shades, skin, steel, stroke, tri, white,
   type Builder,
 } from './parts';
 
 /*
- * Lot 13 of the decor kit (docs/38): the robots before R-01. Prototypes, their test benches, the
- * researchers' traces and the pod R-01 woke up in (docs/01, docs/21 § 8). Numbers painted on them
- * (00, 02, 03) are lore, never a required clue unless an author makes them one. Beside the robot
- * carcass, the charging dock, the workshop arm and the robot head already in the kit. Same rules as
- * the rest of the kit (ADR 0045): front is +z, the entity box is centred on the origin, flat details
- * sit `skin` proud of their support, nothing floats.
+ * Lot 13 of the decor kit (docs/38): the robots before R-01. The pod R-01 woke up in, the diagnostic
+ * cradle, the robot lockers, the test track and the researchers' traces (docs/01, docs/21 § 8).
+ * Numbers painted on them (lockers 00–05, crate 01) are lore, never a required clue unless an author
+ * makes them one. Same rules as the rest of the kit (ADR 0045): front is +z, the entity box is
+ * centred on the origin, flat details sit `skin` proud of their support, nothing floats.
  */
 
 const tread = rgb('#2b2f33');
 const cream = rgb('#e8e2cf');
 const lens = rgb('#1d3b55');
-const blueprint = rgb('#1f4e8c');
 const foam = rgb('#8f979c');
 const brass = rgb('#c9a24a');
 const ink = rgb('#2a4f9e');
-const eyeGlow = rgb('#ffd27a');
 const green = rgb('#3fbf6a');
 const cyan = rgb('#2bb5c9');
 
@@ -48,23 +45,6 @@ function lineFlat(m: Mesher, ax: number, az: number, bx: number, bz: number, wid
   m.quad([ax + nx, y, az + nz], [bx + nx, y, bz + nz], [bx - nx, y, bz - nz], [ax - nx, y, az - nz], color, [0, 1, 0]);
 }
 
-/** Outline of a rectangle in the plane z, facing +z. */
-function frame2(m: Mesher, x0: number, y0: number, x1: number, y1: number, lw: number, z: number, color: RGB) {
-  stroke(m, [x0, y0], [x1, y0], lw, z, color);
-  stroke(m, [x1, y0], [x1, y1], lw, z, color);
-  stroke(m, [x1, y1], [x0, y1], lw, z, color);
-  stroke(m, [x0, y1], [x0, y0], lw, z, color);
-}
-
-/** Outline of a polygon circle in the plane z, facing +z. */
-function circle2(m: Mesher, cx: number, cy: number, r: number, n: number, lw: number, z: number, color: RGB) {
-  for (let i = 0; i < n; i++) {
-    const a0 = i * 2 * Math.PI / n;
-    const a1 = (i + 1) * 2 * Math.PI / n;
-    stroke(m, [cx + r * Math.cos(a0), cy + r * Math.sin(a0)], [cx + r * Math.cos(a1), cy + r * Math.sin(a1)], lw, z, color);
-  }
-}
-
 /** Two digits centred on (x, y) in the plane z. */
 function number2(m: Mesher, text: string, x: number, y: number, cw: number, ch: number, z: number, color: RGB) {
   digit(m, text[0]!, x - 0.6 * cw, y, cw, ch, 0.18 * cw, z, color);
@@ -72,79 +52,6 @@ function number2(m: Mesher, text: string, x: number, y: number, cw: number, ch: 
 }
 
 // ——— The prototypes ———
-
-/** Prototype R-00: boxy tracked ancestor, single round eye that lights, painted "00", a missing panel. */
-const protoR00: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const tw = 0.22 * w;
-  for (const side of [-1, 1] as const) tracksZ(body, side * (0.5 * w - tw / 2 - skin), tw, y0, 0.3 * h, -0.45 * d, 0.45 * d, tread, side);
-  put(body, [-0.28, 0.28], [0.1, 0.48], [-0.42, 0.36], c.base);
-  put(body, [-0.06, 0.06], [0.48, 0.56], [-0.1, 0.05], darkSteel);
-  put(body, [-0.3, 0.3], [0.56, 0.94], [-0.3, 0.28], c.light);
-  const ye = y0 + 0.75 * h;
-  const re = Math.min(0.14 * w, 0.15 * h);
-  body.prism([0, ye, 0], 2, 0.28 * d, 0.36 * d, re, 12, darkSteel);
-  lamp.disc([0, ye, 0.36 * d + skin], 2, 0.75 * re, 12, eyeGlow, 1);
-  number2(body, '00', 0, y0 + 0.3 * h, 0.07 * w, 0.14 * h, 0.36 * d + skin, black);
-  body.face([0.28 * w + skin, y0 + 0.4 * h, -0.05 * d], [0, 0.12 * h, 0.3 * d], 0, 1, rgb('#1b1f24'));
-  body.face([-0.1 * w, y0 + 0.94 * h + skin, -0.05 * d], [0.25 * w, 0, 0.3 * d], 1, 1, c.dark);
-  body.prism([0.2 * w, 0, -0.15 * d], 1, y0 + 0.94 * h, h / 2, Math.min(0.006, 0.02 * w), 6, steel);
-};
-
-/** Prototype 02: wheeled drum with a glass dome and a dark visor, two wheels and a caster, badge "02". */
-const wheeledProto: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  const R = 0.4 * m;
-  body.prism([0, 0, 0], 1, y0 + 0.2 * h, y0 + 0.6 * h, R, 12, c.base);
-  body.prism([0, 0, 0], 1, y0 + 0.5 * h, y0 + 0.58 * h, 1.04 * R, 12, lens);
-  const rd = Math.min(0.9 * R, 0.4 * h);
-  body.sphere([0, y0 + 0.6 * h, 0], rd, 10, 5, () => c.light);
-  const rw = Math.min(0.15 * h, 0.3 * d);
-  const xa = Math.min(R, 0.4 * w);
-  for (const side of [-1, 1]) body.prism([0, y0 + rw, 0], 0, side > 0 ? xa : -0.49 * w, side > 0 ? 0.49 * w : -xa, rw, 10, tread);
-  body.prism([0, y0 + rw, 0], 0, -xa, xa, 0.3 * rw, 6, darkSteel);
-  const rc = 0.4 * rw;
-  const zc = 0.6 * R;
-  body.prism([0, y0 + rc, zc], 0, -0.03 * w, 0.03 * w, rc, 8, tread);
-  body.prism([0, 0, zc], 1, y0 + 2 * rc, y0 + 0.2 * h, Math.min(0.012, 0.03 * m), 6, darkSteel);
-  const zb = R + 0.02 * d;
-  body.box([0, y0 + 0.36 * h, (0.9 * R + zb) / 2], [0.5 * R, 0.12 * h, zb - 0.9 * R], cream);
-  number2(body, '02', 0, y0 + 0.36 * h, 0.08 * R, 0.08 * h, zb + skin, black);
-};
-
-/** Prototype 03: six-legged walker collapsed on the floor, one leg broken off beside it. */
-const leggedProto: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  const Rb = 0.2 * m;
-  body.prism([0, 0, 0], 1, y0 + 0.35 * h, y0 + 0.6 * h, Rb, 10, c.base);
-  body.prism([0, 0, 0], 1, y0 + 0.6 * h, y0 + 0.7 * h, 0.8 * Rb, 10, c.light, 0.55 * Rb);
-  put(body, [-0.08, 0.08], [0.38, 0.58], [Rb / d - 0.04, Rb / d + 0.1], darkSteel);
-  for (const k of [-1, 1]) body.disc([k * 0.035 * w, y0 + 0.5 * h, (Rb / d + 0.1) * d + skin], 2, 0.012 * m, 8, eyeGlow, 1);
-  const half = Math.min(0.012, 0.03 * h, 0.02 * m);
-  for (let i = 0; i < 6; i++) {
-    const a = (i + 0.5) * Math.PI / 3;
-    const hip: Vec3 = [Rb * Math.cos(a), y0 + 0.45 * h, Rb * Math.sin(a)];
-    const knee: Vec3 = [0.32 * w * Math.cos(a), y0 + 0.85 * h, 0.32 * d * Math.sin(a)];
-    rod(body, hip, knee, half, c.dark);
-    if (i === 4) {
-      // Broken: the lower leg lies on the floor next to the walker.
-      rod(body, [0.1 * w, y0 + 1.5 * half, -0.42 * d], [0.4 * w, y0 + 1.5 * half, -0.36 * d], half, c.dark);
-      continue;
-    }
-    const foot: Vec3 = [(0.5 * w - 2 * half) * Math.cos(a), y0 + 1.5 * half, (0.5 * d - 2 * half) * Math.sin(a)];
-    rod(body, knee, foot, half, c.dark);
-  }
-};
 
 /** Wake-up pod: the opened capsule R-01 woke in, a robot-shaped imprint in the cushion, status strip that lights. */
 const wakePod: Builder = ({ body, light: lamp }, { size, color }) => {
@@ -181,30 +88,6 @@ const wakePod: Builder = ({ body, light: lamp }, { size, color }) => {
 };
 
 // ——— Test and repair ———
-
-/** Robot test bench: workbench with two rollers, a tread module on them, instrument box with dial and a lamp. */
-const testBench: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.44, 0.48), [0, 0.72], mirrored(z, 0.4, 0.46), darkSteel);
-  put(body, [-0.5, 0.5], [0.72, 0.78], [-0.5, 0.5], c.base);
-  put(body, [-0.44, 0.44], [0.15, 0.18], [-0.4, 0.4], c.dark);
-  const top = y0 + 0.78 * h;
-  const r = Math.min(0.03 * h, 0.05 * d);
-  for (const z of [-0.15 * d, 0.15 * d]) body.prism([0, top + r, z], 0, -0.4 * w, 0, r, 8, steel);
-  const H = Math.min(0.12 * h, 0.2 * d);
-  tracksZ(body, -0.2 * w, 0.12 * w, top + 2 * r, H, -0.3 * d, 0.3 * d, tread, 1);
-  put(body, [0.15, 0.45], [0.78, 0.98], [-0.4, 0.05], c.dark);
-  const zf = 0.05 * d + skin;
-  const s = Math.min(w, h);
-  body.disc([0.3 * w, y0 + 0.9 * h, zf], 2, 0.06 * s, 12, white, 1);
-  stroke(body, [0.3 * w, y0 + 0.9 * h], [0.3 * w + 0.04 * s, y0 + 0.9 * h + 0.03 * s], 0.008 * s, zf + skin, alarm);
-  lamp.disc([0.4 * w, y0 + 0.82 * h, zf], 2, 0.015 * s, 8, green, 1);
-  const half = Math.min(0.006, 0.01 * h, 0.02 * d);
-  rod(body, [0.15 * w, y0 + 0.85 * h, -0.2 * d], [-0.14 * w, top + 2 * r + H / 2, 0], half, black);
-};
 
 /** Diagnostic station: low docking cradle with track guides and a painted footprint, column, screen, cable and plug. */
 const diagnosticStation: Builder = ({ body, light: lamp }, { size, color }) => {
@@ -433,50 +316,6 @@ const eyeTray: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Dismantled robot arm on two trestles: shoulder, upper arm, elbow, forearm, gripper, cables. */
-const armOnTrestles: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const half = Math.min(0.012, 0.03 * d, 0.02 * w);
-  for (const x of [-0.3, 0.3]) {
-    put(body, [x - 0.05, x + 0.05], [0.5, 0.56], [-0.45, 0.45], wood);
-    for (const z of [-0.4, 0.4]) for (const k of [-1, 1]) {
-      rod(body, [x * w, y0 + 0.5 * h, z * d], [(x + k * 0.08) * w, y0 + 1.5 * half, (z * 1.05) * d], half, wood);
-    }
-  }
-  put(body, [-0.45, -0.25], [0.56, 0.72], [-0.15, 0.15], darkSteel);
-  put(body, [-0.25, 0.15], [0.56, 0.66], [-0.08, 0.08], c.base);
-  const rj = Math.min(0.05 * h, 0.12 * d, 0.1 * w);
-  body.prism([0.15 * w, y0 + 0.56 * h + rj, 0], 2, -0.12 * d, 0.12 * d, rj, 10, darkSteel);
-  put(body, [0.15, 0.4], [0.56, 0.62], [-0.06, 0.06], c.base);
-  put(body, [0.4, 0.43], [0.56, 0.64], [-0.08, 0.08], darkSteel);
-  for (const side of [-1, 1]) put(body, [0.43, 0.5], [0.56, 0.61], mirrored(side, 0.03, 0.07), steel);
-  for (const [z, x] of [[0.1, -0.48], [0.05, -0.44]] as const) rod(body, [-0.44 * w, y0 + 0.62 * h, z * d], [x * w, y0 + 1.5 * half, (z + 0.25) * d], 0.6 * half, z > 0.07 ? alarm : cyan);
-};
-
-/** Assembly jig: yellow frame holding a half-built chassis by two straps, loose wires, a tread on its base. */
-const assemblyJig: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.04], [-0.5, 0.5], darkSteel);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.44, 0.5), [0.04, 1], mirrored(z, 0.44, 0.5), c.base);
-  for (const side of [-1, 1]) put(body, [-0.44, 0.44], [0.95, 1], mirrored(side, 0.44, 0.5), c.base);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.44, 0.5), [0.95, 1], [-0.44, 0.44], c.base);
-  put(body, [-0.44, 0.44], [0.95, 1], [-0.03, 0.03], c.base);
-  const half = Math.min(0.008, 0.02 * w, 0.02 * d);
-  for (const x of [-0.15, 0.15]) rod(body, [x * w, y0 + 0.95 * h, 0], [x * w, y0 + 0.6 * h, 0], half, black);
-  put(body, [-0.25, 0.25], [0.35, 0.6], [-0.3, 0.3], cream);
-  body.face([0, y0 + 0.6 * h + skin, 0], [0.4 * w, 0, 0.4 * d], 1, 1, rgb('#2c343a'));
-  for (const [x, col] of [[-0.18, alarm], [-0.12, cyan], [-0.06, green]] as const) {
-    rod(body, [x * w, y0 + 0.4 * h, 0.3 * d], [x * w, y0 + 0.2 * h, 0.34 * d], 0.6 * half, col);
-  }
-  tracksZ(body, 0.25 * w, 0.12 * w, y0 + 0.04 * h, 0.1 * h, -0.35 * d, 0.35 * d, tread, -1);
-};
-
 /** Shipping crate for a robot, open: foam insert with the empty robot-shaped cavity, lid leaning on its side, "01". */
 const robotCrate: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -510,134 +349,8 @@ const robotCrate: Builder = ({ body }, { size, color }) => {
   body.orientedBox(centre, [A, [0, 0, 1], C], [L / 2, 0.45 * d, th / 2], c.light);
 };
 
-/** Drafting table with a robot blueprint pinned on its tilted board, parallel ruler, pencil tray. */
-const blueprintTable: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.42, 0.46), [0, 0.52], mirrored(z, 0.36, 0.42), c.dark);
-  put(body, [-0.46, 0.46], [0.5, 0.56], [-0.42, 0.42], c.dark);
-  const a = 0.35;
-  const th = Math.min(0.02, 0.03 * h, 0.05 * d);
-  const halfL = Math.min(0.4 * d / Math.cos(a), 0.18 * h / Math.sin(a));
-  const C: Vec3 = [0, y0 + 0.75 * h, 0];
-  const u: Vec3 = [1, 0, 0];
-  const v: Vec3 = [0, Math.sin(a), -Math.cos(a)];
-  const n: Vec3 = [0, Math.cos(a), Math.sin(a)];
-  body.orientedBox(C, [u, v, n], [0.48 * w, halfL, th], wood);
-  const at = (s: number, t: number, lift: number): Vec3 => [C[0] + s, C[1] + v[1] * t + n[1] * (th + lift), C[2] + v[2] * t + n[2] * (th + lift)];
-  const quad = (s0: number, t0: number, s1: number, t1: number, lift: number, col: RGB) =>
-    body.quad(at(s0, t0, lift), at(s1, t0, lift), at(s1, t1, lift), at(s0, t1, lift), col, n);
-  quad(-0.4 * w, -0.85 * halfL, 0.4 * w, 0.85 * halfL, skin, blueprint);
-  const lw = 0.006 * Math.min(w, h);
-  const line = (s0: number, t0: number, s1: number, t1: number) => {
-    const len = Math.hypot(s1 - s0, t1 - t0) || 1;
-    const ps = -(t1 - t0) / len * lw;
-    const pt = (s1 - s0) / len * lw;
-    body.quad(at(s0 + ps, t0 + pt, 2 * skin), at(s1 + ps, t1 + pt, 2 * skin), at(s1 - ps, t1 - pt, 2 * skin), at(s0 - ps, t0 - pt, 2 * skin), white, n);
-  };
-  const rect = (s0: number, t0: number, s1: number, t1: number) => {
-    line(s0, t0, s1, t0); line(s1, t0, s1, t1); line(s1, t1, s0, t1); line(s0, t1, s0, t0);
-  };
-  const S = 0.3 * w;
-  const T = 0.6 * halfL;
-  rect(-0.5 * S, -0.6 * T, 0.5 * S, 0.1 * T);
-  rect(-0.3 * S, 0.1 * T, 0.3 * S, 0.7 * T);
-  rect(-0.65 * S, -0.9 * T, 0.65 * S, -0.6 * T);
-  line(0.8 * S, -0.9 * T, 0.8 * S, 0.7 * T);
-  line(-0.9 * S, -1.0 * T, 0.65 * S, -1.0 * T);
-  const rs = Math.min(0.012, 0.6 * th);
-  body.orientedBox(at(0, -0.6 * halfL, rs), [u, v, n], [0.46 * w, 0.03 * halfL, rs], rgb('#d9c77a'));
-  body.orientedBox(at(0, -0.95 * halfL, rs), [u, v, n], [0.3 * w, 0.03 * halfL, rs], c.dark);
-};
-
-/** Wall board of the robots' evolution: three sketches 00 → 01 → 02, the first one crossed out. */
-const evolutionBoard: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.1], c.dark);
-  put(body, [-0.47, 0.47], [0.05, 0.95], [-0.1, 0.1], white);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.47, 0.5), [0, 1], [-0.1, 0.2], c.base);
-  for (const y of [[0, 0.05], [0.95, 1]] as const) put(body, [-0.47, 0.47], y, [-0.1, 0.2], c.base);
-  const z = 0.1 * d + skin;
-  const s = Math.min(w / 3, h) * 0.5;
-  const lw = 0.025 * s;
-  const yb = y0 + 0.4 * h;
-  // 00: boxy body on tracks, round eye.
-  const x0 = -0.32 * w;
-  frame2(body, x0 - 0.35 * s, yb, x0 + 0.35 * s, yb + 0.35 * s, lw, z, ink);
-  frame2(body, x0 - 0.2 * s, yb + 0.4 * s, x0 + 0.2 * s, yb + 0.7 * s, lw, z, ink);
-  circle2(body, x0, yb + 0.55 * s, 0.08 * s, 6, lw, z, ink);
-  for (const k of [-1, 1]) circle2(body, x0 + k * 0.25 * s, yb - 0.05 * s, 0.1 * s, 6, lw, z, ink);
-  // 01: small, big head and eye.
-  const x1 = 0;
-  frame2(body, x1 - 0.25 * s, yb, x1 + 0.25 * s, yb + 0.25 * s, lw, z, ink);
-  circle2(body, x1, yb + 0.5 * s, 0.22 * s, 8, lw, z, ink);
-  circle2(body, x1, yb + 0.5 * s, 0.09 * s, 6, lw, z, ink);
-  for (const k of [-1, 1]) circle2(body, x1 + k * 0.17 * s, yb - 0.05 * s, 0.08 * s, 6, lw, z, ink);
-  // 02: drum on wheels with a dome.
-  const x2 = 0.32 * w;
-  frame2(body, x2 - 0.25 * s, yb, x2 + 0.25 * s, yb + 0.4 * s, lw, z, ink);
-  circle2(body, x2, yb + 0.4 * s, 0.25 * s, 8, lw, z, ink);
-  for (const k of [-1, 1]) circle2(body, x2 + k * 0.2 * s, yb - 0.05 * s, 0.1 * s, 6, lw, z, ink);
-  // Arrows and numbers.
-  for (const xa of [-0.2 * w, 0.12 * w]) {
-    stroke(body, [xa, yb + 0.3 * s], [xa + 0.08 * w, yb + 0.3 * s], lw, z, darkSteel);
-    tri(body, [xa + 0.08 * w, yb + 0.36 * s, z], [xa + 0.08 * w, yb + 0.24 * s, z], [xa + 0.11 * w, yb + 0.3 * s, z], darkSteel, [0, 0, 1]);
-  }
-  for (const [x, label] of [[x0, '00'], [x1, '01'], [x2, '02']] as const) number2(body, label, x, y0 + 0.17 * h, 0.03 * w, 0.1 * h, z, darkSteel);
-  for (const k of [-1, 1]) stroke(body, [x0 - 0.45 * s, yb + (0.35 - k * 0.45) * s], [x0 + 0.45 * s, yb + (0.35 + k * 0.45) * s], 2 * lw, z + skin, alarm);
-};
-
-/** Brass plaque of the prototypes: four numbered rows, three struck through in red, 01 left whole. */
-const prototypePlaque: Builder = ({ body }, { size }) => {
-  const [w, h] = size;
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 1], [-0.5, 0], brass);
-  for (const side of [-1, 1]) put(body, mirrored(side, 0.46, 0.5), [0, 1], [0, 0.2], mix(brass, black, 0.3));
-  for (const y of [[0, 0.06], [0.94, 1]] as const) put(body, [-0.46, 0.46], y, [0, 0.2], mix(brass, black, 0.3));
-  const z = skin;
-  const s = Math.min(w, h);
-  stroke(body, [-0.3 * w, y0 + 0.86 * h], [0.3 * w, y0 + 0.86 * h], 0.05 * h, z, rgb('#3a2a14'));
-  ['00', '01', '02', '03'].forEach((label, j) => {
-    const y = y0 + (0.68 - 0.17 * j) * h;
-    number2(body, label, -0.3 * w, y, 0.05 * w, 0.1 * h, z, rgb('#3a2a14'));
-    stroke(body, [-0.15 * w, y], [0.38 * w, y], 0.035 * h, z, rgb('#3a2a14'));
-    if (label !== '01') stroke(body, [-0.4 * w, y], [0.4 * w, y], 0.02 * s, z + skin, alarm);
-  });
-};
-
-/** Glass display case of a prototype head on its plinth, frame only, label "00". */
-const prototypeShowcase: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.5], [-0.5, 0.44], c.base);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) put(body, mirrored(x, 0.46, 0.5), [0.5, 0.97], z > 0 ? [0.4, 0.44] : [-0.5, -0.46], darkSteel);
-  put(body, [-0.5, 0.5], [0.97, 1], [-0.5, 0.44], darkSteel);
-  put(body, [-0.46, 0.46], [0.5, 0.52], [-0.5, -0.46], darkSteel);
-  put(body, [-0.46, 0.46], [0.5, 0.52], [0.4, 0.44], darkSteel);
-  const m = Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0 + 0.5 * h, y0 + 0.6 * h, 0.1 * m, 10, steel);
-  put(body, [-0.15, 0.15], [0.6, 0.72], [-0.12, 0.15], cream);
-  const re = Math.min(0.05 * w, 0.04 * h);
-  body.prism([0, y0 + 0.66 * h, 0], 2, 0.15 * d, 0.2 * d, re, 10, darkSteel);
-  body.disc([0, y0 + 0.66 * h, 0.2 * d + skin], 2, 0.7 * re, 10, lens, 1);
-  const zf = 0.44 * d + skin;
-  body.face([0, y0 + 0.3 * h, zf], [0.3 * w, 0.08 * h, 0], 2, 1, brass);
-  number2(body, '00', 0, y0 + 0.3 * h, 0.04 * w, 0.05 * h, zf + skin, black);
-};
-
 export const decorLot13Builders = {
-  'proto-r00': protoR00, 'wheeled-proto': wheeledProto, 'legged-proto': leggedProto, 'wake-pod': wakePod,
-  'test-bench': testBench, 'diagnostic-station': diagnosticStation, 'robot-lockers': robotLockers, 'test-track': testTrack,
+  'wake-pod': wakePod, 'diagnostic-station': diagnosticStation, 'robot-lockers': robotLockers, 'test-track': testTrack,
   'track-marks': trackMarks, 'researcher-notebook': researcherNotebook, 'robot-parts-bin': partsBin, 'spare-track': spareTrack,
-  'eye-tray': eyeTray, 'arm-on-trestles': armOnTrestles, 'assembly-jig': assemblyJig, 'robot-crate': robotCrate,
-  'blueprint-table': blueprintTable, 'evolution-board': evolutionBoard, 'prototype-plaque': prototypePlaque,
-  'prototype-showcase': prototypeShowcase,
+  'eye-tray': eyeTray, 'robot-crate': robotCrate,
 } satisfies Partial<Record<KitAssetId, Builder>>;

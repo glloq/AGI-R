@@ -1,0 +1,101 @@
+{
+  "batch": "decor-12",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "955035a",
+  "source": "https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd (collection verdicts-decor-12)",
+  "models": {
+    "kit-boarded-window": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-broken-glass": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-broken-pipe": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-cobweb": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-collapsed-beam": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-cracked-monitor": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-dead-leaves": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-dust-sheet-furniture": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-graffiti-panel": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-ivy-wall": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-leaking-barrel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-puddle": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-scattered-papers": {
+      "status": "rework",
+      "note": "",
+      "answer": "Repris ; second passage."
+    },
+    "kit-smashed-crate": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-toppled-chair": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-toppled-shelf": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-torn-mattress": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-wall-breach": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit (constructeur, catalogue, Studio)."
+    },
+    "kit-weeds-tuft": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

@@ -358,32 +358,32 @@ Limites du lot 9 :
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
 - Robots et drone sont immobiles : aucune animation ni articulation pilotée.
 
-## Lot 10 : sanitaires et structure, en revue
+## Lot 10 : sanitaires et structure, validé, deux modèles refaits (second passage)
 
-Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`).
+Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 190 | décor | Socle, cuvette, abattant fermé, réservoir et bouton de chasse, robinet d’arrêt | 🟡 |
-| Urinoir mural (`urinal`) | 0,40 × 0,60 × 0,35 | 104 | décor | Mural : dosseret, joues, fond clair et bonde, robinet de chasse chromé | 🟡 |
-| Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence | 🟡 |
-| Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme | 🟡 |
-| Sèche-mains mural (`hand-dryer`) | 0,30 × 0,30 × 0,20 | 62 | décor | Capot à ouïes, fenêtre du capteur, buse de sortie | 🟡 |
-| Distributeur d’essuie-mains (`towel-dispenser`) | 0,30 × 0,40 × 0,12 | 34 | décor | Fenêtre de niveau, serrure, fente et feuille qui dépasse | 🟡 |
-| Distributeur de savon (`soap-dispenser`) | 0,12 × 0,20 × 0,10 | 58 | décor | Réservoir dépoli avec le niveau de savon rose, bouton, bec | 🟡 |
-| Cabine de douche (`shower-stall`) | 0,90 × 2,10 × 0,90 | 268 | décor | Receveur et bonde, faïence à joints, mitigeur et pomme, rideau à plis sur sa tringle | 🟡 |
-| Banc de vestiaire à patères (`changing-bench`) | 1,20 × 1,80 × 0,45 | 234 | décor | Assise à lattes, range-chaussures, dosseret à six patères, serviette, tablette | 🟡 |
-| Plaque sanitaires (`restroom-sign`) | 0,30 × 0,20 × 0,02 | 41 | décor | Plaque bleue, pictogrammes homme et femme, séparateur | 🟡 |
-| Poteau métallique en H (`steel-column`) | 0,30 × 3,00 × 0,30 | 132 | décor | Profil en H sur platine boulonnée, chapeau, bande de danger, plaque de repère « 12 » | 🟡 |
-| Poutre treillis (`truss-beam`) | 3,00 × 0,50 × 0,10 | 104 | décor | Membrures haute et basse, montants, diagonales en zigzag | 🟡 |
-| Gaine de ventilation droite (`duct-straight`) | 1,50 × 0,40 × 0,50 | 71 | décor | Brides, joint central, trappe de visite vissée, flèche de sens d’air, étiquette | 🟡 |
-| Coude de gaine de ventilation (`duct-elbow`) | 0,60 × 0,40 × 0,60 | 52 | décor | Deux bras en équerre, brides aux deux bouts, traits de sens d’air, étiquette | 🟡 |
-| Porte coupe-feu coulissante (`fire-door`) | 1,00 × 2,10 × 0,08 | 78 | porte, coulisse (`door`, `slider`) | Vantail rouge, hublot dépoli des deux côtés, barre antipanique, plinthes, plaque | 🟡 |
-| Garde-corps (`guard-rail`) | 1,50 × 1,10 × 0,08 | 88 | décor | Trois poteaux sur platines, lisse haute et intermédiaire, plinthe jaune | 🟡 |
-| Échelle à crinoline (`cage-ladder`) | 0,80 × 3,00 × 0,80 | 464 | décor | Montants, barreaux, pattes murales, trois arceaux et cinq filants de crinoline | 🟡 |
-| Caillebotis (`floor-grating`) | 1,00 × 0,04 × 1,00 | 168 | décor | Cadre, barres porteuses et entretoises | 🟡 |
-| Colonne sèche (`dry-riser`) | 0,50 × 0,60 × 0,30 | 218 | décor | Coffret rouge ouvert, colonne et collecteur, deux raccords laiton bouchés, plaque | 🟡 |
-| Fenêtre d’atelier (`industrial-window`) | 1,50 × 1,20 × 0,12 | 142 | décor | Châssis acier à douze carreaux dépolis, un ouvrant basculé, appui | 🟡 |
+| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 190 | décor | Socle, cuvette, abattant fermé, réservoir et bouton de chasse, robinet d’arrêt |🟡 second passage |
+| Urinoir mural (`urinal`) | 0,40 × 0,60 × 0,35 | 104 | décor | Mural : dosseret, joues, fond clair et bonde, robinet de chasse chromé |🟡 second passage |
+| Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence |✅ |
+| Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme |✅ |
+| Sèche-mains mural (`hand-dryer`) | 0,30 × 0,30 × 0,20 | 62 | décor | Capot à ouïes, fenêtre du capteur, buse de sortie |✅ |
+| Distributeur d’essuie-mains (`towel-dispenser`) | 0,30 × 0,40 × 0,12 | 34 | décor | Fenêtre de niveau, serrure, fente et feuille qui dépasse |✅ |
+| Distributeur de savon (`soap-dispenser`) | 0,12 × 0,20 × 0,10 | 58 | décor | Réservoir dépoli avec le niveau de savon rose, bouton, bec |✅ |
+| Cabine de douche (`shower-stall`) | 0,90 × 2,10 × 0,90 | 268 | décor | Receveur et bonde, faïence à joints, mitigeur et pomme, rideau à plis sur sa tringle |✅ |
+| Banc de vestiaire à patères (`changing-bench`) | 1,20 × 1,80 × 0,45 | 234 | décor | Assise à lattes, range-chaussures, dosseret à six patères, serviette, tablette |✅ |
+| Plaque sanitaires (`restroom-sign`) | 0,30 × 0,20 × 0,02 | 41 | décor | Plaque bleue, pictogrammes homme et femme, séparateur |✅ |
+| Poteau métallique en H (`steel-column`) | 0,30 × 3,00 × 0,30 | 132 | décor | Profil en H sur platine boulonnée, chapeau, bande de danger, plaque de repère « 12 » |✅ |
+| Poutre treillis (`truss-beam`) | 3,00 × 0,50 × 0,10 | 104 | décor | Membrures haute et basse, montants, diagonales en zigzag |✅ |
+| Gaine de ventilation droite (`duct-straight`) | 1,50 × 0,40 × 0,50 | 71 | décor | Brides, joint central, trappe de visite vissée, flèche de sens d’air, étiquette |✅ |
+| Coude de gaine de ventilation (`duct-elbow`) | 0,60 × 0,40 × 0,60 | 52 | décor | Deux bras en équerre, brides aux deux bouts, traits de sens d’air, étiquette |✅ |
+| Porte coupe-feu coulissante (`fire-door`) | 1,00 × 2,10 × 0,08 | 78 | porte, coulisse (`door`, `slider`) | Vantail rouge, hublot dépoli des deux côtés, barre antipanique, plinthes, plaque |✅ |
+| Garde-corps (`guard-rail`) | 1,50 × 1,10 × 0,08 | 88 | décor | Trois poteaux sur platines, lisse haute et intermédiaire, plinthe jaune |✅ |
+| Échelle à crinoline (`cage-ladder`) | 0,80 × 3,00 × 0,80 | 464 | décor | Montants, barreaux, pattes murales, trois arceaux et cinq filants de crinoline |✅ |
+| Caillebotis (`floor-grating`) | 1,00 × 0,04 × 1,00 | 168 | décor | Cadre, barres porteuses et entretoises |✅ |
+| Colonne sèche (`dry-riser`) | 0,50 × 0,60 × 0,30 | 218 | décor | Coffret rouge ouvert, colonne et collecteur, deux raccords laiton bouchés, plaque |✅ |
+| Fenêtre d’atelier (`industrial-window`) | 1,50 × 1,20 × 0,12 | 142 | décor | Châssis acier à douze carreaux dépolis, un ouvrant basculé, appui |✅ |
 
 Total du lot : 2 855 triangles pour vingt modèles, 143 en moyenne ; le plus lourd est l’échelle à crinoline (464, sous le budget de 600).
 
@@ -401,14 +401,14 @@ Limites du lot 10 :
 - Rideau de douche, ouvrant de la fenêtre et témoin de la cabine figés dans la géométrie ; seul le témoin s’allume.
 - Gaine non praticable : le robot ne peut pas y entrer (piste « Échelle du robot » à part).
 
-## Lot 11 : portes, sas et trappes, en revue
+## Lot 11 : portes, sas et trappes, validé
 
-Demandé par le concepteur le 2026-12-03 (« portes, sas, trappes… en rapport avec une ouverture ») ; sans doublon de la porte industrielle, de la porte coupe-feu, du rideau métallique à lames d’optique, de la trappe de sortie, de la trappe de visite ni de la plaque d’égout. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 11](https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP) (verdicts dans la collection `verdicts-decor-11`).
+Demandé par le concepteur le 2026-12-03 (« portes, sas, trappes… en rapport avec une ouverture ») ; sans doublon de la porte industrielle, de la porte coupe-feu, du rideau métallique à lames d’optique, de la trappe de sortie, de la trappe de visite ni de la plaque d’égout. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 11](https://claude.ai/artifact/8oRdC4DLCye9wxELQGhAKP) (verdicts dans la collection `verdicts-decor-11`). Dix-neuf « OK » ; rideau à lanières retiré ([compte rendu](reviews/2026-12-03-lot-11-nouveaux-modeles.json)).
 
 Deux familles :
 
 - **Neuf vantaux** (`door`, `slider`, catégorie structure). Le mécanisme de porte déplace toute l’entité de sa course quand le signal est vrai ; un vantail ne porte donc ni cadre ni mur. Il est dessiné sur ses deux faces et se choisit comme modèle d’une porte dans le Studio ou le Lab.
-- **Onze cadres et accessoires**, fixes. L’huisserie, l’encadrement de sas et le palier d’ascenseur ont des collisions sur les montants et la traverse seulement : le robot passe dans l’ouverture. Chaque cadre a la taille de son vantail :
+- **Dix cadres et accessoires**, fixes. L’huisserie, l’encadrement de sas et le palier d’ascenseur ont des collisions sur les montants et la traverse seulement : le robot passe dans l’ouverture. Chaque cadre a la taille de son vantail :
 
 | Cadre | Ouverture (m) | Vantail |
 |---|---|---|
@@ -418,34 +418,32 @@ Deux familles :
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Porte en bois à panneaux (`wooden-door`) | 1,00 × 2,20 × 0,05 | 140 | vantail (`door`, `slider`) | Quatre panneaux en relief sur chaque face, béquilles, entrée de clé | 🟡 |
-| Porte vitrée coulissante (`glass-door`) | 1,00 × 2,20 × 0,05 | 144 | vantail (`door`, `slider`) | Cadre aluminium, verre dépoli avec bande de repérage, barres de tirage sur entretoises | 🟡 |
-| Porte de coffre-fort ronde (`vault-door`) | 1,40 × 1,40 × 0,35 | 318 | vantail (`door`, `slider`) | Disque épais, huit têtes de pênes, moyeu, volant à six branches, cadran de combinaison | 🟡 |
-| Porte étanche à volant (`bulkhead-door`) | 0,80 × 1,80 × 0,12 | 440 | vantail (`door`, `slider`) | Coins arrondis, quatre taquets, hublot et volant rouge sur chaque face | 🟡 |
-| Porte de sas pressurisé (`airlock-door`) | 1,40 × 2,40 × 0,15 | 102 | vantail (`door`, `slider`) | Bande de chevrons, fente de vision, deux raidisseurs, numéro « 02 » | 🟡 |
-| Rideau métallique à lames (`rollup-door`) | 2,00 × 2,20 × 0,08 | 214 | vantail (`door`, `slider`) | Quatorze lames, barre basse, serrure et poignées | 🟡 |
-| Grille de cellule (`cell-bars`) | 1,00 × 2,10 × 0,06 | 176 | vantail (`door`, `slider`) | Cadre, traverse, sept barreaux ronds, boîtier de serrure | 🟡 |
-| Trappe de sol (`floor-hatch`) | 0,80 × 0,06 × 0,80 | 114 | vantail (`door`, `slider`) | Tôle à pointes de diamant, poignée encastrée, deux charnières | 🟡 |
-| Portes palières d’ascenseur (`elevator-doors`) | 1,00 × 2,10 × 0,06 | 44 | vantail (`door`, `slider`) | Deux vantaux inox et leur joint, panneaux, autocollants d’avertissement | 🟡 |
-| Huisserie de porte (`door-frame`) | 1,20 × 2,30 × 0,20 | 142 | décor | Montants, traverse, chambranles sur les deux faces, trois paumelles, gâche, seuil, numéro ; passage libre | 🟡 |
-| Encadrement de sas (`airlock-frame`) | 2,00 × 2,80 × 0,50 | 216 | voyant (`lamp`) | Les deux gyrophares et le voyant vert s’allument sur signal ; montants épais, chevrons, boîtier de commande ; passage libre | 🟡 |
-| Pupitre de cycle de sas (`airlock-panel`) | 0,30 × 0,40 × 0,08 | 120 | voyant (`lamp`) | La barre d’état s’allume sur signal ; manomètre, bouton de cycle vert, chevrons | 🟡 |
-| Lecteur de badge (`badge-reader`) | 0,08 × 0,14 × 0,04 | 28 | voyant (`lamp`) | La diode verte s’allume sur signal ; plage de lecture et ondes sans contact | 🟡 |
-| Interphone de porte (`intercom`) | 0,12 × 0,25 × 0,04 | 78 | décor | Caméra, grille de haut-parleur, étiquette, bouton d’appel | 🟡 |
-| Rideau à lanières (`strip-curtain`) | 1,20 × 2,10 × 0,05 | 112 | décor, traversable | Rail et dix lanières qui se recouvrent ; le robot passe à travers | 🟡 |
-| Seuil de porte en rampe (`door-threshold`) | 1,00 × 0,04 × 0,30 | 18 | décor | Rampe aluminium à rainures antidérapantes ; plate, sans bloquer le robot | 🟡 |
-| Cale de porte (`door-wedge`) | 0,06 × 0,04 × 0,14 | 18 | objet (`item`) | Cale en caoutchouc à trois nervures | 🟡 |
-| Porte murée (`bricked-doorway`) | 1,20 × 2,30 × 0,25 | 150 | décor | Ancien cadre en bois, briques en quinconce, deux briques sombres, croix rouge | 🟡 |
-| Guichet passe-plat (`pass-through-hatch`) | 0,60 × 0,50 × 0,30 | 162 | décor | Tablette sur consoles, volet dépoli à moitié levé, sonnette, plaque | 🟡 |
-| Encadrement palier d’ascenseur (`elevator-landing`) | 1,60 × 2,50 × 0,20 | 81 | voyant (`lamp`) | La flèche de l’indicateur et les boutons d’appel s’allument sur signal ; indicateur « 3 » ; passage libre | 🟡 |
+| Porte en bois à panneaux (`wooden-door`) | 1,00 × 2,20 × 0,05 | 140 | vantail (`door`, `slider`) | Quatre panneaux en relief sur chaque face, béquilles, entrée de clé |✅ |
+| Porte vitrée coulissante (`glass-door`) | 1,00 × 2,20 × 0,05 | 144 | vantail (`door`, `slider`) | Cadre aluminium, verre dépoli avec bande de repérage, barres de tirage sur entretoises |✅ |
+| Porte de coffre-fort ronde (`vault-door`) | 1,40 × 1,40 × 0,35 | 318 | vantail (`door`, `slider`) | Disque épais, huit têtes de pênes, moyeu, volant à six branches, cadran de combinaison |✅ |
+| Porte étanche à volant (`bulkhead-door`) | 0,80 × 1,80 × 0,12 | 440 | vantail (`door`, `slider`) | Coins arrondis, quatre taquets, hublot et volant rouge sur chaque face |✅ |
+| Porte de sas pressurisé (`airlock-door`) | 1,40 × 2,40 × 0,15 | 102 | vantail (`door`, `slider`) | Bande de chevrons, fente de vision, deux raidisseurs, numéro « 02 » |✅ |
+| Rideau métallique à lames (`rollup-door`) | 2,00 × 2,20 × 0,08 | 214 | vantail (`door`, `slider`) | Quatorze lames, barre basse, serrure et poignées |✅ |
+| Grille de cellule (`cell-bars`) | 1,00 × 2,10 × 0,06 | 176 | vantail (`door`, `slider`) | Cadre, traverse, sept barreaux ronds, boîtier de serrure |✅ |
+| Trappe de sol (`floor-hatch`) | 0,80 × 0,06 × 0,80 | 114 | vantail (`door`, `slider`) | Tôle à pointes de diamant, poignée encastrée, deux charnières |✅ |
+| Portes palières d’ascenseur (`elevator-doors`) | 1,00 × 2,10 × 0,06 | 44 | vantail (`door`, `slider`) | Deux vantaux inox et leur joint, panneaux, autocollants d’avertissement |✅ |
+| Huisserie de porte (`door-frame`) | 1,20 × 2,30 × 0,20 | 142 | décor | Montants, traverse, chambranles sur les deux faces, trois paumelles, gâche, seuil, numéro ; passage libre |✅ |
+| Encadrement de sas (`airlock-frame`) | 2,00 × 2,80 × 0,50 | 216 | voyant (`lamp`) | Les deux gyrophares et le voyant vert s’allument sur signal ; montants épais, chevrons, boîtier de commande ; passage libre |✅ |
+| Pupitre de cycle de sas (`airlock-panel`) | 0,30 × 0,40 × 0,08 | 120 | voyant (`lamp`) | La barre d’état s’allume sur signal ; manomètre, bouton de cycle vert, chevrons |✅ |
+| Lecteur de badge (`badge-reader`) | 0,08 × 0,14 × 0,04 | 28 | voyant (`lamp`) | La diode verte s’allume sur signal ; plage de lecture et ondes sans contact |✅ |
+| Interphone de porte (`intercom`) | 0,12 × 0,25 × 0,04 | 78 | décor | Caméra, grille de haut-parleur, étiquette, bouton d’appel |✅ |
+| Seuil de porte en rampe (`door-threshold`) | 1,00 × 0,04 × 0,30 | 18 | décor | Rampe aluminium à rainures antidérapantes ; plate, sans bloquer le robot |✅ |
+| Cale de porte (`door-wedge`) | 0,06 × 0,04 × 0,14 | 18 | objet (`item`) | Cale en caoutchouc à trois nervures |✅ |
+| Porte murée (`bricked-doorway`) | 1,20 × 2,30 × 0,25 | 150 | décor | Ancien cadre en bois, briques en quinconce, deux briques sombres, croix rouge |✅ |
+| Guichet passe-plat (`pass-through-hatch`) | 0,60 × 0,50 × 0,30 | 162 | décor | Tablette sur consoles, volet dépoli à moitié levé, sonnette, plaque |✅ |
+| Encadrement palier d’ascenseur (`elevator-landing`) | 1,60 × 2,50 × 0,20 | 81 | voyant (`lamp`) | La flèche de l’indicateur et les boutons d’appel s’allument sur signal ; indicateur « 3 » ; passage libre |✅ |
 
-Total du lot : 2 817 triangles pour vingt modèles, 141 en moyenne ; le plus lourd est la porte étanche (440, sous le budget de 600).
+Total du lot : 2 705 triangles pour dix-neuf modèles, 142 en moyenne ; le plus lourd est la porte étanche (440, sous le budget de 600).
 
 Placement dans le Studio :
 
 - Au mur : pupitre de sas, lecteur de badge, interphone, guichet.
 - Plats, sans bloquer le robot : seuil, cale.
-- Traversable : rideau à lanières.
 
 Supports d’indices : numéro « 02 » de la porte de sas, indicateur « 3 » du palier, cadran du coffre, voyants du sas et du lecteur, briques sombres de la porte murée.
 
@@ -455,92 +453,67 @@ Limites du lot 11 :
 - Le volant, les taquets et le cadran sont figés ; seule la porte entière bouge.
 - Verres opaques et dépolis.
 
-## Lot 12 : abandon et ruine, en revue
+## Lot 12 : abandon et ruine, validé en partie, papiers repris (second passage)
 
-Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus le néon décroché de la liste à créer) ; sans doublon du tas de gravats, de la dalle de plafond tombée ni des câbles pendants. Règle d’auteur : jamais devant un indice. Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (verdicts dans la collection `verdicts-decor-12`).
+Demandé par le concepteur le 2026-12-03 (piste « Abandon » ci-dessous, plus le néon décroché de la liste à créer) ; sans doublon du tas de gravats, de la dalle de plafond tombée ni des câbles pendants. Règle d’auteur : jamais devant un indice. Page de revue : [Nouveaux modèles, lot 12](https://claude.ai/artifact/4eFr71hpiiQJsJuvka9upd) (verdicts dans la collection `verdicts-decor-12`). Huit « OK » ; papiers éparpillés à reprendre, sans note ; onze retirés : fenêtre condamnée, mur percé, panneau tagué, feuilles mortes, matelas, étagère et chaise renversées, écran fissuré, poutre effondrée, fauteuil sous un drap, conduite rompue ([compte rendu](reviews/2026-12-03-lot-12-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Lierre grimpant (`ivy-wall`) | 1,20 × 1,60 × 0,08 | 360 | décor | Trois tiges ligneuses depuis le sol, feuilles en trois verts ; se pose contre un mur | 🟡 |
-| Toile d’araignée (`cobweb`) | 0,60 × 0,60 × 0,04 | 248 | décor | Six rayons, quatre spirales de soie, petite araignée ; coin haut d’un mur | 🟡 |
-| Fenêtre condamnée (`boarded-window`) | 1,20 × 1,20 × 0,12 | 118 | décor | Cadre et appui, vide sombre et éclats aux coins, quatre planches clouées en biais | 🟡 |
-| Mur percé (`wall-breach`) | 1,00 × 1,20 × 0,12 | 169 | décor | Plâtre arraché sur un mur de briques, bords déchiquetés, fissures, morceaux au pied | 🟡 |
-| Panneau tagué (`graffiti-panel`) | 1,20 × 0,80 × 0,03 | 83 | décor | Flèche rouge qui coule, cercle cyan, nombre « 07 » jaune, trous de banche | 🟡 |
-| Éclats de verre (`broken-glass`) | 0,60 × 0,03 × 0,50 | 128 | décor | Seize éclats plats de deux teintes ; plat, sans bloquer le robot | 🟡 |
-| Feuilles mortes (`dead-leaves`) | 0,80 × 0,08 × 0,60 | 82 | décor | Petit tas et trente feuilles en trois bruns ; plat | 🟡 |
-| Flaque d’eau (`puddle`) | 1,00 × 0,01 × 0,70 | 23 | décor | Flaque sombre au reflet clair ; plat | 🟡 |
-| Matelas éventré (`torn-mattress`) | 1,90 × 0,18 × 0,90 | 198 | décor | Coutil rayé, déchirure avec mousse qui sort, deux ressorts, tache | 🟡 |
-| Papiers éparpillés (`scattered-papers`) | 0,80 × 0,01 × 0,60 | 90 | décor | Neuf feuilles écrites tournées en tous sens ; plat | 🟡 |
-| Herbes dans une fissure (`weeds-tuft`) | 0,50 × 0,25 × 0,40 | 52 | décor | Fissure sombre en zigzag et trois touffes d’herbe ; plat | 🟡 |
-| Étagère renversée (`toppled-shelf`) | 1,80 × 0,45 × 0,90 | 158 | décor | Étagère couchée sur le dos : séparations, livres et carton dans les cases | 🟡 |
-| Chaise renversée (`toppled-chair`) | 0,90 × 0,50 × 0,45 | 78 | décor | Chaise tombée en arrière : dossier au sol, assise dressée, pieds pointés | 🟡 |
-| Écran fissuré (`cracked-monitor`) | 0,50 × 0,42 × 0,20 | 65 | décor | Écran plat sur pied, fissures en étoile depuis l’impact, éclat manquant | 🟡 |
-| Néon décroché (`hanging-neon`) | 1,20 × 0,80 × 0,12 | 78 | voyant (`lamp`) | Le tube s’allume sur signal ; réglette pendue à une chaîne, l’autre cassée, fil qui pend | 🟡 |
-| Fût renversé qui fuit (`leaking-barrel`) | 0,90 × 0,60 × 0,60 | 186 | décor | Fût couché, cerclages rouillés, bonde ouverte, filet et flaque verte | 🟡 |
-| Poutre effondrée (`collapsed-beam`) | 2,50 × 1,20 × 0,30 | 68 | décor | Poutre en I tombée en biais, pied au sol, tête contre le mur, trois gravats | 🟡 |
-| Fauteuil sous un drap (`dust-sheet-furniture`) | 1,00 × 0,90 × 0,60 | 120 | décor | Fauteuil sous un drap jusqu’au sol, plis, pieds qui dépassent | 🟡 |
-| Caisse éventrée (`smashed-crate`) | 0,60 × 0,45 × 0,60 | 181 | décor | Caisse en bois aux planches cassées ou manquantes, paille, planche tombée dedans | 🟡 |
-| Conduite rompue (`broken-pipe`) | 0,50 × 1,40 × 0,35 | 204 | décor | Conduite rompue aux bouts écrasés, colliers, tronçon tombé au sol, flaque | 🟡 |
+| Lierre grimpant (`ivy-wall`) | 1,20 × 1,60 × 0,08 | 360 | décor | Trois tiges ligneuses depuis le sol, feuilles en trois verts ; se pose contre un mur |✅ |
+| Toile d’araignée (`cobweb`) | 0,60 × 0,60 × 0,04 | 248 | décor | Six rayons, quatre spirales de soie, petite araignée ; coin haut d’un mur |✅ |
+| Éclats de verre (`broken-glass`) | 0,60 × 0,03 × 0,50 | 128 | décor | Seize éclats plats de deux teintes ; plat, sans bloquer le robot |✅ |
+| Flaque d’eau (`puddle`) | 1,00 × 0,01 × 0,70 | 23 | décor | Flaque sombre au reflet clair ; plat |✅ |
+| Papiers éparpillés (`scattered-papers`) | 0,80 × 0,01 × 0,60 | 90 | décor | Neuf feuilles écrites tournées en tous sens ; plat |🟡 second passage |
+| Herbes dans une fissure (`weeds-tuft`) | 0,50 × 0,25 × 0,40 | 52 | décor | Fissure sombre en zigzag et trois touffes d’herbe ; plat |✅ |
+| Néon décroché (`hanging-neon`) | 1,20 × 0,80 × 0,12 | 78 | voyant (`lamp`) | Le tube s’allume sur signal ; réglette pendue à une chaîne, l’autre cassée, fil qui pend |✅ |
+| Fût renversé qui fuit (`leaking-barrel`) | 0,90 × 0,60 × 0,60 | 186 | décor | Fût couché, cerclages rouillés, bonde ouverte, filet et flaque verte |✅ |
+| Caisse éventrée (`smashed-crate`) | 0,60 × 0,45 × 0,60 | 181 | décor | Caisse en bois aux planches cassées ou manquantes, paille, planche tombée dedans |✅ |
 
-Total du lot : 2 689 triangles pour vingt modèles, 134 en moyenne ; le plus lourd est le lierre (360, sous le budget de 600).
+Total du lot : 1 346 triangles pour neuf modèles, 150 en moyenne ; le plus lourd est le lierre (360, sous le budget de 600).
 
 Placement dans le Studio :
 
-- Au mur : toile d’araignée, fenêtre condamnée, mur percé, panneau tagué.
+- Au mur : toile d’araignée.
 - Au plafond, à 2 m : néon décroché.
-- Plats, sans bloquer le robot : éclats de verre, feuilles mortes, flaque, papiers, herbes.
-- Lierre et conduite rompue partent du sol : on les pose au pied d’un mur.
+- Plats, sans bloquer le robot : éclats de verre, flaque, papiers, herbes.
+- Le lierre part du sol : on le pose au pied d’un mur.
 
-Dispersion (feuilles, éclats, papiers, lierre) tirée d’une suite pseudo-aléatoire fixe : chaque construction est identique.
-
-Supports d’indices : nombre « 07 » et flèche du panneau tagué (à n’utiliser que s’ils sont l’indice voulu).
+Dispersion (éclats, papiers, lierre) tirée d’une suite pseudo-aléatoire fixe : chaque construction est identique.
 
 Limites du lot 12 :
 
 - Aucun mouvement : le néon ne grésille pas, la fuite ne goutte pas.
 - Flaques et taches sont des aplats ; ni reflet réel ni transparence.
 
-## Lot 13 : les robots d’avant, en revue
+## Lot 13 : les robots d’avant, validé en partie, chenille de rechange en second passage
 
-Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les prototypes qui ont précédé R-01, leurs bancs d’essai, les traces des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`).
+Demandé par le concepteur le 2026-12-03 (thème « Lore : robots d’avant ») : les robots qui ont précédé R-01, leurs traces, celles des chercheurs et la capsule où R-01 s’est réveillé (docs/01, docs/21 § 8). Sans doublon de la carcasse de robot, du socle de recharge, du bras d’atelier ni de la tête de robot déjà dans le kit. Page de revue : [Nouveaux modèles, lot 13](https://claude.ai/artifact/UmEutLtvgBFdLhAcE3GMPU) (verdicts dans la collection `verdicts-decor-13`). Neuf « OK » ; la chenille de rechange n’a pas reçu de verdict ; dix retirés : les trois prototypes, banc d’essai, bras sur tréteaux, gabarit de montage, table à dessin, tableau d’évolution, plaque et vitrine ([compte rendu](reviews/2026-12-03-lot-13-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Prototype R-00 (`proto-r00`) | 0,36 × 0,48 × 0,42 | 280 | voyant (`lamp`) | Ancêtre carré à chenilles, un seul œil rond qui s’allume sur signal, « 00 » peint, un panneau manquant | 🟡 |
-| Prototype 02 à roues (`wheeled-proto`) | 0,32 × 0,40 × 0,32 | 298 | bloc poussable | Tambour à dôme vitré et visière sombre, deux roues et une roulette, plaque « 02 » | 🟡 |
-| Prototype 03 à pattes (`legged-proto`) | 0,50 × 0,22 × 0,50 | 228 | décor | Marcheur à six pattes affaissé au sol, une patte cassée posée à côté | 🟡 |
-| Capsule de réveil (`wake-pod`) | 0,70 × 1,00 × 0,90 | 136 | voyant (`lamp`) | Capsule ouverte où R-01 s’est réveillé : empreinte du robot dans le coussin, couvercle relevé, bandeau d’état qui s’allume | 🟡 |
-| Banc d’essai de robot (`test-bench`) | 1,20 × 0,90 × 0,70 | 240 | voyant (`lamp`) | Établi à deux rouleaux, module de chenille posé dessus, boîtier à cadran et voyant | 🟡 |
-| Poste de diagnostic (`diagnostic-station`) | 0,80 × 1,40 × 0,60 | 158 | voyant (`lamp`) | Socle bas à guides de chenilles et empreinte peinte, colonne, écran, câble et fiche | 🟡 |
-| Casiers de robots (`robot-lockers`) | 1,20 × 1,00 × 0,50 | 362 | décor | Six casiers numérotés 00 à 05 ; le 01 est ouvert et vide | 🟡 |
-| Piste d’essai (`test-track`) | 2,00 × 0,04 × 1,00 | 82 | décor | Tapis à deux couloirs, ligne de départ, arrivée en damier, repères et flèches ; plat | 🟡 |
-| Traces de chenilles (`track-marks`) | 1,50 × 0,01 × 0,60 | 88 | décor | Deux bandes de traces d’un petit robot qui tournent sur le sol ; plat | 🟡 |
-| Carnet de chercheur (`researcher-notebook`) | 0,22 × 0,02 × 0,16 | 82 | objet (`item`) | Carnet ouvert : croquis de robot à gauche, notes à droite, une soulignée en rouge | 🟡 |
-| Bac de pièces de robot (`robot-parts-bin`) | 0,50 × 0,30 × 0,35 | 204 | décor | Bac plastique plein : roue, engrenage, module de chenille, étiquette (distinct du bac de pièces détachées) | 🟡 |
-| Chenille de rechange (`spare-track`) | 0,12 × 0,08 × 0,40 | 140 | objet (`item`) | Boucle de chenille à crampons, à ramasser | 🟡 |
-| Plateau d’yeux-caméras (`eye-tray`) | 0,30 × 0,05 × 0,20 | 224 | objet (`item`) | Six modules caméra, un logement vide, une lentille fêlée | 🟡 |
-| Bras démonté sur tréteaux (`arm-on-trestles`) | 0,90 × 0,80 × 0,40 | 236 | décor | Épaule, bras, coude, avant-bras et pince posés sur deux tréteaux, câbles qui pendent | 🟡 |
-| Gabarit de montage (`assembly-jig`) | 0,60 × 0,70 × 0,60 | 236 | décor | Cadre jaune tenant un châssis à moitié monté par deux sangles, fils libres, chenille sur le socle | 🟡 |
-| Caisse d’expédition de robot (`robot-crate`) | 0,60 × 0,50 × 0,60 | 86 | décor | Caisse ouverte : mousse à l’empreinte du robot, vide ; couvercle appuyé sur le côté ; « 01 » | 🟡 |
-| Table à dessin et plan de robot (`blueprint-table`) | 1,20 × 1,10 × 0,80 | 112 | décor | Plan de robot épinglé sur le plateau incliné, règle parallèle, plumier | 🟡 |
-| Tableau d’évolution des robots (`evolution-board`) | 1,40 × 0,90 × 0,04 | 276 | décor | Trois croquis 00 → 01 → 02 au mur, le premier barré | 🟡 |
-| Plaque des prototypes (`prototype-plaque`) | 0,50 × 0,35 × 0,03 | 144 | décor | Plaque en laiton à quatre lignes numérotées, trois barrées en rouge, 01 intacte | 🟡 |
-| Vitrine de prototype (`prototype-showcase`) | 0,80 × 1,60 × 0,50 | 162 | décor | Vitrine (cadre seul) sur socle, tête de prototype, étiquette « 00 » | 🟡 |
+| Capsule de réveil (`wake-pod`) | 0,70 × 1,00 × 0,90 | 136 | voyant (`lamp`) | Capsule ouverte où R-01 s’est réveillé : empreinte du robot dans le coussin, couvercle relevé, bandeau d’état qui s’allume |✅ |
+| Poste de diagnostic (`diagnostic-station`) | 0,80 × 1,40 × 0,60 | 158 | voyant (`lamp`) | Socle bas à guides de chenilles et empreinte peinte, colonne, écran, câble et fiche |✅ |
+| Casiers de robots (`robot-lockers`) | 1,20 × 1,00 × 0,50 | 362 | décor | Six casiers numérotés 00 à 05 ; le 01 est ouvert et vide |✅ |
+| Piste d’essai (`test-track`) | 2,00 × 0,04 × 1,00 | 82 | décor | Tapis à deux couloirs, ligne de départ, arrivée en damier, repères et flèches ; plat |✅ |
+| Traces de chenilles (`track-marks`) | 1,50 × 0,01 × 0,60 | 88 | décor | Deux bandes de traces d’un petit robot qui tournent sur le sol ; plat |✅ |
+| Carnet de chercheur (`researcher-notebook`) | 0,22 × 0,02 × 0,16 | 82 | objet (`item`) | Carnet ouvert : croquis de robot à gauche, notes à droite, une soulignée en rouge |✅ |
+| Bac de pièces de robot (`robot-parts-bin`) | 0,50 × 0,30 × 0,35 | 204 | décor | Bac plastique plein : roue, engrenage, module de chenille, étiquette (distinct du bac de pièces détachées) |✅ |
+| Chenille de rechange (`spare-track`) | 0,12 × 0,08 × 0,40 | 140 | objet (`item`) | Boucle de chenille à crampons, à ramasser |🟡 second passage |
+| Plateau d’yeux-caméras (`eye-tray`) | 0,30 × 0,05 × 0,20 | 224 | objet (`item`) | Six modules caméra, un logement vide, une lentille fêlée |✅ |
+| Caisse d’expédition de robot (`robot-crate`) | 0,60 × 0,50 × 0,60 | 86 | décor | Caisse ouverte : mousse à l’empreinte du robot, vide ; couvercle appuyé sur le côté ; « 01 » |✅ |
 
-Total du lot : 3 774 triangles pour vingt modèles, 189 en moyenne ; le plus lourd est le bloc de casiers (362, sous le budget de 600).
+Total du lot : 1 562 triangles pour dix modèles, 156 en moyenne ; le plus lourd est le bloc de casiers (362, sous le budget de 600).
 
 Placement dans le Studio :
 
-- Au mur : tableau d’évolution, plaque des prototypes.
 - Plats, sans bloquer le robot : piste d’essai, traces de chenilles, carnet, chenille de rechange, plateau d’yeux.
-- Objets à ramasser (`item`) : carnet, chenille de rechange, plateau d’yeux. Bloc poussable : prototype 02.
+- Objets à ramasser (`item`) : carnet, chenille de rechange, plateau d’yeux.
 
-Les numéros peints (00, 01, 02, 03, casiers 00 à 05) sont du récit. Ils ne deviennent un indice que si l’auteur de la salle le décide.
+Les numéros peints (casiers 00 à 05, caisse 01) sont du récit. Ils ne deviennent un indice que si l’auteur de la salle le décide.
 
 Limites du lot 13 :
 
-- Aucun prototype n’est animé : l’œil de R-00 s’allume, rien ne bouge.
-- La vitrine n’a que son cadre, sans vitre.
+- Rien ne bouge : seuls la capsule et le poste de diagnostic ont un voyant.
 - Le premier `parts-bin` du kit garde son nom ; celui du lot 13 s’appelle `robot-parts-bin`.
 
 ## Pistes pour les lots suivants
@@ -552,7 +525,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Ceux d’avant | Blouse et casque sur une patère (blouse : 🟡 lot 7), mug « AGI-R », badge de chercheur sur son cordon | décor, `item` |
 | Supports d’indices | Autocollants de danger, tube à plans | décor |
 | Labo scientifique | Sorbonne vitrée, centrifugeuse, incubateur, bocaux d’échantillons, boîte à gants, bonbonne d’azote : 🟡 lot 7 | décor ; vitres en cadres seuls ou opaques |
-| Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières | rampe et passage à créer |
+| Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
 | Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
