@@ -14,7 +14,6 @@ import { frosted, galv, growLed, leafLight, mirrored, mound, soil, water } from 
  */
 
 const leaf = grass;
-const pondGreen = rgb('#3f7f7a');
 const pvc = rgb('#d6dade');
 const lcd = rgb('#9fb8a0');
 const lcdInk = rgb('#1f2a22');
@@ -223,7 +222,10 @@ const ibcTank: Builder = ({ body }, { size, color }) => {
   for (const x of [-0.25, 0.25]) body.face([x * w, y0 + 0.05 * h, 0.48 * d + skin], [0.2 * w, 0.05 * h, 0], 2, 1, black);
   put(body, [-0.46, 0.46], [0.1, 0.93], [-0.44, 0.42], frosted);
   const zf = 0.42 * d + skin;
-  body.face([0, y0 + 0.33 * h, zf], [0.88 * w, 0.44 * h, 0], 2, 1, rgb('#9fc3d6'));
+  const waterLine = rgb('#9fc3d6');
+  body.face([0, y0 + 0.33 * h, zf], [0.88 * w, 0.44 * h, 0], 2, 1, waterLine);
+  body.face([0, y0 + 0.33 * h, -0.44 * d - skin], [0.88 * w, 0.44 * h, 0], 2, -1, waterLine);
+  for (const sx of [-1, 1] as const) body.face([sx * (0.46 * w + skin), y0 + 0.33 * h, -0.01 * d], [0, 0.44 * h, 0.82 * d], 0, sx, waterLine);
   for (let k = 1; k <= 4; k++) body.face([0.38 * w, y0 + (0.1 + 0.166 * k) * h, zf + skin], [0.05 * w, 0.008 * h, 0], 2, 1, c.dark);
   body.prism([0, 0, -0.1 * d], 1, y0 + 0.93 * h, y0 + 0.97 * h, Math.min(0.15, 0.13 * w, 0.15 * d), 8, c.dark);
   const vr = Math.min(0.04, 0.05 * h, 0.05 * w, 0.08 * d);
@@ -400,28 +402,6 @@ const mushroomRack: Builder = ({ body }, { size, color }) => {
   rod(body, [-0.46 * w, y0 + 0.95 * h - half, 0], [0.46 * w, y0 + 0.95 * h - half, 0], half, black);
 };
 
-/** Beehive for pollination: stand, landing board and entrance, brood box and super, roof with a brick, a few bees. */
-const beehive: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) put(body, mirrored(sx, 0.36, 0.42), [0, 0.3], mirrored(sz, 0.32, 0.38), wood);
-  put(body, [-0.42, 0.42], [0.3, 0.34], [-0.4, 0.5], c.dark);
-  put(body, [-0.42, 0.42], [0.34, 0.62], [-0.4, 0.4], c.base);
-  put(body, [-0.42, 0.42], [0.62, 0.78], [-0.4, 0.4], c.light);
-  body.face([0, y0 + 0.36 * h, 0.4 * d + skin], [0.5 * w, 0.025 * h, 0], 2, 1, black);
-  for (const s of [-1, 1]) for (const y of [0.52, 0.71]) body.face([s * (0.42 * w + skin), y0 + y * h, 0], [0, 0.03 * h, 0.3 * d], 0, s as 1 | -1, c.dark);
-  put(body, [-0.47, 0.47], [0.78, 0.86], [-0.45, 0.45], galv);
-  put(body, [0.05, 0.3], [0.86, 0.94], [-0.12, 0.12], rgb('#a5523a'));
-  const yb = y0 + 0.34 * h + skin;
-  const bee = Math.min(0.008, 0.02 * w, 0.02 * d);
-  [[-0.1, 0.44, 0.4], [0.05, 0.46, 1.2], [0.15, 0.43, 2.4], [-0.2, 0.47, 3.1]].forEach(([x, z, a]) => {
-    flatQuad(body, x! * w, z! * d, yb, 1.4 * bee, 0.7 * bee, a!, rgb('#2b2116'), true);
-    flatQuad(body, x! * w, z! * d, yb + skin, 0.6 * bee, 0.5 * bee, a!, rgb('#e2a92c'), true);
-  });
-};
-
 /** Strawberry gutter on two T-stands: grow bag, five plants with white flowers, berries hanging over the edge, drip line. */
 const strawberryGutter: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -527,71 +507,10 @@ const irrigationManifold: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Climate sensor pole: weighted base, pole, radiation shield on an arm, logger with a lit reading, small solar panel. */
-const climateSensorPole: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.03 * h, 0.45 * m, 8, darkSteel);
-  const half = Math.min(0.012, 0.03 * m);
-  rod(body, [0, y0 + 0.03 * h, 0], [0, y0 + 0.92 * h, 0], half, galv);
-  const xs = 0.22 * m;
-  rod(body, [0, y0 + 0.75 * h, 0], [xs, y0 + 0.75 * h, 0], 0.8 * half, galv);
-  const sr = Math.min(0.08, 0.2 * m, 0.5 * (0.5 * m - xs) + 0.04);
-  const rs = Math.min(sr, 0.48 * m - xs);
-  for (let k = 0; k < 4; k++) {
-    const y = y0 + (0.62 + 0.035 * k) * h;
-    body.prism([xs, 0, 0], 1, y, y + 0.008 * h, rs * (1 - 0.05 * k), 6, white);
-  }
-  rod(body, [xs, y0 + 0.62 * h, 0], [xs, y0 + 0.75 * h, 0], 0.6 * half, white);
-  put(body, [-0.15, 0.15], [0.4, 0.52], [0.04, 0.3], c.base);
-  const z = 0.3 * d + skin;
-  lamp.face([0, y0 + 0.47 * h, z], [0.24 * w, 0.06 * h, 0], 2, 1, rgb('#123a2a'));
-  const cw = Math.min(0.06 * w, 0.025 * h);
-  for (const [i, v] of ['2', '3'].entries()) digit(lamp, v, (-0.04 + 0.08 * i) * w, y0 + 0.47 * h, cw, 0.04 * h, 0.22 * cw, z + skin, rgb('#8ff0a8'));
-  rod(body, [0.1 * w, y0 + 0.4 * h, 0.15 * d], [0.1 * w, y0 + 0.03 * h, 0.15 * d], 0.4 * half, black);
-  const L = Math.min(0.12, 0.04 * h, 0.4 * m);
-  const a = 0.5;
-  body.orientedBox([0, y0 + 0.92 * h + Math.sin(a) * L / 2, -Math.cos(a) * L / 2 + 0.01 * d],
-    [[1, 0, 0], [0, Math.sin(a), -Math.cos(a)], [0, Math.cos(a), Math.sin(a)]], [Math.min(0.12, 0.4 * w), L / 2, Math.min(0.006, 0.02 * h)], rgb('#1e3a6a'));
-};
-
-/** Aquaponic unit: fish tank with fish and bubbles, grow bed of clay pebbles on legs, pump riser and siphon return. */
-const aquaponicTank: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const t = Math.min(0.03, 0.03 * w, 0.05 * d);
-  const [tx, tz] = [t / w, t / d];
-  for (const s of [-1, 1]) put(body, [-0.5, 0.05], [0, 0.72], mirrored(s, 0.5 - tz, 0.5), c.base);
-  put(body, [-0.5, -0.5 + tx], [0, 0.72], [-0.5 + tz, 0.5 - tz], c.base);
-  put(body, [0.05 - tx, 0.05], [0, 0.72], [-0.5 + tz, 0.5 - tz], c.base);
-  put(body, [-0.5 + tx, 0.05 - tx], [0, 0.65], [-0.5 + tz, 0.5 - tz], pondGreen);
-  const yw = y0 + 0.65 * h + skin;
-  [[-0.35, -0.2, 0.3, rgb('#e8742a')], [-0.15, 0.15, 2.2, rgb('#e8742a')], [-0.3, 0.25, 1.1, rgb('#8f989f')], [-0.05, -0.25, 3.6, rgb('#e8742a')], [-0.2, -0.02, 5, rgb('#8f989f')]].forEach(([x, z, a, col]) =>
-    flatQuad(body, (x as number) * w, (z as number) * d, yw, Math.min(0.07 * w, 0.12 * d), 0.035 * Math.min(w, d), a as number, col as RGB, true));
-  for (const z of [-0.1, 0.05, 0.3]) flatQuad(body, -0.4 * w, z * d, yw + skin, 0.008 * w, 0.012 * d, 0, white, true);
-  for (const sx of [0.12, 0.46]) for (const sz of [-1, 1]) put(body, [sx, sx + 0.03], [0, 0.55], mirrored(sz, 0.4, 0.45), galv);
-  put(body, [0.1, 0.5], [0.55, 0.72], [-0.48, 0.48], c.dark);
-  const yp = y0 + 0.72 * h;
-  body.face([0.3 * w, yp + skin, 0], [0.38 * w, 0, 0.92 * d], 1, 1, rgb('#b8743a'));
-  const s = Math.min(0.2, 0.15 * w, 0.3 * d);
-  for (const z of [-0.28, 0, 0.28]) mound(body, 0.3 * w, z * d, yp + skin, s, Math.min(0.22, 0.25 * h));
-  const half = Math.min(0.012, 0.015 * w, 0.02 * d);
-  const yr = y0 + 0.8 * h;
-  rod(body, [-0.1 * w, y0 + 0.55 * h, 0.35 * d], [-0.1 * w, yr, 0.35 * d], half, black);
-  rod(body, [-0.1 * w, yr, 0.35 * d], [0.2 * w, yr, 0.35 * d], half, black);
-  rod(body, [0.2 * w, yr, 0.35 * d], [0.2 * w, yp + 0.02 * h, 0.35 * d], half, black);
-  rod(body, [0.11 * w, y0 + 0.6 * h, -0.3 * d], [0.04 * w, y0 + 0.6 * h, -0.3 * d], 1.3 * half, pvc);
-};
-
 export const decorLot17Builders = {
   'nft-table': nftTable, 'dwc-raft-bed': dwcRaftBed, 'aeroponic-tower': aeroponicTower, 'ebb-flow-table': ebbFlowTable,
   'germination-cabinet': germinationCabinet, 'rockwool-pallet': rockwoolPallet, 'ph-meter': phMeter, 'ibc-tank': ibcTank,
   'water-chiller': waterChiller, 'uv-filter-skid': uvFilterSkid, 'harvest-cart': harvestCart, 'harvest-crates': harvestCrates,
-  'microgreens-trays': microgreensTrays, 'mushroom-rack': mushroomRack, beehive, 'strawberry-gutter': strawberryGutter,
-  'tray-seeder': traySeeder, 'irrigation-manifold': irrigationManifold, 'climate-sensor-pole': climateSensorPole, 'aquaponic-tank': aquaponicTank,
+  'microgreens-trays': microgreensTrays, 'mushroom-rack': mushroomRack, 'strawberry-gutter': strawberryGutter,
+  'tray-seeder': traySeeder, 'irrigation-manifold': irrigationManifold,
 } satisfies Partial<Record<KitAssetId, Builder>>;

@@ -193,7 +193,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
     'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
     'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:logo-wall', 'kit:staff-mailboxes',
-    'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold'].includes(choice)) return 'wall';
+    'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute'].includes(choice)) return 'wall';
   if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp'].includes(choice)) return 'ceiling';
   return 'floor';
 }

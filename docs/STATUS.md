@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Lot 17 validé, cuve IBC reprise ; lot 18 : dortoir et buanderie (2026-12-03)
+
+Base `f6f20ca`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 17](reviews/2026-12-03-lot-17-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (collection `verdicts-decor-18`).
+
+**État : lot 17 validé (seize « OK », trois retraits, une reprise en revue) ; lot 18 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 17.**
+  - Retirés du kit : ruche, perche de sonde climatique, bassin d’aquaponie (constructeurs, tailles, couleurs et finitions).
+  - Cuve IBC « à reprendre » (« niveau eau autour ») : le niveau d’eau est maintenant visible sur les quatre faces de la cuve. 316 → 322 triangles. En revue avec le lot 18.
+- **Lot 18 : vingt modèles procéduraux** pour les quartiers du personnel.
+  - Dortoir : lit superposé, armoire penderie, table de chevet, commode (tiroir tiré), cantine, meuble à chaussures, panier à linge, valises.
+  - Buanderie : lave-linge, sèche-linge, planche à repasser, chariot à linge, étendoir, piles de linge plié, étagère à produits de lessive, bac à laver, portant à vêtements, aspirateur, vide-linge mural, bac des objets trouvés.
+  - Kit à 432 modèles ; 4 380 triangles pour les vingt (après faces cachées), de 56 (vide-linge) à 474 (portant à vêtements).
+  - Deux voyants `lamp` (afficheurs du lave-linge et du sèche-linge) ; un bloc poussable (chariot à linge). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-18.ts` ; aides locales `appliance` (machines à hublot), `shoe`, `jug` et `textLines` (lignes d’écriture sur une étiquette).
+- **Studio.** Vide-linge au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 096 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 18 et de la cuve IBC.
+  2. Pousser les lots 14 à 18 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (plus de 330 modèles dans « Décor »).
+
 ## Lot 16 validé ; lot 17 : agriculture hydroponique (2026-12-03)
 
 Base `a497996`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 16](reviews/2026-12-03-lot-16-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (collection `verdicts-decor-17`).

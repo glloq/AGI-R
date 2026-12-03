@@ -644,45 +644,85 @@ Limites du lot 16 :
 - Feuillages en volumes facettés et en plaques, sans découpe transparente.
 - Rien ne pousse, ne coule ni ne tourne ; seules les LED et les écrans s’allument.
 
-## Lot 17 : agriculture hydroponique, en revue
+## Lot 17 : agriculture hydroponique, validé (trois modèles retirés, cuve IBC reprise)
 
-Lancé le 2026-12-03 sur « plus d’assets agriculture hydroponie », à la suite de la serre du lot 16 ; sans doublon de l’étagère à LED, de la tour hydroponique, de la lampe horticole, de la station nutritive ni de la plaque de semis. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (verdicts dans la collection `verdicts-decor-17`).
+Lancé le 2026-12-03 sur « plus d’assets agriculture hydroponie », à la suite de la serre du lot 16 ; sans doublon de l’étagère à LED, de la tour hydroponique, de la lampe horticole, de la station nutritive ni de la plaque de semis. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (verdicts dans la collection `verdicts-decor-17`). Verdicts du 2026-12-03 : seize « OK », la cuve IBC « à reprendre » (« niveau eau autour »), la ruche, la perche de sonde climatique et le bassin d’aquaponie « à retirer » ([compte rendu](reviews/2026-12-03-lot-17-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Table NFT à gouttières (`nft-table`) | 2,40 × 1,00 × 1,20 | 406 | décor | Six gouttières blanches en pente sur un banc acier, salades en rang, rampe d’alimentation et gouttière de reprise | ⬜ |
-| Bassin à radeaux flottants (`dwc-raft-bed`) | 2,00 × 0,50 × 1,00 | 278 | décor | Bac doublé, eau nutritive, deux radeaux de salades, bulles d’aération | ⬜ |
-| Tour aéroponique (`aeroponic-tower`) | 0,60 × 1,80 × 0,60 | 382 | décor | Réservoir, colonne blanche à vingt-quatre poches de culture en spirale décalée | ⬜ |
-| Table à marée (`ebb-flow-table`) | 1,60 × 0,90 × 1,00 | 304 | décor | Bac inondable sur pieds avec film d’eau, six plantes en pot, réservoir et tuyaux dessous | ⬜ |
-| Armoire de germination (`germination-cabinet`) | 0,80 × 1,80 × 0,60 | 238 | voyant (`lamp`) | Carcasse acier, porte en cadre seul, quatre plateaux de pousses, réglettes LED et afficheur d’humidité « 85 » qui s’allument | ⬜ |
-| Palette de laine de roche (`rockwool-pallet`) | 1,20 × 1,00 × 0,80 | 130 | décor | Palette bois, six ballots imprimés, celui du dessus ouvert sur sa grille de cubes | ⬜ |
-| Testeur de pH de poche (`ph-meter`) | 0,05 × 0,20 × 0,03 | 76 | objet (`item`) | Sonde, boîtier, écran gris-vert « 5.8 », deux boutons | ⬜ |
-| Cuve IBC de 1 000 L (`ibc-tank`) | 1,20 × 1,15 × 1,00 | 316 | décor | Palette plastique, cuve dépolie avec niveau d’eau et graduations, bouchon, vanne de vidange, cage galvanisée | ⬜ |
-| Refroidisseur d’eau (`water-chiller`) | 0,70 × 0,80 × 0,50 | 156 | décor | Caisson sur pieds, ventilateur sous grille sur le dessus, ouïes latérales, afficheur « 18 », piquages colorés | ⬜ |
-| Station de filtration UV (`uv-filter-skid`) | 1,20 × 1,20 × 0,60 | 360 | voyant (`lamp`) | Filtre à sable avec vanne et manomètre, pompe, stérilisateur UV dont la fenêtre s’allume, coffret de commande | ⬜ |
-| Chariot de récolte (`harvest-cart`) | 0,60 × 1,00 × 1,20 | 392 | bloc poussable (`push-block`) | Plateau à roulettes et poignée, trois caisses dont deux pleines de salades | ⬜ |
-| Caisses de récolte (`harvest-crates`) | 0,60 × 0,50 × 0,40 | 200 | décor | Deux caisses empilées, celle du haut pleine de salades | ⬜ |
-| Plateaux de micro-pousses (`microgreens-trays`) | 0,55 × 0,30 × 0,30 | 138 | décor | Trois plateaux empilés, celui du haut en tapis vert dense | ⬜ |
-| Étagère de culture de champignons (`mushroom-rack`) | 1,00 × 1,80 × 0,50 | 432 | décor | Rayonnage acier, sacs de substrat à grappes de pleurotes, rampe de brumisation sous le haut | ⬜ |
-| Ruche de pollinisation (`beehive`) | 0,55 × 0,75 × 0,45 | 116 | décor | Support, planche d’envol et entrée, corps et hausse, toit lesté d’une brique, quelques abeilles | ⬜ |
-| Gouttière de fraisiers (`strawberry-gutter`) | 1,60 × 1,20 × 0,40 | 294 | décor | Gouttière sur deux pieds en T, sac de culture, cinq fraisiers à fleurs blanches, fraises pendantes, goutte-à-goutte | ⬜ |
-| Semoir de plaques (`tray-seeder`) | 1,40 × 1,30 × 0,60 | 228 | décor | Bâti sur pieds, convoyeur à deux plaques (une semée), trémie sur portique, tambour, coffret | ⬜ |
-| Collecteur d’irrigation (`irrigation-manifold`) | 1,20 × 0,90 × 0,20 | 388 | décor | Panneau mural : arrivée, filtre, manomètre, débitmètre « 12 », quatre vannes de zone (la 2 fermée) à étiquettes numérotées | ⬜ |
-| Perche de sonde climatique (`climate-sensor-pole`) | 0,40 × 1,80 × 0,40 | 194 | voyant (`lamp`) | Socle lesté, mât, abri de sonde sur bras, enregistreur à lecture « 23 » qui s’allume, petit panneau solaire | ⬜ |
-| Bassin d’aquaponie (`aquaponic-tank`) | 1,20 × 0,90 × 0,70 | 222 | décor | Bac à poissons avec bulles, bac de billes d’argile sur pieds, colonne de pompe et siphon de retour | ⬜ |
+| Table NFT à gouttières (`nft-table`) | 2,40 × 1,00 × 1,20 | 406 | décor | Six gouttières blanches en pente sur un banc acier, salades en rang, rampe d’alimentation et gouttière de reprise | ✅ |
+| Bassin à radeaux flottants (`dwc-raft-bed`) | 2,00 × 0,50 × 1,00 | 278 | décor | Bac doublé, eau nutritive, deux radeaux de salades, bulles d’aération | ✅ |
+| Tour aéroponique (`aeroponic-tower`) | 0,60 × 1,80 × 0,60 | 382 | décor | Réservoir, colonne blanche à vingt-quatre poches de culture en spirale décalée | ✅ |
+| Table à marée (`ebb-flow-table`) | 1,60 × 0,90 × 1,00 | 304 | décor | Bac inondable sur pieds avec film d’eau, six plantes en pot, réservoir et tuyaux dessous | ✅ |
+| Armoire de germination (`germination-cabinet`) | 0,80 × 1,80 × 0,60 | 238 | voyant (`lamp`) | Carcasse acier, porte en cadre seul, quatre plateaux de pousses, réglettes LED et afficheur d’humidité « 85 » qui s’allument | ✅ |
+| Palette de laine de roche (`rockwool-pallet`) | 1,20 × 1,00 × 0,80 | 130 | décor | Palette bois, six ballots imprimés, celui du dessus ouvert sur sa grille de cubes | ✅ |
+| Testeur de pH de poche (`ph-meter`) | 0,05 × 0,20 × 0,03 | 76 | objet (`item`) | Sonde, boîtier, écran gris-vert « 5.8 », deux boutons | ✅ |
+| Cuve IBC de 1 000 L (`ibc-tank`) | 1,20 × 1,15 × 1,00 | 322 | décor | Palette plastique, cuve dépolie, niveau d’eau visible sur les quatre faces, graduations, bouchon, vanne de vidange, cage galvanisée | 🔁 lot 18 |
+| Refroidisseur d’eau (`water-chiller`) | 0,70 × 0,80 × 0,50 | 156 | décor | Caisson sur pieds, ventilateur sous grille sur le dessus, ouïes latérales, afficheur « 18 », piquages colorés | ✅ |
+| Station de filtration UV (`uv-filter-skid`) | 1,20 × 1,20 × 0,60 | 360 | voyant (`lamp`) | Filtre à sable avec vanne et manomètre, pompe, stérilisateur UV dont la fenêtre s’allume, coffret de commande | ✅ |
+| Chariot de récolte (`harvest-cart`) | 0,60 × 1,00 × 1,20 | 392 | bloc poussable (`push-block`) | Plateau à roulettes et poignée, trois caisses dont deux pleines de salades | ✅ |
+| Caisses de récolte (`harvest-crates`) | 0,60 × 0,50 × 0,40 | 200 | décor | Deux caisses empilées, celle du haut pleine de salades | ✅ |
+| Plateaux de micro-pousses (`microgreens-trays`) | 0,55 × 0,30 × 0,30 | 138 | décor | Trois plateaux empilés, celui du haut en tapis vert dense | ✅ |
+| Étagère de culture de champignons (`mushroom-rack`) | 1,00 × 1,80 × 0,50 | 432 | décor | Rayonnage acier, sacs de substrat à grappes de pleurotes, rampe de brumisation sous le haut | ✅ |
+| Ruche de pollinisation (`beehive`) | 0,55 × 0,75 × 0,45 | 116 | décor | Support, planche d’envol et entrée, corps et hausse, toit lesté d’une brique, quelques abeilles | ❌ retiré |
+| Gouttière de fraisiers (`strawberry-gutter`) | 1,60 × 1,20 × 0,40 | 294 | décor | Gouttière sur deux pieds en T, sac de culture, cinq fraisiers à fleurs blanches, fraises pendantes, goutte-à-goutte | ✅ |
+| Semoir de plaques (`tray-seeder`) | 1,40 × 1,30 × 0,60 | 228 | décor | Bâti sur pieds, convoyeur à deux plaques (une semée), trémie sur portique, tambour, coffret | ✅ |
+| Collecteur d’irrigation (`irrigation-manifold`) | 1,20 × 0,90 × 0,20 | 388 | décor | Panneau mural : arrivée, filtre, manomètre, débitmètre « 12 », quatre vannes de zone (la 2 fermée) à étiquettes numérotées | ✅ |
+| Perche de sonde climatique (`climate-sensor-pole`) | 0,40 × 1,80 × 0,40 | 194 | voyant (`lamp`) | Socle lesté, mât, abri de sonde sur bras, enregistreur à lecture « 23 » qui s’allume, petit panneau solaire | ❌ retiré |
+| Bassin d’aquaponie (`aquaponic-tank`) | 1,20 × 0,90 × 0,70 | 222 | décor | Bac à poissons avec bulles, bac de billes d’argile sur pieds, colonne de pompe et siphon de retour | ❌ retiré |
 
-Total du lot : 5 250 triangles pour vingt modèles, 262 en moyenne ; le plus lourd est l’étagère à champignons (432, sous le budget de 600).
+Total du lot : 5 250 triangles pour vingt modèles, 262 en moyenne ; le plus lourd est l’étagère à champignons (432, sous le budget de 600). Après revue : dix-sept modèles, 4 724 triangles.
 
 Placement dans le Studio :
 
 - Au mur : collecteur d’irrigation.
 
-Supports d’indices : vanne de zone fermée et étiquettes numérotées du collecteur, débitmètre, pH du testeur (5.8), humidité de l’armoire (85), température du refroidisseur (18) et de la sonde (23), niveau de la cuve IBC.
+Supports d’indices : vanne de zone fermée et étiquettes numérotées du collecteur, débitmètre, pH du testeur (5.8), humidité de l’armoire (85), température du refroidisseur (18), niveau de la cuve IBC.
 
 Limites du lot 17 :
 
-- Eau, plastique dépoli et cuve en volumes opaques ; pas de réfraction (le poisson est vu par le dessus).
-- Rien ne coule, ne tourne ni ne vole ; seules les LED, la fenêtre UV et les afficheurs s’allument.
+- Eau, plastique dépoli et cuve en volumes opaques ; pas de réfraction.
+- Rien ne coule ni ne tourne ; seules les LED, la fenêtre UV et les afficheurs s’allument.
+
+## Lot 18 : quartiers du personnel, dortoir et buanderie, en revue
+
+Lancé le 2026-12-03 sur « go suite thème suivant », dans une pièce encore absente du kit : les quartiers où dormait et se changeait le personnel. Sans doublon du lit de camp, du casier, du portemanteau, du tapis, du réveil ni du chariot de ménage. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (verdicts dans la collection `verdicts-decor-18`), avec la cuve IBC reprise du lot 17.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps, échelle | ⬜ |
+| Armoire penderie (`wardrobe`) | 1,00 × 2,00 × 0,60 | 80 | décor | Socle, corniche, deux portes à panneaux et poignées, tiroir du bas, serrure, étiquette nominative | ⬜ |
+| Table de chevet (`nightstand`) | 0,45 × 0,60 × 0,40 | 170 | décor | Pieds, tiroir à bouton, niche à livres, lampe de lecture, livre et verre d’eau | ⬜ |
+| Commode (`dresser`) | 1,00 × 0,85 × 0,50 | 204 | décor | Six tiroirs, celui du haut à droite tiré avec des vêtements pliés, cadre photo et serviette dessus | ⬜ |
+| Cantine de pied de lit (`footlocker`) | 0,80 × 0,42 × 0,45 | 194 | décor | Malle kaki sur patins, coins métalliques, deux sangles, fermoir, poignées, plaque nominative | ⬜ |
+| Meuble à chaussures (`shoe-rack`) | 0,80 × 0,55 × 0,30 | 306 | décor | Deux étagères à lattes, cinq paires de chaussures et une botte | ⬜ |
+| Panier à linge (`laundry-hamper`) | 0,45 × 0,60 × 0,35 | 98 | décor | Panier tressé à bandes, couvercle soulevé par le linge, manche qui dépasse | ⬜ |
+| Lave-linge (`washing-machine`) | 0,60 × 0,85 × 0,60 | 176 | voyant (`lamp`) | Hublot avec linge, bac à lessive, bouton de programme, afficheur « 40 » qui s’allume | ⬜ |
+| Sèche-linge (`tumble-dryer`) | 0,60 × 0,85 × 0,60 | 180 | voyant (`lamp`) | Porte à anneau blanc, tambour sombre, filtre, ouïes, afficheur « 45 » qui s’allume | ⬜ |
+| Planche à repasser (`ironing-board`) | 1,30 × 0,95 × 0,40 | 196 | décor | Plateau effilé à housse rayée, pieds croisés, fer et son cordon, chemise pliée | ⬜ |
+| Chariot à linge (`laundry-cart`) | 0,90 × 0,90 × 0,55 | 288 | bloc poussable (`push-block`) | Cadre acier à roulettes, sac en toile étiqueté, draps et serviettes en tas | ⬜ |
+| Étendoir à linge (`drying-rack`) | 1,40 × 1,00 × 0,60 | 270 | décor | Deux cadres en A, barreaux sur les deux pans, trois serviettes étendues, chaussettes en haut | ⬜ |
+| Piles de linge plié (`folded-linen`) | 0,50 × 0,40 × 0,40 | 160 | décor | Pile de serviettes en couleurs alternées et pile de draps, plis visibles | ⬜ |
+| Étagère à produits de lessive (`detergent-shelf`) | 0,90 × 1,60 × 0,40 | 412 | décor | Rayonnage acier, bidons étiquetés, barils de poudre, vaporisateur, chiffons, boîte de pastilles | ⬜ |
+| Bac à laver (`laundry-sink`) | 0,70 × 0,90 × 0,60 | 236 | décor | Bac profond en inox sur pieds, mitigeur à poignées rouge et bleue, savon, seau sur l’étagère basse | ⬜ |
+| Portant à vêtements (`clothes-rail`) | 1,40 × 1,70 × 0,50 | 460 | décor | Portant à roulettes, sept vêtements sur cintres (blouses, combinaison orange, vestes), bottes sur la barre basse | ⬜ |
+| Aspirateur traîneau (`vacuum-cleaner`) | 0,50 × 0,90 × 0,35 | 222 | décor | Corps rouge sur roues, flexible en arc, tube debout sur sa brosse, boutons | ⬜ |
+| Vide-linge mural (`laundry-chute`) | 0,50 × 0,70 × 0,20 | 54 | décor | Plaque murale, trappe basculante entrouverte à poignée, ouverture sombre, étiquette et pictogramme | ⬜ |
+| Bac des objets trouvés (`lost-and-found`) | 0,60 × 0,50 × 0,40 | 208 | décor | Bac étiqueté : écharpe sur le bord, casquette, gourde, téléphone, parapluie plié | ⬜ |
+| Valises (`suitcases`) | 0,70 × 0,75 × 0,35 | 186 | décor | Deux valises couchées (dont une en cuir sanglée), une rigide debout à roulettes, poignée sortie, étiquette | ⬜ |
+
+Total du lot : 4 380 triangles pour vingt modèles, 219 en moyenne ; le plus lourd est le portant à vêtements (460, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : vide-linge.
+
+Supports d’indices : étiquettes nominatives (armoire, cantine), afficheurs du lave-linge (40) et du sèche-linge (45), objets du bac des objets trouvés, étiquette de la valise, tiroir ouvert de la commode, ordre des couleurs des serviettes.
+
+Limites du lot 18 :
+
+- Tissus en volumes facettés et opaques ; rien ne pend ni ne se plie de façon souple.
+- Portes, tiroirs et couvercles fixes ; seuls les afficheurs des machines s’allument.
 
 ## Pistes pour les lots suivants
 
@@ -696,7 +736,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : lot 17) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (lot 18) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

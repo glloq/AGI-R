@@ -107,8 +107,12 @@ export const kitColors: Readonly<Record<string, string>> = {
   'rain-barrel': '#2e6b3f', 'seed-cabinet': '#9a7650', 'greenhouse-fan': '#c9ced2', 'plant-trolley': '#a9b3b8', 'nutrient-tank': '#5f6b75',
   'nft-table': '#5f6b75', 'dwc-raft-bed': '#2c343a', 'aeroponic-tower': '#2c343a', 'ebb-flow-table': '#2c343a', 'germination-cabinet': '#c9ced2',
   'rockwool-pallet': '#cfd8c8', 'ph-meter': '#e4e6e8', 'ibc-tank': '#5f6b75', 'water-chiller': '#d6dade', 'uv-filter-skid': '#2a5f9e',
-  'harvest-cart': '#2a6fb8', 'harvest-crates': '#2e7d4f', 'microgreens-trays': '#1b1f23', 'mushroom-rack': '#a9b3b8', beehive: '#e2b13c',
-  'strawberry-gutter': '#2c343a', 'tray-seeder': '#5f6b75', 'irrigation-manifold': '#8f989f', 'climate-sensor-pole': '#e4e6e8', 'aquaponic-tank': '#2a5f9e',
+  'harvest-cart': '#2a6fb8', 'harvest-crates': '#2e7d4f', 'microgreens-trays': '#1b1f23', 'mushroom-rack': '#a9b3b8',
+  'strawberry-gutter': '#2c343a', 'tray-seeder': '#5f6b75', 'irrigation-manifold': '#8f989f',
+  'bunk-bed': '#5f6b75', wardrobe: '#9a7650', nightstand: '#9a7650', dresser: '#b08a5c', footlocker: '#4f5b3a',
+  'shoe-rack': '#8a6440', 'laundry-hamper': '#c9b26a', 'washing-machine': '#e8eef0', 'tumble-dryer': '#e8eef0', 'ironing-board': '#5f8fb8',
+  'laundry-cart': '#8f989f', 'drying-rack': '#c9ced2', 'folded-linen': '#e8eef0', 'detergent-shelf': '#a9b3b8', 'laundry-sink': '#a9b3b8',
+  'clothes-rail': '#a9b3b8', 'vacuum-cleaner': '#c0392b', 'laundry-chute': '#8f989f', 'lost-and-found': '#2a6fb8', suitcases: '#2c343a',
 };
 
 const logic: MechanismType[] = [
@@ -544,12 +548,30 @@ export const kitAssets = {
   'harvest-crates': { label: 'Caisses de récolte', size: [0.6, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
   'microgreens-trays': { label: 'Plateaux de micro-pousses', size: [0.55, 0.3, 0.3], category: 'décor', mechanisms: [], decor: true },
   'mushroom-rack': { label: 'Étagère de culture de champignons', size: [1, 1.8, 0.5], category: 'décor', mechanisms: [], decor: true },
-  beehive: { label: 'Ruche de pollinisation', size: [0.55, 0.75, 0.45], category: 'décor', mechanisms: [], decor: true },
   'strawberry-gutter': { label: 'Gouttière de fraisiers', size: [1.6, 1.2, 0.4], category: 'décor', mechanisms: [], decor: true },
   'tray-seeder': { label: 'Semoir de plaques', size: [1.4, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
   'irrigation-manifold': { label: 'Collecteur d’irrigation', size: [1.2, 0.9, 0.2], category: 'décor', mechanisms: [], decor: true },
-  'climate-sensor-pole': { label: 'Perche de sonde climatique', size: [0.4, 1.8, 0.4], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  'aquaponic-tank': { label: 'Bassin d’aquaponie', size: [1.2, 0.9, 0.7], category: 'décor', mechanisms: [], decor: true },
+  // Lot 18 : quartiers du personnel, dortoir et buanderie (docs/38).
+  'bunk-bed': { label: 'Lit superposé', size: [2, 1.75, 1], category: 'décor', mechanisms: [], decor: true },
+  wardrobe: { label: 'Armoire penderie', size: [1, 2, 0.6], category: 'décor', mechanisms: [], decor: true },
+  nightstand: { label: 'Table de chevet', size: [0.45, 0.6, 0.4], category: 'décor', mechanisms: [], decor: true },
+  dresser: { label: 'Commode', size: [1, 0.85, 0.5], category: 'décor', mechanisms: [], decor: true },
+  footlocker: { label: 'Cantine de pied de lit', size: [0.8, 0.42, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'shoe-rack': { label: 'Meuble à chaussures', size: [0.8, 0.55, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'laundry-hamper': { label: 'Panier à linge', size: [0.45, 0.6, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'washing-machine': { label: 'Lave-linge', size: [0.6, 0.85, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'tumble-dryer': { label: 'Sèche-linge', size: [0.6, 0.85, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'ironing-board': { label: 'Planche à repasser', size: [1.3, 0.95, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'laundry-cart': { label: 'Chariot à linge', size: [0.9, 0.9, 0.55], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'drying-rack': { label: 'Étendoir à linge', size: [1.4, 1, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'folded-linen': { label: 'Piles de linge plié', size: [0.5, 0.4, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'detergent-shelf': { label: 'Étagère à produits de lessive', size: [0.9, 1.6, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'laundry-sink': { label: 'Bac à laver', size: [0.7, 0.9, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'clothes-rail': { label: 'Portant à vêtements', size: [1.4, 1.7, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'vacuum-cleaner': { label: 'Aspirateur traîneau', size: [0.5, 0.9, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'laundry-chute': { label: 'Vide-linge mural', size: [0.5, 0.7, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'lost-and-found': { label: 'Bac des objets trouvés', size: [0.6, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
+  suitcases: { label: 'Valises', size: [0.7, 0.75, 0.35], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -726,8 +748,12 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'rain-barrel': 'gloss', 'seed-cabinet': 'matte', 'greenhouse-fan': 'metal', 'plant-trolley': 'metal', 'nutrient-tank': 'gloss',
   'nft-table': 'metal', 'dwc-raft-bed': 'gloss', 'aeroponic-tower': 'gloss', 'ebb-flow-table': 'gloss', 'germination-cabinet': 'metal',
   'rockwool-pallet': 'matte', 'ph-meter': 'gloss', 'ibc-tank': 'gloss', 'water-chiller': 'gloss', 'uv-filter-skid': 'gloss',
-  'harvest-cart': 'gloss', 'harvest-crates': 'gloss', 'microgreens-trays': 'gloss', 'mushroom-rack': 'metal', beehive: 'matte',
-  'strawberry-gutter': 'gloss', 'tray-seeder': 'metal', 'irrigation-manifold': 'gloss', 'climate-sensor-pole': 'gloss', 'aquaponic-tank': 'gloss',
+  'harvest-cart': 'gloss', 'harvest-crates': 'gloss', 'microgreens-trays': 'gloss', 'mushroom-rack': 'metal',
+  'strawberry-gutter': 'gloss', 'tray-seeder': 'metal', 'irrigation-manifold': 'gloss',
+  'bunk-bed': 'metal', wardrobe: 'matte', nightstand: 'matte', dresser: 'matte', footlocker: 'matte',
+  'shoe-rack': 'matte', 'laundry-hamper': 'matte', 'washing-machine': 'gloss', 'tumble-dryer': 'gloss', 'ironing-board': 'matte',
+  'laundry-cart': 'matte', 'drying-rack': 'metal', 'folded-linen': 'matte', 'detergent-shelf': 'metal', 'laundry-sink': 'metal',
+  'clothes-rail': 'matte', 'vacuum-cleaner': 'gloss', 'laundry-chute': 'metal', 'lost-and-found': 'gloss', suitcases: 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
