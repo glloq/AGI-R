@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Diagnostic « Pourquoi ? » : raisons des détecteurs, tolérance du comparateur (2026-12-03)
+
+Base `02ece5b`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/18 § 5 et § 8](engine/18-diagnostic-pourquoi.md). Points D, E et F de [docs/engine/08 § 5.2](engine/08-audit-mecanismes-physique.md). **Implémenté et testé** ; aucun effet sur le rendu ni sur le tick.
+
+- **Raisons des détecteurs** (`World.detectorReason`, lecture seule, hors du tick) : lecteur photo (pas de projecteur, aucune photo, photo sans indice, autre indice, projecteur éteint, centre de la photo sur tel objet, lue), matrice photosensible (cellules qui diffèrent du motif, une à une), plaque de poids (poids posé, poids attendu, blocs comptés), séquence (étapes reconnues, entrée attendue ensuite, remise à zéro active). Chaque raison sort du test que le tick applique : `matrixMatches` reçoit un relevé facultatif, `PushBlocks.signals()` devient la comparaison au seuil de `loads()`.
+- **Phrases** dans `src/apps/why.ts` (`detectorLines`), sous le nœud concerné de la fenêtre « Pourquoi ? » et du bloc de l'inspecteur.
+- **Tolérance du comparateur « Égal à »** : champ facultatif `tolerance` (schéma v21, introduit sur cette branche ; absent : égalité exacte), champ « Tolérance (±) » de l'inspecteur, refusé sur les autres modes.
+- **Mesures.** `npm run bench:sim` : 312 empreintes identiques à la référence ; tick sommé 224 µs au repos, 507 µs en conduite (228 et 516 µs à la passe précédente : écart sous le bruit). `play` 36,89 kB inchangé ; `session` 227,2 kB (+1,5 kB : relevés du monde) ; `why-dialog` 11,3 kB (8,4 kB avant), chargé à la demande par le Lab.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 107 fichiers, 742 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 145 réussis, 0 échec, en 9,2 min.
+- **Limites** : un capteur de lumière éteint ne dit rien de la lampe du robot ni de la projection photo ; un lecteur photo donne une raison à la fois ; non qualifié sur matériel (sans objet : aucun coût en jeu).
+
 ## Objectifs de niveau dans les données, schéma v21 (2026-12-03)
 
 Base `d28fa41`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0053](adr/0053-objectifs-de-niveau-dans-les-donnees.md). Détail : [docs/engine/19](engine/19-objectifs-de-niveau.md). **Implémenté et testé** ; aucun effet sur le rendu.

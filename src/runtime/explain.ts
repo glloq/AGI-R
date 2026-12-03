@@ -39,6 +39,24 @@ export interface ExplainNode {
   readonly ends?: readonly { readonly source: string; readonly end: PathEnd }[];
 }
 
+/**
+ * Why a detector that reads the scene gives what it gives (docs/engine/08 § 5.2 D and F): the
+ * tests the world already runs, with what they found. Read by the Lab, never by the tick.
+ */
+export type DetectorReason =
+  /**
+   * A photo reader: `read` once the right photo landed on it; else the first thing that fails,
+   * from the robot to the reader: no projector, no photo, a photo without a clue or of another
+   * clue, the projector off, then `aimed-elsewhere` with what the centre of the photo meets.
+   */
+  | { readonly type: 'photo-reader'; readonly reason: 'read' | 'no-projector' | 'projector-off' | 'no-photo' | 'no-code' | 'wrong-code' | 'aimed-elsewhere'; readonly hit?: string }
+  /** A photo matrix: the cells that differ from the pattern (`want`: lit expected), of `cells` that count. */
+  | { readonly type: 'photo-matrix'; readonly projecting: boolean; readonly cells: number; readonly wrong: readonly { readonly row: number; readonly column: number; readonly want: boolean }[] }
+  /** A weight plate: what rests on it (stacks included) against what it waits for. */
+  | { readonly type: 'weight-plate'; readonly weight: number; readonly threshold: number; readonly blocks: readonly string[] }
+  /** A sequence: how many of its steps are recognised, and whether its reset holds it. */
+  | { readonly type: 'sequence'; readonly progress: number; readonly steps: readonly string[]; readonly reset: boolean };
+
 type Wanted = boolean | 'change' | undefined;
 
 /** What each input must give for a node that must become `wanted`, and how many must change. */

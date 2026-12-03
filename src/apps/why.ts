@@ -1,6 +1,6 @@
 import { mechanismNames } from '../content/inspector-profile';
 import type { Entity, Room } from '../content/room';
-import type { ExplainNode } from '../runtime/explain';
+import type { DetectorReason, ExplainNode } from '../runtime/explain';
 import type { PathEnd } from '../runtime/optics/trace';
 import { signalText } from './signal-text';
 
@@ -22,7 +22,7 @@ function comparison(entity: Entity | undefined) {
   const rule = entity?.mechanism;
   if (rule?.type !== 'compare') return '';
   switch (rule.mode) {
-    case 'equal': return ` (attend ${rule.value})`;
+    case 'equal': return rule.tolerance ? ` (attend ${rule.value} à ${rule.tolerance} près)` : ` (attend ${rule.value})`;
     case 'at-least': return ` (attend ${rule.value} ou plus)`;
     case 'at-most': return ` (attend ${rule.value} ou moins)`;
     case 'between': return ` (attend de ${rule.value} à ${rule.max})`;
@@ -47,11 +47,84 @@ function endText(end: PathEnd, source: string, name: (id: string) => string) {
 /** Physical reasons of a node the world can give (a dark light sensor, light by light). */
 export type WhyDetail = (node: ExplainNode) => readonly { readonly light: string; readonly reason: 'lit' | 'range' | 'cone' | 'blocked' | 'off' }[];
 
+/**
+ * What the world can say of a node beyond its value: the lights of a dark light sensor, and why
+ * a detector reads what it reads (photo reader, photo matrix, weight plate, sequence).
+ */
+export interface WhySources {
+  readonly lights?: WhyDetail;
+  readonly detector?: (node: ExplainNode) => DetectorReason | undefined;
+}
+
 const lightReasons = { lit: 'l’éclaire', off: 'éteinte', range: 'trop loin', cone: 'ne pointe pas vers lui', blocked: 'masquée par un obstacle' } as const;
 
-export function whyLines(room: Pick<Room, 'entities'>, tree: ExplainNode, detail?: WhyDetail): WhyLine[] {
+/** Cells listed one by one before the sentence only counts the rest. */
+const CELLS_SHOWN = 6;
+
+/**
+ * A detector's reason in words. `ok`: the line states something that holds; otherwise it is what
+ * stands in the way. `id`: an object the line points at.
+ */
+export function detectorLines(room: Pick<Room, 'entities'>, node: Pick<ExplainNode, 'id'>, reason: DetectorReason): { text: string; ok: boolean; id?: string }[] {
   const entities = new Map(room.entities.map(entity => [entity.id, entity]));
   const name = (id: string) => entities.get(id)?.label ?? id;
+  switch (reason.type) {
+    case 'photo-reader': {
+      const reader = entities.get(node.id)?.mechanism;
+      const code = reader?.type === 'photo-reader' ? reader.code : undefined;
+      const clue = room.entities.find(entity => entity.mechanism?.type === 'photo-clue' && entity.mechanism.code === code);
+      const expected = clue ? `la photo de « ${clue.label} »` : 'la photo de son indice';
+      switch (reason.reason) {
+        case 'read': return [{ text: 'la bonne photo a été projetée dessus', ok: true }];
+        case 'no-projector': return [{ text: 'le robot n’a pas de projecteur dans ce niveau', ok: false }];
+        case 'no-photo': return [clue ? { text: `aucune photo à projeter (attend ${expected})`, ok: false, id: clue.id } : { text: `aucune photo à projeter (attend ${expected})`, ok: false }];
+        case 'projector-off': return [{ text: 'la bonne photo est prête', ok: true }, { text: 'le projecteur est éteint', ok: false }];
+        case 'no-code': return [clue ? { text: `la photo projetée ne montre aucun indice (attend ${expected})`, ok: false, id: clue.id } : { text: `la photo projetée ne montre aucun indice (attend ${expected})`, ok: false }];
+        case 'wrong-code': return [clue ? { text: `la photo projetée montre un autre indice (attend ${expected})`, ok: false, id: clue.id } : { text: `la photo projetée montre un autre indice (attend ${expected})`, ok: false }];
+        case 'aimed-elsewhere': return [
+          { text: 'la bonne photo est projetée', ok: true },
+          reason.hit === undefined ? { text: 'son centre ne tombe sur aucun objet', ok: false }
+            : { text: `son centre tombe sur « ${name(reason.hit)} », pas sur le lecteur`, ok: false, id: reason.hit },
+        ];
+      }
+      break;
+    }
+    case 'photo-matrix': {
+      if (!reason.wrong.length) return [{ text: `les ${reason.cells} cellules correspondent au motif`, ok: true }];
+      const shown = reason.wrong.slice(0, CELLS_SHOWN).map(cell => `ligne ${cell.row + 1} colonne ${cell.column + 1} (${cell.want ? 'sombre, attendue éclairée' : 'éclairée, attendue sombre'})`);
+      const more = reason.wrong.length - shown.length;
+      const count = reason.wrong.length === 1 ? `1 cellule sur ${reason.cells} ne correspond pas` : `${reason.wrong.length} cellules sur ${reason.cells} ne correspondent pas`;
+      return [
+        ...(reason.projecting ? [] : [{ text: 'aucune photo n’est projetée', ok: false }]),
+        { text: `${count} : ${shown.join(' ; ')}${more > 0 ? ` ; et ${more} de plus` : ''}`, ok: false },
+      ];
+    }
+    case 'weight-plate': {
+      const enough = reason.weight >= reason.threshold;
+      const blocks = reason.blocks.length ? ` (${reason.blocks.map(id => `« ${name(id)} »`).join(', ')})` : '';
+      return [{
+        text: reason.blocks.length ? `poids posé : ${reason.weight} pour ${reason.threshold} attendu${reason.threshold > 1 ? 's' : ''}${blocks}` : `aucun bloc posé (poids attendu : ${reason.threshold})`,
+        ok: enough,
+      }];
+    }
+    case 'sequence': {
+      const total = reason.steps.length;
+      if (reason.progress >= total) return [{ text: `suite reconnue (${total} sur ${total})`, ok: true }];
+      const next = reason.steps[reason.progress]!;
+      const order = reason.steps.map(step => portNames[step] ?? step).join(', ');
+      return [
+        ...(reason.reset ? [{ text: 'la remise à zéro est active : la suite ne peut pas avancer', ok: false }] : []),
+        { text: `suite : ${reason.progress} sur ${total} reconnue${reason.progress > 1 ? 's' : ''}, attend ensuite l’${portNames[next] ?? next} (ordre : ${order})`, ok: false },
+      ];
+    }
+  }
+  return [];
+}
+
+export function whyLines(room: Pick<Room, 'entities'>, tree: ExplainNode, detail?: WhyDetail | WhySources): WhyLine[] {
+  const entities = new Map(room.entities.map(entity => [entity.id, entity]));
+  const name = (id: string) => entities.get(id)?.label ?? id;
+  const sources: WhySources = typeof detail === 'function' ? { lights: detail } : detail ?? {};
   const lines: WhyLine[] = [];
   const walk = (node: ExplainNode, depth: number, port?: string) => {
     const entity = entities.get(node.id);
@@ -71,8 +144,15 @@ export function whyLines(room: Pick<Room, 'entities'>, tree: ExplainNode, detail
       if (!node.ends.length && node.blocking) lines.push({ depth: depth + 1, text: 'aucun rayon ne l’atteint', state: 'cause' });
       for (const item of node.ends) lines.push({ depth: depth + 1, text: endText(item.end, item.source, name), state: item.end.reason === 'received' ? 'ok' : 'cause' });
     }
-    if (node.type === 'light-sensor' && node.blocking && detail) {
-      const lights = detail(node);
+    // What a detector found, said once: where the node blocks it is where to act.
+    const reason = node.repeated ? undefined : sources.detector?.(node);
+    if (reason) {
+      for (const item of detectorLines(room, node, reason)) {
+        lines.push({ depth: depth + 1, ...(item.id ? { id: item.id } : {}), text: item.text, state: item.ok ? (node.blocking ? 'plain' : 'ok') : node.blocking ? 'cause' : 'plain' });
+      }
+    }
+    if (node.type === 'light-sensor' && node.blocking && sources.lights) {
+      const lights = sources.lights(node);
       if (!lights.length) lines.push({ depth: depth + 1, text: 'aucune lumière dans ce niveau', state: 'cause' });
       for (const item of lights) lines.push({ depth: depth + 1, id: item.light, text: `lumière « ${name(item.light)} » : ${lightReasons[item.reason]}`, state: item.reason === 'lit' ? 'ok' : 'cause' });
     }
@@ -130,7 +210,7 @@ export function whySummary(tree: ExplainNode, count: number) {
 }
 
 /** The lines as a list (indentation by depth, state as a data attribute for the styles and tests). */
-export function whyList(room: Pick<Room, 'entities'>, tree: ExplainNode, select?: (id: string) => void, detail?: WhyDetail) {
+export function whyList(room: Pick<Room, 'entities'>, tree: ExplainNode, select?: (id: string) => void, detail?: WhyDetail | WhySources) {
   const list = document.createElement('ul');
   list.className = 'why-tree';
   for (const line of whyLines(room, tree, detail)) {

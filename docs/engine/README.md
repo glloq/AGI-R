@@ -20,7 +20,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L03 | Compilateur de niveau (manifeste versionné, invalidation) | aucun gain de temps visé ; 78 salles vérifiées contre docs/03 | Implémenté et testé |
 | L16 | Onglet « Moteur & performances » du Lab, schéma v20 | — | Implémenté et testé (unitaire et navigateur) |
 | L12 | Objectifs de niveau dans les données (schéma v21) : étapes écrites dans le Lab, suivies par le monde, expliquées par « Pourquoi ? » | 312 empreintes de simulation identiques ; coût du tick dans le bruit ; `play` inchangé | Implémenté et testé (unitaire et navigateur) |
-| L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers et des capteurs de lumière | aucun coût en jeu (calculé à la demande) | Implémenté et testé (unitaire et navigateur) |
+| L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers, des capteurs de lumière, des lecteurs photo, des matrices, des plaques de poids et des séquences ; tolérance facultative du comparateur « Égal à » | aucun coût en jeu (calculé à la demande) ; 312 empreintes identiques ; `play` inchangé | Implémenté et testé (unitaire et navigateur) |
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
 | L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
 | L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
@@ -69,10 +69,10 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 |---|---|
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
-| `npm test` | 104 fichiers, 722 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi (105 fichiers, 2,7 Mo dans `dist/` ; `three` 594,63 kB ; `session` 222,63 kB ; `play` 36,89 kB, inchangé : le Player ne contient pas le diagnostic ; `why-dialog` 6,49 kB, chargé à la demande par le Lab) |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | à `666e656` : 135 réussis, 1 échec en 8,5 min. L'échec était l'ancien test « une seule lampe », qui attendait l'absence d'ombre de la lampe du robot en Éco dans une salle sombre ; l'ADR 0045 § 2 demande cette ombre, l'attente a été mise à jour. Les six tests concernés (les quatre de `engine-settings.spec.ts`, « une seule lampe », « sources lumineuses ») passent ensuite. Passe complète après ces corrections, sur le code de `a6db493` : 138 réussis, 0 échec, en 8,2 min. Passe complète avec le diagnostic « Pourquoi ? », la première correction de fuite et le préchauffage réduit : 140 réussis, 0 échec, en 8,6 min. **Dernière passe complète, avec l'environnement de reflets par visite et son test : 141 réussis, 0 échec, en 8,7 min.** |
-| `npm run bench:sim` | 312 empreintes d'état final identiques à la référence |
+| `npm test` | 107 fichiers, 742 tests réussis, 2 ignorés (Blender absent) |
+| `npm run build` | réussi (`session` 227,17 kB ; `play` 36,89 kB, inchangé depuis le début de la mission : le Player ne contient ni le diagnostic ni l'édition des objectifs ; `why-dialog` 11,30 kB et `level-dialog` chargés à la demande par le Lab) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | **dernière passe complète : 145 réussis, 0 échec, en 9,2 min** (144 à la passe précédente ; l'historique des passes est dans [docs/STATUS.md](../STATUS.md)) |
+| `npm run bench:sim` | 312 empreintes d'état final identiques à la référence (tick sommé 224 µs au repos, 507 µs en conduite) |
 
 ## Risques ouverts
 

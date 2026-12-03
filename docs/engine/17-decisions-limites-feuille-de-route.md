@@ -27,6 +27,7 @@
 | D21 | Au repos, la boucle dort jusqu'à la passe suivante ; une entrée la réveille ; en dessin, rien ne change | Réveils 60 → ≈ 20 par seconde, travail natif −19 à −31 % ; 141 tests navigateur inchangés | [11 § 9](11-benchmarks.md), `tests/e2e/rest.spec.ts` |
 | D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-physique.md) |
 | D23 | Objectifs de niveau dans la salle (schéma v21) : des références à des signaux, suivies par le monde, lues par le Lab ; jamais lues par la simulation | 312 empreintes identiques, tick dans le bruit, `play` inchangé | [19](19-objectifs-de-niveau.md), ADR 0053 |
+| D24 | Les raisons d'un détecteur (lecteur photo, matrice, plaque de poids, séquence) sortent du test que le tick applique, par une lecture seule hors du tick ; la tolérance du comparateur est un champ facultatif, sans nouveau mode | Aucun second calcul à tenir en accord ; 312 empreintes identiques ; `play` inchangé (36,89 kB) | [18 § 5 et § 8](18-diagnostic-pourquoi.md) |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -50,7 +51,7 @@
 - **Capteurs réévalués à chaque tick**, `getObjectByName` par optique et par image, diagnostics de la session recalculés par passe : relevés, non traités, coût sous le seuil de mesure.
 - **Les deux anomalies de chargement de l'audit sont instruites** : 59 programmes en Éco sur B06 (artefact du protocole court, [11 § 7](11-benchmarks.md)) ; tâche de 1,8 s en Qualité (environnement de reflets filtré par la carte, [11 § 8](11-benchmarks.md)). Reste : la première salle en Qualité d'une visite paie encore cette construction, jamais mesurée sur une vraie carte.
 - **Allers-retours de salles** mesurés dans le Lab en essai, sur une paire de salles, dans les trois profils ; ni le Player, ni le mode édition.
-- **Diagnostic « Pourquoi ? »** : pas de raison détaillée pour les lecteurs photo, les matrices et les plaques de poids ([18](18-diagnostic-pourquoi.md)).
+- **Diagnostic « Pourquoi ? »** : un capteur de lumière éteint ne dit rien de la lampe du robot ni de la projection photo qui pourraient l'éclairer ; un lecteur photo donne une raison à la fois ([18 § 6](18-diagnostic-pourquoi.md)).
 - **Régulateur de résolution** réglé sans matériel réel.
 - **Onglet du Lab** : pas de section « Harmonisation graphique », pas de comparaison de profils dans la vue.
 
@@ -70,7 +71,7 @@
 | L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; préchauffage réduit d'un tiers ; environnement de reflets construit une fois par visite ; mesurés et testés | [11 § 7 et § 8](11-benchmarks.md), [04 § 5](04-audit-cpu-gpu-memoire.md) |
 | L10 | Physique et mécanismes | **Partiel** : index, déterminisme prouvé | [11 § 4](11-benchmarks.md) |
 | L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
-| L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » (graphe, lasers, capteurs de lumière) et objectifs dans les données (schéma v21) implémentés et testés ; raisons des lecteurs photo, matrices et plaques non faites | [18](18-diagnostic-pourquoi.md), [19](19-objectifs-de-niveau.md), ADR 0050, ADR 0053 |
+| L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » (graphe, lasers, capteurs de lumière) et objectifs dans les données (schéma v21) implémentés et testés ; raisons des lecteurs photo, matrices, plaques de poids et séquences, tolérance du comparateur « Égal à » : implémentées et testées. Reste : montrer ou non les objectifs au joueur (décision de conception) | [18](18-diagnostic-pourquoi.md), [19](19-objectifs-de-niveau.md), ADR 0050, ADR 0053 |
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, implémentés et testés | [13](13-contrat-ordonnanceur.md) |
 | L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : quatre règles ajoutées, outil de mesure des allers-retours, test court dans la suite | [14](14-contrat-ressources.md) |
@@ -83,6 +84,6 @@
 2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
 3. **Première salle en Qualité** : mesurer la construction de l'environnement sur une vraie carte, puis décider entre le garder, le réduire à 128 px ou le livrer précalculé (les deux derniers changent l'image ou le poids du téléchargement).
 4. **Allers-retours dans le Player et en édition** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
-5. **V6** : projecteur à disquette (V7, les objectifs dans les données, est fait) ; raisons détaillées des lecteurs photo, matrices et plaques de poids ; décider si le joueur voit les objectifs.
+5. **V6** : projecteur à disquette (V7, les objectifs dans les données, est fait ; les raisons détaillées des lecteurs photo, matrices, plaques de poids et séquences aussi) ; décider si le joueur voit les objectifs.
 6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
 7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.

@@ -4,6 +4,7 @@ import { Consoles } from './consoles';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
+import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { defaultPositions, positionAt } from '../content/positions';
@@ -600,7 +601,7 @@ export class World {
    * reaches it and the photo is bright there (authored picture content, never captured pixels;
    * light of unknown content counts as bright). True when every cell matches the pattern.
    */
-  private matrixMatches(matrix: Entity) {
+  private matrixMatches(matrix: Entity, wrong?: (row: number, column: number, want: boolean) => void) {
     const mechanism = matrix.mechanism;
     if (mechanism?.type !== 'photo-matrix') return false;
     const projections = this.projections;
@@ -610,6 +611,7 @@ export class World {
     const [w, h, d] = matrix.size;
     const extent: [number, number] = axis === 0 ? [d, h] : axis === 1 ? [w, d] : [w, h];
     const centre = this.position(matrix);
+    let matches = true;
     for (let row = 0; row < mechanism.rows; row++) {
       for (let column = 0; column < mechanism.columns; column++) {
         const want = mechanism.pattern[row * mechanism.columns + column];
@@ -623,10 +625,57 @@ export class World {
           const brightness = (contentLuminance(content, hit.slide, this.projector.flip) ?? 1) * Math.max(...hit.rgb);
           return brightness >= 0.5;
         });
-        if (lit !== (want === '1')) return false;
+        if (lit === (want === '1')) continue;
+        // The tick stops at the first cell that differs; the diagnostic wants them all.
+        if (!wrong) return false;
+        wrong(row, column, want === '1');
+        matches = false;
       }
     }
-    return true;
+    return matches;
+  }
+
+  /**
+   * Why a detector reads what it reads (Lab diagnostic, never called by the tick): the tests of
+   * the tick itself, with what they found. Undefined for an entity that has no such reason.
+   */
+  detectorReason(id: string): DetectorReason | undefined {
+    const entity = this.entities.get(id);
+    const mechanism = entity?.mechanism;
+    if (!entity || !mechanism) return undefined;
+    if (mechanism.type === 'photo-reader') {
+      const reason = (): Extract<DetectorReason, { type: 'photo-reader' }> => {
+        if (this.active(id)) return { type: 'photo-reader', reason: 'read' };
+        if (!this.can('projector')) return { type: 'photo-reader', reason: 'no-projector' };
+        // The photo that would be projected (the projector never stays on without one).
+        const projected = this.projector.projected;
+        if (!projected) return { type: 'photo-reader', reason: 'no-photo' };
+        if (!projected.code) return { type: 'photo-reader', reason: 'no-code' };
+        if (projected.code !== mechanism.code) return { type: 'photo-reader', reason: 'wrong-code' };
+        if (!this.projector.on) return { type: 'photo-reader', reason: 'projector-off' };
+        const frame = this.projectorFrame;
+        const hit = followRay(this.photoScene, frame.origin, frame.forward).hit?.entity;
+        return hit === undefined ? { type: 'photo-reader', reason: 'aimed-elsewhere' } : { type: 'photo-reader', reason: 'aimed-elsewhere', hit };
+      };
+      return reason();
+    }
+    if (mechanism.type === 'photo-matrix') {
+      const wrong: { row: number; column: number; want: boolean }[] = [];
+      this.matrixMatches(entity, (row, column, want) => wrong.push({ row, column, want }));
+      return { type: 'photo-matrix', projecting: this.projections.length > 0, cells: [...mechanism.pattern].filter(cell => cell !== '?').length, wrong };
+    }
+    if (mechanism.type === 'weight-plate') {
+      const load = this.blocks.load(id);
+      return load && { type: 'weight-plate', ...load };
+    }
+    if (mechanism.type === 'sequence') {
+      const found = this.sequences.find(item => item.id === id);
+      return found && {
+        type: 'sequence', progress: found.sequence.state.progress, steps: mechanism.steps,
+        reset: this.signals.get(found.sources.get('reset') ?? '') === true,
+      };
+    }
+    return undefined;
   }
 
   active(id: string): boolean {

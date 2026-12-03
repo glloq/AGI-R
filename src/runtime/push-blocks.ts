@@ -43,10 +43,10 @@ export class PushBlocks {
   }
 
   /**
-   * Plates active when the blocks on them weigh enough. A block counts when it rests on the plate,
-   * or on a block that counts (a stack built by pushing a block off a ledge onto another).
+   * What rests on each weight plate. A block counts when it rests on the plate, or on a block
+   * that counts (a stack built by pushing a block off a ledge onto another).
    */
-  signals() {
+  private loads() {
     const placed = this.blocks.map(block => ({ block, at: this.positions.get(block.id) ?? block.position }));
     const footprint = (a: Position, sizeA: Position, b: Position, sizeB: Position) =>
       Math.abs(a[0] - b[0]) < (sizeA[0] + sizeB[0]) / 2 - EPSILON && Math.abs(a[2] - b[2]) < (sizeA[2] + sizeB[2]) / 2 - EPSILON;
@@ -70,8 +70,19 @@ export class PushBlocks {
       }
       let weight = 0;
       for (const { block } of counted) if (block.mechanism?.type === 'push-block') weight += block.mechanism.weight;
-      return [plate.id, plate.mechanism?.type === 'weight-plate' && weight >= plate.mechanism.threshold] as const;
+      return { plate, weight, threshold: plate.mechanism?.type === 'weight-plate' ? plate.mechanism.threshold : Infinity, blocks: [...counted].map(({ block }) => block.id) };
     });
+  }
+
+  /** Plates active when the blocks on them weigh enough. */
+  signals() {
+    return this.loads().map(({ plate, weight, threshold }) => [plate.id, weight >= threshold] as const);
+  }
+
+  /** The load of one plate (Lab diagnostic, never called by the tick). */
+  load(id: string) {
+    const found = this.loads().find(({ plate }) => plate.id === id);
+    return found && { weight: found.weight, threshold: found.threshold, blocks: found.blocks };
   }
 
   intersectsMovedActuator(before: Locate, after: Locate) {

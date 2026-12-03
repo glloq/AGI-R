@@ -82,7 +82,7 @@ export const mechanismFields: MechanismFields = {
   or: {},
   xor: {},
   sum: {},
-  compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur') },
+  compare: { mode: custom('Comparateur'), value: custom('Comparateur'), max: custom('Comparateur'), values: custom('Comparateur'), tolerance: custom('Comparateur') },
   plate: {},
   zone: {},
   'push-block': { weight: custom('Bloc à pousser') },

@@ -139,8 +139,11 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('compare'), mode: z.enum(['equal', 'at-least', 'at-most', 'between', 'one-of']),
     value: z.optional(num(-100000, 100000)), max: z.optional(num(-100000, 100000)), values: z.optional(list(num(-100000, 100000), 1, 32)),
+    /** « Égal à » within this margin (v21); absent: exactly equal, as before. */
+    tolerance: z.optional(num(0, 100000)),
   }).check(z.refine(item => item.mode === 'one-of' ? item.values !== undefined : item.value !== undefined && (item.mode !== 'between' || (item.max !== undefined && item.max >= item.value)),
-    'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).')),
+    'Comparateur : une valeur (et un maximum pour « entre », une liste pour « l’un de »).'),
+  z.refine(item => item.tolerance === undefined || item.mode === 'equal', 'Comparateur : la tolérance ne vaut que pour « égal à ».')),
   z.strictObject({ type: z.literal('plate') }),
   /** Invisible trigger volume (shown in the editor only): active while the robot is inside. */
   z.strictObject({ type: z.literal('zone') }),

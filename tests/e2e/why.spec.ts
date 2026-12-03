@@ -48,3 +48,17 @@ test('Lab : « Pourquoi ? » nomme ce qui bloque une porte, en essai puis en éd
   // The switch receives nothing: no question to ask.
   await expect(start).toBeHidden();
 });
+
+test('Lab : « Pourquoi ? » dit ce qu’une plaque de poids pèse et ce qu’elle attend', async ({ page }) => {
+  await page.goto('./?page=studio&scene=weight');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Pourquoi ?' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pourquoi ?' });
+  await dialog.locator('[data-why-target]').selectOption('weight-1-gate');
+  await expect(dialog.locator('[data-why-summary]')).toHaveAttribute('data-why-summary', 'blocking');
+  // The plate is where to act, and the line under it says by how much.
+  const causes = dialog.locator('[data-why-state="cause"]');
+  await expect(causes).toHaveCount(2);
+  await expect(causes.first()).toHaveAttribute('data-why-entity', 'weight-1-weigh');
+  await expect(causes.nth(1)).toHaveText('aucun bloc posé (poids attendu : 2)');
+});

@@ -1474,6 +1474,16 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   const comparator = room.entities.find((entity: { id: string; mechanism?: { type: string } }) => entity.mechanism?.type === 'compare' && entity.id.startsWith('compare'));
   expect(comparator.mechanism).toEqual({ type: 'compare', mode: 'equal', value: 2 });
   expect(room.links).toEqual(expect.arrayContaining([{ from: 'lever', to: comparator.id, input: 'in' }, { from: comparator.id, to: 'lever-lamp', input: 'in' }]));
+  // « Égal à » accepts a margin, written in the room only when it is not zero; another mode drops it.
+  await expect(settings.getByLabel('Tolérance (±)')).toHaveValue('0');
+  await settings.getByLabel('Tolérance (±)').fill('0.5');
+  await settings.getByLabel('Tolérance (±)').blur();
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === comparator.id).mechanism).toEqual({ type: 'compare', mode: 'equal', value: 2, tolerance: 0.5 });
+  await settings.getByLabel('Actif quand le nombre reçu est').selectOption('at-least');
+  await expect(settings.getByLabel('Tolérance (±)')).toBeHidden();
+  room = await downloadRoom(page);
+  expect(room.entities.find((entity: { id: string }) => entity.id === comparator.id).mechanism).toEqual({ type: 'compare', mode: 'at-least', value: 2 });
   // A lens turned by a lever: its positions, regular, then one value per step.
   await page.goto('./?page=studio&scene=lentilles');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);

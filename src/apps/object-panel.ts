@@ -903,6 +903,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     max.dataset.field = 'max';
     const values = el('input', { value: (mechanism.values ?? [mechanism.value ?? 1]).join(', ') });
     values.dataset.field = 'values';
+    const tolerance = el('input', { type: 'number', step: 'any', min: '0', value: String(mechanism.tolerance ?? 0), title: '0 : exactement égal. Utile pour un nombre qui n’est pas un cran : une somme, une transmission.' });
+    tolerance.dataset.field = 'tolerance';
+    const toleranceField = field('Tolérance (±)', tolerance);
+    toleranceField.hidden = mechanism.mode !== 'equal';
     const valueField = field(mechanism.mode === 'between' ? 'De' : 'Nombre', value);
     const maxField = field('À', max);
     const valuesField = field('Nombres (séparés par des virgules)', values);
@@ -914,12 +918,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const list = values.value.split(/[,;\s]+/).map(Number).filter(Number.isFinite);
       const next = chosen === 'one-of' ? { mode: chosen, values: list.length ? list : [value.valueAsNumber || 1] }
         : chosen === 'between' ? { mode: chosen, value: value.valueAsNumber, max: Math.max(value.valueAsNumber, max.valueAsNumber) }
-          : { mode: chosen, value: value.valueAsNumber };
+          : chosen === 'equal' && tolerance.valueAsNumber > 0 ? { mode: chosen, value: value.valueAsNumber, tolerance: tolerance.valueAsNumber }
+            : { mode: chosen, value: value.valueAsNumber };
       update(entity.id, item => ({ ...item, mechanism: { type: 'compare', ...next } }) as Entity);
       void render(true);
     };
-    mode.onchange = value.onchange = max.onchange = values.onchange = save;
-    return el('section', {}, el('h3', {}, 'Comparateur'), field('Actif quand le nombre reçu est', mode), valueField, maxField, valuesField);
+    mode.onchange = value.onchange = max.onchange = values.onchange = tolerance.onchange = save;
+    return el('section', {}, el('h3', {}, 'Comparateur'), field('Actif quand le nombre reçu est', mode), valueField, toleranceField, maxField, valuesField);
   }
 
   /** Names of steps (selector, step button): one field each, removable, applied when left. */

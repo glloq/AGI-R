@@ -31,7 +31,7 @@ export function whyBlock(world: World, id: string, select?: (id: string) => void
   const summary = document.createElement('p');
   summary.dataset.whySummary = tree.blocking ? 'blocking' : 'ok';
   summary.textContent = wanted === null ? 'Valeurs reçues par cet objet.' : whySummary(tree, causes(tree).length);
-  block.append(summary, whyList(room, tree, select, node => world.lightReasons(node.id)));
+  block.append(summary, whyList(room, tree, select, { lights: node => world.lightReasons(node.id), detector: node => world.detectorReason(node.id) }));
   return block;
 }
 
