@@ -32,6 +32,7 @@ L’en-tête contient, dans l’ordre :
 - **Plan** (en édition seulement) ;
 - **Éditer / Tester** ;
 - **Éclairage** (en édition seulement) ;
+- **Animer** (en édition seulement) : animations, convoyeurs, séquences et cinématiques, sans code ([guide](docs/40-guide-animations.md)) ;
 - **Aide** (?) et **Réglages** (⚙).
 
 Guide complet : [AGI-R Studio](docs/20-agir-studio.md).
@@ -170,6 +171,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
 - Création :
   - [AGI-R Studio](docs/20-agir-studio.md) ;
   - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
+  - [atelier d’animation](docs/39-atelier-animation.md) et [guide des animations](docs/40-guide-animations.md) ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;

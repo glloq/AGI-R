@@ -10,6 +10,8 @@ Dix outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matérie
 | Simulation | `AGI_R_BENCH_LABEL=<nom> npm run bench:sim` (quelques scènes seulement : `AGI_R_BENCH_ONLY=clé,clé`, sortie facultative dans `AGI_R_BENCH_OUT`) | µs par tick dans 79 salles × 4 modes (repos, conduite, + lampe, + projecteur), µs des requêtes d'une image, octets alloués par tick, **empreinte de l'état final** | `data/sim-bench-<nom>.json` |
 | Rendu | `npm run build && AGI_R_CHROMIUM=… node tools/engine-audit/render-bench.mjs <nom> [--profiles …] [--scenarios …] [--protocol short\|full] [--adaptive]` | B01–B06 par profil : img/s, intervalles, CPU, appels, triangles, programmes liés, contextes, tâches longues, passes hors écran, textures, tas | `data/render-bench-<nom>.json` |
 | Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |
+| Animations (processeur) | `AGI_R_BENCH_LABEL=<nom> npm run bench:anim` (une famille : `AGI_R_BENCH_KINDS=mixed` ; fonctions qui allouent : `AGI_R_BENCH_ALLOC=mixed/500`) | 0 à 500 valeurs animées par famille : µs par tick, µs par image (moyenne, p95, p99), écritures, octets alloués par image, ouverture | `data/animation-bench[-<nom>].json` |
+| Animations (page) | `npm run build && node tools/engine-audit/animation-browser.mjs <nom> [--profiles eco,normal] [--seconds 10]` | ANIM-06 de 0 à 500 valeurs : images dessinées par seconde, script, ramasse-miettes, appels de dessin, triangles, objets WebGL, tas ; mode « Animer » au repos et en aperçu | `data/animation-browser[-<nom>].json` |
 | Recensement du préchauffage | `node tools/engine-audit/warmup-census.mjs <nom> [--scene showcase] [--profiles …]` | programmes liés jusqu'à la fin du préchauffage, par jeu de lumières, sources liées plusieurs fois | `data/warmup-census-<nom>.json` |
 | Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
 | Appels de dessin en jeu | `node tools/engine-audit/draw-calls.mjs <nom> [--scenes …] [--profiles …] [--seconds 6] [--passes 2] [--dist <copie de dist>]` | appels de dessin par image (minimum, maximum, moyenne sur un tour complet du robot), triangles, images par seconde, script par image ; `--dist` sert une autre construction pour comparer deux révisions | `data/draw-calls-<nom>.json` |
@@ -339,6 +341,10 @@ La vue d'édition ne préchauffe aucun shader : ceux des programmes compilés po
 - **`photo-masques` en « Économique »** : un tiers des pixels diffère. Vu sur les captures : l'ombre du soleil sur le sol, que « Économique » ne dessine pas par règle ([docs/03](../03-performance.md) : ni le soleil ni la lampe du robot n'y projettent d'ombre ; seules restent les ombres demandées par l'auteur). Les cadres, le filtre, la matrice et les panneaux sont identiques. Aucun indice n'est en cause.
 - **Limite** : une vue par scène, au départ. Les états révélés (marquage sous projection, photo projetée, capteur éclairé) ne sont pas comparés ici ; ils le sont un par un dans la suite du navigateur (filtrage de l'ombre-indice, projection gardée en « Économique », veilleuses dans les trois profils). Les nombres signalent un écart, seul un œil dit si un indice reste lisible : `--shots` écrit les images.
 
+## 20. Atelier d'animation
+
+Mesures et lecture dans [docs/39 § 12](../39-atelier-animation.md) : coût du moteur d'animation de 0 à 500 valeurs (processeur seul), optimisation faite pendant le lot (image 408 → 201 µs et 362 → 91 ko alloués pour 500 valeurs ; tick 1 852 → 112 µs pour 125 solides simulés), page en rendu logiciel (20 images par seconde tenues, 0 au repos), scènes existantes avant et après (316 états finaux identiques, B01 à B06 inchangés), allers-retours sans fuite d'objet graphique.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -346,6 +352,7 @@ La vue d'édition ne préchauffe aucun shader : ceux des programmes compilés po
 | Firefox (tous scénarios) | NON MESURÉ |
 | Intel HD 4400 / HD 520, 1080p, protocole complet | NON MESURÉ — condition de qualification de L06 et L14 |
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
+| Animations : coût d'un objet animé sorti des lots statiques, mises à jour des cartes d'ombre par objet qui bouge, session longue, onglet masqué pendant une cinématique | NON MESURÉ ([39 § 12.7](../39-atelier-animation.md)) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ sur B02 (scène « Une seule lampe », exigé par l'ADR 0045). Mesuré en « Normal » sur trois scènes sombres du Lab : passe d'ombre sans effet mesurable (§ 17) ; en « Économique », la lampe n'y a pas de créneau d'ombre |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
 | Allers-retours de salles : autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai ; § 18.1 : Lab en édition ; Démo ↔ Hauteurs ; § 18 : Player, atelier ↔ annexe) |
