@@ -358,14 +358,14 @@ Limites du lot 9 :
 - Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
 - Robots et drone sont immobiles : aucune animation ni articulation pilotée.
 
-## Lot 10 : sanitaires et structure, validé sauf WC et urinoir (troisième passage)
+## Lot 10 : sanitaires et structure, validé sauf le WC (quatrième passage)
 
-Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)). Second passage : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Au second passage, les deux sont jugés « pas assez réalistes » ([compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json)) ; troisième passage : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`).
+Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes « Autres pièces » et « Structure » ci-dessous) ; sans doublon du lavabo, de la douche de sécurité, du pilier, de la poutre, des tuyaux, de l’échelle, de la porte industrielle ni du rideau métallique. Aucune mécanique nouvelle : la porte coupe-feu reprend `door` et `slider` comme la porte industrielle. Page de revue : [Nouveaux modèles, lot 10](https://claude.ai/artifact/214AP3xZq7JNqX9HRZ2XBf) (verdicts dans la collection `verdicts-decor-10`). Premier passage : dix-huit « OK » ; cuvette et urinoir à refaire, sans note ([compte rendu](reviews/2026-12-03-lot-10-nouveaux-modeles.json)). Second passage : [Lots 10 à 13 — second passage](https://claude.ai/artifact/9eLD3B1TfzsoLXssj6fPZh) (collection `verdicts-decor-10-13b`), ancienne forme à côté de la nouvelle. Au second passage, les deux sont jugés « pas assez réalistes » ([compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json)) ; troisième passage : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`). Urinoir « OK » ; WC à alléger ([compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json)) ; quatrième passage : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 526 | décor | WC à réservoir attenant : cuvette galbée sur pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible, cache-vis | 🟡 troisième passage |
-| Urinoir mural (`urinal`) | 0,40 × 0,80 × 0,35 | 342 | décor | Mural à capot : cuve galbée, grande ouverture en façade, lèvre, fond et bonde, robinet de chasse apparent sortant du mur | 🟡 troisième passage |
+| WC au sol (`toilet`) | 0,40 × 0,80 × 0,70 | 298 | décor | WC à réservoir attenant : cuvette galbée sur pied évasé, lunette, abattant relevé contre le réservoir, double chasse, robinet d’arrêt et flexible | 🟡 quatrième passage |
+| Urinoir mural (`urinal`) | 0,40 × 0,80 × 0,35 | 342 | décor | Mural à capot : cuve galbée, grande ouverture en façade, lèvre, fond et bonde, robinet de chasse apparent sortant du mur | ✅ |
 | Meuble vasque double (`sink-counter`) | 1,40 × 0,95 × 0,55 | 186 | décor | Quatre portes, plan clair, deux vasques avec bonde, deux mitigeurs, crédence | ✅ |
 | Cabine de WC (`toilet-cubicle`) | 0,90 × 2,00 × 1,50 | 161 | voyant (`lamp`) | Le témoin « occupé » du verrou rougeoie sur signal ; cloisons sur pieds, porte et pictogramme | ✅ |
 | Sèche-mains mural (`hand-dryer`) | 0,30 × 0,30 × 0,20 | 62 | décor | Capot à ouïes, fenêtre du capteur, buse de sortie | ✅ |
@@ -385,7 +385,7 @@ Demandé par le concepteur le 2026-12-03 (« washrooms & structure », pistes «
 | Colonne sèche (`dry-riser`) | 0,50 × 0,60 × 0,30 | 218 | décor | Coffret rouge ouvert, colonne et collecteur, deux raccords laiton bouchés, plaque | ✅ |
 | Fenêtre d’atelier (`industrial-window`) | 1,50 × 1,20 × 0,12 | 142 | décor | Châssis acier à douze carreaux dépolis, un ouvrant basculé, appui | ✅ |
 
-Total du lot : 3 429 triangles pour vingt modèles, 171 en moyenne ; le plus lourd est le WC (526, sous le budget de 600).
+Total du lot : 3 201 triangles pour vingt modèles, 160 en moyenne ; le plus lourd est l’échelle à crinoline (464, sous le budget de 600).
 
 Placement dans le Studio :
 

@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## WC allégé, `main` avancée (2026-12-03)
+
+Base `6ef08d6`, branche `claude/eloquent-volta-838q3s`. Troisième passage : [compte rendu](reviews/2026-12-03-wc-urinoir-troisieme-passage.json). Page de revue : [WC — quatrième passage](https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2) (collection `verdicts-decor-10-13d`).
+
+**État : urinoir et papiers validés ; WC allégé, en attente de verdict ; chenille de rechange toujours sans verdict. Rien n’est qualifié sur matériel.**
+
+- **Troisième passage.** Urinoir « OK ». WC : « réduire polygones ».
+- **WC allégé.** Dix côtés au lieu de seize, un anneau du pied en moins, charnières et cache-vis retirés, bouton de chasse en une pièce. 548 → 310 triangles, 298 après faces cachées ; même silhouette.
+- **Vérification sur ce commit.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
+  - Audit : aucune face superposée visible.
+  - `npm run test:e2e` (`--workers 3`) : E2E_RESULT.
+- **`main`.** Avancée en avance rapide à la demande du concepteur. Le WC (forme allégée) et la chenille de rechange y restent marqués 🟡 dans docs/38.
+
 ## WC et urinoir : troisième passage (2026-12-03)
 
 Base `b2b0656`, branche `claude/eloquent-volta-838q3s`. Page de revue : [WC et urinoir — troisième passage](https://claude.ai/artifact/7tSJQB1kEyAMRPgsUB3iwu) (collection `verdicts-decor-10-13c`), ancienne forme à côté de la nouvelle. Second passage : [compte rendu](reviews/2026-12-03-lots-10-13-second-passage.json).
