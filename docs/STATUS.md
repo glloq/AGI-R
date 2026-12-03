@@ -1,10 +1,32 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 3 : reprises après la revue (2026-12-03)
+
+Base `e2bfd46`, branche `claude/eloquent-volta-838q3s`. Verdicts, notes et réponses : [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage : [Lot 3 — second passage](LOT3B_URL) (collection `verdicts-decor-3b`).
+
+**État : implémenté et testé ; en attente du second verdict sur les cinq modèles repris ; rien n’est qualifié sur matériel.**
+
+- **Revue du lot 3.** 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer.
+- **Reprises.**
+  - Coude : un seul tuyau plié par deux onglets à 45°, sans tube qui en traverse un autre ; 128 → 104 triangles.
+  - Extincteur : poignée et levier attachés à la tête ; tuyau collé à la bouteille, lance tenue par un collier ; 190 → 200.
+  - Badge : chaque couche est une plaque posée sur la précédente, plus de vide de profil ; 26 → 82.
+  - Cible : boîte de 4 à 18 cm de profondeur, fléchettes qui sortent de 14 cm ; 306.
+  - Chariot de ménage : poubelle rigide sur roulettes à la place du sac, planche sur le dessus ; 294 → 302.
+- **Retraits.** Bidon, paire de bottes, sac de couchage : retirés du kit, sans migration (jamais sur `main`). Kit à 167 modèles ; lot 3 à 3 440 triangles pour vingt-quatre modèles.
+- **Nouvelle primitive.** `Mesher.loft` : volume convexe fermé entre deux anneaux plans (tronçons coupés en onglet), vérifié par le test de convexité de chaque modèle.
+- **Vérification.**
+  - `npm run typecheck` et `npm run lint` passent.
+  - `npm test` : 1 091 réussis, 2 ignorés (100 fichiers) ; neuf tests de moins avec les trois modèles retirés.
+- **Suite.**
+  1. Second verdict sur les cinq modèles repris.
+  2. Lot 4 (mécaniques ou rendus nouveaux, voir la section suivante).
+
 ## Nouveaux modèles du kit, lot 3 : conduites, sécurité, chantier, petits objets, loisirs, ménage (2026-12-03)
 
 Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (collection `verdicts-decor-3`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; revue reçue (section précédente) ; rien n’est qualifié sur matériel.**
 
 - **Second passage du lot 2.**
   - 5 « OK » : ventilateur, panneau à outils, chariot de soudure, gravats, globe.
@@ -22,10 +44,10 @@ Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Vérification.**
   - `npm run typecheck` et `npm run lint` passent.
   - `npm test` : 1 100 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
-  - E2E_LOT3
+  - `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` sur `e2bfd46` : 130 réussis sur 130 (10,0 min).
 - **Limites.** Indices figés dans la géométrie (jour entouré, planning, position d’échecs, photo) ; gyrophare immobile ; les voyants n’éclairent pas la salle ; écrits figurés par des traits ; aucun de ces modèles n’est utilisé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdicts du lot 3 et du réveil, puis reprises.
+  1. Verdicts du lot 3 et du réveil, puis reprises : faits (section précédente).
   2. Lot 4 avec ce qui reste dans la liste de docs/38 et qui demande une mécanique ou un rendu nouveau : caméra qui suit le joueur, interphone, écran de projection, néon qui pend.
   3. Une scène Lab de présentation des lots 1 à 3.
 

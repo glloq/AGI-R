@@ -110,7 +110,7 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
-  'floor-nightlight', 'sleeping-bag', 'instant-photo', 'sticky-note', 'access-badge'];
+  'floor-nightlight', 'instant-photo', 'sticky-note', 'access-badge'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;

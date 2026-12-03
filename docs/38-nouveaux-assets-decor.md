@@ -83,45 +83,46 @@ Limites du lot 2 :
 - L’hélice du ventilateur ne tourne pas.
 - Le globe ne tourne pas ; ses continents sont schématiques (une facette par lettre d’une carte 10 × 6) et ne servent pas de carte.
 
-## Lot 3 : construit, en revue
+## Lot 3 : validé, cinq modèles repris (second passage)
 
 Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
 
+Premier passage : 20 « OK » (dont le réveil, qui clôt le lot 2), 5 à reprendre, 3 à retirer ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-3-nouveaux-modeles.json](reviews/2026-12-03-lot-3-nouveaux-modeles.json). Second passage sur les cinq modèles repris : [Lot 3 — second passage](LOT3B_URL) (collection `verdicts-decor-3b`), ancienne forme à côté de la nouvelle.
+
+Le bidon (`plastic-drum`), la paire de bottes (`rubber-boots`) et le sac de couchage (`sleeping-bag`) sont retirés du kit à la demande du concepteur ; jamais livrés sur `main` : aucune migration.
+
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Coude de conduite (`pipe-elbow`) | 0,60 × 0,60 × 0,30 | 128 | décor | Raccorde les conduites droite verticale et horizontale ; coude à onglet, colliers aux deux bouts | 🟡 |
-| Té de conduite (`pipe-tee`) | 0,90 × 0,60 × 0,30 | 144 | décor | Piquage vers le bas au milieu | 🟡 |
-| Bride de conduite (`pipe-flange`) | 0,20 × 0,36 × 0,36 | 208 | décor | Deux brides, joint noir, six boulons ; sur une conduite horizontale | 🟡 |
-| Extincteur (`fire-extinguisher`) | 0,18 × 0,55 × 0,16 | 190 | objet (`item`) | Étiquette, manomètre, goupille jaune, tuyau et lance | 🟡 |
-| Jerrican (`jerrycan`) | 0,36 × 0,46 × 0,17 | 116 | bloc poussable, objet | Croix emboutie des deux côtés, poignée à trois barres | 🟡 |
-| Bouteille de gaz (`gas-bottle`) | 0,30 × 0,60 × 0,30 | 206 | bloc poussable | Collerette de protection percée, robinet, étiquette | 🟡 |
-| Bidon (`plastic-drum`) | 0,32 × 0,50 × 0,32 | 188 | bloc poussable | Bidon plastique cerclé, deux bouchons | 🟡 |
-| Poteaux et chaîne (`chain-posts`) | 1,20 × 0,90 × 0,30 | 256 | décor | Chaîne rouge et blanche qui pend entre deux poteaux | 🟡 |
-| Barrière de chantier (`site-barrier`) | 1,50 × 1,00 × 0,45 | 116 | décor | Deux lisses rayées rouge et blanc sur les deux faces | 🟡 |
-| Bloc de secours « sortie » (`exit-sign`) | 0,36 × 0,14 × 0,08 | 43 | voyant (`lamp`) | Mural ; diffuseur vert allumé par un signal, homme qui court, porte, flèche | 🟡 |
-| Gyrophare (`rotating-beacon`) | 0,16 × 0,20 × 0,16 | 88 | voyant (`lamp`) | Dôme orange allumé par un signal (il ne tourne pas) | 🟡 |
-| Veilleuse au sol (`floor-nightlight`) | 0,18 × 0,02 × 0,18 | 60 | voyant (`lamp`) | Encastrée, non solide ; verre allumé par un signal | 🟡 |
-| Photo instantanée (`instant-photo`) | 0,088 × 0,006 × 0,11 | 22 | objet (`item`) | Paysage avec une porte sombre, légende ; non solide | 🟡 |
-| Post-it (`sticky-note`) | 0,076 × 0,004 × 0,076 | 19 | objet (`item`) | Trois lignes écrites, coin relevé ; non solide | 🟡 |
-| Badge d’accès (`access-badge`) | 0,054 × 0,006 × 0,086 | 26 | objet (`item`) | Bandeau de couleur, photo, nom, puce ; non solide | 🟡 |
-| Calendrier mural (`wall-calendar`) | 0,30 × 0,45 × 0,02 | 66 | décor | Mural ; un jour entouré en rouge (3e ligne, 5e colonne) | 🟡 |
-| Planning à fiches (`planning-board`) | 0,90 × 0,60 × 0,04 | 122 | décor | Mural ; huit colonnes, dix lignes, fiches de cinq couleurs | 🟡 |
-| Échiquier (`chessboard`) | 0,40 × 0,10 × 0,40 | 358 | décor | Partie en cours : onze pièces (Blancs Rg1 Dh5 Te1 f2 g2 ; Noirs Rg8 Tf8 Fe7 Cc6 g7 h7) | 🟡 |
-| Cible de fléchettes (`dartboard`) | 0,45 × 0,45 × 0,12 | 306 | décor | Murale ; vingt secteurs, doubles et triples, trois fléchettes plantées | 🟡 |
-| Parapluie (`umbrella`) | 0,10 × 0,85 × 0,10 | 120 | objet (`item`) | Fermé, debout sur sa pointe, poignée en crosse | 🟡 |
-| Paire de bottes (`rubber-boots`) | 0,30 × 0,38 × 0,32 | 132 | décor |  | 🟡 |
-| Sac à dos (`backpack`) | 0,32 × 0,45 × 0,20 | 120 | objet (`item`) | Rabat à deux boucles, poche avant, bretelles au dos | 🟡 |
-| Lit de camp (`camp-bed`) | 1,90 × 0,42 × 0,75 | 128 | décor | Toile sur pieds en X, oreiller, couverture pliée | 🟡 |
-| Sac de couchage (`sleeping-bag`) | 1,90 × 0,12 × 0,75 | 33 | décor | À plat, non solide ; coin rabattu sur la doublure | 🟡 |
-| Seau et serpillière (`mop-bucket`) | 0,40 × 1,20 × 0,35 | 134 | bloc poussable | Eau sale, anse, balai appuyé | 🟡 |
-| Chariot de ménage (`cleaning-cart`) | 0,90 × 1,00 × 0,50 | 294 | bloc poussable | Sac jaune sur son cerceau, vaporisateurs, seau | 🟡 |
-| Escabeau (`stepladder`) | 0,50 × 1,20 × 0,70 | 120 | décor | Trois marches, entretoises | 🟡 |
+| Coude de conduite (`pipe-elbow`) | 0,60 × 0,60 × 0,30 | 104 | décor | Raccorde les conduites droite verticale et horizontale ; un seul tuyau plié par deux onglets à 45°, colliers aux deux bouts | 🟡 repris (second passage) |
+| Té de conduite (`pipe-tee`) | 0,90 × 0,60 × 0,30 | 144 | décor | Piquage vers le bas au milieu | ✅ |
+| Bride de conduite (`pipe-flange`) | 0,20 × 0,36 × 0,36 | 208 | décor | Deux brides, joint noir, six boulons ; sur une conduite horizontale | ✅ |
+| Extincteur (`fire-extinguisher`) | 0,18 × 0,55 × 0,16 | 200 | objet (`item`) | Étiquette, manomètre, goupille jaune ; poignée et levier sur la tête, tuyau collé à la bouteille jusqu’à la lance | 🟡 repris (second passage) |
+| Jerrican (`jerrycan`) | 0,36 × 0,46 × 0,17 | 116 | bloc poussable, objet | Croix emboutie des deux côtés, poignée à trois barres | ✅ |
+| Bouteille de gaz (`gas-bottle`) | 0,30 × 0,60 × 0,30 | 206 | bloc poussable | Collerette de protection percée, robinet, étiquette | ✅ |
+| Poteaux et chaîne (`chain-posts`) | 1,20 × 0,90 × 0,30 | 256 | décor | Chaîne rouge et blanche qui pend entre deux poteaux | ✅ |
+| Barrière de chantier (`site-barrier`) | 1,50 × 1,00 × 0,45 | 116 | décor | Deux lisses rayées rouge et blanc sur les deux faces | ✅ |
+| Bloc de secours « sortie » (`exit-sign`) | 0,36 × 0,14 × 0,08 | 43 | voyant (`lamp`) | Mural ; diffuseur vert allumé par un signal, homme qui court, porte, flèche | ✅ |
+| Gyrophare (`rotating-beacon`) | 0,16 × 0,20 × 0,16 | 88 | voyant (`lamp`) | Dôme orange allumé par un signal (il ne tourne pas) | ✅ |
+| Veilleuse au sol (`floor-nightlight`) | 0,18 × 0,02 × 0,18 | 60 | voyant (`lamp`) | Encastrée, non solide ; verre allumé par un signal | ✅ |
+| Photo instantanée (`instant-photo`) | 0,088 × 0,006 × 0,11 | 22 | objet (`item`) | Paysage avec une porte sombre, légende ; non solide | ✅ |
+| Post-it (`sticky-note`) | 0,076 × 0,004 × 0,076 | 19 | objet (`item`) | Trois lignes écrites, coin relevé ; non solide | ✅ |
+| Badge d’accès (`access-badge`) | 0,054 × 0,006 × 0,086 | 82 | objet (`item`) | Bandeau de couleur, photo, nom, puce, en plaques posées les unes sur les autres ; non solide | 🟡 repris (second passage) |
+| Calendrier mural (`wall-calendar`) | 0,30 × 0,45 × 0,02 | 66 | décor | Mural ; un jour entouré en rouge (3e ligne, 5e colonne) | ✅ |
+| Planning à fiches (`planning-board`) | 0,90 × 0,60 × 0,04 | 122 | décor | Mural ; huit colonnes, dix lignes, fiches de cinq couleurs | ✅ |
+| Échiquier (`chessboard`) | 0,40 × 0,10 × 0,40 | 358 | décor | Partie en cours : onze pièces (Blancs Rg1 Dh5 Te1 f2 g2 ; Noirs Rg8 Tf8 Fe7 Cc6 g7 h7) | ✅ |
+| Cible de fléchettes (`dartboard`) | 0,45 × 0,45 × 0,18 | 306 | décor | Murale ; vingt secteurs, doubles et triples, trois fléchettes plantées qui sortent de 14 cm | 🟡 repris (second passage) |
+| Parapluie (`umbrella`) | 0,10 × 0,85 × 0,10 | 120 | objet (`item`) | Fermé, debout sur sa pointe, poignée en crosse | ✅ |
+| Sac à dos (`backpack`) | 0,32 × 0,45 × 0,20 | 120 | objet (`item`) | Rabat à deux boucles, poche avant, bretelles au dos | ✅ |
+| Lit de camp (`camp-bed`) | 1,90 × 0,42 × 0,75 | 128 | décor | Toile sur pieds en X, oreiller, couverture pliée | ✅ |
+| Seau et serpillière (`mop-bucket`) | 0,40 × 1,20 × 0,35 | 134 | bloc poussable | Eau sale, anse, balai appuyé | ✅ |
+| Chariot de ménage (`cleaning-cart`) | 0,90 × 1,00 × 0,50 | 302 | bloc poussable | Poubelle rigide accrochée au côté, planche sur le dessus, vaporisateurs, seau | 🟡 repris (second passage) |
+| Escabeau (`stepladder`) | 0,50 × 1,20 × 0,70 | 120 | décor | Trois marches, entretoises | ✅ |
 
-Total du lot : 3 743 triangles pour vingt-sept modèles, 139 en moyenne ; le plus lourd est l’échiquier (358).
+Total du lot : 3 440 triangles pour vingt-quatre modèles, 143 en moyenne ; le plus lourd est l’échiquier (358).
 
-Placement dans le Studio : bloc de secours, calendrier, planning et cible se posent au mur ; la veilleuse, le sac de couchage, la photo, le post-it et le badge ne bloquent pas le robot.
+Placement dans le Studio : bloc de secours, calendrier, planning et cible se posent au mur ; la veilleuse, la photo, le post-it et le badge ne bloquent pas le robot.
 
-Nouveaux outils de construction : `Mesher.tube` (cylindre entre deux points quelconques : coude, manche, crosse) et le module `src/rendering/kit/parts.ts` (palette, `fitted`, `rod`, `flatQuad`, `tri`) partagé par `assets.ts` et le fichier du lot, `src/rendering/kit/assets-decor-3.ts`.
+Nouveaux outils de construction : `Mesher.tube` (cylindre entre deux points quelconques : manche, crosse, tuyau), `Mesher.loft` (volume convexe entre deux anneaux : tronçons à onglets du coude) et le module `src/rendering/kit/parts.ts` (palette, `fitted`, `rod`, `flatQuad`, `tri`) partagé par `assets.ts` et le fichier du lot, `src/rendering/kit/assets-decor-3.ts`.
 
 Limites du lot 3 :
 
@@ -153,11 +154,11 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Armoire électrique ouverte, transformateur | décor | | ⬜ |
 | Pompe, compresseur, chaudière | décor | Le générateur et la citerne existent | ⬜ |
 | Extincteur | décor, `item` | | 🟡 lot 3 |
-| Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe | 🟡 lot 3 |
-| Lit de camp, sac de couchage | décor | | 🟡 lot 3 |
+| Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe ; bidon retiré | 🟡 lot 3 |
+| Lit de camp, sac de couchage | décor | Sac de couchage retiré | 🟡 lot 3 |
 | Échiquier avec une partie en cours | décor | Position des pièces en géométrie | 🟡 lot 3 |
 | Cible de fléchettes | décor | | 🟡 lot 3 |
-| Parapluie, paire de bottes, sac à dos oublié | décor, `item` | | 🟡 lot 3 |
+| Parapluie, paire de bottes, sac à dos oublié | décor, `item` | Bottes retirées | 🟡 lot 3 |
 | Seau et serpillière, chariot de ménage | décor, bloc poussable | | 🟡 lot 3 |
 | Escabeau | décor | Obstacle d’échelle | 🟡 lot 3 |
 

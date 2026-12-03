@@ -33,7 +33,38 @@ function facetLabel(m: Mesher, x: number, y: number, radius: number, segments: n
 
 /* ---------- Conduites ---------- */
 
-/** Pipe elbow: an upright arm and a level one joined by a mitred bend, collars at both open ends. */
+/**
+ * One pipe bent along a polyline in the plane z = constant: each straight run is a convex section
+ * cut by the mitre planes at its ends, and neighbouring sections share their mitre ring exactly,
+ * so the runs read as a single pipe (no tube poking through another).
+ */
+function bentPipe(m: Mesher, points: readonly Vec3[], radius: number, segments: number, color: RGB) {
+  const unit = (p: Vec3, q: Vec3): Vec3 => {
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    return [(q[0] - p[0]) / length, (q[1] - p[1]) / length, (q[2] - p[2]) / length];
+  };
+  const dots = (p: Vec3, q: Vec3) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  // Ring around point `at` of the run going along `dir`, projected onto the plane through `at`
+  // with normal `plane` (the run's own cross-section when `plane` is `dir`).
+  const ring = (at: Vec3, dir: Vec3, plane: Vec3) => Array.from({ length: segments }, (_, i): Vec3 => {
+    const angle = Math.PI / segments + i * 2 * Math.PI / segments;
+    const e1: Vec3 = [dir[1], -dir[0], 0];
+    const p: Vec3 = [at[0] + e1[0] * Math.cos(angle) * radius, at[1] + e1[1] * Math.cos(angle) * radius, at[2] + Math.sin(angle) * radius];
+    const t = dots([p[0] - at[0], p[1] - at[1], p[2] - at[2]], plane) / dots(dir, plane);
+    return [p[0] - dir[0] * t, p[1] - dir[1] * t, p[2] - dir[2] * t];
+  });
+  let start = ring(points[0]!, unit(points[0]!, points[1]!), unit(points[0]!, points[1]!));
+  for (let i = 1; i < points.length; i++) {
+    const dir = unit(points[i - 1]!, points[i]!);
+    const next = i + 1 < points.length ? unit(points[i]!, points[i + 1]!) : dir;
+    const mitre = unit([0, 0, 0], [dir[0] + next[0], dir[1] + next[1], dir[2] + next[2]]);
+    const end = ring(points[i]!, dir, mitre);
+    m.loft(start, end, color);
+    start = end;
+  }
+}
+
+/** Pipe elbow: an upright arm and a level one, one pipe bent through two 45° mitres, collars at both open ends. */
 const pipeElbow: Builder = ({ body }, { size: [w, h, d], color }) => {
   const c = shades(color);
   const y0 = -h / 2;
@@ -42,9 +73,7 @@ const pipeElbow: Builder = ({ body }, { size: [w, h, d], color }) => {
   const x = -w / 2 + r;
   const y = h / 2 - r;
   const k = 0.9 * r;
-  body.tube([x, y0 + skin, 0], [x, y - k, 0], pipe, 8, c.base);
-  body.tube([x, y - k - 0.25 * r, 0], [x + k + 0.25 * r, y, 0], pipe, 8, c.base);
-  body.tube([x + k, y, 0], [w / 2 - skin, y, 0], pipe, 8, c.base);
+  bentPipe(body, [[x, y0 + skin, 0], [x, y - k, 0], [x + k, y, 0], [w / 2 - skin, y, 0]], pipe, 8, c.base);
   body.prism([x, 0, 0], 1, y0, y0 + 0.4 * r, r, 8, c.dark);
   body.prism([0, y, 0], 0, w / 2 - 0.4 * r, w / 2, r, 8, c.dark);
 };
@@ -94,16 +123,20 @@ const fireExtinguisher: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.prism([x, 0, 0], 1, y0 + 0.8 * h, y0 + 0.84 * h, 0.28 * r, 6, steel);
   body.box([x, y0 + 0.88 * h, 0], [0.5 * r, 0.08 * h, 0.5 * r], steel);
   body.disc([x, y0 + 0.885 * h, 0.25 * r + skin], 2, Math.min(0.2 * r, 0.035 * h), 6, white, 1);
+  // Carry handle and squeeze lever, both hinged in the valve head and reaching out over +x.
   const bar = Math.min(0.08 * r, 0.01 * h);
-  rod(body, [x, y0 + 0.95 * h, 0], [x + 1.1 * r, y0 + 0.98 * h - bar, 0], bar, black);
-  rod(body, [x, y0 + 0.86 * h, 0], [x + 1.1 * r, y0 + 0.89 * h, 0], bar, black);
+  rod(body, [x, y0 + 0.865 * h, 0], [x + 1.1 * r, y0 + 0.865 * h, 0], bar, black);
+  rod(body, [x, y0 + 0.905 * h, 0], [x + 1.1 * r, y0 + 0.97 * h - bar, 0], bar, black);
   body.box([x - 0.3 * r, y0 + 0.9 * h, 0], [0.2 * r, 0.02 * h, 0.2 * r], hazard);
+  // Hose out of the front of the head, over the shoulder, then held against the bottle down to the horn.
   const hose = Math.min(0.012, 0.06 * r);
-  const xh = w / 2 - 2.2 * hose;
-  const zh = Math.min(0.5 * r, 0.5 * d - 2.4 * hose);
-  rod(body, [x + 0.25 * r, y0 + 0.88 * h, 0], [xh, y0 + 0.76 * h, zh], hose, black);
-  rod(body, [xh, y0 + 0.76 * h, zh], [xh, y0 + 0.3 * h, zh], hose, black);
-  body.tube([xh, y0 + 0.3 * h, zh], [xh, y0 + 0.16 * h, zh], hose, 6, black, 2.2 * hose);
+  const out = 0.91 * r + 0.8 * hose;
+  const xh = x + out * Math.SQRT1_2;
+  const zh = out * Math.SQRT1_2;
+  rod(body, [x + 0.12 * r, y0 + 0.86 * h, 0.2 * r], [xh, y0 + 0.72 * h, zh], hose, black);
+  rod(body, [xh, y0 + 0.72 * h, zh], [xh, y0 + 0.3 * h, zh], hose, black);
+  body.tube([xh, y0 + 0.3 * h, zh], [xh, y0 + 0.14 * h, zh], hose, 6, black, 2.2 * hose);
+  body.box([xh, y0 + 0.2 * h, zh], [3.4 * hose, Math.min(0.02 * h, 4 * hose), 3.4 * hose], darkSteel);
 };
 
 /** Jerrycan: pressed body with the embossed cross on both sides, three-bar handle, spout cap. */
@@ -146,19 +179,6 @@ const gasBottle: Builder = ({ body }, { size: [w, h, d], color }) => {
     body.box([0, y0 + 0.9 * h, side * g], [2 * g - t, 0.2 * h, t], c.base);
     body.face([0, y0 + 0.93 * h, side * (g + t / 2 + skin)], [0.9 * g, 0.06 * h, 0], 2, side as 1 | -1, black);
   }
-};
-
-/** Plastic drum: ribbed body on a foot ring, lid with two bungs. */
-const plasticDrum: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const y0 = -h / 2;
-  const r = 0.5 * Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.04 * h, r, 10, c.dark);
-  body.prism([0, 0, 0], 1, y0 + 0.04 * h, y0 + 0.92 * h, 0.95 * r, 10, c.base);
-  for (const y of [0.3, 0.62]) body.prism([0, 0, 0], 1, y0 + y * h, y0 + (y + 0.04) * h, r, 10, c.dark);
-  body.prism([0, 0, 0], 1, y0 + 0.92 * h, y0 + 0.95 * h, 0.95 * r, 10, c.base, 0.88 * r);
-  body.prism([-0.45 * r, 0, 0], 1, y0 + 0.95 * h, h / 2, 0.14 * r, 6, white);
-  body.prism([0.45 * r, 0, 0.1 * r], 1, y0 + 0.95 * h, y0 + 0.98 * h, 0.1 * r, 6, c.dark);
 };
 
 /** Two posts on round feet with a red and white plastic chain sagging between them. */
@@ -304,13 +324,16 @@ const accessBadge: Builder = ({ body }, { size: [w, h, d], color }) => {
   const y0 = -h / 2;
   const top = h / 2 - 2 * skin;
   const print = h / 2 - skin;
-  body.box([0, (y0 + top) / 2, 0], [w, top - y0, d], white);
-  flatQuad(body, 0, -0.36 * d, print, 0.5 * w, 0.14 * d, 0, c.base);
-  flatQuad(body, 0, -0.42 * d, h / 2, 0.14 * w, 0.03 * d, 0, black);
-  flatQuad(body, -0.2 * w, -0.04 * d, print, 0.2 * w, 0.14 * d, 0, rgb('#9aa3a9'));
-  flatQuad(body, -0.2 * w, -0.02 * d, h / 2, 0.08 * w, 0.07 * d, 0, rgb('#c9a27a'));
-  for (const [z, length] of [[0.18, 0.36], [0.26, 0.26]] as const) flatQuad(body, (length - 0.42) * w, z * d, print, length * w, 0.02 * d, 0, darkSteel);
-  flatQuad(body, 0.24 * w, 0.0 * d, print, 0.1 * w, 0.06 * d, 0, gold);
+  // Every print is a thin slab resting on what is under it: no sheet floats over the card.
+  const slab = (x: number, z: number, from: number, to: number, sx: number, sz: number, tint: RGB) =>
+    body.box([x, (from + to) / 2, z], [sx, to - from, sz], tint);
+  slab(0, 0, y0, top, w, d, white);
+  slab(0, -0.36 * d, top, print, w, 0.28 * d, c.base);
+  slab(0, -0.42 * d, print, h / 2, 0.28 * w, 0.06 * d, black);
+  slab(-0.2 * w, -0.04 * d, top, print, 0.4 * w, 0.28 * d, rgb('#9aa3a9'));
+  slab(-0.2 * w, -0.02 * d, print, h / 2, 0.16 * w, 0.14 * d, rgb('#c9a27a'));
+  for (const [z, length] of [[0.18, 0.36], [0.26, 0.26]] as const) slab((length - 0.42) * w, z * d, top, print, 2 * length * w, 0.04 * d, darkSteel);
+  slab(0.24 * w, 0, top, print, 0.2 * w, 0.12 * d, gold);
 };
 
 /* ---------- Loisirs ---------- */
@@ -455,10 +478,10 @@ const dartboard: Builder = ({ body }, { size: [w, h, d], color }) => {
   for (const [fx, fy] of darts) {
     const x = fx * S;
     const y = fy * S;
-    body.tube([x, y, zb], [x, y, zb + 0.55 * length], k, 6, steel, 1.4 * k);
-    const fz = zb + 0.78 * length;
-    body.box([x, y, fz], [5 * k, 0.6 * k, 0.4 * length - skin], alarm);
-    body.box([x, y, fz], [0.6 * k, 5 * k, 0.4 * length - skin], alarm);
+    body.tube([x, y, zb], [x, y, zb + 0.66 * length], k, 6, steel, 1.4 * k);
+    const fz = zb + 0.83 * length;
+    body.box([x, y, fz], [5 * k, 0.6 * k, 0.34 * length - skin], alarm);
+    body.box([x, y, fz], [0.6 * k, 5 * k, 0.34 * length - skin], alarm);
   }
 };
 
@@ -479,25 +502,6 @@ const umbrella: Builder = ({ body }, { size: [w, h, d], color }) => {
   const hook: Vec3[] = [[0, 0.86], [0, 0.95], [0.18, 1], [0.34, 0.95], [0.36, 0.88]]
     .map(([x, y]): Vec3 => [x! * w, Math.min(y0 + y! * h, h / 2 - 1.2 * t), 0]);
   for (let i = 0; i < hook.length - 1; i++) body.tube(hook[i]!, hook[i + 1]!, t, 4, wood);
-};
-
-/** Pair of rubber boots standing side by side: sole, foot with a lower toe, shaft and rim. */
-const rubberBoots: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const y0 = -h / 2;
-  const bw = 0.2 * w;
-  const shaft = Math.min(0.19 * w, 0.22 * d);
-  for (const x of [-0.25 * w, 0.25 * w]) {
-    body.box([x, y0 + 0.03 * h, 0], [2 * bw, 0.06 * h, 0.9 * d], black);
-    // Corner index: +x (1), top (2), front (4); the toe is lower than the heel.
-    body.hexahedron(Array.from({ length: 8 }, (_, i): Vec3 => {
-      const front = (i & 4) !== 0;
-      const up = (i & 2) !== 0;
-      return [x + (i & 1 ? 1 : -1) * 0.95 * bw, y0 + (up ? (front ? 0.2 : 0.32) : 0.06) * h, (front ? 0.43 : -0.43) * d];
-    }), c.base);
-    body.prism([x, 0, -0.22 * d], 1, y0 + 0.06 * h, y0 + 0.92 * h, 0.95 * shaft, 8, c.base, 0.9 * shaft);
-    body.prism([x, 0, -0.22 * d], 1, y0 + 0.92 * h, h / 2, shaft, 8, c.dark);
-  }
 };
 
 /** Backpack: tapered main bag, top flap with two buckles, front pocket, shoulder straps, grab loop. */
@@ -543,17 +547,6 @@ const campBed: Builder = ({ body }, { size, color }) => {
   put(body, [-0.4, -0.18], [0.86, 0.96], [-0.38, 0.38], rgb('#7a6a5a'));
 };
 
-/** Sleeping bag lying flat along x: quilted body, hood, the top corner turned back on its lining. */
-const sleepingBag: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const y0 = -h / 2;
-  const top = y0 + 0.8 * h;
-  body.frustum([-0.06 * w, y0 + 0.4 * h, 0], [0.88 * w, 0.8 * h, 0.8 * d], [0.84 * w, 0.66 * d], c.base);
-  body.frustum([0.44 * w, y0 + 0.3 * h, 0], [0.12 * w, 0.6 * h, 0.7 * d], [0.08 * w, 0.5 * d], c.dark);
-  for (const x of [-0.38, -0.24, -0.1, 0.04]) body.face([x * w, top + skin, 0], [0.006 * w, 0, 0.66 * d], 1, 1, c.dark);
-  tri(body, [0.36 * w, top + 2 * skin, -0.33 * d], [0.36 * w, top + 2 * skin, 0.1 * d], [0.12 * w, top + 2 * skin, -0.33 * d], c.light, [0, 1, 0]);
-};
-
 /* ---------- Ménage ---------- */
 
 /** Mop bucket: tapered bucket with its rim, dirty water and bail, the mop leaning out of it. */
@@ -573,26 +566,26 @@ const mopBucket: Builder = ({ body }, { size: [w, h, d], color }) => {
   body.tube(foot, [-w / 2 + 2 * stick, h / 2 - stick, -0.5 * d + 2 * stick], stick, 6, blue);
 };
 
-/** Cleaning cart: two shelves on posts and casters, push handle, a yellow bag on its hoop, sprays and a bucket. */
+/** Cleaning cart: frame with three shelves, push handle, a rigid bin hooked on the side, bottles and a bucket. */
 const cleaningCart: Builder = ({ body }, { size, color }) => {
   const c = shades(color);
   const [w, h, d] = size;
   const put = fitted(size);
   const y0 = -h / 2;
   for (const [a, b] of [[0.11, 0.15], [0.62, 0.66]] as const) put(body, [-0.1, 0.48], [a, b], [-0.45, 0.45], c.base);
-  for (const x of [-0.1, 0.46]) for (const z of [-0.42, 0.42]) put(body, [x - 0.015, x + 0.015], [0.1, 0.95], [z - 0.025, z + 0.025], darkSteel);
-  put(body, [0.45, 0.5], [0.88, 0.94], [-0.4, 0.4], black);
+  put(body, [-0.12, 0.48], [0.88, 0.92], [-0.47, 0.47], c.base);
+  for (const x of [-0.1, 0.46]) for (const z of [-0.42, 0.42]) put(body, [x - 0.015, x + 0.015], [0.1, 0.88], [z - 0.025, z + 0.025], darkSteel);
+  for (const z of [-0.36, 0.36]) put(body, [0.465, 0.485], [0.92, 0.96], [z - 0.02, z + 0.02], black);
+  put(body, [0.455, 0.5], [0.96, 1], [-0.4, 0.4], black);
   for (const x of [-0.08, 0.44]) for (const z of [-0.4, 0.4]) put(body, [x - 0.03, x + 0.03], [0, 0.1], [z - 0.05, z + 0.05], black);
-  // Bag hoop on two arms, the bag hanging from it.
-  const bag = Math.min(0.18 * w, 0.4 * d);
-  const half = Math.min(0.008, 0.02 * d);
-  const hx = -0.5 * w + bag + 2 * half;
-  const y = y0 + 0.9 * h;
-  const ring: Vec3[] = [[hx - bag, y, -bag], [hx + bag, y, -bag], [hx + bag, y, bag], [hx - bag, y, bag]];
-  for (let i = 0; i < 4; i++) rod(body, ring[i]!, ring[(i + 1) % 4]!, half, darkSteel);
-  for (const z of [-0.42, 0.42]) rod(body, [-0.1 * w, y, z * d], [hx + bag, y, Math.sign(z) * Math.min(bag, 0.42 * d)], half, darkSteel);
-  body.prism([hx, 0, 0], 1, y0 + 0.2 * h, y - half, 0.75 * bag, 8, hazard, 0.95 * bag);
-  // Two spray bottles on the top shelf, a bucket on the bottom one.
+  // Rigid bin on its own castors, hooked to the frame: tapered body, rim, dark opening.
+  const bin = { base: hazard, dark: mix(hazard, black, 0.35) };
+  for (const z of [-0.3, 0.3]) put(body, [-0.34, -0.28], [0, 0.04], [z - 0.05, z + 0.05], black);
+  body.frustum([-0.31 * w, y0 + 0.42 * h, 0], [0.32 * w, 0.76 * h, 0.66 * d], [0.36 * w, 0.74 * d], bin.base);
+  put(body, [-0.5, -0.12], [0.8, 0.84], [-0.39, 0.39], bin.dark);
+  flatQuad(body, -0.31 * w, 0, y0 + 0.84 * h + skin, 0.15 * w, 0.31 * d, 0, black);
+  for (const y of [0.3, 0.7] as const) put(body, [-0.16, -0.085], [y, y + 0.03], [-0.04, 0.04], darkSteel);
+  // Two spray bottles on the middle shelf, a bucket on the bottom one.
   for (const [x, tint] of [[0.08, blue], [0.22, green]] as const) {
     const s = Math.min(0.03 * w, 0.1 * d);
     body.prism([x * w, 0, 0.1 * d], 1, y0 + 0.66 * h, y0 + 0.8 * h, s, 6, tint);
@@ -626,9 +619,9 @@ const stepladder: Builder = ({ body }, { size: [w, h, d], color }) => {
 
 export const decorLot3Builders = {
   'pipe-elbow': pipeElbow, 'pipe-tee': pipeTee, 'pipe-flange': pipeFlange, 'fire-extinguisher': fireExtinguisher, jerrycan,
-  'gas-bottle': gasBottle, 'plastic-drum': plasticDrum, 'chain-posts': chainPosts, 'site-barrier': siteBarrier, 'exit-sign': exitSign,
+  'gas-bottle': gasBottle, 'chain-posts': chainPosts, 'site-barrier': siteBarrier, 'exit-sign': exitSign,
   'rotating-beacon': rotatingBeacon, 'floor-nightlight': floorNightlight, 'instant-photo': instantPhoto, 'sticky-note': stickyNote,
   'access-badge': accessBadge, 'wall-calendar': wallCalendar, 'planning-board': planningBoard, chessboard,
-  dartboard, umbrella, 'rubber-boots': rubberBoots, backpack, 'camp-bed': campBed, 'sleeping-bag': sleepingBag,
+  dartboard, umbrella, backpack, 'camp-bed': campBed,
   'mop-bucket': mopBucket, 'cleaning-cart': cleaningCart, stepladder,
 } satisfies Partial<Record<KitAssetId, Builder>>;

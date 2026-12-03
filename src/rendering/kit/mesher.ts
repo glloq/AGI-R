@@ -171,6 +171,26 @@ export class Mesher {
   }
 
   /**
+   * Closed convex volume between two planar rings of the same length, point i of one facing point
+   * i of the other: a pipe section cut by mitre planes. The caller keeps it convex.
+   */
+  loft(a: readonly Vec3[], b: readonly Vec3[], color: RGB) {
+    const n = a.length;
+    const inside = [...a, ...b].reduce<Vec3>((sum, p) => [sum[0] + p[0] / (2 * n), sum[1] + p[1] / (2 * n), sum[2] + p[2] / (2 * n)], [0, 0, 0]);
+    const first = this.triangles;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      this.triangle(a[i]!, a[j]!, b[j]!, color, inside);
+      this.triangle(a[i]!, b[j]!, b[i]!, color, inside);
+    }
+    for (let i = 1; i < n - 1; i++) {
+      this.triangle(a[0]!, a[i]!, a[i + 1]!, color, inside);
+      this.triangle(b[0]!, b[i]!, b[i + 1]!, color, inside);
+    }
+    this.prims.push({ start: first, end: this.triangles, solid: true });
+  }
+
+  /**
    * Faceted sphere (a closed convex volume): `segments` around its axis, `rings` bands from the
    * south pole to the north one. The axis leans by `tilt` radians about z, from +y towards +x.
    * `paint(segment, ring)` colours each facet (maps, stripes): 2 × segments × (rings − 1) triangles.

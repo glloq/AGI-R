@@ -1,0 +1,129 @@
+{
+  "batch": "decor-3",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "e2bfd46",
+  "source": "https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f (collection verdicts-decor-3)",
+  "models": {
+    "kit-access-badge": {
+      "status": "rework",
+      "note": "espcae entre couches mesh",
+      "answer": "Les impressions étaient des feuilles posées 2 mm au-dessus de la carte : on voyait le vide de profil. Chaque couche est maintenant une plaque fine posée sur celle du dessous (bande, photo, lignes, puce ; visage et fente sur la deuxième couche). 26 → 82 triangles, à cause des tranches des plaques."
+    },
+    "kit-alarm-clock": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-backpack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-camp-bed": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-chain-posts": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-chessboard": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cleaning-cart": {
+      "status": "rework",
+      "note": "utiliser une poubelle en dur, ajouter une plache en haut",
+      "answer": "Le sac sur son cerceau devient une poubelle rigide sur roulettes : corps évasé, rebord, ouverture sombre, deux pattes vers le montant. Une planche couvre le haut du chariot ; la poignée de poussée est posée dessus. 294 → 302 triangles."
+    },
+    "kit-dartboard": {
+      "status": "rework",
+      "note": "flechette a faire plus longue ",
+      "answer": "La boîte passe de 4 à 18 cm de profondeur : les fléchettes sortent de 14 cm au lieu de 2,6, avec un fût plus long et des empennes plus courtes. 306 triangles, sans changement."
+    },
+    "kit-exit-sign": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fire-extinguisher": {
+      "status": "rework",
+      "note": "poigné pas bien placé en haut + tuyau a coller a l'extincteur",
+      "answer": "Le levier du haut flottait au-dessus de la tête : poignée et levier partent maintenant de la tête. Le tuyau sort à l'avant de la tête, passe sur l'épaule et descend collé à la bouteille, la lance tenue par un collier. 190 → 200 triangles."
+    },
+    "kit-floor-nightlight": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-gas-bottle": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-instant-photo": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-jerrycan": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-mop-bucket": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pipe-elbow": {
+      "status": "rework",
+      "note": "merger les mesh tuyaux",
+      "answer": "Un seul tuyau plié par deux onglets à 45° : trois tronçons qui partagent leurs anneaux de coupe, plus aucun tube qui en traverse un autre (nouvelle primitive Mesher.loft). 128 → 104 triangles."
+    },
+    "kit-pipe-flange": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pipe-tee": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-planning-board": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-plastic-drum": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit. Jamais livré sur main : pas de migration."
+    },
+    "kit-rotating-beacon": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rubber-boots": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit. Jamais livré sur main : pas de migration."
+    },
+    "kit-site-barrier": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-sleeping-bag": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retiré du kit. Jamais livré sur main : pas de migration."
+    },
+    "kit-stepladder": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-sticky-note": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-umbrella": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wall-calendar": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}
