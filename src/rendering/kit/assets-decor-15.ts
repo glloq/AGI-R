@@ -166,27 +166,22 @@ const flipchart: Builder = ({ body }, { size, color }) => {
   rod(body, at(0, bh / 2 - 0.03 * h, tl - half), [0, y0 + half, -0.46 * d + 2 * half], half, darkSteel);
 };
 
-/** Wall video-conference screen: thin bezel, four participant tiles that light, camera bar on top, speaker bar under. */
+/**
+ * Wall video-conference screen: thin bezel around one flat screen plane that lights up, camera bar on
+ * top, speaker bar under. The screen carries no picture of its own: an image (`decal` with a picture or
+ * an artwork) laid flush on its plane shows what the author wants.
+ */
 const videoConferenceScreen: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0.1, 0.9], [-0.5, 0.1], c.base);
-  put(body, [-0.48, 0.48], [0.12, 0.88], [0.1, 0.2], black);
+  put(body, [-0.5, 0.5], [0.1, 0.9], [-0.5, 0.2], c.base);
+  lamp.face([0, y0 + 0.5 * h, 0.2 * d + skin], [0.96 * w, 0.76 * h, 0], 2, 1, rgb('#33506b'));
   put(body, [-0.12, 0.12], [0.9, 0.97], [-0.2, 0.45], c.dark);
   body.disc([0, y0 + 0.935 * h, 0.45 * d + skin], 2, Math.min(0.012, 0.03 * h, 0.03 * w), 8, glass, 1);
   put(body, [-0.35, 0.35], [0.02, 0.1], [-0.3, 0.3], c.dark);
-  const zs = 0.2 * d + skin;
-  const tiles = [rgb('#3f6f8f'), rgb('#5b7f5b'), rgb('#7f6a4f'), rgb('#55607f')];
-  tiles.forEach((tile, i) => {
-    const x = (i % 2 ? 0.235 : -0.235) * w;
-    const y = y0 + (i < 2 ? 0.68 : 0.32) * h;
-    lamp.face([x, y, zs], [0.46 * w, 0.35 * h, 0], 2, 1, tile);
-    const s = Math.min(0.08 * h, 0.06 * w);
-    lamp.disc([x, y + 0.2 * s, zs + skin], 2, 0.8 * s, 8, rgb('#e6d3b8'), 1);
-    lamp.face([x, y - 1.3 * s, zs + skin], [2.4 * s, 0.9 * s, 0], 2, 1, rgb('#d8dde2'));
-  });
+  for (let k = 0; k < 5; k++) body.face([(-0.3 + 0.15 * k) * w, y0 + 0.06 * h, 0.3 * d + skin], [0.1 * w, 0.012 * h, 0], 2, 1, black);
 };
 
 /** Speaker's lectern: sloping front with a brand stripe, sloped reading top, gooseneck microphone, plinth. */

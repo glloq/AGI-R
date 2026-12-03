@@ -559,34 +559,34 @@ Limites du lot 14 :
 - Rien ne bout ni ne fume ; seules les flammes et les lampes s’allument.
 - Glissières des chariots en deux faces chacune, pour tenir le budget.
 
-## Lot 15 : salle de réunion et accueil, en revue
+## Lot 15 : salle de réunion et accueil, validé (sauf l’écran de visio, refait)
 
-Demandé par le concepteur le 2026-12-03 (« d’autres assets », thème choisi : salle de réunion et accueil). Sans doublon du comptoir d’accueil, du tableau blanc, du rétroprojecteur, du panneau de liège, du planning, du plan d’évacuation, du canapé, du fauteuil, de la table basse, des plantes, de l’horloge, de la fontaine à eau, du portemanteau, du parapluie, des poteaux à chaîne ni du standard. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (verdicts dans la collection `verdicts-decor-15`).
+Demandé par le concepteur le 2026-12-03 (« d’autres assets », thème choisi : salle de réunion et accueil). Sans doublon du comptoir d’accueil, du tableau blanc, du rétroprojecteur, du panneau de liège, du planning, du plan d’évacuation, du canapé, du fauteuil, de la table basse, des plantes, de l’horloge, de la fontaine à eau, du portemanteau, du parapluie, des poteaux à chaîne ni du standard. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (verdicts dans la collection `verdicts-decor-15`). Dix-neuf « OK », écran de visioconférence « à refaire » ([compte rendu](reviews/2026-12-03-lot-15-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Table de conférence (`conference-table`) | 2,40 × 0,75 × 1,10 | 175 | décor | Plateau à bouts arrondis sur deux pieds-panneaux, pieuvre de conférence triangulaire, boîtier de prises, blocs-notes | ⬜ |
-| Chaise de réunion (`meeting-chair`) | 0,55 × 0,85 × 0,55 | 146 | décor | Piètement luge chromé, assise et dossier rembourrés, accoudoirs | ⬜ |
-| Vidéoprojecteur au plafond (`ceiling-projector`) | 0,40 × 0,50 × 0,35 | 94 | voyant (`lamp`) | Platine, tube de descente, berceau, objectif qui s’allume, ouïes | ⬜ |
-| Paperboard (`flipchart`) | 0,70 × 1,80 × 0,60 | 94 | décor | Trépied, bloc de papier avec histogramme à quatre barres, pince, auget, feuilles rabattues derrière | ⬜ |
-| Écran de visioconférence (`video-conference-screen`) | 1,40 × 0,95 × 0,12 | 92 | voyant (`lamp`) | Quatre vignettes de participants qui s’allument, caméra au-dessus, barre de son dessous | ⬜ |
-| Pupitre d’orateur (`lectern`) | 0,60 × 1,20 × 0,50 | 78 | décor | Façade évasée à bandeau bleu, tablette inclinée, micro col-de-cygne, socle | ⬜ |
-| Écran de réservation de salle (`room-booking-panel`) | 0,30 × 0,22 × 0,04 | 78 | voyant (`lamp`) | Heure « 14:30 », bandeau d’état vert, liserés lumineux | ⬜ |
-| Plateau carafe et verres (`carafe-tray`) | 0,40 × 0,30 × 0,40 | 256 | décor | Plateau rond, carafe, quatre verres sur sous-verres | ⬜ |
-| Présentoir à brochures (`brochure-rack`) | 0,50 × 1,40 × 0,40 | 202 | décor | Panneau incliné, six poches acryliques de dépliants colorés, pied | ⬜ |
-| Banquette d’attente (`waiting-bench`) | 1,80 × 0,85 × 0,65 | 244 | décor | Trois sièges en tôle rainurée sur poutre, deux pieds en T, accoudoirs | ⬜ |
-| Tourniquet d’accès (`turnstile`) | 0,90 × 1,00 × 0,50 | 86 | voyant (`lamp`) | Caisson inox, tripode, lecteur de badge, flèche verte qui s’allume | ⬜ |
-| Registre des visiteurs (`visitor-register`) | 0,50 × 1,10 × 0,40 | 100 | décor | Pupitre sur colonne, registre ouvert à lignes de noms et d’heures, stylo | ⬜ |
-| Logo AGI-R mural (`logo-wall`) | 1,60 × 0,60 × 0,08 | 156 | décor | Lettres « AGI-R » en relief sur plaque brossée, trait dessous | ⬜ |
-| Maquette du site (`site-model`) | 1,20 × 1,20 × 0,90 | 184 | voyant (`lamp`) | Socle, terrain, routes, cinq bâtiments, arbres, vitrine en cadres seuls ; les fenêtres d’un bâtiment s’allument | ⬜ |
-| Totem d’orientation (`directory-totem`) | 0,60 × 1,80 × 0,20 | 150 | décor | Bandeau, cinq lignes flèche + numéro de salle (01, 02, 07, 12, 15) + nom | ⬜ |
-| Casiers à courrier (`staff-mailboxes`) | 0,90 × 0,60 × 0,30 | 94 | décor | Douze portillons à étiquette et serrure, un ouvert avec une lettre | ⬜ |
-| Porte-parapluies (`umbrella-stand`) | 0,30 × 0,75 × 0,30 | 184 | décor | Seau acier creux, deux parapluies fermés à poignée-canne | ⬜ |
-| Téléphone de bureau (`desk-phone`) | 0,22 × 0,10 × 0,20 | 154 | décor | Socle incliné, douze touches, afficheur, combiné sur son support, cordon spiralé | ⬜ |
-| Vitrine à trophées (`trophy-cabinet`) | 1,00 × 1,80 × 0,40 | 386 | décor | Portes en cadres seuls, étagères en verre dépoli, trois coupes, deux plaques, médaille, diplôme | ⬜ |
-| Tapis d’entrée (`entrance-mat`) | 1,50 × 0,015 × 0,90 | 56 | décor | Bordure caoutchouc, champ rainuré, « AGI-R » tissé lisible depuis l’entrée | ⬜ |
+| Table de conférence (`conference-table`) | 2,40 × 0,75 × 1,10 | 175 | décor | Plateau à bouts arrondis sur deux pieds-panneaux, pieuvre de conférence triangulaire, boîtier de prises, blocs-notes | ✅ |
+| Chaise de réunion (`meeting-chair`) | 0,55 × 0,85 × 0,55 | 146 | décor | Piètement luge chromé, assise et dossier rembourrés, accoudoirs | ✅ |
+| Vidéoprojecteur au plafond (`ceiling-projector`) | 0,40 × 0,50 × 0,35 | 94 | voyant (`lamp`) | Platine, tube de descente, berceau, objectif qui s’allume, ouïes | ✅ |
+| Paperboard (`flipchart`) | 0,70 × 1,80 × 0,60 | 94 | décor | Trépied, bloc de papier avec histogramme à quatre barres, pince, auget, feuilles rabattues derrière | ✅ |
+| Écran de visioconférence (`video-conference-screen`) | 1,40 × 0,95 × 0,12 | 54 | voyant (`lamp`) | Refait : un seul plan d’écran qui s’allume, sans visages ; on y pose une image (marquage `decal`, image ou œuvre, environ 1,34 × 0,72 m). Caméra au-dessus, barre de son dessous | 🔁 lot 16 |
+| Pupitre d’orateur (`lectern`) | 0,60 × 1,20 × 0,50 | 78 | décor | Façade évasée à bandeau bleu, tablette inclinée, micro col-de-cygne, socle | ✅ |
+| Écran de réservation de salle (`room-booking-panel`) | 0,30 × 0,22 × 0,04 | 78 | voyant (`lamp`) | Heure « 14:30 », bandeau d’état vert, liserés lumineux | ✅ |
+| Plateau carafe et verres (`carafe-tray`) | 0,40 × 0,30 × 0,40 | 256 | décor | Plateau rond, carafe, quatre verres sur sous-verres | ✅ |
+| Présentoir à brochures (`brochure-rack`) | 0,50 × 1,40 × 0,40 | 202 | décor | Panneau incliné, six poches acryliques de dépliants colorés, pied | ✅ |
+| Banquette d’attente (`waiting-bench`) | 1,80 × 0,85 × 0,65 | 244 | décor | Trois sièges en tôle rainurée sur poutre, deux pieds en T, accoudoirs | ✅ |
+| Tourniquet d’accès (`turnstile`) | 0,90 × 1,00 × 0,50 | 86 | voyant (`lamp`) | Caisson inox, tripode, lecteur de badge, flèche verte qui s’allume | ✅ |
+| Registre des visiteurs (`visitor-register`) | 0,50 × 1,10 × 0,40 | 100 | décor | Pupitre sur colonne, registre ouvert à lignes de noms et d’heures, stylo | ✅ |
+| Logo AGI-R mural (`logo-wall`) | 1,60 × 0,60 × 0,08 | 156 | décor | Lettres « AGI-R » en relief sur plaque brossée, trait dessous | ✅ |
+| Maquette du site (`site-model`) | 1,20 × 1,20 × 0,90 | 184 | voyant (`lamp`) | Socle, terrain, routes, cinq bâtiments, arbres, vitrine en cadres seuls ; les fenêtres d’un bâtiment s’allument | ✅ |
+| Totem d’orientation (`directory-totem`) | 0,60 × 1,80 × 0,20 | 150 | décor | Bandeau, cinq lignes flèche + numéro de salle (01, 02, 07, 12, 15) + nom | ✅ |
+| Casiers à courrier (`staff-mailboxes`) | 0,90 × 0,60 × 0,30 | 94 | décor | Douze portillons à étiquette et serrure, un ouvert avec une lettre | ✅ |
+| Porte-parapluies (`umbrella-stand`) | 0,30 × 0,75 × 0,30 | 184 | décor | Seau acier creux, deux parapluies fermés à poignée-canne | ✅ |
+| Téléphone de bureau (`desk-phone`) | 0,22 × 0,10 × 0,20 | 154 | décor | Socle incliné, douze touches, afficheur, combiné sur son support, cordon spiralé | ✅ |
+| Vitrine à trophées (`trophy-cabinet`) | 1,00 × 1,80 × 0,40 | 386 | décor | Portes en cadres seuls, étagères en verre dépoli, trois coupes, deux plaques, médaille, diplôme | ✅ |
+| Tapis d’entrée (`entrance-mat`) | 1,50 × 0,015 × 0,90 | 56 | décor | Bordure caoutchouc, champ rainuré, « AGI-R » tissé lisible depuis l’entrée | ✅ |
 
-Total du lot : 3 009 triangles pour vingt modèles, 150 en moyenne ; le plus lourd est la vitrine à trophées (386, sous le budget de 600).
+Total du lot : 2 971 triangles pour vingt modèles (écran refait compris), 149 en moyenne ; le plus lourd est la vitrine à trophées (386, sous le budget de 600).
 
 Placement dans le Studio :
 
@@ -598,9 +598,51 @@ Supports d’indices : heure de l’écran de réservation, numéros de salle du
 
 Limites du lot 15 :
 
+- Écran de visioconférence : l’image affichée est un marquage posé sur l’écran, pas une texture du modèle.
 - Verres, carafe, poches et étagères en verre opaques et pâles ; vitrine et maquette en cadres seuls.
 - Le téléphone est un décor fixe ; il pourra devenir un objet (`item`) si une énigme le demande.
 - Le tripode du tourniquet ne tourne pas.
+
+## Lot 16 : serre et jardin intérieur, en revue
+
+Lancé le 2026-12-03 sur « plus d’assets », dans la piste « serre » de la proposition sur les pièces peu couvertes ; sans doublon de la plante en pot, de la sansevière, du cactus ni des herbes dans une fissure. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (verdicts dans la collection `verdicts-decor-16`), avec l’écran de visioconférence refait du lot 15.
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Étagère de culture à LED (`grow-shelf`) | 1,20 × 1,80 × 0,50 | 384 | voyant (`lamp`) | Quatre niveaux acier, six plaques de semis, barres LED magenta qui s’allument sous chaque niveau | ⬜ |
+| Plaque de semis (`seedling-tray`) | 0,50 × 0,12 × 0,30 | 366 | décor | Vingt-quatre alvéoles, plants de hauteurs inégales à deux feuilles, trois alvéoles vides | ⬜ |
+| Arrosoir (`watering-can`) | 0,45 × 0,30 × 0,18 | 154 | objet (`item`) | Arrosoir galvanisé, long bec et pomme, anse en arc | ⬜ |
+| Dévidoir de tuyau (`hose-reel`) | 0,50 × 0,70 × 0,40 | 252 | décor | Chariot en A, tambour de tuyau vert, manivelle, tuyau jusqu’au pistolet | ⬜ |
+| Établi de rempotage (`potting-bench`) | 1,40 × 1,30 × 0,60 | 468 | décor | Plateau à lattes, tas de terreau, trois pots dont un planté, transplantoir, dosseret et étagère, pots empilés dessous | ⬜ |
+| Sacs de terreau (`soil-bags`) | 0,80 × 0,45 × 0,60 | 72 | décor | Trois sacs imprimés, celui du dessus ouvert, terre renversée | ⬜ |
+| Pots en terre cuite (`terracotta-pots`) | 0,45 × 0,40 × 0,45 | 296 | décor | Pile de pots emboîtés, pot couché, soucoupes empilées | ⬜ |
+| Bac potager surélevé (`raised-bed`) | 1,40 × 0,70 × 0,70 | 312 | décor | Planches et poteaux, deux rangs de salades, un rang de fanes de carottes | ⬜ |
+| Tour hydroponique (`hydroponic-rack`) | 1,20 × 1,60 × 0,50 | 504 | décor | Quatre gouttières PVC, seize salades, réservoir, colonne de pompe et retours | ⬜ |
+| Lampe horticole suspendue (`grow-lamp`) | 1,20 × 0,60 × 0,30 | 150 | voyant (`lamp`) | Boîtier, alimentation, trois barres LED magenta qui s’allument, suspentes en V | ⬜ |
+| Régulateur climatique (`climate-controller`) | 0,35 × 0,30 × 0,06 | 82 | voyant (`lamp`) | Écran lumineux : température « 24 » et humidité « 68 » avec pictogrammes, trois boutons | ⬜ |
+| Brouette (`wheelbarrow`) | 0,60 × 0,60 × 1,30 | 188 | bloc poussable (`push-block`) | Caisse pleine de terre, roue, cadre tubulaire, béquilles et poignées | ⬜ |
+| Râtelier d’outils de jardin (`garden-tools-rack`) | 1,00 × 1,20 × 0,12 | 224 | décor | Râteau, bêche, fourche et binette accrochés à une barre | ⬜ |
+| Pied de tomates tuteuré (`tomato-plant`) | 0,50 × 1,40 × 0,50 | 410 | décor | Grand pot, trois tuteurs liés, tige en zigzag, feuilles, tomates mûres et vertes | ⬜ |
+| Composteur à lattes (`compost-bin`) | 0,80 × 0,80 × 0,80 | 212 | décor | Lattes (celle du haut à l’avant retirée), compost, épluchures, fourche plantée | ⬜ |
+| Récupérateur d’eau de pluie (`rain-barrel`) | 0,55 × 0,95 × 0,55 | 224 | décor | Fût cerclé sur parpaings, descente de gouttière, robinet, tube de niveau (eau aux deux tiers) | ⬜ |
+| Meuble à graines (`seed-cabinet`) | 0,80 × 1,00 × 0,40 | 218 | décor | Seize tiroirs étiquetés à pastille de couleur, un tiroir tiré avec des sachets | ⬜ |
+| Ventilateur de serre (`greenhouse-fan`) | 0,60 × 0,60 × 0,30 | 162 | décor | Caisson carré, moteur sur traverses, trois pales, grille | ⬜ |
+| Chariot à plantes (`plant-trolley`) | 0,56 × 1,80 × 1,30 | 480 | bloc poussable (`push-block`) | Chariot galvanisé à roulettes, deux étagères, dix plantes en godet dont certaines fleuries | ⬜ |
+| Station de solution nutritive (`nutrient-tank`) | 0,60 × 1,00 × 0,50 | 388 | voyant (`lamp`) | Cuve à tube de niveau, trois pompes doseuses à voyant, afficheur pH « 6.2 » qui s’allume, trois bidons | ⬜ |
+
+Total du lot : 5 546 triangles pour vingt modèles, 277 en moyenne ; le plus lourd est la tour hydroponique (504, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au plafond : lampe horticole (hauteur 2,1 m).
+- Au mur : régulateur climatique, râtelier d’outils, ventilateur.
+
+Supports d’indices : température et humidité du régulateur, pH de la station, niveau d’eau du récupérateur, pastilles de couleur des tiroirs à graines, alvéoles vides de la plaque de semis.
+
+Limites du lot 16 :
+
+- Feuillages en volumes facettés et en plaques, sans découpe transparente.
+- Rien ne pousse, ne coule ni ne tourne ; seules les LED et les écrans s’allument.
 
 ## Pistes pour les lots suivants
 
@@ -614,7 +656,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : lot 16) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

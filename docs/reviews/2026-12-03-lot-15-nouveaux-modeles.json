@@ -1,0 +1,89 @@
+{
+  "batch": "decor-15",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "ad8bdc6",
+  "source": "https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv (collection verdicts-decor-15)",
+  "models": {
+    "kit-brochure-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-carafe-tray": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ceiling-projector": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-conference-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-desk-phone": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-directory-totem": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-entrance-mat": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-flipchart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lectern": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-logo-wall": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-meeting-chair": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-room-booking-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-site-model": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-staff-mailboxes": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-trophy-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-turnstile": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-umbrella-stand": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-video-conference-screen": {
+      "status": "redo",
+      "note": "Retirer les images de têtes de l'écran et utiliser la plan de l'écran pour des images "
+    },
+    "kit-visitor-register": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-waiting-bench": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

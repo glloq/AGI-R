@@ -101,6 +101,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   lectern: '#6e5038', 'room-booking-panel': '#2c343a', 'carafe-tray': '#2c343a', 'brochure-rack': '#c9ced2', 'waiting-bench': '#5f6b75',
   turnstile: '#c3ccd1', 'visitor-register': '#6e5038', 'logo-wall': '#c3ccd1', 'site-model': '#3a3f44', 'directory-totem': '#2c343a',
   'staff-mailboxes': '#8f989f', 'umbrella-stand': '#8f989f', 'desk-phone': '#2c343a', 'trophy-cabinet': '#6e5038', 'entrance-mat': '#3a3f44',
+  'grow-shelf': '#c9ced2', 'seedling-tray': '#1b1f23', 'watering-can': '#a9b3b8', 'hose-reel': '#c0392b', 'potting-bench': '#8a6440',
+  'soil-bags': '#3d6b35', 'terracotta-pots': '#c0643a', 'raised-bed': '#9a7650', 'hydroponic-rack': '#2a6fb8', 'grow-lamp': '#2c343a',
+  'climate-controller': '#e4e6e8', wheelbarrow: '#2e7d4f', 'garden-tools-rack': '#8a6440', 'tomato-plant': '#3f8f4a', 'compost-bin': '#8a6440',
+  'rain-barrel': '#2e6b3f', 'seed-cabinet': '#9a7650', 'greenhouse-fan': '#c9ced2', 'plant-trolley': '#a9b3b8', 'nutrient-tank': '#5f6b75',
 };
 
 const logic: MechanismType[] = [
@@ -500,6 +504,27 @@ export const kitAssets = {
   'desk-phone': { label: 'Téléphone de bureau', size: [0.22, 0.1, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
   'trophy-cabinet': { label: 'Vitrine à trophées', size: [1, 1.8, 0.4], category: 'décor', mechanisms: [], decor: true },
   'entrance-mat': { label: 'Tapis d’entrée', size: [1.5, 0.015, 0.9], category: 'décor', mechanisms: [], decor: true },
+  // Lot 16 : serre et jardin intérieur (docs/38).
+  'grow-shelf': { label: 'Étagère de culture à LED', size: [1.2, 1.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'seedling-tray': { label: 'Plaque de semis', size: [0.5, 0.12, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'watering-can': { label: 'Arrosoir', size: [0.45, 0.3, 0.18], category: 'décor', mechanisms: ['item'], decor: true },
+  'hose-reel': { label: 'Dévidoir de tuyau', size: [0.5, 0.7, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'potting-bench': { label: 'Établi de rempotage', size: [1.4, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'soil-bags': { label: 'Sacs de terreau', size: [0.8, 0.45, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'terracotta-pots': { label: 'Pots en terre cuite', size: [0.45, 0.4, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'raised-bed': { label: 'Bac potager surélevé', size: [1.4, 0.7, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'hydroponic-rack': { label: 'Tour hydroponique', size: [1.2, 1.6, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'grow-lamp': { label: 'Lampe horticole suspendue', size: [1.2, 0.6, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'climate-controller': { label: 'Régulateur climatique', size: [0.35, 0.3, 0.06], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  wheelbarrow: { label: 'Brouette', size: [0.6, 0.6, 1.3], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'garden-tools-rack': { label: 'Râtelier d’outils de jardin', size: [1, 1.2, 0.12], category: 'décor', mechanisms: [], decor: true },
+  'tomato-plant': { label: 'Pied de tomates tuteuré', size: [0.5, 1.4, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'compost-bin': { label: 'Composteur à lattes', size: [0.8, 0.8, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'rain-barrel': { label: 'Récupérateur d’eau de pluie', size: [0.55, 0.95, 0.55], category: 'décor', mechanisms: [], decor: true },
+  'seed-cabinet': { label: 'Meuble à graines', size: [0.8, 1, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'greenhouse-fan': { label: 'Ventilateur de serre', size: [0.6, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'plant-trolley': { label: 'Chariot à plantes', size: [0.56, 1.8, 1.3], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'nutrient-tank': { label: 'Station de solution nutritive', size: [0.6, 1, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -670,6 +695,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   lectern: 'gloss', 'room-booking-panel': 'gloss', 'carafe-tray': 'metal', 'brochure-rack': 'metal', 'waiting-bench': 'metal',
   turnstile: 'metal', 'visitor-register': 'gloss', 'logo-wall': 'metal', 'site-model': 'matte', 'directory-totem': 'gloss',
   'staff-mailboxes': 'metal', 'umbrella-stand': 'metal', 'desk-phone': 'gloss', 'trophy-cabinet': 'gloss', 'entrance-mat': 'matte',
+  'grow-shelf': 'metal', 'seedling-tray': 'gloss', 'watering-can': 'metal', 'hose-reel': 'gloss', 'potting-bench': 'matte',
+  'soil-bags': 'gloss', 'terracotta-pots': 'matte', 'raised-bed': 'matte', 'hydroponic-rack': 'gloss', 'grow-lamp': 'metal',
+  'climate-controller': 'gloss', wheelbarrow: 'gloss', 'garden-tools-rack': 'matte', 'tomato-plant': 'matte', 'compost-bin': 'matte',
+  'rain-barrel': 'gloss', 'seed-cabinet': 'matte', 'greenhouse-fan': 'metal', 'plant-trolley': 'metal', 'nutrient-tank': 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

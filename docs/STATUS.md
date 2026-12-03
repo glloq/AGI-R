@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Lot 15 validé, écran de visio refait ; lot 16 : serre et jardin intérieur (2026-12-03)
+
+Base `ad8bdc6`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 15](reviews/2026-12-03-lot-15-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (collection `verdicts-decor-16`).
+
+**État : lot 15 validé sauf l’écran de visio (refait, en revue) ; lot 16 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 15.** Dix-neuf « OK ». Écran de visioconférence « à refaire » : « retirer les images de têtes de l’écran et utiliser le plan de l’écran pour des images ».
+  - Refait : un seul plan d’écran lumineux (`lamp`), sans vignettes ni visages, affleurant au cadre. L’image vient d’un marquage (`decal`, image ou œuvre) posé sur ce plan, comme pour une affiche. 92 → 54 triangles.
+  - Pas de nouvelle mécanique ni de texture dans le modèle : le moteur garde une seule façon de poser une image.
+- **Lot 16 : vingt modèles procéduraux** pour une serre et un jardin intérieur.
+  - Culture : étagère de culture à LED, plaque de semis, tour hydroponique, lampe horticole, station de solution nutritive, régulateur climatique, ventilateur.
+  - Jardinage : arrosoir, dévidoir, établi de rempotage, sacs de terreau, pots en terre cuite, bac potager, pied de tomates, composteur, récupérateur d’eau, meuble à graines, râtelier d’outils, brouette, chariot à plantes.
+  - Kit à 395 modèles ; 5 546 triangles pour les vingt (après faces cachées), de 72 (sacs) à 504 (tour hydroponique).
+  - Quatre voyants `lamp` (étagère, lampe horticole, régulateur, station nutritive) ; un objet `item` (arrosoir) ; deux blocs poussables (brouette, chariot). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-16.ts` ; aides locales `pot`, `mound` (feuillage facetté) et `leafPlate` (feuille orientée).
+- **Studio.** Lampe horticole au plafond (2,1 m) ; régulateur, râtelier et ventilateur au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 985 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 16 et de l’écran refait.
+  2. Pousser les lots 14 à 16 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 300 modèles dans « Décor »).
+
 ## Nouveaux modèles du kit, lot 15 : salle de réunion et accueil (2026-12-03)
 
 Base `fd44ad2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (collection `verdicts-decor-15`).
