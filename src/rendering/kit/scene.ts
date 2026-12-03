@@ -8,7 +8,7 @@ import { type FacePatch } from '../surfaces/geometry';
 import { surfacePatches } from '../surfaces/patches';
 import { SurfaceLibrary } from '../surfaces/library';
 import { buildDecal } from '../surfaces/decal';
-import { staticEntity } from '../../content/static-entity';
+import { staticEntity, stillMechanism } from '../../content/static-entity';
 import { mechanismTraits } from '../../content/mechanism-traits';
 import type { Entity } from '../../content/room';
 import { makeWallFinish } from '../wall-finish';
@@ -22,6 +22,8 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
 
 /** Merged into the static batches: the rule the level manifest counts with (content/static-entity.ts). */
 export const isStatic = staticEntity;
+/** A mechanism whose body is merged with them in play (same module, same rule as the manifest). */
+export const isStill = stillMechanism;
 
 export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;
 
@@ -220,8 +222,21 @@ export class KitLibrary {
     return material;
   }
 
-  /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
-  instantiate(entity: Entity): { object: Object3D; indicator?: Indicator } {
+  /**
+   * What of a still mechanism joins the static batches: its body (the indicator stays on its own),
+   * everything (nothing shows a state) or nothing (the whole visual is the indicator).
+   */
+  merges(entity: Entity): 'body' | 'all' | 'none' {
+    if (entity.surface || entity.mechanism?.type === 'decal') return 'none';
+    const parts = this.parts(entity);
+    return parts.whole || !parts.body ? 'none' : parts.light ? 'body' : 'all';
+  }
+
+  /**
+   * A dynamic kit visual for one entity, plus the indicator switch when it carries a clue.
+   * `part: 'indicator'`: the indicator alone, its body being merged by `buildStatic`.
+   */
+  instantiate(entity: Entity, part: 'all' | 'indicator' = 'all'): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
       const { mesh, resources } = buildDecal(entity, id => this.surfaces.texture(id));
       for (const resource of resources) this.owned.add(resource);
@@ -245,7 +260,7 @@ export class KitLibrary {
     const group = new Group();
     group.name = entity.id;
     const cast = castsShadow(entity);
-    if (parts.body) {
+    if (parts.body && part === 'all') {
       const mesh = new Mesh(parts.body, this.body(kitFinish(kitAssetFor(entity))));
       mesh.castShadow = cast;
       mesh.receiveShadow = true;
@@ -283,8 +298,10 @@ export class KitLibrary {
   /**
    * Merges static props by material and shadow role: a closed room with decor costs a handful of
    * draw calls instead of one per entity. Industrial walls keep their shared finish texture.
+   * `still`: mechanisms that never move; their body (the very geometry of their instance) joins
+   * the batch of its finish, their indicator stays apart (`merges`, `instantiate`).
    */
-  buildStatic(entities: readonly Entity[]) {
+  buildStatic(entities: readonly Entity[], still: readonly Entity[] = []) {
     const batches = new Map<string, BatchBuffer>();
     const batch = (key: string) => {
       let buffer = batches.get(key);
@@ -312,6 +329,11 @@ export class KitLibrary {
         batch(`kit|${cast}|${kitFinish(kitAssetFor(entity))}`).append(geometry, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : quarters);
         geometry.dispose();
       }
+    }
+    for (const entity of still) {
+      const body = this.merges(entity) === 'none' ? undefined : this.parts(entity).body;
+      if (!body) continue;
+      batch(`kit|${castsShadow(entity) ? 'cast' : 'none'}|${kitFinish(kitAssetFor(entity))}`).append(body, entity.position, undefined, entity.tilt ? orientationMatrix(entity) : visualQuarterTurns(entity));
     }
     const meshes: Mesh[] = [];
     for (const [key, buffer] of batches) {

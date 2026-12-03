@@ -1,0 +1,59 @@
+{
+  "label": "apres-normal-1",
+  "commit": "62dafa5",
+  "dist": "dist",
+  "date": "2026-12-03T02:56:40.381Z",
+  "viewport": "1280×720",
+  "renderer": "Chromium sans tête, SwiftShader (NON QUALIFIÉ pour les images par seconde)",
+  "seconds": 6,
+  "rows": [
+    {
+      "scene": "showcase",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 24,
+      "mostCalls": 69,
+      "callsPerImage": 39.5,
+      "reportedCalls": 27,
+      "triangles": 2916,
+      "imagesPerSecond": 13.66,
+      "scriptMsPerImage": 2.157
+    },
+    {
+      "scene": "logique",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 16,
+      "mostCalls": 46,
+      "callsPerImage": 26.5,
+      "reportedCalls": 19,
+      "triangles": 2734,
+      "imagesPerSecond": 15.84,
+      "scriptMsPerImage": 1.713
+    },
+    {
+      "scene": "optique",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 18,
+      "mostCalls": 50,
+      "callsPerImage": 29.3,
+      "reportedCalls": 18,
+      "triangles": 1532,
+      "imagesPerSecond": 15.47,
+      "scriptMsPerImage": 1.645
+    },
+    {
+      "scene": "kit",
+      "profile": "normal",
+      "pass": 1,
+      "leastCalls": 22,
+      "mostCalls": 41,
+      "callsPerImage": 29.3,
+      "reportedCalls": 25,
+      "triangles": 5124,
+      "imagesPerSecond": 17.81,
+      "scriptMsPerImage": 1.728
+    }
+  ]
+}

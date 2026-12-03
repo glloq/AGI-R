@@ -1,7 +1,7 @@
 import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS } from '../content/room';
 import { loadingSlot, nextPaint } from '../loading/browser';
-import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
+import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, isStill, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
@@ -95,6 +95,8 @@ export class View {
     rig?: ModelRig;
   }[] = [];
   private statics: World['room']['entities'] = [];
+  /** Play: mechanisms that never move, whose body is part of the merged decor (kit `merges`). */
+  private merged: Entity[] = [];
   private staticMeshes: T.Mesh[] = [];
   /** Static props drawn with a kit pack or an imported model instead of the merged batches. */
   private packed: { entity: Entity; object: T.Object3D; own?: boolean }[] = [];
@@ -283,7 +285,7 @@ export class View {
     this.wires.frustumCulled = false;
     this.scene.add(this.wires);
     this.statics = statics;
-    this.staticMeshes = this.kit.buildStatic(statics);
+    this.staticMeshes = this.kit.buildStatic(statics, this.merged);
     for (const mesh of this.staticMeshes) this.scene.add(mesh);
 
     // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
@@ -740,10 +742,13 @@ export class View {
       });
       return replacement;
     };
+    // Mechanisms whose body is in the merged decor: a replaced one takes it back out.
+    const merged = new Set(this.merged);
     for (const item of this.dynamic) {
       if (item.imported || (item.own && !own)) continue;
       const made = make(item.entity);
       if (!made) continue;
+      merged.delete(item.entity);
       const replacement = prepare(item.entity, made.object);
       replacement.position.copy(item.object.position);
       replacement.rotation.copy(item.object.rotation);
@@ -793,10 +798,24 @@ export class View {
       this.scene.add(replacement);
       count++;
     }
-    if (kept.length !== this.statics.length) {
+    // Wholly merged mechanisms (no indicator, no object of their own) are replaced like props.
+    const drawn = new Set(this.dynamic.map(item => item.entity));
+    for (const entity of this.merged) {
+      if (drawn.has(entity) || !merged.has(entity)) continue;
+      const made = make(entity);
+      if (!made) continue;
+      merged.delete(entity);
+      const replacement = prepare(entity, made.object);
+      replacement.position.set(...entity.position);
+      this.packed.push({ entity, object: replacement, own });
+      this.scene.add(replacement);
+      count++;
+    }
+    if (kept.length !== this.statics.length || merged.size !== this.merged.length) {
       for (const mesh of this.staticMeshes) this.kit.release(mesh);
       this.statics = kept;
-      this.staticMeshes = this.kit.buildStatic(kept);
+      this.merged = this.merged.filter(entity => merged.has(entity));
+      this.staticMeshes = this.kit.buildStatic(kept, this.merged);
       for (const mesh of this.staticMeshes) this.scene.add(mesh);
     }
     this.shadowsDirty = true;
@@ -966,6 +985,11 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     const source = glb ?? packed;
     if (!source && isStatic(entity) && !this.editable) return false;
+    // Play: a mechanism that never moves gives its body to the merged decor; only its indicator,
+    // if it has one, is drawn on its own (docs/engine/21). The editor keeps one object per entity.
+    const merges = !source && !this.editable && isStill(entity) ? this.kit.merges(entity) : 'none';
+    if (merges !== 'none') this.merged.push(entity);
+    if (merges === 'all') return true;
     if (entity.mechanism?.type === 'zone') {
       // Trigger volumes are invisible in play; the editor shows a translucent box with its edges.
       const geometry = new T.BoxGeometry(...entity.size);
@@ -997,7 +1021,7 @@ export class View {
         this.imported.push(glow);
       }
     } else {
-      ({ object, indicator } = this.kit.instantiate(entity));
+      ({ object, indicator } = this.kit.instantiate(entity, merges === 'body' ? 'indicator' : 'all'));
     }
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).

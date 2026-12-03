@@ -4,7 +4,7 @@ import { levelNeeds, type LevelNeeds } from './level-needs';
 import { capabilitySource } from './level-settings';
 import { LIGHT_BUDGET, planLights, plannedLights, type LightProfile } from './light-budget';
 import { ports, type Room } from './room';
-import { staticEntity } from './static-entity';
+import { staticEntity, stillMechanism } from './static-entity';
 
 /**
  * Level compiler (docs/engine/12-contrat-compilateur-niveau.md): everything the engine can know
@@ -16,7 +16,7 @@ import { staticEntity } from './static-entity';
  * and it holds no figure it cannot derive from the data: triangles, draw calls and texture
  * memory are measured by the renderer (`data-*` of the canvas, docs/engine/11).
  */
-export const LEVEL_MANIFEST_VERSION = 1;
+export const LEVEL_MANIFEST_VERSION = 2;
 
 /** Mechanisms whose body moves in the room (collisions, shadows and occlusion follow them). */
 const MOVING = new Set(['door', 'slider', 'elevator', 'push-block', 'articulated']);
@@ -73,7 +73,9 @@ export interface LevelManifest {
     readonly entities: number;
     /** Merged at load into batches by material and shadow role. */
     readonly statics: number;
-    /** Drawn on their own: mechanisms, grippable or freely turned props. */
+    /** Mechanisms that never move: body merged with the decor in play, indicator drawn on its own. */
+    readonly still: number;
+    /** Drawn whole on their own: moving mechanisms, grippable or freely turned props. */
     readonly separate: number;
     readonly moving: number;
     readonly grippable: number;
@@ -167,10 +169,12 @@ function compile(room: LevelData): LevelManifest {
   const grippable = room.entities.filter(entity => entity.grippable || entity.mechanism?.type === 'item').length;
   const markings = mechanisms('decal');
   const statics = room.entities.filter(staticEntity).length;
+  const still = room.entities.filter(stillMechanism).length;
   const counts = {
     entities: room.entities.length,
     statics,
-    separate: room.entities.length - statics,
+    still,
+    separate: room.entities.length - statics - still,
     moving,
     grippable,
     interactive: room.entities.filter(entity => entity.inspect || (entity.mechanism && ports[entity.mechanism.type].interactive)).length,
