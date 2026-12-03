@@ -85,7 +85,7 @@ Limites du lot 2 :
 
 ## Lot 3 : construit, en revue
 
-Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](LOT3_URL) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
+Pris le 2026-12-03 dans la liste du concepteur (section suivante) : tout ce qui ne demande aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (verdicts dans la collection `verdicts-decor-3`) ; le réveil repris du lot 2 y figure aussi.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|

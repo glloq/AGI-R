@@ -2,7 +2,7 @@
 
 ## Nouveaux modèles du kit, lot 3 : conduites, sécurité, chantier, petits objets, loisirs, ménage (2026-12-03)
 
-Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 3](LOT3_URL) (collection `verdicts-decor-3`).
+Base `55779d0`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 3](https://claude.ai/artifact/7mm8o3Z4fVwGbR8ngmfd4f) (collection `verdicts-decor-3`).
 
 **État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
 
