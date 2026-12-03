@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { hexColor } from '../content/animation/easing';
 import type { Entity } from '../content/room';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
@@ -211,13 +212,16 @@ export class RoomLights {
    * give the light back its own look.
    */
   animate(id: string, factor: number | undefined, tint: string | undefined, forced: boolean | undefined) {
-    const item = this.lights.find(light => light.entity.id === id);
+    let item: (typeof this.lights)[number] | undefined;
+    for (const light of this.lights) if (light.entity.id === id) { item = light; break; }
     if (!item) return;
     item.factor = factor;
     item.forced = forced;
     if (tint !== item.tint) {
       item.tint = tint;
-      item.light.color.set(tint ?? item.entity.color);
+      // Called at each picture of a colour fade: the colour is read without a regular expression.
+      if (tint === undefined) item.light.color.set(item.entity.color);
+      else item.light.color.setHex(hexColor(tint));
     }
     if (forced !== undefined) item.on = forced;
     if (item.on !== undefined) item.light.intensity = item.on ? item.intensity * (factor ?? 1) : 0;

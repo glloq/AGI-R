@@ -1,7 +1,8 @@
 /* Mode « Animer » of the Studio (docs/39): dock under the view, library on the left, inspector on the right. */
-.studio-shell[data-animate] .studio-center .stage { height: max(200px, calc(100vh - 92px - var(--anim-height, 300px))); }
+/* On a short window the dock takes at most 46 % of the height, whatever height was chosen on a larger one. */
+.studio-shell[data-animate] .studio-center .stage { height: max(200px, calc(100vh - 92px - min(var(--anim-height, 300px), 46vh))); }
 .studio-shell[data-anim-recording="true"] .studio-center .stage { outline: 2px solid #ff5f4f; outline-offset: -2px; }
-.anim-dock { position: relative; display: flex; flex-direction: column; height: var(--anim-height, 300px); margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: #141f29; min-width: 0; overflow: hidden; font-size: .82rem; }
+.anim-dock { position: relative; display: flex; flex-direction: column; height: min(var(--anim-height, 300px), 46vh); margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; background: #141f29; min-width: 0; overflow: hidden; font-size: .82rem; }
 .anim-dock[hidden], .anim-dock [hidden] { display: none !important; }
 .anim-dock button, .anim-dock select, .anim-dock input, .anim-library button, .anim-inspector button, .anim-inspector select, .anim-inspector input, .anim-library input, .anim-library select { font-size: .8rem; }
 .anim-resize { height: 6px; cursor: row-resize; flex: none; }

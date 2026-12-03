@@ -355,7 +355,7 @@ export function sampleWriter(writer: Writer, u: number, local: number, out: numb
   }
   if (t < 0) t = 0;
   if (calm && source.flashing && source.definition.calm) return source.definition.calm(source.params);
-  return source.definition.evaluate(source.params, t);
+  return source.definition.evaluate(source.params, t, out);
 }
 
 /** Value of a signal channel at clip time `local`. */

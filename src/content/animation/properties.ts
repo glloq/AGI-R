@@ -3,8 +3,8 @@
  * script path, never code. Each entry says what the value is, how the Studio edits it, whether
  * the simulation (`functional`) or only the picture (`visual`) depends on it, and which entities
  * accept it. The adapters that read and write the values live with their layer: the simulation
- * (runtime/animation) for functional properties, the view (rendering/animation) for visual ones;
- * tests/animation-properties.test.ts checks every property has exactly its adapters.
+ * (runtime/animation) for functional properties, the view (rendering/animation) for visual ones.
+ * tests/animation-schema.test.ts checks the registry is closed and coherent.
  */
 export const valueTypes = ['number', 'boolean', 'vec2', 'vec3', 'color'] as const;
 export type ValueType = typeof valueTypes[number];

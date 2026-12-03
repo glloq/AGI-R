@@ -214,6 +214,7 @@ export function startSession(
   const adaptiveOn = () => adaptiveAllowed && !options.editable && (options.adaptive ?? adaptiveResolution());
   let idle = false;
   let skippedFrames = 0;
+  let clipTransitions = -1;
   let latest: ReturnType<typeof readMetrics> | undefined;
   const trace: string[] = [];
   /** Player actions wait here until the next fixed tick, so they are replayable and pause-safe. */
@@ -859,6 +860,12 @@ export function startSession(
       const { list, target } = targets();
       const playing = options.editable ? undefined : world.animation?.cinematic;
       expose('cinematic', playing ? `${playing.clip}:${playing.lock}` : 'none');
+      // Clip states for diagnostics and browser tests, rebuilt only when one of them changed.
+      const clips = world.animation;
+      if (clips && clips.transitions !== clipTransitions) {
+        clipTransitions = clips.transitions;
+        expose('animationClips', clips.describe().filter(clip => !clip.ambient).map(clip => `${clip.id}:${clip.status}`).join(' '));
+      }
       const statusMessage = playing && (playing.camera || playing.lock !== 'none') ? `Cinématique${playing.skippable ? ' · Entrée : passer' : ''}` : statusLine(world, { firstPerson, captureFailed, photos: photo.revision, projecting: projector.on, projectionThrow: projector.throwRatio, gripNotice: gripNotice + capabilityNotice, target, targets: list });
       if (statusShown !== statusMessage) status.textContent = statusShown = statusMessage;
       expose('target', target?.id ?? '');

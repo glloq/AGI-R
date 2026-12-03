@@ -2,6 +2,7 @@ import * as T from 'three';
 import { expect, test } from 'vitest';
 import { World } from '../src/runtime/world';
 import { AnimationBinder, type AnimatedItem } from '../src/rendering/animation/binder';
+import { ModelRig } from '../src/rendering/imported-model';
 import { RoomLights } from '../src/rendering/room-lights';
 import { animatedEntities } from '../src/content/animation/validate';
 import { compileLevel } from '../src/content/level-manifest';
@@ -154,4 +155,43 @@ test('le manifeste ne compte plus un décor animé parmi les lots statiques', ()
   });
   const count = (room: unknown) => compileLevel(new World(room).room).counts.statics;
   expect(count(moving)).toBe(count(still) - 1);
+});
+
+test('une piste « pièce articulée » pose la pièce et le clip d’un modèle importé, puis les rend à leurs entrées', () => {
+  const world = new World(animatedRoom({
+    entities: [prop('machine', [0, 1, 0], [1, 1, 1], false, { importedModel: 'mdl-0123456789abcdef' })],
+    animations: { clips: [clip('open', [
+      keys('lid', 'machine', 'model.part', [[0, 0], [2, 1]], { part: 'couvercle' }),
+      keys('fan', 'machine', 'model.part', [[0, 0], [2, 0.5]], { part: 'tourne' }),
+    ], { autoplay: true, end: 'reset' })] },
+  }));
+  // A model as the importer gives it: a hinge node, and a clip that turns another node.
+  const root = new T.Group();
+  const lid = new T.Group();
+  lid.name = 'PIVOT_Couvercle';
+  const fan = new T.Group();
+  fan.name = 'Helice';
+  root.add(lid, fan);
+  const turn = new T.AnimationClip('Tourne', 4, [new T.NumberKeyframeTrack('Helice.position[y]', [0, 4], [0, 4])]);
+  const rig = new ModelRig(root, {
+    parts: [{ id: 'couvercle', node: 'PIVOT_Couvercle', kind: 'turn', axis: 'x', travel: 90, input: 'in', seconds: 1 }],
+    clips: [{ id: 'tourne', name: 'Tourne', input: 'in' }],
+  }, [turn]);
+  const item: AnimatedItem = { entity: world.room.entities.find(entity => entity.id === 'machine')!, object: root, rig };
+  const binder = new AnimationBinder(new RoomLights(new T.Scene(), world));
+  binder.bind(world.animation, [item]);
+  const angle = () => 2 * Math.acos(Math.min(1, Math.abs(lid.quaternion.w))) * 180 / Math.PI;
+  ticks(world, 30);
+  expect(binder.update(world.seconds)).toEqual({ changed: true, shadows: false });
+  // Half of the 2 s clip: half of the 90° travel, and a quarter of the 4 s clip of the model.
+  expect(angle()).toBeCloseTo(45, 4);
+  expect(fan.position.y).toBeCloseTo(1, 4);
+  expect(item.posed).toBe(true);
+  expect(rig.describe()).toBe('couvercle=0.50 tourne=0.25');
+  // The clip ends and gives its values back (`end: 'reset'`): the model follows its own inputs again.
+  ticks(world, 40);
+  binder.update(world.seconds);
+  expect(item.posed).toBe(false);
+  binder.dispose();
+  rig.dispose();
 });

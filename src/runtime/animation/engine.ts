@@ -114,12 +114,16 @@ export class AnimationEngine {
   readonly log: AnimationLogEntry[] = [];
   /** Counters of the last tick (diagnostics). */
   readonly stats = { ticks: 0, evaluated: 0, events: 0, idleTicks: 0 };
+  /** Counts the status changes of the clips (start, pause, end…): a reader caches what it derives from `describe()` with it. */
+  transitions = 0;
   private order = 0;
   private dirty = true;
   private change = 0;
   private readonly scratch: number[] = [];
   private readonly sum: number[] = [];
   private readonly result: number[] = [];
+  /** Where a solid is about to go (the host reads it at once and keeps nothing). */
+  private readonly next: Vec3 = [0, 0, 0];
   private readonly updates: (readonly [string, Signal])[] = [];
 
   /**
@@ -170,6 +174,7 @@ export class AnimationEngine {
 
   private note(player: Player, what: string) {
     this.change++;
+    this.transitions++;
     if (!this.tracing) return;
     if (this.log.length >= LOG_SIZE) this.log.shift();
     this.log.push({ time: this.host.seconds, clip: player.clip.clip.id, what });
@@ -574,7 +579,8 @@ export class AnimationEngine {
         const value = this.evaluate(group, this.result) as readonly number[];
         const current = this.offsets.get(group.target)!;
         if (Math.abs(value[0]! - current[0]) < 1e-9 && Math.abs(value[1]! - current[1]) < 1e-9 && Math.abs(value[2]! - current[2]) < 1e-9) continue;
-        const next: Vec3 = [value[0]!, value[1]!, value[2]!];
+        const next = this.next;
+        next[0] = value[0]!; next[1] = value[1]!; next[2] = value[2]!;
         if (this.host.blocked(group.target, next)) {
           this.dirty = true;
           if (pass > 0) continue;
@@ -750,7 +756,8 @@ export class AnimationEngine {
 
   /** Whether anything writes this group now (the view leaves an untouched property alone). */
   written(group: PropertyGroup): boolean {
-    return group.writers.some(writer => this.position(this.players[writer.track.clip]!) !== undefined);
+    for (const writer of group.writers) if (this.position(this.players[writer.track.clip]!) !== undefined) return true;
+    return false;
   }
 
   // ---- Cinematics -----------------------------------------------------------------------------

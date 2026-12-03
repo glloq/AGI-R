@@ -1066,15 +1066,19 @@ export class World {
   }
 
   private collides(x: number, z: number, floor = this.player[1]) {
-    return this.bodies.some(entity => {
-      if (!entity.solid) return false;
-      const [cx, cy, cz] = this.position(entity);
-      // Ledges up to a step are climbed (terrain), not walls.
-      return cy - entity.size[1] / 2 < floor + this.body.height &&
-        cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
-        Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
-        Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
-    });
+    for (const entity of this.bodies) if (this.hits(entity, x, z, floor)) return true;
+    return false;
+  }
+
+  /** Whether the robot standing at (`x`, `z`) with its feet at `floor` would be inside this body. */
+  private hits(entity: Entity, x: number, z: number, floor: number) {
+    if (!entity.solid) return false;
+    const [cx, cy, cz] = this.position(entity);
+    // Ledges up to a step are climbed (terrain), not walls.
+    return cy - entity.size[1] / 2 < floor + this.body.height &&
+      cy + entity.size[1] / 2 > floor + STEP_HEIGHT + 1e-9 &&
+      Math.abs(x - cx) < robotDimensions.radius + entity.size[0] / 2 &&
+      Math.abs(z - cz) < robotDimensions.radius + entity.size[2] / 2;
   }
 
   /**
@@ -1161,7 +1165,10 @@ export class World {
   private animationHost(): AnimationHost {
     const seconds = () => this.time;
     const overlaps = (a: Position, sizeA: readonly number[], b: Position, sizeB: readonly number[]) =>
-      [0, 1, 2].every(axis => Math.abs(a[axis]! - b[axis]!) < (sizeA[axis]! + sizeB[axis]!) / 2 - 1e-6);
+      Math.abs(a[0] - b[0]) < (sizeA[0]! + sizeB[0]!) / 2 - 1e-6 && Math.abs(a[1] - b[1]) < (sizeA[1]! + sizeB[1]!) / 2 - 1e-6 &&
+      Math.abs(a[2] - b[2]) < (sizeA[2]! + sizeB[2]!) / 2 - 1e-6;
+    // The bodies of a room never change: the blocks an animated solid may run into are listed once.
+    const pushables = this.bodies.filter(body => body.mechanism?.type === 'push-block');
     return {
       get seconds() { return seconds(); },
       input: (entity, port) => this.inputValue(entity, port),
@@ -1172,22 +1179,32 @@ export class World {
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return true;
-        const saved: Position = [current[0], current[1], current[2]];
-        const delta = [offset[0] - saved[0], offset[1] - saved[1], offset[2] - saved[2]];
-        const riding = bodies.some(body => this.ridesOn(body));
-        const player: Position = [this.player[0], this.player[1], this.player[2]];
+        // Called for every moving solid at every tick: nothing is allocated here beyond positions.
+        const [sx, sy, sz] = current;
+        let riding = false;
+        for (const body of bodies) riding ||= this.ridesOn(body);
+        const [px, py, pz] = this.player;
         current[0] = offset[0]; current[1] = offset[1]; current[2] = offset[2];
-        // Carried along: the robot must be free where the solid takes it.
+        let hit = false;
         if (riding) {
-          this.player[0] += delta[0]!;
-          this.player[2] += delta[2]!;
-          if (delta[1]! > 0) this.player[1] += delta[1]!;
+          // Carried along: the robot must be free of everything where the solid takes it.
+          this.player[0] += offset[0] - sx;
+          this.player[2] += offset[2] - sz;
+          if (offset[1] > sy) this.player[1] += offset[1] - sy;
+          hit = this.collides(this.player[0], this.player[2]);
+          this.player[0] = px; this.player[1] = py; this.player[2] = pz;
+        } else {
+          // The robot stays where it is: only the solid that moves can come onto it.
+          for (const body of bodies) hit ||= this.hits(body, px, pz, py);
         }
-        const pushables = this.bodies.filter(body => body.mechanism?.type === 'push-block');
-        const hit = this.collides(this.player[0], this.player[2]) ||
-          bodies.some(body => body.solid && pushables.some(block => overlaps(this.position(body), body.size, this.position(block), block.size)));
-        this.player.splice(0, 3, ...player);
-        current[0] = saved[0]; current[1] = saved[1]; current[2] = saved[2];
+        if (!hit && pushables.length) {
+          for (const body of bodies) {
+            if (!body.solid) continue;
+            const place = this.position(body);
+            for (const block of pushables) hit ||= overlaps(place, body.size, this.position(block), block.size);
+          }
+        }
+        current[0] = sx; current[1] = sy; current[2] = sz;
         return hit;
       },
       shift: (id, offset) => {

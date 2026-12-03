@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test:e2e": "playwright test",
-    "bench:sim": "vitest run --config tools/engine-audit/vitest.bench.config.ts",
+    "bench:sim": "vitest run --config tools/engine-audit/vitest.bench.config.ts sim-bench",
+    "bench:anim": "vitest run --config tools/engine-audit/vitest.bench.config.ts animation-bench",
     "audit:imports": "node tools/engine-audit/import-graph.mjs"
   },
   "repository": {

@@ -93,20 +93,38 @@ export function slerpEuler(from: readonly number[], to: readonly number[], t: nu
   return euler([a[0] * sa + b[0] * sb, a[1] * sa + b[1] * sb, a[2] * sa + b[2] * sb, a[3] * sa + b[3] * sb]);
 }
 
+/** `#rrggbb` as a number, read digit by digit: no regular expression, nothing allocated. */
+export function hexColor(color: string): number {
+  let value = 0;
+  for (let index = 1; index < 7; index++) {
+    const code = color.charCodeAt(index);
+    value = value * 16 + (code <= 57 ? code - 48 : (code | 32) - 87);
+  }
+  return value;
+}
+
 /** `#rrggbb` to 0..255 channels. */
 export function channels(color: string): [number, number, number] {
-  const value = Number.parseInt(color.slice(1), 16);
+  const value = hexColor(color);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-/** Mix of two `#rrggbb` colours at share `t` (per channel, like the room's light colours). */
+const DIGITS = [...'0123456789abcdef'].map(digit => digit.charCodeAt(0));
+
+/**
+ * Mix of two `#rrggbb` colours at share `t` (per channel, like the room's light colours). Called
+ * for every picture of a colour fade: the only thing made is the resulting string, in one piece.
+ */
 export function lerpColor(from: string, to: string, t: number): string {
   if (t <= 0) return from;
   if (t >= 1) return to;
-  const a = channels(from);
-  const b = channels(to);
-  const mixed = a.map((value, index) => Math.round(value + (b[index]! - value) * t));
-  return `#${mixed.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+  const a = hexColor(from);
+  const b = hexColor(to);
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const r = Math.round(ar + (((b >> 16) & 255) - ar) * t);
+  const g = Math.round(ag + (((b >> 8) & 255) - ag) * t);
+  const c = Math.round(ab + ((b & 255) - ab) * t);
+  return String.fromCharCode(35, DIGITS[r >> 4]!, DIGITS[r & 15]!, DIGITS[g >> 4]!, DIGITS[g & 15]!, DIGITS[c >> 4]!, DIGITS[c & 15]!);
 }
 
 /** Deterministic pseudo-random share (0..1) of an integer pair: same result on every machine. */

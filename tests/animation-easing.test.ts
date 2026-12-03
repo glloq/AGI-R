@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ease, easings, hash, lerpAngle, lerpColor, slerpEuler } from '../src/content/animation/easing';
+import { channels, ease, easings, hash, hexColor, lerpAngle, lerpColor, slerpEuler } from '../src/content/animation/easing';
 import { behaviour, behaviours, reader } from '../src/content/animation/behaviours';
 import { properties } from '../src/content/animation/properties';
 import { foldTime, sampleKeys, staggerOffset } from '../src/runtime/animation/compile';
@@ -128,4 +128,33 @@ test('clignotement, pulsation et rotation indexée donnent les valeurs attendues
   expect(blink.flashing!(reader(blink, { period: 0.2 }))).toBe(true);
   expect(blink.flashing!(reader(blink, { period: 1 }))).toBe(false);
   expect(blink.calm!(reader(blink, { period: 0.2, high: 1.5 }))).toBe(1.5);
+});
+
+test('une couleur se lit et se mélange sans expression régulière, quelle que soit la casse', () => {
+  for (const color of ['#000000', '#ffffff', '#FF8a1E', '#2f7bff', '#0a0B0c', '#f0e1D2']) {
+    expect(hexColor(color)).toBe(Number.parseInt(color.slice(1), 16));
+    expect(channels(color)).toEqual([1, 3, 5].map(at => Number.parseInt(color.slice(at, at + 2), 16)));
+  }
+  // Every share gives a well-formed colour, each channel between its two ends.
+  for (let step = 1; step < 40; step++) {
+    const mixed = lerpColor('#ff8a1e', '#2f7bff', step / 40);
+    expect(mixed).toMatch(/^#[0-9a-f]{6}$/);
+    const [r, g, b] = channels(mixed);
+    expect(r).toBe(Math.round(0xff + (0x2f - 0xff) * step / 40));
+    expect(g).toBe(Math.round(0x8a + (0x7b - 0x8a) * step / 40));
+    expect(b).toBe(Math.round(0x1e + (0xff - 0x1e) * step / 40));
+  }
+});
+
+test('un comportement écrit son vecteur dans le tampon donné, avec les mêmes valeurs que sans tampon', () => {
+  for (const definition of behaviours) {
+    if (definition.type !== 'vec2' && definition.type !== 'vec3') continue;
+    const params = reader(definition, {});
+    const out: number[] = [];
+    for (const t of [0, 0.37, 1.5, 12.25]) {
+      const fresh = definition.evaluate(params, t) as readonly number[];
+      expect(definition.evaluate(params, t, out), definition.id).toBe(out);
+      expect([...out], definition.id).toEqual([...fresh]);
+    }
+  }
 });

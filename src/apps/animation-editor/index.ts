@@ -1050,6 +1050,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   modeWatch.observe(host.querySelector('[data-edit-mode]')!, { attributes: true, attributeFilter: ['aria-pressed'] });
   const leftTab = host.querySelector<HTMLButtonElement>('[data-left-tab="animations"]')!;
 
+  let foldedLibrary = false;
+  const foldLibrary = (hidden: boolean) => {
+    shell.toggleAttribute('data-hide-left', hidden);
+    host.querySelector<HTMLButtonElement>('[data-toggle-panel="left"]')?.setAttribute('aria-pressed', String(!hidden));
+  };
+
   async function setOn(value: boolean) {
     if (value === on) return;
     if (value) {
@@ -1063,11 +1069,18 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shownRoom = undefined;
       wasEditing = undefined;
       leftTab.click();
+      // Narrow window (old laptops): the library folds so the view and the timeline keep their
+      // width. Its edge button brings it back; the user's own choice of panels is not rewritten.
+      foldedLibrary = window.innerWidth < 1200 && !shell.hasAttribute('data-hide-left');
+      if (foldedLibrary) foldLibrary(true);
       sync();
       timeline.fit();
-      report(clip() ? '' : 'Mode « Animer » : créez une animation (+), ou sélectionnez un objet et choisissez un comportement.');
+      report(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
+        : 'Mode « Animer » : créez une animation (+), ou sélectionnez un objet et choisissez un comportement.');
       return;
     }
+    if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
+    foldedLibrary = false;
     on = false;
     clearInterval(poll);
     poll = 0;

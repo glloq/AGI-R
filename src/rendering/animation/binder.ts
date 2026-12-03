@@ -3,6 +3,7 @@ import type { Entity } from '../../content/room';
 import type { PropertyGroup } from '../../runtime/animation/compile';
 import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { AnimationValue } from '../../content/animation/properties';
+import { hexColor } from '../../content/animation/easing';
 import { followsParent } from '../../content/animation/validate';
 import type { ModelRig } from '../imported-model';
 import type { RoomLights } from '../room-lights';
@@ -30,7 +31,11 @@ export interface AnimatedItem {
 }
 
 type Standard = T.MeshStandardMaterial;
-interface MaterialCopy { readonly copy: Standard; readonly color: T.Color; readonly emissive: T.Color; readonly intensity: number; readonly opacity: number; readonly transparent: boolean; readonly offset: T.Vector2 | undefined }
+interface MaterialCopy {
+  readonly copy: Standard; readonly color: T.Color; readonly emissive: T.Color; readonly intensity: number; readonly opacity: number; readonly transparent: boolean; readonly offset: T.Vector2 | undefined;
+  /** Colour an animated glow takes: the material's own, or the entity's colour when it has none. Read once. */
+  readonly glow: T.Color;
+}
 interface MeshCopy { readonly mesh: T.Mesh; applied: T.Material | T.Material[] }
 
 interface Bound {
@@ -58,6 +63,8 @@ interface Bound {
   transformed: boolean;
   moved: boolean;
   readonly copies: Map<T.Material, MaterialCopy>;
+  /** Each copy once (`copies` finds it from its source and from itself). */
+  readonly made: MaterialCopy[];
   readonly meshes: MeshCopy[];
   readonly last: Map<PropertyGroup, AnimationValue>;
 }
@@ -83,6 +90,8 @@ export class AnimationBinder {
   private readonly matrix = new T.Matrix4();
   private readonly pivot = new T.Vector3();
   private readonly color = new T.Color();
+  /** Set by the readers below when a value differs from the one written last. */
+  private dirty = false;
   private seenRevision = -1;
   private seenSeconds = -1;
   /** Values written during the last update (diagnostics). */
@@ -116,7 +125,7 @@ export class AnimationBinder {
       if (!bound && item) {
         bound = {
           item, entity: item.entity, parent: undefined, object: undefined, baseQuaternion: new T.Quaternion(), baseScale: new T.Vector3(1, 1, 1),
-          parts: [], local: new T.Matrix4(), world: new T.Matrix4(), transformed: false, moved: false, copies: new Map(), meshes: [], last: new Map(),
+          parts: [], local: new T.Matrix4(), world: new T.Matrix4(), transformed: false, moved: false, copies: new Map(), made: [], meshes: [], last: new Map(),
         };
         bounds.set(id, bound);
       }
@@ -231,24 +240,46 @@ export class AnimationBinder {
     return { changed, shadows };
   }
 
+  /**
+   * Keeps `value` as the last one written for `group`, in the array already kept when there is
+   * one: a picture that changes five hundred values allocates none.
+   */
+  private keep(bound: Bound, group: PropertyGroup, value: AnimationValue | undefined): AnimationValue | undefined {
+    if (typeof value !== 'object') {
+      bound.last.set(group, value as AnimationValue);
+      return value;
+    }
+    const before = bound.last.get(group);
+    if (typeof before !== 'object' || before.length !== value.length) {
+      const kept = [...value];
+      bound.last.set(group, kept);
+      return kept;
+    }
+    const kept = before as number[];
+    for (let axis = 0; axis < value.length; axis++) kept[axis] = value[axis]!;
+    return kept;
+  }
+
+  /** Current offset, rotation or scale of `group`; raises `dirty` when it changed since the last picture. */
+  private vector(bound: Bound, group: PropertyGroup | undefined, engine: AnimationEngine): readonly number[] | undefined {
+    if (!group) return undefined;
+    // In play the simulation owns the offset of a solid (it may be held back by the robot): the picture shows it as applied.
+    const value = group.functional && !this.preview ? engine.offset(group.target) : engine.evaluate(group, this.out);
+    const before = bound.last.get(group);
+    if (same(before, value)) return before as readonly number[];
+    this.dirty = true;
+    this.written++;
+    return this.keep(bound, group, value) as readonly number[];
+  }
+
   /** Offset, rotation and scale of an entity around its pivot, after those of its ancestors. */
   private transform(bound: Bound, engine: AnimationEngine): boolean {
     const parent = bound.parent;
-    let dirty = parent?.moved === true;
-    const read = (group: PropertyGroup | undefined) => {
-      if (!group) return undefined;
-      // In play the simulation owns the offset of a solid (it may be held back by the robot): the picture shows it as applied.
-      const value = group.functional && !this.preview ? engine.offset(group.target) : engine.evaluate(group, this.out);
-      if (same(bound.last.get(group), value)) return bound.last.get(group) as readonly number[];
-      const kept = typeof value === 'object' ? [...value] : value;
-      bound.last.set(group, kept);
-      dirty = true;
-      this.written++;
-      return kept as readonly number[];
-    };
-    const offset = read(bound.offset);
-    const rotation = read(bound.rotation);
-    const scale = read(bound.scale);
+    this.dirty = parent?.moved === true;
+    const offset = this.vector(bound, bound.offset, engine);
+    const rotation = this.vector(bound, bound.rotation, engine);
+    const scale = this.vector(bound, bound.scale, engine);
+    const dirty = this.dirty;
     bound.moved = dirty;
     if (!dirty) return false;
     const [ex, ey, ez] = bound.entity.position;
@@ -295,11 +326,30 @@ export class AnimationBinder {
       copy.map = source.map.clone();
       offset = source.map.offset.clone();
     }
-    const made: MaterialCopy = { copy, color: source.color.clone(), emissive: source.emissive.clone(), intensity: source.emissiveIntensity, opacity: source.opacity, transparent: source.transparent, offset };
+    const dark = source.emissive.r + source.emissive.g + source.emissive.b === 0;
+    const made: MaterialCopy = {
+      copy, color: source.color.clone(), emissive: source.emissive.clone(), intensity: source.emissiveIntensity, opacity: source.opacity, transparent: source.transparent, offset,
+      glow: dark ? new T.Color(bound.entity.color) : source.emissive.clone(),
+    };
     bound.copies.set(material, made);
     // A material met again as a copy is itself.
     bound.copies.set(copy, made);
+    bound.made.push(made);
     return made;
+  }
+
+  /**
+   * Value to write for a material property: null when it is the one written last, undefined when
+   * nothing animates it any more (the look of the room comes back). Raises `dirty` otherwise.
+   */
+  private look(bound: Bound, group: PropertyGroup | undefined, engine: AnimationEngine, swapped: boolean): AnimationValue | undefined | null {
+    if (!group) return null;
+    const next = engine.written(group) ? engine.evaluate(group, this.out) : undefined;
+    const before = bound.last.get(group);
+    if (!swapped && (next === undefined ? !bound.last.has(group) || before === undefined : same(before, next))) return null;
+    this.dirty = true;
+    this.written++;
+    return this.keep(bound, group, next);
   }
 
   private materials(bound: Bound, engine: AnimationEngine): boolean {
@@ -313,27 +363,13 @@ export class AnimationBinder {
       entry.applied = entry.mesh.material = Array.isArray(current) ? current.map(replace) : replace(current);
       swapped = true;
     }
-    let changed = swapped;
-    const value = <V extends AnimationValue>(group: PropertyGroup | undefined): V | undefined | null => {
-      if (!group) return null;
-      const written = engine.written(group);
-      const next = written ? engine.evaluate(group, this.out) : undefined;
-      const before = bound.last.get(group);
-      if (!swapped && (next === undefined ? !bound.last.has(group) || before === undefined : same(before, next))) return null;
-      bound.last.set(group, (typeof next === 'object' ? [...next] : next) as AnimationValue);
-      changed = true;
-      this.written++;
-      return next as V | undefined;
-    };
-    const emission = value<number>(bound.emission);
-    const tint = value<string>(bound.color);
-    const opacity = value<number>(bound.opacity);
-    const uv = value<readonly number[]>(bound.uv);
-    if (!changed) return false;
-    const done = new Set<MaterialCopy>();
-    for (const made of bound.copies.values()) {
-      if (done.has(made)) continue;
-      done.add(made);
+    this.dirty = swapped;
+    const emission = this.look(bound, bound.emission, engine, swapped) as number | undefined | null;
+    const tint = this.look(bound, bound.color, engine, swapped) as string | undefined | null;
+    const opacity = this.look(bound, bound.opacity, engine, swapped) as number | undefined | null;
+    const uv = this.look(bound, bound.uv, engine, swapped) as readonly number[] | undefined | null;
+    if (!this.dirty) return false;
+    for (const made of bound.made) {
       const { copy } = made;
       if (emission !== null) {
         if (emission === undefined) {
@@ -341,11 +377,11 @@ export class AnimationBinder {
           copy.emissiveIntensity = made.intensity;
         } else {
           // A material without its own glow glows in the entity's colour.
-          if (made.emissive.r + made.emissive.g + made.emissive.b === 0) copy.emissive.set(bound.entity.color);
+          copy.emissive.copy(made.glow);
           copy.emissiveIntensity = emission;
         }
       }
-      if (tint !== null) copy.color.copy(made.color).multiply(tint === undefined ? this.color.set(0xffffff) : this.color.set(tint));
+      if (tint !== null) copy.color.copy(made.color).multiply(this.color.setHex(tint === undefined ? 0xffffff : hexColor(tint)));
       if (opacity !== null) {
         copy.opacity = opacity === undefined ? made.opacity : made.opacity * opacity;
         const transparent = opacity === undefined ? made.transparent : made.transparent || opacity < 1;
@@ -359,22 +395,24 @@ export class AnimationBinder {
     return true;
   }
 
+  /** Value of a light property, kept as the last one written; raises `dirty` when it changed. */
+  private lit(bound: Bound, group: PropertyGroup | undefined, engine: AnimationEngine): AnimationValue | undefined {
+    if (!group) return undefined;
+    const value = engine.written(group) ? engine.evaluate(group, this.out) : undefined;
+    if (bound.last.has(group) && same(bound.last.get(group), value as AnimationValue)) return bound.last.get(group);
+    bound.last.set(group, value as AnimationValue);
+    this.dirty = true;
+    this.written++;
+    return value;
+  }
+
   private light(bound: Bound, engine: AnimationEngine): boolean {
-    let changed = false;
-    const read = (group: PropertyGroup | undefined) => {
-      if (!group) return undefined;
-      const value = engine.written(group) ? engine.evaluate(group, this.out) : undefined;
-      if (bound.last.has(group) && same(bound.last.get(group), value as AnimationValue)) return bound.last.get(group);
-      bound.last.set(group, value as AnimationValue);
-      changed = true;
-      this.written++;
-      return value;
-    };
-    const factor = read(bound.intensity);
-    const color = read(bound.lightColor);
-    const on = this.preview ? read(bound.lightOn) : undefined;
-    if (changed) this.lights.animate(bound.entity.id, typeof factor === 'number' ? factor : undefined, typeof color === 'string' ? color : undefined, typeof on === 'boolean' ? on : undefined);
-    return changed;
+    this.dirty = false;
+    const factor = this.lit(bound, bound.intensity, engine);
+    const color = this.lit(bound, bound.lightColor, engine);
+    const on = this.preview ? this.lit(bound, bound.lightOn, engine) : undefined;
+    if (this.dirty) this.lights.animate(bound.entity.id, typeof factor === 'number' ? factor : undefined, typeof color === 'string' ? color : undefined, typeof on === 'boolean' ? on : undefined);
+    return this.dirty;
   }
 
   private restoreMaterials(bound: Bound) {
@@ -395,6 +433,7 @@ export class AnimationBinder {
       copy.dispose();
     }
     bound.copies.clear();
+    bound.made.length = 0;
     bound.meshes.length = 0;
   }
 
