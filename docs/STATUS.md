@@ -12,7 +12,7 @@ Base `6ef08d6`, branche `claude/eloquent-volta-838q3s`. Troisième passage : [co
   - `npm run typecheck`, `npm run lint` et `npm run build` passent.
   - `npm test` : 1 726 réussis, 2 ignorés (118 fichiers).
   - Audit : aucune face superposée visible.
-  - `npm run test:e2e` (`--workers 3`) : E2E_RESULT.
+  - `npm run test:e2e` (`--workers 3`) : 151 réussis en 8,7 min.
 - **`main`.** Avancée en avance rapide à la demande du concepteur. Le WC (forme allégée) et la chenille de rechange y restent marqués 🟡 dans docs/38.
 
 ## WC et urinoir : troisième passage (2026-12-03)
