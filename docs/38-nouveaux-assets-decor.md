@@ -325,6 +325,44 @@ Limites du lot 8 :
 - Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; les rendre réglables demande une variante par entité.
 - Rayonnages et coffre ne bougent pas : leurs volants et leur porte sont décoratifs.
 
+## Lot 9 : robotique et IA, construit, en revue
+
+Demandé par le concepteur le 2026-12-03 (thème déjà présent à enrichir : bras robotisé, carcasse de robot, station de recharge, console AGI-R) ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (verdicts dans la collection `verdicts-decor-9`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Barrière de cellule robotisée (`safety-fence`) | 1,20 × 1,80 × 0,06 | 204 | décor | Poteaux jaunes, grillage dans son cadre, plaque d’avertissement | 🟡 |
+| Robot mobile autonome (`agv`) | 0,80 × 0,45 × 0,60 | 292 | bloc poussable (`push-block`) | Pare-chocs, plateau caoutchouté, lidar, arrêt d’urgence, bandeau d’état vert | 🟡 |
+| Buste de robot humanoïde (`humanoid-torso`) | 0,60 × 1,00 × 0,40 | 392 | voyant (`lamp`) | Les yeux s’allument sur signal ; panneau de poitrine ouvert sur un circuit, bras pendants, visière | 🟡 |
+| Tête de robot démontée (`robot-head`) | 0,30 × 0,28 × 0,30 | 212 | objet (`item`) | Visière et deux yeux, grille de bouche, oreilles, antenne, trois câbles de couleur | 🟡 |
+| Servomoteur (`servo-motor`) | 0,12 × 0,10 × 0,08 | 132 | objet (`item`) | Pattes de fixation, palonnier en croix, étiquette, fils marron, rouge, orange | 🟡 |
+| Drone quadrirotor (`drone`) | 0,50 × 0,15 × 0,50 | 298 | décor | Quatre bras, moteurs et hélices, patins, nacelle de caméra, feux vert avant et rouge arrière | 🟡 |
+| Robot quadrupède (`quadruped`) | 0,80 × 0,60 × 0,35 | 394 | décor | Tête à deux caméras, quatre pattes articulées (hanche, genou, pied) | 🟡 |
+| Scanner lidar sur trépied (`lidar-scanner`) | 0,50 × 1,60 × 0,50 | 260 | voyant (`lamp`) | La bande de la tête s’allume sur signal ; trépied, colonne | 🟡 |
+| Pupitre d’apprentissage (`teach-pendant`) | 0,30 × 0,06 × 0,22 | 102 | objet (`item`) | Posé à plat : écran à quatre barres, huit touches, arrêt d’urgence, câble | 🟡 |
+| Baie de calcul IA refroidie (`ai-compute-rack`) | 0,70 × 2,00 × 1,00 | 214 | voyant (`lamp`) | Les huit voyants des tiroirs s’allument sur signal ; tuyaux bleu et rouge, collecteur, flexibles | 🟡 |
+| Écran visage de l’IA (`ai-face-screen`) | 0,80 × 0,50 × 0,08 | 52 | voyant (`lamp`) | Mural ; yeux et sourire s’allument sur signal (couleur de l’entité), grille de haut-parleur, caméra | 🟡 |
+| Caméra de vision sur pied (`vision-camera`) | 0,30 × 1,50 × 0,30 | 156 | voyant (`lamp`) | L’anneau lumineux autour de l’objectif s’allume sur signal ; socle lesté, câble | 🟡 |
+| Pince robotique sur support (`robot-gripper`) | 0,35 × 0,40 × 0,25 | 154 | objet (`item`) | Bride, corps pneumatique, deux doigts à patins, deux tuyaux d’air | 🟡 |
+| Exosquelette sur portant (`exoskeleton`) | 0,70 × 1,90 × 0,50 | 338 | décor | Plaque dorsale, ceinture, jambes à vérins de hanche et de genou, semelles, sangles | 🟡 |
+| Robot aspirateur (`robot-vacuum`) | 0,34 × 0,09 × 0,34 | 176 | objet (`item`) | Jupe noire, couvercle, tourelle lidar, bouton, voyant vert | 🟡 |
+| Armoire de commande robot (`robot-controller`) | 0,60 × 1,20 × 0,50 | 214 | voyant (`lamp`) | La colonne lumineuse (vert, orange, rouge) s’allume sur signal ; écran, arrêt d’urgence, clé | 🟡 |
+| Imprimante 3D (`printer-3d`) | 0,50 × 0,60 × 0,50 | 222 | voyant (`lamp`) | Le plateau chauffant rougeoie sur signal ; portique, tête et buse, pièce imprimée, bobine et filament | 🟡 |
+| Pack batterie de robot (`battery-pack`) | 0,30 × 0,15 × 0,20 | 72 | objet (`item`) | Jauge de charge à trois barres sur quatre, poignée, embouts, pictogramme | 🟡 |
+| Mire de calibration sur pied (`calibration-target`) | 0,60 × 1,40 × 0,30 | 108 | décor | Damier de huit sur cinq, quatre marqueurs d’angle | 🟡 |
+| Cœur d’IA (`ai-core`) | 1,00 × 1,40 × 1,00 | 564 | voyant (`lamp`) | La sphère s’allume sur signal ; socle hexagonal à gradins, trois piliers, deux anneaux, chapeau | 🟡 |
+
+Total du lot : 4 556 triangles pour vingt modèles, 228 en moyenne ; le plus lourd est le cœur d’IA (564, sous le budget de 600).
+
+Placement dans le Studio : l’écran visage se pose au mur ; servomoteur et pupitre d’apprentissage ne bloquent pas le robot.
+
+Supports d’indices : couleurs des fils du servomoteur et des câbles de la tête, jauge de la batterie, colonne lumineuse, voyants de la baie, damier et marqueurs de la mire, feux du drone.
+
+Limites du lot 9 :
+
+- Indices figés dans la géométrie (jauge, couleurs des fils) ; les rendre réglables demande une variante par entité.
+- Robots, drone et exosquelette sont immobiles : aucune animation ni articulation pilotée.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

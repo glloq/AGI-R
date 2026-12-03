@@ -1,5 +1,27 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 9 : robotique et IA (2026-12-03)
+
+Base `2795ed9`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 9](https://claude.ai/artifact/4LgGApdJfLkmMZztqjUydR) (collection `verdicts-decor-9`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Vingt modèles procéduraux** pour la robotique et l’IA, sans doublon des modèles existants (bras robotisé, carcasse de robot, station de recharge, console AGI-R, baie serveur), sans mécanique nouvelle.
+  - Kit à 282 modèles ; 4 556 triangles pour les vingt, de 52 (écran visage) à 564 (cœur d’IA).
+  - Huit voyants `lamp` : buste humanoïde (yeux), scanner lidar (bande), baie de calcul (voyants des tiroirs), écran visage, caméra de vision (anneau), armoire de commande (colonne lumineuse), imprimante 3D (plateau), cœur d’IA (sphère).
+  - Six objets saisissables (tête de robot, servomoteur, pupitre d’apprentissage, pince, robot aspirateur, batterie) et un bloc poussable (robot mobile autonome).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-9.ts`.
+- **Studio.** Un modèle mural (écran visage) ; deux modèles plats non solides (servomoteur, pupitre). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 567 réussis, 2 ignorés (118 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - `npm run test:e2e` (Chromium) : passe en cours sur ce commit, résultat ajouté au commit suivant.
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie ; robots immobiles, sans articulation pilotée ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du lot 9 et du troisième passage du lot 7 (bec, balance), puis reprises.
+  2. Lots 6 à 9 sur `main` sur votre feu vert.
+
 ## Nouveaux modèles du kit, lot 8 : bureau et archives (2026-12-03)
 
 Base `7ee4e63`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (collection `verdicts-decor-8`).

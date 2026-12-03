@@ -69,6 +69,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'pigeonhole-rack': '#a67c52', 'fax-machine': '#d9d4c7',
   'binder-shelf': '#7d8790', 'microfiche-reader': '#d9d4c7', 'pneumatic-station': '#8a949a',
   'reception-counter': '#7a5c3e', 'archive-cart': '#5f6b75', 'tambour-cabinet': '#b9c0c6',
+  'safety-fence': '#3a4148', agv: '#e8742b', 'humanoid-torso': '#d9dde0', 'robot-head': '#b9c2c7', 'servo-motor': '#2a5f9e',
+  drone: '#d9dde0', quadruped: '#e2b13c', 'lidar-scanner': '#3a4148', 'teach-pendant': '#c9ced2', 'ai-compute-rack': '#2c343a',
+  'ai-face-screen': '#4fd1e0', 'vision-camera': '#3a4148', 'robot-gripper': '#e8742b', exoskeleton: '#2a3f5f',
+  'robot-vacuum': '#e8eef0', 'robot-controller': '#d9d4c7', 'printer-3d': '#3a4148', 'battery-pack': '#2a3f5f',
+  'calibration-target': '#f4f4f0', 'ai-core': '#4fd1e0',
 };
 
 const logic: MechanismType[] = [
@@ -347,6 +352,27 @@ export const kitAssets = {
   'reception-counter': { label: 'Comptoir d’accueil', size: [1.6, 1.1, 0.7], category: 'décor', mechanisms: [], decor: true },
   'archive-cart': { label: 'Chariot d’archives', size: [0.9, 1, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
   'tambour-cabinet': { label: 'Armoire à rideau', size: [1, 1, 0.45], category: 'décor', mechanisms: [], decor: true },
+  // Lot 9 : robotique et IA (docs/38).
+  'safety-fence': { label: 'Barrière de cellule robotisée', size: [1.2, 1.8, 0.06], category: 'décor', mechanisms: [], decor: true },
+  agv: { label: 'Robot mobile autonome', size: [0.8, 0.45, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'humanoid-torso': { label: 'Buste de robot humanoïde', size: [0.6, 1, 0.4], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'robot-head': { label: 'Tête de robot démontée', size: [0.3, 0.28, 0.3], category: 'décor', mechanisms: ['item'], decor: true },
+  'servo-motor': { label: 'Servomoteur', size: [0.12, 0.1, 0.08], category: 'décor', mechanisms: ['item'], decor: true },
+  drone: { label: 'Drone quadrirotor', size: [0.5, 0.15, 0.5], category: 'décor', mechanisms: [], decor: true },
+  quadruped: { label: 'Robot quadrupède', size: [0.8, 0.6, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'lidar-scanner': { label: 'Scanner lidar sur trépied', size: [0.5, 1.6, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'teach-pendant': { label: 'Pupitre d’apprentissage', size: [0.3, 0.06, 0.22], category: 'décor', mechanisms: ['item'], decor: true },
+  'ai-compute-rack': { label: 'Baie de calcul IA refroidie', size: [0.7, 2, 1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'ai-face-screen': { label: 'Écran visage de l’IA', size: [0.8, 0.5, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'vision-camera': { label: 'Caméra de vision sur pied', size: [0.3, 1.5, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'robot-gripper': { label: 'Pince robotique sur support', size: [0.35, 0.4, 0.25], category: 'décor', mechanisms: ['item'], decor: true },
+  exoskeleton: { label: 'Exosquelette sur portant', size: [0.7, 1.9, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'robot-vacuum': { label: 'Robot aspirateur', size: [0.34, 0.09, 0.34], category: 'décor', mechanisms: ['item'], decor: true },
+  'robot-controller': { label: 'Armoire de commande robot', size: [0.6, 1.2, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'printer-3d': { label: 'Imprimante 3D', size: [0.5, 0.6, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'battery-pack': { label: 'Pack batterie de robot', size: [0.3, 0.15, 0.2], category: 'décor', mechanisms: ['item'], decor: true },
+  'calibration-target': { label: 'Mire de calibration sur pied', size: [0.6, 1.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'ai-core': { label: 'Cœur d’IA', size: [1, 1.4, 1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -478,6 +504,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'ticket-dispenser': 'gloss', 'queue-display': 'gloss', 'archive-boxes': 'matte', 'card-catalog': 'matte', 'pigeonhole-rack': 'matte',
   'fax-machine': 'gloss', 'binder-shelf': 'metal',
   'microfiche-reader': 'gloss', 'pneumatic-station': 'metal', 'reception-counter': 'matte', 'archive-cart': 'metal', 'tambour-cabinet': 'metal',
+  'safety-fence': 'metal', agv: 'gloss', 'humanoid-torso': 'gloss', 'robot-head': 'metal', 'servo-motor': 'gloss', drone: 'gloss',
+  quadruped: 'gloss', 'lidar-scanner': 'gloss', 'teach-pendant': 'gloss', 'ai-compute-rack': 'gloss', 'ai-face-screen': 'gloss',
+  'vision-camera': 'gloss', 'robot-gripper': 'gloss', exoskeleton: 'metal', 'robot-vacuum': 'gloss', 'robot-controller': 'paint',
+  'printer-3d': 'gloss', 'battery-pack': 'gloss', 'calibration-target': 'matte', 'ai-core': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
