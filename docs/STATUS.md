@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Chantier du moteur : synchronisation avec `main` et fusion (2026-12-03)
+
+Branche `claude/eloquent-shannon-py7f6e`, 40 commits d'avance sur `main` (`7ec4b61`), aucun de retard : `main` n'a rien reçu depuis la dernière fusion dans la branche (`4111081`), il n'y avait rien à synchroniser. Vue d'ensemble du chantier : [docs/engine/README.md](engine/README.md) ; décisions, limites, état des lots L00 à L17 et feuille de route : [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : tous les tests passent ; la branche est fusionnée dans `main`. Rien n'est qualifié sur matériel (aucun matériel dans ce conteneur : rendu logiciel, Chromium seul).**
+
+- **Tests sur l'arbre fusionné** (code identique depuis `27bd93b` ; le dernier commit n'ajoute qu'un outil de mesure et de la documentation) : `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` 118 fichiers, 936 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **151 réussis, 0 échec** (8,4 min).
+- **Ce qui reste, et pourquoi** :
+  - qualification sur matériel (Intel HD 4400 / HD 520, Firefox) de tous les gains de rendu : bloquée, aucun matériel ;
+  - décisions du concepteur : V1 (résolution adaptative par défaut), V2 (bord net des ombres en « Normal »), V8 (suite de l'importateur de modèles), R1, R4, R5 (styles et cœur de l'éditeur), objectifs montrés ou non au joueur, aspect plus sombre de « Qualité » et reflet peint du miroir à valider à l'œil ;
+  - mesures qui attendent un contenu : coût de rendu d'un modèle importé, clip en boucle hors champ, proxy d'ombre ([docs/engine/27](engine/27-etude-assemblages-et-animations.md)).
+
 ## La même vue dans les trois profils : outil de comparaison (2026-12-03)
 
 Base `27bd93b`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 19](engine/11-benchmarks.md).
