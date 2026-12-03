@@ -85,7 +85,8 @@ export interface DiskAccess {
  * part of the snapshot and of the replay; the view only paints the pixels of the chosen photo.
  *
  * A photo floppy keeps one photo. It is read and written only while the robot carries it: once
- * put down or inserted in a console, its photo stays on it but cannot be projected.
+ * put down or inserted in a console, its photo stays on it but the robot cannot project it (a
+ * fixed projector reads it from its own slot, photo-projectors.ts).
  */
 export class RobotProjector {
   on = false;

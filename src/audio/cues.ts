@@ -31,7 +31,7 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
       return on ? 'success' : undefined;
     case 'plate': case 'weight-plate':
       return on ? 'thud' : undefined;
-    case 'socket':
+    case 'socket': case 'photo-projector':
       return on ? 'insert' : undefined;
     case 'elevator':
       return 'lift';

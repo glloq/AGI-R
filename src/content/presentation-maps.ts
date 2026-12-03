@@ -66,6 +66,7 @@ export const presentationSpecs = {
     stations: [
       { key: 'photo-floppy', label: 'Disquettes photo', door: 'photo-lock-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoFloppyRoom()), guide: 'Ramassez ARCHIVE [E] et projetez-la [P] sur le lecteur. VIERGE garde une photo [Garder].' },
       { key: 'photo-recursive', label: 'Photo d’une projection', door: 'cipher-1-door', source: () => import('./photo-optics-scenes').then(module => module.photoRecursiveRoom()), guide: 'Projetez A sur B, photographiez le résultat [E], projetez-le sur C. Expo fixe conseillée.' },
+      { key: 'photo-projector', label: 'Projecteur à disquette', door: 'door', source: () => import('./photo-optics-scenes').then(module => module.photoProjectorRoom()), guide: 'Ramassez ARCHIVE [E] et insérez-la dans le projecteur [E] : sa photo atteint le lecteur.' },
     ],
   },
   photoMirrors: {

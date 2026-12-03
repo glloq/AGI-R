@@ -69,13 +69,13 @@ test('v19 → v20 : ajoute seulement les réglages moteur facultatifs du niveau'
 test('v20 → v21 : ajoute seulement les objectifs facultatifs du niveau', () => {
   const base = createClosedRoom('objectifs', 'Objectifs', { width: 4, depth: 4, height: 2.4 });
   const v20 = { ...base, schemaVersion: 20 };
-  expect(migrateRoom(v20)).toEqual({ ...v20, schemaVersion: 21 });
+  expect(migrateRoom(v20)).toEqual({ ...v20, schemaVersion: ROOM_SCHEMA_VERSION });
   expect(roomSchema.parse(v20).objectives).toBeUndefined();
   const entities = [...base.entities,
     { id: 'button', label: 'Bouton', position: [0, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffaa00', solid: false, mechanism: { type: 'switch', initial: false } },
     { id: 'knob', label: 'Clavier', position: [1, 0.5, 0], size: [0.2, 0.2, 0.2], color: '#ffaa00', solid: false, mechanism: { type: 'keypad', digits: 2 } },
     { id: 'crate', label: 'Caisse', position: [-1, 0.25, 0], size: [0.5, 0.5, 0.5], color: '#886644', solid: true }];
-  const withSteps = (steps: unknown[], order?: string) => roomSchema.safeParse({ ...base, schemaVersion: 21, entities, objectives: { ...(order ? { order } : {}), steps } });
+  const withSteps = (steps: unknown[], order?: string) => roomSchema.safeParse({ ...base, schemaVersion: ROOM_SCHEMA_VERSION, entities, objectives: { ...(order ? { order } : {}), steps } });
   const parsed = withSteps([{ id: 'press', label: 'Presser le bouton', signal: 'button', expected: true }, { id: 'turn', signal: 'knob', expected: 2, tolerance: 0.5 }]);
   expect(parsed.success && parsed.data.objectives).toEqual({ order: 'sequence', steps: [{ id: 'press', label: 'Presser le bouton', signal: 'button', expected: true }, { id: 'turn', signal: 'knob', expected: 2, tolerance: 0.5 }] });
   expect(withSteps([{ id: 'press', signal: 'button', expected: true }], 'any').success).toBe(true);

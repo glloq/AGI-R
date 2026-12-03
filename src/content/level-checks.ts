@@ -62,14 +62,29 @@ export function levelIssues(room: Room, campaign?: CapabilitySources): LevelIssu
     ['projector', 'photo-reader', 'un lecteur photo attend une projection'],
     ['camera', 'photo-clue', 'un indice photo attend une photo (elle peut venir d’une autre salle)'],
   ];
+  const fixed = has('photo-projector');
   for (const [capability, type, why] of needs) {
     const first = has(type)[0];
+    // A fixed projector projects whatever the robot may do.
+    if (capability === 'projector' && fixed.length) continue;
     if (first && source(capability) === 'off') {
       issues.push({ severity: 'warning', text: `${capabilityLabels[capability]} désactivé alors qu’${why} : « ${first.label} ».`, entity: first.id });
     }
   }
+
+  // Fixed projectors: a photo floppy to put in, and power when they ask for it.
+  const photoDisks = disks.filter(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
+  for (const projector of fixed) {
+    if (!photoDisks.length) {
+      issues.push({ severity: 'warning', text: `« ${projector.label} » attend une disquette photo : la salle n’en contient aucune (elle peut venir d’une autre salle de la campagne).`, entity: projector.id });
+    }
+    if (projector.mechanism?.type === 'photo-projector' && projector.mechanism.controlled && !room.links.some(link => link.to === projector.id && link.input === 'in')) {
+      issues.push({ severity: 'warning', text: `« ${projector.label} » ne s’allume que par son entrée, et rien n’y est relié : il ne projettera jamais.`, entity: projector.id });
+    }
+  }
   const photoDisk = disks.find(disk => disk.mechanism?.type === 'item' && disk.mechanism.disk?.kind === 'photo');
-  if (photoDisk && source('photoMemory') === 'off') {
+  // A fixed projector reads a photo floppy whatever the robot can do with it.
+  if (photoDisk && source('photoMemory') === 'off' && !fixed.length) {
     issues.push({ severity: 'warning', text: `Mémoire photo désactivée : la disquette photo « ${photoDisk.label} » ne sert à rien ici.`, entity: photoDisk.id });
   }
   const grippable = room.entities.find(entity => entity.grippable);

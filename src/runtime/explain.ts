@@ -48,8 +48,10 @@ export type DetectorReason =
    * A photo reader: `read` once the right photo landed on it; else the first thing that fails,
    * from the robot to the reader: no projector, no photo, a photo without a clue or of another
    * clue, the projector off, then `aimed-elsewhere` with what the centre of the photo meets.
+   * `source`: the fixed projector the reason is about (absent: the robot). Of several sources,
+   * the one nearest to being read.
    */
-  | { readonly type: 'photo-reader'; readonly reason: 'read' | 'no-projector' | 'projector-off' | 'no-photo' | 'no-code' | 'wrong-code' | 'aimed-elsewhere'; readonly hit?: string }
+  | { readonly type: 'photo-reader'; readonly reason: 'read' | 'no-projector' | 'projector-off' | 'no-photo' | 'no-code' | 'wrong-code' | 'aimed-elsewhere'; readonly hit?: string; readonly source?: string }
   /** A photo matrix: the cells that differ from the pattern (`want`: lit expected), of `cells` that count. */
   | { readonly type: 'photo-matrix'; readonly projecting: boolean; readonly cells: number; readonly wrong: readonly { readonly row: number; readonly column: number; readonly want: boolean }[] }
   /** A weight plate: what rests on it (stacks included) against what it waits for. */

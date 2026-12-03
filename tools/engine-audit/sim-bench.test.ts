@@ -39,6 +39,16 @@ const MODES: readonly Mode[] = [
   { id: 'conduite+projecteur', setup: [PHOTO, { type: 'projector', on: true }], drive: true },
 ];
 
+/**
+ * Seed of a scene's trajectory, from its key (FNV-1a): adding a scene to the catalogue leaves the
+ * inputs, hence the fingerprints, of every other scene unchanged.
+ */
+function seedOf(key: string) {
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < key.length; index++) hash = Math.imul(hash ^ key.charCodeAt(index), 0x01000193);
+  return hash >>> 0;
+}
+
 function run(room: unknown, mode: Mode, seed: number) {
   const world = new World(room);
   const pilot = trajectory(seed);
@@ -73,8 +83,10 @@ it('mesure le coût d’un tick de simulation dans chaque salle', async () => {
     ...(await loadLabScenes()).map(scene => ({ key: scene.key, room: scene.room })),
     ...campaignRooms.map((room, index) => ({ key: `campagne-${index}-${(room as { id: string }).id}`, room })),
   ];
+  // AGI_R_BENCH_ONLY=clé,clé : a few scenes only, to repeat a comparison (written to AGI_R_BENCH_OUT if set).
+  const only = process.env.AGI_R_BENCH_ONLY?.split(',');
   const rows = [];
-  for (const [index, scene] of scenes.entries()) {
+  for (const scene of only ? scenes.filter(candidate => only.includes(candidate.key)) : scenes) {
     const probe = new World(scene.room);
     const stats = {
       entities: probe.room.entities.length,
@@ -86,7 +98,7 @@ it('mesure le coût d’un tick de simulation dans chaque salle', async () => {
     };
     const modes: Record<string, { tickMicros: number; frameMicros: number; heapPerTick: number | null; final: string }> = {};
     for (const mode of MODES) {
-      const results = Array.from({ length: RUNS }, () => run(scene.room, mode, 1000 + index));
+      const results = Array.from({ length: RUNS }, () => run(scene.room, mode, seedOf(scene.key)));
       // Same inputs, same state: the simulation is deterministic within one process.
       expect(new Set(results.map(result => result.final)).size).toBe(1);
       const best = (pick: (result: (typeof results)[number]) => number) => Math.min(...results.map(pick));
@@ -112,8 +124,12 @@ it('mesure le coût d’un tick de simulation dans chaque salle', async () => {
     totals: Object.fromEntries(MODES.map(mode => [mode.id, { tickMicros: total(mode.id, 'tickMicros'), frameMicros: total(mode.id, 'frameMicros') }])),
     scenes: rows,
   };
-  mkdirSync('docs/engine/data', { recursive: true });
-  writeFileSync(`docs/engine/data/sim-bench${label === 'courant' ? '' : `-${label}`}.json`, JSON.stringify(report, null, 1) + '\n');
+  if (only) {
+    if (process.env.AGI_R_BENCH_OUT) writeFileSync(process.env.AGI_R_BENCH_OUT, JSON.stringify(report, null, 1) + '\n');
+  } else {
+    mkdirSync('docs/engine/data', { recursive: true });
+    writeFileSync(`docs/engine/data/sim-bench${label === 'courant' ? '' : `-${label}`}.json`, JSON.stringify(report, null, 1) + '\n');
+  }
   const worst = [...rows].sort((a, b) => b.modes['conduite+lampe']!.tickMicros - a.modes['conduite+lampe']!.tickMicros).slice(0, 8);
   console.log(`\n${label} · ${rows.length} salles · totaux µs/tick :`, JSON.stringify(report.totals));
   for (const row of worst) console.log(`  ${row.key.padEnd(34)} corps ${String(row.bodies).padStart(4)}  repos ${row.modes.repos!.tickMicros}  conduite ${row.modes.conduite!.tickMicros}  +lampe ${row.modes['conduite+lampe']!.tickMicros}  +proj ${row.modes['conduite+projecteur']!.tickMicros}  image ${row.modes.conduite!.frameMicros} µs`);

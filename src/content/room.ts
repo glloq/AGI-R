@@ -170,6 +170,13 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('keypad'), digits: int(1, 6) }),
   z.strictObject({ type: z.literal('projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), range: dimension, controlled: flag(false) }),
   /**
+   * Photo projector with a floppy slot (v22, docs/engine/20): it projects the photo of the photo
+   * floppy the robot inserts, from its own pose, like the robot projector (same projections, same
+   * sensors, the cap of 3 projections per room shared with the robot). `throwRatio`: distance over
+   * picture width. `controlled`: lit only while its input is active. Output: it projects.
+   */
+  z.strictObject({ type: z.literal('photo-projector'), radians: num(-7, 7), elevation: z.optional(num(-Math.PI / 2, Math.PI / 2)), throwRatio: num(0.6, 2.5), controlled: flag(false) }),
+  /**
    * Beam detector. `threshold` (v11): least concentration of the beam, relative to its width at
    * the source (1); a lens or a concave mirror concentrates it up to 16 (lot O3).
    */
@@ -366,6 +373,7 @@ export const ports: Record<MechanismType, Ports> = {
   'ai-console': { output: 'boolean', interactive: true },
   zone: { output: 'boolean' },
   projector: { inputs: { in: 'boolean' } },
+  'photo-projector': { inputs: { in: 'boolean' }, output: 'boolean', interactive: true },
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
@@ -424,7 +432,9 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 21;
+export const ROOM_SCHEMA_VERSION = 22;
+/** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
+export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -545,8 +555,13 @@ function toV21(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 21 };
 }
 
+/** v21 → v22 only adds the `photo-projector` mechanism: nothing to rewrite. */
+function toV22(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 22 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -959,6 +974,11 @@ export const roomDocumentSchema = z.strictObject({
   // Point lights may ask for a shadow too, granted by the profile budget (ADR 0016).
   if (room.entities.filter(({ mechanism }) => mechanism?.type === 'light' && mechanism.kind === 'spot' && mechanism.shadows).length > 1) {
     context.addIssue({ code: 'custom', path: ['entities'], message: 'Un seul spot à ombre par salle : son ombre est un indice garanti dans tous les profils.' });
+  }
+  // The room renders 3 photo projections at most, in every profile (docs/27 § 3): the robot's
+  // and those of two fixed projectors, so that no source ever loses its direct picture.
+  if (room.entities.filter(({ mechanism }) => mechanism?.type === 'photo-projector').length > MAX_PHOTO_PROJECTORS) {
+    context.addIssue({ code: 'custom', path: ['entities'], message: `Au plus ${MAX_PHOTO_PROJECTORS} projecteurs à disquette par salle : avec celui du robot, la salle rend 3 projections dans tous les profils.` });
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();

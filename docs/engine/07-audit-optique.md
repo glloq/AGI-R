@@ -52,9 +52,11 @@ Les deux partagent les éléments (`src/runtime/optics/elements.ts:103`). Aucune
 | Faisceau hors banc | **Implémenté** | `projector.elevation` | Tout solide non-porte est un obstacle (`elements.ts:154`) | `vertical-light` | `optics-3d` | — |
 | Écran translucide | **Non trouvé** dans `src/` | — | — | — | — | Annoncé en O4 (`docs/27`). À vérifier. |
 | Photographier dans un miroir | **Absent** | — | — | — | — | Aucun reflet planaire rendu. |
-| **Projecteur indépendant à disquette** | **Absent** | — | — | — | — | Voir § 3. |
+| **Projecteur indépendant à disquette** | **Implémenté et testé le 2026-12-03** (constat de l'audit : absent) | `photo-projector` (v22) | Projections du robot, plafond partagé par salle | `photo-projector` | `photo-projector`, e2e `photo-projector` | Coût de rendu non qualifié. Voir § 3 et [20](20-projecteur-a-disquette.md). |
 
 ## 3. Projecteur indépendant à disquette
+
+> **Fait le 2026-12-03** : [20-projecteur-a-disquette.md](20-projecteur-a-disquette.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md). Ce qui suit est le constat et la proposition de l'audit. Deux écarts à la réalisation : pas de liste `accepts`, et un partage du plafond par rang (image directe de chaque source d'abord) au lieu de « le robot d'abord » ; au-delà de deux projecteurs fixes, le schéma refuse la salle au lieu d'avertir.
 
 ### 3.1 Constat
 

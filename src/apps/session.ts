@@ -612,9 +612,12 @@ export function startSession(
     // first use), its images in mirrors only where an optic can form one (docs/32 § 9, N1).
     const needs = levelNeeds({ entities: [...world.room.entities, ...world.bodies], floorPlan: world.room.floorPlan });
     const projector = needs.photo && world.capability('projector') !== 'off';
+    // Fixed projectors light the same pool of spots, whatever the robot may do.
+    const fixed = world.room.entities.filter(entity => entity.mechanism?.type === 'photo-projector').length;
+    const sources = (projector ? 1 : 0) + fixed;
     return {
       lamp: world.capability('lamp') !== 'off',
-      spots: projector ? 1 + (needs.opticImages ? PHOTO_LIMITS.reflections : 0) : 0,
+      spots: sources ? Math.min(PHOTO_LIMITS.reflections + 1, sources + (needs.opticImages ? PHOTO_LIMITS.reflections : 0)) : 0,
     };
   }
   function readyToSimulate() {

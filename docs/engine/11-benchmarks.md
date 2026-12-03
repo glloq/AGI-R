@@ -7,14 +7,15 @@ Sept outils, tous reproductibles depuis le dépôt. Aucun ne qualifie un matéri
 | Outil | Commande | Mesure | Sortie |
 |---|---|---|---|
 | Graphe d'imports | `npm run audit:imports` | modules, imports, cycles, frontières de couches, portée par point d'entrée | `data/import-graph.{json,md}` |
-| Simulation | `AGI_R_BENCH_LABEL=<nom> npm run bench:sim` | µs par tick dans 78 salles × 4 modes (repos, conduite, + lampe, + projecteur), µs des requêtes d'une image, octets alloués par tick, **empreinte de l'état final** | `data/sim-bench-<nom>.json` |
+| Simulation | `AGI_R_BENCH_LABEL=<nom> npm run bench:sim` (quelques scènes seulement : `AGI_R_BENCH_ONLY=clé,clé`, sortie facultative dans `AGI_R_BENCH_OUT`) | µs par tick dans 79 salles × 4 modes (repos, conduite, + lampe, + projecteur), µs des requêtes d'une image, octets alloués par tick, **empreinte de l'état final** | `data/sim-bench-<nom>.json` |
 | Rendu | `npm run build && AGI_R_CHROMIUM=… node tools/engine-audit/render-bench.mjs <nom> [--profiles …] [--scenarios …] [--protocol short\|full] [--adaptive]` | B01–B06 par profil : img/s, intervalles, CPU, appels, triangles, programmes liés, contextes, tâches longues, passes hors écran, textures, tas | `data/render-bench-<nom>.json` |
 | Allers-retours de salles | `node tools/engine-audit/room-cycles.mjs <nom> [--trips 50] [--scenes demo,hauteurs] [--profile normal]` | objets WebGL vivants (créations moins destructions), tas après ramasse-miettes, tâches longues de chaque aller-retour | `data/room-cycles-<nom>.json` |
 | Recensement du préchauffage | `node tools/engine-audit/warmup-census.mjs <nom> [--scene showcase] [--profiles …]` | programmes liés jusqu'à la fin du préchauffage, par jeu de lumières, sources liées plusieurs fois | `data/warmup-census-<nom>.json` |
 | Trace d'un chargement | `node tools/engine-audit/load-trace.mjs [--scene showcase] [--profiles normal,fluid]` | de quoi sont faites les plus longues tâches du fil principal (trace du navigateur) | sortie texte |
+| Projecteur à disquette | `node tools/engine-audit/fixed-projector.mjs <nom> [--profiles …] [--seconds 8]` | scène du Lab, disquette dehors puis dedans, deux passes alternées : images dessinées par seconde, script par image, appels de dessin | `data/fixed-projector-<nom>.json` |
 | Boucle au repos | `node tools/engine-audit/idle-loop.mjs <nom> [--scenes …] [--profiles …] [--seconds 10] [--dev]` | ms de script, de ramasse-miettes et de travail natif par seconde de repos, écritures d'attribut, réveils d'image ; `--dev` donne les fonctions | `data/idle-loop-<nom>.json` |
 
-Le banc de simulation prouve qu'une optimisation de la logique ne change aucun état : les 312 empreintes (78 salles × 4 modes, 1 800 ticks) doivent rester identiques à la référence. Le banc de rendu pilote la page Benchmark existante : mêmes scénarios, mêmes trajectoires à graine fixe, même export JSON que l'utilisateur.
+Le banc de simulation prouve qu'une optimisation de la logique ne change aucun état : les empreintes (une par salle et par mode, 1 800 ticks) doivent rester identiques à la référence. **Depuis le 2026-12-03, la graine d'une scène vient de sa clé** et non de son rang : ajouter une scène au catalogue ne change plus les entrées des autres. La référence à comparer est `data/sim-bench-reference-cle.json` (commit `f2683d8`, 78 salles, 312 empreintes) ; les fichiers antérieurs (`sim-bench-apres.json` et suivants, graine par rang) ne se comparent qu'entre eux. Le banc de rendu pilote la page Benchmark existante : mêmes scénarios, mêmes trajectoires à graine fixe, même export JSON que l'utilisateur.
 
 Sur matériel réel, la même page Benchmark s'ouvre dans Chromium **et** Firefox, protocole complet (10 s d'échauffement, 120 s de mesure, 3 passes) ; le JSON exporté porte navigateur, carte, cœurs, mémoire, commit. C'est la seule voie de qualification.
 
@@ -194,4 +195,5 @@ Script : −32 à −36 %. Travail natif du navigateur : −33 à −39 %. Les �
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |
 | Boucle au repos sur un ancien PC et dans Firefox | NON MESURÉ (§ 9) |
+| Coût d'un projecteur à disquette allumé sur une vraie carte | NON MESURÉ ([20 § 7](20-projecteur-a-disquette.md) : ≈ −30 % d'images/s en Normal en rendu logiciel) |
 | Comparaison visuelle systématique par profil | une seule scène comparée automatiquement : indice d'ombre, une lecture contre cinq, 0,01 % des pixels touchés en vue d'ensemble |

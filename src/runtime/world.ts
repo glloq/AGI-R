@@ -1,6 +1,7 @@
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies } from '../content/collision-bodies';
 import { Consoles } from './consoles';
+import { fixedProjectorFrame, PhotoProjectors, shareProjections } from './photo-projectors';
 import { TrackedDrive } from './tracked-drive';
 import { PushBlocks } from './push-blocks';
 import { robotDimensions } from './robot';
@@ -9,7 +10,7 @@ import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
 import { defaultPositions, positionAt } from '../content/positions';
 import { opticalScene, type OpticalElement } from './optics/elements';
-import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type VirtualProjector } from './optics/photo-path';
+import { followRay, photoProjections, lights as photoLights, projectorFrame, type PhotoScene, type ProjectorFrame, type VirtualProjector } from './optics/photo-path';
 import { traceOptics, type OpticalResult } from './optics/trace';
 import { intersectBox } from '../core/segment';
 import { CommandBus, EventBus } from '../core/bus';
@@ -44,6 +45,32 @@ import { PROJECTOR_THROW, robotSight } from './photo-sight';
 type Position = [number, number, number];
 type Interaction<K extends Mechanism['type']> = (entity: Entity, mechanism: Extract<Mechanism, { type: K }>, prior: Signal | undefined) => boolean;
 const INVENTORY_CAPACITY = 4;
+
+/**
+ * A source of photo projections: the robot projector (no `entity`) or a fixed projector with the
+ * photo floppy in its slot. `content` is what the logic knows of the photo; the view finds its
+ * pixels by the floppy.
+ */
+export interface PhotoSource {
+  readonly entity?: string;
+  readonly disk?: string;
+  readonly content: PhotoContent;
+  /** Mirrors of the picture (the robot's corrections; a fixed projector has none). */
+  readonly flip: readonly [boolean, boolean];
+  readonly frame: ProjectorFrame;
+}
+
+/** One projection of the room with its source. */
+export interface SharedProjection {
+  readonly source: PhotoSource;
+  readonly projection: VirtualProjector;
+}
+
+const NO_FLIP = [false, false] as const;
+const NO_PROJECTIONS: readonly SharedProjection[] = [];
+const NO_PROJECTORS: readonly VirtualProjector[] = [];
+/** How near a source is to being read by a photo reader, in the order an author fixes it. */
+const READER_STEPS = ['no-projector', 'no-photo', 'no-code', 'wrong-code', 'projector-off', 'aimed-elsewhere'] as const satisfies readonly Extract<DetectorReason, { type: 'photo-reader' }>['reason'][];
 /** Result of a terminal answer (`ghost`: a decoy code, Ghost Protocol). */
 export type AnswerResult = 'accepted' | 'incorrect' | 'unavailable' | 'ghost';
 /** Default reaction to a decoy code when neither the terminal nor the level gives one. */
@@ -111,13 +138,19 @@ export class World {
   private time = 0;
   /** AGI-R consoles: power and floppy slot. */
   readonly consoles: Consoles;
+  /** Fixed photo projectors: the floppy in each slot (docs/engine/20). */
+  private readonly slides: PhotoProjectors;
+  /** What powers each fixed projector that asks for it (`controlled`). */
+  private readonly slidePower = new Map<string, string>();
   private signals = new Map<string, Signal>();
   private optics!: OpticalResult;
   /** Mirrors and lenses of the current optical state (photo projections go through them). */
   private photoOptics: Extract<OpticalElement, { kind: 'mirror' | 'lens' | 'filter' | 'splitter' | 'prism' }>[] = [];
   private apertures: Extract<OpticalElement, { kind: 'aperture' }>[] = [];
-  /** Photo projections of the current state, computed on demand and cached (see `projections`). */
-  private projectionCache?: { key: string; projectors: VirtualProjector[] };
+  /** Photo projections of each source in the current state, computed on demand (see `sharedProjections`). */
+  private readonly projectionCache = new Map<string, { key: string; projectors: VirtualProjector[] }>();
+  /** The robot's projections with their source, kept while its list, photo and mirroring stay the same. */
+  private robotShared?: { projectors: readonly VirtualProjector[]; content: PhotoContent; flip: readonly [boolean, boolean]; shared: readonly SharedProjection[] };
   private readonly inventory = new Set<string>();
   /** Travelling objects (`carry`) that are in another room or with the robot elsewhere. */
   private readonly away = new Set<string>();
@@ -158,6 +191,11 @@ export class World {
     this.graph = new SignalGraph(this.room);
     this.bodies = collisionBodies(this.room.entities);
     this.consoles = new Consoles(this.room.entities);
+    this.slides = new PhotoProjectors(this.room.entities);
+    for (const { id } of this.slides.entities) {
+      const power = this.room.links.find(link => link.to === id && link.input === 'in');
+      if (power) this.slidePower.set(id, power.from);
+    }
     this.blocks = new PushBlocks(this.bodies);
     this.elevators = new Elevators(this.room.entities);
     for (const link of this.room.links) {
@@ -356,6 +394,7 @@ export class World {
       body: this.body.state,
       fall: this.fall,
       consoles: this.consoles.state,
+      ...(this.slides.entities.length ? { photoProjectors: this.slides.state } : {}),
       ...(this.acquired.size ? { capabilities: [...this.acquired].sort() } : {}),
       ...(this.objectiveCheck ? { objectives: [...this.objectiveCheck.proven] } : {}),
       projector: this.projector.state,
@@ -407,6 +446,7 @@ export class World {
     // shows it here (carried, in an active socket or in a console).
     const placed = (id: string) => state.inventory.includes(id) ||
       Object.values(state.consoles).some(console => console.disk === id) ||
+      Object.values(state.photoProjectors ?? {}).includes(id) ||
       this.room.entities.some(socket => socket.mechanism?.type === 'socket' && socket.mechanism.item === id && state.outputs[socket.id] === true);
     const away = state.away
       ? [...state.away, ...this.initialAway().filter(id => !state.away!.includes(id) && !placed(id))]
@@ -425,6 +465,11 @@ export class World {
       return mechanism?.type === 'item' && mechanism.disk !== undefined && !state.inventory.includes(id);
     };
     if (!this.consoles.restore(state.consoles, isDisk)) return false;
+    // A snapshot made before the room had fixed projectors leaves their slots empty.
+    const inConsole = new Set(Object.values(state.consoles).map(console => console.disk));
+    if (state.photoProjectors
+      ? !this.slides.restore(state.photoProjectors, id => isDisk(id) && this.photoDisk(id) !== undefined && !inConsole.has(id))
+      : !this.slides.restore(Object.fromEntries(this.slides.entities.map(({ id }) => [id, null])), () => false)) return false;
     this.fall = state.fall;
     for (const { id, sequence } of this.sequences) if (!sequence.restore(state.sequences[id]!)) return false;
     this.time = state.time;
@@ -543,33 +588,163 @@ export class World {
   }
 
   /**
-   * The projections of the projected photo (lot O2): the projector and its images in the plane
-   * mirrors, cut to their outlines. Empty while the projector is off. Recomputed only when the
-   * head, the projector or the optical state changed; the view draws exactly these.
+   * The sources that project a photo now: the robot first, then the fixed projectors that are
+   * lit with a photo floppy inside, in identifier order. The schema allows two fixed projectors
+   * per room, so every source keeps at least its direct picture within the cap of the room.
    */
-  get projections(): readonly VirtualProjector[] {
-    if (!this.projector.on || !this.projector.projected) return [];
-    const frame = this.projectorFrame;
-    // Everything the projections depend on: the head, the optics, and every body that can move
-    // (doors, sliders, blocks, lifts, held objects): a stale cache would differ from a restore.
-    const moving = this.movingBodies.map(entity => this.position(entity).join(',')).join(';');
-    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}|${this.apertures.map(aperture => `${aperture.entity.id}:${aperture.opening}`).join(';')}|${moving}`;
-    if (this.projectionCache?.key !== key) this.projectionCache = { key, projectors: photoProjections(this.photoScene, frame) };
-    return this.projectionCache.projectors;
+  private photoSources(): PhotoSource[] {
+    const sources: PhotoSource[] = [];
+    const robot = this.projector.on ? this.projector.projected : undefined;
+    if (robot) sources.push({ content: robot, flip: this.projector.flip, frame: this.projectorFrame });
+    for (const entity of this.slides.entities) {
+      const source = this.slideSource(entity);
+      if (source) sources.push(source);
+    }
+    return sources;
+  }
+
+  /** A fixed projector as a source, while it is lit with a photo floppy inside. */
+  private slideSource(entity: Entity): PhotoSource | undefined {
+    if (!this.active(entity.id)) return undefined;
+    const disk = this.slides.disk(entity.id);
+    const content = disk ? this.projector.disks.get(disk)?.content : undefined;
+    return disk && content ? { entity: entity.id, disk, content, flip: NO_FLIP, frame: fixedProjectorFrame(entity, this.position(entity), content.aspect) } : undefined;
+  }
+
+  /** The projections of one source: itself and its images in the optics, recomputed when its frame or the scene changed. */
+  private sourceProjections(source: PhotoSource, scene: string) {
+    const frame = source.frame;
+    const key = `${frame.origin.join(',')}|${frame.forward.join(',')}|${frame.up.join(',')}|${frame.throwRatio}|${frame.aspect}|${scene}`;
+    const slot = source.entity ?? '';
+    const cached = this.projectionCache.get(slot);
+    if (cached?.key === key) return cached.projectors;
+    const projectors = photoProjections(this.photoScene, frame);
+    this.projectionCache.set(slot, { key, projectors });
+    return projectors;
   }
 
   /**
-   * The centre of the projected photo lands on a surface, through the mirrors; a photo reader
-   * there reads its code (geometry and codes, never pixels). Evaluated every tick while the
-   * projector is on.
+   * Everything the projections depend on besides their source: the optics, and every body that
+   * can move (doors, sliders, blocks, lifts, held objects): a stale cache would differ from a restore.
+   */
+  private projectionScene() {
+    const moving = this.movingBodies.map(entity => this.position(entity).join(',')).join(';');
+    return `${this.photoOptics.map(optic => `${optic.entity.id}:${optic.centre.join(',')}:${optic.frame.normal.join(',')}`).join(';')}|${this.apertures.map(aperture => `${aperture.entity.id}:${aperture.opening}`).join(';')}|${moving}`;
+  }
+
+  /**
+   * The photo projections of the room (lots O2 and V6): each source and its images in the plane
+   * mirrors, cut to their outlines, shared within the cap of 3 that every graphics profile obeys
+   * (`shareProjections`: direct pictures first). Empty while nothing projects. The view draws
+   * exactly these, with the photo of their source; the sensors read exactly these.
+   */
+  get sharedProjections(): readonly SharedProjection[] {
+    if (!this.slides.entities.length) {
+      // The robot alone: its cached list, wrapped once per list (matrices ask every tick).
+      const projectors = this.projections;
+      const content = this.projector.projected;
+      if (!projectors.length || !content) return NO_PROJECTIONS;
+      const flip = this.projector.flip;
+      const memo = this.robotShared;
+      if (memo?.projectors === projectors && memo.content === content && memo.flip === flip) return memo.shared;
+      const source: PhotoSource = { content, flip, frame: this.projectorFrame };
+      const shared = projectors.map(projection => ({ source, projection }));
+      this.robotShared = { projectors, content, flip, shared };
+      return shared;
+    }
+    const sources = this.photoSources();
+    if (!sources.length) return NO_PROJECTIONS;
+    const scene = this.projectionScene();
+    return shareProjections(sources.map(source => this.sourceProjections(source, scene)))
+      .map(({ source, item }) => ({ source: sources[source]!, projection: item }));
+  }
+
+  /** The projections alone, whatever their source (what lights a sensor). */
+  get projections(): readonly VirtualProjector[] {
+    // The robot alone (every room without a lit fixed projector): its own list, as cached.
+    if (!this.slides.entities.length) {
+      const robot = this.projector.on ? this.projector.projected : undefined;
+      return robot ? this.sourceProjections({ content: robot, flip: this.projector.flip, frame: this.projectorFrame }, this.projectionScene()) : NO_PROJECTORS;
+    }
+    return this.sharedProjections.map(({ projection }) => projection);
+  }
+
+  /**
+   * The centre of a projected photo lands on a surface, through the mirrors; a photo reader
+   * there reads its code (geometry and codes, never pixels). Evaluated every tick for each
+   * source that projects.
    */
   private readProjectedPhoto() {
+    // A photo without a code reads nothing: its frame is not even computed.
     const code = this.projector.on ? this.projector.projected?.code : undefined;
-    if (!code) return;
-    const frame = this.projectorFrame;
+    if (code) {
+      const target = this.photoTarget(this.projectorFrame);
+      if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
+    }
+    for (const entity of this.slides.entities) {
+      const source = this.slideSource(entity);
+      const target = source?.content.code ? this.photoTarget(source.frame) : undefined;
+      if (target?.mechanism?.type === 'photo-reader' && target.mechanism.code === source!.content.code) this.commitOutput(target.id, true);
+    }
+  }
+
+  /** What the centre of a projection meets. */
+  private photoTarget(frame: ProjectorFrame) {
     const end = followRay(this.photoScene, frame.origin, frame.forward).hit;
-    const target = end ? this.entities.get(end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
-    if (target?.mechanism?.type === 'photo-reader') this.readPhoto(target, code);
+    return end ? this.entities.get(end.entity) ?? this.bodies.find(entity => entity.id === end.entity) : undefined;
+  }
+
+  /** A fixed projector projects: a photo floppy with a photo inside, and power when it asks for it. */
+  private slideProjects(entity: Entity) {
+    const mechanism = entity.mechanism;
+    const disk = this.slides.disk(entity.id);
+    if (mechanism?.type !== 'photo-projector' || !disk || !this.projector.disks.has(disk)) return false;
+    return !mechanism.controlled || this.signals.get(this.slidePower.get(entity.id) ?? '') === true;
+  }
+
+  /** The floppy in the slot of a fixed projector, if any (view, panels, diagnostics). */
+  slideDisk(id: string): string | undefined {
+    return this.slides.disk(id) ?? undefined;
+  }
+
+  /**
+   * E on a fixed projector: the floppy inside comes back to the robot (with a free slot), else
+   * the photo floppy the robot works with goes in. A refused output undoes the step.
+   */
+  private useSlideProjector(entity: Entity) {
+    const id = entity.id;
+    const inside = this.slides.disk(id);
+    let undo: () => void;
+    if (inside) {
+      if (this.inventory.size >= INVENTORY_CAPACITY) return false;
+      this.slides.set(id, null);
+      this.inventory.add(inside);
+      undo = () => {
+        this.inventory.delete(inside);
+        this.slides.set(id, inside);
+      };
+    } else {
+      const disk = this.insertableDisk();
+      if (!disk) return false;
+      this.inventory.delete(disk);
+      this.slides.set(id, disk);
+      undo = () => {
+        this.slides.set(id, null);
+        this.inventory.add(disk);
+      };
+    }
+    if (!this.commitOutput(id, this.slideProjects(entity))) {
+      undo();
+      return false;
+    }
+    this.changes++;
+    return true;
+  }
+
+  /** The photo floppy a fixed projector would take: the one the robot works with, else the first carried. */
+  private insertableDisk() {
+    const carried = [...this.inventory].filter(item => this.photoDisk(item) !== undefined);
+    return this.projector.disk !== undefined && carried.includes(this.projector.disk) ? this.projector.disk : carried[0];
   }
 
   /**
@@ -604,8 +779,7 @@ export class World {
   private matrixMatches(matrix: Entity, wrong?: (row: number, column: number, want: boolean) => void) {
     const mechanism = matrix.mechanism;
     if (mechanism?.type !== 'photo-matrix') return false;
-    const projections = this.projections;
-    const content = this.projector.projected;
+    const projections = this.sharedProjections;
     const frame = FRAMES[mechanism.facing];
     const axis = mechanism.facing[1] === 'x' ? 0 : mechanism.facing[1] === 'y' ? 1 : 2;
     const [w, h, d] = matrix.size;
@@ -619,10 +793,10 @@ export class World {
         const x = ((column + 0.5) / mechanism.columns - 0.5) * extent[0];
         const y = (0.5 - (row + 0.5) / mechanism.rows) * extent[1];
         const point = [0, 1, 2].map(k => centre[k]! + frame.right[k]! * x + frame.up[k]! * y + frame.normal[k]! * (matrix.size[axis]! / 2 + 0.01)) as Position;
-        const lit = projections.some(projection => {
+        const lit = projections.some(({ source, projection }) => {
           const hit = photoLights(this.photoScene, projection, point, [matrix.id]);
-          if (!hit || !content) return false;
-          const brightness = (contentLuminance(content, hit.slide, this.projector.flip) ?? 1) * Math.max(...hit.rgb);
+          if (!hit) return false;
+          const brightness = (contentLuminance(source.content, hit.slide, source.flip) ?? 1) * Math.max(...hit.rgb);
           return brightness >= 0.5;
         });
         if (lit === (want === '1')) continue;
@@ -644,25 +818,32 @@ export class World {
     const mechanism = entity?.mechanism;
     if (!entity || !mechanism) return undefined;
     if (mechanism.type === 'photo-reader') {
-      const reason = (): Extract<DetectorReason, { type: 'photo-reader' }> => {
-        if (this.active(id)) return { type: 'photo-reader', reason: 'read' };
-        if (!this.can('projector')) return { type: 'photo-reader', reason: 'no-projector' };
-        // The photo that would be projected (the projector never stays on without one).
-        const projected = this.projector.projected;
-        if (!projected) return { type: 'photo-reader', reason: 'no-photo' };
-        if (!projected.code) return { type: 'photo-reader', reason: 'no-code' };
-        if (projected.code !== mechanism.code) return { type: 'photo-reader', reason: 'wrong-code' };
-        if (!this.projector.on) return { type: 'photo-reader', reason: 'projector-off' };
-        const frame = this.projectorFrame;
-        const hit = followRay(this.photoScene, frame.origin, frame.forward).hit?.entity;
+      type Reason = Extract<DetectorReason, { type: 'photo-reader' }>;
+      if (this.active(id)) return { type: 'photo-reader', reason: 'read' };
+      // How far one source is from being read: its photo, its light, then where it lands.
+      const of = (content: PhotoContent | undefined, lit: boolean, frame: () => ProjectorFrame): Reason => {
+        if (!content) return { type: 'photo-reader', reason: 'no-photo' };
+        if (!content.code) return { type: 'photo-reader', reason: 'no-code' };
+        if (content.code !== mechanism.code) return { type: 'photo-reader', reason: 'wrong-code' };
+        if (!lit) return { type: 'photo-reader', reason: 'projector-off' };
+        const hit = this.photoTarget(frame())?.id;
         return hit === undefined ? { type: 'photo-reader', reason: 'aimed-elsewhere' } : { type: 'photo-reader', reason: 'aimed-elsewhere', hit };
       };
-      return reason();
+      // The photo the robot would project (its projector never stays on without one).
+      const robot: Reason = this.can('projector') ? of(this.projector.projected, this.projector.on, () => this.projectorFrame) : { type: 'photo-reader', reason: 'no-projector' };
+      const fixed = this.slides.entities.map((entity): Reason => {
+        const disk = this.slides.disk(entity.id);
+        const content = disk ? this.projector.disks.get(disk)?.content : undefined;
+        return { ...of(content, this.active(entity.id), () => fixedProjectorFrame(entity, this.position(entity), content!.aspect)), source: entity.id };
+      });
+      // The source that is nearest to being read speaks; the robot first when they are level.
+      const rank = (reason: Reason) => (READER_STEPS as readonly string[]).indexOf(reason.reason);
+      return [robot, ...fixed].reduce((best, next) => rank(next) > rank(best) ? next : best);
     }
     if (mechanism.type === 'photo-matrix') {
       const wrong: { row: number; column: number; want: boolean }[] = [];
       this.matrixMatches(entity, (row, column, want) => wrong.push({ row, column, want }));
-      return { type: 'photo-matrix', projecting: this.projections.length > 0, cells: [...mechanism.pattern].filter(cell => cell !== '?').length, wrong };
+      return { type: 'photo-matrix', projecting: this.sharedProjections.length > 0, cells: [...mechanism.pattern].filter(cell => cell !== '?').length, wrong };
     }
     if (mechanism.type === 'weight-plate') {
       const load = this.blocks.load(id);
@@ -748,6 +929,7 @@ export class World {
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (
       !this.inventory.has(entity.id) && !this.away.has(entity.id) && this.consoles.holding(entity.id) === undefined &&
+      this.slides.holding(entity.id) === undefined &&
       !this.sockets.get(entity.id)?.some(socket => this.active(socket.id))
     );
   }
@@ -1127,6 +1309,8 @@ export class World {
     this.settle(seconds);
     for (const plate of this.plates) this.commitOutput(plate.id, this.onPlate(plate));
     for (const zone of this.zones) this.commitOutput(zone.id, this.inZone(zone));
+    // Fixed projectors before the sensors their light may reach.
+    for (const entity of this.slides.entities) this.commitOutput(entity.id, this.slideProjects(entity));
     const hidden = this.decals.filter(entity => entity.mechanism?.type === 'decal' && entity.mechanism.reveal !== 'always');
     if (hidden.length) this.commitOutputs(hidden.map(entity => [entity.id, this.isRevealed(entity)]));
     if (this.lightSensors.length) {
@@ -1248,6 +1432,9 @@ export class World {
       const interactive = entity.mechanism !== undefined && ports[entity.mechanism.type].interactive === true;
       if ((!interactive && !inspectable(entity)) || !this.visible(entity)) continue;
       if (entity.mechanism?.type === 'item' && this.inventory.size >= INVENTORY_CAPACITY) continue;
+      // A fixed projector answers E only when it can: give its floppy back, or take one.
+      if (entity.mechanism?.type === 'photo-projector' &&
+        (this.slides.disk(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.insertableDisk())) continue;
       if (entity.mechanism?.type === 'socket' &&
         (this.active(entity.id) ? this.inventory.size >= INVENTORY_CAPACITY : !this.inventory.has(entity.mechanism.item))) continue;
       const point = this.interactionPoint(entity);
@@ -1360,6 +1547,7 @@ export class World {
   private readonly interactions: { [K in Mechanism['type']]?: Interaction<K> } = {
     'push-block': entity => this.blocks.push(entity, this.player, item => this.position(item),
       () => this.commitOutputs(this.blocks.signals(), true)),
+    'photo-projector': entity => this.useSlideProjector(entity),
     item: ({ id }) => {
       this.inventory.add(id);
       this.changes++;

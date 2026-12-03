@@ -15,6 +15,8 @@ Les lots O0 à O7 sont implémentés et testés (détails, preuves et limites : 
 
 Rien n'est qualifié sur anciens PC : la mesure B04 sur matériel reste à faire.
 
+**Depuis le 2026-12-03** : le projecteur indépendant à disquette (`photo-projector`, schéma v22) projette la photo d'une disquette insérée, avec le même calcul que le robot. Le plafond de 3 projections devient un plafond **par salle**, partagé entre le robot et deux projecteurs fixes au plus ([docs/engine/20](engine/20-projecteur-a-disquette.md), [ADR 0054](adr/0054-projecteur-a-disquette.md)).
+
 ## 1. Verdict
 
 **Réalisable en grande partie, à quatre conditions** :

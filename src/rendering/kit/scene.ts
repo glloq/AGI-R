@@ -266,7 +266,7 @@ export class KitLibrary {
     // A prop lying on a side: Rz·Rx·Ry, i.e. Euler order ZXY.
     if (entity.tilt) group.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
     const mechanism = entity.mechanism;
-    if (mechanism?.type === 'projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
+    if (mechanism?.type === 'projector' || mechanism?.type === 'photo-projector') group.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     if (mechanism?.type === 'light' && mechanism.style === 'spot') group.rotation.set(mechanism.pitch, -mechanism.yaw, 0, 'YXZ');
     return { object: group, indicator };
   }

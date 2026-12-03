@@ -74,16 +74,21 @@ export function detectorLines(room: Pick<Room, 'entities'>, node: Pick<ExplainNo
       const code = reader?.type === 'photo-reader' ? reader.code : undefined;
       const clue = room.entities.find(entity => entity.mechanism?.type === 'photo-clue' && entity.mechanism.code === code);
       const expected = clue ? `la photo de « ${clue.label} »` : 'la photo de son indice';
+      // A fixed projector is named: the reason is about what is in its slot and where it aims.
+      const fixed = reason.source === undefined ? undefined : `« ${name(reason.source)} »`;
+      const at = (text: string, id = reason.source ?? clue?.id) => ({ text, ok: false, ...(id ? { id } : {}) });
       switch (reason.reason) {
         case 'read': return [{ text: 'la bonne photo a été projetée dessus', ok: true }];
         case 'no-projector': return [{ text: 'le robot n’a pas de projecteur dans ce niveau', ok: false }];
-        case 'no-photo': return [clue ? { text: `aucune photo à projeter (attend ${expected})`, ok: false, id: clue.id } : { text: `aucune photo à projeter (attend ${expected})`, ok: false }];
-        case 'projector-off': return [{ text: 'la bonne photo est prête', ok: true }, { text: 'le projecteur est éteint', ok: false }];
-        case 'no-code': return [clue ? { text: `la photo projetée ne montre aucun indice (attend ${expected})`, ok: false, id: clue.id } : { text: `la photo projetée ne montre aucun indice (attend ${expected})`, ok: false }];
-        case 'wrong-code': return [clue ? { text: `la photo projetée montre un autre indice (attend ${expected})`, ok: false, id: clue.id } : { text: `la photo projetée montre un autre indice (attend ${expected})`, ok: false }];
+        case 'no-photo': return [fixed ? at(`${fixed} : aucune disquette avec une photo dans sa fente (attend ${expected})`) : at(`aucune photo à projeter (attend ${expected})`)];
+        case 'no-code': return [fixed ? at(`${fixed} : la photo de sa disquette ne montre aucun indice (attend ${expected})`) : at(`la photo projetée ne montre aucun indice (attend ${expected})`)];
+        case 'wrong-code': return [fixed ? at(`${fixed} : la photo de sa disquette montre un autre indice (attend ${expected})`) : at(`la photo projetée montre un autre indice (attend ${expected})`)];
+        case 'projector-off': return fixed
+          ? [{ text: `${fixed} : la bonne disquette est dans sa fente`, ok: true }, at(`${fixed} est éteint : son entrée n’est pas active`)]
+          : [{ text: 'la bonne photo est prête', ok: true }, { text: 'le projecteur est éteint', ok: false }];
         case 'aimed-elsewhere': return [
-          { text: 'la bonne photo est projetée', ok: true },
-          reason.hit === undefined ? { text: 'son centre ne tombe sur aucun objet', ok: false }
+          { text: fixed ? `${fixed} projette la bonne photo` : 'la bonne photo est projetée', ok: true },
+          reason.hit === undefined ? at('son centre ne tombe sur aucun objet', reason.source)
             : { text: `son centre tombe sur « ${name(reason.hit)} », pas sur le lecteur`, ok: false, id: reason.hit },
         ];
       }

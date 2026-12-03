@@ -88,7 +88,7 @@ export class KitPack {
     copy.scale.multiply(new Vector3(...size.map((value, k) => value / template.size[k]!) as [number, number, number]));
     wrapper.rotation.y = quarters * Math.PI / 2;
     if (entity.tilt) wrapper.rotation.set(entity.tilt[0] * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, entity.tilt[1] * Math.PI / 2, 'ZXY');
-    if (mechanism?.type === 'projector') wrapper.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
+    if (mechanism?.type === 'projector' || mechanism?.type === 'photo-projector') wrapper.rotation.set(mechanism.elevation ?? 0, -mechanism.radians, 0, 'YXZ');
     return wrapper;
   }
 

@@ -1,6 +1,6 @@
 # Évolution du moteur AGI-R — audit, modularisation, optimisation
 
-Dossier du chantier « audit complet, modularisation et optimisation du moteur ». Branche : `claude/eloquent-shannon-py7f6e`, partie de `main` `0ff6c45`, **non fusionnée dans `main`**. Date : 2026-12-02.
+Dossier du chantier « audit complet, modularisation et optimisation du moteur ». Branche : `claude/eloquent-shannon-py7f6e`, partie de `main` `0ff6c45`, **non fusionnée dans `main`**. Dernière mise à jour : 2026-12-03.
 
 Règle de lecture : un chiffre sans mention vient du conteneur de développement (Node 22, Chromium sans tête en rendu logiciel) et **ne qualifie aucun matériel**. Une donnée absente est écrite « NON MESURÉ ». Une fonction est dite « implémentée et testée » quand son code et ses tests existent ; « qualifiée » seulement après mesure sur le matériel de docs/03, ce qu'aucun lot n'a encore obtenu.
 
@@ -21,6 +21,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | L16 | Onglet « Moteur & performances » du Lab, schéma v20 | — | Implémenté et testé (unitaire et navigateur) |
 | L12 | Objectifs de niveau dans les données (schéma v21) : étapes écrites dans le Lab, suivies par le monde, expliquées par « Pourquoi ? » | 312 empreintes de simulation identiques ; coût du tick dans le bruit ; `play` inchangé | Implémenté et testé (unitaire et navigateur) |
 | L12 | Diagnostic « Pourquoi ? » du Lab : ce que reçoit un objet, ce qui le bloque, raisons des lasers, des capteurs de lumière, des lecteurs photo, des matrices, des plaques de poids et des séquences ; tolérance facultative du comparateur « Égal à » | aucun coût en jeu (calculé à la demande) ; 312 empreintes identiques ; `play` inchangé | Implémenté et testé (unitaire et navigateur) |
+| L11 | Projecteur indépendant à disquette (`photo-projector`, schéma v22) : projette la photo d'une disquette insérée, mêmes optiques et capteurs que le robot, plafond de 3 projections partagé par salle | fonction demandée (mission § 13), pas un gain ; tick inchangé hors de la scène (687 → 686 µs sommés en mode projecteur), 308 empreintes sur 312 identiques ; rendu : un spot à ombre en continu, ≈ −30 % d'images/s en Normal sur la scène du Lab | Implémenté et testé (unitaire et navigateur), coût non qualifié |
 | L09 | Préchauffage des shaders limité aux matériaux éclairés pour les jeux de lumières à venir | 28 programmes de moins à lier par salle (Éco 83 → 55, Normal 84 → 56, Qualité 90 → 62) ; préchauffage terminé 1,5 s plus tôt | Implémenté et testé (unitaire et navigateur), temps non qualifiés |
 | L08, L09 | Environnement de reflets (Qualité) construit une fois par visite au lieu d'une fois par salle, et réellement libéré | Qualité, par aller-retour de salles : tâches longues 3,3–3,5 s → 1,2–1,3 s ; plus de fuite (36 cibles de rendu et 4,0 Mio calculés par salle) ; image inchangée (0,001 % des pixels) | Implémenté et testé (navigateur), non qualifié |
 | L08 | Fuite de tampons du robot bas-polygone corrigée, trouvée par 50 allers-retours de salles | +4 tampons par aller-retour → 0 ; textures, programmes, cibles plats | Implémenté et testé ; mesuré dans le Lab en essai seulement |
@@ -57,11 +58,12 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [17-decisions-limites-feuille-de-route.md](17-decisions-limites-feuille-de-route.md) | Décisions prises, décisions à valider, limites, état des lots, feuille de route |
 | [18-diagnostic-pourquoi.md](18-diagnostic-pourquoi.md) | Diagnostic « Pourquoi ? » : règles, emplacements dans le Lab, limites |
 | [19-objectifs-de-niveau.md](19-objectifs-de-niveau.md) | Objectifs de niveau dans les données (schéma v21) : format, suivi par le monde, édition et lecture dans le Lab, limites |
+| [20-projecteur-a-disquette.md](20-projecteur-a-disquette.md) | Projecteur indépendant à disquette (schéma v22) : données, règles du monde, plafond partagé, rendu, scène du Lab, mesures, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.
 
-Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md).
+Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md).
 
 ## Tests au dernier passage
 
@@ -69,10 +71,10 @@ Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [
 |---|---|
 | `npm run typecheck` | réussi |
 | `npm run lint` | réussi |
-| `npm test` | 107 fichiers, 742 tests réussis, 2 ignorés (Blender absent) |
-| `npm run build` | réussi (`session` 227,17 kB ; `play` 36,89 kB, inchangé depuis le début de la mission : le Player ne contient ni le diagnostic ni l'édition des objectifs ; `why-dialog` 11,30 kB et `level-dialog` chargés à la demande par le Lab) |
-| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | **dernière passe complète : 145 réussis, 0 échec, en 9,2 min** (144 à la passe précédente ; l'historique des passes est dans [docs/STATUS.md](../STATUS.md)) |
-| `npm run bench:sim` | 312 empreintes d'état final identiques à la référence (tick sommé 224 µs au repos, 507 µs en conduite) |
+| `npm test` | 108 fichiers, 755 tests réussis, 2 ignorés (Blender absent) |
+| `npm run build` | réussi (`session` 232,66 kB ; `play` 36,89 kB, inchangé depuis le début de la mission : le Player ne contient ni le diagnostic ni l'édition des objectifs ; `why-dialog` 11,52 kB et `level-dialog` chargés à la demande par le Lab) |
+| `npm run test:e2e` (Chromium, rendu logiciel, 3 workers) | **dernière passe complète : 146 réussis, 0 échec, en 9,1 min** (la passe précédente du même lot : 145 réussis et 1 échec sensible à la charge, rejoué seul trois fois avec succès ; l'historique des passes est dans [docs/STATUS.md](../STATUS.md)) |
+| `npm run bench:sim` | 79 salles ; 308 empreintes d'état final sur 312 identiques à la référence `sim-bench-reference-cle.json`, les 4 autres étant celles de la salle qui reçoit la station du projecteur à disquette (tick sommé sur les 77 salles inchangées : 225 µs au repos, 503 µs en conduite) |
 
 ## Risques ouverts
 

@@ -135,7 +135,7 @@ Mesures de la branche, sur 97 assets aux dimensions de référence : 11 144 → 
 | Disquette photo, sauvegarde binaire | Implémentée et testée | `tests/photo-floppy.test.ts`, ADR 0027 |
 | Matrice photosensible, lecteur de photo, secrets visuels | Implémentée et testée | `tests/photo-lock.test.ts`, `visual-secret.test.ts` |
 | Banc optique (chariot, cardan) | Implémentée et testée | ADR 0032 |
-| **Projecteur indépendant** où insérer une disquette (mission § 13) | Absente | Seul le robot projette. Le mécanisme `projector` est l'émetteur laser |
+| **Projecteur indépendant** où insérer une disquette (mission § 13) | Implémentée et testée le 2026-12-03, non qualifiée (absente à l'audit) | Mécanisme `photo-projector`, schéma v22 ; `runtime/photo-projectors.ts`, `tests/photo-projector.test.ts`, [20](20-projecteur-a-disquette.md) |
 | Station de travail optique planaire | Documentée uniquement | Branche `docs/laser-optical-workbench` |
 | Cache des trajectoires optiques | Partiellement implémentée | Lasers retracés à chaque changement de signal, quel qu'il soit. Projections photo en cache, mais par une **clé texte** reconstruite à chaque appel (`world.ts:513`, docs/32 P7, non corrigé) |
 | Lecture GPU vers CPU en boucle de jeu | Absente (voulu) | La capture lit la géométrie ; `readPixels` seulement à la prise d'une photo |

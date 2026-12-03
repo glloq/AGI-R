@@ -28,6 +28,7 @@
 | D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-physique.md) |
 | D23 | Objectifs de niveau dans la salle (schéma v21) : des références à des signaux, suivies par le monde, lues par le Lab ; jamais lues par la simulation | 312 empreintes identiques, tick dans le bruit, `play` inchangé | [19](19-objectifs-de-niveau.md), ADR 0053 |
 | D24 | Les raisons d'un détecteur (lecteur photo, matrice, plaque de poids, séquence) sortent du test que le tick applique, par une lecture seule hors du tick ; la tolérance du comparateur est un champ facultatif, sans nouveau mode | Aucun second calcul à tenir en accord ; 312 empreintes identiques ; `play` inchangé (36,89 kB) | [18 § 5 et § 8](18-diagnostic-pourquoi.md) |
+| D25 | Projecteur à disquette (schéma v22) : une seule liste de projections par salle, plafond de 3 partagé par rang (image directe de chaque source d'abord), deux projecteurs fixes au plus ; ni liste `accepts`, ni calage automatique, ni ombre du robot dans le faisceau | Parité robot / projecteur fixe testée ; 308 empreintes sur 312 identiques ; tick inchangé hors de la scène ; rendu : ≈ −30 % d'images/s en Normal, projecteur allumé (rendu logiciel) | [20](20-projecteur-a-disquette.md), ADR 0054 |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -38,7 +39,7 @@
 | V3 | ~~Renommer le profil « Fluidité » en « Qualité » dans l'interface (M6 de docs/32)~~ **Fait le 2026-12-03** sur la consigne « mettre en place toutes les améliorations » | Oui : il coûte le plus | Libellés et guides ; l'identifiant `fluid` ne change pas |
 | V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
 | V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |
-| V6 | Projecteur indépendant à disquette (§ 13) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond global de 3 | [07 § 3](07-audit-optique.md) |
+| V6 | ~~Projecteur indépendant à disquette (§ 13)~~ **Fait le 2026-12-03** (D25, [20](20-projecteur-a-disquette.md)) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond de 3 par salle ; reste à qualifier son coût sur matériel | [07 § 3](07-audit-optique.md) |
 | V7 | ~~Objectifs d'énigme dans les données du niveau (§ 15)~~ **Fait le 2026-12-03** (D23, [19](19-objectifs-de-niveau.md)) | `room.objectives` facultatif, schéma v21, suivi par les changements de signaux ; reste à décider : les montrer au joueur | [08 § 5.2 A, B](08-audit-mecanismes-physique.md) |
 
 ## 3. Limites restantes
@@ -52,6 +53,7 @@
 - **Les deux anomalies de chargement de l'audit sont instruites** : 59 programmes en Éco sur B06 (artefact du protocole court, [11 § 7](11-benchmarks.md)) ; tâche de 1,8 s en Qualité (environnement de reflets filtré par la carte, [11 § 8](11-benchmarks.md)). Reste : la première salle en Qualité d'une visite paie encore cette construction, jamais mesurée sur une vraie carte.
 - **Allers-retours de salles** mesurés dans le Lab en essai, sur une paire de salles, dans les trois profils ; ni le Player, ni le mode édition.
 - **Diagnostic « Pourquoi ? »** : un capteur de lumière éteint ne dit rien de la lampe du robot ni de la projection photo qui pourraient l'éclairer ; un lecteur photo donne une raison à la fois ([18 § 6](18-diagnostic-pourquoi.md)).
+- **Projecteur à disquette** : un projecteur allumé coûte un spot à ombre en continu, mesuré en rendu logiciel seulement ; le robot ne masque pas son faisceau ; pas de calage automatique ([20 § 9](20-projecteur-a-disquette.md)).
 - **Régulateur de résolution** réglé sans matériel réel.
 - **Onglet du Lab** : pas de section « Harmonisation graphique », pas de comparaison de profils dans la vue.
 
@@ -70,7 +72,7 @@
 | L08 | Mémoire et compression | **Partiel** : allers-retours mesurés, deux fuites corrigées et testées (robot bas-polygone ; environnement de reflets, 4,0 Mio par salle en Qualité) ; compression écartée sur mesure | [11 § 6 et § 8](11-benchmarks.md), [04 § 4](04-audit-cpu-gpu-memoire.md) |
 | L09 | Shaders et chargement | **Partiel** : filtrage sans variante de shader ; préchauffage réduit d'un tiers ; environnement de reflets construit une fois par visite ; mesurés et testés | [11 § 7 et § 8](11-benchmarks.md), [04 § 5](04-audit-cpu-gpu-memoire.md) |
 | L10 | Physique et mécanismes | **Partiel** : index, déterminisme prouvé | [11 § 4](11-benchmarks.md) |
-| L11 | Optique et photo | **Audit seul** | [07](07-audit-optique.md) |
+| L11 | Optique et photo | **Partiel** : projecteur indépendant à disquette implémenté et testé (schéma v22), coût de rendu non qualifié ; le reste de l'audit (cache des trajectoires par clé texte, banc vertical, écran translucide) non fait | [07](07-audit-optique.md), [20](20-projecteur-a-disquette.md), ADR 0054 |
 | L12 | Validation des énigmes | **Partiel** : diagnostic « Pourquoi ? » (graphe, lasers, capteurs de lumière) et objectifs dans les données (schéma v21) implémentés et testés ; raisons des lecteurs photo, matrices, plaques de poids et séquences, tolérance du comparateur « Égal à » : implémentées et testées. Reste : montrer ou non les objectifs au joueur (décision de conception) | [18](18-diagnostic-pourquoi.md), [19](19-objectifs-de-niveau.md), ADR 0050, ADR 0053 |
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, implémentés et testés | [13](13-contrat-ordonnanceur.md) |
@@ -84,6 +86,6 @@
 2. **LO-8** : lumières fixes cuites par pièce (ADR 0045 § 4), en s'appuyant sur le manifeste. Gros lot, dont le rendu doit être validé à l'œil : à lancer après la campagne sur matériel, qui dira aussi si B3 vaut d'être repris.
 3. **Première salle en Qualité** : mesurer la construction de l'environnement sur une vraie carte, puis décider entre le garder, le réduire à 128 px ou le livrer précalculé (les deux derniers changent l'image ou le poids du téléchargement).
 4. **Allers-retours dans le Player et en édition** (la version courte de la suite ne joue que le Lab en Qualité) ; captures par profil des scènes d'indice.
-5. **V6** : projecteur à disquette (V7, les objectifs dans les données, est fait ; les raisons détaillées des lecteurs photo, matrices, plaques de poids et séquences aussi) ; décider si le joueur voit les objectifs.
+5. ~~**V6** : projecteur à disquette~~ fait (D25), à qualifier sur matériel avec le point 1 (V7, les objectifs dans les données, est fait ; les raisons détaillées des lecteurs photo, matrices, plaques de poids et séquences aussi) ; décider si le joueur voit les objectifs.
 6. **Découpage de `View`** : sortir les outils d'édition du Player (premier pas de [01 § 10](01-audit-structurel.md)), mesuré sur la taille du paquet `session`.
 7. **L13** (éditeur d'assemblages et d'animations) : à cadrer, aucun audit fait.
