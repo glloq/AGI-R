@@ -27,6 +27,7 @@ Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
   - `npm run typecheck` et `npm run lint` passent.
   - `npm test` : 1 202 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
   - Tests navigateur sur la version revue (`261f91d`, vingt modèles) : 131 réussis sur 131 (9,1 min, Chromium headless, 3 workers).
+- **Synchronisation avec `main`** (`2698d0d`, 44 commits : moteur L00–L17, lampes LO-2/3/8, schémas v21–v24, projecteur à disquette). Fusion sans perte : seul `docs/STATUS.md` était en conflit, les deux suites d’entrées sont gardées. Après fusion : `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` 1 336 réussis, 2 ignorés (118 fichiers) ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 151 réussis sur 151 (8,9 min).
 - **Limites.** Indices figés dans la géométrie (cordons, carte en défaut, sinusoïde) ; sectionneur et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
   1. Second passage des quatre modèles repris.
