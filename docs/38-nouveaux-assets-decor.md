@@ -133,7 +133,7 @@ Limites du lot 3 :
 
 ## Lot 4 : construit, en revue
 
-Pris le 2026-12-03 dans les pistes proposées au concepteur (section « Pistes ») : ceux d’avant, supports d’indices, labo photo, échelle du robot ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 4](LOT4_URL) (verdicts dans la collection `verdicts-decor-4`).
+Pris le 2026-12-03 dans les pistes proposées au concepteur (section « Pistes ») : ceux d’avant, supports d’indices, labo photo, échelle du robot ; aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 4](https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m) (verdicts dans la collection `verdicts-decor-4`).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|

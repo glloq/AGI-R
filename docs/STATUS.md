@@ -2,7 +2,7 @@
 
 ## Nouveaux modèles du kit, lot 4 : ceux d’avant, indices, labo photo, échelle du robot (2026-12-03)
 
-Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 4](LOT4_URL) (collection `verdicts-decor-4`).
+Base `61e6f3a`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 4](https://claude.ai/artifact/S2mjVGUrUhnriUjd2njD4m) (collection `verdicts-decor-4`).
 
 **État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
 
