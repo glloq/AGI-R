@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Allers-retours dans le Player ; shaders des programmes préchauffés libérés (2026-12-03)
+
+Base `484d2e8`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/11 § 18](engine/11-benchmarks.md). Décision D38 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).
+
+**État : implémenté et testé. Comptes exacts ; la mémoire que le pilote rend avec un shader n'est pas mesurable depuis une page (NON MESURÉE).**
+
+- **Mesure** : `tools/engine-audit/player-cycles.mjs` (nouveau), Player, atelier ↔ annexe par la porte de la campagne, 15 allers-retours par profil, horloge de la page conduite par le script, chaque relevé lu avant et après un ramasse-miettes forcé.
+- **Résultat** : aucune fuite. Textures (13 / 15 / 17), tampons (54), programmes (21 / 23 / 27), cibles de rendu (6 / 7 / 79), tableaux de sommets (17 / 20 / 20) et estimation des textures (3,10 / 17,10 / 18,60 Mio) identiques du premier au quinzième retour, en Économique / Normal / Qualité.
+- **Défaut trouvé et corrigé** : Three.js ne supprime les shaders d'un programme qu'à sa première utilisation ; ceux des programmes préchauffés pour un jeu de lumières jamais venu restaient en mémoire. Shaders gardés par salle : 32, 32 et 38 → 0 (1,33, 1,33 et 1,63 Mio de texte source) ; en attente du ramasse-miettes : jusqu'à 96 → 0. `src/rendering/shader-release.ts`, appelé à la fin du préchauffage.
+- **Tests ajoutés** : `tests/shader-release.test.ts` ; `tests/e2e/room-cycles.spec.ts` vérifie qu'aucun shader n'est gardé une fois la salle préchauffée.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 118 fichiers, 936 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; navigateur, ciblé : `room-cycles`, `engine-settings`, `imported-models` 9 réussis. La suite complète du navigateur est rejouée après la synchronisation avec `main` (entrée suivante).
+- **Reste** : allers-retours en mode édition et sur d'autres paires de salles.
+
 ## Étude L13 : éditeur de maillages, d'assemblages et d'animations (2026-12-03)
 
 Base `c2ac8d4`, branche `claude/eloquent-shannon-py7f6e`. Détail : [docs/engine/27](engine/27-etude-assemblages-et-animations.md). Décision D37 et question V8 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md).

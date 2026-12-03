@@ -33,7 +33,7 @@
 | Le Player crée la session de la salle suivante avant de libérer la précédente : deux jeux de ressources de salle coexistent pendant la transition | `apps/play.ts` ([01 § 6](01-audit-structurel.md)) | pic mémoire sur machine à 4 Go | Non traité : inverser l'ordre montrerait un écran vide pendant le chargement ; à décider avec une mesure de pic |
 | Aucune mesure de la mémoire graphique réelle | WebGL ne l'expose pas | budgets non vérifiables au-delà de l'estimation des textures | Limite de plateforme |
 | Allers-retours de salles mesurés par un outil, pas par un test de la suite | `tools/engine-audit/room-cycles.mjs` | une fuite réintroduite n'est vue qu'en rejouant l'outil | Outil joué en Normal (50), en Qualité (6) et en Éco (6) ; version courte dans la suite (`tests/e2e/room-cycles.spec.ts`, Qualité, deux allers-retours) ; Player, mode édition et autres salles NON MESURÉS |
-| Compteur de shaders non concluant | Three.js ne supprime un shader qu'à la première utilisation de son programme | aucun connu : les programmes vivants sont plats | Documenté ([11 § 6](11-benchmarks.md)) |
+| ~~Compteur de shaders non concluant~~ Shaders des programmes préchauffés gardés jusqu'au ramasse-miettes | Three.js ne supprime un shader qu'à la première utilisation de son programme | 32 à 38 shaders (1,3 à 1,6 Mio de texte source) tenus par salle, jusqu'à 96 en attente | **Corrigé** : marqués pour suppression à la fin du préchauffage ([11 § 18](11-benchmarks.md)) |
 | Perte de contexte WebGL | gérée par un écran d'erreur, sans restauration | session perdue | Documenté uniquement |
 
 ## Contrat cible (à n'implémenter que sur mesure)

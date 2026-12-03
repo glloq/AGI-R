@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { chooseScene, setProfile } from './helpers';
 
-type Live = Record<'textures' | 'buffers' | 'programs' | 'framebuffers' | 'renderbuffers' | 'vertexArrays', number>;
+type Live = Record<'textures' | 'buffers' | 'programs' | 'shaders' | 'framebuffers' | 'renderbuffers' | 'vertexArrays', number>;
 
 const live = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { __live: Live }).__live }));
 
@@ -26,10 +26,10 @@ async function settled(page: Page, scene: string) {
 test('Qualité : deux allers-retours de salles sans objet graphique de plus, reflets construits une fois', async ({ page }) => {
   test.setTimeout(process.env.CI ? 360_000 : 180_000);
   await page.addInitScript(() => {
-    const counts = { textures: 0, buffers: 0, programs: 0, framebuffers: 0, renderbuffers: 0, vertexArrays: 0 };
+    const counts = { textures: 0, buffers: 0, programs: 0, shaders: 0, framebuffers: 0, renderbuffers: 0, vertexArrays: 0 };
     Object.defineProperty(window, '__live', { value: counts });
     const gl = WebGL2RenderingContext.prototype as unknown as Record<string, (...rest: unknown[]) => unknown>;
-    for (const [kind, key] of [['Texture', 'textures'], ['Buffer', 'buffers'], ['Program', 'programs'], ['Framebuffer', 'framebuffers'], ['Renderbuffer', 'renderbuffers'], ['VertexArray', 'vertexArrays']] as const) {
+    for (const [kind, key] of [['Texture', 'textures'], ['Buffer', 'buffers'], ['Program', 'programs'], ['Shader', 'shaders'], ['Framebuffer', 'framebuffers'], ['Renderbuffer', 'renderbuffers'], ['VertexArray', 'vertexArrays']] as const) {
       const create = gl[`create${kind}`]!;
       const remove = gl[`delete${kind}`]!;
       gl[`create${kind}`] = function (this: unknown, ...rest) { counts[key]++; return create.apply(this, rest); };
@@ -62,5 +62,8 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   // The first trip fills the caches kept for the visit (programs of the second scene).
   const first = await trip();
   await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
+  // A warmed program keeps no shader of its own: none waits for the garbage collector
+  // (docs/engine/11 § 18).
+  expect(first.shaders).toBe(0);
   expect(await trip()).toEqual(first);
 });

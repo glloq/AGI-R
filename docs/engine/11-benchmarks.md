@@ -107,7 +107,7 @@ Un seul scénario gagne au-delà du bruit (B02 Normal), un autre perd autant (B0
 
 Même défaut de forme en édition : `View.setLinks` remplaçait les attributs de la géométrie des fils sans la libérer. Corrigé (`geometry.dispose()` avant remplacement) ; **non mesuré**, l'outil ne joue que le mode essai.
 
-**Compteur non concluant.** Les objets « shader » croissent de 54 par aller-retour. Three.js ne supprime un shader qu'à la première utilisation de son programme ; un programme lié par le préchauffage et jamais dessiné garde ses deux shaders jusqu'à ce que le ramasse-miettes du navigateur détruise le programme, ce qu'une page ne peut pas observer. Les programmes vivants, eux, sont plats (22).
+**Compteur non concluant** (levé depuis : § 18). Les objets « shader » croissent de 54 par aller-retour. Three.js ne supprime un shader qu'à la première utilisation de son programme ; un programme lié par le préchauffage et jamais dessiné garde ses deux shaders jusqu'à ce que le ramasse-miettes du navigateur détruise le programme, ce qu'une page ne peut pas observer. Les programmes vivants, eux, sont plats (22).
 
 ## 7. Préchauffage des shaders — recensement, 28 liaisons inutiles retirées
 
@@ -278,6 +278,32 @@ Détail : [26](26-tri-des-propositions-d-eclairage.md). Constructions jetables o
 
 Lampe du robot allumée dans une salle sombre, « Normal » : 17,6–18,8 → 15,5–17,4 images par seconde (≈ −10 %) ; la passe d'ombre n'y pèse rien de mesurable.
 
+## 18. Allers-retours dans le Player ; shaders des programmes préchauffés (D38)
+
+`node tools/engine-audit/player-cycles.mjs [label] [--trips 15] [--profiles eco,normal,fluid] [--dist dist]`. Le Player, par la porte que la campagne utilise : atelier ↔ annexe, 15 allers-retours par profil, 1280×720. L'horloge de la page est conduite par le script (le robot avance d'autant par seconde simulée sur toute machine). Objets WebGL comptés à leur création et à leur suppression, et à leur ramassage par le navigateur (`FinalizationRegistry`). Chaque relevé est lu deux fois : tel que la page le laisse, puis après un ramasse-miettes forcé. Les comptes sont exacts ; rendu logiciel, **NON QUALIFIÉ** pour tout le reste. Données : `data/player-cycles.json`, `data/player-cycles-avant.json` (construction jetable sans la correction, 6 allers-retours).
+
+**Résultat : aucune fuite.** Du premier au quinzième retour dans l'annexe, rien ne croît dans aucun profil.
+
+| Profil | Textures | Tampons | Programmes | Cibles de rendu | Tableaux de sommets | Textures (estimation) |
+|---|---|---|---|---|---|---|
+| Économique | 13 | 54 | 21 | 6 | 17 | 3,10 Mio |
+| Normal | 15 | 54 | 23 | 7 | 20 | 17,10 Mio |
+| Qualité | 17 | 54 | 27 | 79 | 20 | 18,60 Mio |
+
+**Ce que la mesure a trouvé : des shaders gardés sans raison.** Three.js ne supprime les deux shaders d'un programme qu'à sa première utilisation. Un programme lié par le préchauffage pour un jeu de lumières qui ne vient pas (lampe du robot, projections) gardait les siens tant que la salle vivait, puis jusqu'à un ramasse-miettes que la page ne commande pas.
+
+| Profil | Shaders gardés dans la salle, avant → après | Texte source gardé, avant → après | En attente du ramasse-miettes, au plus, avant → après |
+|---|---|---|---|
+| Économique | 32 → 0 | 1,33 Mio → 0 | 96 shaders, 3,98 Mio → 0 |
+| Normal | 32 → 0 | 1,33 Mio → 0 | 96 shaders, 4,00 Mio → 0 |
+| Qualité | 38 → 0 | 1,63 Mio → 0 | 82 shaders, 3,57 Mio → 0 |
+
+Correction : à la fin du préchauffage, les shaders de tous les programmes sont marqués pour suppression (`src/rendering/shader-release.ts`). Un shader attaché à un programme lié ne disparaît qu'avec lui : le programme continue de fonctionner. Le texte source compté est celui que la page a donné au pilote ; ce que le pilote garde en plus (code traduit, arbre de compilation) n'est pas mesurable depuis une page : la mémoire réellement rendue est **NON MESURÉE**, et supérieure ou égale à ces chiffres.
+
+Ce n'était pas une fuite : après un ramasse-miettes forcé, le compte d'avant la correction ne croissait pas non plus (32, 32 et 38 à chaque relevé). Le défaut était une mémoire tenue pour rien, et libérée à un moment que le moteur ne choisissait pas.
+
+Le compteur du § 6, « non concluant », est levé : il comptait des suppressions, pas des ramassages.
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -287,7 +313,7 @@ Lampe du robot allumée dans une salle sombre, « Normal » : 17,6–18,8 → 15
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ sur B02 (scène « Une seule lampe », exigé par l'ADR 0045). Mesuré en « Normal » sur trois scènes sombres du Lab : passe d'ombre sans effet mesurable (§ 17) ; en « Économique », la lampe n'y a pas de créneau d'ombre |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
-| Allers-retours de salles : Player, mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs, dans les trois profils) |
+| Allers-retours de salles : mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs ; § 18 : Player, atelier ↔ annexe ; dans les trois profils) |
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |

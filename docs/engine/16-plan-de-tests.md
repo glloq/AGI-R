@@ -13,6 +13,7 @@
 | `npm run bench:sim` | coût et déterminisme de la simulation | 312 empreintes identiques à la référence |
 | `node tools/engine-audit/render-bench.mjs` | campagne de rendu | [11](11-benchmarks.md) |
 | `node tools/engine-audit/room-cycles.mjs` | objets WebGL vivants et tas après N allers-retours de salles | Normal, 50 allers-retours : aucune croissance ; Qualité et Éco, 6 : aucune croissance après correction ([11 § 6 et § 8](11-benchmarks.md)) |
+| `node tools/engine-audit/player-cycles.mjs` | objets WebGL vivants, shaders gardés et en attente du ramasse-miettes après N allers-retours dans le Player | 15 allers-retours, trois profils : aucune croissance ; shaders gardés 32 à 38 → 0 après correction ([11 § 18](11-benchmarks.md)) |
 | `node tools/engine-audit/first-launch.mjs` | profil de départ d'une visite du Player sans choix gardé, délai de la bascule mesurée | 1920×1080 : « Normal » 12,8 à 13,5 images/s, « Économique » 20,0, bascule après ≈ 7 s de dessin ([21 § 5](21-profil-graphique-initial.md)) |
 | `node tools/engine-audit/draw-calls.mjs <label> --profiles fluid --passes 2 --dist <copie>` | cadence de « Qualité » avant et après les reflets ciblés | +34 à +72 % sur cinq scènes ([25 § 4](25-reflets-cibles.md)) |
 | `node tools/engine-audit/draw-calls.mjs <label> --lamp --scenes lumieres,lighting,materials` | cadence avec la lampe du robot allumée (carte d'ombre redessinée à chaque image) | « Normal » : 15,5 à 17,4 images/s ; passe d'ombre sans effet mesurable ([26 § 2.1](26-tri-des-propositions-d-eclairage.md)) |
@@ -39,7 +40,8 @@
 | `tests/e2e/why.spec.ts` | Lab : fenêtre « Pourquoi ? » en essai, avant et après l'appui sur l'interrupteur ; bloc de l'inspecteur au départ du niveau ; une cause sélectionne son objet ; raison d'une plaque de poids vide |
 | `tests/robot-lowpoly.test.ts` (complété) | libérer le robot bas-polygone libère ses deux `InstancedMesh` (tampons des matrices d'instances) |
 | `tests/lit-material.test.ts` | quels matériaux changent de programme avec les lumières : la même liste que Three.js |
-| `tests/e2e/room-cycles.spec.ts` | Qualité : deux allers-retours de salles sans texture, tampon, programme, cible ni tableau de sommets de plus ; environnement de reflets construit une fois puis partagé. Échoue sur le code d'avant la correction |
+| `tests/e2e/room-cycles.spec.ts` | Qualité : deux allers-retours de salles sans texture, tampon, programme, cible ni tableau de sommets de plus ; environnement de reflets construit une fois puis partagé. Échoue sur le code d'avant la correction. Complété : aucun shader gardé une fois la salle préchauffée |
+| `tests/shader-release.test.ts` | les deux shaders de chaque programme sont marqués pour suppression, les programmes ne sont pas touchés ; rien à faire sans programme |
 | `tests/interactables-cache.test.ts` | les cibles d'interaction gardées par le monde sont celles d'une recherche fraîche : toutes les salles, en roulant et en actionnant, et robot posé ailleurs sans tick |
 | `tests/core.test.ts` (complété) | l'horloge donne le temps restant avant la prochaine passe, sans jamais décaler la grille des échéances |
 | `tests/e2e/rest.spec.ts` | au repos la boucle se réveille par passe (moins de 35 fois par seconde, contre 60), et la molette la réveille aussitôt |
@@ -70,7 +72,7 @@
 
 ## Manques, par priorité
 
-1. **Allers-retours en navigateur** : faits par outil ([11 § 6 et § 8](11-benchmarks.md)), deux fuites trouvées et corrigées ; une version courte est dans la suite (`room-cycles.spec.ts`). Reste : le Player, le mode édition, d'autres paires de salles.
+1. **Allers-retours en navigateur** : faits par outil ([11 § 6 et § 8](11-benchmarks.md)), deux fuites trouvées et corrigées ; une version courte est dans la suite (`room-cycles.spec.ts`). Le Player est mesuré par outil ([11 § 18](11-benchmarks.md)) : aucune fuite. Reste : le mode édition, d'autres paires de salles.
 2. **Comparaisons visuelles par profil** sur des scènes de référence (marquage révélé, projection) : une seule comparaison automatique existe (filtrage, sur la scène d'indice d'ombre). Un outil de capture par profil reste à écrire.
 3. **Lisibilité des indices d'ombre avec une lecture** : comparée en vue d'ensemble seulement ; la vue rapprochée du robot et un écran réel restent à faire. Leçon de ce chantier : la vue d'édition sous « lumière de travail » ne dessine aucune ombre, une comparaison d'images y est vide de sens (première version du test, corrigée).
 4. **Firefox** : aucune exécution automatique.

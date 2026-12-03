@@ -14,6 +14,7 @@ import { needsLights } from './lit-material';
 import { darkRoom, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import { applyReflections, installSpecularReflections } from './reflections';
+import { releaseLinkedShaders } from './shader-release';
 import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-environment';
 
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
@@ -1368,7 +1369,9 @@ export class View {
         await pending.catch(() => undefined);
       }
     }
-    if (live()) this.renderer.domElement.dataset.shaderWarmup = 'done';
+    if (!live()) return;
+    releaseLinkedShaders(this.renderer);
+    this.renderer.domElement.dataset.shaderWarmup = 'done';
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
