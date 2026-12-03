@@ -3,7 +3,9 @@
 // thread during the trip. A room that frees what it created gives flat series; a leak grows with
 // the trips. Work redone for every room shows as long tasks that never shrink.
 //
-//   npm run build && node tools/engine-audit/room-cycles.mjs [label] [--trips 50] [--scenes demo,hauteurs] [--profile normal]
+//   npm run build && node tools/engine-audit/room-cycles.mjs [label] [--trips 50] [--scenes demo,hauteurs] [--profile normal] [--edit]
+//
+// `--edit` puts each scene in edit mode before leaving it (gizmo, work light, editor panels).
 //
 // Counts are exact (every create and delete call of the page is counted); bytes of graphics memory
 // are not measurable from a page. Headless Chromium renders in software: NON QUALIFIÉ.
@@ -20,6 +22,7 @@ const label = args[0] && !args[0].startsWith('--') ? args[0] : 'courant';
 const trips = Number(option('trips', 50));
 const scenes = option('scenes', 'demo,hauteurs').split(',');
 const profile = option('profile', 'normal');
+const editing = args.includes('--edit');
 const port = Number(option('port', 4181));
 const base = `http://127.0.0.1:${port}/AGI-R/`;
 
@@ -85,8 +88,25 @@ try {
     // One second of simulation in the new session, shaders warmed: the room is fully there.
     await page.waitForFunction(() => {
       const canvas = document.querySelector('canvas[data-robot-model]');
-      return canvas && Number(canvas.dataset.simulationTicks) >= 30 && canvas.dataset.shaderWarmup === 'done';
+      const edited = document.querySelector('[data-edit-mode]')?.getAttribute('aria-pressed') === 'true';
+      // The edit view neither simulates nor warms shaders: it is there once its canvas is.
+      return canvas && (edited || (Number(canvas.dataset.simulationTicks) >= 30 && canvas.dataset.shaderWarmup === 'done'));
     }, null, { timeout: 120_000 });
+    if (editing) await edit();
+  };
+  /** Edit mode on, and nothing created or freed any more. */
+  const edit = async () => {
+    const button = page.locator('[data-edit-mode]');
+    if (await button.getAttribute('aria-pressed') !== 'true') await button.click();
+    await page.waitForFunction(() => document.querySelector('[data-studio]')?.dataset.mode === 'edit', null, { timeout: 120_000 });
+    let previous = '';
+    for (let attempt = 0; attempt < 120; attempt++) {
+      await page.waitForTimeout(500);
+      const now = JSON.stringify(await page.evaluate(() => ({ ...window.__live })));
+      if (now === previous) return;
+      previous = now;
+    }
+    throw new Error('La vue d’édition ne se stabilise pas.');
   };
   const sample = async trip => {
     const value = await page.evaluate(async () => {
@@ -110,6 +130,7 @@ try {
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
   }, profile);
+  if (editing) await edit();
   await sample(0);
   for (let trip = 1; trip <= trips; trip++) {
     for (const key of [...scenes.slice(1), scenes[0]]) await open(key);
@@ -129,7 +150,7 @@ const commit = (() => { try { return execSync('git rev-parse --short HEAD').toSt
 mkdirSync('docs/engine/data', { recursive: true });
 const file = `docs/engine/data/room-cycles${label === 'courant' ? '' : `-${label}`}.json`;
 writeFileSync(file, JSON.stringify({
-  label, date: new Date().toISOString(), commit, scenes, profile, trips, qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
+  label, date: new Date().toISOString(), commit, scenes, profile, mode: editing ? 'édition' : 'essai', trips, qualification: 'NON QUALIFIÉ (rendu logiciel, sans tête)',
   growthPerTripAfterFifth: growth,
   // The first trip links the programs of the second scene: the later ones show the steady cost.
   longTaskMsPerTrip: samples.slice(2).map(sample => sample.longTaskMs), longestTaskMsPerTrip: samples.slice(2).map(sample => sample.longestTaskMs), first: samples[0], fifth: from, last: to, samples,

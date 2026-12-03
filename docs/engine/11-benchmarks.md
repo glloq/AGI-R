@@ -304,6 +304,23 @@ Ce n'était pas une fuite : après un ramasse-miettes forcé, le compte d'avant 
 
 Le compteur du § 6, « non concluant », est levé : il comptait des suppressions, pas des ramassages.
 
+### 18.1 Mode édition du Lab
+
+`node tools/engine-audit/room-cycles.mjs edition-normal --trips 40 --edit` : Lab, « Normal », Démo ↔ Hauteurs, chaque scène passée en mode édition avant d'être quittée (gizmo, lumière de travail, panneaux). Données : `data/room-cycles-edition-normal.json`.
+
+| Compteur | 1ᵉʳ retour | 5ᵉ | 40ᵉ |
+|---|---|---|---|
+| Textures | 18 | 18 | 18 |
+| Tampons | 194 | 194 | 194 |
+| Programmes | 13 | 13 | 13 |
+| Cibles de rendu | 6 | 6 | 6 |
+| Tableaux de sommets | 59 | 59 | 59 |
+| Tas JavaScript (lu par la page) | 13,4 Mio | 14,5 Mio | 15,7 Mio |
+
+**Aucune fuite d'objet graphique.** Le tas lu par la page monte encore de 30 Ko par aller-retour entre le 20ᵉ et le 40ᵉ. Une sonde jetable a tranché : après un ramasse-miettes complet demandé par le débogueur, entre le 8ᵉ et le 18ᵉ aller-retour, le nombre d'objets vivants est le même (fonctions 11 570 et 11 572, tableaux 5 759, ensembles 1 839, tables 132, canevas 23, observateurs 3) et le tas baisse (14,81 → 14,52 Mio). La montée lue par l'outil est celle d'un ramasse-miettes partiel, pas d'objets retenus.
+
+La vue d'édition ne préchauffe aucun shader : ceux des programmes compilés pour la première image y restaient (12 par aller-retour). Ils sont libérés au même endroit que les autres, à la fin de cette compilation (12 → 0).
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |
@@ -313,7 +330,7 @@ Le compteur du § 6, « non concluant », est levé : il comptait des suppressio
 | Temps GPU par image | NON MESURÉ (minuteur indisponible en rendu logiciel) |
 | Coût de l'ombre de la lampe du robot en Éco dans une salle sombre | NON MESURÉ sur B02 (scène « Une seule lampe », exigé par l'ADR 0045). Mesuré en « Normal » sur trois scènes sombres du Lab : passe d'ombre sans effet mesurable (§ 17) ; en « Économique », la lampe n'y a pas de créneau d'ombre |
 | Saut des lumières sans effet sur matériel réel | NON MESURÉ (§ 5 : sans gain en rendu logiciel) |
-| Allers-retours de salles : mode édition, autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai, Démo ↔ Hauteurs ; § 18 : Player, atelier ↔ annexe ; dans les trois profils) |
+| Allers-retours de salles : autres paires de salles | NON MESURÉ (§ 6 et § 8 : Lab en essai ; § 18.1 : Lab en édition ; Démo ↔ Hauteurs ; § 18 : Player, atelier ↔ annexe) |
 | Mémoire graphique réelle | non mesurable depuis une page (limite de plateforme) |
 | Durée du préchauffage et de la liaison sur une vraie carte | NON MESURÉ (§ 7) |
 | Construction de l'environnement de reflets sur une vraie carte | NON MESURÉ (§ 8 : 1,4 s en rendu logiciel, une fois par visite) |

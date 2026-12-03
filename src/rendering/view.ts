@@ -452,6 +452,8 @@ export class View {
     this.roomLights.prepare(this.scene);
     if (this.reflectionsDirty) this.applyReflections();
     await this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
+    // A view that never plays (edit mode) has no warm-up to release them later.
+    if (!this.disposed && !this.renderer.getContext().isContextLost()) releaseLinkedShaders(this.renderer);
   }
 
   /** The scene and camera as the next frame shows them (no GPU work). */
