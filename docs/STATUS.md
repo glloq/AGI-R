@@ -4,7 +4,7 @@
 
 Base `d537d3a` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.
 
-**État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Pas encore dans `main`.**
+**État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Fusionné dans `main` (`bb5eb8d`).**
 
 - **Demande.** Les cinq premiers points de la liste proposée après la revue d'ergonomie, et une question de fond : pourquoi la logique passe par des objets de la scène 3D, comment s'en servir dans une énigme, comment les retirer quand ils ne servent à rien.
 - **Blocs logiques en coulisses (schéma v26, ADR 0063, décision D40).**
@@ -29,8 +29,9 @@ Base `d537d3a` (`main` et la branche au même commit), branche `claude/focused-t
   - Poids (`npm run build`, gzip selon Vite) : `session` 268,0 → 267,2 ko (92,9 → 92,1), `engine` compris des deux côtés ; `lab-editing` 195,4 → 196,6 ko (66,1 → 66,6) ; `animation-editor` 108,2 → 113,9 ko (37,3 → 39,2), feuille de style 11,8 → 12,8 ko (3,0 → 3,2).
 - **Tests.** `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` : 128 fichiers, 1814 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **162 réussis, 0 échec** (9,4 min), lancé avant une dernière retouche d'un texte d'aide de l'inspecteur ; après cette retouche et une nouvelle construction, `tests/e2e/animation-editor.spec.ts` seul : 11 réussis (52,3 s), captures de `docs/assets/animer/` régénérées. La suite complète sur l'arbre final est celle de la CI (ligne ci-dessous).
 - **CI** sur `7d980a4` (branche, passage 47216405911) : `checks` et les sept travaux `e2e` réussis.
+- **Fusion.** `main` n'avait pas bougé depuis `d537d3a` : avance directe à `bb5eb8d`, sans commit de fusion ni conflit. CI de `main` sur `bb5eb8d` (passage 47229102942) : `checks` et les sept travaux `e2e` réussis.
 - **Limites.** Un bloc en coulisses ne peut pas porter d'indice : c'est à l'auteur de laisser en scène ceux que le joueur doit lire ; les portes ET, OU, NON et le comparateur n'ont de toute façon aucun témoin (relier un voyant). Les marques de conflit ne couvrent que l'animation ouverte. Le budget ignore les animations déclenchées par un signal et n'est pas un temps de processeur graphique. Les anneaux tournent par pas (1° au plus fin). Avec l'outil de rotation, un clic hors des anneaux sélectionne un autre objet (comportement existant). À 1366 px et moins, la page défile encore à cause des panneaux latéraux du Studio (antérieur). Non mesuré : temps GPU, matériel ancien, Firefox.
-- **Prochaines tâches** : fusion dans `main` sur décision ; essai par un auteur humain ; points 6 à 14 de la liste (non commencés) ; qualification matérielle inchangée.
+- **Prochaines tâches** : essai par un auteur humain ; points 6 à 14 de la liste (non commencés) ; qualification matérielle inchangée.
 
 ## Mode « Animer » : revue d'ergonomie, corrections et coût des préréglages (2026-12-03)
 
