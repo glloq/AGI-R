@@ -6,23 +6,23 @@ Règles : celles de docs/21 et de l’[ADR 0045](adr/0045-faces-cachees-du-kit.m
 
 Légende — **État** : ✅ validé par le concepteur · 🟡 construit, en revue · ⬜ à créer. **Mécanique** : contrat moteur existant que le modèle peut représenter, ou « à créer ».
 
-## Lot 1 : construit, en revue
+## Lot 1 : validé
 
-Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG) (verdicts dans la collection `verdicts-decor-1`). Triangles : ceux que reçoit la carte graphique à la taille du catalogue, après retrait des faces cachées.
+Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG) (verdicts dans la collection `verdicts-decor-1`). Validé le 2026-12-03 : onze verdicts « OK », sans remarque ([compte rendu](reviews/2026-12-03-lot-1-nouveaux-modeles.json)). Triangles : ceux que reçoit la carte graphique à la taille du catalogue, après retrait des faces cachées.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Pointeuse (`time-clock`) | 0,30 × 0,40 × 0,18 | 104 | décor | Cadran arrêté à 7 h 20, une carte dans la fente du haut | 🟡 |
-| Casier de cartes de pointage (`timecard-rack`) | 0,36 × 0,60 × 0,06 | 146 | décor | Dix poches numérotables, deux vides, une carte rose qui se distingue | 🟡 |
-| Poste radio à ondes courtes (`shortwave-radio`) | 0,42 × 0,26 × 0,20 | 134 | décor | Cadran de fréquence avec son aiguille rouge | 🟡 |
-| Magnétophone à cassette (`cassette-recorder`) | 0,30 × 0,09 × 0,20 | 128 | objet (`item`) | Cassette visible, touche lecture enfoncée, voyant d’enregistrement | 🟡 |
-| Dictaphone (`dictaphone`) | 0,06 × 0,022 × 0,12 | 62 | objet (`item`) | Petit objet à trouver et rapporter | 🟡 |
-| Boîte à clés murale (`key-cabinet`) | 0,40 × 0,45 × 0,08 | 296 | décor | Douze crochets étiquetés, huit clés à étiquette de couleur, quatre crochets vides | 🟡 |
-| Manomètre à aiguille (`pressure-gauge`) | 0,16 × 0,22 × 0,08 | 154 | décor | Cadran gradué, zone rouge, aiguille dans la zone sûre | 🟡 |
-| Radiateur en fonte (`cast-iron-radiator`) | 0,80 × 0,60 × 0,16 | 268 | décor | Éléments arrondis (un tous les 8 cm environ), tuyau qui entre dans le sol | 🟡 |
-| Climatiseur mural (`wall-ac`) | 0,80 × 0,28 × 0,22 | 32 | décor | Placé à 2 m par le Studio ; afficheur | 🟡 |
-| Bande de marquage au sol (`floor-tape`) | 1,20 × 0,004 × 0,08 | 38 | décor | Chevrons à 45° dans la couleur de l’entité ; le robot roule dessus (non solide) | 🟡 |
-| Arrêt d’urgence sous capot (`emergency-stop`) | 0,16 × 0,24 × 0,20 | 124 | interrupteur, compteur, bouton temporisé, bouton à crans | Tête rouge = voyant : elle s’allume quand le mécanisme est actif ; capot transparent relevé | 🟡 |
+| Pointeuse (`time-clock`) | 0,30 × 0,40 × 0,18 | 104 | décor | Cadran arrêté à 7 h 20, une carte dans la fente du haut | ✅ |
+| Casier de cartes de pointage (`timecard-rack`) | 0,36 × 0,60 × 0,06 | 146 | décor | Dix poches numérotables, deux vides, une carte rose qui se distingue | ✅ |
+| Poste radio à ondes courtes (`shortwave-radio`) | 0,42 × 0,26 × 0,20 | 134 | décor | Cadran de fréquence avec son aiguille rouge | ✅ |
+| Magnétophone à cassette (`cassette-recorder`) | 0,30 × 0,09 × 0,20 | 128 | objet (`item`) | Cassette visible, touche lecture enfoncée, voyant d’enregistrement | ✅ |
+| Dictaphone (`dictaphone`) | 0,06 × 0,022 × 0,12 | 62 | objet (`item`) | Petit objet à trouver et rapporter | ✅ |
+| Boîte à clés murale (`key-cabinet`) | 0,40 × 0,45 × 0,08 | 296 | décor | Douze crochets étiquetés, huit clés à étiquette de couleur, quatre crochets vides | ✅ |
+| Manomètre à aiguille (`pressure-gauge`) | 0,16 × 0,22 × 0,08 | 154 | décor | Cadran gradué, zone rouge, aiguille dans la zone sûre | ✅ |
+| Radiateur en fonte (`cast-iron-radiator`) | 0,80 × 0,60 × 0,16 | 268 | décor | Éléments arrondis (un tous les 8 cm environ), tuyau qui entre dans le sol | ✅ |
+| Climatiseur mural (`wall-ac`) | 0,80 × 0,28 × 0,22 | 32 | décor | Placé à 2 m par le Studio ; afficheur | ✅ |
+| Bande de marquage au sol (`floor-tape`) | 1,20 × 0,004 × 0,08 | 38 | décor | Chevrons à 45° dans la couleur de l’entité ; le robot roule dessus (non solide) | ✅ |
+| Arrêt d’urgence sous capot (`emergency-stop`) | 0,16 × 0,24 × 0,20 | 124 | interrupteur, compteur, bouton temporisé, bouton à crans | Tête rouge = voyant : elle s’allume quand le mécanisme est actif ; capot transparent relevé | ✅ |
 
 Total du lot : 1 486 triangles, 135 en moyenne. Trois modèles dépassent le seuil « lourd » de la page de revue (150) : boîte à clés, radiateur, manomètre ; tous restent sous la moitié du budget.
 

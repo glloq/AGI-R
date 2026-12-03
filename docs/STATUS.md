@@ -4,7 +4,7 @@
 
 Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 1](https://claude.ai/artifact/35V9aHv9hhqjULY5PkzYqG).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+**État : implémenté, testé et validé par le concepteur (onze verdicts « OK », [compte rendu](reviews/2026-12-03-lot-1-nouveaux-modeles.json)) ; rien n’est qualifié sur matériel.**
 
 - **Onze modèles procéduraux** ajoutés au kit : pointeuse (104 triangles), casier de cartes de pointage (146), poste radio à ondes courtes (134), magnétophone à cassette (128), dictaphone (62), boîte à clés murale (296), manomètre à aiguille (154), radiateur en fonte (268), climatiseur mural (32), bande de marquage au sol (38), arrêt d’urgence sous capot (124, tête rouge allumée par l’interrupteur). 1 486 triangles pour les onze ; kit à 119 modèles.
 - **Studio.** Les six modèles muraux se posent au mur ; le climatiseur est placé à 2 m ; la bande au sol n’est pas solide, comme le tapis (`src/content/pieces.ts`). Aucun changement de schéma : ajouter un identifiant au kit ne demande pas de migration.
@@ -13,9 +13,8 @@ Base `7ec4b61`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [d
 - **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent. `npm test` : 825 réussis, 2 ignorés (100 fichiers) ; le test de géométrie couvre les onze modèles à deux tailles (aucune face superposée), les tests de boîte d’entité, de rotation et de pack à cinq tailles extrêmes. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 130 réussis sur 131 (9,8 min), lancé sur une version intermédiaire où le manomètre sortait de sa boîte et faisait échouer l’export du pack de kit ; après correction, ce test relancé seul passe (`-g "fenêtre Exporter"`). La suite complète n’a pas été relancée sur le commit final.
 - **Limites.** Indices figés dans la géométrie (heure, poches et crochets vides, aiguille) faute de variante par entité ; aiguille du manomètre non pilotée par un signal ; pas de porte sur la boîte à clés ; aucun son ; aucun modèle n’est encore utilisé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdicts du concepteur sur le lot 1, puis reprises.
-  2. Lot 2 d’après la liste de docs/38.
-  3. Une scène Lab de présentation des nouveaux modèles.
+  1. Lot 2 d’après la liste de docs/38.
+  2. Une scène Lab de présentation des nouveaux modèles.
 
 ## Revue des modèles 3D : kit allégé, modèles repris, deux retraits (2026-12-03)
 
