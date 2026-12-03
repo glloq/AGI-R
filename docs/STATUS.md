@@ -4,7 +4,7 @@
 
 Base `ff2ba85` (`main`), branche `claude/eloquent-shannon-py7f6e`.
 
-**État : corrigé et testé ici ; résultat de la CI à lire sur le commit de cette entrée.**
+**État : corrigé ; CI verte sur la branche (`42938dd`, passage 47145908844 : `checks` et les sept travaux `e2e` réussis).**
 
 - **Constat** : le travail « e2e reste 4/5 » de la CI échouait depuis le commit `05d5e62` (profil graphique d'un premier lancement), sur la branche puis sur `main` après la fusion. La CI n'avait pas été consultée pendant le chantier : les suites étaient jouées dans le conteneur de développement seulement. C'est une erreur de méthode, et l'entrée de fusion ci-dessous annonçait à tort « tous les tests passent ».
 - **Test en cause** : `tests/e2e/profile.spec.ts`, « carte graphique annoncée : Normal d'abord, Économique après quelques secondes sous la cadence ». Il attendait que le rendu logiciel soit trop lent en « Normal » à 1920×1080. Vrai dans le conteneur (13 images par seconde), faux sur le runner : le profil y restait `default` pendant 60 s, trois essais sur trois, dans les six passages dont le journal a pu être lu.
@@ -12,6 +12,7 @@ Base `ff2ba85` (`main`), branche `claude/eloquent-shannon-py7f6e`.
 - **Correction, dans le test seulement** : il simule lui-même la machine trop lente (chaque image dessinée retient la page 80 ms, une fois la salle jouable) et n'utilise plus la taille de la vue pour être lent (1280×720, puis 800×450 pour la vue « nettement plus petite »). Le moteur n'est pas modifié : sur une machine qui tient la cadence, ne rien changer est le comportement voulu.
 - **Non établi** : la cadence réelle du runner en 1920×1080 n'a pas été mesurée (l'artefact d'échec de la CI n'est pas joignable d'ici). L'explication repose sur la reproduction ci-dessus.
 - **Tests** : `npm run typecheck`, `npm run lint` réussis ; `profile.spec.ts` joué 4 fois de suite, 8 réussis sur 8.
+- **CI sur `42938dd`** : `e2e reste 4/5` réussi, 29 tests sur 29 au premier essai (le test du profil compris). Dans `e2e reste 5/5`, trois tests ont réussi au second essai après une erreur du navigateur à la création du contexte (`browser.newContext: Protocol error … Failed to find browser context`), sans lien avec ce changement : `sandbox.spec.ts:417`, `sandbox.spec.ts:447`, `studio.spec.ts:5`.
 
 ## Chantier du moteur : synchronisation avec `main` et fusion (2026-12-03)
 
