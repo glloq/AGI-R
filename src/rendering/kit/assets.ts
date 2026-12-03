@@ -793,32 +793,35 @@ const fan: Builder = ({ body }, { size, color }) => {
   const t = size[axis];
   const bar = 0.08 * Math.min(size[u], size[v]);
   frame(body, [...size], axis, bar, darkSteel);
+  // Motor cross at the back, hub through it.
   for (const spoke of [u, v]) {
     const brace: Vec3 = [0, 0, 0];
     brace[spoke] = size[spoke] - 2 * bar;
-    brace[spoke === u ? v : u] = 0.06 * R;
+    brace[spoke === u ? v : u] = 0.12 * R;
     brace[axis] = 0.12 * t;
-    body.box(along(axis, -0.38 * t), brace, darkSteel);
+    body.box(along(axis, -0.36 * t), brace, darkSteel);
   }
-  body.prism([0, 0, 0], axis, -0.4 * t, 0.34 * t, 0.2 * R, 8, steel);
-  const blades = 5;
-  for (let i = 0; i < blades; i++) {
-    const angle = i * 2 * Math.PI / blades + 0.3;
-    const radial: Vec3 = [0, 0, 0];
-    radial[u] = Math.cos(angle);
-    radial[v] = Math.sin(angle);
-    const tangent: Vec3 = [0, 0, 0];
-    tangent[u] = -Math.sin(angle);
-    tangent[v] = Math.cos(angle);
-    // Corner index: tip (1), trailing edge (2), back skin (4). The chord is pitched about the radius.
-    body.hexahedron(Array.from({ length: 8 }, (_, index): Vec3 => {
-      const [reach, chord] = index & 1 ? [0.82 * R, 0.3 * R] : [0.14 * R, 0.1 * R];
-      const lift = Math.min(0.24 * t, 0.5 * chord);
-      const s = index & 2 ? 1 : -1;
-      const point: Vec3 = [radial[0] * reach + tangent[0] * s * chord, radial[1] * reach + tangent[1] * s * chord, radial[2] * reach + tangent[2] * s * chord];
-      point[axis] = s * lift + (index & 4 ? -0.04 : 0.04) * t;
-      return point;
-    }), c.base);
+  body.prism([0, 0, 0], axis, -0.46 * t, 0.3 * t, 0.24 * R, 8, steel);
+  // Four broad paddles at rest on the diagonals: narrow at the hub, widest at two thirds, rounded
+  // tip, swept and pitched at a constant angle (each face stays flat).
+  const stations = [[0.16, 0.11, 0], [0.58, 0.34, 0.05], [0.82, 0.2, 0.1]] as const;
+  const pitch = 0.22 * t / (0.34 * R);
+  for (let i = 0; i < 4; i++) {
+    const angle = Math.PI / 4 + i * Math.PI / 2;
+    const point = (station: readonly [number, number, number], edge: number, skinSide: number): Vec3 => {
+      const [reach, chord, sweep] = station;
+      const across = (sweep + edge * chord) * R;
+      const p: Vec3 = [0, 0, 0];
+      p[u] = Math.cos(angle) * reach * R - Math.sin(angle) * across;
+      p[v] = Math.sin(angle) * reach * R + Math.cos(angle) * across;
+      p[axis] = pitch * edge * chord * R + skinSide * 0.035 * t;
+      return p;
+    };
+    for (let k = 0; k < 2; k++) {
+      // Corner index: outer station (1), trailing edge (2), back skin (4).
+      body.hexahedron(Array.from({ length: 8 }, (_, index) =>
+        point(stations[k + (index & 1)]!, index & 2 ? 1 : -1, index & 4 ? -1 : 1)), c.light);
+    }
   }
 };
 
@@ -1107,22 +1110,6 @@ const lightSensor: Builder = ({ body, light }, { size: [w, h, d], color }) => {
   body.prism([0, 0, 0], 1, -0.1 * h, 0.05 * h, 0.7 * r, 8, c.dark);
   light.prism([0, 0, 0], 1, 0.05 * h, h / 2, 0.65 * r, 8, c.light, 0.25 * r);
 };
-
-/** Flat arrow-and-ring silhouette in the XY plane: edge-on it casts a line, face-on a sign. */
-const shadowGlyph: Builder = ({ body }, { size: [w, h, d], color }) => {
-  const c = shades(color);
-  const t = d;
-  body.box([0, -0.1 * h, 0], [0.16 * w, 0.6 * h, t], c.base);
-  for (const side of [-1, 1]) {
-    const angle = side * 0.7;
-    body.orientedBox([side * 0.17 * w, 0.22 * h, 0], [[Math.cos(angle), Math.sin(angle), 0], [-Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]],
-      [0.2 * Math.min(w, h), 0.07 * Math.min(w, h), t / 2], c.base);
-  }
-  body.box([0, -0.45 * h, 0], [0.7 * w, 0.1 * h, t], c.dark);
-  for (const side of [-1, 1]) body.box([side * 0.4 * w, -0.3 * h, 0], [0.12 * w, 0.2 * h, t], c.dark);
-};
-
-
 
 // ---- Kit lot 4: rooms of a human building — office, break room, living room, storage (front +Z). ----
 
@@ -1705,7 +1692,7 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   generator, tank, valve, sign, 'cable-tray': cableTray, pallet, ramp, stairs, 'platform-plate': platformPlate,
   'platform-block': platformBlock, 'lift-platform': liftPlatform, 'lamp-bulb': lampBulb, 'lamp-ceiling': lampCeiling,
   'lamp-wall': lampWall, 'lamp-floor': lampFloor, 'lamp-spot': lampSpot, 'lamp-strip': lampStrip,
-  'light-sensor': lightSensor, 'shadow-glyph': shadowGlyph,
+  'light-sensor': lightSensor,
   whiteboard, 'filing-cabinet': filingCabinet, plant, 'plant-snake': plantSnake, 'plant-cactus': plantCactus, sofa, bookcase, clock, 'trash-bin': trashBin, microscope,
   'beaker-rack': beakerRack, 'computer-tower': computerTower, 'drill-press': drillPress, conveyor,
   'optical-table': opticalTable, 'laser-emitter': laserEmitter, 'lens-mount': lensMount, key, keyhole,

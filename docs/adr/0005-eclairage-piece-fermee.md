@@ -18,10 +18,10 @@
 
 La lampe du robot compte pour une lumière dynamique. Les lampes décoratives se partagent le reste ; une lampe hors budget garde son luminaire lumineux.
 
-**Ombres-indices.** Seul un spot projette des ombres : une lumière ponctuelle en demanderait six. Le schéma limite chaque salle à une lampe à ombre. Cette lampe est fonctionnelle : elle reste allumée et projette son ombre dans tous les profils, conformément à la règle « jamais d’indice retiré en mode économique ». Le soleil n’ombre que s’il reste un emplacement. Les formes à ombre (asset `shadow-glyph`, mécanisme `gear`) tournent avec un signal. Le succès se valide par l’angle (`angle-window`), jamais par les pixels.
+**Ombres-indices.** Seul un spot projette des ombres : une lumière ponctuelle en demanderait six. Le schéma limite chaque salle à une lampe à ombre. Cette lampe est fonctionnelle : elle reste allumée et projette son ombre dans tous les profils, conformément à la règle « jamais d’indice retiré en mode économique ». Le soleil n’ombre que s’il reste un emplacement. Les formes à ombre (mécanisme `gear`) tournent avec un signal ; l’asset `shadow-glyph` d’origine a été retiré du kit le 3 décembre 2026, l’engrenage `gear` le remplace (schéma v20, [ADR 0045](0045-faces-cachees-du-kit.md)). Le succès se valide par l’angle (`angle-window`), jamais par les pixels.
 
 **Capteur de lumière** (`light-sensor`). Il est actif s’il est dans la portée d’une lampe allumée, dans le cône pour un spot, avec une ligne de vue dégagée. Si son option `robotLamp` est active, la lampe du robot compte aussi. Le calcul est géométrique, donc indépendant du profil graphique, et il est rejoué à l’identique.
 
 ## Conséquences
 
-La scène « Lampes, ombres et capteurs » se joue sans soleil. Une silhouette vue de face projette une flèche lisible ; vue de profil, elle ne projette qu’un trait. En économique, l’ombre de la flèche reste visible et seules les lampes décoratives sont retirées. Le temps GPU des ombres de spot n’est pas mesuré sur matériel.
+La scène « Lampes, ombres et capteurs » se joue sans soleil. Une silhouette vue de face projette une forme lisible (une flèche à l’origine, une roue dentée depuis le retrait de `shadow-glyph`) ; vue de profil, elle ne projette qu’un trait. En économique, cette ombre reste visible et seules les lampes décoratives sont retirées. Le temps GPU des ombres de spot n’est pas mesuré sur matériel.

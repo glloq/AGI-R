@@ -110,7 +110,6 @@ export const kitAssets = {
   'lamp-spot': { label: 'Projecteur orientable', size: [0.2, 0.2, 0.3], category: 'éclairage', mechanisms: ['light'] },
   'lamp-strip': { label: 'Réglette lumineuse', size: [1.2, 0.06, 0.1], category: 'éclairage', mechanisms: ['light'] },
   'light-sensor': { label: 'Capteur de lumière', size: [0.18, 0.12, 0.18], category: 'éclairage', mechanisms: ['light-sensor'] },
-  'shadow-glyph': { label: 'Silhouette à ombre', size: [0.5, 0.6, 0.06], category: 'éclairage', mechanisms: ['gear'] },
   whiteboard: { label: 'Tableau blanc', size: [1.2, 0.8, 0.05], category: 'décor', mechanisms: [], decor: true },
   'filing-cabinet': { label: 'Classeur à tiroirs', size: [0.45, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
   plant: { label: 'Plante en pot', size: [0.45, 0.9, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
@@ -153,6 +152,12 @@ export const kitAssets = {
 
 export type KitAssetId = keyof typeof kitAssets;
 export const kitAssetIds = Object.keys(kitAssets) as [KitAssetId, ...KitAssetId[]];
+
+/**
+ * Assets removed from the kit and the asset that stands for each of them: rooms saved before the
+ * removal are migrated (content/room.ts), older kit packs lose the node on import.
+ */
+export const retiredKitAssets: Readonly<Record<string, KitAssetId>> = { 'shadow-glyph': 'gear' };
 
 const lightAssets: Record<Extract<Mechanism, { type: 'light' }>['style'], KitAssetId> = {
   bulb: 'lamp-bulb', ceiling: 'lamp-ceiling', wall: 'lamp-wall', floor: 'lamp-floor', spot: 'lamp-spot', strip: 'lamp-strip',

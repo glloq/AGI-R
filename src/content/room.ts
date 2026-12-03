@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { kitAssetFits, kitAssetIds } from './asset-kit';
+import { kitAssetFits, kitAssetIds, retiredKitAssets } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -414,7 +414,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 19;
+export const ROOM_SCHEMA_VERSION = 20;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
@@ -520,6 +520,19 @@ function toV19(document: Record<string, unknown>) {
 }
 
 /**
+ * v19 → v20: assets removed from the kit after the model review of 2026-12-03 (`shadow-glyph`)
+ * are replaced by the asset that stands for them (`retiredKitAssets`). Nothing else changes.
+ */
+function toV20(document: Record<string, unknown>) {
+  if (!Array.isArray(document.entities)) return { ...document, schemaVersion: 20 };
+  const entities = document.entities.map((entity: unknown) => {
+    const model = (entity as { model?: unknown } | null | undefined)?.model;
+    return typeof model === 'string' && Object.hasOwn(retiredKitAssets, model) ? { ...(entity as object), model: retiredKitAssets[model] } : entity;
+  });
+  return { ...document, schemaVersion: 20, entities };
+}
+
+/**
  * Explicit, pure migrations to the current document version. v1 → v2 adds the optional `model`
  * (low-poly kit asset) and `castShadow` fields. v1 had no way to say that a ceiling must not
  * shadow the room, so thin horizontal slabs whose underside is at least 1.8 m high stop casting.
@@ -539,25 +552,27 @@ function toV19(document: Record<string, unknown>) {
  * v16 → v17 adds the robot's waiting reactions (delay before its moods, docs/36).
  * v17 → v18 adds multi-step controls (selector, step button, keypad, docs/35 SN-3).
  * v18 → v19 adds imported models and the articulated mechanism (docs/37).
+ * v19 → v20 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
  */
 export function migrateRoom(input: unknown): unknown {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input;
   const document = input as Record<string, unknown>;
-  if (document.schemaVersion === 18) return toV19(document);
-  if (document.schemaVersion === 17) return toV19(toV18(document));
-  if (document.schemaVersion === 16) return toV19(toV18(toV17(document)));
-  if (document.schemaVersion === 15) return toV19(toV18(toV17(toV16(document))));
-  if (document.schemaVersion === 14) return toV19(toV18(toV17(toV16(toV15(document)))));
-  if (document.schemaVersion === 13) return toV19(toV18(toV17(toV16(toV15(toV14(document))))));
-  if (document.schemaVersion === 12) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(document)))))));
-  if (document.schemaVersion === 11) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(document))))))));
-  if (document.schemaVersion === 10) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(document)))))))));
-  if (document.schemaVersion === 9) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document))))))))));
-  if (document.schemaVersion === 8) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document)))))))))));
-  if (document.schemaVersion === 7) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document))))))))))));
-  if (document.schemaVersion === 6) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document)))))))))))));
-  if (document.schemaVersion === 5) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document))))))))))))));
-  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document)))))))))))))));
+  if (document.schemaVersion === 19) return toV20(document);
+  if (document.schemaVersion === 18) return toV20(toV19(document));
+  if (document.schemaVersion === 17) return toV20(toV19(toV18(document)));
+  if (document.schemaVersion === 16) return toV20(toV19(toV18(toV17(document))));
+  if (document.schemaVersion === 15) return toV20(toV19(toV18(toV17(toV16(document)))));
+  if (document.schemaVersion === 14) return toV20(toV19(toV18(toV17(toV16(toV15(document))))));
+  if (document.schemaVersion === 13) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(document)))))));
+  if (document.schemaVersion === 12) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(document))))))));
+  if (document.schemaVersion === 11) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(document)))))))));
+  if (document.schemaVersion === 10) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(document))))))))));
+  if (document.schemaVersion === 9) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(document)))))))))));
+  if (document.schemaVersion === 8) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(document))))))))))));
+  if (document.schemaVersion === 7) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(document)))))))))))));
+  if (document.schemaVersion === 6) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(document))))))))))))));
+  if (document.schemaVersion === 5) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(document)))))))))))))));
+  if (document.schemaVersion === 2 || document.schemaVersion === 3 || document.schemaVersion === 4) return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames(document))))))))))))))));
   if (document.schemaVersion !== 1) return input;
   const entities = Array.isArray(document.entities) ? document.entities.map((entity: unknown) => {
     if (!entity || typeof entity !== 'object') return entity;
@@ -568,7 +583,7 @@ export function migrateRoom(input: unknown): unknown {
       Number(position[1]) - height / 2 >= 1.8;
     return ceiling ? { ...entity, castShadow: false } : entity;
   }) : document.entities;
-  return toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities })))))))))))))));
+  return toV20(toV19(toV18(toV17(toV16(toV15(toV14(toV13(toV12(toV11(toV10(toV9(toV8(toV7(toV6(dropCodedTrames({ ...document, entities }))))))))))))))));
 }
 
 /** Texture placement on a face (content/uv.ts): mode, offset, stretch, angle, mirror. */
@@ -639,7 +654,7 @@ export const browserStyles = ['plain', 'terminal', 'warning', 'glitch'] as const
 /** Cookie value characters (RFC 6265 cookie-octet): no space, quote, comma, semicolon, backslash. */
 const COOKIE_VALUE = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
 
-/** Current document schema (v18), without migration: used for exports and JSON Schema. */
+/** Current document schema, without migration: used for exports and JSON Schema. */
 export const roomDocumentSchema = z.strictObject({
   schemaVersion: z.literal(ROOM_SCHEMA_VERSION),
   id,
