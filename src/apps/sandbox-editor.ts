@@ -1,3 +1,4 @@
+import { entityUsage, removeEntityReferences } from '../content/animation/edit';
 import { ports, roomSchema, type Entity, type Room } from '../content/room';
 import { createPiece } from '../content/pieces';
 import { entityKind, inspectorProfile, materialRefusal } from '../content/inspector-profile';
@@ -73,6 +74,20 @@ function rememberFolds(root: HTMLElement) {
       }
     });
   }
+}
+
+/** What the animation editor gives the 3D editor while its mode is on. */
+export interface PoseHooks {
+  /** Offset of the previewed animation on an entity (undefined: none). */
+  offset(id: string): readonly number[] | undefined;
+  /**
+   * A document change about to be committed: returns the document to commit instead (a key
+   * written, the object left in place), or `held` when the change is kept as a pose not yet
+   * keyed and nothing is to be committed.
+   */
+  record(candidate: Room, current: Room): Room | 'held';
+  /** A key pressed in the view or in the animation panel: true when the animation mode used it. */
+  key(event: KeyboardEvent): boolean;
 }
 
 export interface EditorHost {
@@ -269,10 +284,20 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const below = descendants(draft?.entities ?? [], members.map(item => item.id)).filter(id => !members.some(item => item.id === id));
     return [...members, ...below.flatMap(id => entity(id) ?? [])];
   };
+  /**
+   * Mode « Animer »: where the animation preview shows an entity (its pose at the play head)
+   * and what becomes of a change made while a pose is recorded. Unset outside that mode.
+   */
+  let pose: PoseHooks | undefined;
+  /** The entity where the view shows it: its place in the room, plus the offset of the previewed animation. */
+  const shown = (item: Entity): Entity => {
+    const offset = pose?.offset(item.id);
+    return offset ? { ...item, position: [item.position[0] + offset[0]!, item.position[1] + offset[1]!, item.position[2] + offset[2]!] } : item;
+  };
   function groupBox(items: readonly Entity[]) {
     if (!items.length) return undefined;
     // A freely turned prop: the box around its turned footprint.
-    const boxes = items.map(worldBox);
+    const boxes = items.map(item => worldBox(shown(item)));
     const min = [0, 1, 2].map(axis => Math.min(...boxes.map(item => item.position[axis]! - item.size[axis]! / 2)));
     const max = [0, 1, 2].map(axis => Math.max(...boxes.map(item => item.position[axis]! + item.size[axis]! / 2)));
     return { position: min.map((value, axis) => (value + max[axis]!) / 2), size: min.map((value, axis) => max[axis]! - value) };
@@ -570,6 +595,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = describeError(error);
       return false;
     }
+    // Recording a pose (mode « Animer »): a moved, turned or resized object keeps its place in
+    // the room; the change becomes a pose of the animation instead.
+    if (pose && !plan && candidate && typeof candidate === 'object' && Array.isArray((candidate as Room).entities)) {
+      const recorded = pose.record(candidate as Room, draft);
+      if (recorded === 'held') {
+        showSelection();
+        return true;
+      }
+      candidate = recorded;
+    }
     const parsed = roomSchema.safeParse(candidate);
     if (!parsed.success) {
       message.textContent = describeError(parsed.error);
@@ -703,8 +738,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const { origin, direction } = session.edit.ray(event.clientX, event.clientY);
     // Hidden and locked entities are not pickable: what is behind them can be reached.
     const cut = session.edit.cutaway;
-    const hit = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)) }, origin as Vec3, direction as Vec3);
-    if (!hit) return;
+    // Picked where the view shows it (an animated pose), dragged from where the room puts it.
+    const picked = pickEntity({ entities: draft!.entities.filter(item => !hidden.has(item.id) && !locked.has(item.id) && !cut.has(item.id)).map(shown) }, origin as Vec3, direction as Vec3);
+    const hit = picked && entity(picked.id);
+    if (!hit || !picked) return;
     event.stopPropagation();
     event.preventDefault();
     event.target.focus();
@@ -714,7 +751,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       return;
     }
     // The face under the pointer becomes the face shown in « Apparence ».
-    const clicked = surfaceHit({ entities: [hit] }, origin as Vec3, direction as Vec3)?.face;
+    const clicked = surfaceHit({ entities: [picked] }, origin as Vec3, direction as Vec3)?.face;
     if (hit.id !== selected && !extra.has(hit.id)) {
       select(hit.id);
       chooseFace(clicked);
@@ -884,6 +921,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   // Keyboard: capture on window so the paused session never sees edit shortcuts.
   window.addEventListener('keydown', event => {
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement))) return;
+    // Mode « Animer »: transport, pose keys and the timeline's own shortcuts come first.
+    if (pose?.key(event)) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     const key = event.key.toLowerCase();
     const current = entity();
     let handled = true;
@@ -997,7 +1040,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       message.textContent = `« ${watched.label} » est observé par un objectif du niveau (Réglages niveau, Objectifs) : retirez d’abord cette étape.`;
       return;
     }
-    commit({ ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)) }, undefined);
+    // Animated objects: their tracks go with them, once the author has agreed (docs/39).
+    let animations = draft.animations;
+    const used = members.flatMap(item => entityUsage(animations, item.id));
+    if (used.length && animations) {
+      const names = [...new Set(used.map(use => use.label))];
+      if (!window.confirm(`${members.length === 1 ? `« ${members[0]!.label} » est animé` : 'Ces objets sont animés'} par : ${names.slice(0, 6).join(' ; ')}${names.length > 6 ? '…' : ''}.\n\n` +
+        'Supprimer aussi ces pistes ?\n\nPour les garder, annulez, puis donnez-les à un autre objet : mode « Animer », piste, « Remplacer par la sélection ».')) return;
+      animations = removeEntityReferences(animations, ids);
+    }
+    commit({
+      ...draft, entities: draft.entities.filter(item => !ids.has(item.id)), links: draft.links.filter(link => !ids.has(link.from) && !ids.has(link.to)),
+      ...(animations ? { animations } : {}),
+    }, undefined);
   }
 
   function hideGroup() {
@@ -1180,6 +1235,17 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     /** Shows a room light without recording it (live slider preview). */
     previewLighting(lighting: Room['lighting']) { host.session().edit.lighting(lighting); },
     get selection() { return entity(); },
+    /** Mode « Animer »: displayed poses and pose recording (undefined: the editor edits the room alone). */
+    setPose(hooks: PoseHooks | undefined) {
+      pose = hooks;
+      if (editing()) showSelection();
+    },
+    /** Redraws the selection outline and the gizmo (the previewed pose moved under them). */
+    refreshSelection() {
+      if (!editing()) return;
+      host.session().edit.select(groupBox(group()));
+      updateGizmo();
+    },
     /** Called after every selection or document change (contextual panels). */
     onChange(listener: () => void) {
       listeners.add(listener);

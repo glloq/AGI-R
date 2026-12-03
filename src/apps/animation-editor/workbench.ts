@@ -1,0 +1,80 @@
+import type { ItemSelection } from '../../content/animation/edit';
+import type { AnimationValue, PropertyId } from '../../content/animation/properties';
+import type { AnimationClip, Animations, AnimationTrack } from '../../content/animation/schema';
+import type { Entity, Room } from '../../content/room';
+import type { AnimationEngine } from '../../runtime/animation/engine';
+import type { mountSandboxEditor } from '../sandbox-editor';
+import type { startSession } from '../session';
+import type { AnimationPreview } from './preview';
+
+export type Editor = ReturnType<typeof mountSandboxEditor>;
+export type Session = ReturnType<typeof startSession>;
+
+export const aidNames = ['paths', 'pivots', 'ghosts', 'cameras'] as const;
+export type Aid = typeof aidNames[number];
+export const aidLabels: Record<Aid, readonly [string, string]> = {
+  paths: ['Trajectoires', 'Chemin des déplacements de l’animation ouverte, avec ses clés.'],
+  pivots: ['Pivots et axes', 'Pivot des rotations et des échelles (X rouge, Y vert, Z bleu).'],
+  ghosts: ['Poses fantômes', 'Silhouette de l’objet à chaque clé de la piste active.'],
+  cameras: ['Caméras', 'Caméras virtuelles de la salle et ce qu’elles regardent.'],
+};
+
+/**
+ * What the panels of the mode « Animer » share: the edited document, what is open and selected,
+ * the preview, and the few ways of changing something. Every change of the document goes through
+ * the 3D editor's `commit` (validation by the room schema, one undo step).
+ */
+export interface Workbench {
+  readonly editor: Editor;
+  session(): Session;
+  /** The edited room (undefined while the level plays). */
+  room(): Room | undefined;
+  animations(): Animations;
+  /** The open clip, as the document has it. */
+  clip(): AnimationClip | undefined;
+  /** The active track of the open clip. */
+  track(): AnimationTrack | undefined;
+  selection(): ItemSelection;
+  /** Play head, in seconds of the open clip. */
+  time(): number;
+  preview(): AnimationPreview | undefined;
+  /** The engine whose state the diagnostics show: the preview's, or the game's while the level plays. */
+  engine(): AnimationEngine | undefined;
+  entity(id: string): Entity | undefined;
+  entityLabel(id: string): string;
+  /** Entities selected in the 3D view, the active one first. */
+  selected(): Entity[];
+  /** Value shown at the play head for a property of an entity (pose not keyed yet, else the track, else at rest). */
+  valueOf(entity: string, property: PropertyId): AnimationValue;
+  /** Whether a pose is waiting for its key on this property. */
+  held(entity: string, property: PropertyId): boolean;
+
+  openClip(id: string | undefined): void;
+  setTrack(id: string | undefined): void;
+  select(selection: Map<string, Set<number>>, track?: string): void;
+  seek(time: number): void;
+  /** Applies a change to the open clip (one undo step). */
+  changeClip(change: (clip: AnimationClip) => AnimationClip, message?: string): boolean;
+  changeAnimations(next: Animations, message?: string): boolean;
+  changeRoom(next: Room, message?: string): boolean;
+  /** Writes a value as a key at the play head (the inspector's « clé »). */
+  keyValue(entities: readonly string[], property: PropertyId, value: AnimationValue): boolean;
+  report(text: string): void;
+  /** Draws the panels again (after a change of what is open or selected). */
+  refresh(): void;
+
+  aid(name: Aid): boolean;
+  setAid(name: Aid, value: boolean): void;
+  /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
+  lookThrough(camera: string | undefined): void;
+  looking(): string | undefined;
+  /** Signals forced by the test tools (`entity` or `entity:port`). */
+  forced(): ReadonlyMap<string, boolean | number>;
+  force(key: string, value: boolean | number | undefined): void;
+}
+
+/** A panel of the mode: drawn again by `render`, emptied by `dispose`. */
+export interface Panel {
+  render(): void;
+  dispose?(): void;
+}

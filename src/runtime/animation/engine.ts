@@ -122,8 +122,12 @@ export class AnimationEngine {
   private readonly result: number[] = [];
   private readonly updates: (readonly [string, Signal])[] = [];
 
-  constructor(animations: Animations | undefined, entities: readonly EntityLike[], private readonly host: AnimationHost) {
-    this.compiled = compileAnimations(animations, entities);
+  /**
+   * `preview` (Studio): no clip starts by itself and none follows world time; the editor plays,
+   * pauses and scrubs each one. The game never sets it.
+   */
+  constructor(animations: Animations | undefined, entities: readonly EntityLike[], private readonly host: AnimationHost, preview = false) {
+    this.compiled = compileAnimations(animations, entities, preview);
     this.players = this.compiled.clips.map(clip => this.fresh(clip));
     this.stateful = this.players.filter(player => player.clip.stateful);
     const byId = new Map(this.players.map(player => [player.clip.clip.id, player]));
@@ -139,7 +143,7 @@ export class AnimationEngine {
       else if (mechanism.type === 'animation-state' || mechanism.type === 'animation-value') this.readings.push({ entity: entity.id, player, read: mechanism.read ?? '', channel: mechanism.channel });
     }
     for (const group of this.compiled.functional) if (group.property === 'motion.offset') this.offsets.set(group.target, [0, 0, 0]);
-    for (const player of this.stateful) if (player.clip.clip.autoplay) this.start(player);
+    if (!preview) for (const player of this.stateful) if (player.clip.clip.autoplay) this.start(player);
   }
 
   private fresh(clip: CompiledClip): Player {

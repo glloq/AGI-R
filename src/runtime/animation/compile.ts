@@ -124,13 +124,23 @@ function keySource(keys: readonly { t: number; v: AnimationValue; ease?: Easing 
   return { kind: 'keys', times: keys.map(key => key.t), values: keys.map(key => key.v), eases: keys.map(key => key.ease ?? fallback), turn, smooth, cursor: 0 };
 }
 
+/** Value of a keys track at clip time `t`, taken alone (what the Studio shows and keys from). */
+export function trackValueAt(track: TrackOf<'keys'>, t: number): AnimationValue {
+  const value = sampleKeys(keySource(track.keys, properties[track.property].easings === 'step' ? 'step' : 'linear', track.turn, track.path === 'smooth'), t, []);
+  return typeof value === 'object' ? [...value] : value;
+}
+
 /** Tracks that play: enabled ones, or only the solo ones when the clip has some. */
 export function playing(clip: AnimationClip): AnimationTrack[] {
   const solo = clip.tracks.some(track => track.solo && track.enabled);
   return clip.tracks.filter(track => track.enabled && (!solo || track.solo));
 }
 
-export function compileAnimations(animations: Animations | undefined, entities: readonly EntityLike[]): CompiledAnimations {
+/**
+ * `preview` (Studio): every clip is played by a player of its own, so a decorative loop can be
+ * paused, scrubbed and stepped like the others instead of following world time.
+ */
+export function compileAnimations(animations: Animations | undefined, entities: readonly EntityLike[], preview = false): CompiledAnimations {
   const source = animations?.clips ?? [];
   const byEntity = new Map(entities.map(entity => [entity.id, entity]));
   const index = new Map(source.map((clip, position) => [clip.id, position]));
@@ -230,7 +240,7 @@ export function compileAnimations(animations: Animations | undefined, entities: 
     return {
       index: position, clip, duration: clip.duration, whole: clip.duration * plays, channels, events, gates, shots,
       markers: (clip.markers ?? []).map(marker => marker.t).sort((a, b) => a - b),
-      functionalGroups: [...functionalGroups], stateful: !ambient,
+      functionalGroups: [...functionalGroups], stateful: preview || !ambient,
     };
   });
 

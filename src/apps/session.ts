@@ -1138,6 +1138,8 @@ export function startSession(
         const target = view.camera.position.clone().addScaledVector(direction, reach);
         return { position: view.camera.position.toArray(), target: target.toArray(), fov: view.camera.fov, roll: 0 };
       },
+      /** Editor-only helper lines of the animation mode (paths, pivots, ghosts, cameras). */
+      guides: (segments: Parameters<View['setGuides']>[0]) => view.setGuides(segments),
       /** Counters of the animated visuals (diagnostics of the Studio). */
       get animationStats() { return view.animationStats; },
       /** Walls and ceiling cut away by the editor camera (not pickable). */
@@ -1163,6 +1165,12 @@ export function startSession(
     step() {
       if (paused && readyToSimulate()) clock.step(tickSimulation);
     },
+    /** Test tools: simulated seconds per real second (0.1 to 2); the steps keep their length, so a replay is unchanged. */
+    setSpeed(factor: number) {
+      clock.scale = Math.max(0.1, Math.min(2, factor));
+      expose('timeScale', String(clock.scale));
+    },
+    get paused() { return paused; },
     /** Applies an artist kit pack to the running view (owned by the caller). */
     applyKitPack(pack: KitPack) {
       return view.applyKitPack(pack);

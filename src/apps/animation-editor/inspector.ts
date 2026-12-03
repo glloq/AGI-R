@@ -1,0 +1,533 @@
+import { behaviour as findBehaviour, behaviours, type BehaviourParam, type ParamValue } from '../../content/animation/behaviours';
+import { easingLabels, easings, type Easing } from '../../content/animation/easing';
+import {
+  deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setStagger, setTargets,
+  timedItems, trackTitle, updateTrack,
+} from '../../content/animation/edit';
+import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
+import { animationCues, animationMoods, type AnimationClip, type AnimationEvent, type AnimationTrack, type RobotAction, type Stagger } from '../../content/animation/schema';
+import { ports, signalKind } from '../../content/room';
+import { button, el, hint } from '../dom';
+import { checkField, colorInput, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
+import type { Panel, Workbench } from './workbench';
+
+const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
+  keys: 'Clés', behaviour: 'Comportement', signal: 'Signal', events: 'Événements', camera: 'Caméra', robot: 'Robot R-01', sub: 'Sous-séquence',
+};
+const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
+  sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
+  reset: 'Remettre une animation au début', react: 'Réaction du robot', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
+};
+const ROBOT_LABELS: Record<RobotAction['do'], string> = {
+  goto: 'Aller à un point', turn: 'S’orienter', look: 'Tourner la tête', head: 'Monter ou baisser la tête', jump: 'Sauter', lamp: 'Lampe', interact: 'Actionner un objet',
+  grip: 'Pince (saisir ou poser)', react: 'Réaction',
+};
+const MOODS: Record<typeof animationMoods[number], string> = { yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire' };
+const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
+const easeOptions = easings.map(id => [id, easingLabels[id]] as const);
+const ID = /^[a-z][a-z0-9-]{0,63}$/;
+
+/** A text field that may be left empty (then the value is absent). */
+function optionalText(key: string, label: string, value: string | undefined, max: number, change: (value: string | undefined) => void, disabled = false, title = '') {
+  const input = el('input', { type: 'text', value: value ?? '', maxLength: max, disabled });
+  input.dataset.key = key;
+  input.onchange = () => change(input.value.trim() || undefined);
+  return el('label', { className: 'anim-field', title }, el('span', {}, label), input);
+}
+const without = <T extends object, K extends keyof T>(value: T, key: K): T => {
+  const rest = { ...value };
+  delete rest[key];
+  return rest;
+};
+const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row' }, ...children);
+
+/**
+ * Right panel of the mode « Animer »: what the selected objects can animate (from the registry
+ * of properties), then the settings of the open clip, of the active track and of the selected
+ * item. Nothing is written for one property or one behaviour: fields come from their definitions.
+ */
+export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
+  /** « Étirer le contenu » when the duration changes. */
+  let stretch = false;
+  let factor = 2;
+
+  function selectionSection(clip: AnimationClip | undefined) {
+    const entities = bench.selected();
+    if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
+    const room = bench.room()!;
+    const linked = new Set(room.links.map(link => link.to));
+    const box = section(entities.length === 1 ? `Animer « ${entities[0]!.label} »` : `Animer ${entities.length} objets`);
+    box.dataset.animSelection = '';
+    if (!clip) box.append(hint('Ouvrez ou créez une animation (panneau du bas) pour poser des clés.'));
+    for (const id of propertyIds) {
+      const property = properties[id];
+      // A model part needs the name of the part: it is set from its own track.
+      if (id === 'model.part') continue;
+      const refusals = entities.map(entity => property.unavailable(entity, linked.has(entity.id)));
+      const accepted = entities.filter((_, index) => refusals[index] === undefined);
+      const line = el('div', { className: 'anim-prop' });
+      line.dataset.animProperty = id;
+      const name = el('span', { className: 'anim-prop-name', title: property.description }, property.unit ? `${property.label} (${property.unit})` : property.label);
+      if (!accepted.length) {
+        line.classList.add('is-off');
+        line.title = refusals.find(reason => reason !== undefined) ?? '';
+        line.append(name, el('small', {}, 'indisponible'));
+        box.append(line);
+        continue;
+      }
+      const first = accepted[0]!;
+      const ids = accepted.map(entity => entity.id);
+      if (functionalOn(id, first)) name.append(el('small', { className: 'anim-badge', title: 'Simulé : collisions, capteurs et énigmes en dépendent.' }, 'simulé'));
+      if (accepted.some(entity => bench.held(entity.id, id))) name.append(el('small', { className: 'anim-badge is-held', title: 'Pose non enregistrée : « Poser une clé » l’écrit.' }, 'pose'));
+      const editor = valueEditor(`sel.${id}`, property, bench.valueOf(first.id, id), value => bench.keyValue(ids, id, value), !clip);
+      const key = button('◆', () => bench.keyValue(ids, id, bench.valueOf(first.id, id)), 'Poser une clé de cette valeur à la tête de lecture');
+      key.className = 'anim-key';
+      key.disabled = !clip;
+      key.dataset.animKeyValue = id;
+      line.append(name, editor, key);
+      if (accepted.length < entities.length) line.append(el('small', { title: refusals.find(reason => reason !== undefined) ?? '' }, `${accepted.length}/${entities.length}`));
+      box.append(line);
+    }
+    return box;
+  }
+
+  function clipSection(clip: AnimationClip) {
+    const change = (patch: Partial<AnimationClip>, message?: string) => bench.changeClip(current => ({ ...current, ...patch }), message);
+    const box = section('Animation');
+    box.dataset.animClipSettings = '';
+    const idField = textField('clip.id', 'Identifiant', clip.id, 64, next => {
+      const room = bench.room();
+      if (!room) return;
+      if (!ID.test(next)) bench.report('Identifiant : minuscules, chiffres et tirets, en commençant par une lettre.');
+      else if (bench.animations().clips.some(other => other.id === next)) bench.report(`L’identifiant « ${next} » est déjà pris.`);
+      else if (bench.changeRoom(renameClip(room, clip.id, next), `Animation renommée « ${next} » : ses contrôleurs et événements suivent.`)) bench.openClip(next);
+      else bench.refresh();
+    });
+    idField.title = 'Nom stable de l’animation dans les fichiers : contrôleurs, événements et sous-séquences le suivent quand il change.';
+    box.append(
+      textField('clip.label', 'Nom', clip.label, 60, label => change({ label })),
+      idField,
+      optionalText('clip.folder', 'Dossier', clip.folder, 40, folder => bench.changeClip(current => (folder ? { ...current, folder } : without(current, 'folder'))), false, 'Dossier de la bibliothèque d’animations.'),
+      numberField('clip.duration', 'Durée', clip.duration, { min: 0.05, max: 600, step: 0.05, unit: 's' }, duration => bench.changeClip(current => resizeClip(current, duration, stretch))),
+      checkField('clip.stretch', 'Étirer le contenu avec la durée', stretch, value => { stretch = value; }, 'Coché : clés et événements gardent leur place relative. Décoché : ce qui dépasse la nouvelle fin est coupé.'),
+      selectField('clip.loop', 'Lecture', clip.loop, [['none', 'Une fois'], ['loop', 'En boucle'], ['ping-pong', 'Aller-retour']], loop => change({ loop })),
+    );
+    if (clip.loop !== 'none') {
+      box.append(optionalNumber('clip.repeat', 'Répétitions (vide : sans fin)', clip.repeat, { min: 1, max: 9999, step: 1 }, repeat => bench.changeClip(current => (repeat === undefined ? without(current, 'repeat') : { ...current, repeat: Math.round(repeat) }))));
+    }
+    box.append(
+      selectField('clip.end', 'À la fin', clip.end, [['hold', 'Garder la dernière pose'], ['reset', 'Revenir à l’état de la salle']], end => change({ end })),
+      checkField('clip.autoplay', 'Démarre avec le niveau', clip.autoplay, autoplay => change({ autoplay })),
+      numberField('clip.speed', 'Vitesse', clip.speed, { min: 0.05, max: 8, step: 0.05, unit: '×' }, speed => change({ speed })),
+      numberField('clip.delay', 'Délai avant le départ', clip.delay, { min: 0, max: 600, step: 0.1, unit: 's' }, delay => change({ delay })),
+      numberField('clip.phase', 'Décalage de départ', clip.phase, { min: 0, max: clip.duration, step: 0.05, unit: 's', title: 'Instant de l’animation où la lecture commence (désynchronise des copies).' }, phase => change({ phase })),
+      numberField('clip.priority', 'Priorité', clip.priority, { min: -10, max: 10, step: 1, title: 'Deux animations sur la même propriété : la plus prioritaire l’emporte, puis la dernière lancée.' }, priority => change({ priority: Math.round(priority) })),
+      optionalText('clip.exclusive', 'Groupe exclusif', clip.exclusive?.group, 64, group => {
+        if (group !== undefined && !ID.test(group)) return bench.report('Groupe exclusif : minuscules, chiffres et tirets, en commençant par une lettre.');
+        bench.changeClip(current => (group ? { ...current, exclusive: { group, policy: current.exclusive?.policy ?? 'interrupt' } } : without(current, 'exclusive')));
+      }, false, 'Les animations d’un même groupe ne jouent jamais ensemble (ouverture et fermeture d’une porte).'),
+    );
+    if (clip.exclusive) {
+      box.append(selectField('clip.policy', 'Si une autre joue', clip.exclusive.policy, [['interrupt', 'L’interrompre'], ['refuse', 'Refuser ce départ'], ['queue', 'Attendre sa fin']],
+        policy => change({ exclusive: { ...clip.exclusive!, policy } })));
+    }
+    box.append(checkField('clip.cinematic', 'Cinématique', clip.cinematic !== undefined, on => bench.changeClip(current => (on ? { ...current, cinematic: { lock: 'move', skippable: true } } : without(current, 'cinematic'))),
+      'Pendant sa lecture, les commandes du joueur sont verrouillées ; une piste « Caméra » cadre l’image.'));
+    if (clip.cinematic) {
+      box.append(
+        selectField('clip.lock', 'Commandes du joueur', clip.cinematic.lock, [['none', 'Libres'], ['move', 'Déplacement et actions verrouillés'], ['all', 'Tout verrouillé (caméra comprise)']], lock => change({ cinematic: { ...clip.cinematic!, lock } })),
+        checkField('clip.skippable', 'Peut être passée (Entrée)', clip.cinematic.skippable, skippable => change({ cinematic: { ...clip.cinematic!, skippable } })),
+      );
+    }
+    // Markers: named instants the timeline snaps to, counted by « Valeur d’animation › Repères passés ».
+    const markers = clip.markers ?? [];
+    const list = el('div', { className: 'anim-list' });
+    markers.forEach((marker, index) => {
+      const setMarkers = (next: typeof markers) => bench.changeClip(current => (next.length ? { ...current, markers: [...next].sort((a, b) => a.t - b.t) } : without(current, 'markers')));
+      const name = el('input', { type: 'text', value: marker.label, maxLength: 40 });
+      name.dataset.key = `marker.${index}.label`;
+      name.onchange = () => { if (name.value.trim()) setMarkers(markers.map((other, at) => (at === index ? { ...other, label: name.value.trim() } : other))); };
+      list.append(row(
+        numberInput(`marker.${index}.t`, marker.t, { min: 0, max: clip.duration, step: 0.05, title: 'Instant (s)' }, t => setMarkers(markers.map((other, at) => (at === index ? { ...other, t } : other)))),
+        name,
+        button('×', () => setMarkers(markers.filter((_, at) => at !== index)), 'Supprimer ce repère'),
+      ));
+    });
+    const addMarker = button('Repère à la tête de lecture', () => {
+      const t = Number(bench.time().toFixed(3));
+      if (markers.some(marker => Math.abs(marker.t - t) < 1e-3)) return bench.report('Un repère existe déjà à cet instant.');
+      bench.changeClip(current => ({ ...current, markers: [...markers, { t, label: `Repère ${markers.length + 1}` }].sort((a, b) => a.t - b.t) }));
+    });
+    addMarker.dataset.animAddMarker = '';
+    addMarker.disabled = markers.length >= 32;
+    box.append(el('div', { className: 'anim-sub' }, 'Repères'), list, addMarker);
+    return box;
+  }
+
+  function optionalNumber(key: string, label: string, value: number | undefined, options: { min: number; max: number; step: number }, change: (value: number | undefined) => void) {
+    const input = el('input', { type: 'number', value: value === undefined ? '' : tidy(value), min: String(options.min), max: String(options.max), step: String(options.step) });
+    input.dataset.key = key;
+    input.onchange = () => change(input.value.trim() === '' || !Number.isFinite(input.valueAsNumber) ? undefined : Math.max(options.min, Math.min(options.max, input.valueAsNumber)));
+    return el('label', { className: 'anim-field' }, el('span', {}, label), input);
+  }
+
+  function paramField(track: Extract<AnimationTrack, { type: 'behaviour' }>, param: BehaviourParam, locked: boolean) {
+    const key = `param.${param.id}`;
+    const value: ParamValue = track.params[param.id] ?? param.fallback;
+    const set = (next: ParamValue) => bench.changeClip(clip => updateTrack(clip, track.id, item => (item.type === 'behaviour' ? { ...item, params: { ...item.params, [param.id]: (typeof next === 'object' ? [...next] : next) as number | boolean | string | number[] } } : item)));
+    const title = param.description ?? '';
+    switch (param.kind) {
+      case 'number': {
+        const field = numberField(key, param.label, typeof value === 'number' ? value : 0, { min: param.min, max: param.max, step: param.step, unit: param.unit, disabled: locked }, set);
+        field.title = title;
+        return field;
+      }
+      case 'toggle': return checkField(key, param.label, value === true, set, title, locked);
+      case 'color': return el('label', { className: 'anim-field', title }, el('span', {}, param.label), colorInput(key, typeof value === 'string' ? value : '#ffffff', set, locked));
+      case 'axis': case 'choice': return selectField(key, param.label, String(value), (param.options ?? []) as readonly (readonly [string, string])[], set, title, locked);
+      case 'vec3': return el('label', { className: 'anim-field', title }, el('span', {}, param.unit ? `${param.label} (${param.unit})` : param.label),
+        vectorInput(key, Array.isArray(value) ? value as number[] : [0, 0, 0], { min: param.min, max: param.max, step: param.step, disabled: locked }, set));
+    }
+  }
+
+  function trackSection(clip: AnimationClip, track: AnimationTrack) {
+    const locked = track.locked === true;
+    const change = (next: (item: AnimationTrack) => AnimationTrack, message?: string) => bench.changeClip(current => updateTrack(current, track.id, next), message);
+    const box = section(`Piste · ${TRACK_TYPES[track.type]}`);
+    box.dataset.animTrackSettings = track.id;
+    box.append(
+      optionalText('track.label', 'Nom', track.label, 60, label => change(item => (label ? { ...item, label } : without(item, 'label'))), false, `Sans nom : « ${trackTitle(without(track, 'label'))} ».`),
+      optionalText('track.group', 'Groupe', track.group, 40, group => change(item => (group ? { ...item, group } : without(item, 'group'))), false, 'Les pistes d’un même groupe se replient ensemble dans la timeline.'),
+      row(
+        checkField('track.enabled', 'Active', track.enabled, enabled => change(item => ({ ...item, enabled })), 'Décochée : la piste est gardée mais ne joue pas.'),
+        checkField('track.solo', 'Solo', track.solo === true, solo => change(item => (solo ? { ...item, solo: true } : without(item, 'solo'))), 'Quand une animation a des pistes solo, elles seules jouent.'),
+        checkField('track.locked', 'Verrouillée', locked, lock => change(item => (lock ? { ...item, locked: true } : without(item, 'locked'))), 'Une piste verrouillée ne se modifie plus.'),
+      ),
+    );
+    const actions = row(
+      button('Monter', () => bench.changeClip(current => moveTrack(current, track.id, -1)), 'À priorité égale dans une animation, la piste du bas l’emporte.'),
+      button('Descendre', () => bench.changeClip(current => moveTrack(current, track.id, 1))),
+      button('Dupliquer', () => {
+        const copy = duplicateTrack(clip, track.id);
+        if (!copy) return bench.report(track.type === 'camera' || track.type === 'robot' ? 'Une seule piste de ce type par animation.' : 'Cette animation a déjà le nombre maximal de pistes.');
+        if (bench.changeClip(() => copy.clip)) bench.setTrack(copy.id);
+      }),
+      button('Supprimer', () => { if (bench.changeClip(current => removeTracks(current, new Set([track.id])), 'Piste supprimée (Ctrl+Z pour revenir).')) bench.setTrack(undefined); }),
+    );
+    actions.classList.add('anim-actions');
+    box.append(actions);
+
+    if (track.type === 'keys' || track.type === 'behaviour') {
+      const property = properties[track.property];
+      const room = bench.room()!;
+      const linked = new Set(room.links.map(link => link.to));
+      const accepts = (id: string) => { const entity = bench.entity(id); return entity !== undefined && property.unavailable(entity, linked.has(id)) === undefined; };
+      box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
+      const targets = el('div', { className: 'anim-list' });
+      targets.dataset.animTargets = '';
+      for (const id of track.targets) {
+        const remove = button('×', () => bench.changeClip(current => setTargets(current, track.id, track.targets.filter(other => other !== id))), 'Retirer cette cible');
+        remove.disabled = locked || track.targets.length < 2;
+        targets.append(row(button(bench.entityLabel(id), () => bench.editor.select(id), 'Sélectionner dans la vue'), remove));
+      }
+      const selected = bench.selected().map(entity => entity.id);
+      const fresh = selected.filter(id => !track.targets.includes(id) && accepts(id));
+      const addSelection = button(`Ajouter la sélection (${fresh.length})`, () => bench.changeClip(current => setTargets(current, track.id, [...track.targets, ...fresh])), 'Les objets sélectionnés dans la vue suivent aussi cette piste.');
+      addSelection.disabled = locked || !fresh.length;
+      addSelection.dataset.animAddTargets = '';
+      const replace = button('Remplacer par la sélection', () => bench.changeClip(current => setTargets(current, track.id, selected.filter(accepts))));
+      replace.disabled = locked || !selected.some(accepts);
+      box.append(el('div', { className: 'anim-sub' }, `Cibles (${track.targets.length})`), targets, row(addSelection, replace));
+
+      if (track.type === 'behaviour') {
+        const definition = findBehaviour(track.behaviour);
+        const sameType = behaviours.filter(item => item.type === property.type);
+        box.append(selectField('track.behaviour', 'Comportement', track.behaviour, sameType.map(item => [item.id, item.label] as const),
+          id => change(item => (item.type === 'behaviour' ? { ...item, behaviour: id, params: {} } : item)), definition?.description ?? '', locked));
+        const compatible = propertyIds.filter(id => properties[id].procedural && properties[id].type === property.type && id !== 'model.part' && track.targets.every(target => {
+          const entity = bench.entity(target);
+          return entity !== undefined && properties[id].unavailable(entity, linked.has(target)) === undefined;
+        }));
+        if (compatible.length > 1) {
+          box.append(selectField<PropertyId>('track.property', 'Propriété', track.property, compatible.map(id => [id, properties[id].label] as const),
+            next => change(item => (item.type === 'behaviour' ? { ...without(without(item, 'pivot'), 'blend'), property: next } : item)), '', locked));
+        }
+        if (definition) for (const param of definition.params) box.append(paramField(track, param, locked));
+        box.append(
+          numberField('track.start', 'Début', track.start, { min: 0, max: clip.duration, step: 0.05, unit: 's', disabled: locked }, start => change(item => (item.type === 'behaviour' ? { ...item, start, ...(item.end !== undefined ? { end: Math.max(start, item.end) } : {}) } : item))),
+          optionalNumber('track.end', 'Fin (vide : fin de l’animation)', track.end, { min: track.start, max: clip.duration, step: 0.05 }, end => change(item => (item.type !== 'behaviour' ? item : end === undefined ? without(item, 'end') : { ...item, end }))),
+        );
+      }
+      if (property.additive) {
+        box.append(selectField('track.blend', 'Mélange', track.blend ?? 'replace', [['replace', 'Remplace les autres pistes'], ['add', 'S’ajoute aux autres pistes']],
+          blend => change(item => (item.type !== 'keys' && item.type !== 'behaviour' ? item : blend === 'add' ? { ...item, blend } : without(item, 'blend'))), 'Une vibration ajoutée à un déplacement, par exemple.', locked));
+      }
+      if (track.type === 'keys' && track.property === 'transform.rotation') {
+        box.append(selectField('track.turn', 'Sens de rotation', track.turn ?? 'raw', TURNS, turn => change(item => (item.type !== 'keys' ? item : turn === 'raw' ? without(item, 'turn') : { ...item, turn })), '', locked));
+      }
+      if (track.property === 'transform.rotation' || track.property === 'transform.scale') {
+        box.append(el('label', { className: 'anim-field', title: 'Décalage du pivot par rapport au centre de l’objet, en mètres (une porte tourne autour de ses gonds).' }, el('span', {}, 'Pivot (m)'),
+          vectorInput('track.pivot', track.pivot ?? [0, 0, 0], { min: -100, max: 100, step: 0.05, disabled: locked }, pivot => change(item => (item.type !== 'keys' && item.type !== 'behaviour' ? item
+            : pivot.every(value => value === 0) ? without(item, 'pivot') : { ...item, pivot: pivot as [number, number, number] })))));
+      }
+      if (track.type === 'keys' && track.property === 'motion.offset') {
+        box.append(selectField('track.path', 'Trajectoire', track.path ?? 'linear', [['linear', 'Segments droits'], ['smooth', 'Courbe lissée passant par les clés']],
+          path => change(item => (item.type !== 'keys' ? item : path === 'smooth' ? { ...item, path } : without(item, 'path'))), '', locked));
+      }
+      if (track.property === 'model.part') {
+        box.append(textField('track.part', 'Pièce ou clip du modèle', track.part ?? '', 64, part => change(item => (item.type === 'keys' || item.type === 'behaviour' ? { ...item, part } : item)), locked));
+      }
+      // Collective settings: the targets of one track shifted in time.
+      const stagger = track.stagger;
+      const setShift = (next: Stagger | undefined) => bench.changeClip(current => setStagger(current, new Set([track.id]), next));
+      box.append(el('div', { className: 'anim-sub' }, 'Décalage entre les cibles'),
+        selectField('track.stagger', 'Répartition', stagger?.mode ?? 'none', [['none', 'Toutes ensemble'], ['fixed', 'Pas fixe (chenillard)'], ['progressive', 'Pas croissant'], ['alternate', 'Une sur deux'], ['random', 'Tirage déterministe']],
+          mode => setShift(mode === 'none' ? undefined : { mode, step: stagger?.step || 0.2, ...(mode === 'random' ? { seed: stagger?.seed ?? 1 } : {}) }), 'L’ordre des cibles de la piste donne l’ordre du décalage.', locked));
+      if (stagger) {
+        box.append(numberField('track.step', 'Pas', stagger.step, { min: 0.01, max: 60, step: 0.05, unit: 's', disabled: locked }, step => setShift({ ...stagger, step })));
+        if (stagger.mode === 'random') box.append(numberField('track.seed', 'Variante du tirage', stagger.seed ?? 1, { min: 0, max: 65535, step: 1, disabled: locked }, seed => setShift({ ...stagger, seed: Math.round(seed) })));
+      }
+    } else if (track.type === 'signal') {
+      box.append(
+        textField('track.channel', 'Nom du signal', track.channel, 64, channel => {
+          if (!ID.test(channel)) return bench.report('Nom du signal : minuscules, chiffres et tirets, en commençant par une lettre.');
+          change(item => (item.type === 'signal' ? { ...item, channel } : item));
+        }, locked),
+        selectField('track.kind', 'Type', track.kind, [['boolean', 'Oui / non'], ['number', 'Nombre']], kind => change(item => (item.type !== 'signal' ? item : {
+          ...item, kind, keys: item.keys.map(key => ({ t: key.t, v: kind === 'boolean' ? (typeof key.v === 'number' ? key.v > 0 : key.v) : (typeof key.v === 'boolean' ? Number(key.v) : key.v) })),
+        })), 'Lu dans le graphe de signaux par un bloc « État d’animation » ou « Valeur d’animation ».', locked),
+      );
+    } else if (track.type === 'camera') {
+      box.append(selectField('track.camPath', 'Passage d’un plan au suivant', track.path, [['linear', 'En ligne droite'], ['smooth', 'Courbe lissée']], path => change(item => (item.type === 'camera' ? { ...item, path } : item)), '', locked));
+    } else if (track.type === 'sub') {
+      const others = bench.animations().clips.filter(other => other.id !== clip.id);
+      box.append(
+        selectField('track.clip', 'Animation jouée', track.clip, others.map(other => [other.id, other.label] as const), id => change(item => (item.type === 'sub' ? { ...item, clip: id } : item)), '', locked),
+        numberField('track.at', 'Départ', track.at, { min: 0, max: clip.duration, step: 0.05, unit: 's', disabled: locked }, at => change(item => (item.type === 'sub' ? { ...item, at } : item))),
+        numberField('track.subSpeed', 'Vitesse', track.speed, { min: 0.05, max: 8, step: 0.05, unit: '×', disabled: locked }, speed => change(item => (item.type === 'sub' ? { ...item, speed } : item))),
+        numberField('track.subRepeat', 'Répétitions', track.repeat, { min: 1, max: 64, step: 1, disabled: locked }, repeat => change(item => (item.type === 'sub' ? { ...item, repeat: Math.round(repeat) } : item))),
+      );
+    }
+    return box;
+  }
+
+  /** Entities whose output is a yes/no signal (what an event may wait for). */
+  const booleanSources = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
+  const interactive = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && ports[entity.mechanism.type].interactive);
+  const entityOptions = (entities: readonly { id: string; label: string }[]) => entities.map(entity => [entity.id, entity.label] as const);
+
+  function defaultEvent(kind: AnimationEvent['do'], t: number, clip: AnimationClip): AnimationEvent | string {
+    const other = bench.animations().clips.find(item => item.id !== clip.id);
+    switch (kind) {
+      case 'sound': return { t, do: 'sound', cue: 'click' };
+      case 'react': return { t, do: 'react', mood: 'yes' };
+      case 'wait': {
+        const source = bench.selected().find(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean') ?? booleanSources()[0];
+        return source ? { t, do: 'wait', signal: source.id, value: true, otherwise: 'continue' } : 'Aucun objet de la salle n’émet de signal oui/non à attendre.';
+      }
+      case 'wait-clip': return other ? { t, do: 'wait-clip', clip: other.id, otherwise: 'continue' } : 'Il faut une autre animation à attendre.';
+      default: return other ? { t, do: kind, clip: other.id } : 'Il faut une autre animation à commander.';
+    }
+  }
+
+  function defaultAction(kind: RobotAction['do'], t: number): RobotAction | string {
+    switch (kind) {
+      case 'goto': { const spawn = bench.room()?.spawn ?? [0, 0, 0]; return { t, do: 'goto', to: [spawn[0], spawn[2]], timeout: 12, otherwise: 'continue' }; }
+      case 'turn': return { t, do: 'turn', heading: 90, timeout: 6, otherwise: 'continue' };
+      case 'look': return { t, do: 'look', yaw: 0, pitch: 0 };
+      case 'head': return { t, do: 'head', direction: 'up', steps: 1 };
+      case 'jump': return { t, do: 'jump', power: 0 };
+      case 'lamp': return { t, do: 'lamp', on: true };
+      case 'interact': { const target = bench.selected().find(entity => interactive().includes(entity)) ?? interactive()[0]; return target ? { t, do: 'interact', entity: target.id } : 'Aucun objet de la salle ne s’actionne.'; }
+      case 'grip': return { t, do: 'grip' };
+      case 'react': return { t, do: 'react', mood: 'yes' };
+    }
+  }
+
+  const otherwiseField = (key: string, value: 'continue' | 'stop', change: (value: 'continue' | 'stop') => void, locked: boolean) =>
+    selectField(key, 'Après le délai', value, [['continue', 'Continuer'], ['stop', 'Arrêter l’animation']], change, 'Ce que fait l’animation quand l’attente dépasse son délai maximal.', locked);
+
+  function eventFields(box: HTMLElement, clip: AnimationClip, track: Extract<AnimationTrack, { type: 'events' }>, index: number, locked: boolean) {
+    const event = track.events[index]!;
+    const set = (next: AnimationEvent) => bench.changeClip(current => updateTrack(current, track.id, item => replaceItem(item, index, next)));
+    const clips = bench.animations().clips.map(item => [item.id, item.label] as const);
+    box.append(selectField('item.do', 'Action', event.do, Object.entries(EVENT_LABELS) as [AnimationEvent['do'], string][], kind => {
+      const next = defaultEvent(kind, event.t, clip);
+      if (typeof next === 'string') { bench.report(next); bench.refresh(); } else set(next);
+    }, '', locked));
+    switch (event.do) {
+      case 'sound': box.append(selectField('item.cue', 'Son', event.cue, animationCues.map(cue => [cue, cue] as const), cue => set({ ...event, cue }), '', locked)); break;
+      case 'react': box.append(selectField('item.mood', 'Réaction', event.mood, Object.entries(MOODS) as [typeof event.mood, string][], mood => set({ ...event, mood }), '', locked)); break;
+      case 'wait':
+        box.append(
+          selectField('item.signal', 'Signal attendu', event.signal, entityOptions(booleanSources()), signal => set({ ...event, signal }), 'L’animation reste à cet instant tant que le signal n’a pas la valeur demandée.', locked),
+          selectField('item.value', 'Valeur', String(event.value), [['true', 'Oui (actif)'], ['false', 'Non (inactif)']], value => set({ ...event, value: value === 'true' }), '', locked),
+          optionalNumber('item.timeout', 'Délai maximal (s, vide : aucun)', event.timeout, { min: 0.1, max: 600, step: 0.5 }, timeout => set(timeout === undefined ? without(event, 'timeout') : { ...event, timeout })),
+          otherwiseField('item.otherwise', event.otherwise, otherwise => set({ ...event, otherwise }), locked),
+        );
+        break;
+      case 'wait-clip':
+        box.append(
+          selectField('item.clip', 'Animation attendue', event.clip, clips, id => set({ ...event, clip: id }), '', locked),
+          optionalNumber('item.timeout', 'Délai maximal (s, vide : aucun)', event.timeout, { min: 0.1, max: 600, step: 0.5 }, timeout => set(timeout === undefined ? without(event, 'timeout') : { ...event, timeout })),
+          otherwiseField('item.otherwise', event.otherwise, otherwise => set({ ...event, otherwise }), locked),
+        );
+        break;
+      default: box.append(selectField('item.clip', 'Animation', event.clip, clips, id => set({ ...event, clip: id }), '', locked));
+    }
+  }
+
+  function actionFields(box: HTMLElement, track: Extract<AnimationTrack, { type: 'robot' }>, index: number, locked: boolean) {
+    const action = track.actions[index]!;
+    const set = (next: RobotAction) => bench.changeClip(current => updateTrack(current, track.id, item => replaceItem(item, index, next)));
+    box.append(selectField('item.do', 'Action', action.do, Object.entries(ROBOT_LABELS) as [RobotAction['do'], string][], kind => {
+      const next = defaultAction(kind, action.t);
+      if (typeof next === 'string') { bench.report(next); bench.refresh(); } else set(next);
+    }, 'Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu, sans téléportation.', locked));
+    switch (action.do) {
+      case 'goto':
+        box.append(
+          el('label', { className: 'anim-field' }, el('span', {}, 'Point au sol X, Z (m)'), vectorInput('item.to', action.to, { min: -100, max: 100, step: 0.1, disabled: locked }, to => set({ ...action, to: [to[0]!, to[1]!] }))),
+          numberField('item.timeout', 'Délai maximal', action.timeout, { min: 0.5, max: 120, step: 0.5, unit: 's', disabled: locked }, timeout => set({ ...action, timeout })),
+          otherwiseField('item.otherwise', action.otherwise, otherwise => set({ ...action, otherwise }), locked),
+        );
+        break;
+      case 'turn':
+        box.append(
+          numberField('item.heading', 'Cap', action.heading, { min: -360, max: 360, step: 5, unit: '°', disabled: locked }, heading => set({ ...action, heading })),
+          numberField('item.timeout', 'Délai maximal', action.timeout, { min: 0.5, max: 60, step: 0.5, unit: 's', disabled: locked }, timeout => set({ ...action, timeout })),
+          otherwiseField('item.otherwise', action.otherwise, otherwise => set({ ...action, otherwise }), locked),
+        );
+        break;
+      case 'look':
+        box.append(
+          numberField('item.yaw', 'Tête : gauche / droite', action.yaw, { min: -180, max: 180, step: 5, unit: '°', disabled: locked }, yaw => set({ ...action, yaw })),
+          numberField('item.pitch', 'Tête : bas / haut', action.pitch, { min: -90, max: 90, step: 5, unit: '°', disabled: locked }, pitch => set({ ...action, pitch })),
+        );
+        break;
+      case 'head':
+        box.append(
+          selectField('item.direction', 'Sens', action.direction, [['up', 'Monter'], ['down', 'Baisser']], direction => set({ ...action, direction }), '', locked),
+          numberField('item.steps', 'Crans', action.steps, { min: 1, max: 12, step: 1, disabled: locked }, steps => set({ ...action, steps: Math.round(steps) })),
+        );
+        break;
+      case 'jump': box.append(numberField('item.power', 'Charge du saut', action.power, { min: 0, max: 1, step: 0.05, disabled: locked }, power => set({ ...action, power }))); break;
+      case 'lamp': box.append(checkField('item.on', 'Lampe allumée', action.on, on => set({ ...action, on }), '', locked)); break;
+      case 'interact': box.append(selectField('item.entity', 'Objet actionné', action.entity, entityOptions(interactive()), entity => set({ ...action, entity }), 'Le robot doit être à portée, comme le joueur.', locked)); break;
+      case 'react': box.append(selectField('item.mood', 'Réaction', action.mood, Object.entries(MOODS) as [typeof action.mood, string][], mood => set({ ...action, mood }), '', locked)); break;
+      case 'grip': break;
+    }
+  }
+
+  function itemSection(clip: AnimationClip) {
+    const selection = bench.selection();
+    const count = [...selection.values()].reduce((sum, items) => sum + items.size, 0);
+    if (!count) return undefined;
+    if (count > 1) {
+      const box = section(`${count} éléments choisis`);
+      box.dataset.animItems = '';
+      const eases = selectInput<Easing | ''>('items.ease', '', [['', 'Interpolation…'], ...easeOptions], ease => {
+        if (!ease) return;
+        bench.changeClip(current => ({ ...current, tracks: current.tracks.map(track => {
+          const picked = selection.get(track.id);
+          if (!picked || track.locked || (track.type !== 'keys' && track.type !== 'signal')) return track;
+          if (track.type === 'keys' && properties[track.property].easings === 'step') return track;
+          return { ...track, keys: track.keys.map((key, index) => (picked.has(index) ? { ...key, ease } : key)) } as AnimationTrack;
+        }) }));
+      });
+      const stretchBy = numberInput('items.factor', factor, { min: 0.1, max: 10, step: 0.1, title: 'Facteur d’étirement' }, value => { factor = value; });
+      box.append(
+        row(
+          button('Dupliquer', () => { const span = spanOf(clip); const copy = duplicateItems(clip, selection, span); if (bench.changeClip(() => copy.clip)) bench.select(copy.selection); }, 'Copie placée juste après les éléments choisis (Ctrl+D)'),
+          button('Inverser', () => bench.changeClip(current => reverseItems(current, selection)), 'Joue les éléments choisis à l’envers dans leur intervalle'),
+          button('Supprimer', () => { if (bench.changeClip(current => deleteItems(current, selection))) bench.select(new Map()); }, 'Suppr'),
+        ),
+        row(el('span', {}, 'Étirer ×'), stretchBy, button('Appliquer', () => bench.changeClip(current => scaleItems(current, selection, factor)), 'Écarte ou resserre les éléments autour du premier')),
+        row(el('span', {}, 'Interpolation'), eases),
+      );
+      return box;
+    }
+    const [trackId, picked] = [...selection][0]!;
+    const track = clip.tracks.find(item => item.id === trackId);
+    const index = [...picked][0]!;
+    const item = track ? timedItems(track)[index] : undefined;
+    if (!track || !item) return undefined;
+    const locked = track.locked === true;
+    const box = section(track.type === 'keys' || track.type === 'signal' ? 'Clé' : track.type === 'camera' ? 'Plan de caméra' : track.type === 'robot' ? 'Action du robot' : track.type === 'events' ? 'Événement' : 'Bloc');
+    box.dataset.animItem = '';
+    box.append(numberField('item.t', 'Instant', item.t, { min: 0, max: clip.duration, step: 0.05, unit: 's', disabled: locked }, t => {
+      const moved = moveItems(clip, selection, t - item.t);
+      if (bench.changeClip(() => moved.clip)) bench.select(moved.selection, track.id);
+    }));
+    if (track.type === 'keys') {
+      const key = track.keys[index]!;
+      const property = properties[track.property];
+      const set = (next: typeof key) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));
+      box.append(el('label', { className: 'anim-field' }, el('span', {}, property.unit ? `Valeur (${property.unit})` : 'Valeur'),
+        valueEditor('item.v', property, key.v, value => set({ ...key, v: (typeof value === 'object' ? [...value] : value) as typeof key.v }), locked)));
+      if (property.easings === 'all') {
+        box.append(selectField<Easing>('item.ease', 'Arrivée à cette clé', key.ease ?? 'linear', easeOptions, ease => set({ ...key, ease }), 'Comment la valeur passe de la clé précédente à celle-ci.', locked || index === 0));
+      }
+    } else if (track.type === 'signal') {
+      const key = track.keys[index]!;
+      const set = (next: typeof key) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));
+      if (track.kind === 'boolean') box.append(checkField('item.v', 'Signal actif', key.v === true, v => set({ ...key, v }), '', locked));
+      else {
+        box.append(
+          numberField('item.v', 'Valeur', typeof key.v === 'number' ? key.v : 0, { min: -1e6, max: 1e6, step: 0.1, disabled: locked }, v => set({ ...key, v })),
+          selectField<Easing>('item.ease', 'Arrivée à cette clé', key.ease ?? 'step', easeOptions, ease => set({ ...key, ease }), '', locked || index === 0),
+        );
+      }
+    } else if (track.type === 'events') eventFields(box, clip, track, index, locked);
+    else if (track.type === 'robot') actionFields(box, track, index, locked);
+    else if (track.type === 'camera') {
+      const shot = track.shots[index]!;
+      const set = (next: typeof shot) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));
+      box.append(
+        selectField('item.camera', 'Caméra', shot.camera, bench.animations().cameras.map(camera => [camera.id, camera.label] as const), camera => set({ ...shot, camera }), '', locked),
+        selectField<Easing>('item.ease', 'Arrivée à ce plan', shot.ease ?? 'linear', easeOptions, ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
+      );
+    }
+    if (track.type !== 'behaviour' && track.type !== 'sub') {
+      const remove = button('Supprimer', () => { if (bench.changeClip(current => deleteItems(current, selection))) bench.select(new Map()); }, 'Suppr (le dernier élément d’une piste emporte la piste)');
+      remove.disabled = locked;
+      box.append(remove);
+    }
+    return box;
+  }
+
+  /** Seconds covered by the selected items, at least one snap step: where a duplicate lands. */
+  function spanOf(clip: AnimationClip) {
+    let low = Infinity;
+    let high = -Infinity;
+    for (const track of clip.tracks) {
+      const picked = bench.selection().get(track.id);
+      if (!picked) continue;
+      timedItems(track).forEach((item, index) => { if (picked.has(index)) { low = Math.min(low, item.t); high = Math.max(high, item.t); } });
+    }
+    return Math.max(0.1, high - low + 0.1);
+  }
+
+  return {
+    render() {
+      keepFocus(root, () => {
+        root.replaceChildren();
+        if (!bench.room()) {
+          root.append(section('Test des animations', hint('Le niveau joue : le panneau du bas suit l’état des animations et permet de forcer des signaux. « Éditer » rouvre les réglages.')));
+          return;
+        }
+        const clip = bench.clip();
+        root.append(selectionSection(clip));
+        if (!clip) return;
+        const track = bench.track();
+        const item = itemSection(clip);
+        if (item) root.append(item);
+        if (track) root.append(trackSection(clip, track));
+        const settings = clipSection(clip);
+        // The clip settings fold away while a track or an item is being edited.
+        settings.open = !track && !item;
+        root.append(settings);
+      });
+    },
+  };
+}

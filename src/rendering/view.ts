@@ -147,6 +147,8 @@ export class View {
   private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
   /** Edit mode: signal links as wires, orange at the source fading to cyan at the destination. */
   private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
+  /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
+  private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
@@ -339,6 +341,10 @@ export class View {
     this.wires.renderOrder = 2;
     this.wires.frustumCulled = false;
     this.scene.add(this.wires);
+    this.guides.visible = false;
+    this.guides.renderOrder = 2;
+    this.guides.frustumCulled = false;
+    this.scene.add(this.guides);
     this.statics = statics;
     this.buildStatics();
 
@@ -509,7 +515,14 @@ export class View {
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && !this.cutIds.has(entity.id) : entity.mechanism?.type !== 'zone' && world.visible(entity)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
-      const [x, y, z] = this.editable ? this.previews.get(entity.id) ?? item.place ?? entity.position : item.place ?? world.position(entity);
+      let [x, y, z] = this.editable ? item.place ?? entity.position : item.place ?? world.position(entity);
+      const dragged = this.editable ? this.previews.get(entity.id) : undefined;
+      if (dragged) {
+        // Dragged from its place in the room: an animated pose moves by the same amount.
+        x += dragged[0] - entity.position[0];
+        y += dragged[1] - entity.position[1];
+        z += dragged[2] - entity.position[2];
+      }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         this.shadowsDirty ||= castsShadow(entity);
@@ -1303,6 +1316,28 @@ export class View {
     this.changes++;
   }
 
+  /**
+   * Edit mode: helper lines of the animation mode, as coloured segments in room coordinates
+   * (`points`: x, y, z of each end, two ends per segment). One draw call, replaced as a whole
+   * when the Studio changes them; an empty list hides them.
+   */
+  setGuides(segments: readonly { readonly points: readonly number[]; readonly color: readonly [number, number, number] }[]) {
+    const positions: number[] = [];
+    const colors: number[] = [];
+    for (const { points, color } of segments) {
+      for (let index = 0; index + 2 < points.length; index += 3) {
+        positions.push(points[index]!, points[index + 1]!, points[index + 2]!);
+        colors.push(color[0], color[1], color[2]);
+      }
+    }
+    this.guides.geometry.dispose();
+    this.guides.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.guides.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.guides.visible = this.editable && positions.length > 0;
+    this.renderer.domElement.dataset.animationGuides = String(positions.length / 6);
+    this.changes++;
+  }
+
   /** Edit mode: entities hidden in the editor (never saved; they still exist in the room). */
   setHidden(ids: ReadonlySet<string>) {
     this.hiddenIds = new Set(ids);
@@ -1507,6 +1542,8 @@ export class View {
     });
     this.contact.dispose();
     this.wires.material.dispose();
+    this.guides.geometry.dispose();
+    this.guides.material.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();
     for (const material of this.materials.values()) material.dispose();

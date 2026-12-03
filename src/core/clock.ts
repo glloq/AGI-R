@@ -13,6 +13,8 @@ export class EngineClock {
   private accumulator = 0;
   lostTicks = 0;
   ticks = 0;
+  /** Simulated seconds per real second (test tools: slow motion, fast forward). Steps keep their fixed length. */
+  scale = 1;
 
   pause() {
     this.resetSimulation();
@@ -37,7 +39,7 @@ export class EngineClock {
   advance(now: number, rate: RenderRate, tick: (seconds: number) => void, simulate = true): boolean {
     const elapsed = this.previous === undefined ? 0 : Math.max(0, now - this.previous);
     this.previous = now;
-    this.accumulator = simulate ? this.accumulator + elapsed : 0;
+    this.accumulator = simulate ? this.accumulator + elapsed * this.scale : 0;
     const due = Math.floor((this.accumulator + EPSILON) / STEP);
     this.accumulator = Math.max(0, this.accumulator - due * STEP);
     const executed = Math.min(3, due);

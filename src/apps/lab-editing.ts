@@ -7,6 +7,7 @@ import { mountSceneTree } from './scene-tree';
 import { inferParents } from '../content/hierarchy';
 import { mountLightingPanel, type LightPart } from './lighting-panel';
 import type { LevelDialog, LevelTab } from './level-dialog';
+import type { AnimationEditor } from './animation-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -100,6 +101,21 @@ export function mountLabEditing(lab: LabEditingHost) {
     tools.arm('spawn');
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
+  // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
+  let animation: AnimationEditor | undefined;
+  let animationLoading: Promise<AnimationEditor> | undefined;
+  host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => {
+    animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
+      host, editor, session: lab.session,
+      restart: () => lab.rebuild(lab.session().world.room, false),
+    }));
+    animation = await animationLoading;
+    if (disposed) {
+      animation.dispose();
+      return;
+    }
+    await animation.toggle();
+  };
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openLevel: () => void openLevel(), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -213,6 +229,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       disposed = true;
       lightingPanel.dispose();
       levelDialog?.dispose();
+      animation?.dispose();
       settings.dispose();
       sceneTreePanel.dispose();
       catalog.dispose();
