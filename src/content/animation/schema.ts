@@ -1,0 +1,203 @@
+import * as z from 'zod/mini';
+import { easings, turns } from './easing';
+import { propertyIds } from './properties';
+
+/**
+ * Animation data of a room (room schema v25): clips made of tracks, and virtual cameras. Plain
+ * JSON, no function, no script path: a track names a property of the registry (properties.ts), a
+ * behaviour of the library (behaviours.ts) or a closed list of actions. Cross references (targets,
+ * clips, cameras, signals) are checked with the room by validate.ts.
+ */
+const num = (min: number, max: number) => z.number().check(z.gte(min), z.lte(max));
+const int = (min: number, max: number) => z.int().check(z.gte(min), z.lte(max));
+const text = (min: number, max: number) => z.string().check(z.minLength(min), z.maxLength(max));
+const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
+const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
+const coordinate = num(-100, 100);
+const point = z.tuple([coordinate, coordinate, coordinate]);
+
+export const ANIMATION_LIMITS = { clips: 64, tracks: 32, keys: 256, targets: 32, cameras: 16, duration: 600, sub: 4 } as const;
+const time = num(0, ANIMATION_LIMITS.duration);
+
+const value = z.union([z.number(), z.boolean(), color, list(z.number(), 2, 3)]);
+const easing = z.enum(easings);
+
+/** One key: time (s), value, and how the value is reached from the previous key. */
+const key = z.strictObject({ t: time, v: value, ease: z.optional(easing) });
+
+/** Phase shift between the targets of one track, so a row of lamps does not move as one. */
+const stagger = z.strictObject({
+  /** `fixed`: one step more per target; `progressive`: growing steps; `alternate`: every other target; `random`: deterministic draw. */
+  mode: z.enum(['fixed', 'progressive', 'alternate', 'random']),
+  step: num(0, 60),
+  seed: z.optional(int(0, 65535)),
+});
+
+const common = {
+  id,
+  label: z.optional(text(1, 60)),
+  /** A muted track is kept but not played. */
+  enabled: z._default(z.boolean(), true),
+  /** When a clip has solo tracks, only they play. */
+  solo: z.optional(z.literal(true)),
+  /** The Studio refuses to edit a locked track. */
+  locked: z.optional(z.literal(true)),
+  /** Free group name: tracks of one group fold together in the timeline. */
+  group: z.optional(text(1, 40)),
+};
+
+const targets = list(id, 1, ANIMATION_LIMITS.targets);
+const param = z.union([z.number(), z.boolean(), z.string().check(z.maxLength(32)), list(z.number(), 2, 3)]);
+
+/** Robot moods a track may ask for (presentation only; names of runtime/robot-mood.ts). */
+export const animationMoods = ['yes', 'no', 'surprise', 'victory', 'glance', 'sigh'] as const;
+/** Sound cues a track may play (names of audio/cues.ts). */
+export const animationCues = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'] as const;
+
+const otherwise = z._default(z.enum(['continue', 'stop']), 'continue');
+
+const event = z.discriminatedUnion('do', [
+  z.strictObject({ t: time, do: z.literal('sound'), cue: z.enum(animationCues) }),
+  z.strictObject({ t: time, do: z.enum(['play', 'stop', 'pause', 'resume', 'reset']), clip: id }),
+  z.strictObject({ t: time, do: z.literal('react'), mood: z.enum(animationMoods) }),
+  /** The clip holds at `t` until the signal of `signal` has `value`; after `timeout` seconds it goes on or stops. */
+  z.strictObject({ t: time, do: z.literal('wait'), signal: id, value: z._default(z.boolean(), true), timeout: z.optional(num(0.1, 600)), otherwise }),
+  /** The clip holds at `t` until clip `clip` is done. */
+  z.strictObject({ t: time, do: z.literal('wait-clip'), clip: id, timeout: z.optional(num(0.1, 600)), otherwise }),
+]);
+
+/**
+ * High-level actions of R-01 in a cinematic. Each goes through the robot's real capabilities
+ * (drive, neck, lamp, jump, gripper): nothing teleports it. An action that takes time holds the
+ * clip until it is done; blocked or impossible, it ends after `timeout` and the clip goes on or stops.
+ */
+const robotAction = z.discriminatedUnion('do', [
+  z.strictObject({ t: time, do: z.literal('goto'), to: z.tuple([coordinate, coordinate]), timeout: z._default(num(0.5, 120), 12), otherwise }),
+  z.strictObject({ t: time, do: z.literal('turn'), heading: num(-360, 360), timeout: z._default(num(0.5, 60), 6), otherwise }),
+  z.strictObject({ t: time, do: z.literal('look'), yaw: num(-180, 180), pitch: num(-90, 90) }),
+  z.strictObject({ t: time, do: z.literal('head'), direction: z.enum(['up', 'down']), steps: z._default(int(1, 12), 1) }),
+  z.strictObject({ t: time, do: z.literal('jump'), power: z._default(num(0, 1), 0) }),
+  z.strictObject({ t: time, do: z.literal('lamp'), on: z.boolean() }),
+  z.strictObject({ t: time, do: z.literal('interact'), entity: id }),
+  z.strictObject({ t: time, do: z.literal('grip') }),
+  z.strictObject({ t: time, do: z.literal('react'), mood: z.enum(animationMoods) }),
+]);
+
+export const trackSchema = z.discriminatedUnion('type', [
+  /** Keys of one registry property on one or several entities (a state track uses `step` keys). */
+  z.strictObject({
+    ...common, type: z.literal('keys'), targets, property: z.enum(propertyIds),
+    keys: list(key, 1, ANIMATION_LIMITS.keys),
+    /** `add`: adds to the tracks below instead of replacing them (numbers and vectors only). */
+    blend: z.optional(z.enum(['replace', 'add'])),
+    /** Angles: how each key is reached (`slerp` turns the three axes together by the shortest rotation). */
+    turn: z.optional(z.enum([...turns, 'slerp'])),
+    /** Rotation and scale: pivot as an offset from the entity centre, in metres. */
+    pivot: z.optional(point),
+    /** Positions: `smooth` rounds the path through the keys (Catmull-Rom). */
+    path: z.optional(z.enum(['linear', 'smooth'])),
+    /** `model.part` only: the part or clip of the imported model. */
+    part: z.optional(text(1, 64)),
+    stagger: z.optional(stagger),
+  }),
+  /** A behaviour of the library evaluated from time alone (flicker, spin, pulse…), between `start` and `end`. */
+  z.strictObject({
+    ...common, type: z.literal('behaviour'), targets, property: z.enum(propertyIds), behaviour: id,
+    params: z._default(z.record(z.string().check(z.regex(/^[a-z][a-zA-Z0-9]{0,23}$/)), param), {}),
+    start: z._default(time, 0), end: z.optional(time),
+    blend: z.optional(z.enum(['replace', 'add'])),
+    pivot: z.optional(point),
+    part: z.optional(text(1, 64)),
+    stagger: z.optional(stagger),
+  }),
+  /** A named signal of the clip, read in the signal graph by an « état / valeur d’animation » block. */
+  z.strictObject({
+    ...common, type: z.literal('signal'), channel: id, kind: z.enum(['boolean', 'number']),
+    keys: list(z.strictObject({ t: time, v: z.union([z.boolean(), num(-1e6, 1e6)]), ease: z.optional(easing) }), 1, ANIMATION_LIMITS.keys),
+  }),
+  z.strictObject({ ...common, type: z.literal('events'), events: list(event, 1, 64) }),
+  /** Shots of the cinematic camera: at `t` the picture is the view of `camera`, reached by `ease` (`step`: cut). */
+  z.strictObject({
+    ...common, type: z.literal('camera'),
+    shots: list(z.strictObject({ t: time, camera: id, ease: z.optional(easing) }), 1, 32),
+    path: z._default(z.enum(['linear', 'smooth']), 'linear'),
+  }),
+  z.strictObject({ ...common, type: z.literal('robot'), actions: list(robotAction, 1, 32) }),
+  /** Another clip played inside this one from `at`, `speed` times faster, `repeat` times. */
+  z.strictObject({ ...common, type: z.literal('sub'), clip: id, at: z._default(time, 0), speed: z._default(num(0.05, 8), 1), repeat: z._default(int(1, 64), 1) }),
+]);
+
+export const clipSchema = z.strictObject({
+  id,
+  label: text(1, 60),
+  /** Folder of the Studio library. */
+  folder: z.optional(text(1, 40)),
+  duration: num(0.05, ANIMATION_LIMITS.duration),
+  /** Seconds before the first play starts. */
+  delay: z._default(time, 0),
+  speed: z._default(num(0.05, 8), 1),
+  loop: z._default(z.enum(['none', 'loop', 'ping-pong']), 'none'),
+  /** Number of plays of a looping clip; absent: endless. */
+  repeat: z.optional(int(1, 9999)),
+  /** At the end: `hold` keeps the last values, `reset` gives back the values of the room. */
+  end: z._default(z.enum(['hold', 'reset']), 'hold'),
+  /** Starts with the level. */
+  autoplay: z._default(z.boolean(), false),
+  /** Shift of the starting time (seconds into the clip), to desynchronise copies. */
+  phase: z._default(time, 0),
+  /** Two clips writing one property: the higher priority wins, then the last started. */
+  priority: z._default(int(-10, 10), 0),
+  /**
+   * Clips of one `group` never play together. Starting one while another plays: `interrupt` stops
+   * the other, `refuse` ignores the start, `queue` starts when the other is done.
+   */
+  exclusive: z.optional(z.strictObject({ group: id, policy: z._default(z.enum(['interrupt', 'refuse', 'queue']), 'interrupt') })),
+  /**
+   * Cinematic: while the clip plays, the player's controls are locked (`move`: driving and
+   * actions; `all`: the camera too). `skippable`: the player may jump to its end.
+   */
+  cinematic: z.optional(z.strictObject({ lock: z._default(z.enum(['none', 'move', 'all']), 'move'), skippable: z._default(z.boolean(), false) })),
+  markers: z.optional(list(z.strictObject({ t: time, label: text(1, 40) }), 1, 32)),
+  tracks: list(trackSchema, 0, ANIMATION_LIMITS.tracks),
+});
+
+/** A virtual camera: data only. The game always renders with its single camera. */
+export const cameraSchema = z.strictObject({
+  id,
+  label: text(1, 60),
+  position: point,
+  /** Point looked at; ignored while `follow` names something to look at. */
+  target: point,
+  /** Looks at this entity (its current position), or at the robot. */
+  follow: z.optional(z.union([z.literal('robot'), id])),
+  fov: z._default(num(15, 100), 55),
+  /** Roll around the line of sight, in degrees. */
+  roll: z._default(num(-180, 180), 0),
+  /** The camera turns around what it looks at, in degrees per second (0: fixed). */
+  orbit: z._default(num(-360, 360), 0),
+});
+
+export const animationsSchema = z.strictObject({
+  clips: z._default(list(clipSchema, 0, ANIMATION_LIMITS.clips), []),
+  cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+});
+
+export type Animations = z.infer<typeof animationsSchema>;
+export type AnimationClip = z.infer<typeof clipSchema>;
+export type AnimationTrack = z.infer<typeof trackSchema>;
+export type AnimationCamera = z.infer<typeof cameraSchema>;
+export type TrackOf<K extends AnimationTrack['type']> = Extract<AnimationTrack, { type: K }>;
+export type AnimationEvent = TrackOf<'events'>['events'][number];
+export type RobotAction = TrackOf<'robot'>['actions'][number];
+export type Stagger = z.infer<typeof stagger>;
+
+/** Version of the exchange file of the Studio library (clips and cameras exported on their own). */
+export const ANIMATION_LIBRARY_VERSION = 1;
+export const animationLibrarySchema = z.strictObject({
+  kind: z.literal('agi-r-animations'),
+  version: z.literal(ANIMATION_LIBRARY_VERSION),
+  clips: list(clipSchema, 0, ANIMATION_LIMITS.clips),
+  cameras: z._default(list(cameraSchema, 0, ANIMATION_LIMITS.cameras), []),
+});
+export type AnimationLibrary = z.infer<typeof animationLibrarySchema>;

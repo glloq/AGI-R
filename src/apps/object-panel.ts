@@ -682,6 +682,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           input.onchange = () => apply(input.value.trim());
           return label;
         }
+        if (spec.suggest === 'clips') {
+          const list = el('datalist', { id: `clips-${entity.id}-${key}` });
+          for (const clip of editor.document?.animations?.clips ?? []) list.append(new Option(clip.label, clip.id));
+          input.setAttribute('list', list.id);
+          queueMicrotask(() => input.after(list));
+        }
         input.onchange = () => {
           const text = input.value.trim();
           if (spec.identifier && !/^[a-z][a-z0-9-]{0,63}$/.test(text)) {

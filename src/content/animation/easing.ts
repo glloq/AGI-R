@@ -1,0 +1,118 @@
+/**
+ * Interpolations of the animation workshop: pure functions of a share (0..1), no state, no
+ * allocation on the scalar paths. Shared by the simulation, the view and the Studio curves.
+ */
+export const easings = ['step', 'linear', 'ease-in', 'ease-out', 'ease-in-out', 'smoothstep', 'sine', 'bounce', 'elastic'] as const;
+export type Easing = typeof easings[number];
+
+export const easingLabels: Record<Easing, string> = {
+  step: 'Palier', linear: 'Linéaire', 'ease-in': 'Accélération', 'ease-out': 'Décélération', 'ease-in-out': 'Accélération puis décélération',
+  smoothstep: 'Adouci', sine: 'Sinusoïdal', bounce: 'Rebond', elastic: 'Élastique',
+};
+
+function bounce(t: number) {
+  const n = 7.5625;
+  const d = 2.75;
+  if (t < 1 / d) return n * t * t;
+  if (t < 2 / d) return n * (t -= 1.5 / d) * t + 0.75;
+  if (t < 2.5 / d) return n * (t -= 2.25 / d) * t + 0.9375;
+  return n * (t -= 2.625 / d) * t + 0.984375;
+}
+
+/** Eased share of a segment: 0 at its start, 1 at its end (`step` holds the start value until the end). */
+export function ease(kind: Easing, t: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  switch (kind) {
+    case 'step': return 0;
+    case 'linear': return t;
+    case 'ease-in': return t * t * t;
+    case 'ease-out': return 1 - (1 - t) ** 3;
+    case 'ease-in-out': return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+    case 'smoothstep': return t * t * (3 - 2 * t);
+    case 'sine': return (1 - Math.cos(Math.PI * t)) / 2;
+    case 'bounce': return bounce(t);
+    case 'elastic': return 2 ** (-10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+  }
+}
+
+/** How an angle goes from one key to the next: as written, shortest way, or forced direction. */
+export const turns = ['raw', 'short', 'cw', 'ccw'] as const;
+export type Turn = typeof turns[number];
+
+/** Angle (degrees) at share `t` between two keys, following `turn`. */
+export function lerpAngle(from: number, to: number, t: number, turn: Turn = 'raw'): number {
+  let delta = to - from;
+  if (turn !== 'raw') {
+    delta = ((delta % 360) + 540) % 360 - 180;
+    if (turn === 'cw' && delta > 0) delta -= 360;
+    if (turn === 'ccw' && delta < 0) delta += 360;
+  }
+  return from + delta * t;
+}
+
+type Quaternion = [number, number, number, number];
+
+/** Quaternion of Euler angles in degrees, order XYZ (three.js default). */
+function quaternion([x, y, z]: readonly number[]): Quaternion {
+  const k = Math.PI / 360;
+  const [c1, c2, c3] = [Math.cos(x! * k), Math.cos(y! * k), Math.cos(z! * k)];
+  const [s1, s2, s3] = [Math.sin(x! * k), Math.sin(y! * k), Math.sin(z! * k)];
+  return [s1 * c2 * c3 + c1 * s2 * s3, c1 * s2 * c3 - s1 * c2 * s3, c1 * c2 * s3 + s1 * s2 * c3, c1 * c2 * c3 - s1 * s2 * s3];
+}
+
+/** Euler angles in degrees (order XYZ) of a unit quaternion. */
+function euler([x, y, z, w]: Quaternion): [number, number, number] {
+  const m11 = 1 - 2 * (y * y + z * z);
+  const m12 = 2 * (x * y - z * w);
+  const m13 = 2 * (x * z + y * w);
+  const m22 = 1 - 2 * (x * x + z * z);
+  const m23 = 2 * (y * z - x * w);
+  const m32 = 2 * (y * z + x * w);
+  const m33 = 1 - 2 * (x * x + y * y);
+  const deg = 180 / Math.PI;
+  const ry = Math.asin(Math.max(-1, Math.min(1, m13)));
+  return Math.abs(m13) < 0.9999999
+    ? [Math.atan2(-m23, m33) * deg, ry * deg, Math.atan2(-m12, m11) * deg]
+    : [Math.atan2(m32, m22) * deg, ry * deg, 0];
+}
+
+/** Shortest rotation between two orientations given as Euler degrees (XYZ), at share `t`. */
+export function slerpEuler(from: readonly number[], to: readonly number[], t: number): [number, number, number] {
+  const a = quaternion(from);
+  let b = quaternion(to);
+  let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  if (dot < 0) {
+    b = [-b[0], -b[1], -b[2], -b[3]];
+    dot = -dot;
+  }
+  if (dot > 0.9995) return [0, 1, 2].map(axis => from[axis]! + (to[axis]! - from[axis]!) * t) as [number, number, number];
+  const angle = Math.acos(dot);
+  const sa = Math.sin((1 - t) * angle) / Math.sin(angle);
+  const sb = Math.sin(t * angle) / Math.sin(angle);
+  return euler([a[0] * sa + b[0] * sb, a[1] * sa + b[1] * sb, a[2] * sa + b[2] * sb, a[3] * sa + b[3] * sb]);
+}
+
+/** `#rrggbb` to 0..255 channels. */
+export function channels(color: string): [number, number, number] {
+  const value = Number.parseInt(color.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/** Mix of two `#rrggbb` colours at share `t` (per channel, like the room's light colours). */
+export function lerpColor(from: string, to: string, t: number): string {
+  if (t <= 0) return from;
+  if (t >= 1) return to;
+  const a = channels(from);
+  const b = channels(to);
+  const mixed = a.map((value, index) => Math.round(value + (b[index]! - value) * t));
+  return `#${mixed.map(value => value.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Deterministic pseudo-random share (0..1) of an integer pair: same result on every machine. */
+export function hash(seed: number, index: number): number {
+  let h = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(index | 0, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+}

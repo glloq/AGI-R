@@ -58,6 +58,21 @@ export const worldSnapshotSchema = z.strictObject({
   capabilities: z.optional(z.array(z.enum(capabilityIds)).check(z.maxLength(capabilityIds.length))),
   /** Robot projector and its photo slots (logical contents); absent in older snapshots: off, empty. */
   projector: z.optional(projectorSchema),
+  /**
+   * Animation players kept in the state (docs/39): status, play position, delay left, gate held
+   * and seconds waited there, gates handled up to, start order, flags; and the last inputs of the
+   * controllers (edge detection). Absent without such clips, or in older snapshots: starting state.
+   */
+  animations: z.optional(z.strictObject({
+    order: z.int().check(z.gte(0)),
+    clips: z.record(id, z.strictObject({
+      s: z.enum(['idle', 'playing', 'paused', 'done']), h: finite, d: positive, g: z.int().check(z.gte(-1)), w: positive, m: finite,
+      o: z.int().check(z.gte(0)), f: z.int().check(z.gte(0), z.lte(31)),
+    })),
+    controllers: z.record(id, z.int().check(z.gte(0), z.lte(7))),
+  })),
+  /** Functional conveyors: belt speed and distance run; absent without conveyors. */
+  conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;
@@ -97,4 +112,6 @@ export type WorldAction =
    * A jump (Space), only from the ground: a short press hops, holding Space charges it (`power`
    * 0..1, up to 45 cm). It rises as high as the room above the head allows.
    */
-  | { readonly type: 'jump'; readonly power?: number };
+  | { readonly type: 'jump'; readonly power?: number }
+  /** Jumps a skippable cinematic to its end (docs/39): the only action a control lock lets through. */
+  | { readonly type: 'cinematic-skip' };
