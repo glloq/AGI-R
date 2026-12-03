@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
-import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
+import { rgb, type Vec3 } from './mesher';
 import {
-  alarm, black, copper, darkSteel, digit, fitted, flatQuad, glass, hazard, paper, rod, shades, skin, slab, steel, stroke, tri, white,
+  alarm, black, copper, darkSteel, fitted, flatQuad, glass, hazard, rod, shades, skin, slab, steel, stroke, tri, white,
   type Builder,
 } from './parts';
 
@@ -21,73 +21,7 @@ const pcb = rgb('#2f6b3a');
 const gold = rgb('#c9a227');
 const lcd = rgb('#9fb59a');
 
-/**
- * Seven-segment digit lying face up in the plane y = `y`, read from the front: its top is towards
- * −z. Same segments as `digit`, which draws in the wall plane.
- */
-const flatSegments: Record<string, string> = {
-  0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
-};
-function flatDigit(m: Mesher, value: string, x: number, z: number, width: number, depth: number, line: number, y: number, color: RGB) {
-  const half = line / 2;
-  const [l, r, t, mid, b] = [x - width / 2, x + width / 2, z - depth / 2, z, z + depth / 2];
-  const bars: Record<string, [number, number, number, number]> = {
-    a: [(l + r) / 2, t, width / 2 - half, half], d: [(l + r) / 2, b, width / 2 - half, half], g: [(l + r) / 2, mid, width / 2 - half, half],
-    b: [r, (t + mid) / 2, half, depth / 4 - half], c: [r, (mid + b) / 2, half, depth / 4 - half],
-    f: [l, (t + mid) / 2, half, depth / 4 - half], e: [l, (mid + b) / 2, half, depth / 4 - half],
-  };
-  for (const segment of flatSegments[value] ?? '') {
-    const [cx, cz, hw, hd] = bars[segment]!;
-    flatQuad(m, cx, cz, y, hw, hd, 0, color);
-  }
-}
-
 /* ---------- Distribution électrique ---------- */
-
-/** Electrical cabinet with both doors swung open: mounting plate, three rows of breakers (one tripped), ducts, wires, main switch. */
-const electricalCabinet: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  // The cabinet fills the back half of the box; the open doors fill the front half.
-  put(body, [-0.5, 0.5], [0, 0.04], [-0.5, 0], c.dark);
-  put(body, [-0.5, 0.5], [0.04, 0.07], [-0.5, 0], c.base);
-  put(body, [-0.5, 0.5], [0.97, 1], [-0.5, 0], c.base);
-  put(body, [-0.5, -0.47], [0.07, 0.97], [-0.5, 0], c.base);
-  put(body, [0.47, 0.5], [0.07, 0.97], [-0.5, 0], c.base);
-  put(body, [-0.47, 0.47], [0.07, 0.97], [-0.5, -0.46], c.base);
-  put(body, [-0.43, 0.43], [0.1, 0.94], [-0.46, -0.44], rgb('#d98c2b'));
-  for (const row of [0.72, 0.52, 0.32]) {
-    put(body, [-0.4, 0.4], [row - 0.01, row + 0.01], [-0.44, -0.42], steel);
-    put(body, [-0.38, 0.38], [row - 0.06, row + 0.06], [-0.42, -0.3], white);
-    const z = -0.3 * d + skin;
-    for (let m = 0; m < 10; m++) {
-      const x = (-0.342 + 0.076 * m) * w;
-      const tripped = row === 0.52 && m === 6;
-      body.face([x, y0 + (row + (tripped ? -0.025 : 0.015)) * h, z], [0.03 * w, 0.03 * h, 0], 2, 1, tripped ? alarm : black);
-      if (m > 0) stroke(body, [x - 0.038 * w, y0 + (row - 0.055) * h], [x - 0.038 * w, y0 + (row + 0.055) * h], 0.004 * w, z, gray);
-    }
-  }
-  for (const y of [0.62, 0.42, 0.22]) put(body, [-0.37, 0.43], [y - 0.025, y + 0.025], [-0.44, -0.34], gray);
-  put(body, [-0.43, -0.39], [0.12, 0.9], [-0.44, -0.34], gray);
-  put(body, [-0.3, 0.3], [0.12, 0.17], [-0.44, -0.36], green);
-  put(body, [0.22, 0.38], [0.82, 0.92], [-0.44, -0.36], hazard);
-  put(body, [0.27, 0.33], [0.85, 0.89], [-0.36, -0.3], alarm);
-  const wire = Math.min(0.005, 0.01 * w, 0.02 * d);
-  for (const [i, tint] of [black, blue, copper, rgb('#4a8a3a')].entries()) {
-    const x = (-0.3 + 0.06 * i) * w;
-    rod(body, [x, y0 + 0.96 * h, -0.4 * d], [x + 0.02 * w, y0 + 0.79 * h, -0.36 * d], wire, tint);
-  }
-  // Doors swung open at right angles, a schematic in the pocket of each.
-  const door = Math.min(0.5 * w, 0.5 * d);
-  const t = 0.025 * w;
-  for (const s of [-1, 1]) {
-    const x0 = s * 0.5 * w;
-    slab(body, s < 0 ? [x0, x0 + t] : [x0 - t, x0], [y0 + 0.04 * h, h / 2], [0, door], c.base);
-    body.face([x0 - s * (t + skin), y0 + 0.6 * h, door / 2], [0, 0.3 * h, 0.6 * door], 0, s < 0 ? 1 : -1, paper);
-  }
-};
 
 /** Oil-filled transformer: tank on skids, cooling fins on both sides, three high-voltage bushings, low-voltage terminals, plates. */
 const transformer: Builder = ({ body }, { size, color }) => {
@@ -209,32 +143,29 @@ const dangerSign: Builder = ({ body }, { size: [w, h, d] }) => {
   };
   body.loft(triangle(1, -d / 2), triangle(1, zp), black);
   body.loft(triangle(0.8, zp), triangle(0.8, zp + skin), hazard);
-  const bolt = Math.min(0.05 * w, 0.06 * h);
-  const at = (x: number, y: number): [number, number] => [x * w, y * h];
-  stroke(body, at(0.05, 0.16), at(-0.05, -0.08), bolt, d / 2, black);
-  stroke(body, at(-0.05, -0.08), at(0.05, -0.08), bolt, d / 2, black);
-  stroke(body, at(0.05, -0.08), at(-0.06, -0.33), bolt, d / 2, black);
+  // Lightning bolt: a slanted band above an arrowhead pointing down-left, sharing the line y = −0.03.
+  const at = (x: number, y: number): Vec3 => [x * w, y * h, d / 2];
+  body.quad(at(-0.01, 0.17), at(-0.09, -0.03), at(0.02, -0.03), at(0.09, 0.17), black, [0, 0, 1]);
+  tri(body, at(-0.04, -0.03), at(-0.07, -0.35), at(0.1, -0.03), black, [0, 0, 1]);
 };
 
-/** Battery rack: two shelves of four batteries linked in series, terminals and labels. */
+/** Battery rack: a low frame holding one row of four batteries linked in series, terminals and labels. */
 const batteryRack: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const y0 = -h / 2;
-  for (const x of [[-0.5, -0.46], [0.46, 0.5]] as const) for (const z of [[-0.5, -0.42], [0.42, 0.5]] as const) put(body, x, [0, 0.96], z, darkSteel);
-  for (const y of [[0.06, 0.1], [0.52, 0.56]] as const) put(body, [-0.46, 0.46], y, [-0.48, 0.48], c.base);
-  put(body, [-0.5, 0.5], [0.96, 1], [-0.5, 0.5], c.base);
+  for (const x of [[-0.5, -0.46], [0.46, 0.5]] as const) for (const z of [[-0.5, -0.42], [0.42, 0.5]] as const) put(body, x, [0, 0.92], z, darkSteel);
+  put(body, [-0.46, 0.46], [0.1, 0.18], [-0.48, 0.48], c.base);
+  put(body, [-0.5, 0.5], [0.92, 1], [-0.5, 0.5], c.base);
   const link = Math.min(0.006, 0.02 * h, 0.02 * w);
-  for (const shelf of [0.1, 0.56]) {
-    const top = shelf + 0.32;
-    for (let i = 0; i < 4; i++) {
-      const x = -0.33 + 0.22 * i;
-      put(body, [x - 0.095, x + 0.095], [shelf, top], [-0.35, 0.35], rgb('#2b2f33'));
-      put(body, [x - 0.06, x + 0.06], [shelf + 0.12, shelf + 0.24], [0.35, 0.35 + skin / d], white);
-      for (const [dx, tint] of [[-0.05, black], [0.05, alarm]] as const) put(body, [x + dx - 0.015, x + dx + 0.015], [top, top + 0.04], [0.15, 0.25], tint);
-      if (i < 3) rod(body, [(x + 0.05) * w, y0 + (top + 0.05) * h, 0.2 * d], [(x + 0.17) * w, y0 + (top + 0.05) * h, 0.2 * d], link, alarm);
-    }
+  const [shelf, top] = [0.18, 0.74];
+  for (let i = 0; i < 4; i++) {
+    const x = -0.33 + 0.22 * i;
+    put(body, [x - 0.095, x + 0.095], [shelf, top], [-0.35, 0.35], rgb('#2b2f33'));
+    put(body, [x - 0.06, x + 0.06], [shelf + 0.2, shelf + 0.4], [0.35, 0.35 + skin / d], white);
+    for (const [dx, tint] of [[-0.05, black], [0.05, alarm]] as const) put(body, [x + dx - 0.015, x + dx + 0.015], [top, top + 0.06], [0.15, 0.25], tint);
+    if (i < 3) rod(body, [(x + 0.05) * w, y0 + (top + 0.05) * h, 0.2 * d], [(x + 0.17) * w, y0 + (top + 0.05) * h, 0.2 * d], link, alarm);
   }
 };
 
@@ -311,7 +242,6 @@ const solderingStation: Builder = ({ body }, { size, color }) => {
   put(body, [-0.5, 0], [0, 0.7], [-0.5, 0.3], c.base);
   const z = 0.3 * d + skin;
   body.face([-0.25 * w, y0 + 0.5 * h, z], [0.36 * w, 0.24 * h, 0], 2, 1, black);
-  for (const [i, value] of [...'350'].entries()) digit(body, value, (-0.36 + 0.11 * i) * w, y0 + 0.5 * h, 0.07 * w, 0.16 * h, Math.min(0.02 * h, 0.012 * w), z + skin, alarm);
   body.prism([-0.12 * w, y0 + 0.2 * h, 0], 2, 0.3 * d, 0.42 * d, Math.min(0.06 * w, 0.12 * h), 8, darkSteel);
   body.face([-0.4 * w, y0 + 0.2 * h, z], [0.06 * w, 0.1 * h, 0], 2, 1, alarm);
   put(body, [0.08, 0.5], [0, 0.1], [-0.4, 0.4], darkSteel);
@@ -323,7 +253,18 @@ const solderingStation: Builder = ({ body }, { size, color }) => {
   const grip = Math.min(0.03 * w, 0.05 * h, 0.06 * d);
   const end: Vec3 = [0.3 * w, h / 2 - grip, -0.5 * d + 1.5 * grip];
   body.tube([0.3 * w, y0 + 0.5 * h, -0.19 * d], end, grip, 6, c.dark);
-  rod(body, end, [0, y0 + 0.45 * h, -0.4 * d], Math.min(0.003, 0.3 * grip), black);
+  // Iron cable: down onto the stand plate, along its right edge, off its front onto the bench and
+  // back to the socket on the unit front.
+  const socket = Math.min(0.02 * w, 0.06 * h);
+  body.prism([-0.03 * w, y0 + 0.2 * h, 0], 2, 0.3 * d, 0.36 * d, socket, 6, darkSteel);
+  const cable = Math.min(0.0025, 0.012 * w, 0.02 * h, 0.012 * d);
+  const plate = y0 + 0.1 * h + cable;
+  const floor = y0 + cable;
+  const path: Vec3[] = [
+    end, [0.48 * w, plate, -0.38 * d], [0.48 * w, plate, 0.38 * d], [0.48 * w, floor, 0.46 * d],
+    [-0.03 * w, floor, 0.46 * d], [-0.03 * w, y0 + 0.2 * h, 0.36 * d],
+  ];
+  for (let i = 0; i < path.length - 1; i++) rod(body, path[i]!, path[i + 1]!, cable, black);
 };
 
 /** Magnifier lamp: weighted base, spring-balanced arms, round head with its lens and light ring (the lamp). */
@@ -367,20 +308,25 @@ const multimeter: Builder = ({ body }, { size: [w, h, d], color }) => {
   }
   const screen = y0 + 0.74 * h;
   flatQuad(body, -0.155 * w, 0.27 * d, screen + skin, 0.245 * w, 0.15 * d, 0, lcd);
-  for (const [i, value] of [...'230'].entries()) {
-    flatDigit(body, value, (-0.3 + 0.13 * i) * w, 0.27 * d, 0.08 * w, 0.2 * d, Math.min(0.012 * w, 0.02 * d), screen + 2 * skin, black);
-  }
   const dial = Math.min(0.18 * w, 0.18 * d);
   body.prism([-0.155 * w, 0, -0.12 * d], 1, y0 + 0.85 * h - skin, y0 + 0.97 * h, dial, 10, black);
   body.box([-0.155 * w, y0 + 0.985 * h, -0.12 * d - 0.5 * dial], [0.2 * dial, 0.03 * h, dial], white);
   for (const [x, tint] of [[-0.38, black], [-0.16, black], [0.06, alarm]] as const) {
     body.disc([x * w, y0 + 0.85 * h + skin, -0.4 * d], 1, Math.min(0.03 * w, 0.03 * d), 6, tint, 1);
   }
+  // Probes on the bench to the right, each wired to its jack: the cable leaves the jack, runs
+  // across the top towards the right edge and drops to the back of its probe. Black runs behind red.
   const r = Math.min(0.006, 0.12 * h, 0.04 * w);
-  for (const [x, tint] of [[0.3, alarm], [0.42, black]] as const) {
+  const cable = Math.min(0.003, 0.03 * h, 0.02 * w, 0.02 * d);
+  const deck = y0 + 0.85 * h + cable;
+  for (const [x, jack, lane, tint] of [[0.3, -0.16, -0.44, black], [0.42, 0.06, -0.36, alarm]] as const) {
     body.tube([x * w, y0 + r, -0.35 * d], [x * w, y0 + r, 0.3 * d], r, 6, tint);
     body.tube([x * w, y0 + r, 0.3 * d], [x * w, y0 + r, 0.48 * d], 0.5 * r, 6, steel, 0.1 * r);
-    rod(body, [x * w, y0 + r, -0.35 * d], [(x - 0.06) * w, y0 + r, -0.48 * d + r], 0.5 * r, tint);
+    const path: Vec3[] = [
+      [jack * w, deck, -0.4 * d], [(jack + 0.02) * w, deck, lane * d], [0.21 * w, deck, lane * d],
+      [x * w, y0 + cable, lane * d], [x * w, y0 + cable, -0.35 * d],
+    ];
+    for (let i = 0; i < path.length - 1; i++) rod(body, path[i]!, path[i + 1]!, cable, tint);
   }
 };
 
@@ -409,29 +355,6 @@ const oscilloscope: Builder = ({ body, light: lamp }, { size, color }) => {
   for (const x of [-0.3, -0.1]) body.prism([x * w, y0 + 0.12 * h, 0], 2, 0.46 * d, 0.5 * d, 0.6 * knob, 6, steel);
   body.face([0.35 * w, y0 + 0.12 * h, 0.46 * d + skin], [0.06 * w, 0.06 * h, 0], 2, 1, green);
   for (const x of [[-0.45, -0.35], [0.35, 0.45]] as const) for (const z of [[-0.45, -0.35], [0.25, 0.35]] as const) put(body, x, [0, 0.04], z, black);
-};
-
-/** Breadboard prototype lying flat: board with its power rails, a chip across the channel, two LEDs, a resistor, jumpers. */
-const breadboard: Builder = ({ body }, { size: [w, h, d] }) => {
-  const y0 = -h / 2;
-  const top = y0 + 0.3 * h;
-  slab(body, [-w / 2, w / 2], [y0, top], [-d / 2, d / 2], rgb('#eceae2'));
-  for (const [z, tint] of [[-0.42, alarm], [-0.36, blue], [0.36, alarm], [0.42, blue]] as const) {
-    slab(body, [-0.46 * w, 0.46 * w], [top, top + skin], [(z - 0.01) * d, (z + 0.01) * d], tint);
-  }
-  slab(body, [-0.46 * w, 0.46 * w], [top, top + skin], [-0.02 * d, 0.02 * d], gray);
-  slab(body, [-0.1 * w, 0.1 * w], [top, y0 + 0.5 * h], [-0.12 * d, 0.12 * d], black);
-  for (const [x, tint] of [[0.24, alarm], [0.3, rgb('#4caf50')]] as const) {
-    body.prism([x * w, 0, -0.2 * d], 1, top, y0 + 0.85 * h, Math.min(0.02 * w, 0.06 * d), 6, tint, Math.min(0.014 * w, 0.04 * d));
-  }
-  const wire = Math.min(0.001, 0.03 * h, 0.01 * d);
-  body.tube([0.18 * w, y0 + 0.55 * h, 0.2 * d], [0.32 * w, y0 + 0.55 * h, 0.2 * d], Math.min(0.12 * h, 0.06 * d), 6, rgb('#c9a27a'));
-  for (const x of [0.16, 0.34]) rod(body, [x * w, top, 0.2 * d], [x * w, y0 + 0.55 * h, 0.2 * d], wire, steel);
-  for (const [[x1, z1], [x2, z2], tint] of [[[-0.4, -0.36], [-0.14, -0.08], alarm], [[-0.36, 0.42], [-0.06, 0.1], blue], [[0.4, -0.08], [0.12, 0.08], hazard]] as const) {
-    const mid: Vec3 = [(x1 + x2) / 2 * w, y0 + 0.75 * h, (z1 + z2) / 2 * d];
-    rod(body, [x1 * w, top + wire, z1 * d], mid, wire, tint);
-    rod(body, mid, [x2 * w, top + wire, z2 * d], wire, tint);
-  }
 };
 
 /** Power strip lying on the floor: four sockets, lit switch, two plugs in with their cords, the mains cord. */
@@ -568,8 +491,8 @@ const boiler: Builder = ({ body, light: lamp }, { size, color }) => {
 };
 
 export const decorLot5Builders = {
-  'electrical-cabinet': electricalCabinet, transformer, 'patch-panel': patchPanel, 'industrial-socket': industrialSocket,
+  transformer, 'patch-panel': patchPanel, 'industrial-socket': industrialSocket,
   'disconnect-switch': disconnectSwitch, 'danger-sign': dangerSign, 'battery-rack': batteryRack, 'cable-coil': cableCoil,
   'card-rack': cardRack, 'circuit-card': circuitCard, 'soldering-station': solderingStation, 'magnifier-lamp': magnifierLamp,
-  multimeter, oscilloscope, breadboard, 'power-strip': powerStrip, 'tape-drive': tapeDrive, compressor, pump, boiler,
+  multimeter, oscilloscope, 'power-strip': powerStrip, 'tape-drive': tapeDrive, compressor, pump, boiler,
 } satisfies Partial<Record<KitAssetId, Builder>>;

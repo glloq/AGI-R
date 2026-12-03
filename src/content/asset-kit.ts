@@ -50,10 +50,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'investigation-board': '#b08d63', 'drafting-table': '#d9dde0', 'photo-enlarger': '#2c343a', 'developing-trays': '#e8eef0',
   'drying-line': '#3a3f44', safelight: '#c0392b', 'overhead-projector': '#f2efe6', 'cable-protector': '#2b2f33', 'book-stack': '#6e5033',
   'wall-hatch': '#b9c2c7',
-  'electrical-cabinet': '#c9ccc8', transformer: '#6f7f6a', 'patch-panel': '#1b1f23', 'industrial-socket': '#b9c2c7',
+  transformer: '#6f7f6a', 'patch-panel': '#1b1f23', 'industrial-socket': '#b9c2c7',
   'disconnect-switch': '#b9c2c7', 'danger-sign': '#e2b13c', 'battery-rack': '#5e6f78', 'cable-coil': '#e07b24', 'card-rack': '#3a4148',
   'circuit-card': '#2f6b3a', 'soldering-station': '#2a5f9e', 'magnifier-lamp': '#e8eef0', multimeter: '#e2b13c', oscilloscope: '#8a949a',
-  breadboard: '#eceae2', 'power-strip': '#e8eef0', 'tape-drive': '#c9c5b8', compressor: '#c0392b', pump: '#6c7a83', boiler: '#f08a24',
+  'power-strip': '#e8eef0', 'tape-drive': '#c9c5b8', compressor: '#c0392b', pump: '#6c7a83', boiler: '#f08a24',
 };
 
 const logic: MechanismType[] = [
@@ -253,13 +253,12 @@ export const kitAssets = {
   'book-stack': { label: 'Pile de livres', size: [0.3, 0.26, 0.22], category: 'décor', mechanisms: ['push-block'], decor: true },
   'wall-hatch': { label: 'Trappe de visite', size: [0.4, 0.4, 0.04], category: 'décor', mechanisms: [], decor: true },
   // Lot 5 : électrique et technique (docs/38).
-  'electrical-cabinet': { label: 'Armoire électrique ouverte', size: [0.8, 1.8, 0.8], category: 'décor', mechanisms: [], decor: true },
   transformer: { label: 'Transformateur', size: [0.8, 1, 0.6], category: 'décor', mechanisms: [], decor: true },
   'patch-panel': { label: 'Panneau de brassage', size: [0.5, 0.2, 0.1], category: 'décor', mechanisms: [], decor: true },
   'industrial-socket': { label: 'Prises industrielles', size: [0.22, 0.3, 0.14], category: 'décor', mechanisms: [], decor: true },
   'disconnect-switch': { label: 'Sectionneur rotatif', size: [0.25, 0.4, 0.18], category: 'décor', mechanisms: [], decor: true },
   'danger-sign': { label: 'Panneau danger électrique', size: [0.3, 0.27, 0.01], category: 'décor', mechanisms: [], decor: true },
-  'battery-rack': { label: 'Rack de batteries', size: [0.8, 0.8, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'battery-rack': { label: 'Rack de batteries', size: [0.8, 0.45, 0.4], category: 'décor', mechanisms: [], decor: true },
   'cable-coil': { label: 'Rallonge enroulée', size: [0.5, 0.05, 0.5], category: 'décor', mechanisms: [], decor: true },
   'card-rack': { label: 'Rack de cartes électroniques', size: [0.5, 0.4, 0.35], category: 'décor', mechanisms: [], decor: true },
   'circuit-card': { label: 'Carte électronique', size: [0.16, 0.012, 0.1], category: 'décor', mechanisms: ['item'], decor: true },
@@ -267,7 +266,6 @@ export const kitAssets = {
   'magnifier-lamp': { label: 'Loupe lumineuse à bras', size: [0.4, 0.6, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   multimeter: { label: 'Multimètre', size: [0.13, 0.04, 0.17], category: 'décor', mechanisms: ['item'], decor: true },
   oscilloscope: { label: 'Oscilloscope', size: [0.4, 0.22, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  breadboard: { label: 'Platine d’essai', size: [0.18, 0.03, 0.07], category: 'décor', mechanisms: [], decor: true },
   'power-strip': { label: 'Multiprise', size: [0.35, 0.04, 0.07], category: 'décor', mechanisms: [], decor: true },
   'tape-drive': { label: 'Lecteur à bandes', size: [0.6, 1.7, 0.6], category: 'décor', mechanisms: [], decor: true },
   compressor: { label: 'Compresseur', size: [0.7, 0.6, 0.35], category: 'décor', mechanisms: ['push-block'], decor: true },

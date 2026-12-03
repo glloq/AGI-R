@@ -1,0 +1,95 @@
+{
+  "batch": "decor-5",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "3b9830f",
+  "source": "https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo (collection verdicts-decor-5)",
+  "models": {
+    "kit-battery-rack": {
+      "status": "rework",
+      "note": "reduire de moitié, retirer le second etage de batteries",
+      "answer": "Le rack passe de 0,80 à 0,45 m de haut : une seule étagère de quatre batteries reliées en série, montants et plateau du haut raccourcis d’autant. 468 → 260 triangles."
+    },
+    "kit-boiler": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-breadboard": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retirée du kit. Jamais livrée sur main ni posée dans une salle : pas de migration."
+    },
+    "kit-cable-coil": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-card-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-circuit-card": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-compressor": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-danger-sign": {
+      "status": "rework",
+      "note": "faire un beau eclaie avec le signe elec",
+      "answer": "Les trois traits fins deviennent un éclair plein : une bande inclinée en haut, une pointe de flèche vers le bas à gauche, qui se rejoignent en un cran. 21 → 18 triangles."
+    },
+    "kit-disconnect-switch": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-electrical-cabinet": {
+      "status": "remove",
+      "note": "",
+      "answer": "Retirée du kit. Jamais livrée sur main ni posée dans une salle : pas de migration."
+    },
+    "kit-industrial-socket": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-magnifier-lamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-multimeter": {
+      "status": "rework",
+      "note": "ajouter cables multimetre (retirer chiffres)",
+      "answer": "L’écran est vide. Chaque pointe de touche est reliée à sa borne par un cordon de sa couleur : il part de la borne, longe le dessus vers le bord droit et descend jusqu’au bout de la pointe ; le noir passe derrière le rouge, sans croisement. 236 → 272 triangles."
+    },
+    "kit-oscilloscope": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-patch-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-power-strip": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pump": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-soldering-station": {
+      "status": "rework",
+      "note": "cable fer a souder a ajouter ( retirer chiffres)",
+      "answer": "Afficheur vide. Le fil fin qui partait vers l’arrière est remplacé par un cordon visible : il descend du fer sur la plaque du support, longe son bord droit, tombe sur l’établi devant et revient à une prise sur la face avant de la station. 148 → 178 triangles."
+    },
+    "kit-tape-drive": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-transformer": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

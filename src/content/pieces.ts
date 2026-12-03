@@ -111,7 +111,7 @@ const raised: Partial<Record<KitAssetId, number>> = { vent: 1.4, girder: 2.1, 'w
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
   'floor-nightlight', 'instant-photo', 'sticky-note', 'floor-arrow', 'cable-protector',
-  'cable-coil', 'circuit-card', 'multimeter', 'breadboard', 'power-strip'];
+  'cable-coil', 'circuit-card', 'multimeter', 'power-strip'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;

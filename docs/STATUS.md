@@ -2,27 +2,34 @@
 
 ## Nouveaux modèles du kit, lot 5 : électrique et technique (2026-12-03)
 
-Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`).
+Base `3debef2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Pages de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (collection `verdicts-decor-5`), [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`).
 
-**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel.**
+**État : implémenté et testé ; 14 modèles validés, 4 repris en attente du second passage ; rien n’est qualifié sur matériel.**
 
 - **Revues reçues.**
+  - Lot 5, premier passage : 14 « OK », 4 à reprendre, 2 retirés ([compte rendu](reviews/2026-12-03-lot-5-nouveaux-modeles.json)).
   - Lot 4 : vingt « OK » ([compte rendu](reviews/2026-12-03-lot-4-nouveaux-modeles.json)).
   - Second passage du lot 3 : coude, extincteur, cible, chariot « OK » ; le badge d’accès est retiré, sans migration (jamais sur `main`) ([compte rendu](reviews/2026-12-03-lot-3-second-passage.json)).
-- **Vingt modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
-  - Kit à 206 modèles ; 5 140 triangles pour les vingt, de 21 (panneau danger) à 468 (rack de batteries).
+- **Dix-huit modèles procéduraux** sur le thème électrique et technique, tous sans mécanique nouvelle.
+  - Kit à 204 modèles ; 4 407 triangles pour les dix-huit, de 18 (panneau danger) à 443 (transformateur).
   - Trois voyants `lamp` : loupe lumineuse, oscilloscope (écran), chaudière (fenêtre de flamme).
   - Deux objets saisissables (carte électronique, multimètre) ; un bloc poussable (compresseur).
-- **Fichier du lot.** `src/rendering/kit/assets-decor-5.ts`. `slab` et `digit` passent dans `parts.ts`, partagés par les lots 4 et 5 ; chiffres couchés (`flatDigit`) pour le multimètre.
+- **Reprises.**
+  - Rack de batteries : moitié moins haut (0,45 m), une seule étagère ; 468 → 260 triangles.
+  - Panneau danger : éclair plein (bande inclinée et pointe) au lieu de trois traits ; 21 → 18.
+  - Multimètre : écran vide ; chaque pointe reliée à sa borne par un cordon de sa couleur, sans croisement ; 236 → 272.
+  - Station de soudage : afficheur vide ; cordon visible du fer jusqu’à une prise en façade ; 148 → 178.
+- **Retraits.** Armoire électrique ouverte et platine d’essai : jamais livrées sur `main`, pas de migration.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-5.ts`. `slab` et `digit` passent dans `parts.ts`, partagés par les lots 4 et 5.
 - **Écrans en retrait.** Multimètre, station de soudage et oscilloscope : les couches imprimées sont au fond d’un cadre, sans vide visible de profil.
-- **Studio.** Cinq modèles muraux ; cinq modèles plats non solides. Aucun changement de schéma.
+- **Studio.** Cinq modèles muraux ; quatre modèles plats non solides. Aucun changement de schéma.
 - **Vérification.**
   - `npm run typecheck` et `npm run lint` passent.
-  - `npm test` : 1 208 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
-  - E2E_LOT5
-- **Limites.** Indices figés dans la géométrie (disjoncteur déclenché, cordons, carte en défaut, valeurs affichées) ; sectionneur, disjoncteurs et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; l’armoire ouverte prend aussi le volume de ses portes ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+  - `npm test` : 1 202 réussis, 2 ignorés (100 fichiers). Chaque modèle passe la géométrie (deux tailles, convexité, faces superposées), la boîte d’entité, la rotation et le pack (cinq tailles extrêmes).
+  - Tests navigateur sur la version revue (`261f91d`, vingt modèles) : 131 réussis sur 131 (9,1 min, Chromium headless, 3 workers).
+- **Limites.** Indices figés dans la géométrie (cordons, carte en défaut, sinusoïde) ; sectionneur et boutons décoratifs (poser un levier ou un interrupteur du moteur à côté) ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
 - **Suite.**
-  1. Verdict du lot 5, puis reprises.
+  1. Second passage des quatre modèles repris.
   2. Lot 6 dans les pistes de docs/38 (labo scientifique, infirmerie, serre, abandon) ; vérifier d’abord le rendu des vitres.
   3. Une scène Lab de présentation des lots 1 à 5.
 

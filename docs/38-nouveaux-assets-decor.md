@@ -172,44 +172,43 @@ Limites du lot 4 :
 - Le passe-câbles est un décor plat : le robot ne monte pas dessus, il le traverse.
 - Le bras robotisé est figé.
 
-## Lot 5 : électrique et technique, construit, en revue
+## Lot 5 : électrique et technique, revu, quatre modèles repris (second passage)
 
-Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur l’armoire électrique, le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope et la platine d’essai. Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (verdicts dans la collection `verdicts-decor-5`).
+Demandé par le concepteur le 2026-12-03 (« un lot sur le thème électrique / technique ») ; aucune mécanique nouvelle. Reprend de la liste du concepteur le transformateur, le rack de cartes et la carte seule, le poste à souder, la loupe, le multimètre, le lecteur à bandes, la pompe, le compresseur et la chaudière ; de la liste des pistes, l’oscilloscope. Page de revue : [Nouveaux modèles, lot 5](https://claude.ai/artifact/XXgF3K8iK4cCftsbxYcRWo) (verdicts dans la collection `verdicts-decor-5`).
+
+Premier passage : 14 « OK », 4 à reprendre, 2 à retirer (armoire électrique ouverte, platine d’essai, jamais livrées sur `main` : pas de migration) ; verdicts, notes et réponses dans [docs/reviews/2026-12-03-lot-5-nouveaux-modeles.json](reviews/2026-12-03-lot-5-nouveaux-modeles.json). Second passage sur les quatre modèles repris : [Lot 5, second passage](https://claude.ai/artifact/G1fwBo1Cgmjbkou2vS13RY) (collection `verdicts-decor-5b`), ancienne forme à côté de la nouvelle.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Armoire électrique ouverte (`electrical-cabinet`) | 0,80 × 1,80 × 0,80 | 378 | décor | Deux portes ouvertes, schéma dans chaque poche ; trois rangées de disjoncteurs dont un déclenché (rouge, levier bas), goulottes, interrupteur général | 🟡 |
-| Transformateur (`transformer`) | 0,80 × 1,00 × 0,60 | 443 | décor | Cuve sur patins, ailettes des deux côtés, trois traversées haute tension, plaque signalétique, pictogramme | 🟡 |
-| Panneau de brassage (`patch-panel`) | 0,50 × 0,20 × 0,10 | 368 | décor | Mural ; deux rangées de douze ports, huit cordons de couleur branchés (ports 1, 3, 4, 6, 9, 14, 17, 22) | 🟡 |
-| Prises industrielles (`industrial-socket`) | 0,22 × 0,30 × 0,14 | 144 | décor | Murales ; prise bleue (monophasé) et rouge (triphasé), clapets relevés, fenêtre de disjoncteurs | 🟡 |
-| Sectionneur rotatif (`disconnect-switch`) | 0,25 × 0,40 × 0,18 | 122 | décor | Mural ; poignée rouge sur 0, cadenassée ; plaque jaune marquée 0 et I | 🟡 |
-| Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 21 | décor | Mural ; triangle jaune bordé de noir, éclair | 🟡 |
-| Rack de batteries (`battery-rack`) | 0,80 × 0,80 × 0,40 | 468 | décor | Deux étagères de quatre batteries reliées en série, bornes rouges et noires, étiquettes | 🟡 |
-| Rallonge enroulée (`cable-coil`) | 0,50 × 0,05 × 0,50 | 312 | décor | Au sol, non solide ; trois boucles et la fiche | 🟡 |
-| Rack de cartes électroniques (`card-rack`) | 0,50 × 0,40 × 0,35 | 270 | décor | Huit cartes à voyants (une en défaut, voyant rouge), un emplacement vide qui montre le connecteur | 🟡 |
-| Carte électronique (`circuit-card`) | 0,16 × 0,012 × 0,10 | 134 | objet (`item`) | Non solide ; doigts dorés, trois puces, condensateurs, pistes. Peut aller dans un socle | 🟡 |
-| Station de soudage (`soldering-station`) | 0,25 × 0,12 × 0,18 | 148 | décor | Afficheur 350, bouton, support en spirale avec le fer, éponge, cordon | 🟡 |
-| Loupe lumineuse à bras (`magnifier-lamp`) | 0,40 × 0,60 × 0,30 | 230 | voyant (`lamp`) | Socle lesté, bras à ressort, tête ronde : l’anneau s’allume sur signal, lentille dessus et dessous | 🟡 |
-| Multimètre (`multimeter`) | 0,13 × 0,04 × 0,17 | 236 | objet (`item`) | Couché, non solide ; écran en retrait qui affiche 230, sélecteur, bornes, deux pointes de touche | 🟡 |
-| Oscilloscope (`oscilloscope`) | 0,40 × 0,22 × 0,35 | 280 | voyant (`lamp`) | L’écran s’allume sur signal ; graticule, une sinusoïde, six boutons, deux prises BNC | 🟡 |
-| Platine d’essai (`breadboard`) | 0,18 × 0,03 × 0,07 | 210 | décor | Non solide ; rails rouges et bleus, puce sur le canal, deux LED, résistance, trois fils | 🟡 |
-| Multiprise (`power-strip`) | 0,35 × 0,04 × 0,07 | 102 | décor | Au sol, non solide ; quatre prises, interrupteur rouge, deux fiches branchées | 🟡 |
-| Lecteur à bandes (`tape-drive`) | 0,60 × 1,70 × 0,60 | 292 | décor | Deux bobines (l’une presque pleine), tête et chemin de bande, boutons et voyants, grille | 🟡 |
-| Compresseur (`compressor`) | 0,70 × 0,60 × 0,35 | 394 | bloc poussable | Cuve horizontale, moteur et tête à ailettes, manomètre, roues et poignée | 🟡 |
-| Pompe (`pump`) | 0,60 × 0,40 × 0,30 | 362 | décor | Moteur à ailettes et capot de ventilateur, protecteur d’accouplement jaune, volute, brides d’aspiration et de refoulement | 🟡 |
-| Chaudière murale (`boiler`) | 0,60 × 1,20 × 0,50 | 226 | voyant (`lamp`) | Murale ; la fenêtre de flamme s’allume sur signal ; manomètre, bouton, conduit, départ rouge et retour bleu | 🟡 |
+| Transformateur (`transformer`) | 0,80 × 1,00 × 0,60 | 443 | décor | Cuve sur patins, ailettes des deux côtés, trois traversées haute tension, plaque signalétique, pictogramme | ✅ |
+| Panneau de brassage (`patch-panel`) | 0,50 × 0,20 × 0,10 | 368 | décor | Mural ; deux rangées de douze ports, huit cordons de couleur branchés (ports 1, 3, 4, 6, 9, 14, 17, 22) | ✅ |
+| Prises industrielles (`industrial-socket`) | 0,22 × 0,30 × 0,14 | 144 | décor | Murales ; prise bleue (monophasé) et rouge (triphasé), clapets relevés, fenêtre de disjoncteurs | ✅ |
+| Sectionneur rotatif (`disconnect-switch`) | 0,25 × 0,40 × 0,18 | 122 | décor | Mural ; poignée rouge sur 0, cadenassée ; plaque jaune marquée 0 et I | ✅ |
+| Panneau danger électrique (`danger-sign`) | 0,30 × 0,27 × 0,01 | 18 | décor | Mural ; triangle jaune bordé de noir, éclair plein | 🟡 repris (second passage) |
+| Rack de batteries (`battery-rack`) | 0,80 × 0,45 × 0,40 | 260 | décor | Une étagère de quatre batteries reliées en série, bornes rouges et noires, étiquettes | 🟡 repris (second passage) |
+| Rallonge enroulée (`cable-coil`) | 0,50 × 0,05 × 0,50 | 312 | décor | Au sol, non solide ; trois boucles et la fiche | ✅ |
+| Rack de cartes électroniques (`card-rack`) | 0,50 × 0,40 × 0,35 | 270 | décor | Huit cartes à voyants (une en défaut, voyant rouge), un emplacement vide qui montre le connecteur | ✅ |
+| Carte électronique (`circuit-card`) | 0,16 × 0,012 × 0,10 | 134 | objet (`item`) | Non solide ; doigts dorés, trois puces, condensateurs, pistes. Peut aller dans un socle | ✅ |
+| Station de soudage (`soldering-station`) | 0,25 × 0,12 × 0,18 | 178 | décor | Afficheur vide, bouton, support en spirale avec le fer, éponge ; cordon du fer jusqu’à la prise en façade | 🟡 repris (second passage) |
+| Loupe lumineuse à bras (`magnifier-lamp`) | 0,40 × 0,60 × 0,30 | 230 | voyant (`lamp`) | Socle lesté, bras à ressort, tête ronde : l’anneau s’allume sur signal, lentille dessus et dessous | ✅ |
+| Multimètre (`multimeter`) | 0,13 × 0,04 × 0,17 | 272 | objet (`item`) | Couché, non solide ; écran vide en retrait, sélecteur, bornes, deux pointes de touche reliées à leur borne | 🟡 repris (second passage) |
+| Oscilloscope (`oscilloscope`) | 0,40 × 0,22 × 0,35 | 280 | voyant (`lamp`) | L’écran s’allume sur signal ; graticule, une sinusoïde, six boutons, deux prises BNC | ✅ |
+| Multiprise (`power-strip`) | 0,35 × 0,04 × 0,07 | 102 | décor | Au sol, non solide ; quatre prises, interrupteur rouge, deux fiches branchées | ✅ |
+| Lecteur à bandes (`tape-drive`) | 0,60 × 1,70 × 0,60 | 292 | décor | Deux bobines (l’une presque pleine), tête et chemin de bande, boutons et voyants, grille | ✅ |
+| Compresseur (`compressor`) | 0,70 × 0,60 × 0,35 | 394 | bloc poussable | Cuve horizontale, moteur et tête à ailettes, manomètre, roues et poignée | ✅ |
+| Pompe (`pump`) | 0,60 × 0,40 × 0,30 | 362 | décor | Moteur à ailettes et capot de ventilateur, protecteur d’accouplement jaune, volute, brides d’aspiration et de refoulement | ✅ |
+| Chaudière murale (`boiler`) | 0,60 × 1,20 × 0,50 | 226 | voyant (`lamp`) | Murale ; la fenêtre de flamme s’allume sur signal ; manomètre, bouton, conduit, départ rouge et retour bleu | ✅ |
 
-Total du lot : 5 140 triangles pour vingt modèles, 257 en moyenne ; le plus lourd est le rack de batteries (468, sous le budget de 600).
+Total du lot : 4 407 triangles pour dix-huit modèles, 245 en moyenne ; le plus lourd est le transformateur (443, sous le budget de 600).
 
-Placement dans le Studio : panneau de brassage, prises industrielles, sectionneur, panneau danger et chaudière se posent au mur ; la rallonge, la carte, le multimètre, la platine et la multiprise ne bloquent pas le robot.
+Placement dans le Studio : panneau de brassage, prises industrielles, sectionneur, panneau danger et chaudière se posent au mur ; la rallonge, la carte, le multimètre et la multiprise ne bloquent pas le robot.
 
-Les écrans (multimètre, station de soudage, oscilloscope) sont en retrait dans leur cadre : leurs couches imprimées ne montrent jamais de vide de profil.
+Les écrans (multimètre, station de soudage, oscilloscope) sont en retrait dans leur cadre : leurs couches imprimées ne montrent jamais de vide de profil. Sur demande du concepteur, le multimètre et la station de soudage n’affichent plus de chiffres.
 
 Limites du lot 5 :
 
-- Indices figés dans la géométrie : disjoncteur déclenché, cordons branchés, carte en défaut, valeurs affichées (350, 230), sinusoïde. Les rendre réglables demande une variante par entité.
-- L’armoire électrique ouverte occupe aussi le volume de ses portes : sa boîte fait 0,80 m de profondeur.
-- Le sectionneur, les disjoncteurs et les boutons sont du décor : pour les manœuvrer, poser un levier, un interrupteur ou un bouton du moteur à côté.
+- Indices figés dans la géométrie : cordons branchés, carte en défaut, sinusoïde. Les rendre réglables demande une variante par entité.
+- Le sectionneur, les disjoncteurs des prises et les boutons sont du décor : pour les manœuvrer, poser un levier, un interrupteur ou un bouton du moteur à côté.
 - La loupe ne grossit rien ; l’oscilloscope n’affiche pas de signal réel.
 
 ## Pistes pour les lots suivants
@@ -235,11 +234,11 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 |---|---|---|---|
 | Caméra de surveillance qui suit le joueur | capteur d’orientation (à créer), animation de suivi | Tête orientable, voyant rouge ; docs/21 § 5 | ⬜ |
 | Interphone ou haut-parleur mural | audio à créer | | ⬜ |
-| Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | 🟡 lot 5 |
+| Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
 | Antenne relais, parabole | décor | Extérieur ou toit | ⬜ |
 | Paillasse, tabouret de labo, hotte aspirante, armoire à produits | décor | La table optique et l’établi existent | ⬜ |
-| Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | | 🟡 lot 5 |
-| Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | 🟡 lot 5 |
+| Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | Poste à souder et multimètre repris (second passage) | 🟡 lot 5 |
+| Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | ✅ lot 5 |
 | Écran de projection, table lumineuse | surface de projection (docs/27) | docs/21 § 4 | ⬜ |
 | Poteau et chaîne, barrière de chantier | décor | Le cône de balisage existe | ✅ lot 3 |
 | Gyrophare, bloc de secours « sortie », veilleuse au sol | voyant (`lamp`) | Le voyant à dôme existe | ✅ lot 3 |
@@ -247,8 +246,8 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Photo instantanée, post-it, badge d’accès | `item` | Petits objets lisibles en vue embarquée ; docs/21 § 6 ; badge retiré | ✅ lot 3 |
 | Calendrier mural, planning à fiches | décor | Support de date ou d’ordre | ✅ lot 3 |
 | Coude, té et bride de conduite | décor | Complètent les conduites droite verticale et horizontale | ✅ lot 3 |
-| Armoire électrique ouverte, transformateur | décor | | 🟡 lot 5 |
-| Pompe, compresseur, chaudière | décor | Le générateur et la citerne existent | 🟡 lot 5 |
+| Armoire électrique ouverte, transformateur | décor | Armoire retirée | ✅ lot 5 |
+| Pompe, compresseur, chaudière | décor | Le générateur et la citerne existent | ✅ lot 5 |
 | Extincteur | décor, `item` | | ✅ lot 3 |
 | Bidon, jerrican, bouteille de gaz | décor, bloc poussable | Le fût existe ; bidon retiré | ✅ lot 3 |
 | Lit de camp, sac de couchage | décor | Sac de couchage retiré | ✅ lot 3 |
