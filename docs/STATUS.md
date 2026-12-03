@@ -1,5 +1,31 @@
 # État du prototype AGI-R
 
+## Lot 19 validé, fauteuil retiré ; lot 20 : toit et extérieur technique (2026-12-03)
+
+Base `a620068`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 19](reviews/2026-12-03-lot-19-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (collection `verdicts-decor-20`).
+
+**État : lots 18 et 19 validés ; lot 20 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 19.** Dix-neuf « OK » ; le fauteuil d’opérateur « à retirer », sans commentaire : retiré du builder, du kit, des couleurs et des finitions. Lit superposé du lot 18 repris une seconde fois (échelle fixée au longeron du lit du haut) et validé.
+- **Lot 20 : vingt modèles procéduraux** pour le toit et l’extérieur technique.
+  - Réception et mesure : antenne relais, parabole, paratonnerre, station météo, manche à air.
+  - Énergie et air : panneau solaire, onduleur solaire, groupe de climatisation, tour aéroréfrigérante, ventilation champignon, lanterneau, exutoire de désenfumage, souche de cheminée.
+  - Ouvrages : réservoir d’eau sur pylône, passerelle de franchissement, ligne de vie, gouttière et descente, armoire technique, enseigne lumineuse, pigeons.
+  - Kit à 471 modèles ; 5 079 triangles pour les vingt (après faces cachées), de 66 (lanterneau) à 464 (station météo).
+  - Cinq voyants `lamp` (feu d’obstacle, afficheurs, voyants, lettres de l’enseigne). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-20.ts`.
+  - Avant publication, les pigeons ont été refaits (corps arrondi, emprise agrandie à 0,90 × 0,50 m) et la virgule de l’onduleur placée entre les chiffres.
+- **Studio.** Onduleur solaire et gouttière au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 213 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 20.
+  2. Pousser les lots 14 à 20 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 370 modèles dans « Décor »).
+
 ## Lot 18 validé, lit superposé repris ; lot 19 : salle de contrôle et poste de sécurité (2026-12-03)
 
 Base `bab59e4`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 18](reviews/2026-12-03-lot-18-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (collection `verdicts-decor-19`).

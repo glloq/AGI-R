@@ -1,0 +1,89 @@
+{
+  "batch": "decor-19",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "e7e1afd",
+  "source": "https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX (collection verdicts-decor-19)",
+  "models": {
+    "kit-boom-barrier": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-bunk-bed": {
+      "status": "ok",
+      "note": "Reprise validée (échelle fixée au longeron du lit du haut, après « une barre pas connectée en haut »)."
+    },
+    "kit-cctv-camera": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-control-console": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-dome-camera": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fire-alarm-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-guard-booth": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hotline-phone": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-metal-detector": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-mimic-board": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-monitor-wall": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-operator-chair": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-patrol-clipboard": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-radio-charger": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-radio-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-site-map-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-strobe-siren": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-supervision-desk": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ups-unit": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-xray-scanner": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

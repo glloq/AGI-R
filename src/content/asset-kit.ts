@@ -113,11 +113,16 @@ export const kitColors: Readonly<Record<string, string>> = {
   'shoe-rack': '#8a6440', 'laundry-hamper': '#c9b26a', 'washing-machine': '#e8eef0', 'tumble-dryer': '#e8eef0', 'ironing-board': '#5f8fb8',
   'laundry-cart': '#8f989f', 'drying-rack': '#c9ced2', 'folded-linen': '#e8eef0', 'detergent-shelf': '#a9b3b8', 'laundry-sink': '#a9b3b8',
   'clothes-rail': '#a9b3b8', 'vacuum-cleaner': '#c0392b', 'laundry-chute': '#8f989f', 'lost-and-found': '#2a6fb8', suitcases: '#2c343a',
-  'monitor-wall': '#2c343a', 'supervision-desk': '#5f6b75', 'mimic-board': '#d6dade', 'operator-chair': '#2c343a',
+  'monitor-wall': '#2c343a', 'supervision-desk': '#5f6b75', 'mimic-board': '#d6dade',
   'control-console': '#8f989f', 'radio-rack': '#2c343a', headset: '#2c343a', 'patrol-clipboard': '#8a6440',
   'cctv-camera': '#e8eef0', 'dome-camera': '#e8eef0', 'hotline-phone': '#c0392b', 'fire-alarm-panel': '#c0392b',
   'strobe-siren': '#c0392b', 'ups-unit': '#2c343a', 'boom-barrier': '#e2b13c', 'metal-detector': '#c9ced2',
   'xray-scanner': '#d6dade', 'guard-booth': '#e8eef0', 'radio-charger': '#2c343a', 'site-map-table': '#5f6b75',
+  'relay-antenna': '#a9b3b8', 'satellite-dish': '#e8eef0', 'lightning-rod': '#a9b3b8', 'weather-station': '#a9b3b8',
+  'solar-panel': '#c4ccd1', 'solar-inverter': '#d6dade', 'rooftop-ac-unit': '#c9cdc4', 'mushroom-vent': '#a9b3b8',
+  'skylight-dome': '#8f989f', 'water-tower': '#5d7f98', 'roof-walkway': '#a9b3b8', 'brick-chimney': '#9c4a32',
+  'smoke-vent': '#8f989f', lifeline: '#a9b3b8', 'cooling-tower': '#8fa3ad', 'rooftop-sign': '#2c343a', downpipe: '#6c7a83',
+  pigeons: '#7d8590', 'outdoor-cabinet': '#9aa86e', windsock: '#e8eef0',
 };
 
 const logic: MechanismType[] = [
@@ -581,7 +586,6 @@ export const kitAssets = {
   'monitor-wall': { label: 'Mur d’écrans de surveillance', size: [2.4, 1.6, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'supervision-desk': { label: 'Pupitre de supervision', size: [2.4, 1.2, 1], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'mimic-board': { label: 'Tableau synoptique du site', size: [2, 1.4, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  'operator-chair': { label: 'Fauteuil d’opérateur', size: [0.65, 1.2, 0.65], category: 'décor', mechanisms: [], decor: true },
   'control-console': { label: 'Pupitre de commande', size: [0.9, 1.1, 0.7], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'radio-rack': { label: 'Baie radio', size: [0.6, 1.6, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   headset: { label: 'Casque-micro d’opérateur', size: [0.2, 0.22, 0.1], category: 'décor', mechanisms: ['item'], decor: true },
@@ -598,6 +602,27 @@ export const kitAssets = {
   'guard-booth': { label: 'Guérite de gardien', size: [1.4, 2.4, 1.4], category: 'décor', mechanisms: [], decor: true },
   'radio-charger': { label: 'Chargeur de talkies-walkies', size: [0.4, 0.25, 0.15], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'site-map-table': { label: 'Table à plans du site', size: [1.4, 0.95, 1], category: 'décor', mechanisms: [], decor: true },
+  // Lot 20 : toit et extérieur technique (docs/38).
+  'relay-antenna': { label: 'Antenne relais', size: [0.9, 3.2, 0.9], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'satellite-dish': { label: 'Parabole sur châssis lesté', size: [1.2, 1.5, 1.1], category: 'décor', mechanisms: [], decor: true },
+  'lightning-rod': { label: 'Paratonnerre', size: [0.3, 2.2, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'weather-station': { label: 'Station météo', size: [0.7, 2, 0.7], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'solar-panel': { label: 'Panneau solaire sur châssis', size: [1.7, 1, 1.1], category: 'décor', mechanisms: [], decor: true },
+  'solar-inverter': { label: 'Onduleur solaire mural', size: [0.45, 0.55, 0.2], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'rooftop-ac-unit': { label: 'Groupe de climatisation de toiture', size: [1.6, 1.1, 0.9], category: 'décor', mechanisms: [], decor: true },
+  'mushroom-vent': { label: 'Ventilation champignon', size: [0.5, 0.7, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'skylight-dome': { label: 'Lanterneau', size: [1.1, 0.55, 1.1], category: 'décor', mechanisms: [], decor: true },
+  'water-tower': { label: 'Réservoir d’eau sur pylône', size: [1.3, 2.6, 1.3], category: 'décor', mechanisms: [], decor: true },
+  'roof-walkway': { label: 'Passerelle de franchissement', size: [2, 1.2, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'brick-chimney': { label: 'Souche de cheminée en briques', size: [0.7, 1.4, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'smoke-vent': { label: 'Exutoire de désenfumage', size: [1, 0.8, 1], category: 'décor', mechanisms: [], decor: true },
+  lifeline: { label: 'Ligne de vie', size: [2.4, 0.6, 0.25], category: 'décor', mechanisms: [], decor: true },
+  'cooling-tower': { label: 'Tour aéroréfrigérante', size: [1.3, 2, 1.3], category: 'décor', mechanisms: [], decor: true },
+  'rooftop-sign': { label: 'Enseigne lumineuse de toit', size: [2.6, 1.3, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  downpipe: { label: 'Gouttière et descente d’eau', size: [0.35, 2.4, 0.3], category: 'décor', mechanisms: [], decor: true },
+  pigeons: { label: 'Pigeons', size: [0.9, 0.3, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'outdoor-cabinet': { label: 'Armoire technique extérieure', size: [0.8, 1.5, 0.45], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  windsock: { label: 'Manche à air', size: [1.4, 2.2, 0.5], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -780,10 +805,14 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'shoe-rack': 'matte', 'laundry-hamper': 'matte', 'washing-machine': 'gloss', 'tumble-dryer': 'gloss', 'ironing-board': 'matte',
   'laundry-cart': 'matte', 'drying-rack': 'metal', 'folded-linen': 'matte', 'detergent-shelf': 'metal', 'laundry-sink': 'metal',
   'clothes-rail': 'matte', 'vacuum-cleaner': 'gloss', 'laundry-chute': 'metal', 'lost-and-found': 'gloss', suitcases: 'gloss',
-  'monitor-wall': 'gloss', 'supervision-desk': 'matte', 'mimic-board': 'gloss', 'operator-chair': 'matte',
+  'monitor-wall': 'gloss', 'supervision-desk': 'matte', 'mimic-board': 'gloss',
   'control-console': 'metal', 'radio-rack': 'metal', headset: 'gloss', 'patrol-clipboard': 'matte', 'cctv-camera': 'gloss',
   'dome-camera': 'gloss', 'hotline-phone': 'gloss', 'fire-alarm-panel': 'gloss', 'strobe-siren': 'gloss', 'ups-unit': 'gloss',
   'boom-barrier': 'gloss', 'metal-detector': 'gloss', 'xray-scanner': 'gloss', 'radio-charger': 'gloss', 'site-map-table': 'metal',
+  'relay-antenna': 'metal', 'satellite-dish': 'paint', 'lightning-rod': 'metal', 'weather-station': 'metal', 'solar-panel': 'gloss',
+  'solar-inverter': 'paint', 'rooftop-ac-unit': 'paint', 'mushroom-vent': 'metal', 'skylight-dome': 'paint', 'water-tower': 'paint',
+  'roof-walkway': 'metal', 'brick-chimney': 'matte', 'smoke-vent': 'paint', lifeline: 'metal', 'cooling-tower': 'paint',
+  'rooftop-sign': 'paint', downpipe: 'paint', pigeons: 'matte', 'outdoor-cabinet': 'paint', windsock: 'matte',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

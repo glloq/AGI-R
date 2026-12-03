@@ -684,13 +684,13 @@ Limites du lot 17 :
 - Eau, plastique dépoli et cuve en volumes opaques ; pas de réfraction.
 - Rien ne coule ni ne tourne ; seules les LED, la fenêtre UV et les afficheurs s’allument.
 
-## Lot 18 : quartiers du personnel, dortoir et buanderie, validé (lit superposé repris)
+## Lot 18 : quartiers du personnel, dortoir et buanderie, validé (lit superposé repris et validé)
 
 Lancé le 2026-12-03 sur « go suite thème suivant », dans une pièce encore absente du kit : les quartiers où dormait et se changeait le personnel. Sans doublon du lit de camp, du casier, du portemanteau, du tapis, du réveil ni du chariot de ménage. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (verdicts dans la collection `verdicts-decor-18`), avec la cuve IBC reprise du lot 17. Verdicts du 2026-12-03 : seize « OK » sur la page dont la cuve IBC, le lit superposé « à reprendre » sans commentaire ; vide-linge, bac des objets trouvés, valises et étagère à produits validés par message (« Ok ») ([compte rendu](reviews/2026-12-03-lot-18-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 280 | décor | Montants acier, deux sommiers en contreplaqué à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps à deux lisses sur trois côtés, échelle fixée au longeron du lit du haut | 🔁 lot 19 |
+| Lit superposé (`bunk-bed`) | 2,00 × 1,75 × 1,00 | 314 | décor | Montants acier, deux sommiers en contreplaqué à matelas, oreillers, couvertures rabattues (marine et bordeaux), garde-corps à deux lisses sur trois côtés, échelle fixée au longeron du lit du haut | ✅ lot 19 |
 | Armoire penderie (`wardrobe`) | 1,00 × 2,00 × 0,60 | 80 | décor | Socle, corniche, deux portes à panneaux et poignées, tiroir du bas, serrure, étiquette nominative | ✅ |
 | Table de chevet (`nightstand`) | 0,45 × 0,60 × 0,40 | 170 | décor | Pieds, tiroir à bouton, niche à livres, lampe de lecture, livre et verre d’eau | ✅ |
 | Commode (`dresser`) | 1,00 × 0,85 × 0,50 | 204 | décor | Six tiroirs, celui du haut à droite tiré avec des vêtements pliés, cadre photo et serviette dessus | ✅ |
@@ -724,34 +724,34 @@ Limites du lot 18 :
 - Tissus en volumes facettés et opaques ; rien ne pend ni ne se plie de façon souple.
 - Portes, tiroirs et couvercles fixes ; seuls les afficheurs des machines s’allument.
 
-## Lot 19 : salle de contrôle et poste de sécurité, en revue
+## Lot 19 : salle de contrôle et poste de sécurité, validé (fauteuil d’opérateur retiré)
 
-Lancé le 2026-12-03 (« 1 go », première des pistes proposées). Sans doublon de l’écran, de la console terminal, du clavier mural, du lecteur de badge, de l’interphone de porte, de la boîte à clés ni du gyrophare. Les écrans, voyants et afficheurs sont des faces `lamp` ; ce qu’ils montrent (vues de caméras, plans, mesures) est dessiné sur la même géométrie lumineuse. Aucune mécanique nouvelle : les caméras sont fixes, celle qui suit le joueur reste à faire (capteur d’orientation). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (verdicts dans la collection `verdicts-decor-19`), avec le lit superposé repris du lot 18.
+Lancé le 2026-12-03 (« 1 go », première des pistes proposées). Sans doublon de l’écran, de la console terminal, du clavier mural, du lecteur de badge, de l’interphone de porte, de la boîte à clés ni du gyrophare. Les écrans, voyants et afficheurs sont des faces `lamp` ; ce qu’ils montrent (vues de caméras, plans, mesures) est dessiné sur la même géométrie lumineuse. Aucune mécanique nouvelle : les caméras sont fixes, celle qui suit le joueur reste à faire (capteur d’orientation). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (verdicts dans la collection `verdicts-decor-19`), avec le lit superposé repris du lot 18. Verdicts du 2026-12-03 : dix-neuf « OK » et le lit superposé repris « OK » (après une seconde reprise : échelle fixée au longeron), le fauteuil d’opérateur « à retirer » ([compte rendu](reviews/2026-12-03-lot-19-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Mur d’écrans de surveillance (`monitor-wall`) | 2,40 × 1,60 × 0,30 | 236 | voyant (`lamp`) | Pieds, montants, neuf écrans numérotés de 1 à 9 qui s’allument : couloirs, salles, clôture, mire | ⬜ |
-| Pupitre de supervision (`supervision-desk`) | 2,40 × 1,20 × 1,00 | 244 | voyant (`lamp`) | Deux caissons, voile de fond, trois écrans (caméras, plan avec une alerte rouge, journal d’événements), claviers, joystick de caméra | ⬜ |
-| Tableau synoptique du site (`mimic-board`) | 2,00 × 1,40 × 0,12 | 158 | voyant (`lamp`) | Plan de six salles, réseaux d’eau et d’électricité, voyants de salle (un rouge, un orange), titre, légende | ⬜ |
-| Fauteuil d’opérateur (`operator-chair`) | 0,65 × 1,20 × 0,65 | 308 | décor | Piétement étoile, vérin, assise, haut dossier incliné à appui-tête, accoudoirs | ⬜ |
-| Pupitre de commande (`control-console`) | 0,90 × 1,10 × 0,70 | 298 | voyant (`lamp`) | Pupitre incliné : six boutons, arrêt d’urgence, trois inverseurs (un baissé), serrure à clé, cinq voyants ; trois cadrans | ⬜ |
-| Baie radio (`radio-rack`) | 0,60 × 1,60 × 0,60 | 316 | voyant (`lamp`) | Deux émetteurs-récepteurs aux canaux « 14 » et « 27 » qui s’allument, alimentation à cadran, haut-parleur, micro à main suspendu | ⬜ |
-| Casque-micro d’opérateur (`headset`) | 0,20 × 0,22 × 0,10 | 200 | objet (`item`) | Arceau rembourré, deux écouteurs, perche de micro | ⬜ |
-| Registre de ronde (`patrol-clipboard`) | 0,35 × 0,45 × 0,04 | 126 | décor | Planchette à pince, feuille de ronde à colonnes, six passages cochés, crayon au bout d’une ficelle | ⬜ |
-| Caméra de surveillance murale (`cctv-camera`) | 0,15 × 0,15 × 0,35 | 64 | voyant (`lamp`) | Platine, bras, caisson à pare-soleil, objectif, voyant rouge qui s’allume | ⬜ |
-| Caméra dôme au plafond (`dome-camera`) | 0,20 × 0,12 × 0,20 | 136 | voyant (`lamp`) | Embase, dôme fumé, voyant rouge qui s’allume | ⬜ |
-| Téléphone d’urgence mural (`hotline-phone`) | 0,25 × 0,35 × 0,12 | 152 | voyant (`lamp`) | Boîtier rouge, combiné sur son crochet, cordon spiralé, étiquette, feu rouge qui s’allume | ⬜ |
-| Centrale d’alarme incendie (`fire-alarm-panel`) | 0,50 × 0,60 × 0,15 | 174 | voyant (`lamp`) | Écran lumineux, huit voyants de zone numérotés (zone 3 en alarme), boutons, serrure à clé | ⬜ |
-| Sirène à flash (`strobe-siren`) | 0,20 × 0,25 × 0,15 | 104 | voyant (`lamp`) | Socle rouge, diffuseur à anneaux, flash orange qui s’allume | ⬜ |
-| Onduleur (`ups-unit`) | 0,45 × 0,80 × 0,70 | 118 | voyant (`lamp`) | Tour noire sur patins, afficheur « 230 » et jauge de batterie qui s’allument, boutons, ouïes | ⬜ |
-| Barrière levante (`boom-barrier`) | 3,00 × 1,10 × 0,40 | 182 | voyant (`lamp`) | Coffret à porte, feu orange qui s’allume, pivot, lisse rouge et blanche posée sur sa fourche | ⬜ |
-| Portique de détection (`metal-detector`) | 0,90 × 2,20 × 0,70 | 108 | voyant (`lamp`) | Deux panneaux à rampes de LED (vert, orange, rouge), compteur « 07 », tapis de sol | ⬜ |
-| Scanner à bagages (`xray-scanner`) | 2,20 × 1,30 × 0,90 | 234 | voyant (`lamp`) | Tunnel à rideaux plombés, convoyeurs d’entrée et de sortie, bac avec un sac, écran d’opérateur à image radioscopique, arrêt d’urgence | ⬜ |
-| Guérite de gardien (`guard-booth`) | 1,40 × 2,40 × 1,40 | 202 | décor | Soubassement, poteaux d’angle, fenêtres en cadres seuls sur trois côtés, porte à hublot, toit à enseigne, bureau et écran à l’intérieur | ⬜ |
-| Chargeur de talkies-walkies (`radio-charger`) | 0,40 × 0,25 × 0,15 | 178 | voyant (`lamp`) | Socle à quatre logements et voyants (vert, orange, rouge), trois talkies-walkies, un logement vide | ⬜ |
-| Table à plans du site (`site-map-table`) | 1,40 × 0,95 × 1,00 | 278 | décor | Plan de cinq salles sous cadre, épingles de couleur, cercle rouge, règle et feutre | ⬜ |
+| Mur d’écrans de surveillance (`monitor-wall`) | 2,40 × 1,60 × 0,30 | 236 | voyant (`lamp`) | Pieds, montants, neuf écrans numérotés de 1 à 9 qui s’allument : couloirs, salles, clôture, mire | ✅ |
+| Pupitre de supervision (`supervision-desk`) | 2,40 × 1,20 × 1,00 | 244 | voyant (`lamp`) | Deux caissons, voile de fond, trois écrans (caméras, plan avec une alerte rouge, journal d’événements), claviers, joystick de caméra | ✅ |
+| Tableau synoptique du site (`mimic-board`) | 2,00 × 1,40 × 0,12 | 158 | voyant (`lamp`) | Plan de six salles, réseaux d’eau et d’électricité, voyants de salle (un rouge, un orange), titre, légende | ✅ |
+| Fauteuil d’opérateur (`operator-chair`) | 0,65 × 1,20 × 0,65 | 308 | décor | Piétement étoile, vérin, assise, haut dossier incliné à appui-tête, accoudoirs | ❌ retiré |
+| Pupitre de commande (`control-console`) | 0,90 × 1,10 × 0,70 | 298 | voyant (`lamp`) | Pupitre incliné : six boutons, arrêt d’urgence, trois inverseurs (un baissé), serrure à clé, cinq voyants ; trois cadrans | ✅ |
+| Baie radio (`radio-rack`) | 0,60 × 1,60 × 0,60 | 316 | voyant (`lamp`) | Deux émetteurs-récepteurs aux canaux « 14 » et « 27 » qui s’allument, alimentation à cadran, haut-parleur, micro à main suspendu | ✅ |
+| Casque-micro d’opérateur (`headset`) | 0,20 × 0,22 × 0,10 | 200 | objet (`item`) | Arceau rembourré, deux écouteurs, perche de micro | ✅ |
+| Registre de ronde (`patrol-clipboard`) | 0,35 × 0,45 × 0,04 | 126 | décor | Planchette à pince, feuille de ronde à colonnes, six passages cochés, crayon au bout d’une ficelle | ✅ |
+| Caméra de surveillance murale (`cctv-camera`) | 0,15 × 0,15 × 0,35 | 64 | voyant (`lamp`) | Platine, bras, caisson à pare-soleil, objectif, voyant rouge qui s’allume | ✅ |
+| Caméra dôme au plafond (`dome-camera`) | 0,20 × 0,12 × 0,20 | 136 | voyant (`lamp`) | Embase, dôme fumé, voyant rouge qui s’allume | ✅ |
+| Téléphone d’urgence mural (`hotline-phone`) | 0,25 × 0,35 × 0,12 | 152 | voyant (`lamp`) | Boîtier rouge, combiné sur son crochet, cordon spiralé, étiquette, feu rouge qui s’allume | ✅ |
+| Centrale d’alarme incendie (`fire-alarm-panel`) | 0,50 × 0,60 × 0,15 | 174 | voyant (`lamp`) | Écran lumineux, huit voyants de zone numérotés (zone 3 en alarme), boutons, serrure à clé | ✅ |
+| Sirène à flash (`strobe-siren`) | 0,20 × 0,25 × 0,15 | 104 | voyant (`lamp`) | Socle rouge, diffuseur à anneaux, flash orange qui s’allume | ✅ |
+| Onduleur (`ups-unit`) | 0,45 × 0,80 × 0,70 | 118 | voyant (`lamp`) | Tour noire sur patins, afficheur « 230 » et jauge de batterie qui s’allument, boutons, ouïes | ✅ |
+| Barrière levante (`boom-barrier`) | 3,00 × 1,10 × 0,40 | 182 | voyant (`lamp`) | Coffret à porte, feu orange qui s’allume, pivot, lisse rouge et blanche posée sur sa fourche | ✅ |
+| Portique de détection (`metal-detector`) | 0,90 × 2,20 × 0,70 | 108 | voyant (`lamp`) | Deux panneaux à rampes de LED (vert, orange, rouge), compteur « 07 », tapis de sol | ✅ |
+| Scanner à bagages (`xray-scanner`) | 2,20 × 1,30 × 0,90 | 234 | voyant (`lamp`) | Tunnel à rideaux plombés, convoyeurs d’entrée et de sortie, bac avec un sac, écran d’opérateur à image radioscopique, arrêt d’urgence | ✅ |
+| Guérite de gardien (`guard-booth`) | 1,40 × 2,40 × 1,40 | 202 | décor | Soubassement, poteaux d’angle, fenêtres en cadres seuls sur trois côtés, porte à hublot, toit à enseigne, bureau et écran à l’intérieur | ✅ |
+| Chargeur de talkies-walkies (`radio-charger`) | 0,40 × 0,25 × 0,15 | 178 | voyant (`lamp`) | Socle à quatre logements et voyants (vert, orange, rouge), trois talkies-walkies, un logement vide | ✅ |
+| Table à plans du site (`site-map-table`) | 1,40 × 0,95 × 1,00 | 278 | décor | Plan de cinq salles sous cadre, épingles de couleur, cercle rouge, règle et feutre | ✅ |
 
-Total du lot : 3 816 triangles pour vingt modèles, 191 en moyenne ; le plus lourd est la baie radio (316, sous le budget de 600).
+Total du lot : 3 816 triangles pour vingt modèles, 191 en moyenne ; le plus lourd est la baie radio (316, sous le budget de 600). Après revue : dix-neuf modèles, 3 508 triangles.
 
 Placement dans le Studio :
 
@@ -766,6 +766,46 @@ Limites du lot 19 :
 - Les caméras ne tournent pas ; la lisse de la barrière ne se lève pas.
 - Fenêtres de la guérite en cadres seuls, sans vitre.
 
+## Lot 20 : toit et extérieur technique, en revue
+
+Lancé le 2026-12-03 (« ok, lots suivant ? »), deuxième des pistes proposées ; reprend l’antenne relais et la parabole de la liste du concepteur. Sans doublon du climatiseur mural, de l’extracteur d’air, de la citerne, du récupérateur d’eau de pluie, du garde-corps, de l’échelle à crinoline ni du caillebotis. Aucune mécanique nouvelle : rien ne tourne (anémomètre, ventilateurs, manche à air). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (verdicts dans la collection `verdicts-decor-20`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Antenne relais (`relay-antenna`) | 0,90 × 3,20 × 0,90 | 456 | voyant (`lamp`) | Pylône en treillis sur plots béton, trois panneaux d’antenne, faisceau hertzien, feu d’obstacle rouge qui s’allume | ⬜ |
+| Parabole sur châssis lesté (`satellite-dish`) | 1,20 × 1,50 × 1,10 | 256 | décor | Châssis à quatre lests, mât et jambes de force, réflecteur incliné, bras et tête de réception, câble coaxial | ⬜ |
+| Paratonnerre (`lightning-rod`) | 0,30 × 2,20 × 0,30 | 114 | décor | Plot béton, mât effilé, tête à amorçage, pointe en cuivre, feuillard de descente jusqu’au toit | ⬜ |
+| Station météo (`weather-station`) | 0,70 × 2,00 × 0,70 | 464 | voyant (`lamp`) | Trépied, anémomètre à coupelles, girouette, abri à coupelles, pluviomètre, petit panneau solaire, enregistreur à afficheur « 12 » | ⬜ |
+| Panneau solaire sur châssis (`solar-panel`) | 1,70 × 1,00 × 1,10 | 142 | décor | Module incliné à cellules quadrillées, cadres en A sur bacs lestés, boîte de jonction et câble | ⬜ |
+| Onduleur solaire mural (`solar-inverter`) | 0,45 × 0,55 × 0,20 | 248 | voyant (`lamp`) | Boîtier à ailettes, afficheur « 3.2 » et trois voyants qui s’allument, sectionneur rouge sur fond jaune, presse-étoupes et gaines | ⬜ |
+| Groupe de climatisation de toiture (`rooftop-ac-unit`) | 1,60 × 1,10 × 0,90 | 358 | décor | Caisson sur longrines, batteries à ailettes, deux ventilateurs grillagés sur le dessus, coffret électrique étiqueté, liaisons frigorifiques | ⬜ |
+| Ventilation champignon (`mushroom-vent`) | 0,50 × 0,70 × 0,50 | 222 | décor | Bavette en plomb, conduit, grillage, quatre entretoises, chapeau conique | ⬜ |
+| Lanterneau (`skylight-dome`) | 1,10 × 0,55 × 1,10 | 66 | décor | Relevé d’étanchéité, costière, dôme opale à deux pans, vérin d’ouverture, étiquette | ⬜ |
+| Réservoir d’eau sur pylône (`water-tower`) | 1,30 × 2,60 × 1,30 | 430 | décor | Quatre pieds contreventés, plancher, cuve cerclée à toit conique, échelle, jauge graduée à flotteur orange, descente | ⬜ |
+| Passerelle de franchissement (`roof-walkway`) | 2,00 × 1,20 × 0,80 | 388 | décor | Deux volées de trois marches, palier au-dessus de deux tuyaux, limons, garde-corps jaunes des deux côtés | ⬜ |
+| Souche de cheminée en briques (`brick-chimney`) | 0,70 × 1,40 × 0,70 | 208 | décor | Bavette en plomb, briques à joints décalés, chapeau béton, deux mitrons en terre cuite noircis | ⬜ |
+| Exutoire de désenfumage (`smoke-vent`) | 1,00 × 0,80 × 1,00 | 100 | décor | Costière à bandeau rouge, capot ouvert sur sa charnière arrière, deux vérins à gaz, intérieur noir | ⬜ |
+| Ligne de vie (`lifeline`) | 2,40 × 0,60 × 0,25 | 218 | décor | Trois potelets sur platines, câble acier, absorbeur jaune, coulisseau et longe orange, plaque de point d’ancrage | ⬜ |
+| Tour aéroréfrigérante (`cooling-tower`) | 1,30 × 2,00 × 1,30 | 264 | décor | Socle, persiennes d’entrée d’air sur quatre côtés, porte de visite, virole de ventilateur grillagée, tuyaux d’eau | ⬜ |
+| Enseigne lumineuse de toit (`rooftop-sign`) | 2,60 × 1,30 × 0,50 | 114 | voyant (`lamp`) | Charpente sur lests, caisson noir, lettres « AGI-R » qui s’allument | ⬜ |
+| Gouttière et descente d’eau (`downpipe`) | 0,35 × 2,40 × 0,30 | 210 | décor | Bandeau, gouttière, col de cygne, descente à trois colliers, dauphin et dalle de rejet | ⬜ |
+| Pigeons (`pigeons`) | 0,90 × 0,30 × 0,50 | 455 | décor | Deux pigeons debout et un tassé, cou irisé, fientes | ⬜ |
+| Armoire technique extérieure (`outdoor-cabinet`) | 0,80 × 1,50 × 0,45 | 126 | voyant (`lamp`) | Socle béton, deux portes à ouïes et poignées, auvent, plaque « 12 », pictogramme électrique, trois voyants qui s’allument, gaine | ⬜ |
+| Manche à air (`windsock`) | 1,40 × 2,20 × 0,50 | 240 | décor | Platine, mât, potence et manche à bandes orange et blanches qui retombe légèrement | ⬜ |
+
+Total du lot : 5 079 triangles pour vingt modèles, 254 en moyenne ; le plus lourd est la station météo (464, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : onduleur solaire, gouttière et descente d’eau.
+
+Supports d’indices : afficheurs de la station météo (12) et de l’onduleur (3.2), plaque « 12 » de l’armoire, niveau de la jauge du réservoir, sens de la manche à air et de la girouette, lettres de l’enseigne, voyants de l’armoire et de l’onduleur.
+
+Limites du lot 20 :
+
+- Rien ne tourne ni ne bat au vent ; le capot de l’exutoire est figé ouvert.
+- Dôme du lanterneau opaque, sans vitre ; pas de ciel ni de sol de toiture fournis.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -778,7 +818,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (lot 19) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (lot 20) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer
@@ -790,7 +830,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Caméra de surveillance qui suit le joueur | capteur d’orientation (à créer), animation de suivi | Tête orientable, voyant rouge ; docs/21 § 5 | ⬜ |
 | Interphone ou haut-parleur mural | audio à créer | | ⬜ |
 | Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
-| Antenne relais, parabole | décor | Extérieur ou toit | ⬜ |
+| Antenne relais, parabole | décor | Extérieur ou toit | 🔁 lot 20 |
 | Paillasse, tabouret de labo, hotte aspirante, armoire à produits | décor | La table optique et l’établi existent | ⬜ |
 | Poste à souder, loupe sur bras articulé, multimètre | décor, `item` pour le multimètre | Poste à souder et multimètre repris, validés au second passage | ✅ lot 5 |
 | Rack de cartes électroniques, carte seule (objet) | décor, `item` pour la carte | La carte peut aller dans un socle | ✅ lot 5 |

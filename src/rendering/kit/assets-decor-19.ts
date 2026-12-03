@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb, type Mesher, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, darkSteel, digit, fitted, hazard, paper, rod, shades, skin, starBase, steel, stroke, white,
+  alarm, black, darkSteel, digit, fitted, hazard, paper, rod, shades, skin, steel, stroke, white,
   type Builder,
 } from './parts';
 
@@ -189,35 +189,6 @@ const mimicBoard: Builder = ({ body, light: lamp }, { size, color }) => {
   for (const [k, col] of [ledGreen, ledAmber, ledRed].entries()) {
     lamp.face([0.29 * w, y0 + (0.11 - 0.03 * k) * h, z + 3 * skin], [0.012 * w, 0.018 * h, 0], 2, 1, col);
     body.face([0.38 * w, y0 + (0.11 - 0.03 * k) * h, z + skin], [0.1 * w, 0.008 * h, 0], 2, 1, textInk);
-  }
-};
-
-/** 24-hour operator chair: five-star base, gas lift, padded seat, tall reclined back with headrest, armrests. */
-const operatorChair: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const hub = starBase(body, size, darkSteel);
-  const ys = y0 + 0.38 * h;
-  body.prism([0, 0, 0], 1, hub, ys, Math.min(0.025, 0.05 * Math.min(w, d)), 8, chrome);
-  const st = Math.min(0.08, 0.07 * h);
-  body.box([0, ys + st / 2, 0.02 * d], [0.8 * w, st, 0.8 * d], c.base);
-  const L = 0.5 * h;
-  const bt = Math.min(0.07, 0.08 * d);
-  const b = Math.atan(Math.min(0.15, 0.1 * d / L));
-  const up: Vec3 = [0, Math.cos(b), -Math.sin(b)];
-  const nrm: Vec3 = [0, Math.sin(b), Math.cos(b)];
-  const foot: Vec3 = [0, ys + st, -0.28 * d];
-  const along = (t: number): Vec3 => [0, foot[1] + up[1] * t, foot[2] + up[2] * t];
-  const back = along(0.38 * L);
-  body.orientedBox([0, back[1] - nrm[1] * bt / 2, back[2] - nrm[2] * bt / 2], [[1, 0, 0], up, nrm], [0.4 * w, 0.38 * L, bt / 2], c.base);
-  const head = along(0.88 * L);
-  body.orientedBox([0, head[1] - nrm[1] * bt / 2, head[2] - nrm[2] * bt / 2], [[1, 0, 0], up, nrm], [0.22 * w, 0.1 * L, bt / 2], c.dark);
-  const half = Math.min(0.012, 0.02 * w, 0.02 * d);
-  for (const s of [-1, 1]) {
-    const x = s * (0.4 * w - half);
-    rod(body, [x, ys + st, -0.05 * d], [x, ys + st + 0.15 * h, -0.05 * d], half, darkSteel);
-    body.box([x, ys + st + 0.15 * h + half, 0], [Math.min(0.06, 0.1 * w), 2 * half, 0.4 * d], black);
   }
 };
 
@@ -671,7 +642,7 @@ const siteMapTable: Builder = ({ body }, { size, color }) => {
 };
 
 export const decorLot19Builders = {
-  'monitor-wall': monitorWall, 'supervision-desk': supervisionDesk, 'mimic-board': mimicBoard, 'operator-chair': operatorChair,
+  'monitor-wall': monitorWall, 'supervision-desk': supervisionDesk, 'mimic-board': mimicBoard,
   'control-console': controlConsole, 'radio-rack': radioRack, headset, 'patrol-clipboard': patrolClipboard,
   'cctv-camera': cctvCamera, 'dome-camera': domeCamera, 'hotline-phone': hotlinePhone, 'fire-alarm-panel': fireAlarmPanel,
   'strobe-siren': strobeSiren, 'ups-unit': upsUnit, 'boom-barrier': boomBarrier, 'metal-detector': metalDetector,
