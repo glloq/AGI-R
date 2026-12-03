@@ -4,6 +4,7 @@ import { loadingSlot, nextPaint } from '../loading/browser';
 import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
+import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { AIM, HEAD, REST_AIM } from '../runtime/robot-body';
 import { PhotoProjection, type RobotPhoto, type SlideAdjust } from './robot-photo';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
@@ -114,7 +115,8 @@ export class View {
   private readonly roomLights: RoomLights;
   /** Lamps of a floor-plan room light only their own room (no light through walls). */
   private readonly roomMask: RoomLightMask;
-  private readonly lamp = new T.SpotLight(0xe0faff, 0, 4, Math.PI / 7, 0.6);
+  // Wider than the logical cone and range of the head lamp (content/light-shape.ts).
+  private readonly lamp = new T.SpotLight(0xe0faff, 0, visualRange(ROBOT_LAMP.range), visualAngle(ROBOT_LAMP.angle, HEAD_LAMP_PENUMBRA), HEAD_LAMP_PENUMBRA);
   private readonly beam = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({
     vertexColors: true, depthTest: true,
   }));
@@ -390,7 +392,6 @@ export class View {
     const lamp = robotLampEmitter([0, 0, 0], 0, head, aim);
     this.lamp.position.set(...lamp.origin);
     this.lamp.target.position.set(...lamp.origin.map((value, axis) => value + lamp.cone!.direction[axis]! * 2) as [number, number, number]);
-    this.lamp.angle = ROBOT_LAMP.angle;
   }
 
   /** Edit view lighting (work light, every lamp lit, or the room as it starts). */

@@ -66,11 +66,12 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [20-projecteur-a-disquette.md](20-projecteur-a-disquette.md) | Projecteur indépendant à disquette (schéma v22) : données, règles du monde, plafond partagé, rendu, scène du Lab, mesures, limites |
 | [21-profil-graphique-initial.md](21-profil-graphique-initial.md) | Profil graphique d'un premier lancement : ordre des règles, mesure, enregistrement gardé, mesures, écarts avec M2, limites |
 | [22-lampes-fixes-au-sommet.md](22-lampes-fixes-au-sommet.md) | Lampes sans ombre éclairées au sommet (LO-8) : règle par profil, shader et découpe du décor, mesures et variantes écartées, écarts avec l'ADR 0045, limites |
+| [23-parite-lumiere-logique-image.md](23-parite-lumiere-logique-image.md) | Forme visuelle des lampes dérivée de leur forme logique (LO-2) : règle, test de parité, mesures, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.
 
-Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md), [ADR 0055](../adr/0055-profil-graphique-initial.md), [ADR 0056](../adr/0056-lampes-fixes-au-sommet.md).
+Décisions : [ADR 0046](../adr/0046-ombres-une-lecture-et-reglages-moteur.md), [ADR 0047](../adr/0047-compilateur-de-niveau.md), [ADR 0048](../adr/0048-resolution-adaptative.md), [ADR 0049](../adr/0049-lumieres-sans-effet-mesure.md), [ADR 0050](../adr/0050-diagnostic-pourquoi.md), [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md), [ADR 0053](../adr/0053-objectifs-de-niveau-dans-les-donnees.md), [ADR 0054](../adr/0054-projecteur-a-disquette.md), [ADR 0055](../adr/0055-profil-graphique-initial.md), [ADR 0056](../adr/0056-lampes-fixes-au-sommet.md), [ADR 0057](../adr/0057-parite-lumiere-logique-image.md).
 
 ## Tests au dernier passage
 

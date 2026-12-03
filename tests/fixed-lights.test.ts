@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIXED_LIGHTS, followPlan, planLights } from '../src/content/light-budget';
+import { SPOT_PENUMBRA, visualAngle, visualRange } from '../src/content/light-shape';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema, type Entity } from '../src/content/room';
 import { FIXED_DECAY, patchFixedLights, patchScene, writeFixedLights } from '../src/rendering/fixed-lights';
@@ -248,9 +249,14 @@ describe('lampes de la salle sur le chemin fixe', () => {
     // Pitch −90°: straight down.
     expect(axis.y).toBeCloseTo(-1, 5);
     const shape = (shader.uniforms.agiFixedShape!.value as T.Vector4[])[0]!;
-    expect(shape.x).toBe(6);
-    expect(shape.y).toBeCloseTo(Math.cos(0.5), 6);
-    expect(shape.z).toBeCloseTo(Math.cos(0.5 * (1 - 0.35)), 6);
+    // The visual shape, wider than the logical one (range 6, half-angle 0.5): the same as the
+    // light of the renderer it stands for (content/light-shape.ts).
+    const reference = scene.children.find(child => (child as T.SpotLight).isSpotLight) as T.SpotLight;
+    expect(shape.x).toBe(reference.distance);
+    expect(shape.x).toBeCloseTo(visualRange(6), 9);
+    expect(shape.y).toBeCloseTo(Math.cos(reference.angle), 6);
+    expect(shape.y).toBeCloseTo(Math.cos(visualAngle(0.5, SPOT_PENUMBRA)), 6);
+    expect(shape.z).toBeCloseTo(Math.cos(reference.angle * (1 - reference.penumbra)), 6);
     expect(shape.z).toBeGreaterThan(shape.y);
   });
 });

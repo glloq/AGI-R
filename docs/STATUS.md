@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Forme visuelle des lampes dérivée de leur forme logique (LO-2) (2026-12-03)
+
+Base `fc1c8d8`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0057](adr/0057-parite-lumiere-logique-image.md). Détail : [docs/engine/23](engine/23-parite-lumiere-logique-image.md). Proposition B2 de [docs/38](38-audit-eclairage-ombres.md), constats H1 et H2 ; décision D30 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Implémenté et testé ; aspect à valider à l'œil, non qualifié sur matériel.**
+
+- **Défaut corrigé** : la logique éclaire un point dans un cône net et jusqu'à la portée ; l'image, donnée des mêmes nombres, était noire à ces deux limites. Un capteur au bord d'un cône ou en bout de portée était actif sans paraître éclairé.
+- **Règle** (`src/content/light-shape.ts`, pur) : le moteur de rendu reçoit un demi-angle élargi, calculé pour laisser exactement la moitié de la lumière au demi-angle logique, et une portée divisée par 0,8 (35 % de la lumière à la portée logique). Lampes de salle par pixel et au sommet, lampe du robot (pleine lumière dans 15,9° au lieu de 12°). Projections photo non concernées.
+- **Logique et données inchangées** : aucun fichier de `src/runtime` modifié, schéma v22, manifeste v2. Portée et angle du panneau « Sources lumineuses » restent ceux de la logique.
+- **Parité mesurée** (`tests/light-parity.test.ts`, points échantillonnés autour de quatre lampes) : points éclairés pour la logique et sombres à l'image (moins de 15 % de la lumière) : 13 à 20 % avant, **0 %** après. Aucun point non éclairé pour la logique ne garde plus de 60 % de la lumière. Les formules du moteur de rendu sont épinglées par le test.
+- **Cadence** (`draw-calls.mjs`, deux passes alternées, SwiftShader, **NON QUALIFIÉ**) : −7 à +8 % selon la scène et le profil, sans signe constant : aucun changement établi.
+- **Indices** : contraste des marquages 7,5 à 14,8 pour un seuil de 3 ; code au plafond −15 % (plafond plus clair autour de lui).
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 112 fichiers, 790 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **150 réussis, 0 échec, en 9,6 min**, sans adapter aucun test. `npm run bench:sim` non rejoué : simulation non touchée.
+- **Limites** : l'image n'est pas mesurée directement (paramètres donnés aux lumières et formules épinglées) ; toutes les salles changent d'aspect (spots environ 19 % plus larges, lampes portant 25 % plus loin) ; bande à demi éclairée sans effet logique autour du cône ; spots de plus d'environ 1,3 rad alignés en partie ; dans une salle sans plan d'étage, une lampe porte plus loin à travers une cloison (B4 non fait).
+- **Prochaines tâches** : B4 (masque de pièce des salles sans plan), LO-3 (veilleuses, langage lumineux), puis LO-4 à LO-7 et LO-9 selon mesure ; qualification matérielle (bloquée : aucun matériel).
+
 ## Lampes sans ombre éclairées au sommet (LO-8), manifeste v2 (2026-12-03)
 
 Base `05d5e62`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0056](adr/0056-lampes-fixes-au-sommet.md). Détail, mesures et limites : [docs/engine/22](engine/22-lampes-fixes-au-sommet.md). Lot LO-8 de [docs/38](38-audit-eclairage-ombres.md), § 4 de l'ADR 0045, décision D29 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md). **Implémenté et testé ; non qualifié sur matériel.**

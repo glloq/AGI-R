@@ -252,6 +252,10 @@ Détail, variantes et tableaux : [22 § 6](22-lampes-fixes-au-sommet.md). `tools
 
 Lecture : aucun gain de cadence établi en rendu logiciel, qui paie les sommets au prix des pixels ; le gain mesuré est que toutes les lampes éclairent, à coût égal. L'économie par pixel sur carte graphique reste à mesurer.
 
+## 14. Forme visuelle des lampes dérivée de leur forme logique (LO-2, D30)
+
+Détail : [23 § 5](23-parite-lumiere-logique-image.md). Parité, sans rendu (`tests/light-parity.test.ts`) : part des points éclairés pour la logique qui gardaient moins de 15 % de la lumière à l'image, 13 à 20 % avant, 0 % après. Cadence (`draw-calls.mjs`, deux passes alternées entre `fc1c8d8` et ce lot, rendu logiciel, **NON QUALIFIÉ**, `data/draw-calls-lo2-*.json`) : −7 à +8 % selon la scène et le profil, sans signe constant : aucun changement établi. Contraste des indices : 7,5 à 14,8 pour un seuil de 3 (code au plafond −15 %).
+
 ## Ce qui reste à mesurer
 
 | Mesure | État |

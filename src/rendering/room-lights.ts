@@ -3,6 +3,7 @@ import type { Entity } from '../content/room';
 import { followPlan, LIGHT_BUDGET, planLights, type LightPlan, type LightProfile } from '../content/light-budget';
 import { gridRoom, roomGrid, type RoomGrid } from './room-mask';
 import { FIXED_DECAY, patchScene, writeFixedLights, type FixedLight } from './fixed-lights';
+import { SPOT_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
 import { lightDirection } from '../runtime/lighting';
 import type { World } from '../runtime/world';
 import type { LampShadowRule } from '../content/engine-settings';
@@ -24,8 +25,6 @@ export interface ShadowPlan {
  */
 const CANDELA_PER_POWER = { point: 9, spot: 16 } as const;
 const DECAY = FIXED_DECAY;
-/** Soft edge of a spot's cone (share of its angle). */
-const PENUMBRA = 0.35;
 
 interface RoomLight {
   readonly entity: Entity;
@@ -74,8 +73,11 @@ export class RoomLights {
       const color = new T.Color(entity.color);
       let light: T.PointLight | T.SpotLight;
       let spot: FixedLight['spot'];
+      const reach = visualRange(mechanism.range);
       if (mechanism.kind === 'spot') {
-        const lamp = new T.SpotLight(color, 0, mechanism.range, mechanism.angle, PENUMBRA, DECAY);
+        // Wider than the logical cone and range: their limits fall in the middle of the fade.
+        const angle = visualAngle(mechanism.angle, SPOT_PENUMBRA);
+        const lamp = new T.SpotLight(color, 0, reach, angle, SPOT_PENUMBRA, DECAY);
         const [dx, dy, dz] = lightDirection(mechanism);
         lamp.target.position.set(entity.position[0] + dx, entity.position[1] + dy, entity.position[2] + dz);
         lamp.shadow.bias = -0.0005;
@@ -84,14 +86,14 @@ export class RoomLights {
         scene.add(lamp.target);
         light = lamp;
         // The cone as the renderer gives it to its shaders (WebGLLights: coneCos, penumbraCos).
-        spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(mechanism.angle), penumbraCos: Math.cos(mechanism.angle * (1 - PENUMBRA)) };
+        spot = { axis: new T.Vector3(dx, dy, dz).normalize(), coneCos: Math.cos(angle), penumbraCos: Math.cos(angle * (1 - SPOT_PENUMBRA)) };
       } else {
-        const point = new T.PointLight(color, 0, mechanism.range, DECAY);
+        const point = new T.PointLight(color, 0, reach, DECAY);
         // A point light's shadow is a cube (six views): rendered only when something moved.
         point.shadow.bias = -0.002;
         point.shadow.normalBias = 0.03;
         point.shadow.camera.near = 0.05;
-        point.shadow.camera.far = mechanism.range;
+        point.shadow.camera.far = reach;
         light = point;
       }
       // Ceiling panels and bulbs emit just below their housing.
@@ -101,7 +103,7 @@ export class RoomLights {
       scene.add(light);
       const room = this.grid ? gridRoom(this.grid, entity.position[0], entity.position[2]) : 0;
       this.lights.push({
-        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: mechanism.range, spot, room },
+        entity, light, room, fixed: false, still: { position: light.position, color: new T.Color(), range: reach, spot, room },
         intensity: mechanism.intensity * CANDELA_PER_POWER[mechanism.kind],
         wantsShadow: mechanism.shadows, clue: mechanism.kind === 'spot' && mechanism.shadows,
         group: `${mechanism.kind}|${mechanism.shadows}`,
