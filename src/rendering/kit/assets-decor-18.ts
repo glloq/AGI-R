@@ -79,14 +79,13 @@ const bunkBed: Builder = ({ body }, { size, color }) => {
     ends(y);
   }
   body.box([xg, (yUp + rh / 2 + h / 2) / 2, d / 2 - pd / 2], [pw, h / 2 - yUp - rh / 2, pd], c.base);
-  // Ladder hooked over the top rail, rungs evenly spaced up to it.
+  // Ladder fixed to the side rail of the top bunk, rungs evenly spaced up to it.
   const half = Math.min(0.012, 0.3 * pd, 0.01 * h);
   const zl = d / 2 - pd / 2;
   const [xa, xb] = [xg + 0.06 * w, w / 2 - pw - 0.03 * w];
-  const yh = h / 2 - half;
-  for (const x of [xa, xb]) rod(body, [x, y0 + half, zl], [x, yh, zl], half, c.dark);
-  for (let k = 1; k <= 5; k++) {
-    const y = y0 + k * (yh - y0) / 6;
+  for (const x of [xa, xb]) rod(body, [x, y0 + half, zl], [x, yUp, zl], half, c.dark);
+  for (let k = 1; k <= 4; k++) {
+    const y = y0 + k * (yUp - y0) / 5;
     rod(body, [xa, y, zl], [xb, y, zl], half, c.dark);
   }
 };
