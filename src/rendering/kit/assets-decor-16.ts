@@ -12,24 +12,24 @@ import {
  * of their support, nothing floats. Plants are faceted mounds and leaf plates, never alpha cut-outs.
  */
 
-const soil = rgb('#4a3526');
+export const soil = rgb('#4a3526');
 const terracotta = rgb('#c0643a');
 const leaf = grass;
-const leafLight = rgb('#6fb55a');
-const growLed = rgb('#e06be0');
-const tomato = rgb('#d23a2a');
-const galv = rgb('#a9b3b8');
+export const leafLight = rgb('#6fb55a');
+export const growLed = rgb('#e06be0');
+export const tomato = rgb('#d23a2a');
+export const galv = rgb('#a9b3b8');
 const hoseGreen = rgb('#2f8a3a');
-const water = rgb('#5d8fa8');
-const frosted = rgb('#d9e4e8');
-const flower = rgb('#e985b8');
+export const water = rgb('#5d8fa8');
+export const frosted = rgb('#d9e4e8');
+export const flower = rgb('#e985b8');
 const alarmRed = rgb('#c0392b');
 
 /** Bounds [a, b] mirrored to the left side when `side` is −1. */
-const mirrored = (side: number, a: number, b: number) => (side > 0 ? [a, b] : [-b, -a]) as [number, number];
+export const mirrored = (side: number, a: number, b: number) => (side > 0 ? [a, b] : [-b, -a]) as [number, number];
 
 /** Round flower pot standing on y0 at (x, z): tapered body, rolled rim, soil; returns the soil height. */
-function pot(m: Mesher, x: number, z: number, y0: number, r: number, h: number, color: RGB, seg = 8): number {
+export function pot(m: Mesher, x: number, z: number, y0: number, r: number, h: number, color: RGB, seg = 8): number {
   m.prism([x, 0, z], 1, y0, y0 + 0.8 * h, 0.72 * r, seg, color, 0.92 * r);
   m.prism([x, 0, z], 1, y0 + 0.8 * h, y0 + h, r, seg, color);
   m.disc([x, y0 + h + skin, z], 1, 0.84 * r, seg, soil, 1);
@@ -37,7 +37,7 @@ function pot(m: Mesher, x: number, z: number, y0: number, r: number, h: number, 
 }
 
 /** Leafy mound standing on y at (x, z): flared dark base and a lighter heart (lettuce, foliage). */
-function mound(m: Mesher, x: number, z: number, y: number, s: number, height: number) {
+export function mound(m: Mesher, x: number, z: number, y: number, s: number, height: number) {
   m.frustum([x, y + 0.25 * height, z], [0.6 * s, 0.5 * height, 0.6 * s], [s, s], leaf);
   m.frustum([x, y + 0.75 * height, z], [0.9 * s, 0.5 * height, 0.9 * s], [0.4 * s, 0.4 * s], leafLight);
 }

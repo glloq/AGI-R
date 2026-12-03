@@ -569,7 +569,7 @@ Demandé par le concepteur le 2026-12-03 (« d’autres assets », thème choisi
 | Chaise de réunion (`meeting-chair`) | 0,55 × 0,85 × 0,55 | 146 | décor | Piètement luge chromé, assise et dossier rembourrés, accoudoirs | ✅ |
 | Vidéoprojecteur au plafond (`ceiling-projector`) | 0,40 × 0,50 × 0,35 | 94 | voyant (`lamp`) | Platine, tube de descente, berceau, objectif qui s’allume, ouïes | ✅ |
 | Paperboard (`flipchart`) | 0,70 × 1,80 × 0,60 | 94 | décor | Trépied, bloc de papier avec histogramme à quatre barres, pince, auget, feuilles rabattues derrière | ✅ |
-| Écran de visioconférence (`video-conference-screen`) | 1,40 × 0,95 × 0,12 | 54 | voyant (`lamp`) | Refait : un seul plan d’écran qui s’allume, sans visages ; on y pose une image (marquage `decal`, image ou œuvre, environ 1,34 × 0,72 m). Caméra au-dessus, barre de son dessous | 🔁 lot 16 |
+| Écran de visioconférence (`video-conference-screen`) | 1,40 × 0,95 × 0,12 | 54 | voyant (`lamp`) | Refait : un seul plan d’écran qui s’allume, sans visages ; on y pose une image (marquage `decal`, image ou œuvre, environ 1,34 × 0,72 m). Caméra au-dessus, barre de son dessous | ✅ lot 16 |
 | Pupitre d’orateur (`lectern`) | 0,60 × 1,20 × 0,50 | 78 | décor | Façade évasée à bandeau bleu, tablette inclinée, micro col-de-cygne, socle | ✅ |
 | Écran de réservation de salle (`room-booking-panel`) | 0,30 × 0,22 × 0,04 | 78 | voyant (`lamp`) | Heure « 14:30 », bandeau d’état vert, liserés lumineux | ✅ |
 | Plateau carafe et verres (`carafe-tray`) | 0,40 × 0,30 × 0,40 | 256 | décor | Plateau rond, carafe, quatre verres sur sous-verres | ✅ |
@@ -603,32 +603,32 @@ Limites du lot 15 :
 - Le téléphone est un décor fixe ; il pourra devenir un objet (`item`) si une énigme le demande.
 - Le tripode du tourniquet ne tourne pas.
 
-## Lot 16 : serre et jardin intérieur, en revue
+## Lot 16 : serre et jardin intérieur, validé
 
-Lancé le 2026-12-03 sur « plus d’assets », dans la piste « serre » de la proposition sur les pièces peu couvertes ; sans doublon de la plante en pot, de la sansevière, du cactus ni des herbes dans une fissure. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (verdicts dans la collection `verdicts-decor-16`), avec l’écran de visioconférence refait du lot 15.
+Lancé le 2026-12-03 sur « plus d’assets », dans la piste « serre » de la proposition sur les pièces peu couvertes ; sans doublon de la plante en pot, de la sansevière, du cactus ni des herbes dans une fissure. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (verdicts dans la collection `verdicts-decor-16`), avec l’écran de visioconférence refait du lot 15. Validé le 2026-12-03 : dix-neuf « OK » sur la page, le régulateur climatique et le meuble à graines par message ([compte rendu](reviews/2026-12-03-lot-16-nouveaux-modeles.json)).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Étagère de culture à LED (`grow-shelf`) | 1,20 × 1,80 × 0,50 | 384 | voyant (`lamp`) | Quatre niveaux acier, six plaques de semis, barres LED magenta qui s’allument sous chaque niveau | ⬜ |
-| Plaque de semis (`seedling-tray`) | 0,50 × 0,12 × 0,30 | 366 | décor | Vingt-quatre alvéoles, plants de hauteurs inégales à deux feuilles, trois alvéoles vides | ⬜ |
-| Arrosoir (`watering-can`) | 0,45 × 0,30 × 0,18 | 154 | objet (`item`) | Arrosoir galvanisé, long bec et pomme, anse en arc | ⬜ |
-| Dévidoir de tuyau (`hose-reel`) | 0,50 × 0,70 × 0,40 | 252 | décor | Chariot en A, tambour de tuyau vert, manivelle, tuyau jusqu’au pistolet | ⬜ |
-| Établi de rempotage (`potting-bench`) | 1,40 × 1,30 × 0,60 | 468 | décor | Plateau à lattes, tas de terreau, trois pots dont un planté, transplantoir, dosseret et étagère, pots empilés dessous | ⬜ |
-| Sacs de terreau (`soil-bags`) | 0,80 × 0,45 × 0,60 | 72 | décor | Trois sacs imprimés, celui du dessus ouvert, terre renversée | ⬜ |
-| Pots en terre cuite (`terracotta-pots`) | 0,45 × 0,40 × 0,45 | 296 | décor | Pile de pots emboîtés, pot couché, soucoupes empilées | ⬜ |
-| Bac potager surélevé (`raised-bed`) | 1,40 × 0,70 × 0,70 | 312 | décor | Planches et poteaux, deux rangs de salades, un rang de fanes de carottes | ⬜ |
-| Tour hydroponique (`hydroponic-rack`) | 1,20 × 1,60 × 0,50 | 504 | décor | Quatre gouttières PVC, seize salades, réservoir, colonne de pompe et retours | ⬜ |
-| Lampe horticole suspendue (`grow-lamp`) | 1,20 × 0,60 × 0,30 | 150 | voyant (`lamp`) | Boîtier, alimentation, trois barres LED magenta qui s’allument, suspentes en V | ⬜ |
-| Régulateur climatique (`climate-controller`) | 0,35 × 0,30 × 0,06 | 82 | voyant (`lamp`) | Écran lumineux : température « 24 » et humidité « 68 » avec pictogrammes, trois boutons | ⬜ |
-| Brouette (`wheelbarrow`) | 0,60 × 0,60 × 1,30 | 188 | bloc poussable (`push-block`) | Caisse pleine de terre, roue, cadre tubulaire, béquilles et poignées | ⬜ |
-| Râtelier d’outils de jardin (`garden-tools-rack`) | 1,00 × 1,20 × 0,12 | 224 | décor | Râteau, bêche, fourche et binette accrochés à une barre | ⬜ |
-| Pied de tomates tuteuré (`tomato-plant`) | 0,50 × 1,40 × 0,50 | 410 | décor | Grand pot, trois tuteurs liés, tige en zigzag, feuilles, tomates mûres et vertes | ⬜ |
-| Composteur à lattes (`compost-bin`) | 0,80 × 0,80 × 0,80 | 212 | décor | Lattes (celle du haut à l’avant retirée), compost, épluchures, fourche plantée | ⬜ |
-| Récupérateur d’eau de pluie (`rain-barrel`) | 0,55 × 0,95 × 0,55 | 224 | décor | Fût cerclé sur parpaings, descente de gouttière, robinet, tube de niveau (eau aux deux tiers) | ⬜ |
-| Meuble à graines (`seed-cabinet`) | 0,80 × 1,00 × 0,40 | 218 | décor | Seize tiroirs étiquetés à pastille de couleur, un tiroir tiré avec des sachets | ⬜ |
-| Ventilateur de serre (`greenhouse-fan`) | 0,60 × 0,60 × 0,30 | 162 | décor | Caisson carré, moteur sur traverses, trois pales, grille | ⬜ |
-| Chariot à plantes (`plant-trolley`) | 0,56 × 1,80 × 1,30 | 480 | bloc poussable (`push-block`) | Chariot galvanisé à roulettes, deux étagères, dix plantes en godet dont certaines fleuries | ⬜ |
-| Station de solution nutritive (`nutrient-tank`) | 0,60 × 1,00 × 0,50 | 388 | voyant (`lamp`) | Cuve à tube de niveau, trois pompes doseuses à voyant, afficheur pH « 6.2 » qui s’allume, trois bidons | ⬜ |
+| Étagère de culture à LED (`grow-shelf`) | 1,20 × 1,80 × 0,50 | 384 | voyant (`lamp`) | Quatre niveaux acier, six plaques de semis, barres LED magenta qui s’allument sous chaque niveau | ✅ |
+| Plaque de semis (`seedling-tray`) | 0,50 × 0,12 × 0,30 | 366 | décor | Vingt-quatre alvéoles, plants de hauteurs inégales à deux feuilles, trois alvéoles vides | ✅ |
+| Arrosoir (`watering-can`) | 0,45 × 0,30 × 0,18 | 154 | objet (`item`) | Arrosoir galvanisé, long bec et pomme, anse en arc | ✅ |
+| Dévidoir de tuyau (`hose-reel`) | 0,50 × 0,70 × 0,40 | 252 | décor | Chariot en A, tambour de tuyau vert, manivelle, tuyau jusqu’au pistolet | ✅ |
+| Établi de rempotage (`potting-bench`) | 1,40 × 1,30 × 0,60 | 468 | décor | Plateau à lattes, tas de terreau, trois pots dont un planté, transplantoir, dosseret et étagère, pots empilés dessous | ✅ |
+| Sacs de terreau (`soil-bags`) | 0,80 × 0,45 × 0,60 | 72 | décor | Trois sacs imprimés, celui du dessus ouvert, terre renversée | ✅ |
+| Pots en terre cuite (`terracotta-pots`) | 0,45 × 0,40 × 0,45 | 296 | décor | Pile de pots emboîtés, pot couché, soucoupes empilées | ✅ |
+| Bac potager surélevé (`raised-bed`) | 1,40 × 0,70 × 0,70 | 312 | décor | Planches et poteaux, deux rangs de salades, un rang de fanes de carottes | ✅ |
+| Tour hydroponique (`hydroponic-rack`) | 1,20 × 1,60 × 0,50 | 504 | décor | Quatre gouttières PVC, seize salades, réservoir, colonne de pompe et retours | ✅ |
+| Lampe horticole suspendue (`grow-lamp`) | 1,20 × 0,60 × 0,30 | 150 | voyant (`lamp`) | Boîtier, alimentation, trois barres LED magenta qui s’allument, suspentes en V | ✅ |
+| Régulateur climatique (`climate-controller`) | 0,35 × 0,30 × 0,06 | 82 | voyant (`lamp`) | Écran lumineux : température « 24 » et humidité « 68 » avec pictogrammes, trois boutons | ✅ |
+| Brouette (`wheelbarrow`) | 0,60 × 0,60 × 1,30 | 188 | bloc poussable (`push-block`) | Caisse pleine de terre, roue, cadre tubulaire, béquilles et poignées | ✅ |
+| Râtelier d’outils de jardin (`garden-tools-rack`) | 1,00 × 1,20 × 0,12 | 224 | décor | Râteau, bêche, fourche et binette accrochés à une barre | ✅ |
+| Pied de tomates tuteuré (`tomato-plant`) | 0,50 × 1,40 × 0,50 | 410 | décor | Grand pot, trois tuteurs liés, tige en zigzag, feuilles, tomates mûres et vertes | ✅ |
+| Composteur à lattes (`compost-bin`) | 0,80 × 0,80 × 0,80 | 212 | décor | Lattes (celle du haut à l’avant retirée), compost, épluchures, fourche plantée | ✅ |
+| Récupérateur d’eau de pluie (`rain-barrel`) | 0,55 × 0,95 × 0,55 | 224 | décor | Fût cerclé sur parpaings, descente de gouttière, robinet, tube de niveau (eau aux deux tiers) | ✅ |
+| Meuble à graines (`seed-cabinet`) | 0,80 × 1,00 × 0,40 | 218 | décor | Seize tiroirs étiquetés à pastille de couleur, un tiroir tiré avec des sachets | ✅ |
+| Ventilateur de serre (`greenhouse-fan`) | 0,60 × 0,60 × 0,30 | 162 | décor | Caisson carré, moteur sur traverses, trois pales, grille | ✅ |
+| Chariot à plantes (`plant-trolley`) | 0,56 × 1,80 × 1,30 | 480 | bloc poussable (`push-block`) | Chariot galvanisé à roulettes, deux étagères, dix plantes en godet dont certaines fleuries | ✅ |
+| Station de solution nutritive (`nutrient-tank`) | 0,60 × 1,00 × 0,50 | 388 | voyant (`lamp`) | Cuve à tube de niveau, trois pompes doseuses à voyant, afficheur pH « 6.2 » qui s’allume, trois bidons | ✅ |
 
 Total du lot : 5 546 triangles pour vingt modèles, 277 en moyenne ; le plus lourd est la tour hydroponique (504, sous le budget de 600).
 
@@ -644,6 +644,46 @@ Limites du lot 16 :
 - Feuillages en volumes facettés et en plaques, sans découpe transparente.
 - Rien ne pousse, ne coule ni ne tourne ; seules les LED et les écrans s’allument.
 
+## Lot 17 : agriculture hydroponique, en revue
+
+Lancé le 2026-12-03 sur « plus d’assets agriculture hydroponie », à la suite de la serre du lot 16 ; sans doublon de l’étagère à LED, de la tour hydroponique, de la lampe horticole, de la station nutritive ni de la plaque de semis. Aucune mécanique nouvelle. Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (verdicts dans la collection `verdicts-decor-17`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Table NFT à gouttières (`nft-table`) | 2,40 × 1,00 × 1,20 | 406 | décor | Six gouttières blanches en pente sur un banc acier, salades en rang, rampe d’alimentation et gouttière de reprise | ⬜ |
+| Bassin à radeaux flottants (`dwc-raft-bed`) | 2,00 × 0,50 × 1,00 | 278 | décor | Bac doublé, eau nutritive, deux radeaux de salades, bulles d’aération | ⬜ |
+| Tour aéroponique (`aeroponic-tower`) | 0,60 × 1,80 × 0,60 | 382 | décor | Réservoir, colonne blanche à vingt-quatre poches de culture en spirale décalée | ⬜ |
+| Table à marée (`ebb-flow-table`) | 1,60 × 0,90 × 1,00 | 304 | décor | Bac inondable sur pieds avec film d’eau, six plantes en pot, réservoir et tuyaux dessous | ⬜ |
+| Armoire de germination (`germination-cabinet`) | 0,80 × 1,80 × 0,60 | 238 | voyant (`lamp`) | Carcasse acier, porte en cadre seul, quatre plateaux de pousses, réglettes LED et afficheur d’humidité « 85 » qui s’allument | ⬜ |
+| Palette de laine de roche (`rockwool-pallet`) | 1,20 × 1,00 × 0,80 | 130 | décor | Palette bois, six ballots imprimés, celui du dessus ouvert sur sa grille de cubes | ⬜ |
+| Testeur de pH de poche (`ph-meter`) | 0,05 × 0,20 × 0,03 | 76 | objet (`item`) | Sonde, boîtier, écran gris-vert « 5.8 », deux boutons | ⬜ |
+| Cuve IBC de 1 000 L (`ibc-tank`) | 1,20 × 1,15 × 1,00 | 316 | décor | Palette plastique, cuve dépolie avec niveau d’eau et graduations, bouchon, vanne de vidange, cage galvanisée | ⬜ |
+| Refroidisseur d’eau (`water-chiller`) | 0,70 × 0,80 × 0,50 | 156 | décor | Caisson sur pieds, ventilateur sous grille sur le dessus, ouïes latérales, afficheur « 18 », piquages colorés | ⬜ |
+| Station de filtration UV (`uv-filter-skid`) | 1,20 × 1,20 × 0,60 | 360 | voyant (`lamp`) | Filtre à sable avec vanne et manomètre, pompe, stérilisateur UV dont la fenêtre s’allume, coffret de commande | ⬜ |
+| Chariot de récolte (`harvest-cart`) | 0,60 × 1,00 × 1,20 | 392 | bloc poussable (`push-block`) | Plateau à roulettes et poignée, trois caisses dont deux pleines de salades | ⬜ |
+| Caisses de récolte (`harvest-crates`) | 0,60 × 0,50 × 0,40 | 200 | décor | Deux caisses empilées, celle du haut pleine de salades | ⬜ |
+| Plateaux de micro-pousses (`microgreens-trays`) | 0,55 × 0,30 × 0,30 | 138 | décor | Trois plateaux empilés, celui du haut en tapis vert dense | ⬜ |
+| Étagère de culture de champignons (`mushroom-rack`) | 1,00 × 1,80 × 0,50 | 432 | décor | Rayonnage acier, sacs de substrat à grappes de pleurotes, rampe de brumisation sous le haut | ⬜ |
+| Ruche de pollinisation (`beehive`) | 0,55 × 0,75 × 0,45 | 116 | décor | Support, planche d’envol et entrée, corps et hausse, toit lesté d’une brique, quelques abeilles | ⬜ |
+| Gouttière de fraisiers (`strawberry-gutter`) | 1,60 × 1,20 × 0,40 | 294 | décor | Gouttière sur deux pieds en T, sac de culture, cinq fraisiers à fleurs blanches, fraises pendantes, goutte-à-goutte | ⬜ |
+| Semoir de plaques (`tray-seeder`) | 1,40 × 1,30 × 0,60 | 228 | décor | Bâti sur pieds, convoyeur à deux plaques (une semée), trémie sur portique, tambour, coffret | ⬜ |
+| Collecteur d’irrigation (`irrigation-manifold`) | 1,20 × 0,90 × 0,20 | 388 | décor | Panneau mural : arrivée, filtre, manomètre, débitmètre « 12 », quatre vannes de zone (la 2 fermée) à étiquettes numérotées | ⬜ |
+| Perche de sonde climatique (`climate-sensor-pole`) | 0,40 × 1,80 × 0,40 | 194 | voyant (`lamp`) | Socle lesté, mât, abri de sonde sur bras, enregistreur à lecture « 23 » qui s’allume, petit panneau solaire | ⬜ |
+| Bassin d’aquaponie (`aquaponic-tank`) | 1,20 × 0,90 × 0,70 | 222 | décor | Bac à poissons avec bulles, bac de billes d’argile sur pieds, colonne de pompe et siphon de retour | ⬜ |
+
+Total du lot : 5 250 triangles pour vingt modèles, 262 en moyenne ; le plus lourd est l’étagère à champignons (432, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au mur : collecteur d’irrigation.
+
+Supports d’indices : vanne de zone fermée et étiquettes numérotées du collecteur, débitmètre, pH du testeur (5.8), humidité de l’armoire (85), température du refroidisseur (18) et de la sonde (23), niveau de la cuve IBC.
+
+Limites du lot 17 :
+
+- Eau, plastique dépoli et cuve en volumes opaques ; pas de réfraction (le poisson est vu par le dessus).
+- Rien ne coule, ne tourne ni ne vole ; seules les LED, la fenêtre UV et les afficheurs s’allument.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -656,7 +696,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : lot 16) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : lot 17) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

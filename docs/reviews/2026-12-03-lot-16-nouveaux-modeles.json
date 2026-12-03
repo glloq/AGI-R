@@ -1,0 +1,93 @@
+{
+  "batch": "decor-16",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "a497996",
+  "source": "https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5 (collection verdicts-decor-16)",
+  "models": {
+    "kit-climate-controller": {
+      "status": "ok",
+      "note": "Validé par message (« ok, plus d’assets agriculture hydroponie »), sans verdict sur la page."
+    },
+    "kit-compost-bin": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-garden-tools-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-greenhouse-fan": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-grow-lamp": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-grow-shelf": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hose-reel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-hydroponic-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-nutrient-tank": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-plant-trolley": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-potting-bench": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rain-barrel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-raised-bed": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-seed-cabinet": {
+      "status": "ok",
+      "note": "Validé par message (« ok, plus d’assets agriculture hydroponie »), sans verdict sur la page."
+    },
+    "kit-seedling-tray": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-soil-bags": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-terracotta-pots": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tomato-plant": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-video-conference-screen": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-watering-can": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wheelbarrow": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

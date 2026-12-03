@@ -105,6 +105,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'soil-bags': '#3d6b35', 'terracotta-pots': '#c0643a', 'raised-bed': '#9a7650', 'hydroponic-rack': '#2a6fb8', 'grow-lamp': '#2c343a',
   'climate-controller': '#e4e6e8', wheelbarrow: '#2e7d4f', 'garden-tools-rack': '#8a6440', 'tomato-plant': '#3f8f4a', 'compost-bin': '#8a6440',
   'rain-barrel': '#2e6b3f', 'seed-cabinet': '#9a7650', 'greenhouse-fan': '#c9ced2', 'plant-trolley': '#a9b3b8', 'nutrient-tank': '#5f6b75',
+  'nft-table': '#5f6b75', 'dwc-raft-bed': '#2c343a', 'aeroponic-tower': '#2c343a', 'ebb-flow-table': '#2c343a', 'germination-cabinet': '#c9ced2',
+  'rockwool-pallet': '#cfd8c8', 'ph-meter': '#e4e6e8', 'ibc-tank': '#5f6b75', 'water-chiller': '#d6dade', 'uv-filter-skid': '#2a5f9e',
+  'harvest-cart': '#2a6fb8', 'harvest-crates': '#2e7d4f', 'microgreens-trays': '#1b1f23', 'mushroom-rack': '#a9b3b8', beehive: '#e2b13c',
+  'strawberry-gutter': '#2c343a', 'tray-seeder': '#5f6b75', 'irrigation-manifold': '#8f989f', 'climate-sensor-pole': '#e4e6e8', 'aquaponic-tank': '#2a5f9e',
 };
 
 const logic: MechanismType[] = [
@@ -525,6 +529,27 @@ export const kitAssets = {
   'greenhouse-fan': { label: 'Ventilateur de serre', size: [0.6, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
   'plant-trolley': { label: 'Chariot à plantes', size: [0.56, 1.8, 1.3], category: 'décor', mechanisms: ['push-block'], decor: true },
   'nutrient-tank': { label: 'Station de solution nutritive', size: [0.6, 1, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  // Lot 17 : agriculture hydroponique (docs/38).
+  'nft-table': { label: 'Table NFT à gouttières', size: [2.4, 1, 1.2], category: 'décor', mechanisms: [], decor: true },
+  'dwc-raft-bed': { label: 'Bassin à radeaux flottants', size: [2, 0.5, 1], category: 'décor', mechanisms: [], decor: true },
+  'aeroponic-tower': { label: 'Tour aéroponique', size: [0.6, 1.8, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'ebb-flow-table': { label: 'Table à marée', size: [1.6, 0.9, 1], category: 'décor', mechanisms: [], decor: true },
+  'germination-cabinet': { label: 'Armoire de germination', size: [0.8, 1.8, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'rockwool-pallet': { label: 'Palette de laine de roche', size: [1.2, 1, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'ph-meter': { label: 'Testeur de pH de poche', size: [0.05, 0.2, 0.03], category: 'décor', mechanisms: ['item'], decor: true },
+  'ibc-tank': { label: 'Cuve IBC de 1 000 L', size: [1.2, 1.15, 1], category: 'décor', mechanisms: [], decor: true },
+  'water-chiller': { label: 'Refroidisseur d’eau', size: [0.7, 0.8, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'uv-filter-skid': { label: 'Station de filtration UV', size: [1.2, 1.2, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'harvest-cart': { label: 'Chariot de récolte', size: [0.6, 1, 1.2], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'harvest-crates': { label: 'Caisses de récolte', size: [0.6, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'microgreens-trays': { label: 'Plateaux de micro-pousses', size: [0.55, 0.3, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'mushroom-rack': { label: 'Étagère de culture de champignons', size: [1, 1.8, 0.5], category: 'décor', mechanisms: [], decor: true },
+  beehive: { label: 'Ruche de pollinisation', size: [0.55, 0.75, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'strawberry-gutter': { label: 'Gouttière de fraisiers', size: [1.6, 1.2, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'tray-seeder': { label: 'Semoir de plaques', size: [1.4, 1.3, 0.6], category: 'décor', mechanisms: [], decor: true },
+  'irrigation-manifold': { label: 'Collecteur d’irrigation', size: [1.2, 0.9, 0.2], category: 'décor', mechanisms: [], decor: true },
+  'climate-sensor-pole': { label: 'Perche de sonde climatique', size: [0.4, 1.8, 0.4], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'aquaponic-tank': { label: 'Bassin d’aquaponie', size: [1.2, 0.9, 0.7], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -699,6 +724,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'soil-bags': 'gloss', 'terracotta-pots': 'matte', 'raised-bed': 'matte', 'hydroponic-rack': 'gloss', 'grow-lamp': 'metal',
   'climate-controller': 'gloss', wheelbarrow: 'gloss', 'garden-tools-rack': 'matte', 'tomato-plant': 'matte', 'compost-bin': 'matte',
   'rain-barrel': 'gloss', 'seed-cabinet': 'matte', 'greenhouse-fan': 'metal', 'plant-trolley': 'metal', 'nutrient-tank': 'gloss',
+  'nft-table': 'metal', 'dwc-raft-bed': 'gloss', 'aeroponic-tower': 'gloss', 'ebb-flow-table': 'gloss', 'germination-cabinet': 'metal',
+  'rockwool-pallet': 'matte', 'ph-meter': 'gloss', 'ibc-tank': 'gloss', 'water-chiller': 'gloss', 'uv-filter-skid': 'gloss',
+  'harvest-cart': 'gloss', 'harvest-crates': 'gloss', 'microgreens-trays': 'gloss', 'mushroom-rack': 'metal', beehive: 'matte',
+  'strawberry-gutter': 'gloss', 'tray-seeder': 'metal', 'irrigation-manifold': 'gloss', 'climate-sensor-pole': 'gloss', 'aquaponic-tank': 'gloss',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

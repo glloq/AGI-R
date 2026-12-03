@@ -1,5 +1,30 @@
 # État du prototype AGI-R
 
+## Lot 16 validé ; lot 17 : agriculture hydroponique (2026-12-03)
+
+Base `a497996`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 16](reviews/2026-12-03-lot-16-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (collection `verdicts-decor-17`).
+
+**État : lot 16 et écran de visio refait validés ; lot 17 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 16.** Dix-neuf « OK » sur la page (dont l’écran de visioconférence refait) ; régulateur climatique et meuble à graines validés par message (« ok »).
+- **Lot 17 : vingt modèles procéduraux** d’agriculture hydroponique et sous environnement contrôlé.
+  - Systèmes de culture : table NFT, bassin à radeaux, tour aéroponique, table à marée, gouttière de fraisiers, bassin d’aquaponie, étagère à champignons, armoire de germination.
+  - Technique : cuve IBC, refroidisseur, station de filtration UV, collecteur d’irrigation, perche de sonde climatique, testeur de pH, semoir de plaques, palette de laine de roche.
+  - Récolte : chariot, caisses, plateaux de micro-pousses ; ruche de pollinisation.
+  - Kit à 415 modèles ; 5 250 triangles pour les vingt (après faces cachées), de 76 (testeur de pH) à 432 (étagère à champignons).
+  - Trois voyants `lamp` (armoire de germination, filtration UV, sonde climatique) ; un objet `item` (testeur de pH) ; un bloc poussable (chariot de récolte). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-17.ts` ; aides locales `lettuce` et `crate`. Le lot 16 exporte désormais sa palette et ses aides `pot` et `mound` pour éviter les doublons.
+- **Studio.** Collecteur d’irrigation au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 045 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 17.
+  2. Pousser les lots 14 à 17 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (plus de 300 modèles dans « Décor »).
+
 ## Lot 15 validé, écran de visio refait ; lot 16 : serre et jardin intérieur (2026-12-03)
 
 Base `ad8bdc6`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 15](reviews/2026-12-03-lot-15-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (collection `verdicts-decor-16`).
