@@ -1,5 +1,28 @@
 # État du prototype AGI-R
 
+## Nouveaux modèles du kit, lot 8 : bureau et archives (2026-12-03)
+
+Base `7ee4e63`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 8](https://claude.ai/artifact/YHBCXkVWcBGbT6uZSdkQM4) (collection `verdicts-decor-8`).
+
+**État : implémenté et testé ; en attente du verdict du concepteur ; rien n’est qualifié sur matériel ; pas encore sur `main`.**
+
+- **Vingt modèles procéduraux** pour le bureau et les archives, sans doublon des modèles existants (bureau, classeur, imprimante, piles de dossiers), sans mécanique nouvelle.
+  - Kit à 265 modèles ; 3 572 triangles pour les vingt, de 66 (afficheur) à 378 (rayonnages mobiles).
+  - Cinq voyants `lamp` : destructeur (voyant prêt), photocopieur (écran), standard (quinze lampes), afficheur de file (chiffres), lecteur de microfiches (écran).
+  - Deux objets saisissables (téléphone à cadran, agrafeuse et perforatrice) et un bloc poussable (chariot d’archives).
+- **Fichier du lot.** `src/rendering/kit/assets-decor-8.ts`.
+- **Studio.** Deux modèles muraux (afficheur, poste pneumatique) ; deux modèles plats non solides (téléphone, agrafeuse). Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 519 réussis, 2 ignorés (119 fichiers). Chaque modèle passe la géométrie, la boîte d’entité (cinq tailles extrêmes), la rotation et le pack.
+  - `npm run test:e2e` (Chromium) : lancé sur ce commit, résultat à suivre.
+  - Audit : aucune face superposée visible dans les vingt modèles.
+- **Limites.** Indices figés dans la géométrie (numéros, cordons, tiroir sorti) ; volants, porte du coffre et bras du massicot décoratifs ; aucun de ces modèles n’est posé dans une salle ou une scène du Lab.
+- **Suite.**
+  1. Verdicts du lot 8 et du second passage du lot 7, puis reprises.
+  2. Lots 6, 7 et 8 sur `main` sur votre feu vert.
+  3. Une scène Lab de présentation des lots 1 à 8.
+
 ## Nouveaux modèles du kit, lot 7 : labo scientifique (2026-12-03)
 
 Base `a3bef47` et suivants, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 7](https://claude.ai/artifact/26XefvbVxA6s5SUtYhSc6D) (collection `verdicts-decor-7`).

@@ -69,6 +69,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'petri-dishes': '#e9d27a', 'test-tube-rack': '#e8eef0', 'pipette-stand': '#8fb3d9', 'bunsen-burner': '#6c7a83',
   'precision-balance': '#e8eef0', 'lab-stool': '#2a3f5f', 'stirrer-hotplate': '#e8eef0', 'periodic-table': '#f4f4f0',
   'lab-coat': '#f2f4f5', 'distillation-setup': '#b4e3ee', autoclave: '#b9c2c7',
+  'mobile-shelving': '#c9ced2', shredder: '#3a4148', photocopier: '#e3dfd3', 'office-safe': '#3d5a4a', switchboard: '#6b4a2e',
+  'ticket-dispenser': '#c0392b', 'queue-display': '#ff6a3d', 'archive-boxes': '#c8a46e', 'card-catalog': '#8a6440',
+  'pigeonhole-rack': '#a67c52', 'rotary-phone': '#7a2430', 'fax-machine': '#d9d4c7', 'paper-cutter': '#3f7d5a',
+  'binder-shelf': '#7d8790', 'stapler-punch': '#2a5f9e', 'microfiche-reader': '#d9d4c7', 'pneumatic-station': '#8a949a',
+  'reception-counter': '#7a5c3e', 'archive-cart': '#5f6b75', 'tambour-cabinet': '#b9c0c6',
 };
 
 const logic: MechanismType[] = [
@@ -329,6 +334,27 @@ export const kitAssets = {
   'lab-coat': { label: 'Blouse sur sa patère', size: [0.55, 1.1, 0.18], category: 'décor', mechanisms: [], decor: true },
   'distillation-setup': { label: 'Montage de distillation', size: [0.7, 0.7, 0.3], category: 'décor', mechanisms: [], decor: true },
   autoclave: { label: 'Autoclave', size: [0.6, 0.5, 0.6], category: 'décor', mechanisms: [], decor: true },
+  // Lot 8 : bureau et archives (docs/38).
+  'mobile-shelving': { label: 'Rayonnages mobiles d’archives', size: [1.8, 2, 1.2], category: 'décor', mechanisms: [], decor: true },
+  shredder: { label: 'Destructeur de documents', size: [0.4, 0.65, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  photocopier: { label: 'Photocopieur', size: [0.7, 1.15, 0.65], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'office-safe': { label: 'Coffre-fort', size: [0.55, 0.75, 0.55], category: 'décor', mechanisms: [], decor: true },
+  switchboard: { label: 'Standard téléphonique à fiches', size: [0.9, 1.3, 0.7], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'ticket-dispenser': { label: 'Distributeur de tickets d’attente', size: [0.35, 1.3, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'queue-display': { label: 'Afficheur de file d’attente', size: [0.5, 0.25, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'archive-boxes': { label: 'Boîtes d’archives', size: [0.4, 0.4, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'card-catalog': { label: 'Meuble à fiches', size: [0.8, 1.1, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'pigeonhole-rack': { label: 'Casier de tri du courrier', size: [0.8, 0.6, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'rotary-phone': { label: 'Téléphone à cadran', size: [0.22, 0.12, 0.24], category: 'décor', mechanisms: ['item'], decor: true },
+  'fax-machine': { label: 'Télécopieur', size: [0.36, 0.14, 0.32], category: 'décor', mechanisms: [], decor: true },
+  'paper-cutter': { label: 'Massicot', size: [0.45, 0.3, 0.38], category: 'décor', mechanisms: [], decor: true },
+  'binder-shelf': { label: 'Étagère de classeurs', size: [1, 1.2, 0.35], category: 'décor', mechanisms: [], decor: true },
+  'stapler-punch': { label: 'Agrafeuse et perforatrice', size: [0.3, 0.08, 0.16], category: 'décor', mechanisms: ['item'], decor: true },
+  'microfiche-reader': { label: 'Lecteur de microfiches', size: [0.45, 0.55, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'pneumatic-station': { label: 'Poste pneumatique', size: [0.4, 0.9, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'reception-counter': { label: 'Comptoir d’accueil', size: [1.6, 1.1, 0.7], category: 'décor', mechanisms: [], decor: true },
+  'archive-cart': { label: 'Chariot d’archives', size: [0.9, 1, 0.45], category: 'décor', mechanisms: ['push-block'], decor: true },
+  'tambour-cabinet': { label: 'Armoire à rideau', size: [1, 1, 0.45], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -461,6 +487,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'fume-hood': 'gloss', centrifuge: 'gloss', incubator: 'gloss', 'nitrogen-dewar': 'metal', glovebox: 'metal', autoclave: 'metal',
   'chemical-cabinet': 'gloss', 'specimen-jars': 'gloss', 'petri-dishes': 'gloss', 'test-tube-rack': 'gloss', 'bunsen-burner': 'metal',
   'precision-balance': 'gloss', 'stirrer-hotplate': 'gloss', 'distillation-setup': 'gloss', 'periodic-table': 'matte', 'lab-coat': 'matte',
+  'mobile-shelving': 'metal', shredder: 'gloss', photocopier: 'gloss', 'office-safe': 'paint', switchboard: 'matte',
+  'ticket-dispenser': 'gloss', 'queue-display': 'gloss', 'archive-boxes': 'matte', 'card-catalog': 'matte', 'pigeonhole-rack': 'matte',
+  'rotary-phone': 'gloss', 'fax-machine': 'gloss', 'paper-cutter': 'matte', 'binder-shelf': 'metal', 'stapler-punch': 'gloss',
+  'microfiche-reader': 'gloss', 'pneumatic-station': 'metal', 'reception-counter': 'matte', 'archive-cart': 'metal', 'tambour-cabinet': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {
