@@ -216,6 +216,7 @@ export function mount(host: HTMLElement) {
     return editingLoad;
   }
   // The first click on a control of the editing tools loads them, then reaches the control.
+  // The host outlives the Lab (the page element): both listeners leave with it.
   const intents = '[data-edit-mode], [data-open-new]';
   host.addEventListener('click', event => {
     const control = (event.target as Element | null)?.closest<HTMLElement>(intents);
@@ -223,11 +224,11 @@ export function mount(host: HTMLElement) {
     event.preventDefault();
     event.stopImmediatePropagation();
     void ensureEditing().then(() => { if (mounted) control.click(); });
-  }, { capture: true });
+  }, { capture: true, signal: kitLifetime.signal });
   // Pointing at them already starts the download (no wait at the click).
   host.addEventListener('pointerover', event => {
     if (!editing && (event.target as Element | null)?.closest(intents)) void ensureEditing();
-  }, { capture: true });
+  }, { capture: true, signal: kitLifetime.signal });
   // Files: open a room (validated, then edited), export the current document, imported textures.
   const roomFile = host.querySelector<HTMLInputElement>('[data-room-file]')!;
   roomFile.onchange = async () => {
@@ -398,6 +399,7 @@ export function mount(host: HTMLElement) {
   });
   return () => {
     mounted = false;
+    host.closest('main')?.classList.remove('is-studio');
     if (toastTimer) clearTimeout(toastTimer);
     kitLifetime.abort();
     roomModel?.model.dispose();

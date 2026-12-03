@@ -101,18 +101,18 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${RING.radius} ${RING.radius} 0 ${ARC.sweep * to > 180 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
   };
   track.setAttribute('d', arc(1));
-  const shutter = el('button', { type: 'button', className: 'robot-shutter', title: 'Prendre la photo (E)', ariaLabel: 'Prendre la photo' }, icon('camera'));
+  const shutter = el('button', { type: 'button', className: 'robot-shutter has-icon', title: 'Prendre la photo (E)', ariaLabel: 'Prendre la photo' }, icon('camera'));
   shutter.dataset.robotShutter = '';
   const dial = el('div', { className: 'robot-dial' });
   dial.append(ring, shutter);
-  const projector = el('button', { type: 'button', className: 'robot-projector', title: 'Projecteur (P) : projette la photo choisie en haut à droite', ariaLabel: 'Projecteur' }, `${icon('projector')}<span>Projecteur</span>`);
+  const projector = el('button', { type: 'button', className: 'robot-projector has-icon', title: 'Projecteur (P) : projette la photo choisie en haut à droite', ariaLabel: 'Projecteur' }, `${icon('projector')}<span>Projecteur</span>`);
   projector.dataset.robotProjector = '';
   // Projection corrections, while the projector is on: keystone, mirrors, plain picture.
   const adjust = el('div', { className: 'projection-adjust', hidden: true });
   adjust.setAttribute('role', 'group');
   adjust.setAttribute('aria-label', 'Réglages de la projection');
   const tool = (label: string, name: Parameters<typeof icon>[0], data: string, run: () => void) => {
-    const button = el('button', { type: 'button', className: 'icon-button', title: label, ariaLabel: label }, icon(name));
+    const button = el('button', { type: 'button', className: 'icon-button has-icon', title: label, ariaLabel: label }, icon(name));
     button.dataset.projectionAdjust = data;
     button.onclick = run;
     return button;
@@ -129,7 +129,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
     keystoneOut);
   right.append(dial, projector, adjust);
   const lean = (direction: -1 | 0 | 1, label: string, key: string, name: Parameters<typeof icon>[0]) => {
-    const button = el('button', { type: 'button', className: 'icon-button', title: `${label}${key ? ` (${key})` : ''}`, ariaLabel: label }, icon(name));
+    const button = el('button', { type: 'button', className: 'icon-button has-icon', title: `${label}${key ? ` (${key})` : ''}`, ariaLabel: label }, icon(name));
     button.dataset.robotLean = String(direction);
     button.onclick = () => actions.lean(direction);
     return button;
@@ -150,7 +150,7 @@ export function mountRobotViewHud(host: HTMLElement, actions: RobotViewActions) 
   };
   const memorySlot = slot('memory', 'Photo gardée en mémoire');
   const lastSlot = slot('last', 'Dernière photo du robot');
-  const keep = el('button', { type: 'button', className: 'photo-keep', title: 'Garder la dernière photo dans la mémoire photo (disquette rouge)', hidden: true }, `${icon('floppy')}<span>Garder</span>`);
+  const keep = el('button', { type: 'button', className: 'photo-keep has-icon', title: 'Garder la dernière photo dans la mémoire photo (disquette rouge)', hidden: true }, `${icon('floppy')}<span>Garder</span>`);
   keep.dataset.photoMemorize = '';
   keep.onclick = () => actions.memorize();
   // Small tools under the slots: undo, next floppy, exposure (only those that apply are shown).

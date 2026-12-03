@@ -1,6 +1,6 @@
 # État du prototype AGI-R
 
-## Moteur, mise en place des améliorations : boucle au repos (2026-12-03)
+## Moteur, mise en place des améliorations : boucle au repos, simulation, interfaces (2026-12-03)
 
 Base `40c3bec`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0052](adr/0052-sommeil-de-la-boucle-au-repos.md). Mesures : [docs/engine/11 § 9](engine/11-benchmarks.md). **Implémenté et testé ; non qualifié sur matériel.**
 
@@ -8,8 +8,10 @@ Base `40c3bec`, branche `claude/eloquent-shannon-py7f6e`. Décision : [ADR 0052]
 - **Ne rien relire ni recalculer sans changement** (U1, U2, U4, U9 en partie de [docs/engine/10](engine/10-audit-interfaces.md)) : attributs de diagnostic gardés en mémoire, textes de nombres reconstruits au changement, HUD comparé champ par champ, estimation des textures et cibles d'interaction en cache. Script au repos −23 à −29 %.
 - **La boucle dort entre deux passes au repos** : réveils 60 → ≈ 20 par seconde (23 à 36 avec les humeurs de R-01), travail natif du navigateur −33 à −39 % au total, script 6,5 à 7,7 ms/s. Une entrée réveille aussitôt ; en dessin, rien ne change.
 - **Clé de cache prouvée** : la révision du monde seule était fausse pour les cibles d'interaction (robot posé sans tick) ; trouvée par comparaison systématique, gardée par `tests/interactables-cache.test.ts`.
-- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 105 fichiers, 725 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 142 réussis, 0 échec, en 8,3 min ; `npm run bench:sim` : 312 empreintes identiques à la référence.
-- **Limites** : une passe par mesure, conteneur sans tête ; Firefox et anciens PC NON MESURÉS ; le tick au repos (≈ 2,5 ms/s dans la Vitrine) n'est pas touché.
+- **Tests** : `npm run typecheck`, `npm run lint` réussis ; `npm test` 105 fichiers, 725 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : 143 réussis, 0 échec, en 6,9 min (142 avant le lot interfaces) ; `npm run bench:sim` : 312 empreintes identiques à la référence.
+- **Simulation au repos : profilée, rien de gardé** ([docs/engine/08 § 6.1](engine/08-audit-mecanismes-physique.md)). Tick le plus cher 20 µs pour un pas de 33 333 µs ; les plateformes en cycle ne sont jamais au repos ; le cache des tests de lumière plafonne à 8 % du script au repos, sous le bruit. Aucun code modifié.
+- **Interfaces** ([docs/engine/10 § 12.1](engine/10-audit-interfaces.md)) : barre de caméra de l'éditeur regroupée par image et sans fuite d'écouteurs (U5), 13 règles CSS mortes retirées (U7), écouteurs du Lab retirés avec lui (U11), repli de couleur corrigé (U12), onglets de gauche au clavier (U13), mise en page sans `:has()` pour les anciens Firefox (U14), profil renommé « Qualité » (R7/V3, identifiant `fluid` inchangé). U6, U8 et U10 non appliqués : aucun gain mesurable. Test `tests/e2e/interface.spec.ts`.
+- **Limites** : une passe par mesure, conteneur sans tête ; Firefox et anciens PC NON MESURÉS ; Firefox ESR 115 non testé pour U14.
 
 ## Moteur, suite : diagnostic « Pourquoi ? », deux fuites corrigées, préchauffage réduit, reflets par visite, B3 écarté (2026-12-02)
 

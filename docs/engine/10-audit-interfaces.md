@@ -307,7 +307,22 @@ Gain et coût sont des estimations de lecture ; **aucun gain n'est mesuré**. Ch
 | U14 | Remplacer les deux `:has()` par une classe posée à la construction (`main.is-studio`, `button.has-icon`) | `style.css:223,737` | mise en page correcte du Lab sur Firefox ESR 115 (anciens PC) | très faible | très faible |
 | U13 | Navigation au clavier des onglets de la coquille (réutiliser la logique de `level-dialog.ts:82-119`) | `studio-shell.ts:105-107,178-185` | accessibilité | faible | faible |
 
-**État au 2026-12-03.** U1, U2 et U4 sont appliqués et mesurés ([11 § 9](11-benchmarks.md)) : script au repos −23 à −29 % par ces seuls caches, −32 à −36 % avec le sommeil de la boucle ([ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md)). U1 a pris une autre forme que prévu : les valeurs écrites sont gardées en mémoire et les textes de nombres ne sont reconstruits que si un nombre change, ce qui ne retarde aucun attribut attendu par les tests. U2 : la clé est la révision du monde **et** la position du robot — la révision seule était fausse (voyage entre salles). U3 était déjà en place dans `view.ts`. U9 : fait pour l'estimation des textures seulement (elle parcourait la scène à chaque lecture) ; le reste de `readMetrics()` est inchangé. U5 à U8 et U10 à U14 : non appliqués à cette date.
+**État au 2026-12-03.** U1, U2 et U4 sont appliqués et mesurés ([11 § 9](11-benchmarks.md)) : script au repos −23 à −29 % par ces seuls caches, −32 à −36 % avec le sommeil de la boucle ([ADR 0052](../adr/0052-sommeil-de-la-boucle-au-repos.md)). U1 a pris une autre forme que prévu : les valeurs écrites sont gardées en mémoire et les textes de nombres ne sont reconstruits que si un nombre change, ce qui ne retarde aucun attribut attendu par les tests. U2 : la clé est la révision du monde **et** la position du robot — la révision seule était fausse (voyage entre salles). U3 était déjà en place dans `view.ts`. U9 : fait pour l'estimation des textures seulement (elle parcourait la scène à chaque lecture) ; le reste de `readMetrics()` est inchangé. 
+
+| N° | État | Ce qui a été fait ou pourquoi non |
+|---|---|---|
+| U5 | **Fait, testé** | Une seule mise à jour par image pour la barre de caméra ; un style ou un curseur n'est écrit que s'il change ; les quatre écouteurs posés sur la scène partent avec la barre (signal). Gain NON MESURÉ (édition seulement). |
+| U7 | **Fait** | 13 règles sans aucun usage retirées, revérifiées par recherche de chaque classe dans `src/` et `index.html` (`.optic-reasons`, `.settings-preview`, `.visual-secret*`, `.studio-pick`, `.edit-help`, `.edit-quick`). Les classes composées à l'exécution (`focus-…`, `photo-slot-…`, `data-hide-…`) sont vivantes et gardées. |
+| U11 | **Fait en partie** | Les deux écouteurs que le Lab posait sur l'élément de page (qui survit au Lab) partent avec lui. L'écouteur `visibilitychange` de l'écran de démarrage reste : cet écran est monté une fois et sert à chaque chargement de salle, ce n'est pas une fuite. |
+| U12 | **Fait** | Repli de `--accent` aligné sur la valeur du thème. |
+| U13 | **Fait, testé** | Onglets Catalogue / Arborescence : un seul arrêt de tabulation, flèches, Début et Fin ; les flèches ne bougent pas la caméra. |
+| U14 | **Fait, testé** | `main.is-studio` posé par la coquille (retiré quand le Lab se démonte) ; chaque bouton à icône porte `has-icon`. La règle `:has()` reste en second pour un bouton qui serait oublié, et le test échoue si les deux ensembles diffèrent. Firefox ESR 115 lui-même : NON TESTÉ (pas de Firefox ici). |
+| R7 | **Fait, testé** | Le profil s'appelle « Qualité · 30 FPS » dans le Lab et le Player, et dans les guides (docs/11, 25, 27, 28, 30, 33). L'identifiant `fluid` des données et des préférences enregistrées ne change pas : aucune migration. |
+| U6 | Non appliqué | Gain NON MESURÉ, et le cadre photo est une indication fonctionnelle (ce que la photo garde) : pas de changement visuel sans mesure qui le justifie. |
+| U8 | Non appliqué | 26 éléments `output` dans une dizaine de panneaux dépendent de la règle de base ou de ses annulations ; aucun gain mesurable, contrôle visuel de chaque panneau nécessaire. Nettoyage à faire avec la refonte R2/R3. |
+| U10 | Non appliqué | L'image n'est dessinée qu'à 20 ou 30 par seconde et les aperçus ne font que poser un état : gain NON MESURÉ, et le dernier mouvement devrait être rejoué avant le relâchement. |
+
+Test : `tests/e2e/interface.spec.ts`.
 
 ### 12.2 Refontes à décider (L16-B)
 

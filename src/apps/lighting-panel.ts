@@ -89,11 +89,11 @@ export function ambienceControls(room: Room, editor: Editor) {
       field('Intensité', keyIntensity), field('Couleur', keyColor), field('Orientation (azimut, °)', azimuth), field('Hauteur dans le ciel (°)', elevation)),
     part('shadows', 'Ombres et reflets',
       el('label', { className: 'inline' }, contact, ' Ombres de contact sous les objets et le robot (très léger)'),
-      field('Reflets de l’environnement (faces brillantes, métal, profil Fluidité)', reflections)),
+      field('Reflets de l’environnement (faces brillantes, métal, profil Qualité)', reflections)),
   ];
 }
 
-const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', normal: 'Normal', fluid: 'Fluidité' };
+const PROFILE_LABELS: Record<LightProfile, string> = { eco: 'Économique', normal: 'Normal', fluid: 'Qualité' };
 
 /** Who casts a shadow in each profile, in words (budget of docs/03, ADR 0016). */
 export function shadowSummary(room: Room) {

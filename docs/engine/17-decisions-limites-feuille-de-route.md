@@ -25,7 +25,7 @@
 | D19 | L'environnement de reflets appartient au moteur de rendu de la visite, pas à la vue | Reconstruit et fui à chaque salle en Qualité : tâches longues d'un aller-retour 3,3–3,5 s → 1,2–1,3 s, 36 cibles et 4,0 Mio de moins par salle, image inchangée | [ADR 0051](../adr/0051-environnement-de-reflets-par-visite.md), [11 § 8](11-benchmarks.md) |
 | D20 | Au repos, garder en mémoire ce que la boucle a écrit et ce que le monde a répondu, au lieu de le relire ou de le recalculer | Script au repos −23 à −29 % ; la clé du cache des cibles est prouvée par comparaison systématique | [11 § 9](11-benchmarks.md), `tests/interactables-cache.test.ts` |
 | D21 | Au repos, la boucle dort jusqu'à la passe suivante ; une entrée la réveille ; en dessin, rien ne change | Réveils 60 → ≈ 20 par seconde, travail natif −19 à −31 % ; 141 tests navigateur inchangés | [11 § 9](11-benchmarks.md), `tests/e2e/rest.spec.ts` |
-| D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-simulation.md) |
+| D22 | Ne pas mettre en cache les tests de lumière du tick, ni sauter le déplacement des plateformes | Profil : gain plafonné à 8 % du script au repos (sous le bruit), invalidation à risque ; les plateformes en cycle ne sont jamais au repos | [08 § 6.1](08-audit-mecanismes-physique.md) |
 
 ## 2. Décisions à valider par le concepteur
 
@@ -33,7 +33,7 @@
 |---|---|---|---|
 | V1 | Activer la résolution adaptative par défaut ? | Oui en Éco et Normal après qualification sur HD 4400 / HD 520 | Modifie docs/03 (« jamais imposée ») |
 | V2 | Garder le bord net des ombres en Normal ? | Oui ; écart mesuré à 0,01 % des pixels sur la scène d'indice en vue d'ensemble, à confirmer à l'œil en vue rapprochée | Aspect du profil par défaut |
-| V3 | Renommer le profil « Fluidité » en « Qualité » dans l'interface (M6 de docs/32) | Oui : il coûte le plus | Libellés, documentation |
+| V3 | ~~Renommer le profil « Fluidité » en « Qualité » dans l'interface (M6 de docs/32)~~ **Fait le 2026-12-03** sur la consigne « mettre en place toutes les améliorations » | Oui : il coûte le plus | Libellés et guides ; l'identifiant `fluid` ne change pas |
 | V4 | Profil initial choisi selon la machine au premier lancement (M2) | À faire après V1 | Premier contact sur ancien PC |
 | V5 | Reprendre `lowpoly-mesh-review` (faces cachées du kit, −20 % de triangles) | Seulement par réécriture ciblée ; gain invisible aux tailles actuelles | [06 § 6](06-audit-geometrie.md) |
 | V6 | Projecteur indépendant à disquette (§ 13) | Mécanisme `photo-projector` réutilisant les projections existantes, plafond global de 3 | [07 § 3](07-audit-optique.md) |
@@ -73,7 +73,7 @@
 | L13 | Assemblages et animations | **Non commencé** | — |
 | L14 | Ordonnanceur adaptatif | **Partiel** : résolution adaptative, sommeil de la boucle au repos, implémentés et testés | [13](13-contrat-ordonnanceur.md) |
 | L15 | Gestion centrale des ressources | **Contrat seul**, par décision (D11) : quatre règles ajoutées, outil de mesure des allers-retours, test court dans la suite | [14](14-contrat-ressources.md) |
-| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; de l'audit des interfaces, U1 à U4 et U9 appliqués et mesurés ([11 § 9](11-benchmarks.md)) | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
+| L16 | Interfaces et réglages du Lab | **Partiel** : onglet implémenté et testé ; de l'audit des interfaces, U1 à U5, U7, U9, U11 à U14 et R7 appliqués ([10 § 12.1](10-audit-interfaces.md)) ; U6, U8, U10 écartés faute de gain mesurable | [15](15-reglages-moteur-lab.md), [10](10-audit-interfaces.md) |
 | L17 | Qualification | **Non commencé** (aucun matériel) | — |
 
 ## 5. Feuille de route proposée

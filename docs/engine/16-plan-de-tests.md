@@ -36,6 +36,7 @@
 | `tests/interactables-cache.test.ts` | les cibles d'interaction gardées par le monde sont celles d'une recherche fraîche : toutes les salles, en roulant et en actionnant, et robot posé ailleurs sans tick |
 | `tests/core.test.ts` (complété) | l'horloge donne le temps restant avant la prochaine passe, sans jamais décaler la grille des échéances |
 | `tests/e2e/rest.spec.ts` | au repos la boucle se réveille par passe (moins de 35 fois par seconde, contre 60), et la molette la réveille aussitôt |
+| `tests/e2e/interface.spec.ts` | le Lab est mis en page sans `:has()` (chaque bouton à icône porte sa classe, en essai, en édition, dans l'arborescence), ses onglets de gauche répondent au clavier sans bouger la caméra, le profil s'appelle « Qualité » |
 | `tests/e2e/warmup.spec.ts` | Vitrine : le préchauffage se termine, lie plus de 40 programmes et **aucune source deux fois** |
 | `tools/engine-audit/sim-bench.test.ts` | hors `npm test` : mêmes entrées, même état final dans chaque salle et chaque mode |
 

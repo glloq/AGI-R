@@ -23,7 +23,7 @@ Charger · Exporter · Nouvelle scène · Plan · Éditer · **Niveau** · **Éc
 | Style de salle | Inspecteur | `applyRoomStyle` |
 | Ambiance (ciel/sol, soleils d'ambiance, soleil à ombre, contact, reflets) | **Deux fois** : inspecteur et panneau flottant « Éclairage » | `ambienceControls` monté deux fois |
 | Vue en édition (travail / toutes lampes / départ) | Panneau « Éclairage » | `EditLight` (outil éditeur) |
-| Ombres par profil (Eco / Normal / Fluidité) | Panneau « Éclairage » | `shadowSummary` |
+| Ombres par profil (Eco / Normal / Qualité) | Panneau « Éclairage » | `shadowSummary` |
 | Liste des lumières de la salle | Panneau « Éclairage » | `lightRow` |
 | Batterie | Inspecteur : activée + capacité **seulement** | `room.battery` (les 5 consommations du schéma ne sont pas éditables) |
 | Capacités du robot (8) | Inspecteur, bloc `data-level-capabilities` | `room.settings.capabilities` |
@@ -110,7 +110,7 @@ Pas de départ du robot dans cet onglet (décision du 2026-12-02) : le robot se 
 | Contenu | Origine |
 |---|---|
 | Ciel et sol (intensité, couleurs), soleils d'ambiance, soleil à ombre (intensité, couleur, azimut, hauteur), ombres de contact, reflets | E (`ambienceControls`, monté une seule fois ici) |
-| Ombres portées par profil Eco / Normal / Fluidité, avec la lumière qui porte l'ombre fonctionnelle | E (`shadowSummary`) |
+| Ombres portées par profil Eco / Normal / Qualité, avec la lumière qui porte l'ombre fonctionnelle | E (`shadowSummary`) |
 | Vue en édition : travail / toutes lampes / départ (outil d'éditeur, sans effet en jeu) | E |
 | Bouton « Sources lumineuses de la salle… » : ouvre le panneau flottant (liste, sélection, réglages par lampe) | E |
 | Synchronisation avec `floorPlan.ambience` (niveau du plan) | Correctif docs/30 § 4 à vérifier : un changement d'ambiance ne doit pas être écrasé à la reconstruction du plan |

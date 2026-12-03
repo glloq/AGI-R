@@ -416,7 +416,7 @@ export function signalOrder(
 }
 
 export const ROOM_SCHEMA_VERSION = 20;
-/** Environment reflections of rooms that leave `lighting.reflections` unset (« Fluidité » profile only). */
+/** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
 export const DEFAULT_REFLECTIONS = 0.3;
 /** Steepest stairs (rise per metre of run); risers are 6 cm at most. */
 export const STAIRS_MAX_SLOPE = 0.6;

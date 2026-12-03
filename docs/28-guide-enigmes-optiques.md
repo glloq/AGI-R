@@ -10,7 +10,7 @@ Pour les auteurs de salles (Studio, JSON). Les décisions techniques sont dans [
 | Vu par | `receiver`, avec un spectre et un seuil de concentration | `photo-reader` (code), `light-sensor` avec `projector: true` (et `spectrum`), `photo-matrix` |
 | Branches | 8 au plus par source : séparateurs, couleurs d'un prisme | 3 projections au plus : la directe et 2 images |
 
-Ces limites sont **identiques dans tous les profils graphiques**. Une énigme résolue en Fluidité l'est aussi en Économique.
+Ces limites sont **identiques dans tous les profils graphiques**. Une énigme résolue en Qualité l'est aussi en Économique.
 
 ## 2. Composants
 

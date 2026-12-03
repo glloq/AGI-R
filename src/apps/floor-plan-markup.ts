@@ -44,17 +44,17 @@ export const floorPlanMarkup = `
       <div class="floor-plan-presets" role="group" aria-label="Modèles de plan">
         ${PLAN_PRESET_LIST.map(preset => `<button type="button" data-plan-preset="${preset.id}" title="${preset.summary} (remplace le plan, annulable)">${preset.label}</button>`).join('')}
       </div>
-      <button type="button" class="icon-button" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
-      <button type="button" class="icon-button" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
-      <button type="button" class="icon-button" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
+      <button type="button" class="icon-button has-icon" data-plan-undo aria-label="Annuler" title="Annuler (Ctrl+Z)">${icon('undo')}</button>
+      <button type="button" class="icon-button has-icon" data-plan-redo aria-label="Rétablir" title="Rétablir (Ctrl+Y)">${icon('redo')}</button>
+      <button type="button" class="icon-button has-icon" data-plan-fit aria-label="Tout voir" title="Tout voir (F)">${icon('overview')}</button>
       <button type="button" class="icon-button" data-plan-close aria-label="Fermer le plan" title="Fermer">×</button>
     </header>
     <div class="floor-plan-tools">
       <div class="floor-plan-modes" role="toolbar" aria-label="Outils du plan">
-        ${(Object.keys(TOOLS) as Tool[]).map(id => `<button type="button" data-plan-mode="${id}" aria-pressed="false" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${TOOLS[id].label}</span></button>`).join('')}
+        ${(Object.keys(TOOLS) as Tool[]).map(id => `<button class="has-icon" type="button" data-plan-mode="${id}" aria-pressed="false" title="${TOOLS[id].label} (${TOOLS[id].key}) : ${TOOLS[id].help}">${icon(TOOLS[id].icon)}<span>${TOOLS[id].label}</span></button>`).join('')}
       </div>
       <div class="floor-plan-panels" role="group" aria-label="Volets du plan">
-        ${(Object.keys(PANELS) as Panel[]).map(id => `<button type="button" data-plan-panel="${id}" aria-pressed="false">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
+        ${(Object.keys(PANELS) as Panel[]).map(id => `<button class="has-icon" type="button" data-plan-panel="${id}" aria-pressed="false">${icon(PANELS[id].icon)}<span>${PANELS[id].label}</span></button>`).join('')}
       </div>
     </div>
     <div class="floor-plan-penbar" data-plan-penbar>

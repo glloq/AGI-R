@@ -103,7 +103,7 @@ export function layout(host: HTMLElement, title: string, mode: string, controls 
         <label>Profil <select data-profile>
           <option value="normal">Normal · 20 FPS</option>
           <option value="eco">Économique · 20 FPS</option>
-          <option value="fluid">Fluidité · 30 FPS</option>
+          <option value="fluid">Qualité · 30 FPS</option>
         </select></label>
         <label class="inline"><input type="checkbox" data-show-metrics> Afficher les mesures (images par seconde, appels de rendu)</label>
         <label class="inline"><input type="checkbox" data-sound> Sons (commandes, portes, plaques, réponses)</label>

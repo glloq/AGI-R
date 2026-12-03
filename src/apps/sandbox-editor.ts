@@ -38,16 +38,16 @@ const topBarMarkup = `
   <label class="editor-setting" title="Pas de rotation de l’anneau vertical et de R : décor, mobilier et blocs tournent librement ; les mécanismes par quarts de tour">Rotation
     <select data-edit-turn aria-label="Rotation">${TURNS.map(step => `<option value="${step}"${step === DEFAULT_TURN ? ' selected' : ''}>${step}°</option>`).join('')}</select></label>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
-  <button type="button" data-edit-paste aria-label="Coller" title="Coller la copie, décalée de 25 cm (Ctrl+V)" disabled>${icon('paste')}</button>
-  <button type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
+  <button class="has-icon" type="button" data-edit-copy aria-label="Copier" title="Copier la sélection et ce qui lui est lié (Ctrl+C)">${icon('copy')}</button>
+  <button class="has-icon" type="button" data-edit-paste aria-label="Coller" title="Coller la copie, décalée de 25 cm (Ctrl+V)" disabled>${icon('paste')}</button>
+  <button class="has-icon" type="button" data-edit-delete aria-label="Supprimer" title="Supprimer la sélection (Suppr)">${icon('trash')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-link-parent aria-label="Lier" title="Lier : attache les objets sélectionnés à l’objet actif (le dernier choisi), qui les emporte (K)">${icon('chain')}</button>
-  <button type="button" data-edit-unlink-parent aria-label="Libérer" title="Libérer : détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
+  <button class="has-icon" type="button" data-edit-link-parent aria-label="Lier" title="Lier : attache les objets sélectionnés à l’objet actif (le dernier choisi), qui les emporte (K)">${icon('chain')}</button>
+  <button class="has-icon" type="button" data-edit-unlink-parent aria-label="Libérer" title="Libérer : détache la sélection de son parent (Maj+K)">${icon('chainOff')}</button>
   <span class="editor-topbar-sep" aria-hidden="true"></span>
-  <button type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
-  <button type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
-  <button type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
+  <button class="has-icon" type="button" data-edit-hide aria-label="Cacher" title="Cacher dans l’éditeur (Ctrl+H)">${icon('eyeOff')}</button>
+  <button class="has-icon" type="button" data-edit-show-all aria-label="Tout montrer" title="Montrer tout ce qui est caché (Alt+H)">${icon('eye')}</button>
+  <button class="has-icon" type="button" data-edit-pin aria-label="Bloquer le déplacement" aria-pressed="false" title="Bloquer le déplacement : la sélection ne bouge plus (flèches, glisser, rotation, échelle) ; encore un clic pour la libérer">${icon('lock')}</button>`;
 
 /** Metres as an author reads them (« 0,16 »). */
 const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
@@ -153,12 +153,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   toolBar.setAttribute('aria-orientation', 'vertical');
   toolBar.setAttribute('aria-label', 'Outil de la vue');
   toolBar.innerHTML = `
-    <button type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
-    <button type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
-    <button type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
-    <button type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
-    <button type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
-    <button type="button" class="editor-keep" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
+    <button class="has-icon" type="button" data-tool-mode="view" aria-label="Vue" title="Déplacer la vue : glisser pour tourner autour, clic droit pour glisser, sans rien choisir">${icon('hand')}</button>
+    <button class="has-icon" type="button" data-tool-mode="select" aria-label="Sélection" title="Sélection : clic pour choisir un objet ou une face">${icon('pointer')}</button>
+    <button class="has-icon" type="button" data-tool-mode="move" aria-label="Déplacer" title="Déplacer : flèches X (rouge), Y (vert), Z (bleu) sur un axe ; glisser l’objet au sol">${icon('move')}</button>
+    <button class="has-icon" type="button" data-tool-mode="rotate" aria-label="Tourner" title="Tourner : clic sur un anneau ; l’anneau vertical tourne du pas de rotation, les autres d’un quart de tour (Maj : sens inverse)">${icon('rotate')}</button>
+    <button class="has-icon" type="button" data-tool-mode="scale" aria-label="Échelle" title="Échelle : glisser une poignée X, Y ou Z, au pas de la grille">${icon('scale')}</button>
+    <button type="button" class="editor-keep has-icon" data-keep-all aria-pressed="false" aria-label="Garder les proportions" title="Garder les proportions de l’outil Échelle : les poignées et les dimensions de l’inspecteur changent les trois axes ensemble" hidden>${icon('ratio')}</button>`;
   stage.append(toolBar);
   // Settings and actions on the selection: a thin bar over the top of the view.
   const topBar = document.createElement('div');
@@ -662,6 +662,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     }
   }
 
+  toggle.classList.add('has-icon');
   toggle.onclick = () => { if (editing()) leave(); else void enter(); };
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.

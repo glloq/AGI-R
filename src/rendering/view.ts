@@ -920,7 +920,7 @@ export class View {
     this.renderer.domElement.dataset.fillLight = lighting?.fill ? lighting.fill.intensity.toFixed(2) : 'off';
     this.fitShadow(world);
     this.contact.group.visible = lighting?.contact ?? true;
-    // Environment reflections only in the « Fluidité » profile, at the room's strength (default
+    // Environment reflections only in the « Qualité » profile (`fluid`), at the room's strength (default
     // DEFAULT_REFLECTIONS): measured in software rendering, they cost every pixel of every frame
     // (5.7 against 13.7 images per second in the same room), and old PCs come first (docs/03).
     // Eco and normal keep the per-asset finishes, lit by the room lights, without the environment.
