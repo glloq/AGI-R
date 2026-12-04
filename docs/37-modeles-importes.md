@@ -109,6 +109,12 @@ L’addon n’est qu’une aide : le jeu revalide tout à l’import et n’exé
   - P3b/P3c : coffre piloté par un interrupteur en jeu, couvercle et clip en boucle ;
   - P3d : remplacement avec références cassées résolues, objet posé inchangé, retour à la version précédente.
 
+### Modèles fournis avec le jeu (ADR 0065)
+
+Des GLB du dépôt (`public/`) sont déclarés dans `src/content/bundled-models.ts` avec leur manifeste ; ils apparaissent dans l’importeur avec la mention « (fourni) » et se chargent comme les modèles de l’auteur. Premier : le bras robotique (`mdl-0791f799eb73d81c`, six articulations, quatre poses choisies par un nombre), dans le prefab `robot-arm-cell` et la scène du Lab « Cellule robotisée ».
+
+Un maillage à plusieurs matériaux arrive en un groupe de primitives `<nœud>_<n>` : l’importeur les compte comme la géométrie du nœud, pas comme des pièces mobiles.
+
 ## 10. Limites
 
 - Pas de proxy de collision qui suit une pièce mobile, et pas de boîtes `COL_` sur un objet à mécanisme : c’est une règle du moteur (AABB, pas d’OBB).

@@ -1,5 +1,21 @@
 # État du prototype AGI-R
 
+## Bras robotique intégré, modèles fournis avec le jeu (2026-12-04)
+
+Branche `claude/eloquent-volta-838q3s`, après fusion de `main` (schéma v26 « blocs en coulisses ») et de la branche du bras. Décision : [ADR 0065](adr/0065-modeles-fournis.md). Asset : [docs/asset-bras-robotique.md](asset-bras-robotique.md). Modèles importés : [docs/37](37-modeles-importes.md).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; non qualifié matériel. Aucune mesure FPS nouvelle.**
+
+- **Compatibilité d’animation vérifiée.** La hiérarchie de pivots du GLB est celle qu’attend `ModelRig` (pièce `turn` autour de l’axe local du nœud, après sa rotation de repos). L’animation du prototype (boucle `requestAnimationFrame` de la page de démo, sans clip glTF) n’est pas reprise : quatre poses choisies par un nombre, sur le temps de la simulation.
+- **Modèles fournis** : registre `src/content/bundled-models.ts` (identifiant = empreinte SHA-256 du GLB, manifeste écrit dans le code), lecture `src/loading/bundled-models.ts`, branchés dans `modelCache` (Player, Lab, test du Studio) et l’importeur du Studio (« (fourni) »).
+- **Importeur corrigé** : les primitives `<nœud>_<n>` d’un maillage à plusieurs matériaux ne sont plus proposées comme pièces.
+- **Prefab `robot-arm-cell`** (bras ×0,45, grille, bouton au mur, sélecteur Repos/Inspection/Bouton/Haut, comparateur en coulisses) et **scène du Lab « Cellule robotisée »** (`bras-robotique`) : la porte du réduit ne s’ouvre que si le bras appuie.
+- **Tests** : `tests/robot-arm.test.ts` (4) — empreinte, analyse, primitives, pince sur le bouton, bras dans sa grille dans toutes les poses, parcours de la scène.
+- **Vérifié dans le navigateur** : le bras se charge dans le Lab et tourne vers le bouton quand le sélecteur passe sur « Bouton ».
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 132 fichiers, 2308 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` : voir ci-dessous.
+- **Limites** : collision du bras = boîte au repos ; pas de saisie d’objet ; pas de mesure sur ancien PC.
+- **Suite** : propositions d’assets (portes et commandes, lot 2 ; pivot à axe horizontal ; caméra de surveillance et imprimante).
+
 ## Lot 23 : portes animées (2026-12-04)
 
 Base `f218d95`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0064](adr/0064-portes-animees.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (collection `verdicts-decor-23`).

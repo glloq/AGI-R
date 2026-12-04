@@ -74,6 +74,8 @@ export const sandboxObjectives: Readonly<Record<string, SandboxObjective>> = {
   'galerie-portes': { steps: [['door-office-1-door', true], ['door-double-1-leaf-left', true], ['door-auto-glass-1-door', true], ['door-barn-1-door', true], ['door-cell-1-door', true], ['door-vault-1-door', true],
     ['door-bulkhead-1-door', true], ['door-rollup-1-door', true], ['door-fire-1-door', false], ['door-gate-1-door', true], ['door-cold-room-1-door', true], ['robot-flap-1-flap', true]],
     manual: 'Vérifier que chaque porte s’ouvre et se referme en mouvement (aucun saut), que les vantaux battants tournent autour de leurs gonds du côté prévu, que le rideau monte au plafond, et que la porte coupe-feu glisse fermée sur alarme. Inverser une porte en cours de mouvement : elle repart d’où elle est.' },
+  'bras-robotique': { steps: [['robot-arm-cell-1-pressed', true], ['robot-arm-cell-1-button', true], ['door-office-1-door', true], ['goal', true]],
+    manual: 'Vérifier que le bras passe d’une pose à l’autre en mouvement (environ une seconde, sans saut), que la pince se ferme sur « Bouton » et touche le bouton bleu, qu’il reste dans sa grille dans toutes les poses, et qu’il revient au repos à la réinitialisation. Profil économique : le bras reste lisible.' },
   kit: { steps: [['switch', true], ['lamp', true]], manual: 'Vérifier que chaque asset reste lisible, sans trou ni face inversée, en profils économique et normal.' },
   terrain: { steps: [['deck-switch', true], ['socket', true]], manual: 'Vérifier l’inclinaison du robot sur la rampe et la chute depuis le bord de la plateforme.' },
   elevators: { steps: [['lift-cycle', true], ['top-switch', true]], manual: 'Monter avec chacun des trois ascenseurs et vérifier qu’aucun ne descend sur le robot.' },

@@ -1,5 +1,6 @@
 import { doorPrefabs } from './door-prefabs';
 import { filterAssembly } from './filter-assembly';
+import { robotArmPrefabs } from './robot-arm-prefabs';
 import { roomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -52,6 +53,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   filter: filterAssembly,
   // Lot 23 : portes animées assemblées avec les modèles du kit (door-prefabs.ts).
   ...doorPrefabs,
+  // Cellule du bras robotique fourni avec le jeu (robot-arm-prefabs.ts, ADR 0065).
+  ...robotArmPrefabs,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

@@ -17,9 +17,11 @@ export function modelCache(signal: AbortSignal) {
   /** Loads what is not loaded yet, in order (one load at a time), and returns the library. */
   function ensure(ids: readonly string[]) {
     const run = queue.then(async () => {
-      const [{ ImportedModels, loadImportedModels }, { readModel }] = await Promise.all([
-        import('../rendering/imported-model'), import('../loading/model-store'),
+      const [{ ImportedModels, loadImportedModels }, { readModel: readStored }, { readBundledModel }] = await Promise.all([
+        import('../rendering/imported-model'), import('../loading/model-store'), import('../loading/bundled-models'),
       ]);
+      // Models shipped with the game first (ADR 0065), then the author's own.
+      const readModel = async (id: string) => await readBundledModel(id) ?? await readStored(id);
       library ??= new ImportedModels();
       const wanted = ids.filter(id => !library!.manifest(id) && !failed.has(id));
       if (wanted.length) {
