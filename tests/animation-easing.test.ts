@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { channels, ease, easings, hash, hexColor, lerpAngle, lerpColor, slerpEuler } from '../src/content/animation/easing';
+import { channels, ease, easingPath, easings, hash, hexColor, lerpAngle, lerpColor, slerpEuler } from '../src/content/animation/easing';
 import { behaviour, behaviours, reader } from '../src/content/animation/behaviours';
 import { properties } from '../src/content/animation/properties';
 import { foldTime, sampleKeys, staggerOffset } from '../src/runtime/animation/compile';
@@ -157,4 +157,21 @@ test('un comportement écrit son vecteur dans le tampon donné, avec les mêmes 
       expect([...out], definition.id).toEqual([...fresh]);
     }
   }
+});
+
+test('la courbe dessinée d’une interpolation tient dans sa boîte, part du départ et arrive à l’arrivée', () => {
+  const [width, height, pad] = [46, 26, 3];
+  for (const kind of easings) {
+    const { d, y0, y1 } = easingPath(kind, width, height, pad);
+    const numbers = d.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    expect(numbers.every(value => value >= 0 && value <= width), kind).toBe(true);
+    // Time runs to the right, the value goes up: the end line is above the start line.
+    expect(y1, kind).toBeLessThan(y0);
+    expect(d.startsWith(`M${pad} ${y0}`), kind).toBe(true);
+    expect(d.endsWith(kind === 'step' ? `V${y1}` : `L${width - pad} ${y1}`), kind).toBe(true);
+  }
+  // A step is two straight strokes; an overshoot leaves room above the end value.
+  expect(easingPath('step', width, height, pad).d).toBe('M3 23H43V3');
+  expect(easingPath('linear', width, height, pad).y1).toBe(pad);
+  expect(easingPath('elastic', width, height, pad).y1).toBeGreaterThan(pad + 3);
 });

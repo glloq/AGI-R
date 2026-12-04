@@ -502,6 +502,32 @@ flowchart TB
 
 ![Mode « Animer » dans une fenêtre de 1024 × 600](assets/animer/taille-1024x600.jpg)
 
+### 10.5 Finitions : conseils, courbe d'interpolation, confirmation sur place (lot AN-17)
+
+Rien ici ne change les données d'une salle ni le moteur de jeu.
+
+**Conseils du diagnostic** (`src/content/animation/advice.ts`, fonctions pures). Ce sont les cas silencieux : la salle est valide, elle s'enregistre et se joue, mais elle ne fait pas ce que l'auteur croit. Chaque remarque est une phrase d'auteur suivie du geste qui la règle.
+
+| Remarque | Quand | Geste proposé |
+|---|---|---|
+| `nothing-played` | Aucune piste, ou toutes désactivées | « Ouvrir » (timeline) |
+| `never-starts` | Ni « Démarre avec le niveau », ni contrôleur, ni autre animation qui la lance (événement « Lancer », sous-séquence) | « Démarrer avec le niveau » (une étape d'annulation) ou « La relier à un signal » (volet Logique) |
+| `no-start-wire` | Un contrôleur, mais aucun fil sur « Démarrer » ni sur « Avancement » | « Relier « Démarrer » » ou « Démarrer avec le niveau » |
+| `solid-turn` | Une piste active de rotation ou d'échelle vise un objet solide | « Ouvrir la piste » ; le texte dit d'animer le « Déplacement » (simulé) pour ouvrir un passage |
+| `solid-hidden` | Une clé « Visible » éteinte, ou une clé d'opacité à 0,05 ou moins, sur un objet solide | « Ouvrir la piste » |
+
+Règles : une animation sans piste active n'est pas en plus signalée comme « jamais lancée » (une chose à la fois) ; un bloc qui ne fait que lire une animation ne la lance pas ; « Arrêter » seul ne la lance pas ; une piste désactivée ne produit aucune remarque de solide. Les six scènes de référence n'en produisent aucune (testé).
+
+Où elles se lisent : en tête du volet Diagnostic (« À corriger ou à savoir »), en édition comme pendant le test (sans boutons pendant le test) ; leur nombre sur l'onglet Diagnostic, quel que soit le volet affiché ; pour une piste, sous sa description dans l'inspecteur, là où elle se règle. Le compte de l'onglet est calculé une fois par version du document.
+
+**État d'une animation en mots d'auteur.** `describe()` du moteur donne, en plus de sa phrase, ce qui est attendu par son objet (`awaited` : signal, animation, action du robot, délai, file). `conditionRemarks` en fait une remarque avec les noms de la salle et ce qui débloque (« attend « Bouton vert » (actionnez-le, ou forcez ce signal) ») ; pour une animation en erreur, la raison vient de la dernière ligne d'échec du journal (départ refusé par le groupe, délai d'attente dépassé, action du robot refusée). Le journal nomme les animations par leur nom et les actions par leur libellé (`noteText`).
+
+**Courbe d'interpolation** (`easingPath` dans `easing.ts`, `ease-field.ts`). À côté du choix « Arrivée à cette clé » (clé de propriété, clé de signal numérique, plan de caméra), un dessin de 46 × 26 px : le temps va à droite, la valeur monte, deux traits fins marquent le départ et l'arrivée, si bien qu'un dépassement (« Élastique ») se lit au-dessus du trait d'arrivée. « Palier » est tracé en deux segments droits. Le dessin suit la liste dès qu'elle change.
+
+**Confirmation sur place** (`confirm.ts`). La boîte de dialogue du navigateur n'est plus utilisée dans le mode. Une question n'est posée que si la suppression emporte autre chose : une animation commandée ou lue par des blocs de signal, ou citée par d'autres animations ; une caméra dont des plans se servent. Elle s'ouvre sous le bouton, liste les conséquences une par ligne, donne le focus à « Annuler » ; Échap ou un clic ailleurs renonce et rend le focus au bouton. Une animation que rien ne cite part sans question, comme la dernière action du robot (qui emporte sa piste : l'info-bulle et la ligne d'état le disent). Dans tous les cas Ctrl+Z ramène tout.
+
+**Découpage.** Le volet Diagnostic a son module (`diagnostics.ts`), sorti de `panes.ts`.
+
 ## 11. Scènes de référence (lot AN-14)
 
 Sept scènes du catalogue du Lab, faites uniquement de données génériques. Chacune a ses objectifs (docs/15) et un test qui la résout dans le monde (`tests/animation-scenes.test.ts`).
@@ -724,7 +750,7 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 
 | Suite | Fichier | Tests |
 |---|---|---|
-| Interpolations, angles, couleurs, comportements | `tests/animation-easing.test.ts` | 12 |
+| Interpolations, angles, couleurs, comportements, courbe dessinée | `tests/animation-easing.test.ts` | 13 |
 | Schéma, migration, registre | `tests/animation-schema.test.ts` | 7 |
 | Moteur (lecteurs, portes, priorités, solides, robot, instantané) | `tests/animation-engine.test.ts` | 20 |
 | Lieur visuel, pièce et clip d'un modèle importé | `tests/animation-binder.test.ts` | 7 |
@@ -735,7 +761,8 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 | Budget d'un niveau (images demandées au départ et au repos) | `tests/animation-demand.test.ts` | 3 |
 | Blocs logiques en coulisses (schéma v26) | `tests/backstage.test.ts` | 4 |
 | Usage d'une animation, animation neuve par usage, cadrage de l'aperçu | `tests/animation-usage.test.ts` | 4 |
-| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 12 |
+| Conseils du diagnostic, état en mots d'auteur, journal | `tests/animation-advice.test.ts` | 8 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 13 |
 
 Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. Un troisième couvre le budget du niveau, un comportement ajouté à l'animation ouverte, la marque de conflit, une pose prise sur les anneaux X et Z, et un contrôleur créé en coulisses que le jeu ne dessine pas ; un quatrième remet un bloc en scène depuis l'inspecteur. Un cinquième couvre la fenêtre réorganisée : bouton « Animer » absent pendant le jeu, catalogue et inspecteur d'objet retirés, panneau plus haut que l'aperçu, une animation créée par usage, un comportement reçu par une ambiance vide, les vues « Cadrer » et « Dessus », le volet « Robot » (action ajoutée, destination prise sur l'objet sélectionné, verrou des commandes), une cinématique avec sa caméra, l'export, la disposition pendant le test, puis le retour à l'éditeur. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres et outils sur une ligne, timeline sur plus de la moitié de la largeur, panneau au moins aussi haut que l'aperçu, ligne d'état dans la fenêtre, aucun défilement vertical, panneau repliable.
 
@@ -746,7 +773,7 @@ Commandes et résultats exacts : [STATUS](STATUS.md).
 Ce que le système ne fait pas, dit sans détour.
 
 **Physique**
-- Rotation et échelle sont **visuelles** : les collisions du moteur sont des boîtes alignées (docs/10) et ne tournent pas. Une barrière qui se lève à l'image reste un obstacle tant qu'un mécanisme ou un `motion.offset` ne l'écarte pas.
+- Rotation et échelle sont **visuelles** : les collisions du moteur sont des boîtes alignées (docs/10) et ne tournent pas. Une barrière qui se lève à l'image reste un obstacle tant qu'un mécanisme ou un `motion.offset` ne l'écarte pas. Le Studio le signale quand la cible est solide (§ 10.5) ; il ne sait pas si l'obstacle gêne réellement : il ne teste aucune collision de la forme tournée.
 - Les enfants solides d'un objet animé le suivent à l'image seulement.
 - Un solide animé porte le robot, pas les blocs poussables. Seul le convoyeur les transporte.
 - Un décor animé n'a pas d'ombre de contact statique.
@@ -772,7 +799,8 @@ Ce que le système ne fait pas, dit sans détour.
 - Les vues de l'aperçu cadrent une boîte englobante : une animation qui n'anime rien de situé (sons, signaux) garde la vue en place ; la vue « Robot » suit la doublure, pas le vrai robot.
 - Pas de page à part pour les animations : voir § 10.4.
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
-- La suppression d'une animation est confirmée par la boîte de dialogue du navigateur.
+- Les conseils du diagnostic ne lisent que le document : ils ne savent pas si le signal relié à « Démarrer » arrive un jour, ni si une animation lancée par une autre l'est vraiment en jeu. La raison d'une erreur vient du journal, borné à 200 lignes : passé ce nombre, la remarque renvoie au journal sans la dire.
+- La courbe d'interpolation se lit, elle ne se modifie pas à la main : pas de poignées de Bézier.
 
 **Capacité**
 - Une salle a 150 entités au plus. « 500 animations » veut dire 500 valeurs animées : 125 objets × 4 propriétés. Les familles « transformation » et « lumière » s'arrêtent à 375 (trois propriétés), la famille « fonctionnel » à 125.

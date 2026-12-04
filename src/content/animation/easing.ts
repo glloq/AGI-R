@@ -36,6 +36,23 @@ export function ease(kind: Easing, t: number): number {
   }
 }
 
+/**
+ * The curve of an interpolation as an SVG path in a `width` × `height` box: time runs to the
+ * right, the value goes up. `y0` and `y1` are the heights of the start and end values, so a
+ * drawing can show them as lines and an overshoot (« Élastique ») reads above the end line.
+ */
+export function easingPath(kind: Easing, width: number, height: number, pad = 2): { readonly d: string; readonly y0: number; readonly y1: number } {
+  const samples = 32;
+  const values = Array.from({ length: samples + 1 }, (_, index) => ease(kind, index / samples));
+  const low = Math.min(0, ...values);
+  const high = Math.max(1, ...values);
+  const x = (share: number) => Number((pad + share * (width - 2 * pad)).toFixed(1));
+  const y = (value: number) => Number((height - pad - (value - low) / (high - low) * (height - 2 * pad)).toFixed(1));
+  // A step holds the start value, then jumps: two straight strokes, not a slope between two samples.
+  const d = kind === 'step' ? `M${x(0)} ${y(0)}H${x(1)}V${y(1)}` : values.map((value, index) => `${index ? 'L' : 'M'}${x(index / samples)} ${y(value)}`).join('');
+  return { d, y0: y(0), y1: y(1) };
+}
+
 /** How an angle goes from one key to the next: as written, shortest way, or forced direction. */
 export const turns = ['raw', 'short', 'cw', 'ccw'] as const;
 export type Turn = typeof turns[number];

@@ -85,15 +85,17 @@ export function mountRobot(root: HTMLElement, bench: Workbench): Panel {
       const chosenObject = button('Objet sélectionné', () => to(bench.selected()[0]?.position, 'Sélectionnez d’abord un objet dans la vue.'), 'La destination devient la place de l’objet sélectionné (le robot s’arrête devant s’il est solide).');
       fields.append(el('div', { className: 'anim-row' }, centre, chosenObject));
     }
+    // The last action takes its track with it: said in the status line, undone by Ctrl+Z, no question asked.
+    const last = track.actions.length === 1;
+    const trash = iconButton(icon('trash'), 'Supprimer cette action', () => {
+      if (bench.changeClip(current => deleteItems(current, new Map([[track.id, new Set([index])]])), last ? 'Dernière action supprimée : la piste « Robot » est partie avec elle (Ctrl+Z pour revenir).' : 'Action supprimée (Ctrl+Z pour revenir).')) bench.select(new Map());
+    }, { disabled: locked, ...(last ? { title: 'Supprimer cette action : c’est la dernière, la piste « Robot » part avec elle (Ctrl+Z pour revenir)' } : {}) });
     line.append(
       el('label', { className: 'anim-robot-time', title: when.title }, when, el('span', {}, 's')),
       fields,
       el('div', { className: 'anim-robot-tools' },
         iconButton(icon('play'), 'Aller à cet instant', () => { bench.select(new Map([[track.id, new Set([index])]]), track.id); bench.seek(action.t); }),
-        iconButton(icon('trash'), 'Supprimer cette action', () => {
-          if (track.actions.length === 1 && !confirm('C’est la dernière action : la piste « Robot » sera supprimée avec elle.')) return;
-          if (bench.changeClip(current => deleteItems(current, new Map([[track.id, new Set([index])]])), 'Action supprimée (Ctrl+Z pour revenir).')) bench.select(new Map());
-        }, { disabled: locked })),
+        trash),
     );
     return line;
   }

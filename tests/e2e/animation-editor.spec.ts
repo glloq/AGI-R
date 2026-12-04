@@ -506,6 +506,107 @@ test.describe('atelier d’animation', () => {
     expect(errors).toEqual([]);
   });
 
+  test('finitions : conseils du diagnostic avec leur geste, solide qui tourne, courbe d’interpolation, confirmation sans boîte du navigateur', async ({ page }, testInfo) => {
+    test.setTimeout(150_000);
+    const errors: string[] = [];
+    const dialogs: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    // The browser's own dialog must never be asked for: one that shows up fails the test.
+    page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
+    page.setDefaultTimeout(15_000);
+    await animate(page, 'lampe');
+    const diagnostic = page.locator('[data-anim-tab="diagnostic"]');
+    const advice = page.locator('[data-anim-advice] > li');
+    const rows = page.locator('[data-anim-clip-row]');
+
+    // 1. Nothing to say of a room without animation: no count on the tab.
+    await expect(diagnostic).not.toHaveAttribute('data-count', /./);
+    await tab(page, 'diagnostic');
+    await expect(page.locator('[data-anim-pane="diagnostic"]')).toContainText('Rien à signaler');
+
+    // 2. An animation just made changes nothing yet: one remark, said on the tab whatever pane is shown.
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-left-tab="animations"]').click();
+    await page.locator('[data-anim-new-usage="mechanism"]').click();
+    await expect(rows).toHaveCount(1);
+    await expect(diagnostic).toHaveAttribute('data-count', '1');
+
+    // 3. The table is solid and turns: with a track, the animation is also told nothing starts it.
+    await tab(page, 'timeline');
+    await page.locator('[data-anim-key-value="transform.rotation"]').click();
+    await seek(page, 2);
+    await page.locator('[data-anim-key-value="transform.rotation"]').click();
+    await expect(diagnostic).toHaveAttribute('data-count', '2');
+    await expect(diagnostic).toHaveAttribute('aria-label', 'Diagnostic, 2 remarques');
+    await tab(page, 'diagnostic');
+    await expect(advice).toHaveCount(2);
+    await expect(advice.nth(0)).toHaveAttribute('data-advice', 'never-starts');
+    await expect(advice.nth(0)).toContainText('Rien ne lance « Mécanisme 1 » : elle ne jouera jamais.');
+    await expect(advice.nth(1)).toHaveAttribute('data-advice', 'solid-turn');
+    await expect(advice.nth(1)).toContainText('« Table » est solide et tourne à l’image seulement');
+    await expect(advice.nth(1)).toContainText('« Déplacement »');
+    await shot(page, testInfo, '08-diagnostic-conseils');
+
+    // 4. The gesture of the second remark: its track, opened on the timeline, says the same where it is set.
+    await advice.nth(1).locator('[data-advice-fix="open"]').click();
+    await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-anim-track-advice="solid-turn"]')).toContainText('son obstacle reste où la salle le pose');
+
+    // 5. A key between the two, selected: its interpolation is drawn next to the choice and follows it.
+    await seek(page, 1);
+    await page.locator('[data-anim-add-item]').first().click();
+    const item = page.locator('[data-anim-item]');
+    await expect(item.locator('[data-anim-curve]')).toHaveAttribute('data-anim-curve', 'linear');
+    const straight = await item.locator('.anim-curve-line').getAttribute('d');
+    await item.locator('[data-key="item.ease"]').selectOption('bounce');
+    await expect(item.locator('[data-anim-curve]')).toHaveAttribute('data-anim-curve', 'bounce');
+    expect(await item.locator('.anim-curve-line').getAttribute('d')).not.toBe(straight);
+    await expect(item.locator('[data-key="item.ease"]')).toHaveValue('bounce');
+    await shot(page, testInfo, '09-courbe-interpolation');
+
+    // 6. The first remark: « La relier à un signal » opens the pane where it is done; a controller without a
+    //    wire on « Démarrer » is another remark, not a silence.
+    await tab(page, 'diagnostic');
+    await advice.nth(0).locator('[data-advice-fix="wire"]').click();
+    await expect(page.locator('[data-anim-tab="logic"]')).toHaveAttribute('aria-selected', 'true');
+    await page.locator('[data-anim-add-controller]').click();
+    await expect(page.locator('[data-anim-controller]')).toHaveCount(1);
+    await tab(page, 'diagnostic');
+    await expect(advice.nth(0)).toHaveAttribute('data-advice', 'no-start-wire');
+    await expect(advice.nth(0)).toContainText('aucun signal n’arrive sur « Démarrer »');
+
+    // 7. Deleting an animation a block commands is asked in place: what goes with it, « Annuler » first.
+    const trash = rows.first().getByRole('button', { name: 'Supprimer' });
+    await trash.click();
+    const ask = page.locator('[data-anim-confirm]');
+    await expect(ask).toHaveAttribute('role', 'alertdialog');
+    await expect(ask).toContainText('Supprimer « Mécanisme 1 » ?');
+    await expect(ask).toContainText('1 bloc(s) de signal');
+    await expect(ask.locator('[data-anim-confirm-no]')).toBeFocused();
+    await shot(page, testInfo, '10-confirmation');
+    await page.keyboard.press('Escape');
+    await expect(ask).toHaveCount(0);
+    await expect(trash).toBeFocused();
+    await expect(rows).toHaveCount(1);
+
+    // 8. The other gesture of the remark: « Démarrer avec le niveau », one undo step, the remark is gone.
+    await advice.nth(0).locator('[data-advice-fix="autoplay"]').click();
+    await expect(page.locator('[data-anim-message]')).toContainText('démarre maintenant avec le niveau');
+    await expect(advice).toHaveCount(1);
+    await expect(diagnostic).toHaveAttribute('data-count', '1');
+
+    // 9. Saying yes deletes the animation and its controller; Ctrl+Z brings both back.
+    await rows.first().getByRole('button', { name: 'Supprimer' }).click();
+    await ask.locator('[data-anim-confirm-yes]').click();
+    await expect(rows).toHaveCount(0);
+    await expect(diagnostic).not.toHaveAttribute('data-count', /./);
+    await page.locator('[data-edit-undo]').click();
+    await expect(rows).toHaveCount(1);
+    await expect(diagnostic).toHaveAttribute('data-count', '1');
+    expect(dialogs).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./?page=sandbox&scene=anim-cellule');

@@ -123,6 +123,10 @@ Dans la timeline, les clés se choisissent (clic, Maj+clic, Ctrl+A), se glissent
 
 ![Timeline : deux pistes et leurs clés](assets/animer/03-timeline.jpg)
 
+À côté du choix « Arrivée à cette clé », la courbe de l'interpolation est dessinée : le temps va vers la droite, la valeur monte. Les deux traits fins sont la valeur de départ et la valeur d'arrivée ; une courbe qui passe au-dessus du trait du haut (« Élastique ») dépasse la valeur avant d'y revenir.
+
+![Une clé choisie : son interpolation et sa courbe](assets/animer/09-courbe-interpolation.jpg)
+
 Limites : les anneaux tournent par pas (1° au plus fin) ; un angle exact se saisit dans l'inspecteur. Pendant l'enregistrement, les anneaux ne tournent jamais la salle elle-même. Rotation et échelle sont visuelles.
 
 ## 5. Animer un bras robotique
@@ -216,11 +220,21 @@ Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va acti
 - **Recommencer** relance le niveau depuis son état initial.
 
 **Onglet Diagnostic** (en édition) :
-- *Remarques* : cibles disparues, signaux inconnus, réglages incohérents.
+- *À corriger ou à savoir* : ce qui ne casse rien mais ne fait pas ce que vous croyez, chaque remarque avec le geste qui la règle. Leur nombre s'affiche sur l'onglet, même quand un autre volet est ouvert.
+  - « Rien ne lance cette animation » : **Démarrer avec le niveau** la fait partir seule, **La relier à un signal** ouvre le volet où un bouton ou un capteur la commande.
+  - « Elle a un contrôleur, mais rien n'arrive sur « Démarrer » » : **Relier « Démarrer »**.
+  - « Elle n'a aucune piste » (ou seulement des pistes désactivées) : **Ouvrir**.
+  - « Cet objet est solide et tourne (ou change de taille, ou disparaît) à l'image seulement » : l'obstacle reste où la salle le pose. Sans gêne pour un objet qui tourne sur lui-même ; pour ouvrir un passage, animez son **Déplacement**, qui est simulé, ou posez une porte du catalogue. **Ouvrir la piste** y mène ; la même remarque est écrite dans l'inspecteur de la piste.
 - *Conflits* : deux pistes qui écrivent la même propriété du même objet, et la règle qui les départage. Dans la timeline, ces pistes portent un **!** orange : l'info-bulle dit qui d'autre écrit, le clic ouvre ce diagnostic.
 - *Compteurs* : animations et pistes, pas simulés (dont ceux au repos), évaluations au dernier pas, événements déclenchés, visuels animés (écrits ou inchangés à la dernière image).
 
-Si une animation ne part pas : vérifiez **Autoriser** (un lien faux bloque tout), puis « En attente » dans l'état (un signal attendu n'arrive pas), puis « Bloquée » (un solide animé est arrêté par le robot ou un bloc).
+![Diagnostic : deux remarques, chacune avec son geste](assets/animer/08-diagnostic-conseils.jpg)
+
+Si une animation ne part pas : regardez d'abord « À corriger ou à savoir », puis **Autoriser** (un lien faux bloque tout), puis la colonne « Remarques » de son état. Elle dit ce que l'animation attend, avec le nom de l'objet (« attend « Bouton vert » (actionnez-le, ou forcez ce signal) »), si un obstacle bloque un solide qu'elle déplace, ou pourquoi elle s'est arrêtée (délai d'attente dépassé, action du robot refusée, groupe exclusif occupé).
+
+**Supprimer.** Une animation que rien d'autre ne cite part d'un clic sur sa corbeille. Si des blocs de signal la commandent ou la lisent, ou si d'autres animations la lancent, une question s'ouvre sous le bouton et liste ce qui partira avec elle ; « Annuler » a le focus, Échap renonce. Même chose pour une caméra dont des plans se servent. Dans tous les cas, Ctrl+Z ramène tout.
+
+![Supprimer une animation commandée par un bloc : la question, sur place](assets/animer/10-confirmation.jpg)
 
 ## 10. Réutiliser une animation dans un autre niveau
 

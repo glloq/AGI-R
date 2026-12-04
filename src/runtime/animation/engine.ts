@@ -882,6 +882,11 @@ export class AnimationEngine {
         id: clip.id, status: player.clip.stateful ? player.status : 'playing' as PlayerStatus, ambient: !player.clip.stateful,
         head: u ?? 0, time: u === undefined ? 0 : foldTime(u, duration, clip.loop, whole),
         waiting: gate ? (gate.kind === 'wait' ? `signal ${gate.signal}` : gate.kind === 'wait-clip' ? 'fin d’une animation' : `robot : ${gate.action.do}`) : player.delay > 0 ? 'délai' : player.queued ? 'file' : undefined,
+        // The same, by what is awaited rather than as a sentence: the Studio names the object or the animation.
+        awaited: gate
+          ? (gate.kind === 'wait' ? { kind: 'signal' as const, signal: gate.signal }
+            : gate.kind === 'wait-clip' ? { kind: 'clip' as const, clip: this.players[gate.clip]?.clip.clip.id } : { kind: 'robot' as const, action: gate.action.do as string })
+          : player.delay > 0 ? { kind: 'delay' as const } : player.queued ? { kind: 'queue' as const } : undefined,
         blocked: player.blocked, error: player.error, reverse: player.reverse, loops: u === undefined ? 0 : Math.floor(u / duration),
       };
     });

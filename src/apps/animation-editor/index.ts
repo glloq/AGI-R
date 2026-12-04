@@ -1,4 +1,5 @@
 import './animation-editor.css';
+import { animationAdvice } from '../../content/animation/advice';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import {
   addCamera, addClip, addItem, addTrack, copyItems, deleteItems, duplicateItems, findClip, findTrack, freshId, itemAt, keyPose, moveItems, neighbourTime, newClip, pasteItems,
@@ -21,7 +22,8 @@ import { clipBounds, frame, previewViewLabels, previewViews, type PreviewView } 
 import { buildGuides } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
-import { mountBehaviours, mountDiagnostics, mountLogic } from './panes';
+import { mountDiagnostics } from './diagnostics';
+import { mountBehaviours, mountLogic } from './panes';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { mountRobot } from './robot-pane';
 import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
@@ -930,7 +932,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     setSpeed: factor => { testSpeed = factor; lab.session().setSpeed(factor); },
     speed: () => testSpeed,
     restart: () => { lab.restart(); sync(); },
-  });
+  }, tab => showTab(tab));
 
   const shownTab = (): Tab => (editor.editing ? prefs.tab : 'diagnostic');
 
@@ -954,6 +956,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const what = control.dataset.animDo!;
       control.disabled = !current || (what === 'paste' ? !clipboard : ['copy', 'duplicate', 'reverse', 'delete'].includes(what) ? !picked : false);
     }
+  }
+
+  /** Remarks of the diagnostic on a room, counted once per version of the document (the bar is drawn far more often). */
+  let counted: { readonly room: Room; readonly count: number } | undefined;
+  function remarkCount(of: Room) {
+    if (counted?.room !== of) counted = { room: of, count: animationAdvice(of).length };
+    return counted.count;
   }
 
   function renderBar() {
@@ -989,7 +998,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     q<HTMLSelectElement>('[data-anim-speed]').disabled = !editing;
     shell.dataset.animRecording = String(recording && editing);
     const tab = shownTab();
+    // How many remarks wait in the diagnostic: said on its tab, whatever pane is shown.
+    const remarks = remarkCount(room() ?? lab.session().world.room);
     for (const control of dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')) {
+      if (control.dataset.animTab === 'diagnostic') {
+        if (remarks) control.dataset.count = String(remarks); else delete control.dataset.count;
+        control.setAttribute('aria-label', remarks ? `Diagnostic, ${remarks} remarque${remarks > 1 ? 's' : ''}` : 'Diagnostic');
+      }
       const chosen = control.dataset.animTab === tab;
       control.setAttribute('aria-selected', String(chosen));
       control.tabIndex = chosen ? 0 : -1;

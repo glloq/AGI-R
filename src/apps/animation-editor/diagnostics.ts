@@ -1,0 +1,196 @@
+import { animationAdvice, conditionRemarks, failureNote, noteText, type AnimationAdvice } from '../../content/animation/advice';
+import { properties, type PropertyId } from '../../content/animation/properties';
+import { animationConflicts } from '../../content/animation/validate';
+import { signalKind } from '../../content/room';
+import { button, el, hint } from '../dom';
+import { conflictRule } from './conflicts';
+import { keepFocus, selectInput, tidy } from './fields';
+import { EVENT_LABELS } from './inspector';
+import { ROBOT_LABELS } from './robot-actions';
+import type { Panel, Workbench } from './workbench';
+
+const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row' }, ...children);
+const heading = (text: string) => el('h4', { className: 'anim-heading' }, text);
+
+const STATUS: Record<string, string> = { idle: 'à l’arrêt', playing: 'en lecture', paused: 'en pause', done: 'terminée' };
+
+/** The last failure the engine noted for a clip (its log is bounded: undefined when it has scrolled away). */
+function lastFailure(log: readonly { readonly clip: string; readonly what: string }[], clip: string): string | undefined {
+  for (let index = log.length - 1; index >= 0; index--) if (log[index]!.clip === clip && failureNote(log[index]!.what)) return log[index]!.what;
+  return undefined;
+}
+
+export interface TestTools {
+  /** The level plays: the tools act on the real simulation. */
+  playing(): boolean;
+  paused(): boolean;
+  setPaused(value: boolean): void;
+  step(): void;
+  setSpeed(factor: number): void;
+  speed(): number;
+  restart(): void;
+}
+
+/**
+ * Diagnostics of the animations, and the test tools while the level plays. The same panel reads
+ * the preview's engine in edit mode and the game's engine in play: what to settle (each remark
+ * with the gesture that does it), clip states, counters, conflicts, forced signals and a bounded
+ * log. `go` shows another pane of the mode, where a remark is settled.
+ */
+export function mountDiagnostics(root: HTMLElement, bench: Workbench, tools: TestTools, go: (tab: 'timeline' | 'logic') => void): Panel & { tick(): void } {
+  let filterClip = '';
+  let filterText = '';
+  /** Last line shown when the log was emptied: only what came after is listed. */
+  let cleared: unknown;
+  const states = el('tbody');
+  const counters = el('p', { className: 'anim-counters', title: 'Ce que le moteur a fait : pas de simulation (1/30 s), valeurs calculées au dernier pas, événements, visuels réécrits à l’image.' });
+  counters.dataset.animCounters = '';
+  let labels = new Map<string, string>();
+  /** Names instead of identifiers, in what the panel says of a clip. */
+  const names = {
+    entity: (id: string) => bench.entityLabel(id),
+    clip: (id: string) => labels.get(id) ?? id,
+    robot: (action: string) => (ROBOT_LABELS as Record<string, string>)[action]?.toLowerCase() ?? action,
+    event: (kind: string) => (EVENT_LABELS as Record<string, string>)[kind]?.toLowerCase() ?? kind,
+  };
+  const log = el('ol', { className: 'anim-log' });
+  log.dataset.animLog = '';
+  const forcedList = el('div', { className: 'anim-forced' });
+  forcedList.dataset.animForcedList = '';
+
+  function tick() {
+    const engine = bench.engine();
+    const described = engine?.describe() ?? [];
+    labels = new Map(((bench.room() ?? bench.session().world.room).animations?.clips ?? []).map(clip => [clip.id, clip.label]));
+    const all = engine?.log ?? [];
+    states.replaceChildren(...described.map(clip => {
+      // Why it went wrong is in the log: the last failure noted for this clip.
+      const failure = clip.error ? lastFailure(all, clip.id) : undefined;
+      const line = el('tr', {},
+        el('td', {}, labels.get(clip.id) ?? clip.id),
+        el('td', {}, clip.ambient ? 'boucle d’ambiance' : STATUS[clip.status] ?? clip.status),
+        el('td', {}, `${tidy(Number(clip.time.toFixed(2)))} s`),
+        el('td', {}, conditionRemarks(clip, names, failure).join(' · ') || '—'));
+      line.dataset.animState = clip.id;
+      line.dataset.status = clip.status;
+      return line;
+    }));
+    const stats = engine?.stats;
+    const visuals = bench.room() ? bench.session().edit.animationStats : undefined;
+    const room = bench.room() ?? bench.session().world.room;
+    const clips = room.animations?.clips ?? [];
+    counters.textContent = [
+      `${clips.length} animation(s), ${clips.reduce((sum, clip) => sum + clip.tracks.length, 0)} piste(s)`,
+      stats ? `pas simulés : ${stats.ticks} (au repos : ${stats.idleTicks})` : '',
+      stats ? `évaluations au dernier pas : ${stats.evaluated}` : '',
+      stats ? `événements déclenchés : ${stats.events}` : '',
+      visuals ? `visuels animés : ${visuals.visuals} (écrits : ${visuals.written}, inchangés : ${visuals.skipped})` : '',
+    ].filter(Boolean).join(' · ');
+    const entries = all.slice(all.indexOf(cleared as typeof all[number]) + 1).filter(entry => (!filterClip || entry.clip === filterClip) && (!filterText || entry.what.toLowerCase().includes(filterText)));
+    log.replaceChildren(...entries.slice(-80).map(entry => el('li', {}, el('time', {}, `${entry.time.toFixed(2)} s`), ` ${names.clip(entry.clip)} — ${noteText(entry.what, names)}`)));
+    log.scrollTop = log.scrollHeight;
+    const forced = [...bench.forced()];
+    forcedList.replaceChildren(...forced.map(([key, value]) => {
+      const [id, port] = key.split(':');
+      const chip = el('span', { className: 'anim-chip' }, `${bench.entityLabel(id!)}${port ? ` › ${port}` : ''} = ${typeof value === 'boolean' ? (value ? 'oui' : 'non') : tidy(value)} `);
+      chip.append(button('×', () => { bench.force(key, undefined); bench.refresh(); }, 'Relâcher ce signal'));
+      return chip;
+    }));
+    if (!forced.length) forcedList.append(el('small', {}, 'Aucun signal forcé.'));
+  }
+
+  function testBar() {
+    const bar = el('div', { className: 'anim-test' });
+    bar.dataset.animTest = '';
+    const pause = button(tools.paused() ? 'Reprendre' : 'Pause', () => { tools.setPaused(!tools.paused()); bench.refresh(); }, 'Fige ou reprend la simulation du niveau.');
+    pause.dataset.animTestPause = '';
+    const step = button('Tick suivant', () => { tools.step(); tick(); }, 'Un pas de simulation (1/30 s) pendant la pause.');
+    step.dataset.animTestStep = '';
+    step.disabled = !tools.paused();
+    const speed = selectInput('test.speed', String(tools.speed()), [['0.25', '× 0,25'], ['0.5', '× 0,5'], ['1', '× 1'], ['2', '× 2']], value => tools.setSpeed(Number(value)));
+    speed.title = 'Ralenti ou accéléré : les pas de simulation gardent leur durée, seul leur rythme change.';
+    speed.dataset.animTestSpeed = '';
+    const restart = button('Recommencer', () => tools.restart(), 'Relance le niveau depuis son état initial.');
+    restart.dataset.animTestRestart = '';
+    // Any entity with an output can be forced: a button, a sensor, a logic block.
+    const room = bench.session().world.room;
+    const sources = room.entities.filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
+    const pick = selectInput('test.force', '', [['', 'Forcer un signal…'], ...sources.flatMap(entity => [[`${entity.id}\n1`, `${entity.label} = oui`], [`${entity.id}\n0`, `${entity.label} = non`]] as [string, string][])], value => {
+      const [id, on] = value.split('\n');
+      if (id) bench.force(id, on === '1');
+      bench.refresh();
+    });
+    pick.dataset.animTestForce = '';
+    bar.append(pause, step, el('label', {}, 'Vitesse ', speed), restart, pick);
+    return bar;
+  }
+
+  /** What a button can do about a remark, right from the list. */
+  function fixes(remark: AnimationAdvice): HTMLButtonElement[] {
+    const open = (tab: 'timeline' | 'logic') => { bench.openClip(remark.clip); if (remark.track) bench.setTrack(remark.track); go(tab); };
+    const autoplay = button('Démarrer avec le niveau', () => {
+      const animations = bench.animations();
+      bench.changeAnimations({ ...animations, clips: animations.clips.map(clip => (clip.id === remark.clip ? { ...clip, autoplay: true } : clip)) }, `« ${names.clip(remark.clip)} » démarre maintenant avec le niveau (Ctrl+Z pour revenir).`);
+    }, 'Coche « Démarre avec le niveau » sur cette animation.');
+    autoplay.dataset.adviceFix = 'autoplay';
+    const wire = button(remark.kind === 'no-start-wire' ? 'Relier « Démarrer »' : 'La relier à un signal', () => open('logic'), 'Ouvre l’animation sur le volet où un bouton ou un capteur la commande.');
+    wire.dataset.adviceFix = 'wire';
+    const show = button(remark.track ? 'Ouvrir la piste' : 'Ouvrir', () => open('timeline'), 'Ouvre l’animation sur sa timeline.');
+    show.dataset.adviceFix = 'open';
+    return remark.kind === 'never-starts' || remark.kind === 'no-start-wire' ? [autoplay, wire] : [show];
+  }
+
+  function adviceSection(room: Parameters<typeof animationAdvice>[0]): HTMLElement[] {
+    const advice = animationAdvice(room);
+    const list = el('ul', { className: 'anim-advice' });
+    list.dataset.animAdvice = String(advice.length);
+    for (const remark of advice) {
+      const item = el('li', {}, el('span', {}, remark.text), el('small', {}, remark.fix));
+      item.dataset.advice = remark.kind;
+      item.dataset.clip = remark.clip;
+      if (bench.room()) item.append(row(...fixes(remark)));
+      list.append(item);
+    }
+    return [
+      heading(`À corriger ou à savoir (${advice.length})`),
+      advice.length ? list : hint('Rien à signaler : chaque animation a de quoi démarrer, et aucune ne tourne ni ne cache un objet solide.'),
+    ];
+  }
+
+  return {
+    tick,
+    render() {
+      keepFocus(root, () => {
+        root.replaceChildren();
+        const room = bench.room() ?? bench.session().world.room;
+        const clips = room.animations?.clips ?? [];
+        const left = el('div', { className: 'anim-diag-column' });
+        labels = new Map(clips.map(clip => [clip.id, clip.label]));
+        if (tools.playing()) left.append(testBar());
+        left.append(...adviceSection(room), heading('Signaux forcés'), forcedList);
+        const table = el('table', { className: 'anim-states' }, el('thead', {}, el('tr', {}, el('th', {}, 'Animation'), el('th', {}, 'État'), el('th', {}, 'Temps'), el('th', {}, 'Remarques'))), states);
+        left.append(heading(tools.playing() ? 'Animations du niveau en cours' : 'Animations dans l’aperçu'), table, counters);
+        const conflicts = animationConflicts(room);
+        const list = el('ul', { className: 'anim-conflicts' });
+        list.dataset.animConflicts = String(conflicts.length);
+        for (const conflict of conflicts) {
+          const names = conflict.writers.map(writer => `« ${clips.find(clip => clip.id === writer.clip)?.label ?? writer.clip} »${conflict.kind === 'priority' ? ` (priorité ${writer.priority})` : ''}`).join(', ');
+          const rule = conflictRule(conflict.kind);
+          const item = el('li', {}, `${bench.entityLabel(conflict.target)} · ${properties[conflict.property as PropertyId]?.label ?? conflict.property} : ${names} — ${rule}. `);
+          if (bench.room()) item.append(button('Ouvrir', () => { bench.openClip(conflict.writers[0]!.clip); bench.setTrack(conflict.writers[0]!.track); }));
+          list.append(item);
+        }
+        left.append(heading(`Conflits d’écriture (${conflicts.length})`), conflicts.length ? list : hint('Aucune propriété n’est écrite par deux pistes à la fois.'));
+        const right = el('div', { className: 'anim-diag-column' });
+        const byClip = selectInput('log.clip', filterClip, [['', 'Toutes les animations'], ...clips.map(clip => [clip.id, clip.label] as const)], value => { filterClip = value; tick(); });
+        const search = el('input', { type: 'search', placeholder: 'Filtrer le journal', value: filterText });
+        search.dataset.key = 'log.text';
+        search.oninput = () => { filterText = search.value.trim().toLowerCase(); tick(); };
+        const clear = button('Vider', () => { cleared = bench.engine()?.log.at(-1); tick(); }, 'Vide l’affichage du journal (le journal garde ses 200 dernières lignes).');
+        right.append(heading('Journal'), row(byClip, search, clear), log);
+        root.append(el('div', { className: 'anim-diag' }, left, right));
+        tick();
+      });
+    },
+  };
+}

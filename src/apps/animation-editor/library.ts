@@ -7,6 +7,7 @@ import type { EditLight } from '../../rendering/view';
 import { button, el, hint } from '../dom';
 import { icon } from '../icons';
 import { download } from '../layout';
+import { confirmNear } from './confirm';
 import { checkField, iconButton, keepFocus, numberField, section, selectField, textField, vectorInput } from './fields';
 import { aidLabels, aidNames, type Panel, type Workbench } from './workbench';
 
@@ -42,18 +43,25 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     }
   };
 
-  function remove(clip: AnimationClip) {
+  function remove(clip: AnimationClip, asked: HTMLElement) {
     const room = bench.room();
     if (!room) return;
     const users = clipUsers(room, clip.id);
     const references = clipReferences(bench.animations(), clip.id);
     const consequences = [
-      users.length ? `${users.length} bloc(s) de signal qui la commandent ou la lisent (${users.map(entity => entity.label).join(', ')}) seront supprimés avec leurs liens` : '',
-      references.length ? `${references.length} animation(s) qui la lancent, l’attendent ou la contiennent perdront cette référence` : '',
+      users.length ? `${users.length} bloc(s) de signal qui la commandent ou la lisent (${users.map(entity => entity.label).join(', ')}) seront supprimés avec leurs liens.` : '',
+      references.length ? `${references.length} animation(s) qui la lancent, l’attendent ou la contiennent perdront cette référence.` : '',
     ].filter(Boolean);
-    if (consequences.length && !confirm(`Supprimer « ${clip.label} » ?\n\n${consequences.join(' ;\n')}.\n\nCtrl+Z annule la suppression.`)) return;
-    const { room: next } = removeClip(room, clip.id);
-    if (bench.changeRoom(next, `« ${clip.label} » supprimée (Ctrl+Z pour revenir).`) && bench.clip() === undefined) bench.openClip(next.animations?.clips[0]?.id);
+    const go = () => {
+      // The room as it is when the author says yes.
+      const now = bench.room();
+      if (!now) return;
+      const { room: next } = removeClip(now, clip.id);
+      if (bench.changeRoom(next, `« ${clip.label} » supprimée (Ctrl+Z pour revenir).`) && bench.clip() === undefined) bench.openClip(next.animations?.clips[0]?.id);
+    };
+    // An animation nothing else names goes at once: Ctrl+Z brings it back.
+    if (consequences.length) confirmNear(asked, { title: `Supprimer « ${clip.label} » ?`, lines: consequences, action: 'Supprimer', run: go });
+    else go();
   }
 
   function clipRow(clip: AnimationClip) {
@@ -67,12 +75,13 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     if (clip.autoplay) badges.append(el('small', { className: 'anim-badge', title: 'Démarre avec le niveau' }, 'auto'));
     if (clip.loop !== 'none') badges.append(el('small', { className: 'anim-badge', title: clip.loop === 'loop' ? 'En boucle' : 'Aller-retour' }, clip.loop === 'loop' ? '∞' : '⇄'));
     if (clip.cinematic) badges.append(el('small', { className: 'anim-badge', title: 'Cinématique' }, 'ciné'));
+    const trash = iconButton(icon('trash'), 'Supprimer', () => remove(clip, trash));
     line.append(name, badges,
       iconButton(icon('copy'), 'Dupliquer', () => {
         const copy = duplicateClip(bench.animations(), clip.id);
         if (copy && bench.changeAnimations(copy.animations)) bench.openClip(copy.id);
       }),
-      iconButton(icon('trash'), 'Supprimer', () => remove(clip)));
+      trash);
     return line;
   }
 
@@ -142,6 +151,19 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const outside = size !== undefined && (Math.abs(x) > size.width / 2 || Math.abs(z) > size.depth / 2 || y > size.height || y < 0);
     const warning = el('p', { className: 'hint anim-warning' }, 'Hors de la salle : un mur ou le plafond peut cacher la scène. Vérifiez le plan avec « Vue caméra », ou rapprochez la vue puis « Reprendre la vue actuelle ».');
     warning.dataset.animCameraOutside = '';
+    const removeButton = button('Supprimer', () => {
+      const used = bench.animations().clips.filter(clip => clip.tracks.some(track => track.type === 'camera' && track.shots.some(shot => shot.camera === camera.id)));
+      const go = () => {
+        if (bench.looking() === camera.id) bench.lookThrough(undefined);
+        bench.changeAnimations(removeCamera(bench.animations(), camera.id), `Caméra « ${camera.label} » supprimée (Ctrl+Z pour revenir).`);
+      };
+      if (!used.length) return go();
+      confirmNear(removeButton, {
+        title: `Supprimer la caméra « ${camera.label} » ?`,
+        lines: [`Ses plans seront retirés de ${used.map(clip => `« ${clip.label} »`).join(', ')}.`], action: 'Supprimer', run: go,
+      });
+    });
+    removeButton.dataset.animCameraRemove = camera.id;
     return el('div', { className: 'anim-camera-fields' },
       ...(outside ? [warning] : []),
       textField(`cam.${camera.id}.label`, 'Nom', camera.label, 60, label => change({ label })),
@@ -161,12 +183,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
           bench.lookThrough(undefined);
           change({ position: pose.position.map(value => Number(value.toFixed(3))) as [number, number, number], target: pose.target.map(value => Number(value.toFixed(3))) as [number, number, number] });
         }, 'Place la caméra là où se trouve la vue de l’éditeur.'),
-        button('Supprimer', () => {
-          const used = bench.animations().clips.filter(clip => clip.tracks.some(track => track.type === 'camera' && track.shots.some(shot => shot.camera === camera.id)));
-          if (used.length && !confirm(`« ${camera.label} » est utilisée par ${used.map(clip => `« ${clip.label} »`).join(', ')} : ses plans seront supprimés. Continuer ?`)) return;
-          if (bench.looking() === camera.id) bench.lookThrough(undefined);
-          bench.changeAnimations(removeCamera(bench.animations(), camera.id), `Caméra « ${camera.label} » supprimée (Ctrl+Z pour revenir).`);
-        }),
+        removeButton,
       ));
   }
 

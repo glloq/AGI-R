@@ -1,0 +1,152 @@
+import { expect, test } from 'vitest';
+import { animationAdvice, conditionRemarks, failureNote, noteText } from '../src/content/animation/advice';
+import * as referenceScenes from '../src/content/animation-scenes';
+import type { AnimationClip, Animations } from '../src/content/animation/schema';
+import { World } from '../src/runtime/world';
+import { animatedRoom, clipState, prop, ticks, toggle } from './animation-helpers';
+
+type Track = AnimationClip['tracks'][number];
+const clipOf = (id: string, tracks: Track[], more: Partial<AnimationClip> = {}): AnimationClip =>
+  ({ id, label: id, duration: 4, delay: 0, speed: 1, loop: 'none', end: 'hold', autoplay: false, phase: 0, priority: 0, tracks, ...more });
+const keys = (id: string, target: string, property: string, values: unknown[], enabled = true) =>
+  ({ id, type: 'keys', enabled, targets: [target], property, keys: values.map((v, index) => ({ t: index, v })) }) as unknown as Track;
+const entity = (id: string, solid: boolean, mechanism?: { type: string; clip?: string }) => ({ id, label: id.toUpperCase(), solid, ...(mechanism ? { mechanism } : {}) });
+const roomOf = (clips: AnimationClip[], entities: ReturnType<typeof entity>[] = [], links: { from: string; to: string; input?: string }[] = []) =>
+  ({ entities, links, animations: { clips, cameras: [] } satisfies Animations });
+const kinds = (room: Parameters<typeof animationAdvice>[0]) => animationAdvice(room).map(item => `${item.clip}:${item.kind}`);
+
+test('une animation que rien ne lance est signalée, avec le geste qui la fait démarrer', () => {
+  const slide = keys('k', 'crate', 'motion.offset', [[0, 0, 0], [0, 0, 1]]);
+  const room = roomOf([
+    clipOf('alone', [slide]),
+    clipOf('auto', [slide], { autoplay: true }),
+    clipOf('played', [slide]),
+    clipOf('inner', [slide]),
+    clipOf('commanded', [slide]),
+    clipOf('unwired', [slide]),
+    clipOf('dimmer', [slide]),
+    clipOf('stopped-only', [slide]),
+    clipOf('main', [
+      { id: 'e', type: 'events', enabled: true, events: [{ t: 0, do: 'play', clip: 'played' }, { t: 1, do: 'stop', clip: 'stopped-only' }] },
+      { id: 's', type: 'sub', enabled: true, clip: 'inner', at: 0, speed: 1, repeat: 1 } as unknown as Track,
+    ], { autoplay: true }),
+  ], [
+    entity('crate', false), entity('button', false, { type: 'switch' }),
+    entity('ctl-a', false, { type: 'animation', clip: 'commanded' }), entity('ctl-b', false, { type: 'animation', clip: 'unwired' }),
+    entity('ctl-c', false, { type: 'animation', clip: 'dimmer' }),
+    // A block that only reads an animation does not start it.
+    entity('state', false, { type: 'animation-state', clip: 'alone' }),
+  ], [
+    { from: 'button', to: 'ctl-a', input: 'start' },
+    // « Arrêter » alone never starts anything; « Avancement » places the animation without a start.
+    { from: 'button', to: 'ctl-b', input: 'stop' },
+    { from: 'button', to: 'ctl-c', input: 'progress' },
+  ]);
+  expect(kinds(room)).toEqual(['alone:never-starts', 'unwired:no-start-wire', 'stopped-only:never-starts']);
+  const [alone, unwired] = animationAdvice(room);
+  expect(alone!.text).toBe('Rien ne lance « alone » : elle ne jouera jamais.');
+  expect(alone!.fix).toContain('« Démarre avec le niveau »');
+  expect(unwired!.text).toContain('« CTL-B »');
+  expect(unwired!.fix).toContain('Reliez « Démarrer »');
+});
+
+test('une animation sans piste active est signalée', () => {
+  const room = roomOf([
+    clipOf('empty', [], { autoplay: true }),
+    clipOf('muted', [keys('k', 'crate', 'motion.offset', [[0, 0, 0]], false)], { autoplay: true }),
+    // Just made, nothing in it and nothing to start it: one remark, the first thing to do.
+    clipOf('fresh', []),
+  ], [entity('crate', false)]);
+  expect(kinds(room)).toEqual(['empty:nothing-played', 'muted:nothing-played', 'fresh:nothing-played']);
+  expect(animationAdvice(room)[0]!.text).toContain('aucune piste');
+  expect(animationAdvice(room)[1]!.text).toContain('pistes désactivées');
+});
+
+test('un solide qui tourne, change de taille ou disparaît à l’image garde son obstacle : la remarque nomme l’objet et la piste', () => {
+  const room = roomOf([clipOf('gate', [
+    keys('turn', 'barrier', 'transform.rotation', [[0, 0, 0], [0, 0, 90]]),
+    keys('grow', 'barrier', 'transform.scale', [[1, 1, 1], [2, 2, 2]]),
+    keys('fade', 'barrier', 'material.opacity', [1, 0]),
+    keys('hide', 'barrier', 'visible', [true, false]),
+    // Harmless: an opacity that never reaches nothing, a « Visible » that stays on, a simulated move.
+    keys('dim', 'barrier', 'material.opacity', [1, 0.4]),
+    keys('shown', 'barrier', 'visible', [true, true]),
+    keys('slide', 'barrier', 'motion.offset', [[0, 0, 0], [0, 0, 1]]),
+    // Not solid: the picture is all there is.
+    keys('fan', 'blades', 'transform.rotation', [[0, 0, 0], [0, 360, 0]]),
+    // A disabled track does nothing.
+    keys('off', 'barrier', 'transform.rotation', [[0, 0, 0], [0, 0, 90]], false),
+    { id: 'spin', type: 'behaviour', enabled: true, targets: ['barrier', 'post'], property: 'transform.rotation', behaviour: 'spin', params: {}, start: 0 } as unknown as Track,
+  ], { autoplay: true })], [entity('barrier', true), entity('post', true), entity('blades', false)]);
+  const advice = animationAdvice(room);
+  expect(advice.map(item => `${item.track}:${item.kind}`)).toEqual(['turn:solid-turn', 'grow:solid-turn', 'fade:solid-hidden', 'hide:solid-hidden', 'spin:solid-turn']);
+  expect(advice[0]!.text).toBe('« BARRIER » est solide et tourne à l’image seulement dans « gate » : son obstacle reste où la salle le pose, le robot le heurtera au même endroit.');
+  expect(advice[0]!.fix).toContain('« Déplacement »');
+  expect(advice[1]!.text).toContain('change de taille');
+  expect(advice[2]!.text).toContain('l’obstacle reste, invisible');
+  expect(advice[4]!.text).toContain('« BARRIER », « POST » sont solides et tournent');
+});
+
+test('une salle sans animation, ou dont tout démarre, n’a aucune remarque', () => {
+  expect(animationAdvice({ entities: [], links: [] })).toEqual([]);
+  expect(animationAdvice(roomOf([clipOf('ok', [keys('k', 'crate', 'motion.offset', [[0, 0, 0], [0, 0, 1]])], { autoplay: true })], [entity('crate', true)]))).toEqual([]);
+});
+
+test('les scènes de référence ANIM n’ont rien à corriger', () => {
+  const rooms = Object.entries(referenceScenes).filter(([, make]) => typeof make === 'function');
+  expect(rooms.length).toBeGreaterThanOrEqual(6);
+  for (const [name, make] of rooms) expect(animationAdvice((make as () => Parameters<typeof animationAdvice>[0])()), name).toEqual([]);
+});
+
+const names = {
+  entity: (id: string) => ({ go: 'Bouton vert' })[id] ?? id,
+  clip: (id: string) => ({ door: 'Porte' })[id] ?? id,
+  robot: (action: string) => ({ goto: 'aller à un point', interact: 'actionner un objet' })[action] ?? action,
+  event: (kind: string) => ({ sound: 'jouer un son' })[kind] ?? kind,
+};
+const calm = { blocked: false, error: false, reverse: false };
+
+test('l’état d’une animation se dit avec les noms de la salle et ce qui la débloque', () => {
+  expect(conditionRemarks(calm, names)).toEqual([]);
+  expect(conditionRemarks({ ...calm, awaited: { kind: 'signal', signal: 'go' } }, names)).toEqual(['attend « Bouton vert » (actionnez-le, ou forcez ce signal)']);
+  expect(conditionRemarks({ ...calm, awaited: { kind: 'clip', clip: 'door' } }, names)).toEqual(['attend la fin de « Porte »']);
+  expect(conditionRemarks({ ...calm, awaited: { kind: 'robot', action: 'goto' } }, names)).toEqual(['attend que le robot ait fini : aller à un point']);
+  expect(conditionRemarks({ ...calm, awaited: { kind: 'delay' } }, names)).toEqual(['attend son délai de départ']);
+  expect(conditionRemarks({ ...calm, awaited: { kind: 'queue' }, reverse: true }, names)).toEqual(['en file : une autre animation de son groupe joue', 'joue à l’envers']);
+  expect(conditionRemarks({ ...calm, blocked: true }, names)[0]).toContain('elle reprend dès que la voie est libre');
+  expect(conditionRemarks({ ...calm, error: true }, names, 'démarrage refusé (groupe occupé)')).toEqual(['départ refusé : une autre animation de son groupe exclusif jouait']);
+  expect(conditionRemarks({ ...calm, error: true }, names, 'attente dépassée : arrêt')[0]).toContain('délai maximal');
+  expect(conditionRemarks({ ...calm, error: true }, names, 'action du robot refusée (interact)')).toEqual(['le robot n’a pas pu : actionner un objet (hors de portée, ou rien à saisir)']);
+  expect(conditionRemarks({ ...calm, error: true }, names)).toEqual(['une attente ou une action du robot a échoué (voir le journal)']);
+});
+
+test('une ligne du journal nomme l’action au lieu de son identifiant', () => {
+  expect(noteText('robot : goto', names)).toBe('attend le robot : aller à un point');
+  expect(noteText('événement : sound', names)).toBe('événement : jouer un son');
+  expect(noteText('action du robot refusée (interact)', names)).toBe('le robot n’a pas pu : actionner un objet');
+  expect(noteText('départ', names)).toBe('départ');
+  expect(['démarrage refusé (groupe occupé)', 'attente dépassée : suite', 'action du robot refusée (goto)', 'départ', 'fin'].map(failureNote)).toEqual([true, true, true, false, false]);
+});
+
+test('le moteur dit ce qu’une animation attend par son objet, pas seulement en phrase', () => {
+  const slide = { id: 'k', type: 'keys', enabled: true, targets: ['gate'], property: 'motion.offset', keys: [{ t: 0, v: [0, 0, 0] }, { t: 2, v: [0, 0, -1] }] };
+  const world = new World(animatedRoom({
+    entities: [prop('gate', [2, 0.5, -2], [1, 1, 0.2], true), toggle('go')],
+    animations: { cameras: [], clips: [
+      { id: 'seq', label: 'Séquence', duration: 2, autoplay: true, tracks: [slide, { id: 'e', type: 'events', enabled: true, events: [{ t: 1, do: 'wait', signal: 'go', otherwise: 'stop', timeout: 1 }] }] },
+      { id: 'late', label: 'Tardive', duration: 2, autoplay: true, delay: 5, tracks: [] },
+    ] },
+  }));
+  // The Studio turns the log on; the game leaves it off.
+  world.animation!.tracing = true;
+  ticks(world, 40);
+  expect(clipState(world, 'seq').awaited).toEqual({ kind: 'signal', signal: 'go' });
+  expect(clipState(world, 'late').awaited).toEqual({ kind: 'delay' });
+  // Past its timeout the wait stops the clip: the flag stays, the log has the reason.
+  ticks(world, 40);
+  const state = clipState(world, 'seq');
+  expect(state.awaited).toBeUndefined();
+  expect(state.error).toBe(true);
+  const failure = world.animation!.log.filter(entry => entry.clip === 'seq' && failureNote(entry.what)).at(-1)?.what;
+  expect(conditionRemarks(state, names, failure)).toEqual(['arrêtée : ce qu’elle attendait n’est pas venu avant le délai maximal']);
+});

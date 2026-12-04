@@ -1,5 +1,6 @@
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
-import { easingLabels, easings, type Easing } from '../../content/animation/easing';
+import { animationAdvice } from '../../content/animation/advice';
+import type { Easing } from '../../content/animation/easing';
 import {
   deleteItems, duplicateItems, duplicateTrack, moveItems, moveTrack, removeTracks, renameClip, replaceItem, resizeClip, reverseItems, scaleItems, setStagger, setTargets,
   timedItems, trackTitle, updateTrack,
@@ -8,6 +9,7 @@ import { functionalOn, properties, propertyIds, type PropertyId } from '../../co
 import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
 import { signalKind } from '../../content/room';
 import { button, el, hint } from '../dom';
+import { easeField, easeOptions } from './ease-field';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { paramField } from './params';
 import { MOODS, actionFields, otherwiseField } from './robot-actions';
@@ -16,12 +18,11 @@ import type { Panel, Workbench } from './workbench';
 const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
   keys: 'Clés', behaviour: 'Comportement', signal: 'Signal', events: 'Événements', camera: 'Caméra', robot: 'Robot R-01', sub: 'Sous-séquence',
 };
-const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
+export const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
   sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
   reset: 'Remettre une animation au début', react: 'Réaction du robot', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
 };
 const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
-const easeOptions = easings.map(id => [id, easingLabels[id]] as const);
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
 
 /** A text field that may be left empty (then the value is absent). */
@@ -210,6 +211,12 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         if (definition) for (const param of definition.params) box.append(paramField(bench, track, param, locked));
       }
       box.append(el('p', { className: 'hint' }, `${property.label} — ${property.description}`));
+      // A solid that turns or vanishes at the picture keeps its obstacle: said here, where the track is set.
+      for (const remark of animationAdvice(room).filter(item => item.clip === clip.id && item.track === track.id)) {
+        const warning = el('p', { className: 'hint anim-warning' }, `${remark.text} ${remark.fix}`);
+        warning.dataset.animTrackAdvice = remark.kind;
+        box.append(warning);
+      }
       const targets = el('div', { className: 'anim-list' });
       targets.dataset.animTargets = '';
       for (const id of track.targets) {
@@ -389,7 +396,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       box.append(el('label', { className: 'anim-field' }, el('span', {}, property.unit ? `Valeur (${property.unit})` : 'Valeur'),
         valueEditor('item.v', property, key.v, value => set({ ...key, v: (typeof value === 'object' ? [...value] : value) as typeof key.v }), locked)));
       if (property.easings === 'all') {
-        box.append(selectField<Easing>('item.ease', 'Arrivée à cette clé', key.ease ?? 'linear', easeOptions, ease => set({ ...key, ease }), 'Comment la valeur passe de la clé précédente à celle-ci.', locked || index === 0));
+        box.append(easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'linear', ease => set({ ...key, ease }), 'Comment la valeur passe de la clé précédente à celle-ci : le temps va vers la droite, la valeur monte.', locked || index === 0));
       }
     } else if (track.type === 'signal') {
       const key = track.keys[index]!;
@@ -398,7 +405,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       else {
         box.append(
           numberField('item.v', 'Valeur', typeof key.v === 'number' ? key.v : 0, { min: -1e6, max: 1e6, step: 0.1, disabled: locked }, v => set({ ...key, v })),
-          selectField<Easing>('item.ease', 'Arrivée à cette clé', key.ease ?? 'step', easeOptions, ease => set({ ...key, ease }), '', locked || index === 0),
+          easeField('item.ease', 'Arrivée à cette clé', key.ease ?? 'step', ease => set({ ...key, ease }), 'Comment le nombre passe de la clé précédente à celle-ci.', locked || index === 0),
         );
       }
     } else if (track.type === 'events') eventFields(box, clip, track, index, locked);
@@ -408,7 +415,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       const set = (next: typeof shot) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));
       box.append(
         selectField('item.camera', 'Caméra', shot.camera, bench.animations().cameras.map(camera => [camera.id, camera.label] as const), camera => set({ ...shot, camera }), '', locked),
-        selectField<Easing>('item.ease', 'Arrivée à ce plan', shot.ease ?? 'linear', easeOptions, ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
+        easeField('item.ease', 'Arrivée à ce plan', shot.ease ?? 'linear', ease => set({ ...shot, ease }), '« Palier » : coupe franche.', locked || index === 0),
       );
     }
     if (track.type !== 'behaviour' && track.type !== 'sub') {
