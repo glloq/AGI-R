@@ -1,0 +1,457 @@
+// Étude d'évolution du robot (docs/41) : un rig paramétrique commun, trois habillages.
+// Outil d'étude hors runtime : rien ici n'est chargé par le Player, le Studio ou le Lab.
+// Unités : mètres. Avant du robot : −Z (convention du moteur). Y vers le haut.
+import {
+  BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Mesh,
+  MeshStandardMaterial, RepeatWrapping, Shape, SRGBColorSpace,
+} from 'three';
+
+export const PALETTE = {
+  yellow: '#f2b632', yellowDark: '#c98b12', black: '#1b2125', anthracite: '#2c3439',
+  white: '#e9eef0', whiteDark: '#c3ccd1', lens: '#7fe8ff', lamp: '#fff3c4',
+};
+
+/** Cotes du rig, communes aux trois habillages (m). */
+export const RIG = {
+  axle: 0.068, trackX: 0.175, trackWidth: 0.07, trackHalf: 0.13, trackRadius: 0.06,
+  legX: 0.12, thigh: 0.15, shinRest: 0.102, shinUp: 0.3,
+  chassis: { front: -0.33, rear: 0.03, half: 0.1, top: 0.07, bottom: -0.07 },
+  shoulder: [0.175, 0.05, -0.29], upperArm: 0.2, forearm: 0.19, hand: 0.07,
+  neck: [0, 0.02, -0.26], neckRest: 0.05,
+};
+
+const deg = Math.PI / 180;
+
+/** Étapes de déblocage, dans l'ordre du jeu. Chaque étape garde les modules des précédentes. */
+export const STAGES = [
+  { id: 'mini-tank', title: '0 · Mini tank', note: 'tête rentrée, tangage seul, lampe', level: 0, pose: { neck: 0, pitch: 8 * deg } },
+  { id: 'cou-saut', title: '1 · Cou + saut', note: 'tête levée, lacet libre (état actuel)', level: 1, pose: { yaw: 28 * deg } },
+  { id: 'camera', title: '2 · Caméra', note: 'objectif sur la joue droite', level: 2, pose: { yaw: -24 * deg } },
+  { id: 'disquette', title: '3 · Disquette', note: 'lecteur à l’arrière de la tête', level: 3, pose: { yaw: 150 * deg / 6 } },
+  { id: 'projecteur', title: '4 · Projecteur', note: 'tourelle escamotable au sommet', level: 4, pose: {} },
+  { id: 'bras-plies', title: '5a · Bras (pliés)', note: 'rangés sur les garde-boue', level: 5, pose: {} },
+  { id: 'bras', title: '5b · Bras (déployés)', note: 'mains en avant', level: 5, pose: { arms: 'forward' } },
+  { id: 'jambes', title: '6 · Jambes', note: 'châssis levé, cuisse horizontale', level: 6, pose: { legs: 'up', arms: 'forward' } },
+  { id: 'humanoide', title: '7 · Humanoïde', note: 'jambes tendues, bras le long du corps', level: 7, pose: { legs: 'stand', arms: 'down' } },
+];
+
+/** Séquence d'ouverture des bras demandée (5 images). */
+export const ARM_SEQUENCE = [
+  { title: '1 · Rangé', arms: { a: 0, p: 0, e: 180, g: 0, slide: 0 } },
+  { title: '2 · Écarte les coudes', arms: { a: 20, p: 0, e: 180, g: 0, slide: 0 } },
+  { title: '3 · Ouvre les mains', arms: { a: 20, p: 0, e: 180, g: 38, slide: 0 } },
+  { title: '4 · Recule (dégage le pouce)', arms: { a: 20, p: 0, e: 180, g: 38, slide: 0.035 } },
+  { title: '5 · Mains en avant', arms: { a: -3, p: 192, e: 34, g: 26, slide: 0 } },
+];
+
+/** Du char au bipède (5 images). */
+export const LEG_SEQUENCE = [
+  { title: '1 · Char', legs: { shin: RIG.shinRest, thigh: 0, torso: 0 }, arms: 'forward' },
+  { title: '2 · Le genou monte droit', legs: { shin: 0.2, thigh: 0, torso: 0 }, arms: 'forward' },
+  { title: '3 · Châssis levé', legs: { shin: RIG.shinUp, thigh: 0, torso: 0 }, arms: 'forward' },
+  { title: '4 · Bascule', legs: { shin: RIG.shinUp, thigh: 45, torso: 45 }, arms: { a: 4, p: -38, e: 14, g: 15, slide: 0 } },
+  { title: '5 · Humanoïde', legs: { shin: RIG.shinUp, thigh: 90, torso: 90 }, arms: 'down' },
+];
+
+const ARM_POSES = {
+  folded: ARM_SEQUENCE[0].arms,
+  forward: ARM_SEQUENCE[4].arms,
+  down: { a: 5, p: 0, e: 8, g: 12, slide: 0 },
+};
+const LEG_POSES = {
+  rest: LEG_SEQUENCE[0].legs,
+  up: LEG_SEQUENCE[2].legs,
+  stand: LEG_SEQUENCE[4].legs,
+};
+
+export const DESIGNS = {
+  A: {
+    name: 'A · Jouet d’atelier', pitch: 'Héritier direct du R‑01 : coque jaune chanfreinée, accents blancs, mécanique noire.',
+    hull: 'yellow', hullDark: 'yellowDark', trim: 'white', mech: 'black', limb: 'white', joint: 'black', head: 'yellow', pod: 'anthracite', hub: 'yellow',
+  },
+  B: {
+    name: 'B · Engin de chantier', pitch: 'Châssis noir en coin, blindages jaunes rayés, tête blanche à œil unique, chenilles triangulaires.',
+    hull: 'anthracite', hullDark: 'black', trim: 'yellow', mech: 'black', limb: 'yellow', joint: 'black', head: 'white', pod: 'yellow', hub: 'white',
+  },
+  C: {
+    name: 'C · Sonde blanche', pitch: 'Coque blanche à pans coupés, ceintures jaunes, tête capsule à visière noire, chenilles carénées.',
+    hull: 'white', hullDark: 'whiteDark', trim: 'yellow', mech: 'black', limb: 'white', joint: 'yellow', head: 'white', pod: 'white', hub: 'yellow',
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Primitives low poly (facettes franches, une couleur par pièce).
+
+const materials = new Map();
+function material(name) {
+  let m = materials.get(name);
+  if (m) return m;
+  if (name === 'lens') m = new MeshStandardMaterial({ color: 0x0b2a33, emissive: 0x7fe8ff, emissiveIntensity: 1.1, roughness: 0.3 });
+  else if (name === 'lamp') m = new MeshStandardMaterial({ color: 0x6b6247, emissive: 0xfff3c4, emissiveIntensity: 1.0, roughness: 0.3 });
+  else if (name === 'glass') m = new MeshStandardMaterial({ color: 0x0c1418, roughness: 0.15, metalness: 0.6, flatShading: true });
+  else if (name === 'hazard') m = new MeshStandardMaterial({ map: hazardTexture(), roughness: 0.6, flatShading: true });
+  else m = new MeshStandardMaterial({ color: PALETTE[name], roughness: name === 'black' ? 0.8 : 0.55, metalness: 0.12, flatShading: true });
+  materials.set(name, m);
+  return m;
+}
+
+function hazardTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const g = canvas.getContext('2d');
+  g.fillStyle = PALETTE.yellow;
+  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = PALETTE.black;
+  for (let i = -64; i < 128; i += 32) {
+    g.beginPath();
+    g.moveTo(i, 64); g.lineTo(i + 16, 64); g.lineTo(i + 80, 0); g.lineTo(i + 64, 0);
+    g.fill();
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  return texture;
+}
+
+function mesh(parent, geometry, color, position) {
+  const m = new Mesh(geometry, material(color));
+  m.castShadow = color !== 'lens' && color !== 'lamp';
+  m.receiveShadow = true;
+  if (position) m.position.set(...position);
+  parent.add(m);
+  return m;
+}
+
+function box(parent, size, position, color) {
+  return mesh(parent, new BoxGeometry(...size), color, position);
+}
+
+/** Boîte dont la face du haut est réduite (tronc de pyramide), décalée de `shift` en Z. */
+function taper(parent, size, top, position, color, shift = 0) {
+  const geometry = new BoxGeometry(...size);
+  const p = geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) > 0) {
+      p.setX(i, p.getX(i) * top[0] / size[0]);
+      p.setZ(i, p.getZ(i) * top[1] / size[2] + shift);
+    }
+  }
+  geometry.computeVertexNormals();
+  return mesh(parent, geometry, color, position);
+}
+
+/** Prisme à `sides` pans le long d'un axe. */
+function prism(parent, radius, length, sides, axis, position, color, radiusEnd = radius) {
+  const geometry = new CylinderGeometry(radiusEnd, radius, length, sides);
+  if (axis === 'x') geometry.rotateZ(-Math.PI / 2);
+  if (axis === 'z') geometry.rotateX(-Math.PI / 2);
+  return mesh(parent, geometry, color, position);
+}
+
+/** Profil vu de côté (points [z, y]) extrudé sur `width` le long de X, centré. */
+function profile(parent, points, width, position, color) {
+  const shape = new Shape();
+  points.forEach(([z, y], i) => (i ? shape.lineTo(z, y) : shape.moveTo(z, y)));
+  const geometry = new ExtrudeGeometry(shape, { depth: width, bevelEnabled: false });
+  geometry.translate(0, 0, -width / 2);
+  geometry.rotateY(-Math.PI / 2);
+  return mesh(parent, geometry, color, position);
+}
+
+/** Enveloppe convexe de cercles facettés (profil d'une chenille), sens trigonométrique. */
+function hull(circles, grow = 0, facets = 10) {
+  const points = [];
+  for (const [z, y, r] of circles) {
+    for (let k = 0; k < facets; k++) {
+      const angle = (k + 0.5) * 2 * Math.PI / facets;
+      points.push([z + (r + grow) * Math.cos(angle), y + (r + grow) * Math.sin(angle)]);
+    }
+  }
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const build = list => {
+    const out = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 1e-9) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...build(points), ...build([...points].reverse())];
+}
+
+/** Crampon : deux pans, 4 triangles (comme les patins instanciés du jeu). */
+function ridgeGeometry(half, height) {
+  const geometry = new BufferGeometry();
+  const v = [
+    -half, 0, -0.009, half, 0, -0.009, half, height, 0, -half, 0, -0.009, half, height, 0, -half, height, 0,
+    -half, height, 0, half, height, 0, half, 0, 0.009, -half, height, 0, half, 0, 0.009, -half, 0, 0.009,
+  ];
+  geometry.setAttribute('position', new Float32BufferAttribute(v, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pièces.
+
+function buildTrack(key, d, side) {
+  const pod = new Group();
+  const W = RIG.trackWidth;
+  const R = RIG.trackRadius;
+  const circles = key === 'B'
+    ? [[-0.135, -0.012, 0.048], [0.125, -0.012, 0.048], [0.05, 0.062, 0.036]]
+    : key === 'C'
+      ? [[-0.125, -0.005, 0.055], [0.13, 0, R]]
+      : [[-RIG.trackHalf, 0, R], [RIG.trackHalf, 0, R]];
+  const outline = hull(circles);
+  profile(pod, outline, W, null, 'black');
+  // Flasque (ferme le côté) et roues en léger relief côté extérieur.
+  profile(pod, hull(circles, -0.014), 0.012, [side * (W / 2 + 0.001), 0, 0], d.pod === 'white' ? 'anthracite' : d.pod);
+  for (const [z, y, r] of circles) {
+    prism(pod, r - 0.02, 0.012, 8, 'x', [side * (W / 2 + 0.008), y, z], d.hub);
+    prism(pod, 0.012, 0.012, 6, 'x', [side * (W / 2 + 0.012), y, z], 'black');
+  }
+  if (key !== 'B') for (const z of [-0.065, 0, 0.065]) prism(pod, 0.018, 0.01, 6, 'x', [side * (W / 2 + 0.008), -0.03, z], d.hub);
+  if (key === 'C') {
+    // Carénage blanc sur la moitié haute.
+    profile(pod, [[-0.19, 0.012], [-0.15, 0.07], [0.16, 0.074], [0.2, 0.012]], W + 0.012, [side * 0.004, 0, 0], 'white');
+    box(pod, [0.012, 0.012, 0.3], [side * (W / 2 + 0.011), 0.018, 0.005], 'yellow');
+  }
+  // Crampons sur le pourtour.
+  const ridge = ridgeGeometry(W / 2 + 0.002, 0.008);
+  let carry = 0;
+  for (let k = 0; k < outline.length; k++) {
+    const [z0, y0] = outline[k];
+    const [z1, y1] = outline[(k + 1) % outline.length];
+    const length = Math.hypot(z1 - z0, y1 - y0);
+    for (let s = carry; s < length; s += 0.042) {
+      const t = s / length;
+      const m = mesh(pod, ridge, 'anthracite', [0, y0 + (y1 - y0) * t, z0 + (z1 - z0) * t]);
+      m.rotation.x = Math.atan2(y1 - y0, -(z1 - z0));
+    }
+    carry = (carry - length) % 0.042;
+    if (carry < 0) carry += 0.042;
+  }
+  return pod;
+}
+
+function buildChassis(key, d, level) {
+  const g = new Group();
+  const { front, rear, half, top, bottom } = RIG.chassis;
+  const W = half * 2;
+  if (key === 'A') {
+    profile(g, [[front, -0.03], [front + 0.03, bottom], [rear - 0.03, bottom], [rear, bottom + 0.03], [rear, top - 0.02], [rear - 0.03, top], [front + 0.06, top], [front, 0.02]], W, null, 'yellow');
+    box(g, [W + 0.012, 0.05, 0.02], [0, -0.012, front + 0.004], 'white');
+    box(g, [W - 0.05, 0.012, 0.2], [0, top, -0.13], 'yellowDark');
+    box(g, [W - 0.04, 0.05, 0.07], [0, top + 0.02, -0.02], 'white');
+    box(g, [W - 0.08, 0.03, 0.012], [0, top + 0.022, 0.018], 'black');
+    for (let i = 0; i < 4; i++) box(g, [0.02, 0.016, 0.006], [-0.045 + i * 0.03, -0.012, front - 0.008], 'lens');
+    // Ventre = plastron en posture humanoïde.
+    box(g, [W - 0.05, 0.01, 0.13], [0, bottom - 0.003, -0.2], 'white');
+    box(g, [W - 0.1, 0.012, 0.03], [0, bottom - 0.005, -0.23], 'black');
+  } else if (key === 'B') {
+    profile(g, [[front - 0.01, -0.045], [front + 0.02, bottom], [rear, bottom], [rear, top], [front + 0.13, top], [front - 0.01, -0.01]], W, null, 'anthracite');
+    // Glacis rayé, capot jaune, bloc arrière blanc.
+    const glacis = box(g, [W - 0.02, 0.008, 0.145], [0, 0.034, front + 0.062], 'hazard');
+    glacis.rotation.x = -Math.atan2(0.08, 0.14);
+    box(g, [W - 0.03, 0.012, 0.1], [0, top, -0.12], 'yellow');
+    box(g, [W + 0.012, 0.06, 0.07], [0, top + 0.012, -0.01], 'white');
+    box(g, [W - 0.06, 0.02, 0.012], [0, top + 0.02, 0.03], 'yellow');
+    for (const s of [-1, 1]) box(g, [0.03, 0.014, 0.006], [s * 0.05, -0.03, front - 0.008], 'lens');
+    box(g, [W - 0.04, 0.01, 0.15], [0, bottom - 0.003, -0.19], 'yellow');
+    box(g, [W - 0.04, 0.012, 0.03], [0, bottom - 0.004, -0.19], 'hazard');
+  } else {
+    profile(g, [[front, -0.03], [front + 0.04, bottom], [rear - 0.04, bottom], [rear, -0.03], [rear, 0.03], [rear - 0.04, top], [front + 0.04, top], [front, 0.03]], W, null, 'white');
+    for (const z of [-0.235, -0.065]) box(g, [W + 0.008, top - bottom + 0.008, 0.028], [0, 0, z], 'yellow');
+    box(g, [W - 0.05, 0.01, 0.12], [0, top, -0.15], 'black');
+    prism(g, 0.045, 0.04, 8, 'z', [0, 0.005, rear + 0.012], 'black');
+    prism(g, 0.03, 0.012, 8, 'z', [0, 0.005, rear + 0.034], 'yellow');
+    box(g, [0.09, 0.012, 0.006], [0, -0.005, front - 0.003], 'lens');
+    prism(g, 0.045, 0.012, 8, 'y', [0, bottom - 0.004, -0.2], 'yellow');
+    prism(g, 0.028, 0.014, 8, 'y', [0, bottom - 0.006, -0.2], 'black');
+  }
+  // Garde-boue : supports des bras rangés.
+  for (const s of [-1, 1]) {
+    box(g, [0.075, 0.008, 0.3], [s * RIG.trackX, -0.027, -0.175], d.trim);
+    box(g, [0.05, 0.012, 0.04], [s * 0.125, -0.027, -0.22], d.mech);
+    if (level < 5) {
+      // Bras verrouillés : un caisson scellé occupe leur place.
+      box(g, [0.05, 0.05, 0.2], [s * RIG.trackX, 0.004, -0.2], d.hullDark);
+      box(g, [0.054, 0.012, 0.204], [s * RIG.trackX, 0.012, -0.2], d.mech);
+    }
+  }
+  return g;
+}
+
+function buildHead(key, d, level) {
+  const tilt = new Group();
+  if (key === 'A') {
+    taper(tilt, [0.2, 0.085, 0.15], [0.18, 0.13], null, 'yellow');
+    box(tilt, [0.16, 0.05, 0.008], [0, -0.002, -0.074], 'black');
+    for (const s of [-1, 1]) box(tilt, [0.045, 0.022, 0.006], [s * 0.045, 0.003, -0.08], 'lens');
+    box(tilt, [0.1, 0.012, 0.1], [0, 0.045, 0], 'white');
+  } else if (key === 'B') {
+    box(tilt, [0.16, 0.095, 0.14], null, 'white');
+    taper(tilt, [0.18, 0.022, 0.17], [0.16, 0.13], [0, 0.058, -0.012], 'yellow', 0.012);
+    prism(tilt, 0.04, 0.03, 8, 'z', [0, -0.004, -0.078], 'black');
+    prism(tilt, 0.026, 0.006, 8, 'z', [0, -0.004, -0.095], 'lens');
+    box(tilt, [0.164, 0.014, 0.144], [0, -0.04, 0], 'anthracite');
+  } else {
+    prism(tilt, 0.056, 0.2, 8, 'x', null, 'white').rotation.x = Math.PI / 8;
+    for (const s of [-1, 1]) prism(tilt, 0.059, 0.022, 8, 'x', [s * 0.07, 0, 0], 'yellow').rotation.x = Math.PI / 8;
+    box(tilt, [0.115, 0.044, 0.012], [0, 0, -0.05], 'black');
+    for (const s of [-1, 1]) prism(tilt, 0.013, 0.006, 6, 'z', [s * 0.028, 0, -0.058], 'lens');
+  }
+  // Lampe (présente dès l'étape 0) : joue gauche.
+  const cheek = key === 'B' ? 0.08 : 0.1;
+  box(tilt, [0.024, 0.04, 0.06], [-(cheek + 0.012), 0, -0.01], d.mech);
+  box(tilt, [0.018, 0.03, 0.006], [-(cheek + 0.012), 0, -0.042], 'lamp');
+  if (level >= 2) {
+    // Caméra : objectif sur la joue droite.
+    box(tilt, [0.022, 0.044, 0.05], [cheek + 0.011, 0, 0], d.mech);
+    prism(tilt, 0.021, 0.05, 8, 'z', [cheek + 0.022, 0, -0.03], d.trim === 'white' ? 'white' : 'yellow');
+    prism(tilt, 0.015, 0.012, 8, 'z', [cheek + 0.022, 0, -0.053], 'glass');
+  }
+  const crown = key === 'A' ? 0.051 : key === 'B' ? 0.069 : 0.052;
+  if (level >= 3) {
+    // Lecteur de disquette à l'arrière du sommet, disquette à moitié engagée.
+    box(tilt, [0.09, 0.016, 0.022], [0, crown + 0.006, 0.045], 'black');
+    box(tilt, [0.07, 0.045, 0.006], [0, crown + 0.03, 0.045], key === 'C' ? 'yellow' : 'anthracite');
+    box(tilt, [0.04, 0.016, 0.008], [0, crown + 0.042, 0.045], 'white');
+  }
+  if (level >= 4) {
+    // Projecteur : tourelle sortie au sommet, objectif chaud.
+    box(tilt, [0.04, 0.014, 0.04], [0, crown + 0.006, -0.012], d.mech);
+    box(tilt, [0.07, 0.04, 0.07], [0, crown + 0.032, -0.012], key === 'A' ? 'white' : d.head === 'white' ? 'yellow' : 'white');
+    prism(tilt, 0.017, 0.02, 8, 'z', [0, crown + 0.032, -0.055], 'black');
+    prism(tilt, 0.011, 0.004, 8, 'z', [0, crown + 0.032, -0.066], 'lamp');
+  }
+  return tilt;
+}
+
+function limb(parent, key, size, position, color) {
+  // A et B : poutres carrées ; C : prismes à six pans. `size` = [largeur X, épaisseur Y, longueur Z].
+  if (key === 'C') {
+    const p = prism(parent, size[1] * 0.58, size[2], 6, 'z', position, color);
+    p.scale.x = size[0] / size[1];
+    return p;
+  }
+  return box(parent, size, position, color);
+}
+
+function buildArm(key, d, side, pose) {
+  const shoulder = new Group();
+  shoulder.rotation.order = 'YXZ';
+  shoulder.rotation.set(-pose.p * deg, side * pose.a * deg, 0);
+  prism(shoulder, 0.03, 0.05, 8, 'x', null, d.joint);
+  const U = RIG.upperArm;
+  const F = RIG.forearm;
+  limb(shoulder, key, [0.045, 0.04, U - 0.02], [0, 0, U / 2], d.limb);
+  if (key === 'B') box(shoulder, [0.047, 0.042, 0.04], [0, 0, U / 2], 'hazard');
+  if (key === 'C') box(shoulder, [0.05, 0.044, 0.02], [0, 0, U * 0.35], 'yellow');
+  const elbow = new Group();
+  elbow.position.set(0, -0.025, U);
+  elbow.rotation.x = pose.e * deg;
+  shoulder.add(elbow);
+  prism(elbow, 0.027, 0.048, 8, 'x', null, d.joint);
+  // Avant-bras : fourreau, puis tige télescopique du poignet (« recule »).
+  limb(elbow, key, [0.04, 0.036, F - 0.05], [0, 0.025, (F - 0.05) / 2 + 0.01], key === 'A' ? 'yellow' : d.limb);
+  const wrist = new Group();
+  wrist.position.set(0, 0.025, F - pose.slide);
+  elbow.add(wrist);
+  box(wrist, [0.024, 0.022, 0.06], [0, 0, -0.03], d.mech);
+  box(wrist, [0.044, 0.04, 0.022], [0, 0, 0.008], d.mech);
+  // Main : une palette large (côté −Y) et un pouce opposé (côté +Y).
+  const palm = new Group();
+  palm.position.set(0, -0.013, 0.018);
+  palm.rotation.x = pose.g * deg * 0.6;
+  box(palm, [0.05, 0.012, RIG.hand], [0, 0, RIG.hand / 2], key === 'B' ? 'white' : d.limb === 'white' ? 'yellow' : 'white');
+  wrist.add(palm);
+  const thumb = new Group();
+  thumb.position.set(0, 0.013, 0.018);
+  thumb.rotation.x = -pose.g * deg;
+  box(thumb, [0.022, 0.012, RIG.hand * 0.75], [0, 0, RIG.hand * 0.375], d.mech);
+  wrist.add(thumb);
+  return shoulder;
+}
+
+/**
+ * Le robot à une étape (`level` 0–7), dans une pose.
+ * pose : { neck (m), yaw, pitch (rad), arms: nom | {a, p, e, g, slide}, legs: nom | {shin, thigh, torso} }.
+ */
+export function buildRobot(key, level, pose = {}) {
+  const d = DESIGNS[key];
+  const root = new Group();
+  const legs = typeof pose.legs === 'object' ? pose.legs : LEG_POSES[pose.legs ?? 'rest'];
+  const arms = typeof pose.arms === 'object' ? pose.arms : ARM_POSES[pose.arms ?? 'folded'];
+  const thigh = legs.thigh * deg;
+  const kneeY = RIG.axle + legs.shin;
+  const hip = [0, kneeY + RIG.thigh * Math.sin(thigh), RIG.thigh * Math.cos(thigh)];
+  // En posture debout le bassin reste à l'aplomb des pieds : le genou recule avec la cuisse.
+  const kneeZ = 0;
+
+  for (const side of [-1, 1]) {
+    const pod = buildTrack(key, d, side);
+    pod.position.set(side * RIG.trackX, RIG.axle, 0);
+    root.add(pod);
+    // Jambe : fourreau fixé à la chenille, tige télescopique, genou, cuisse jusqu'à la hanche.
+    const x = side * RIG.legX;
+    box(root, [0.036, 0.085, 0.056], [x, RIG.axle + 0.035, kneeZ], d.limb === 'white' ? 'whiteDark' : d.limb);
+    if (legs.shin > 0.12) {
+      limb(root, key, [0.026, 0.038, legs.shin - 0.06], [x, RIG.axle + 0.05 + (legs.shin - 0.06) / 2, kneeZ], 'anthracite').rotation.x = Math.PI / 2;
+      if (key !== 'A') box(root, [0.03, 0.02, 0.044], [x, RIG.axle + legs.shin * 0.55, kneeZ], d.trim);
+    }
+    prism(root, 0.03, 0.04, 8, 'x', [x, kneeY, kneeZ], d.joint);
+    const leg = new Group();
+    leg.position.set(x, kneeY, kneeZ);
+    leg.rotation.x = -thigh;
+    limb(leg, key, [0.032, 0.042, RIG.thigh - 0.02], [0, 0, RIG.thigh / 2], d.limb);
+    if (key === 'B') box(leg, [0.034, 0.044, 0.03], [0, 0, RIG.thigh / 2], 'hazard');
+    root.add(leg);
+    prism(root, 0.027, 0.045, 8, 'x', [side * (RIG.legX - 0.004), hip[1], hip[2]], d.joint);
+  }
+
+  const chassis = buildChassis(key, d, level);
+  chassis.position.set(...hip);
+  chassis.rotation.x = legs.torso * deg;
+  root.add(chassis);
+
+  if (level >= 5) {
+    for (const side of [-1, 1]) {
+      const arm = buildArm(key, d, side, arms);
+      arm.position.set(side * RIG.shoulder[0], RIG.shoulder[1], RIG.shoulder[2]);
+      chassis.add(arm);
+      box(chassis, [0.06, 0.024, 0.03], [side * 0.125, RIG.shoulder[1], RIG.shoulder[2]], d.mech);
+    }
+  }
+
+  // Cou : articulé à l'avant du châssis, il se redresse quand le torse se lève.
+  const neck = new Group();
+  neck.position.set(...RIG.neck);
+  neck.rotation.x = -legs.torso * deg;
+  chassis.add(neck);
+  const length = pose.neck ?? (legs.torso > 60 ? 0.09 : RIG.neckRest);
+  const base = 0.05;
+  if (length > 0.01) prism(neck, 0.02, length + 0.02, 6, 'y', [0, base + length / 2 - 0.01, 0], 'anthracite');
+  prism(neck, 0.04, 0.016, 8, 'y', [0, base + length, 0], d.mech);
+  const head = new Group();
+  head.position.set(0, base + length + 0.008 + 0.0425, 0);
+  head.rotation.y = level >= 1 ? pose.yaw ?? 0 : 0;
+  neck.add(head);
+  const tilt = buildHead(key, d, level);
+  tilt.rotation.x = -(pose.pitch ?? 0);
+  head.add(tilt);
+  return root;
+}
+
+export function countTriangles(object) {
+  let total = 0;
+  object.traverse(node => {
+    if (!node.isMesh) return;
+    const g = node.geometry;
+    total += (g.index ? g.index.count : g.attributes.position.count) / 3;
+  });
+  return Math.round(total);
+}

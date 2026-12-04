@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Étude d’évolution du design du robot (2026-12-04)
+
+Branche `claude/robot-design-evolution-t1yve7`. Document : [docs/41](41-etude-evolution-robot.md).
+
+**État : étude seulement. Rien n’est implémenté dans le jeu, aucun lot n’avance.**
+
+- Outil hors runtime `tools/robot-study/` : un rig paramétrique (chenilles, jambes télescopiques, châssis-torse, bras pliés, cou) et trois habillages jaune / noir / blanc, huit étapes de déblocage du mini tank à l’humanoïde.
+- 14 planches de rendu dans `docs/assets/robot-study/` (comparatif, lisibilité, évolution, tous angles, ouverture des bras, passage en humanoïde).
+- Commandes : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/robot-study/render.mjs` (14 planches produites) ; `npm run lint` OK. Typecheck, tests et build non relancés : aucun fichier de `src/` ni de `tests/` n’est touché.
+- Limites : triangles bruts de 1 256 à 2 088 selon l’étape et la direction, au-dessus du budget de 600 ; collisions entre pièces non vérifiées ; rendu logiciel, aucune mesure de performance.
+- Suite : décisions du concepteur (docs/41 § 6), puis réécriture de `robot-lowpoly.ts` sur le rig retenu.
+
 ## Bras robotique intégré, modèles fournis avec le jeu (2026-12-04)
 
 Branche `claude/eloquent-volta-838q3s`, après fusion de `main` (schéma v26 « blocs en coulisses ») et de la branche du bras. Décision : [ADR 0065](adr/0065-modeles-fournis.md). Asset : [docs/asset-bras-robotique.md](asset-bras-robotique.md). Modèles importés : [docs/37](37-modeles-importes.md).
