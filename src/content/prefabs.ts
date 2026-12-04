@@ -1,3 +1,4 @@
+import { doorPrefabs } from './door-prefabs';
 import { filterAssembly } from './filter-assembly';
 import { roomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
@@ -49,6 +50,8 @@ const bundledSecret = (label: string, images: string, prompt: string, answer: st
 
 export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   filter: filterAssembly,
+  // Lot 23 : portes animées assemblées avec les modèles du kit (door-prefabs.ts).
+  ...doorPrefabs,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

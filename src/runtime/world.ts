@@ -1,3 +1,4 @@
+import { swingBodies } from '../content/door-swing';
 import { Gripper, gripHeight } from './gripper';
 import { collisionBodies } from '../content/collision-bodies';
 import { Consoles } from './consoles';
@@ -200,7 +201,8 @@ export class World {
     this.player = [...this.room.spawn];
     this.body = new RobotBody(this.room.battery);
     this.graph = new SignalGraph(this.room);
-    this.bodies = collisionBodies(this.room.entities);
+    // A hinged door collides in two states, closed and open (content/door-swing.ts).
+    this.bodies = collisionBodies(this.room.entities).flatMap(swingBodies);
     this.consoles = new Consoles(this.room.entities);
     this.slides = new PhotoProjectors(this.room.entities);
     for (const { id } of this.slides.entities) {
@@ -1054,7 +1056,9 @@ export class World {
       if (shift) return [x + shift[0], base + shift[1], z + shift[2]];
     }
     const y = mechanism?.type === 'elevator' ? base + (this.elevators.offset(entity) ?? 0) : base;
-    if (mechanism?.type === 'door' && values.get(entity.id) === true) {
+    // A hinged door turns about its hinge as drawn: its place stays the closed one (the view
+    // turns it; its collision states are bodies of their own, content/door-swing.ts).
+    if (mechanism?.type === 'door' && !mechanism.swing && values.get(entity.id) === true) {
       return [x + mechanism.travel[0], y + mechanism.travel[1], z + mechanism.travel[2]];
     }
     if (mechanism?.type === 'slider') {

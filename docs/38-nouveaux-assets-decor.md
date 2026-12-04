@@ -894,6 +894,50 @@ Limites du lot 22 :
 - La porte du coffre, la chatière et la grille coulissent (mécanique `door`) : rien ne pivote sur ses gonds.
 - La carte et le cadenas portent des chiffres de décor ; les codes de la scène sont toujours donnés par un marquage (indice garanti).
 
+## Lot 23 : portes animées, validé
+
+Demandé le 2026-12-04 (« améliorer les portes (et assembler les modèles existants ?) ; ajouter un maximum de portes possible avec animation d’ouverture et de fermeture »). Le moteur dessine maintenant chaque porte en mouvement et sait faire pivoter un vantail sur ses gonds ([docs/engine/28](engine/28-portes-animees.md), ADR 0063, schéma v26). Six modèles nouveaux complètent les portes des lots 10, 11, 14 et 22, et onze prefabs assemblent huisseries, vantaux et commandes. Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (verdicts dans la collection `verdicts-decor-23`, captures de la galerie en tête de page).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
+|---|---|---|---|---|---|
+| Porte battante de bureau (`swing-door`) | 1,00 × 2,18 × 0,05 | 78 | `door` (battante ou coulissante) | Vantail peint, oculus dépoli, béquilles à 1 m, plaque de poussée basse à hauteur de R-01 avec sa flèche, plinthe en acier, paumelles à −x | ✅ |
+| Vantail va-et-vient à hublot (`porthole-door`) | 0,60 × 2,00 × 0,05 | 86 | `door` | Hublot, plaques de poussée, plinthe, butoir en caoutchouc sur le bord libre ; l’autre vantail est le même modèle tourné | ✅ |
+| Portillon à barreaux (`low-gate`) | 0,90 × 1,00 × 0,05 | 164 | `door` | Montants, trois traverses, sept barreaux ronds, loquet jaune et sa poignée, deux gonds | ✅ |
+| Porte de grange coulissante (`barn-door`) | 1,10 × 2,20 × 0,10 | 196 | `door` | Planches en deux tons, écharpe en Z, deux suspentes et leurs roues qui roulent sur le rail, poignée creuse | ✅ |
+| Rail de porte coulissante (`door-rail`) | 2,40 × 0,06 × 0,05 | 74 | décor | Fer plat sur trois pattes murales, butées en caoutchouc ; sert aussi de caisson à la porte vitrée | ✅ |
+| Bouton d’ouverture de porte (`door-opener`) | 0,15 × 0,15 × 0,04 | 116 | `switch`, `timed-button`, `lamp` | Plaque acier, gros bouton bleu au pictogramme de vantaux qui s’écartent, anneau allumé quand la porte est commandée | ✅ |
+
+Verdicts du 2026-12-04 : six « OK » ([compte rendu](reviews/2026-12-04-lot-23-nouveaux-modeles.json)).
+
+Total du lot : 714 triangles pour six modèles (après faces cachées), 119 en moyenne ; aucune face superposée visible.
+
+Prefabs ajoutés (`src/content/door-prefabs.ts`), chacun une travée de mur de 2 m (12 cm d’épaisseur, 2,40 m de haut) le long de x, face avant en +z :
+
+| Prefab | Vantail (modèle) | Mouvement | Commande |
+|---|---|---|---|
+| `door-office` | `swing-door` dans une huisserie (`door-frame`, avec ses collisions) | battant, gonds à gauche, s’ouvre vers l’arrière | bouton d’ouverture de chaque côté, 8 s (`or`) |
+| `door-double` | deux `porthole-door` | battants, gonds aux deux bords | détecteur de présence (`zone`) de part et d’autre |
+| `door-auto-glass` | `glass-door` sous un caisson (`door-rail`) | coulisse de 90 cm en 0,6 s | détecteur de présence |
+| `door-barn` | `barn-door` sur son rail | coulisse de 90 cm, roues sur le rail | interrupteur de chaque côté (`xor`) |
+| `door-cell` | `cell-bars` | coulisse | carte d’accès (posée au sol) dans le lecteur de badge |
+| `door-vault` | `vault-door` (1,40 m, 35 cm d’épaisseur) | battante, 2,5 s, vers l’avant | digicode, code noté au mur |
+| `door-bulkhead` | `bulkhead-door` | battante, vers l’avant | bouton temporisé de chaque côté, 10 s |
+| `door-rollup` | `rollup-door` | monte de 2,25 m dans le plafond en 2,5 s | bouton d’ouverture de chaque côté (`xor`) |
+| `door-fire` | `fire-door` | coulisse ; ouverte au départ | déclencheur d’alarme : la porte se ferme (`not`) |
+| `door-gate` | `low-gate` dans une clôture de 1 m | battant | bouton temporisé de chaque côté, 6 s |
+| `door-cold-room` | `cold-room-door` | battante, vers l’avant | bouton d’ouverture de chaque côté (`xor`) |
+
+`turnedPrefab` donne la même travée tournée d’un demi-tour (positions, courses, gonds et marquages) pour un mur dont la face avant regarde −z.
+
+Scène du Lab « Galerie des portes » (`galerie-portes`, salle `door-gallery-lab`, 12 × 12 m, quatre plafonniers) : deux murs de six travées à 2 m du centre ; R-01 part du hall entre eux. Rangée nord : bureau, double porte, porte vitrée, grange, cellule, coffre. Rangée sud (tournée) : porte étanche, rideau, coupe-feu, portillon, chambre froide et la chatière du lot 22. Objectifs dans l’ordre : les douze portes ouvertes, sauf la coupe-feu fermée par l’alarme. `tests/door-gallery.test.ts` joue chaque porte avec le monde réel : fermée, R-01 ne passe pas ; ouverte, il traverse jusqu’au couloir ; un vantail ouvert barre le côté où il s’est rabattu.
+
+Limites du lot 23 :
+
+- La logique ouvre et ferme une porte d’un coup ; seul le dessin prend son temps. Pendant le mouvement, R-01 peut traverser le vantail dessiné, et un vantail qui se ferme ne pousse rien.
+- Un vantail pivote d’un quart de tour exactement, autour d’un axe vertical : ni trappe qui bascule, ni porte qui s’ouvre à 180°.
+- Les portes, battantes ou non, ne coupent pas les rayons lumineux (règle inchangée de l’optique).
+- Le portillon, la porte étanche et la chambre froide n’ont pas de modèle de côté : tourner le modèle d’un demi-tour met la poignée de l’autre côté.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

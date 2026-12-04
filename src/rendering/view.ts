@@ -57,6 +57,7 @@ import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { ConsoleScreen } from './console/screen';
 import { RoomLightMask } from './room-mask';
+import { DoorMotion, doorPose, doorSeconds } from './door-motion';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -109,6 +110,8 @@ export class View {
     posed?: boolean | undefined;
     /** Scrolling surface of a functional conveyor (animation/belt.ts). */
     belt?: BeltVisual;
+    /** Drawn motion of a door, and its rotation about y when closed (door-motion.ts). */
+    door?: { motion: DoorMotion; yaw: number };
   }[] = [];
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
   private readonly animated: ReadonlySet<string>;
@@ -523,11 +526,27 @@ export class View {
         y += dragged[1] - entity.position[1];
         z += dragged[2] - entity.position[2];
       }
+      const mechanism = entity.mechanism;
+      if (!this.editable && !item.place && mechanism?.type === 'door') {
+        // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
+        const open = world.active(entity.id);
+        item.door ??= { motion: new DoorMotion(open, world.seconds), yaw: object.rotation.y };
+        const { progress, moving } = item.door.motion.update(open, world.seconds, doorSeconds(entity));
+        const closed: [number, number, number] = open && !mechanism.swing
+          ? [x - mechanism.travel[0], y - mechanism.travel[1], z - mechanism.travel[2]] : [x, y, z];
+        const pose = doorPose(entity, closed, progress);
+        [x, y, z] = pose.position;
+        const yaw = item.door.yaw + pose.turn;
+        if (object.rotation.y !== yaw) {
+          object.rotation.y = yaw;
+          this.shadowsDirty ||= castsShadow(entity);
+        }
+        if (moving) this.changes++;
+      }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         this.shadowsDirty ||= castsShadow(entity);
       }
-      const mechanism = entity.mechanism;
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {

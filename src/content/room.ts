@@ -47,7 +47,17 @@ const positionsSchema = z.union([
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
-  z.strictObject({ type: z.literal('door'), travel: position }),
+  z.strictObject({
+    type: z.literal('door'), travel: position,
+    /**
+     * v26 (docs/engine/28): a hinged leaf instead of a sliding one. `hinge` is the end of the leaf
+     * that holds the hinges (along its long side), `toward` the side it opens to; open, the leaf
+     * stands at 90° and collides there. `travel` is then ignored.
+     */
+    swing: z.optional(z.strictObject({ hinge: z.enum(['+x', '-x', '+z', '-z']), toward: z.enum(['+x', '-x', '+z', '-z']) })),
+    /** v26: duration of the opening and closing motion as drawn (s; 0.8 when absent, 0 jumps). Visual only. */
+    seconds: z.optional(num(0, 10)),
+  }),
   /** v16: the number received picks a position (percent of `travel`); before, an angle over `radians`. */
   z.strictObject({ type: z.literal('slider'), travel: position, positions: z.optional(positionsSchema), blocksLight: flag(false) }),
   z.strictObject({
@@ -468,7 +478,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 25;
+export const ROOM_SCHEMA_VERSION = 26;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -627,8 +637,17 @@ function toV25(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 25 };
 }
 
+/**
+ * v25 → v26: doors gain an optional hinged leaf (`swing`) and the duration of their motion as
+ * drawn (`seconds`, docs/engine/28). Only optional fields: an older room is unchanged but for its
+ * version, its doors slide as before (now drawn moving instead of jumping).
+ */
+function toV26(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 26 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -1109,6 +1128,13 @@ export const roomDocumentSchema = z.strictObject({
         if (disk?.type !== 'item' || !disk.disk) {
           context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette de la salle.` });
         }
+      }
+    }
+    if (mechanism?.type === 'door' && mechanism.swing) {
+      const axisOf = (side: string) => (side[1] === 'x' ? 0 : 2);
+      const hinge = axisOf(mechanism.swing.hinge);
+      if (hinge === axisOf(mechanism.swing.toward) || size[hinge]! < size[2 - hinge]!) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'swing'], message: 'Porte battante : les gonds sont au bout du grand côté du vantail, et il s’ouvre vers l’un de ses deux côtés.' });
       }
     }
     if (mechanism?.type === 'decal') {

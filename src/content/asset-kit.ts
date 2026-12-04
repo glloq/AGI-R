@@ -131,6 +131,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'padlock-body': '#c9a227', 'padlock-dial': '#2c343a',
   digicode: '#58d8a0', 'safe-body': '#3d5a4a', 'safe-door': '#3d5a4a', 'access-card': '#2f7fd0',
   'robot-flap': '#d8822e', 'vent-cover': '#b9c2c7', 'screw-socket': '#e2b13c',
+  'swing-door': '#6f8aa3', 'porthole-door': '#d9d4c7', 'low-gate': '#2f6b4a',
+  'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
  
 };
 
@@ -650,6 +652,13 @@ export const kitAssets = {
   'robot-flap': { label: 'Chatière pour robot', size: [0.62, 0.46, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
   'vent-cover': { label: 'Grille d’aération basse', size: [0.62, 0.46, 0.04], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
   'screw-socket': { label: 'Vis de blocage', size: [0.12, 0.12, 0.03], category: 'mécanisme', mechanisms: ['socket'], decor: true },
+  // Lot 23 : portes animées, battantes ou coulissantes (docs/38, docs/engine/28).
+  'swing-door': { label: 'Porte battante de bureau', size: [1, 2.18, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'porthole-door': { label: 'Vantail va-et-vient à hublot', size: [0.6, 2, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'low-gate': { label: 'Portillon à barreaux', size: [0.9, 1, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'barn-door': { label: 'Porte de grange coulissante', size: [1.1, 2.2, 0.1], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'door-rail': { label: 'Rail de porte coulissante', size: [2.4, 0.06, 0.05], category: 'structure', mechanisms: [], decor: true },
+  'door-opener': { label: 'Bouton d’ouverture de porte', size: [0.15, 0.15, 0.04], category: 'mécanisme', mechanisms: ['switch', 'timed-button', 'lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -846,6 +855,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'uv-lamp': 'metal', 'wall-switch': 'gloss', 'wall-button': 'gloss', 'padlock-body': 'metal', 'padlock-dial': 'metal',
   digicode: 'gloss', 'safe-body': 'paint', 'safe-door': 'paint', 'access-card': 'gloss',
   'robot-flap': 'paint', 'vent-cover': 'metal', 'screw-socket': 'paint',
+  'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
  
 };
 

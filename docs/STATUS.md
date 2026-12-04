@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Lot 23 : portes animées (2026-12-04)
+
+Base `f218d95`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0063](adr/0063-portes-animees.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (collection `verdicts-decor-23`).
+
+**État : implémenté et testé ; les six modèles sont validés par le concepteur (six « OK », [compte rendu](reviews/2026-12-04-lot-23-nouveaux-modeles.json)). Rien n’est qualifié sur matériel.**
+
+- **Moteur (schéma v26).**
+  - Toutes les portes sont dessinées en mouvement (`seconds`, 0,8 s par défaut, 0 pour le saut), sur le temps de la simulation, adouci et réversible en cours de route. La logique reste instantanée.
+  - Vantail battant (`swing` : gonds et côté d’ouverture) : quart de tour dessiné, deux boîtes de collision du même identifiant (fermée, ouverte). Migration v25 → v26 sans changement de contenu.
+  - Fichiers : `src/content/door-swing.ts`, `src/rendering/door-motion.ts`, `world.ts` (corps de collision), `view.ts` (pose dessinée).
+- **Six modèles** (`assets-decor-23.ts`) : porte battante de bureau, vantail à hublot, portillon, porte de grange, rail, bouton d’ouverture. 714 triangles après faces cachées, aucune face superposée visible. Kit à 493 modèles.
+- **Onze prefabs de portes** (`door-prefabs.ts`) qui assemblent huisseries, vantaux et commandes : bureau, double va-et-vient, vitrée automatique, grange, cellule à carte, coffre à digicode, étanche, rideau, coupe-feu sur alarme, portillon, chambre froide ; `turnedPrefab` pour l’autre face d’un mur.
+- **Scène du Lab « Galerie des portes »** (`galerie-portes`) : douze portes sur deux rangées, chacune jouée de bout en bout dans `tests/door-gallery.test.ts`. Captures réelles en tête de la page de revue (fermées, en mouvement, ouvertes).
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` : 128 fichiers, 2 295 tests passés, 2 ignorés (dont `tests/door-swing.test.ts` et `tests/door-gallery.test.ts`, 10 tests).
+- **Mesure.** Mouvement dessiné des 13 portes de la galerie : 1,95 µs par image (médiane de 7 séries de 20 000 images, Node 22, sans rendu). Coût de rendu non mesuré sur matériel.
+- **Limites.** Pendant le mouvement, R-01 peut traverser le vantail dessiné ; un quart de tour exactement ; les portes ne coupent pas la lumière.
+- **Suite.**
+  1. Caméra de surveillance qui détecte R-01 (cône de vue, balayage).
+  2. Imprimante qui sort un document.
+  3. Autres portes et commandes (pistes proposées au concepteur).
+
 ## Lot 22 validé, anse du cadenas retirée (2026-12-04)
 
 Base `6bacf1a`, branche `claude/eloquent-volta-838q3s`. Verdicts : [docs/reviews/2026-12-04-lot-22-nouveaux-modeles.json](reviews/2026-12-04-lot-22-nouveaux-modeles.json), détail dans [docs/38](38-nouveaux-assets-decor.md).
