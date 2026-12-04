@@ -6,7 +6,8 @@ import { icon } from './icons';
 import { tabStep } from './dom';
 
 /**
- * AGI-R Studio layout: one 3D view in the middle, the test tools below. The mode « Animer »
+ * AGI-R Studio layout: one 3D view in the middle, the test tools below. Header (docs/41 § 4.1): the
+ * file box with « Tester », the ateliers, then the tools of the open atelier. The mode « Animer »
  * rearranges the same panels around a smaller view and a wide dock (docs/39 § 10). Left: choosing (the
  * selection, the scene tree) and adding (the catalogue). Right: the inspector, which only sets
  * the selection or the room (docs/20-agir-studio.md, « Responsabilités des panneaux »). Side panels resize with their splitters and hide from the
@@ -27,16 +28,20 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
               <button type="button" class="icon-button has-icon" data-edit-undo data-edit-only aria-label="Annuler" title="Annuler (Ctrl+Z)" disabled>${icon('undo')}</button>
               <button type="button" class="icon-button has-icon" data-edit-redo data-edit-only aria-label="Rétablir" title="Rétablir (Ctrl+Y)" disabled>${icon('redo')}</button>
             </span></div>
-          <button class="has-icon" type="button" data-open-load title="Choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}<span>Charger</span></button>
-          <button class="has-icon" type="button" data-open-export title="Télécharger la salle en cours, échanges avec Blender">${icon('download')}<span>Exporter</span></button>
-          <button class="has-icon" type="button" data-open-new title="Nouvelle salle depuis un modèle ou un plan d’étage">${icon('plus')}<span>Nouvelle scène</span></button>
+          <button class="icon-button has-icon" type="button" data-open-load aria-label="Charger" title="Charger : choisir une scène ou une station, ouvrir un fichier de salle, textures importées">${icon('folder')}</button>
+          <button class="icon-button has-icon" type="button" data-open-export aria-label="Exporter" title="Exporter : télécharger la salle en cours, échanges avec Blender">${icon('download')}</button>
+          <button class="icon-button has-icon" type="button" data-open-new aria-label="Nouvelle scène" title="Nouvelle scène : salle depuis un modèle ou un plan d’étage">${icon('plus')}</button>
+          <span class="studio-rule" aria-hidden="true"></span>
+          <button class="has-icon studio-run" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
           <output class="studio-file-status" data-edit-status role="status"></output>
         </div>
+        <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
+          <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
+          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
+        </div>
         <div class="studio-actions">
-          <button class="has-icon" type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
-          <button class="has-icon" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
-          <button class="has-icon" type="button" data-animate-mode data-edit-only aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
-          <button class="has-icon" type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
+          <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
+          <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages niveau" title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('sliders')}</button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings aria-label="Réglages" title="Réglages">${icon('settings')}</button>
@@ -215,6 +220,13 @@ ${floorPlanMarkup}
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
+  // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the mode
+  // « Animer » when that one is open. Its pressed state mirrors the other button's.
+  const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
+  const animate = host.querySelector<HTMLButtonElement>('[data-animate-mode]')!;
+  build.onclick = () => { if (animate.getAttribute('aria-pressed') === 'true') animate.click(); };
+  new MutationObserver(() => build.setAttribute('aria-pressed', String(animate.getAttribute('aria-pressed') !== 'true')))
+    .observe(animate, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;

@@ -1,5 +1,20 @@
 # État du prototype AGI-R
 
+## Studio : étude des ateliers, et barre du haut réorganisée (lot AT-1) (2026-12-04)
+
+Base `ac369a4`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
+
+**État : étude rédigée, à valider par le concepteur. Lot AT-1 implémenté et testé (navigateur, rendu logiciel) ; aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Les ateliers « Automatiser » et « Mettre en scène » ne sont pas commencés. Pas fusionné dans `main`.**
+
+- **Demande du concepteur** (des propositions, à discuter) : un onglet ou un modal pour les cinématiques caméra, un autre pour la logique des mécanismes (style Node-RED) ; barre du haut à réorganiser, boutons plus petits, icônes plutôt que texte, « Tester » avec les fichiers ; quatre entrées de création (construction, animation, automatisme, cinématique). Et deux questions : comment font les meilleurs logiciels, comment découper les responsabilités.
+- **Étude : [docs/41](41-etude-ateliers-du-studio.md).** Comparaison de onze logiciels ou familles (issue de la connaissance de ces outils, non revérifiée en ligne), neuf principes, proposition en quatre ateliers (construire, animer, automatiser, mettre en scène) avec la table « qui écrit quoi », détail de l'automatisme (le graphe est une *vue* des liens existants, pas un second câblage ; règles en phrases pour le cas simple ; disposition calculée, donc sans changement de schéma au départ) et de la mise en scène (bande des plans, vue par la caméra, textes d'histoire qui demandent un schéma v27), six lots AT-1 à AT-6, sept décisions à valider.
+- **Lot AT-1, fait.** Barre du haut : Charger, Exporter, Nouvelle scène, Plan et Réglages niveau en icônes (nom gardé en info-bulle et pour les lecteurs d'écran) ; « Éditer / Tester » dans le bloc fichier, seul à garder son mot ; sélecteur d'ateliers « Construire | Animer », en édition seulement ; « Plan » réservé à « Construire ». Aucun atelier vide n'est affiché : « Automatiser » et « Mettre en scène » apparaîtront quand ils existeront.
+- **Défaut trouvé et corrigé.** Annuler et Rétablir restaient affichés (grisés) pendant le jeu, contrairement à docs/20 : la règle qui cache les boutons d'édition perdait contre celle des boutons-icônes. Elle gagne maintenant, pour tous les boutons-icônes réservés à l'édition ou au jeu.
+- **Mesures (Chromium, rendu logiciel).** Hauteur de la barre : 51 px sur une ligne à 1024, 1366 et 1440 px de large, en jeu, en édition et dans « Animer » (avant : deux lignes à 1 366 px et moins). Sous 1 100 px, le nom « AGI-R Lab » est retiré et le nom de la scène raccourci pour tenir. Poids : feuille de style principale 39,85 → 40,41 ko (8,96 → 9,07 compressés) ; scripts inchangés à l'arrondi.
+- **Tests.** `npm run typecheck`, `npm run lint` réussis ; `npm test` : 129 fichiers, 1818 réussis, 2 ignorés ; `npm run build` réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **165 réussis, 1 échec** (9,9 min) — `tests/e2e/optics.spec.ts:181` (secret « moire »), délai de 30 s dépassé dans un déplacement du robot au clavier, pendant que le test d'endurance tournait à côté. Relancé seul avec `--repeat-each 2` : 20 réussis sur 20. Ce test ne touche pas à la barre du haut ; l'échec est attribué à la charge de la machine (4 cœurs), sans preuve autre que ces relances ; la CI tranche (ligne ci-dessous). Nouveau fichier `tests/e2e/studio-header.spec.ts` : 3 tests (1024 × 600, 1366 × 768, 1440 × 900).
+- **Limites.** Icônes sans texte : le sens repose sur l'info-bulle, non vérifié avec un auteur. Sous 900 px de large la barre passe sur deux lignes. Le sélecteur n'a que deux segments tant que les autres ateliers n'existent pas.
+- **Prochaines tâches** : décisions du § 8 de docs/41 ; puis AT-3 (graphe en lecture) ou AT-2 (mise en scène) selon l'ordre retenu.
+
 ## Mode « Animer » : fenêtre réorganisée, animations par usage, volet « Robot » (2026-12-04)
 
 Base `6d03300` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.

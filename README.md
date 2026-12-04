@@ -24,15 +24,11 @@ Les touches sont lues par position : sur un clavier QWERTY, **WASD** conduit.
 
 ## AGI-R Lab : jouer, construire, tester
 
-L’en-tête contient, dans l’ordre :
-- **AGI-R Lab** et le nom de la scène, avec ↺ pour la recommencer ;
-- **Charger** : scène, station, fichier JSON ;
-- **Exporter** : salle JSON, ou salle et ses images en un seul fichier ;
-- **Nouvelle scène** : modèle en vignettes ou plan d’étage ;
-- **Plan** (en édition seulement) ;
-- **Éditer / Tester** ;
-- **Éclairage** (en édition seulement) ;
-- **Animer** (en édition seulement) : animations, convoyeurs, séquences et cinématiques, sans code ([guide](docs/40-guide-animations.md)) ;
+L’en-tête contient, dans l’ordre ([étude des ateliers](docs/41-etude-ateliers-du-studio.md)) :
+- **AGI-R Lab** ;
+- le **bloc fichier** : nom de la scène, Annuler et Rétablir (en édition), puis en icônes **Charger** (scène, station, fichier JSON), **Exporter** (salle JSON, ou salle et ses images en un seul fichier) et **Nouvelle scène** (modèle en vignettes ou plan d’étage), puis **Éditer / Tester** ;
+- les **ateliers** (en édition seulement) : **Construire** (l’éditeur) et **Animer** (animations, convoyeurs, séquences et cinématiques, sans code — [guide](docs/40-guide-animations.md)) ;
+- en icônes : **Plan** (atelier « Construire »), **Réglages niveau** ; en jeu, **Pourquoi ?** ;
 - **Aide** (?) et **Réglages** (⚙).
 
 Guide complet : [AGI-R Studio](docs/20-agir-studio.md).

@@ -1,0 +1,169 @@
+# 41 — Étude : découper le Studio en ateliers (construire, animer, automatiser, mettre en scène)
+
+Date : 2026-12-04. Statut : **étude et proposition**. Seul le lot AT-1 (barre du haut) est réalisé ; le reste attend la validation du concepteur (§ 8). Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
+
+Nature de la comparaison du § 2 : elle vient de la connaissance de ces logiciels, pas d'essais refaits pour cette étude ni d'une recherche en ligne datée. Elle décrit des principes d'organisation stables, pas des versions.
+
+## 1. La demande
+
+Propositions du concepteur :
+
+- un onglet ou un modal pour les **cinématiques caméra**, un autre pour la **logique des mécanismes** (automatisation « dans le style de Node-RED ») ;
+- donc une **barre du haut réorganisée** : boutons plus petits, des icônes plutôt que du texte, « Tester » rangé avec les fichiers ;
+- quatre entrées de création : **construction** (pièces, objets, styles, textures), **animation** (déplacements, changements d'état ou de texture), **automatisme** (déclenchement des actionneurs), **cinématique** (caméra, histoire, mini-scènes de présentation).
+
+Deux questions : comment font les meilleurs logiciels de ce genre, et comment découper les responsabilités pour que l'édition — surtout l'automatisme, l'animation et la cinématique — soit la plus simple possible.
+
+## 2. Comment font les logiciels de référence
+
+| Logiciel | Comment il découpe le travail | Logique de jeu | Animation et cinématique | Ce qu'on en retient |
+|---|---|---|---|---|
+| **Blender** | Des *espaces de travail* en onglets en haut (modélisation, animation, montage…) : le même fichier, une autre disposition de fenêtres | — | Timeline et éditeur de courbes dans l'espace « Animation » | **Un document, plusieurs dispositions.** Changer d'onglet ne charge rien et ne perd rien |
+| **Unreal Engine** | Des *modes* d'édition dans la barre du niveau ; des éditeurs à part pour chaque type de ressource | Blueprints : un graphe de nœuds, fils d'exécution et fils de données ; un graphe par niveau et un par objet | Sequencer : pistes par objet, une piste « coupes caméra » qui dit quelle caméra filme à quel instant | La cinématique est une **liste de plans** posée sur une timeline ; la caméra est un objet de la scène qu'on regarde à travers |
+| **Unity** | Fenêtres ancrables, vue « Scène » et vue « Jeu » ; bouton Lecture au centre, toujours visible | Événements réglés dans l'inspecteur (« quand ce bouton est pressé → cet objet, cette action ») ; graphes visuels en option | Timeline pour les séquences, caméras virtuelles à priorités et transitions automatiques | Pour les cas simples, **relier dans l'inspecteur** suffit ; le graphe n'est pas obligatoire |
+| **Godot** | Espaces 2D, 3D, Script en haut au centre ; lecture en haut à droite ; panneaux du bas (animation, sortie, débogueur) | *Signaux* : la liste des signaux d'un objet, « connecter à… » | Un lecteur d'animation qui pose des clés sur **n'importe quelle propriété** depuis l'inspecteur | Le panneau du bas change selon ce qui est sélectionné ; une clé se pose depuis la propriété elle-même |
+| **Hammer (Source)** | Vues 2D et 3D, inspecteur d'entité | Entrées/sorties : « sortie de A → entrée de B, avec délai » ; des entités logiques (relais, compteur, comparateur) posées dans la carte | Scènes chorégraphiées dans un outil séparé | C'est le modèle actuel d'AGI-R (blocs logiques dans la salle). Sa faiblesse connue : **aucune vue d'ensemble** du câblage |
+| **Éditeur de salles de Portal 2** | Un seul écran, bascule immédiate entre construire et jouer | « Relier à… » d'un objet à un autre, rien d'autre ; plusieurs sources = toutes requises | — | Pour une salle d'énigme, **le lien direct capteur → actionneur couvre la plupart des cas** |
+| **LittleBigPlanet 2, Dreams** | Outils en jeu | Composants logiques câblés, rangés sur des **cartes repliables** qui n'encombrent pas le décor | Séquenceur : des bandes posées sur une ligne de temps ; caméras posées comme des objets | La logique se range **hors du décor** (nos « coulisses ») mais reste attachée à ce qu'elle commande |
+| **Game Builder Garage** | Deux écrans : le jeu, et l'écran de programmation ; un bouton passe de l'un à l'autre | Nœuds reliés, entrées à gauche, sorties à droite, valeurs visibles pendant que le jeu tourne | — | **Voir les valeurs circuler** pendant le test est ce qui rend un graphe compréhensible |
+| **Node-RED** | Une palette à gauche, des *flux* en onglets, un panneau de débogage à droite | Nœuds reliés de gauche à droite ; un nœud « injecter » pour tester, un nœud « déboguer » pour lire ; état affiché sous chaque nœud | — | Lecture **de gauche à droite**, un onglet par sujet, test par injection, état sous le nœud |
+| **Domotique à règles** (automatisations « déclencheur, condition, action ») | Une liste de règles | Une phrase : *quand* ceci, *si* cela, *alors* ceci | — | La forme la plus lisible pour qui ne programme pas ; elle ne montre pas les enchaînements |
+| **RPG Maker** | Carte, base de données, événements | Un événement = des conditions et une liste d'actions dans l'ordre | La mise en scène est la même liste d'actions (déplacer, attendre, afficher un texte) | Une mini-scène d'histoire s'écrit bien comme une **liste d'actions dans l'ordre** |
+
+Constantes de ces outils :
+
+1. **Un seul document, plusieurs vues.** Aucun ne fait de la logique ou de la cinématique une application séparée avec sa propre copie du niveau.
+2. **« Jouer » est toujours au même endroit**, à un clic, quel que soit l'outil ouvert.
+3. **La caméra est un objet** : on la pose, on regarde à travers, on la coupe avec une autre.
+4. **Deux niveaux de logique** : un lien direct pour le cas simple, un graphe pour le reste — et le graphe montre des valeurs vivantes pendant le test.
+5. **Les mots pour les lieux, les icônes pour les gestes.** Les onglets d'espace de travail gardent leur nom ; les actions répétées (ouvrir, enregistrer, annuler) sont des icônes.
+
+## 3. Principes pour AGI-R
+
+1. **Un atelier répond à une question.** Construire : *qu'y a-t-il dans la salle ?* Animer : *comment ça bouge ?* Automatiser : *quand et pourquoi ça se déclenche ?* Mettre en scène : *que voit et que comprend le joueur ?*
+2. **Un atelier est une disposition de la même fenêtre** (ADR 0064) : même salle, même moteur, même annuler/rétablir, même sélection, une seule vue 3D. Ni modal — il cacherait la vue dont on a besoin pour viser une caméra ou repérer l'objet qu'on câble — ni page à part.
+3. **Chaque donnée a un atelier qui l'écrit** (§ 4.3). Les autres la montrent en lecture, avec un lien « ouvrir dans… ».
+4. **La sélection suit l'auteur.** Sélectionner une porte dans « Construire », passer à « Automatiser » : le graphe est centré sur la porte.
+5. **Le cas simple en un geste, le cas complexe possible.** Un préréglage avant une timeline ; un lien direct avant un graphe ; une liste de plans avant des courbes.
+6. **Un seul câblage.** Le graphe de l'atelier « Automatiser » est une *vue* des entités et des liens qui existent (ADR 0063 a écarté un second système). Ce qu'on y fait s'écrit dans `links` et dans les blocs logiques, rien d'autre.
+7. **On débogue là où l'on écrit.** Valeurs des signaux sur le graphe pendant le test, « Pourquoi ? » au même endroit, signaux forcés.
+8. **Pas de code dans les contenus.** Pas de nœud « fonction » à la Node-RED : seulement les blocs du registre.
+9. **Coût nul pour le joueur et pour l'ancien PC.** Graphe et timeline en Canvas 2D, chargés à la demande ; aucune seconde vue 3D ; cadence inchangée.
+
+## 4. Proposition
+
+### 4.1 Barre du haut
+
+Aujourd'hui (édition) : `AGI-R Lab · [titre ↶ ↷ · Charger · Exporter · Nouvelle scène] ……… Plan · Tester · Animer · Réglages niveau · ? · ⚙` — huit boutons à texte, deux lignes à 1 366 px de large.
+
+Proposé :
+
+```
+┌─────────┬──────────────────────────────────┬──────────────────────────────────────────────┬───────────────┐
+│AGI-R Lab│ Titre ↶ ↷ │ 📁 ⬇ ＋ │ ▶ Tester    │ Construire │ Animer │ Automatiser │ Mettre en  │ ▦  ☰   ?  ⚙ │
+│         │   fichier, historique, essai     │                                      scène   │ outils de     │
+│         │                                  │            les ateliers (des mots)           │ l'atelier     │
+└─────────┴──────────────────────────────────┴──────────────────────────────────────────────┴───────────────┘
+```
+
+Réalisé par le lot AT-1, avec les deux ateliers qui existent (fenêtre de 1 366 px, en édition puis en jeu) :
+
+![Barre du haut en édition](assets/studio/entete-edition.png)
+
+![Barre du haut en jeu](assets/studio/entete-jeu.png)
+
+- **Bloc fichier** : titre, annuler, rétablir, puis Charger, Exporter, Nouvelle scène en **icônes** (nom en info-bulle et pour les lecteurs d'écran), puis **Tester**, qui garde son mot et sa couleur : c'est le geste le plus fréquent, il ne doit pas se chercher. En jeu, ce bouton devient « Éditer » et les ateliers disparaissent.
+- **Ateliers** : un sélecteur à segments, icône et mot. Quatre notions abstraites ne se reconnaissent pas à une icône seule.
+- **Outils de l'atelier** : en icônes, et seulement ceux de l'atelier ouvert (le plan d'étage n'apparaît que dans « Construire »). Puis Aide et Réglages, inchangés.
+
+### 4.2 Les quatre ateliers
+
+| | **Construire** | **Animer** | **Automatiser** | **Mettre en scène** |
+|---|---|---|---|---|
+| Question | Qu'y a-t-il dans la salle ? | Comment ça bouge ? | Quand et pourquoi ? | Que voit le joueur ? |
+| À gauche | Catalogue, arborescence | Animations par usage (ambiance, mécanismes, séquences) | Palette : capteurs de la salle, blocs logiques, actionneurs ; liste des règles | Scènes (cinématiques, animations du robot), caméras |
+| Au centre | Vue 3D pleine | Aperçu cadré sur l'animation | **Graphe** (Canvas 2D) en grand ; vue 3D réduite qui montre l'objet survolé | Vue 3D **par la caméra du plan** |
+| À droite | Inspecteur d'objet | Réglages de la clé, de la piste, de l'animation | Réglages du bloc ou du lien ; « Pourquoi ? » | Réglages du plan, de la caméra |
+| En bas | — | Comportements, timeline, diagnostic | Journal des signaux, signaux forcés | **Bande des plans**, puis timeline (caméra, robot, textes, sons) |
+| Outils de la barre | Plan d'étage, réglages du niveau | Réglages du niveau | Objectifs du niveau | Réglages du niveau |
+| Existe déjà | Tout | Tout (docs/39) | Liens dans l'inspecteur, « Relier dans la vue », blocs du catalogue, onglet « Logique », « Pourquoi ? », signaux forcés | Caméras virtuelles, piste « Caméra », piste « Robot », verrou et passage, vue « Caméra » |
+| À créer | — | — | Le graphe, la palette, les règles en phrases, les valeurs en direct | La bande des plans, les textes d'histoire, les déclencheurs « au début » et « à la fin » |
+
+### 4.3 Qui écrit quoi
+
+| Donnée de la salle | Atelier qui l'écrit | Montrée en lecture dans |
+|---|---|---|
+| Pièces, murs, portes (`floorPlan`), objets, matières, textures, lumières | Construire | tous (vue 3D) |
+| Réglage d'un mécanisme posé (course d'une porte, seuil d'une plaque) | Construire | Automatiser (résumé sur le nœud) |
+| Animations : pistes, clés, comportements, boucle | Animer | Automatiser (un nœud « Animation »), Mettre en scène (comme sous-animation) |
+| `links`, blocs logiques, « démarre avec le niveau », objectifs | **Automatiser** | Animer (« Démarrée par : … », lien vers le graphe), Construire (liens d'un objet dans l'inspecteur) |
+| Caméras virtuelles, plans, verrou des commandes, passage, actions du robot, textes | **Mettre en scène** | Animer (la piste existe, repliée) |
+
+Frontières tranchées par cette table :
+
+- **Déclencher une animation** est de l'automatisme. L'onglet « Logique » de l'atelier « Animer » devient un résumé avec un bouton « Ouvrir dans Automatiser ».
+- **Une séquence** (sons, attentes, lancements) reste dans « Animer » : c'est du temps, pas de la logique. Ce qu'elle *attend* ou *émet* se relie dans « Automatiser ».
+- **Le robot qui agit seul** va avec la mise en scène : c'est ce que le joueur regarde sans jouer.
+
+## 5. Automatiser : le détail
+
+**Ce que c'est.** Une vue en graphe du câblage existant. Un nœud par entité qui a un port ; un fil par entrée de `links`. Lecture de gauche à droite : capteurs (bouton, plaque, lecteur, zone) → logique (les 16 blocs de `logicMechanisms`) → actionneurs (porte, lampe, convoyeur, animation).
+
+**Ce qu'on reprend de Node-RED.** La palette à gauche ; le sens de lecture ; l'état sous chaque nœud ; l'injection pour tester (nos signaux forcés) ; des onglets par sujet — ici un onglet par *énigme*, c'est-à-dire par groupe de nœuds reliés entre eux, calculé, pas saisi.
+
+**Ce qu'on n'en reprend pas.** Les nœuds à code libre (interdits par les règles du dépôt). Le modèle « messages qui passent » : nos signaux sont des **niveaux** réévalués à chaque pas (docs/10, docs/35) ; un fil affiche donc une valeur, pas un événement. Le bouton « déployer » : la salle est le document, « Tester » suffit.
+
+**Deux niveaux d'écriture.**
+
+1. *Règle en phrase*, pour le cas courant : « **Quand** [Plaque A] **et** [Interrupteur B] **alors** [Porte nord] ». Le Studio pose le lien direct, ou le bloc « ET » en coulisses s'il y a plusieurs sources. C'est une façon d'écrire dans le graphe, pas un second système : la règle se relit depuis les liens.
+2. *Graphe*, pour le reste : tirer un fil d'une sortie à une entrée ; les entrées incompatibles (booléen, crans, nombre) se grisent pendant le geste ; un cycle est refusé avec le message de la validation existante.
+
+**Disposition.** Calculée (colonnes par rang dans l'ordre d'évaluation des signaux, déjà connu du moteur), donc **aucun changement de schéma** pour la première version. Mémoriser des positions choisies à la main demanderait un champ d'éditeur dans la salle (schéma v27) : à décider après usage.
+
+**En test.** Les fils portent leur valeur (éteint, allumé, cran, nombre), les nœuds qui viennent de changer sont marqués, « Pourquoi ? » s'ouvre sur un nœud. Rafraîchi au rythme du rendu, jamais plus.
+
+**Lien avec la vue 3D.** Survoler un nœud surligne l'objet ; sélectionner un objet dans la vue centre le graphe sur lui. Un bloc créé ici naît en coulisses (ADR 0063) ; un interrupteur dit s'il est en scène ou en coulisses.
+
+**Risques.** Lisibilité au-delà d'une cinquantaine de nœuds (d'où les onglets par énigme et le repli) ; croisements de fils avec une disposition automatique ; les dépendances optiques (un laser qui atteint un capteur) sont des liens que l'auteur ne tire pas : à montrer en pointillé, en lecture seule.
+
+## 6. Mettre en scène : le détail
+
+**Ce que c'est.** L'atelier « Animer » recentré sur ce que voit le joueur : cinématiques et animations du robot. Mêmes données (`animations.clips`, `animations.cameras`), même timeline, autre disposition.
+
+**La bande des plans.** Une cinématique se lit d'abord comme une suite de plans : « 0 s Caméra d'entrée — 2,5 s travelling vers la porte — 6 s coupe sur le robot ». Chaque case : caméra, durée, transition. Cliquer une case place la vue *dans* cette caméra ; « + » ajoute un plan depuis la vue courante. C'est une autre présentation de la piste « Caméra » existante. Vignettes : une image par plan coûterait un rendu chacune ; à ne faire qu'à la demande, une fois, jamais en continu — ou s'en passer (texte seul).
+
+**La vue.** Par défaut, celle de la caméra du plan sous la tête de lecture, avec un cadre au format de l'image du jeu. Une bascule « vue libre » pour placer les caméras, dessinées comme des objets.
+
+**L'histoire.** Aujourd'hui une séquence sait jouer un son, faire réagir le robot, attendre. Elle ne sait pas **afficher un texte**. Une mini-scène de présentation en a besoin : nouveau type d'événement (texte, durée, emplacement), donc schéma v27, migration sans effet, rendu par l'interface du jeu (HTML, aucun coût 3D). À cadrer avec les messages existants du niveau (consigne, carnet) pour ne pas créer un troisième système de texte.
+
+**Quand la scène joue.** Trois déclencheurs suffisent à la plupart des cas, proposés en clair : *au début du niveau*, *quand un signal passe à vrai*, *quand l'objectif est atteint*. Les deux premiers existent ; le troisième est un lien depuis la sortie des objectifs, à vérifier.
+
+## 7. Lots
+
+| Lot | Contenu | Dépend de | Taille | État |
+|---|---|---|---|---|
+| AT-1 | Barre du haut : icônes, « Tester » avec les fichiers, sélecteur d'ateliers (seuls ceux qui existent) | — | Petite | **Fait** (voir STATUS) |
+| AT-2 | « Mettre en scène » : disposition, bibliothèque des scènes et des caméras, bande des plans, vue par la caméra | AT-1 | Moyenne | À valider |
+| AT-3 | « Automatiser », lecture : graphe disposé automatiquement, sélection liée à la vue, valeurs en direct en test | AT-1 | Moyenne | À valider |
+| AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | À valider |
+| AT-5 | Textes d'histoire (schéma v27) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
+| AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
+
+Ordre conseillé : AT-3 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
+
+## 8. Décisions à valider par le concepteur
+
+1. **Atelier plutôt qu'onglet ou modal** pour la cinématique et l'automatisme (§ 3, principe 2).
+2. **Noms des ateliers** : des verbes (« Construire, Animer, Automatiser, Mettre en scène », alignés sur le bouton « Animer » existant) ou des noms (« Construction, Animation, Automatisme, Cinématique », ceux de la demande). AT-1 garde « Animer » et ajoute « Construire » ; changer est une ligne.
+3. **Le robot qui agit seul** : avec la mise en scène (proposé) ou avec l'animation (actuel).
+4. **Automatiser** : graphe *et* règles en phrases (proposé), ou graphe seul.
+5. **Positions du graphe** : calculées (proposé pour commencer) ou mémorisées dans la salle (schéma v27).
+6. **Textes d'histoire** : nouveau type d'événement (schéma v27), et où ils s'affichent en jeu.
+7. **Ordre des lots** (§ 7).
+
+## 9. Limites de cette étude
+
+- Aucun essai avec un auteur ; la comparaison du § 2 n'a pas été revérifiée en ligne.
+- Aucune maquette interactive des ateliers « Automatiser » et « Mettre en scène » : seule la barre du haut existe.
+- Les tailles de lots sont des ordres de grandeur, pas des mesures.
+- La lisibilité d'un graphe de plus de cinquante nœuds et le coût de son dessin sur un ancien PC sont à mesurer dans AT-3.

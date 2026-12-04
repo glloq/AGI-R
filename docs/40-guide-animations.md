@@ -12,7 +12,7 @@ AGI_R_ANIM_SHOTS=docs/assets/animer AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx
 
 Ouvrez AGI-R Lab, chargez une salle, passez en édition (**Éditer**), puis cliquez sur **Animer** dans la barre du haut. Le bouton n'existe qu'en édition : pendant que le niveau joue, la barre ne garde qu'**Éditer**. Le Studio garde la même salle et le même historique : **Annuler** et **Rétablir** défont aussi les animations.
 
-La fenêtre se réorganise pour l'animation : le catalogue et l'inspecteur d'objet s'effacent, la vue 3D devient un aperçu, la timeline prend la place. Recliquez **Animer** pour retrouver l'éditeur tel qu'il était, vue comprise.
+La fenêtre se réorganise pour l'animation : le catalogue et l'inspecteur d'objet s'effacent, la vue 3D devient un aperçu, la timeline prend la place. Cliquez **Construire** (ou recliquez **Animer**) pour retrouver l'éditeur tel qu'il était, vue comprise.
 
 ![La fenêtre du mode « Animer »](assets/animer/06-fenetre.jpg)
 

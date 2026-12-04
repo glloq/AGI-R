@@ -20,14 +20,16 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | AGI-R Lab | Nom de l’outil |
 | **Bloc fichier** (encadré) | Tout ce qui concerne le fichier de la salle, juste après « AGI-R Lab » : |
 | · Nom de la scène, ↶ ↷ | Scène ou fichier ouvert ; en édition, Annuler et Rétablir à côté du nom (<kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd>). Le bouton « Réinitialiser la scène » est retiré : recharger la page relance la scène |
-| · Charger | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images et modèles), « Plan 2D et fichiers », textures importées, **modèles importés** (importateur, réglages, remplacement, version précédente, export pour Blender, [docs/37](37-modeles-importes.md)) |
-| · Exporter | Fenêtre : salle JSON, salle avec ses images en un seul fichier, kit low poly et échanges Blender (GLB de la salle, pack de kit) |
-| · Nouvelle scène | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| · Charger (icône dossier) | Fenêtre : scène, station d’une salle de présentation, ouverture d’un fichier de salle JSON (seule ou avec ses images et modèles), « Plan 2D et fichiers », textures importées, **modèles importés** (importateur, réglages, remplacement, version précédente, export pour Blender, [docs/37](37-modeles-importes.md)) |
+| · Exporter (icône flèche vers le bas) | Fenêtre : salle JSON, salle avec ses images en un seul fichier, kit low poly et échanges Blender (GLB de la salle, pack de kit) |
+| · Nouvelle scène (icône +) | Fenêtre : modèle de salle en vignettes et dimensions, ou « Plan d’étage… » |
+| · Éditer / Tester | Dernier bouton du bloc fichier, le seul à garder son mot : passe en édition (crayon), ou joue la salle éditée (▶ Tester, en couleur) |
 | · Statut | Une ligne sous le bloc après une ouverture ou un export (erreur de schéma, images importées) |
-| Plan | En édition seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
-| Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
-| Animer | En édition seulement. Ouvre l’atelier d’animation sur la même salle, et réorganise la fenêtre pour lui : animations par usage à gauche, aperçu réduit et réglages de l’animation en haut, lecture, timeline et volet « Robot » en bas ; le catalogue et l’inspecteur d’objet sont retirés tant que le mode est ouvert ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) |
-| Réglages niveau | En édition seulement. Modal à onglets des réglages du niveau (voir « Réglages niveau » plus bas). Le panneau flottant des lumières s'ouvre depuis son onglet Ambiance ; le bouton « Éclairage » a été retiré (2026-12-02) |
+| **Ateliers** (sélecteur à deux segments, en édition seulement) | « Construire » est l’éditeur décrit ici ; « Animer » ouvre l’atelier d’animation. Les ateliers à venir (automatiser, mettre en scène) sont étudiés dans [docs/41](41-etude-ateliers-du-studio.md) |
+| · Construire | Revient à l’éditeur depuis « Animer » |
+| · Animer | Ouvre l’atelier d’animation sur la même salle, et réorganise la fenêtre pour lui : animations par usage à gauche, aperçu réduit et réglages de l’animation en haut, lecture, timeline et volet « Robot » en bas ; le catalogue et l’inspecteur d’objet sont retirés tant que le mode est ouvert ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) |
+| Plan (icône) | En édition, atelier « Construire » seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
+| Réglages niveau (icône curseurs) | En édition seulement. Modal à onglets des réglages du niveau (voir « Réglages niveau » plus bas). Le panneau flottant des lumières s'ouvre depuis son onglet Ambiance ; le bouton « Éclairage » a été retiré (2026-12-02) |
 | ? | Aide (commandes, objectif) |
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |
 
