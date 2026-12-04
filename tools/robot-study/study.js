@@ -202,6 +202,41 @@ window.exportGlb = async (design, pose) => {
   return btoa(binary);
 };
 
+/**
+ * Planche d'un GLB reçu (modèle Blender du concepteur) : quatre vues cadrées sur sa boîte.
+ * `window.renderGlb(base64)` renvoie { png, size, triangles }.
+ */
+window.renderGlb = async base64 => {
+  const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
+  const { Box3 } = await import('three');
+  const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+  const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  const model = gltf.scene;
+  model.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+  const box = new Box3().setFromObject(model);
+  const size = box.getSize(new Vector3());
+  const centre = box.getCenter(new Vector3());
+  // Ramené à 1 m de plus grande dimension, posé au sol, centré.
+  const k = 1 / Math.max(size.x, size.y, size.z);
+  model.scale.multiplyScalar(k);
+  model.position.set(-centre.x * k, -box.min.y * k, -centre.z * k);
+  const views = [['Avant 3/4 (+Z vers nous)', { az: 215, el: 18 }], ['Arrière 3/4', { az: 35, el: 18 }], ['Profil (+X vers nous)', { az: 270, el: 4 }], ['Dessus', { az: 180, el: 80 }]];
+  const cell = 520;
+  const out = document.getElementById('out');
+  out.width = cell * views.length;
+  out.height = cell + 40;
+  const g = out.getContext('2d');
+  g.fillStyle = '#14181b';
+  g.fillRect(0, 0, out.width, out.height);
+  views.forEach(([label, view], i) => {
+    g.drawImage(renderCell(model, view, { centre: size.y * k / 2, height: 1.5, z: 0 }, cell, cell), i * cell, 0);
+    g.fillStyle = '#fff';
+    g.font = '600 18px system-ui, sans-serif';
+    g.fillText(label, i * cell + 10, cell + 27);
+  });
+  return { png: out.toDataURL('image/png'), size: size.toArray(), triangles: countTriangles(model) };
+};
+
 const params = new URLSearchParams(location.search);
 const name = params.get('sheet');
 if (name && SHEETS[name]) {
