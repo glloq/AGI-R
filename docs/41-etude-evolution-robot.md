@@ -47,6 +47,55 @@ Planches : `comparatif-r2.png`, `lisibilite-r2.png`, et `evolution-`, `planche-`
 
 ![R2 sous tous les angles](assets/robot-study/planche-R2.png)
 
+### Pas de collision entre les pièces du robot (décision du 2026-12-04)
+
+Le robot ne teste jamais ses pièces entre elles. Tout passe par les **degrés de liberté autorisés à chaque étape** : un axe verrouillé a une course nulle, un axe débloqué a des butées choisies pour que les poses restent propres. C’est moins coûteux, et un module pas encore débloqué n’a aucune trace dans la logique. La collision avec le monde reste celle du contrôleur (boîte et hauteur).
+
+Axes du rig R2 et étape qui les libère (courses du modèle d’étude, à régler en jeu) :
+
+| Axe | Nœud | Type | Course | Libre à partir de |
+|---|---|---|---|---|
+| Tangage de la tête | `PIVOT_Tete_Tangage` | rotation X | ±45° (réduit tête rentrée) | 0 |
+| Sortie de la tête | `SLIDE_Tete_Lacet` | glissière Y | 0 à 12 cm | 1 |
+| Lacet de la tête | `SLIDE_Tete_Lacet` | rotation Y | ±90°, seulement tête sortie | 1 |
+| Épaule, écart | `PIVOT_Epaule_L/R` | rotation Y | −5° à 20° | 5 |
+| Épaule, lever | `PIVOT_Epaule_L/R` | rotation X | 0 à 200°, par le haut | 5 |
+| Coude | `PIVOT_Coude_L/R` | rotation X | 0 à 180° | 5 |
+| Poignet | `SLIDE_Poignet_L/R` | glissière Z | 0 à 3,5 cm | 5 |
+| Palette, pouce | `PIVOT_Palette_L/R`, `PIVOT_Pouce_L/R` | rotation X | 0 à 25°, 0 à 40° | 5 |
+| Genou | `SLIDE_Genou_L/R` | glissière Y | 0 à 20 cm | 6 |
+| Cuisse | `PIVOT_Cuisse_L/R` | rotation X | 0 à 90° | 7 |
+| Torse | `PIVOT_Chassis` | rotation X | 0 à 90° | 7 |
+| Cou | `PIVOT_Cou` | rotation X | 0 à 90°, suit le torse | 7 |
+
+Règles d’enchaînement (à la place des collisions) : lacet de la tête seulement tête sortie ; épaule levée seulement coudes écartés et pouce dégagé ; cuisse et torse seulement genou en haut.
+
+### Modéliser dans Blender
+
+**Format : GLB (glTF 2.0 binaire)**, comme tout le pipeline ([docs/05](05-blender.md), [docs/37](37-modeles-importes.md)).
+
+**Base à importer** : `docs/assets/robot-study/r2-char.glb` (char tourelle, bras pliés) et `r2-humanoide.glb` (debout). Même hiérarchie, mêmes noms, deux poses. Dans Blender : Fichier › Importer › glTF 2.0. Le robot arrive à l’échelle (mètres), avant vers −Y, haut vers Z.
+
+Ce qu’il faut conserver pour que je puisse le brancher ensuite :
+
+- **Les noms et la hiérarchie des objets `PIVOT_…` et `SLIDE_…`** (table ci-dessus). Ce sont des « vides » ou des objets parents ; leurs propriétés personnalisées `agirRole`, `agirAxis`, `agirTravel` voyagent dans le GLB.
+- **L’origine de chaque objet mobile sur son axe** (charnière ou départ de glissière). Ne pas appliquer les transformations sur ces objets.
+- **Pose de repos = char, bras pliés**, comme `r2-char.glb`.
+- **Échelle 1 = 1 m**, échelles uniformes, pas de modificateur non appliqué sur les maillages.
+- **Couleurs unies, pas de texture** : un matériau par couleur (jaune `#f2b632`, jaune sombre `#c98b12`, noir `#1b2125`, anthracite `#2c3439`, blanc `#e9eef0`), plus un matériau émissif pour l’œil. Les rayures de la base sont une texture provisoire : les refaire en bandes de géométrie, ou me les laisser.
+- **Facettes franches** (ombrage plat), pas de lissage ni de biseau fin.
+- **Budget** : viser 1 000 à 1 200 triangles pour le robot complet (la base en a environ 1 850, non optimisée).
+- **Pas d’armature ni de clips** : les poses viennent du jeu, par les axes.
+
+Export : Fichier › Exporter › glTF 2.0, format « glTF Binary (.glb) », « +Y Up » coché, « Custom Properties » coché, animations décochées.
+
+Limites à connaître :
+
+- **Le jeu ne charge pas de GLB pour le robot aujourd’hui** : le robot est dessiné par du code (`robot-lowpoly.ts`) depuis le retrait du R‑01 détaillé ([ADR 0059](adr/0059-retrait-du-r01-detaille.md)). Le modèle Blender servira donc soit de référence que je retranscris dans le kit, soit de source chargée par un adaptateur à écrire. À décider quand le modèle existe.
+- Dans la base, **le châssis n’est pas enfant des cuisses** : sa position est calculée depuis le genou et la cuisse. Si vous préférez une chaîne parentée chenille › genou › cuisse › châssis, c’est possible, dites-le.
+- Les crampons des chenilles sont des objets séparés dans la base ; en jeu ils sont instanciés. Inutile de les soigner.
+- Je n’ai pas ouvert ces GLB dans Blender (non installé ici) : j’ai seulement vérifié leur contenu (140 nœuds, 79 maillages, noms et propriétés présents).
+
 Les sections suivantes gardent l’historique des deux premiers tours (directions A, B, C, puis mélanges A × B).
 
 ## 2. Étapes de déblocage
@@ -140,7 +189,7 @@ Planches (dans `docs/assets/robot-study/`) :
 
 - **Budget triangles non tenu.** Les compteurs sont bruts : primitives Three.js avec toutes leurs faces, sans fusion ni faces cachées. Le budget actuel est de 600 (`LOWPOLY_ROBOT_BUDGET`). Avec le `Mesher` du kit, les crampons instanciés et la suppression des faces cachées, l’étape 1 devrait revenir près de 600 ; bras, jambes et modules demanderont un budget relevé (ordre de grandeur 1 000 à 1 200, **non mesuré**).
 - **Tige de jambe.** 20 cm de course pour un fourreau de 10 cm : il faut trois étages télescopiques, ou accepter que ce soit une convention de jeu.
-- **Collisions entre pièces non vérifiées** (bras déployés contre la tête tournée, mains contre le sol).
+- ~~Collisions entre pièces~~ : volontairement non gérées, voir § 0.
 - **Rayures de B** faites avec une texture de canvas ; le robot du jeu n’a que des couleurs par sommet.
 - **Yeux cyan** conservés comme lumière fonctionnelle, hors du code jaune / noir / blanc. À confirmer.
 - Rendu logiciel, éclairage de studio : aucune mesure de performance, aucune qualification matérielle.

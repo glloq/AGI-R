@@ -181,6 +181,27 @@ function sheetDark(title, subtitle, rows) {
   sheet(title, subtitle, rows.map(row => ({ ...row, cells: row.cells.map(cell => ({ ...cell, dark: true })) })), 220 * SCALE, 180 * SCALE);
 }
 
+/**
+ * Base pour Blender : le rig R2 complet en GLB, hiérarchie et pivots nommés, avant vers +Z
+ * (l'export glTF de Blender place alors l'avant sur −Y). `window.exportGlb(design, pose)`.
+ */
+window.exportGlb = async (design, pose) => {
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+  const robot = buildRobot(design, 7, pose);
+  robot.rotation.y = Math.PI;
+  robot.traverse(node => {
+    if (!node.isMesh) return;
+    const siblings = node.parent.children.filter(child => child.isMesh);
+    node.name = `${node.parent.name.replace(/^(PIVOT|SLIDE)_/, '')}_${String(siblings.indexOf(node) + 1).padStart(2, '0')}`;
+    node.material.name = node.material.name || [...Object.entries(PALETTE)].find(([, hex]) => node.material.color.getHexString() === hex.slice(1))?.[0] || (node.material.map ? 'rayures' : node.material.emissiveIntensity > 1.05 ? 'oeil' : 'verre');
+  });
+  robot.updateMatrixWorld(true);
+  const buffer = await new GLTFExporter().parseAsync(robot, { binary: true });
+  let binary = '';
+  new Uint8Array(buffer).forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+};
+
 const params = new URLSearchParams(location.search);
 const name = params.get('sheet');
 if (name && SHEETS[name]) {

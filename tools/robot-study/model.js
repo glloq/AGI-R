@@ -583,20 +583,30 @@ function buildRobotR2(d, level, pose) {
   const kneeY = RIG.axle + legs.shin;
   const hip = [0, kneeY + RIG.thigh * Math.sin(thigh), RIG.thigh * Math.cos(thigh)];
   for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'L' : 'R';
     const pod = buildTrack(d.parts.track, d, side);
+    pod.name = `Chenille_${tag}`;
     pod.position.set(side * RIG.trackX, RIG.axle, 0);
     root.add(pod);
     // Tibia et genou à l'intérieur, entre le châssis et la cuisse.
     const x = side * R2.shinX;
-    box(root, [0.024, 0.085, 0.05], [x, RIG.axle + 0.035, 0], 'anthracite');
-    box(root, [0.03, 0.026, 0.04], [side * 0.13, RIG.axle + 0.012, 0], 'anthracite');
+    box(pod, [0.024, 0.085, 0.05], [x - side * RIG.trackX, 0.035, 0], 'anthracite');
+    box(pod, [0.03, 0.026, 0.04], [side * 0.13 - side * RIG.trackX, 0.012, 0], 'anthracite');
+    // Genou : il monte droit au-dessus du centre de la chenille (glissière verticale).
+    const knee = new Group();
+    knee.name = `SLIDE_Genou_${tag}`;
+    knee.userData = { agirRole: 'slide', agirAxis: 'y', agirTravel: RIG.shinUp - RIG.shinRest };
+    knee.position.set(0, kneeY, 0);
+    root.add(knee);
     if (legs.shin > 0.12) {
-      box(root, [0.018, legs.shin - 0.06, 0.032], [x, RIG.axle + 0.05 + (legs.shin - 0.06) / 2, 0], 'white');
-      box(root, [0.022, 0.016, 0.038], [x, RIG.axle + legs.shin * 0.55, 0], 'black');
+      box(knee, [0.018, legs.shin - 0.06, 0.032], [x, -legs.shin + 0.05 + (legs.shin - 0.06) / 2, 0], 'white');
+      box(knee, [0.022, 0.016, 0.038], [x, -legs.shin * 0.45, 0], 'black');
     }
-    prism(root, 0.026, 0.024, 8, 'x', [x, kneeY, 0], 'black');
+    prism(knee, 0.026, 0.024, 8, 'x', [x, 0, 0], 'black');
     // Cuisse : plaque large, c'est le flanc du char.
     const leg = new Group();
+    leg.name = `PIVOT_Cuisse_${tag}`;
+    leg.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 90 };
     leg.position.set(side * R2.thighX, kneeY, 0);
     leg.rotation.x = -thigh;
     profile(leg, [[-0.045, -0.025], [0.02, -0.05], [0.17, -0.05], [0.19, -0.02], [0.19, 0.035], [0.17, 0.05], [-0.045, 0.05]], 0.03, null, 'yellow');
@@ -606,18 +616,36 @@ function buildRobotR2(d, level, pose) {
     root.add(leg);
   }
   const chassis = buildChassisR2(d, level);
+  chassis.name = 'PIVOT_Chassis';
+  chassis.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 90 };
+  root.name = 'R2';
   chassis.position.set(...hip);
   chassis.rotation.x = legs.torso * deg;
   root.add(chassis);
   if (level >= 5) {
     for (const side of [-1, 1]) {
+      const tag = side < 0 ? 'L' : 'R';
       const arm = buildArm('A', d, side, arms);
+      // Noms de la chaîne du bras (épaule › coude › poignet › palette, pouce).
+      const group = node => node.children.filter(child => child.isGroup);
+      const elbow = group(arm)[0];
+      const wrist = group(elbow)[0];
+      const [palm, thumb] = group(wrist);
+      arm.name = `PIVOT_Epaule_${tag}`;
+      elbow.name = `PIVOT_Coude_${tag}`;
+      wrist.name = `SLIDE_Poignet_${tag}`;
+      palm.name = `PIVOT_Palette_${tag}`;
+      thumb.name = `PIVOT_Pouce_${tag}`;
+      elbow.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 180 };
+      wrist.userData = { agirRole: 'slide', agirAxis: 'z', agirTravel: 0.035 };
       arm.position.set(side * R2.shoulder[0], R2.shoulder[1], R2.shoulder[2]);
       chassis.add(arm);
     }
   }
   // Tête : mât télescopique articulé au fond du puits ; il bascule vers l'avant quand le torse se lève.
   const neck = new Group();
+  neck.name = 'PIVOT_Cou';
+  neck.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 90 };
   neck.position.set(...R2.neck);
   neck.rotation.x = -legs.torso * deg;
   chassis.add(neck);
@@ -627,10 +655,13 @@ function buildRobotR2(d, level, pose) {
     prism(neck, 0.032, 0.012, 8, 'y', [0, h - 0.05, 0], 'black');
   }
   const head = new Group();
+  head.name = 'SLIDE_Tete_Lacet';
+  head.userData = { agirRole: 'slide', agirAxis: 'y', agirTravel: R2.headUp - R2.headIn };
   head.position.set(0, h, 0);
   head.rotation.y = level >= 1 && pose.head !== 'in' ? pose.yaw ?? 0 : 0;
   neck.add(head);
   const tilt = buildHeadR2(level);
+  tilt.name = 'PIVOT_Tete_Tangage';
   tilt.rotation.x = -(pose.pitch ?? 0);
   head.add(tilt);
   return root;

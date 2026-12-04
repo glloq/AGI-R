@@ -34,5 +34,15 @@ for (const [sheet, design, set] of jobs) {
   await writeFile(`${out}${name}.png`, Buffer.from(data.split(',')[1], 'base64'));
   console.log(name);
 }
+// Bases pour Blender (docs/41 § Blender) : même hiérarchie, deux poses.
+if (!only.length || only.includes('glb')) {
+  await page.goto('http://localhost:5199/tools/robot-study/index.html');
+  await page.waitForFunction(() => typeof window.exportGlb === 'function');
+  for (const [file, pose] of [['r2-char', { head: 'up' }], ['r2-humanoide', { legs: 'stand', arms: 'down' }]]) {
+    const base64 = await page.evaluate(([design, p]) => window.exportGlb(design, p), ['R2', pose]);
+    await writeFile(`${out}${file}.glb`, Buffer.from(base64, 'base64'));
+    console.log(`${file}.glb`);
+  }
+}
 await browser.close();
 await server.close();
