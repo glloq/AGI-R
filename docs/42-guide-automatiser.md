@@ -68,9 +68,34 @@ Ce qui est refusé, et quoi faire :
 | … « Oui/non en nombre » | Un oui/non vers une entrée nombre | Posez ce bloc entre les deux |
 | Ce fil fermerait une boucle sans mémoire ni délai | Le signal dépendrait de lui-même dans le même pas | Mettez une mémoire ou un délai dans la boucle |
 
-## Poser un bloc logique
+## Poser un bloc : la palette
 
-**+ Bloc logique…** crée le bloc choisi (ET, OU, NON, mémoire, délai, compteur, comparateur…) **en coulisses** : il apparaît dans « Non reliés », sélectionné, ses réglages à droite. Tirez un fil vers ses entrées, puis de sa sortie. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
+Entre une action et une réaction, on met des **blocs**. La barre les range en quatre familles, par ce qu'ils servent à dire :
+
+| Famille | Blocs | Pour dire |
+|---|---|---|
+| **Conditions** | Toutes (ET), Au moins une (OU), Une seule (OU exclusif), Le contraire (NON) | « il faut les deux », « l'un suffit », « quand ce n'est pas… » |
+| **Mémoire** | Retenir (bascule), Dans l'ordre (séquence) | « une fois déclenché, ça reste », « A puis B puis C », « trois fois » (séquence réglée « a, a, a ») |
+| **Temps** | Tenu N secondes (minuterie), Délai d'un pas | « rester 3 s sur la plaque » ; le délai sert seulement à fermer une boucle |
+| **Nombres** | Comparer, Additionner, Oui/non en nombre, Choisir un nombre, Choisir un oui/non | « le levier est au cran 3 », « la somme vaut 7 », « l'une ou l'autre valeur » |
+
+Un clic sur une famille ouvre ses blocs, chacun avec une ligne qui dit ce qu'il fait. Dans une fenêtre étroite, les quatre familles tiennent dans un seul bouton **+ Bloc**.
+
+![La palette, ouverte sur un fil sélectionné](assets/automatiser/05-palette.jpg)
+
+**Le bloc se place d'après ce qui est sélectionné**, et le menu le dit avant que vous ne choisissiez :
+
+| Vous avez sélectionné | Le bloc… | Il reste à tirer |
+|---|---|---|
+| **Un fil** | **s'insère sur ce fil** : la source entre dans le bloc, le bloc entre dans la cible | rien (ou sa seconde entrée, pour un ET, un OU, une bascule) |
+| **Un nœud qui émet** | est **branché à sa sortie** | le fil de sa sortie |
+| Rien, ou un nœud qui n'émet pas | attend dans « Non reliés » | ses entrées et sa sortie |
+
+Un bloc ne s'insère que s'il convient au fil : un comparateur lit un nombre, il ne s'insère pas sur un fil oui/non. Le menu l'indique (« s'insère sur le fil », « se branche à la sortie », ou rien). Tout se fait en **une** étape : **Ctrl+Z** retire le bloc et rend le fil.
+
+Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné, ses réglages à droite. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
+
+Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »). Ce que la palette ne sait pas encore dire — « pendant 5 s », « toutes les 2 s », « à chaque appui », compter, donner une valeur — est étudié dans [docs/43](43-etude-blocs-et-palette.md).
 
 ## Couper un fil
 

@@ -29,7 +29,14 @@ Retour du concepteur après la première version : aller plus loin dans le contr
 12. **Pendant le test, l'atelier commande le jeu par les outils de test existants** : pause, pas, vitesse (ceux d'« Animer »), signaux tenus (`world.force`, oui/non et nombres), lecture d'une animation (`world.animation`). Rien n'est écrit dans la salle ; tout est relâché en revenant à l'éditeur.
 13. **Lancer une animation à la main passe par ce qui la déclenche.** Un contrôleur dont « démarrer » ou « autoriser » est relié arrêterait au pas suivant une animation partie sans lui. Le Studio tient donc actif le signal qui la commande, et le dit ; « Arrêter » le relâche. Une animation que rien ne retient est lancée directement. Variante écartée : court-circuiter le contrôleur — l'auteur verrait un comportement que le jeu ne peut pas produire.
 
-Limite assumée : ces commandes ne sont ni enregistrées ni rejouées ; un enregistrement de test fait pendant qu'on force des signaux ne se rejoue pas à l'identique.
+## Complément : la palette des blocs (lot AT-8)
+
+Étude du besoin : [docs/43](../43-etude-blocs-et-palette.md).
+
+14. **La palette est une présentation, pas une donnée.** Les blocs logiques sont rangés par ce qu'ils servent à dire (Conditions, Mémoire, Temps, Nombres), nommés en mots d'auteur avec le nom usuel entre parenthèses. La table (`content/wiring-palette.ts`) est pure ; un test vérifie que chaque type de bloc logique y figure une fois. Les blocs d'une animation n'y sont pas : la phrase les pose.
+15. **Un bloc se place d'après la sélection** : sur un fil, il s'y insère s'il accepte la source et rend ce que l'entrée attend ; sur un nœud qui émet, il est branché à sa sortie ; sinon il attend dans « Non reliés ». Le menu dit le résultat pour chaque bloc avant le choix. Une seule étape d'historique. Variante écartée : glisser le bloc de la palette sur le graphe — un geste de plus à coder et à apprendre pour le même résultat.
+
+Limite assumée (lot AT-7) : les commandes du test ne sont ni enregistrées ni rejouées ; un enregistrement de test fait pendant qu'on force des signaux ne se rejoue pas à l'identique.
 
 ## Variantes écartées
 

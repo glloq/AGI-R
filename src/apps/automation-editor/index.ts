@@ -1,8 +1,7 @@
 import './automation-editor.css';
-import { logicMechanisms } from '../../content/asset-kit';
-import { createPiece } from '../../content/pieces';
-import type { Entity, Room } from '../../content/room';
+import type { Room } from '../../content/room';
 import { disconnect, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
+import { palette, placeBlock, placement, type PaletteEntry, type PaletteTarget } from '../../content/wiring-palette';
 import { applyRule, ruleActions, ruleGroupLabels, ruleSources, ruleText, type RuleAction, type RuleGroup, type RuleMode, type RuleSource } from '../../content/wiring-rules';
 import type { PoseHooks, mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
@@ -45,7 +44,11 @@ const markup = `
       <button type="button" class="primary" data-auto-link title="Écrit la règle : le fil, et en coulisses les blocs qu’il lui faut (inverseur, porte ET ou OU, contrôleur d’animation)">Relier</button>
     </span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
-    <select data-auto-add aria-label="Ajouter un bloc logique" title="Ajouter un bloc logique : il naît en coulisses, calculé mais jamais dessiné en jeu"></select>
+    <span class="auto-palette" data-auto-palette role="toolbar" aria-label="Blocs à poser entre une action et une réaction">
+      ${palette.map(family => `<button type="button" data-auto-family="${family.id}" aria-haspopup="menu" aria-expanded="false" title="${family.label} : ${family.hint.toLowerCase()}. Le bloc s’insère sur le fil sélectionné, ou se branche à la sortie du nœud sélectionné">${family.label}</button>`).join('')}
+      <button type="button" class="has-icon" data-auto-family="" aria-haspopup="menu" aria-expanded="false" aria-label="Ajouter un bloc" title="Ajouter un bloc logique : conditions, mémoire, temps, nombres">${icon('plus')}<span>Bloc</span></button>
+    </span>
+    <div class="auto-menu" data-auto-menu role="menu" aria-label="Blocs" hidden></div>
     <button type="button" class="has-icon" data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
     <span class="auto-spring"></span>
     <button type="button" class="has-icon" data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
@@ -91,7 +94,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const toSelect = q<HTMLSelectElement>('[data-auto-to]');
   const gateSelect = q<HTMLSelectElement>('[data-auto-gate]');
   const linkButton = q<HTMLButtonElement>('[data-auto-link]');
-  const addSelect = q<HTMLSelectElement>('[data-auto-add]');
+  const paletteBar = q('[data-auto-palette]');
+  const menu = q('[data-auto-menu]');
   const cutButton = q<HTMLButtonElement>('[data-auto-cut]');
   const canvas = q<HTMLCanvasElement>('[data-auto-graph]');
   const lifetime = new AbortController();
@@ -185,17 +189,81 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     return true;
   }
-  function addBlock(kind: string) {
+  /** What a new block would be placed on: the wire picked in the graph, else the node selected. */
+  const target = (): PaletteTarget => (view.wire ? { edge: view.wire } : { node: editor.selection?.id });
+  function addBlock(entry: PaletteEntry) {
     const current = room();
     if (!current || !editor.editing) return;
-    const near = editor.selection?.position ?? current.spawn;
-    const piece = createPiece(current, kind, Number((near[0] + 0.3).toFixed(2)), Number((near[2] + 0.3).toFixed(2)));
-    const block = { ...piece, backstage: true } as Entity;
-    if (!commit({ ...current, entities: [...current.entities, block] }, block.id)) return;
-    if (choice !== 'all' && choice !== 'free') choice = 'all';
+    const where = target();
+    const near = editor.selection?.position ?? (where.edge && entity(where.edge.to)?.position) ?? current.spawn;
+    const placed = placeBlock(current, entry.kind, where, near);
+    if (!commit(placed.room, placed.block.id)) return;
+    view.selectWire(undefined);
+    cutButton.disabled = true;
+    if (placed.how === 'free' && choice !== 'all' && choice !== 'free') choice = 'all';
     render();
-    view.select(block.id, true);
-    report(`« ${block.label} » ajouté en coulisses, dans « Non reliés » : tirez un fil vers ses entrées, puis de sa sortie. Ses réglages sont à droite.`);
+    view.select(placed.block.id, true);
+    report(`${placed.text} Ses réglages sont à droite.`);
+  }
+  /** The menu of a family (or of all of them, `''`), under its button; each block says where it would go. */
+  let opened: HTMLButtonElement | undefined;
+  function closeMenu(focus = false) {
+    if (!opened) return;
+    opened.setAttribute('aria-expanded', 'false');
+    if (focus) opened.focus();
+    opened = undefined;
+    menu.hidden = true;
+    menu.replaceChildren();
+  }
+  function openMenu(button: HTMLButtonElement) {
+    const current = room();
+    const again = opened === button;
+    closeMenu();
+    if (again || !current || !editor.editing) return;
+    const where = target();
+    const families = palette.filter(family => !button.dataset.autoFamily || family.id === button.dataset.autoFamily);
+    const line = document.createElement('p');
+    line.className = 'auto-menu-where';
+    line.dataset.autoWhere = '';
+    line.textContent = where.edge ? `Fil « ${wireText(current, where.edge)} » sélectionné : le bloc s’y insère s’il convient.`
+      : where.node !== undefined && entity(where.node)?.mechanism && placement(current, 'not', where).how + placement(current, 'compare', where).how !== 'freefree'
+        ? `« ${label(where.node)} » sélectionné : le bloc se branche à sa sortie s’il convient.`
+        : 'Rien à quoi le brancher n’est sélectionné : le bloc attendra dans « Non reliés ».';
+    menu.append(line);
+    for (const family of families) {
+      if (families.length > 1) {
+        const title = document.createElement('p');
+        title.className = 'auto-menu-family';
+        title.textContent = family.label;
+        menu.append(title);
+      }
+      for (const entry of [...family.entries].sort((a, b) => Number(a.advanced ?? false) - Number(b.advanced ?? false))) {
+        const how = placement(current, entry.kind, where).how;
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.setAttribute('role', 'menuitem');
+        item.dataset.autoKind = entry.kind;
+        item.dataset.how = how;
+        const name = document.createElement('strong');
+        name.textContent = entry.name;
+        const tag = document.createElement('em');
+        tag.textContent = how === 'insert' ? 's’insère sur le fil' : how === 'append' ? 'se branche à la sortie' : entry.advanced ? 'avancé' : '';
+        const hint = document.createElement('span');
+        hint.textContent = entry.hint;
+        item.append(name, tag, hint);
+        item.onclick = () => { closeMenu(); addBlock(entry); };
+        menu.append(item);
+      }
+    }
+    const bar = dock.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    menu.hidden = false;
+    menu.style.top = `${Math.round(box.bottom - bar.top + 3)}px`;
+    menu.style.left = `${Math.round(Math.max(4, Math.min(box.left - bar.left, bar.width - menu.offsetWidth - 4)))}px`;
+    menu.style.maxHeight = `${Math.max(120, Math.round(bar.bottom - box.bottom - 10))}px`;
+    button.setAttribute('aria-expanded', 'true');
+    opened = button;
+    menu.querySelector<HTMLButtonElement>('button')?.focus();
   }
 
   // ---- While the level plays -------------------------------------------------------------------
@@ -314,14 +382,6 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     linkButton.disabled = !action || !editor.editing;
     linkButton.textContent = action?.taken && gateSelect.hidden ? 'Remplacer' : 'Relier';
   }
-  function fillBlocks(current: Room) {
-    const kinds = logicMechanisms.flatMap(kind => {
-      // The blocks of an animation are made from the animation itself (atelier « Animer »).
-      if (kind.startsWith('animation')) return [];
-      try { return [[kind, createPiece(current, kind).label] as const]; } catch { return []; }
-    });
-    addSelect.replaceChildren(option('+ Bloc logique…', ''), ...kinds.map(([kind, name]) => option(name, kind)));
-  }
 
   function render() {
     const current = room();
@@ -335,7 +395,6 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       groupSelect.value = choice;
       view.set(choice === 'all' ? full : wiringGraph(current, choice, prefs.all), editing);
       fillRule(current);
-      if (current.entities !== shownRoom?.entities) fillBlocks(current);
       count.textContent = `${full.nodes.length} nœud${full.nodes.length > 1 ? 's' : ''} · ${full.edges.length} fil${full.edges.length > 1 ? 's' : ''}`;
       empty.hidden = full.nodes.length > 0;
       empty.textContent = full.nodes.length ? '' : 'Cette salle n’a encore ni capteur ni actionneur. Posez-en depuis « Construire » (interrupteur, plaque, porte, lampe…) : ils apparaîtront ici, prêts à être reliés.';
@@ -344,9 +403,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       wasEditing = editing;
       liveKey = '';
     }
-    for (const control of [fromSelect, addSelect]) control.disabled = !editing;
+    fromSelect.disabled = !editing;
+    if (!editing) closeMenu();
     if (!editing) { toSelect.disabled = true; cutButton.disabled = true; }
-    q('[data-auto-rule]').hidden = addSelect.hidden = cutButton.hidden = !editing;
+    q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = !editing;
     q('[data-auto-test]').hidden = editing;
     syncRule();
     const chosen = editing ? editor.selection?.id : undefined;
@@ -433,7 +493,19 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (!chosen || !action) return report('Choisissez la source (« Quand »), puis l’action (« alors »).');
     write(chosen.source, action, { negate: chosen.negate, mode: gateSelect.hidden ? 'replace' : gateSelect.value as RuleMode });
   };
-  addSelect.onchange = () => { const kind = addSelect.value; addSelect.value = ''; if (kind) addBlock(kind); };
+  for (const button of paletteBar.querySelectorAll<HTMLButtonElement>('button')) button.onclick = () => openMenu(button);
+  menu.onkeydown = event => {
+    if (event.key === 'Escape') { event.stopPropagation(); return closeMenu(true); }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('button')];
+    items[(items.indexOf(document.activeElement as HTMLButtonElement) + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
+  };
+  // A press anywhere else closes the menu (the press itself goes on: it may select a node).
+  const outside = (event: PointerEvent) => {
+    if (opened && !menu.contains(event.target as Node) && !paletteBar.contains(event.target as Node)) closeMenu();
+  };
+  document.addEventListener('pointerdown', outside, { capture: true, signal });
   cutButton.onclick = () => void cut();
 
   // Keys pressed on the graph come here before the 3D editor's own shortcuts.

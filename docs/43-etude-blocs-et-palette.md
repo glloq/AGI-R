@@ -1,6 +1,6 @@
 # 43. Étude : de quels blocs l'automatisme a-t-il besoin, et comment les présenter
 
-Date : 2026-12-04. Statut : **étude, à valider par le concepteur**. Rien de ce qui est proposé ici n'est implémenté. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
+Date : 2026-12-04. Statut : **étude, à valider par le concepteur**. Fait : le lot AT-8 (palette par familles avec les blocs existants, § 7), qui ne change aucune donnée. Le reste n'est pas implémenté. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
 
 ## 1. La demande
 
@@ -188,7 +188,7 @@ Conséquence pour la palette : **du côté des réactions, aucun bloc n'est à a
 
 | Lot | Contenu | Données | Taille |
 |---|---|---|---|
-| **AT-8** | Palette en cinq familles avec les blocs **existants** ; « insérer sur le fil », « brancher à la sortie » ; « Combiner » et « Choisir » en une entrée chacun ; préréglage « N fois » de « Ordre » | Aucune (v26) | Petite |
+| **AT-8** | Palette par familles avec les blocs **existants** ; « insérer sur le fil », « brancher à la sortie ». **Fait** (voir [STATUS](STATUS.md), [guide](42-guide-automatiser.md)) : quatre familles, la famille « Jeu » n'ayant encore aucun bloc. **Non fait** : « Combiner » et « Choisir » en une entrée chacun (les 13 blocs restent listés un par un), préréglage « N fois » de « Ordre » (seule l'aide du bloc le dit) | Aucune (v26) | Petite |
 | **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase | v27, compatible | Moyenne |
 | **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] » | v27 (même version si fait avec AT-9) | Moyenne |
 | **AT-11** | **État du jeu** : début, objectif atteint | v27 ; recoupe AT-5 | Petite |
@@ -210,4 +210,4 @@ Chaque lot avec moteur livre sa scène de qualification (une salle par bloc nouv
 - La liste des besoins du § 3 vient de la connaissance des mécanismes d'énigmes courants ; elle n'a pas été confrontée à un cahier d'énigmes réel du projet. Une énigme prévue qui n'y entre pas est le meilleur test de cette étude.
 - Les montages « vérifiés » l'ont été par des tests jetables, non conservés dans le dépôt.
 - Les noms proposés (« Combiner », « Retenir », « Temps », « Valeur ») n'ont été lus par aucun auteur.
-- Rien n'est implémenté ni mesuré : les coûts du § 4.4 et du § 5.3 sont des estimations.
+- Hors le lot AT-8, rien n'est implémenté ni mesuré : les coûts du § 4.4 sont des estimations.

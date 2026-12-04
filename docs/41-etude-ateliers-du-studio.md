@@ -134,7 +134,7 @@ Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0
 |---|---|
 | Vue en graphe du câblage existant, lecture de gauche à droite | Fait. Modèle pur `content/wiring-graph.ts`, dessin Canvas 2D |
 | Un onglet par énigme, calculé | Fait, sous la forme d'une bande par énigme et d'un menu « Énigme » qui n'en montre qu'une |
-| Palette à gauche | Remplacée par le menu « + Bloc logique… » : la colonne de gauche garde l'arborescence, qui sert à sélectionner |
+| Palette à gauche | Remplacée par une palette dans la barre du graphe (lot AT-8 ; d'abord un menu « + Bloc logique… ») : la colonne de gauche garde l'arborescence, qui sert à sélectionner |
 | Règle en phrase, bloc ET posé en coulisses | Fait : « Quand… alors… », avec ET, OU ou « à la place » quand l'entrée est déjà prise |
 | Tirer un fil ; entrées incompatibles grisées ; cycle refusé | Fait ; la raison du refus s'écrit dans la barre d'état pendant le geste |
 | Couper un fil | Fait (bouton ou Suppr) |
@@ -189,6 +189,8 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-5 | Textes d'histoire (schéma v27) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
 | AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
 | AT-7 | « Automatiser », actions du jeu : actions nommées, animations en action et en condition, « est inactif », commandes du jeu pendant le test (§ 5.2) | AT-4 | Moyenne | **Fait** (STATUS) |
+| AT-8 | « Automatiser », palette des blocs par familles ; un bloc s'insère sur le fil sélectionné ou se branche à la sortie du nœud ([docs/43](43-etude-blocs-et-palette.md)) | AT-4 | Petite | **Fait** (STATUS) |
+| AT-9 à AT-12 | Blocs de temps, de mémoire, de nombres, état du jeu ([docs/43 § 7](43-etude-blocs-et-palette.md)) ; schéma v27 | AT-8 | Moyenne | À valider |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

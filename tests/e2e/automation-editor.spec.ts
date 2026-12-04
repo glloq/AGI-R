@@ -74,8 +74,23 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await selectEntity(page, 'lamp-switch');
   await expect(graph).toHaveAttribute('data-chosen', 'lamp-switch');
 
-  // 3. A logic block is added backstage, in « Non reliés ».
-  await page.locator('[data-auto-add]').selectOption('not');
+  // 3. The palette: one button per family of blocks; each block says where it would go. The switch
+  // is selected: a block that reads a yes/no would be fed by it.
+  const menu = page.locator('[data-auto-menu]');
+  await expect(page.locator('[data-auto-palette] button:visible')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres']);
+  await page.locator('[data-auto-family="conditions"]').click();
+  await expect(menu.getByRole('menuitem')).toHaveText([/^Toutes \(ET\)/, /^Au moins une \(OU\)/, /^Une seule \(OU exclusif\)/, /^Le contraire \(NON\)/]);
+  await expect(menu.locator('[data-auto-where]')).toHaveText('« Interrupteur de la lampe » sélectionné : le bloc se branche à sa sortie s’il convient.');
+  await expect(menu.locator('[data-auto-kind="not"]')).toHaveAttribute('data-how', 'append');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(page.locator('[data-auto-family="conditions"]')).toBeFocused();
+  // The lamp emits nothing: the block is added backstage, in « Non reliés ».
+  await selectEntity(page, 'centre-lamp');
+  await page.locator('[data-auto-family="conditions"]').click();
+  await expect(menu.locator('[data-auto-where]')).toContainText('le bloc attendra dans « Non reliés »');
+  await menu.locator('[data-auto-kind="not"]').click();
+  await expect(menu).toBeHidden();
   await expect(graph).toHaveAttribute('data-nodes', '5');
   await expect(status).toContainText('ajouté en coulisses');
   const inverter = (await graph.getAttribute('data-chosen'))!;
@@ -102,8 +117,11 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await shot(page, testInfo, '01-graphe');
 
   // 5. A wire pulled with the mouse; a refused one says why and changes nothing.
-  await page.locator('[data-auto-add]').selectOption('and');
+  await selectEntity(page, 'centre-lamp');
+  await page.locator('[data-auto-family="conditions"]').click();
+  await menu.locator('[data-auto-kind="and"]').click();
   await expect(graph).toHaveAttribute('data-nodes', '7');
+  await expect(graph).toHaveAttribute('data-edges', '4');
   const gate = (await graph.getAttribute('data-chosen'))!;
   places = await ports();
   const pull = async (from: readonly number[], to: readonly number[]) => {
@@ -154,7 +172,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await page.locator('[data-edit-mode]').click();
   await expect(shell).toHaveAttribute('data-automate', 'test');
   await expect(page.locator('[data-auto-rule]')).toBeHidden();
-  await expect(page.locator('[data-auto-add]')).toBeHidden();
+  await expect(page.locator('[data-auto-palette]')).toBeHidden();
   // Switch off: the inverter is on, so are the OR gate and the lamp (and the markings the lamp shows).
   await expect(graph).toHaveAttribute('data-active', /^[3-5]$/);
   await shot(page, testInfo, '02-test');
@@ -423,4 +441,81 @@ test('atelier « Automatiser » : pendant le test, un nombre se tient à une val
   await expect(status).toContainText('arrêtée');
   await expect.poll(async () => (await values())['barrier-switch']).toBe('inactif');
   await expect(view).toHaveAttribute('data-animation-clips', /barriere:idle/);
+});
+
+test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil sélectionné, ou se branche à la sortie du nœud', async ({ page }, testInfo) => {
+  await openAtelier(page, 'lampe');
+  const { graph, ports } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const menu = page.locator('[data-auto-menu]');
+  const pickWire = async () => {
+    const box = (await graph.boundingBox())!;
+    const [x, y] = Object.values((await ports())['centre-lamp']!.in)[0]!;
+    await page.mouse.click(box.x + x - 12, box.y + y);
+    await expect(status).toContainText('Fil sélectionné');
+  };
+  await expect(graph).toHaveAttribute('data-nodes', '4');
+  await expect(graph).toHaveAttribute('data-edges', '1');
+
+  // 1. A wire is picked: the blocks that fit it say so; a comparator reads a number and does not.
+  await pickWire();
+  await page.locator('[data-auto-family="time"]').click();
+  await expect(menu.locator('[data-auto-where]')).toHaveText('Fil « Interrupteur de la lampe → Lampe centrale » sélectionné : le bloc s’y insère s’il convient.');
+  await expect(menu.locator('[data-auto-kind="signal-timer"]')).toHaveAttribute('data-how', 'insert');
+  await expect(menu.locator('[data-auto-kind="signal-timer"]')).toContainText('s’insère sur le fil');
+  await shot(page, testInfo, '05-palette');
+  await page.locator('[data-auto-family="numbers"]').click();
+  await expect(menu.locator('[data-auto-kind="compare"]')).toHaveAttribute('data-how', 'free');
+  await expect(menu.locator('[data-auto-kind="to-number"]')).toHaveAttribute('data-how', 'append');
+  // The menu closes on a press elsewhere, and the wire stays picked.
+  await page.locator('[data-auto-count]').click();
+  await expect(menu).toBeHidden();
+  await expect(page.locator('[data-auto-cut]')).toBeEnabled();
+
+  // 2. The timer takes the place of the wire, in one step: switch → timer → lamp.
+  await page.locator('[data-auto-family="time"]').click();
+  await menu.locator('[data-auto-kind="signal-timer"]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '5');
+  await expect(graph).toHaveAttribute('data-edges', '2');
+  const timer = (await graph.getAttribute('data-chosen'))!;
+  await expect(status).toHaveText(`« Minuterie » inséré entre « Interrupteur de la lampe » et « Lampe centrale », en coulisses. Ses réglages sont à droite.`);
+  await expect(page.locator('[data-auto-cut]')).toBeDisabled();
+
+  // 3. The timer is selected: the next block is fed by its output, and asks for its other input.
+  await page.locator('[data-auto-family="conditions"]').click();
+  await expect(menu.locator('[data-auto-where]')).toHaveText('« Minuterie » sélectionné : le bloc se branche à sa sortie s’il convient.');
+  await menu.locator('[data-auto-kind="and"]').click();
+  await expect(graph).toHaveAttribute('data-edges', '3');
+  const gate = (await graph.getAttribute('data-chosen'))!;
+  await expect(status).toContainText('branché à la sortie de « Minuterie », en coulisses. Reliez son autre entrée (b). Tirez ensuite un fil de sa sortie.');
+
+  // 4. The document: two backstage blocks and three ordinary links.
+  let room = await exportRoom(page);
+  expect(room.entities.filter(entity => entity.backstage).map(entity => entity.id).sort()).toEqual([gate, timer].sort());
+  expect(room.links).toEqual(expect.arrayContaining([
+    { from: 'lamp-switch', to: timer, input: 'in' }, { from: timer, to: 'centre-lamp', input: 'in' }, { from: timer, to: gate, input: 'a' },
+  ]));
+  expect(room.links).toHaveLength(3);
+
+  // 5. One step of history each: the room is back as it was.
+  await page.locator('[data-edit-undo]').click();
+  await expect(graph).toHaveAttribute('data-edges', '2');
+  await page.locator('[data-edit-undo]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '4');
+  await expect(graph).toHaveAttribute('data-edges', '1');
+  room = await exportRoom(page);
+  expect(room.links).toEqual([{ from: 'lamp-switch', to: 'centre-lamp', input: 'in' }]);
+
+  // 6. In a narrow window the families fold into one « + Bloc » button that lists them all; the bar keeps its two lines.
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await expect(page.locator('[data-auto-palette] button:visible')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
+  await expect(menu.locator('.auto-menu-family')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres']);
+  await expect(menu.getByRole('menuitem')).toHaveCount(13);
+  expect((await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(72);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.locator('[data-auto-kind="or"]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
 });
