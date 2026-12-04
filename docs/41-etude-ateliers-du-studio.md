@@ -186,7 +186,7 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-2 | « Mettre en scène » : disposition, bibliothèque des scènes et des caméras, bande des plans, vue par la caméra | AT-1 | Moyenne | À valider |
 | AT-3 | « Automatiser », lecture : graphe disposé automatiquement, sélection liée à la vue, valeurs en direct en test | AT-1 | Moyenne | **Fait** (§ 5.1, STATUS) |
 | AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | **Fait, sauf** l'onglet « Logique », inchangé (§ 5.1) |
-| AT-5 | Textes d'histoire (schéma v31) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
+| AT-5 | Textes d'histoire (une version de schéma de plus) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
 | AT-6 | Une adresse par atelier (voie B de l'ADR 0070) | AT-1 | Petite | À valider |
 | AT-7 | « Automatiser », actions du jeu : actions nommées, animations en action et en condition, « est inactif », commandes du jeu pendant le test (§ 5.2) | AT-4 | Moyenne | **Fait** (STATUS) |
 | AT-8 | « Automatiser », palette des blocs par familles ; un bloc s'insère sur le fil sélectionné ou se branche à la sortie du nœud ([docs/43](43-etude-blocs-et-palette.md)) | AT-4 | Petite | **Fait** (STATUS) |
@@ -200,6 +200,7 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-16 | « Automatiser », gestes du graphe : zoom, glisser un bloc de la palette, amont/aval surlignés, recherche ([docs/44 § 15](44-critique-automatiser.md)) | AT-13 | Moyenne | **Fait** (STATUS) ; sélection multiple et copie : AT-18 |
 | AT-17 | « Automatiser », retoucher une règle depuis sa phrase (A8) : durées, seuils, valeurs et cible modifiés dans « Règles », règle supprimée avec ses blocs ([ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [docs/44 § 16](44-critique-automatiser.md)) | AT-15 | Moyenne | **Fait** (STATUS) ; la structure d'une règle (source, « et »/« ou », conditions) ne se retouche pas |
 | AT-18 | « Automatiser », plusieurs nœuds à la fois (B13) : Maj+clic et cadre, montage dupliqué avec ses fils (Ctrl+D, copier-coller), blocs retirés ensemble ; la barre garde sa hauteur ([docs/44 § 17](44-critique-automatiser.md)) | AT-16 | Moyenne | **Fait** (STATUS) ; pas de sélection multiple au clavier seul, un contrôleur d'animation ne se duplique pas d'ici |
+| AT-19 | « Automatiser », le graphe sans souris et ses menus (B17, B16, B11, B6, B18, F2) : flèches de nœud en nœud, fil tiré au clavier, F2 pour renommer, clic droit, repère de famille sur les blocs, bulle d'aide ([docs/44 § 18](44-critique-automatiser.md)) | AT-18 | Moyenne | **Fait** (STATUS) ; pas de menu au doigt, on ne retire pas un nœud d'une sélection au clavier |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

@@ -1360,3 +1360,225 @@ test('atelier « Automatiser » : plusieurs nœuds sélectionnés, un montage du
   await also('pulse-plate');
   await expect(graph).toHaveAttribute('data-selected', 'pulse-plate');
 });
+
+test('atelier « Automatiser » : le graphe au clavier, un fil tiré sans souris, renommer sur place, menu du clic droit, repères de famille', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph, ports, press } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const undo = page.locator('[data-edit-undo]');
+  const context = page.locator('[data-auto-context]');
+  const rename = page.locator('[data-auto-rename]');
+  const onGraph = () => page.evaluate(() => document.activeElement?.hasAttribute('data-auto-graph') ?? false);
+  const entity = async (id: string) => (await exportRoom(page)).entities.find(item => item.id === id)!;
+  /** A point of the window on the head of a node, once it is in view. */
+  const head = async (id: string) => {
+    await press(id);
+    const node = (await ports())[id]!;
+    const box = (await graph.boundingBox())!;
+    const [x, y] = node.out ? [node.out[0] - 60, node.out[1]] : [Object.values(node.in)[0]![0] + 60, Object.values(node.in)[0]![1] - 17];
+    return [box.x + x, box.y + y] as const;
+  };
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+
+  // 1. Each family of the palette has its mark, and the bar keeps one row of tools at the widths where the marks made it wrap.
+  await expect(page.locator('[data-auto-palette] svg.auto-mark')).toHaveCount(5);
+  for (const size of [{ width: 1280, height: 720 }, { width: 1318, height: 800 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(async () => (await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(72);
+  }
+  const before = await entity('total');
+
+  // 2. Arrows go from node to node: along the signal sideways, down the drawing otherwise. Nothing moves in the room.
+  await graph.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(graph).toHaveAttribute('data-selected', 'pulse-plate');
+  await expect(status).toHaveText('« Plaque de la porte » — Plaque de présence : émet un oui/non.');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(graph).toHaveAttribute('data-selected', 'count-button');
+  await page.keyboard.press('ArrowRight');
+  await expect(graph).toHaveAttribute('data-selected', 'total');
+  await expect(status).toContainText('« Total des appuis » (0 … 5) — Compter : Un nombre qui monte de 1 à chaque déclenchement');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(graph).toHaveAttribute('data-selected', 'three-lamp');
+  // At the end of a chain the arrow goes on to the nearest node further right; at the edge it says so.
+  await page.keyboard.press('ArrowRight');
+  await expect(graph).toHaveAttribute('data-selected', 'product-lamp');
+  await page.keyboard.press('ArrowRight');
+  await expect(status).toHaveText('Aucun nœud à droite de « Voyant « 6 ou plus » ».');
+  await expect(graph).toHaveAttribute('data-selected', 'product-lamp');
+  await press('three-lamp');
+  await graph.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(graph).toHaveAttribute('data-selected', 'total');
+  // Maj + arrow adds the node reached, which becomes the active one; Ctrl+A takes the whole drawing; Échap drops it.
+  await page.keyboard.press('Shift+ArrowDown');
+  await expect(graph).toHaveAttribute('data-selected', 'speed total');
+  await expect(status).toHaveText('2 nœuds sélectionnés ; « Valeur : 1 ou 3 » est le nœud actif.');
+  await page.keyboard.press('Control+a');
+  await expect.poll(async () => (await graph.getAttribute('data-selected'))!.split(' ').length).toBe(23);
+  await expect(graph).toHaveAttribute('data-chosen', 'speed');
+  await page.keyboard.press('Escape');
+  await expect(graph).toHaveAttribute('data-selected', '');
+
+  // 3. Entrée walks the wires of a node; a wire picked that way is cut or opened like one that was clicked.
+  await press('total');
+  await graph.focus();
+  await page.keyboard.press('Enter');
+  await expect(graph).toHaveAttribute('data-wire', 'count-button>total.up');
+  await expect(status).toContainText('Fil sélectionné — Quand « Bouton « +1 » » est actif : Compter +1 dans « Total des appuis ».');
+  await page.keyboard.press('ArrowDown');
+  await expect(graph).toHaveAttribute('data-wire', 'count-reset>total.reset');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(graph).toHaveAttribute('data-wire', 'total>three.in');
+  await page.keyboard.press('ArrowLeft');
+  await expect(graph).toHaveAttribute('data-wire', '');
+  await expect(graph).toHaveAttribute('data-selected', 'total');
+
+  // 4. L pulls a wire from the node: the arrows choose among the inputs that take it, Échap gives up, Entrée wires.
+  await page.keyboard.press('l');
+  await expect(graph).toHaveAttribute('data-aim', 'three.with');
+  await expect(status).toHaveText('Fil de « Total des appuis » vers « Total égal à 3 » (comparé à) — 1/6. Flèches : une autre entrée ; Entrée : relier ; Échap : abandonner.');
+  await shot(page, testInfo, '21-fil-au-clavier');
+  await page.keyboard.press('ArrowDown');
+  await expect(graph).toHaveAttribute('data-aim', 'three.in');
+  await expect(status).toContainText('à la place du fil déjà là — 2/6.');
+  // While the wire is pulled, « Suppr » removes nothing.
+  await page.keyboard.press('Delete');
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await page.keyboard.press('Escape');
+  await expect(graph).toHaveAttribute('data-aim', '');
+  await expect(status).toHaveText('Fil abandonné : rien n’est changé.');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+  await expect(graph).toHaveAttribute('data-selected', 'total');
+  await page.keyboard.press('l');
+  await page.keyboard.press('Enter');
+  await expect(graph).toHaveAttribute('data-edges', '17');
+  expect((await exportRoom(page)).links).toContainEqual({ from: 'total', to: 'three', input: 'with' });
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-edges', '16');
+
+  // 5. The keys that move or turn an object in « Construire » do nothing from the graph.
+  await press('total');
+  await graph.focus();
+  await page.keyboard.press('r');
+  await expect(status).toHaveText('Sur le graphe, cette touche ne déplace, ne tourne ni ne lie l’objet sélectionné : cliquez la vue 3D pour le faire.');
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
+  expect(await entity('total')).toEqual(before);
+
+  // 6. F2 renames where the name is read; Échap gives up; a double click does the same.
+  await graph.focus();
+  await page.keyboard.press('F2');
+  await expect(rename).toBeFocused();
+  await expect(rename).toHaveValue('Total des appuis');
+  await page.keyboard.type('Appuis comptés');
+  await page.keyboard.press('Enter');
+  await expect(rename).toHaveCount(0);
+  await expect(status).toHaveText('« Total des appuis » s’appelle maintenant « Appuis comptés » (Ctrl+Z pour revenir).');
+  // The keyboard is back on the graph (read before the room is exported: the export takes the focus).
+  expect(await onGraph()).toBe(true);
+  expect((await entity('total')).label).toBe('Appuis comptés');
+  await undo.click();
+  expect((await entity('total')).label).toBe('Total des appuis');
+  await graph.focus();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('Abandonné');
+  await page.keyboard.press('Escape');
+  await expect(status).toHaveText('« Total des appuis » garde son nom.');
+  expect((await entity('total')).label).toBe('Total des appuis');
+  const [tx, ty] = await head('total');
+  await page.mouse.dblclick(tx, ty);
+  await expect(rename).toHaveValue('Total des appuis');
+  await page.keyboard.press('Escape');
+  // The pointer resting on a node: the tip says what the block is.
+  await page.mouse.move(tx + 4, ty + 2);
+  await expect(graph).toHaveAttribute('title', /^« Total des appuis » \(0 … 5\) — Compter : .* — clic droit : ce qui peut se faire\.$/);
+
+  // 7. The menu of a node, from the keyboard: what can be done, with the key that does the same.
+  await graph.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(context).toBeVisible();
+  await expect(context.locator('p')).toHaveText('« Total des appuis »');
+  expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['rename', 'wire', 'append', 'copy', 'locate', 'remove']);
+  await expect(context.locator('[data-auto-do="rename"]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(context.locator('[data-auto-do="wire"]')).toBeFocused();
+  await shot(page, testInfo, '22-menu-du-noeud');
+  await page.keyboard.press('Escape');
+  await expect(context).toHaveCount(0);
+  expect(await onGraph()).toBe(true);
+  // An object of the room: what cannot be done says why, and does nothing.
+  const [lx, ly] = await head('three-lamp');
+  await page.mouse.click(lx, ly, { button: 'right' });
+  await expect(context.locator('[data-auto-do="remove"]')).toHaveAttribute('aria-disabled', 'true');
+  await expect(context.locator('[data-auto-do="remove"]')).toHaveAttribute('title', 'Un objet de la salle se supprime depuis « Construire ».');
+  await expect(context.locator('[data-auto-do="wire"]')).toHaveAttribute('title', 'Ce nœud n’émet pas de signal.');
+  // (Forced: the test tool itself will not click a line marked as unavailable.)
+  await context.locator('[data-auto-do="remove"]').click({ force: true });
+  await expect(context).toBeVisible();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await page.keyboard.press('Escape');
+
+  // 8. The menu of a wire: a NON inserted in one gesture; « Insérer un bloc… » opens the palette clear of the wire.
+  await press('pulse');
+  const wireAt = async () => {
+    const all = await ports();
+    const box = (await graph.boundingBox())!;
+    return [box.x + (all['pulse-plate']!.out![0] + all.pulse!.in.in![0]) / 2, box.y + (all['pulse-plate']!.out![1] + all.pulse!.in.in![1]) / 2] as const;
+  };
+  let [wx, wy] = await wireAt();
+  await page.mouse.click(wx, wy, { button: 'right' });
+  await expect(context.locator('p')).toHaveText('Fil « Plaque de la porte » → « Ouverte 4 s »');
+  await expect(graph).toHaveAttribute('data-wire', 'pulse-plate>pulse.in');
+  await context.locator('[data-auto-do="invert"]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '24');
+  await expect(graph).toHaveAttribute('data-edges', '17');
+  await expect(status).toContainText('« Inverser (NON) » inséré entre « Plaque de la porte » et « Ouverte 4 s »');
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  [wx, wy] = await wireAt();
+  await page.mouse.click(wx, wy, { button: 'right' });
+  await context.locator('[data-auto-do="insert"]').click();
+  const palette = page.locator('[data-auto-menu]');
+  await expect(palette).toBeVisible();
+  await expect(page.locator('[data-auto-where]')).toHaveText('Fil « Plaque de la porte → Ouverte 4 s » sélectionné : le bloc s’y insère s’il convient.');
+  await expect(palette).toHaveAttribute('data-clear', 'true');
+  const menuBox = (await palette.boundingBox())!;
+  expect(wx < menuBox.x || wx > menuBox.x + menuBox.width || wy < menuBox.y || wy > menuBox.y + menuBox.height).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  // The background: the whole drawing.
+  const box = (await graph.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 24, box.y + box.height - 14, { button: 'right' });
+  expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['block', 'all', 'find', 'fit']);
+  await context.locator('[data-auto-do="all"]').click();
+  await expect.poll(async () => (await graph.getAttribute('data-selected'))!.split(' ').length).toBe(23);
+  // Nothing of all this is left in the room.
+  await page.keyboard.press('Escape');
+  expect((await exportRoom(page)).links).toHaveLength(16);
+
+  // 9. While the level plays: arrows pick a node without forcing it, Espace forces and releases, the menu explains.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await graph.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(graph).toHaveAttribute('data-chosen', 'pulse-plate');
+  await expect(status).toHaveText('« Plaque de la porte » — Plaque de présence : émet un oui/non.');
+  await page.keyboard.press('ArrowDown');
+  await expect(graph).toHaveAttribute('data-chosen', 'flip-plate');
+  await page.keyboard.press(' ');
+  await expect(status).toContainText('« Plaque à bascule » forcé à oui');
+  await page.keyboard.press(' ');
+  await expect(status).toHaveText('« Plaque à bascule » relâché : il suit de nouveau le jeu.');
+  await page.keyboard.press('Shift+F10');
+  expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['why', 'force']);
+  await context.locator('[data-auto-do="why"]').click();
+  await expect(page.locator('[data-auto-why-box]')).toBeVisible();
+  await expect(page.locator('[data-auto-why-box] h4')).toHaveText('Pourquoi « Plaque à bascule » ?');
+});

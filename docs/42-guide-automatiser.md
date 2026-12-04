@@ -14,6 +14,8 @@ En édition, dans la barre du haut : **Automatiser** (à côté de « Construire
 
 - **De gauche à droite** : ce qui émet un signal (en vert : bouton, plaque, capteur), ce qui calcule (en violet : portes logiques, mémoires, délais, comparateurs), ce qui réagit (en orange : porte, lampe, convoyeur).
 - **Un nœud** = un objet de la salle. Son nom en titre ; dessous, **son réglage** quand il en a un (« ≥ 3 », « pendant 4 s », « 3 fois », « A × B », « toutes », « 0 … 5 »), sinon son type ; puis la liste de ses entrées s'il en a plusieurs. Un contour en pointillé : le bloc est **en coulisses** (il calcule, le joueur ne le voit pas).
+- **Un repère devant le nom d'un bloc** dit de quelle famille de la palette il vient, par sa forme et sa couleur, les mêmes que sur le bouton de la famille : losange bleu (Conditions), carré évidé rose (Mémoire), cadran jaune (Temps), dièse ambre (Nombres), drapeau vert (Jeu). Les objets de la salle n'en ont pas.
+- **Le pointeur posé sur un nœud** fait venir une bulle qui dit ce qu'il est : pour un bloc, la ligne de la palette (« Retenir : reste actif une fois déclenché… ») ; pour un objet, ce qu'il émet et ce qu'il reçoit.
 - **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Turquoise : signal oui/non. Ambre : nombre ou cran. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
 - **Une bande** = une **énigme** : un groupe d'objets reliés entre eux, nommé d'après ce qu'il commande. La bande « Non reliés » range les objets qui ont un port mais aucun fil. Le menu **Énigme** n'affiche qu'une bande.
 - **Un contrôleur d'animation** ne montre que « démarrer » et « arrêter », plus ce qui est relié ; la ligne « + 6 autres commandes » rappelle le reste (remettre à zéro, pause, autoriser, inverser, vitesse, avancement). Le bouton **Toutes les entrées**, à droite de la barre, les déplie pour y tirer un fil ; la phrase « Quand… alors… » les propose toujours.
@@ -252,6 +254,42 @@ Les copies sont posées **25 cm plus loin** dans la salle, portent le nom de leu
 
 La duplication est refusée, avec le chiffre, si la salle dépasserait 150 objets ou 150 fils.
 
+## Le graphe au clavier, le clic droit, renommer sur place
+
+Cliquez le graphe (ou amenez-y le clavier avec Tab) : il se pilote alors **sans souris**. La barre d'état dit à chaque pas où vous êtes.
+
+| Touche | Ce qu'elle fait |
+|---|---|
+| **Flèches** | Vont de nœud en nœud. À gauche et à droite, elles **suivent le signal** quand un fil part dans ce sens (la source de la première entrée, le nœud commandé le plus proche) ; sinon, et vers le haut ou le bas, elles vont au nœud voisin du dessin. Le nœud atteint est sélectionné, et le graphe vient sur lui |
+| **Maj + flèche** | Ajoute le nœud atteint à la sélection ; il devient le nœud actif |
+| **Ctrl+A** | Sélectionne tous les nœuds affichés (toute la salle, ou l'énigme choisie) |
+| **Entrée** | Sur un nœud : prend son premier fil. Les flèches haut et bas passent alors d'un fil à l'autre (ceux qui entrent, puis ceux qui sortent) ; gauche et droite vont à un bout du fil. Sur un fil : ouvre sa règle. **Suppr** le coupe |
+| **L** | **Tire un fil** depuis la sortie du nœud. Les flèches choisissent parmi les entrées **qui l'acceptent** (les entrées libres d'un nœud d'abord ; « à la place du fil déjà là » quand l'entrée est prise) ; **Entrée** relie, **Échap** abandonne |
+| **F2** | Renomme le nœud, là où son nom est écrit. Entrée garde le nom, Échap l'abandonne |
+| **Menu** ou **Maj+F10** | Ouvre le menu de ce qui est sélectionné |
+| **+**, **−**, **0**, **Ctrl+F**, **Ctrl+D**, **Ctrl+C**, **Ctrl+V**, **Suppr** | Comme avant : zoom, recherche, dupliquer, copier, coller, retirer |
+
+![Un fil tiré au clavier : l'entrée visée est en surbrillance, la barre d'état compte les entrées possibles](assets/automatiser/21-fil-au-clavier.jpg)
+
+Pendant le test, les flèches choisissent un nœud **sans le forcer** (ses commandes viennent dans la barre) ; **Espace** ou **Entrée** le force ou le relâche, comme un clic.
+
+**Sur le graphe, le clavier ne déplace plus rien dans la salle.** Dans « Construire », les flèches et Page préc./suiv. déplacent l'objet sélectionné d'un pas de grille, R le tourne, K le lie à un autre ; ces touches agissaient aussi quand le clavier était sur le graphe, sans que rien ne le montre. Ici, les flèches parcourent le graphe et les autres sont sans effet (la barre d'état le dit).
+
+**Le clic droit** ouvre le menu de ce qui est sous le pointeur, chaque ligne avec la touche qui fait la même chose :
+
+- sur **un nœud** : Renommer, Tirer un fil de sa sortie, Brancher un bloc à sa sortie…, Dupliquer avec ses fils, Montrer dans la salle, Retirer le bloc ;
+- sur **un fil** : Insérer un bloc…, Inverser (insérer un NON), Modifier sa règle, Couper le fil ;
+- sur **le fond** : Ajouter un bloc…, Tout sélectionner, Chercher un nœud…, Taille réelle ;
+- pendant le test, sur un nœud : Pourquoi ce nœud ?, Forcer ou commander.
+
+Une ligne grisée ne fait rien et dit pourquoi dans sa bulle (« Un objet de la salle se supprime depuis « Construire » »). Le menu se parcourt aux flèches ; Échap le ferme.
+
+![Le menu d'un nœud](assets/automatiser/22-menu-du-noeud.jpg)
+
+**Renommer sur place** : F2, un double-clic sur le nœud, ou « Renommer » dans son menu. Le nouveau nom est celui de l'objet partout : arborescence, inspecteur, phrases de « Règles ».
+
+**Le menu de la palette ne cache plus ce qu'il vise.** Ouvert pour un fil ou un nœud sélectionné, il se place du côté du panneau qui le laisse en vue.
+
 ## Relire la salle en phrases : « Règles »
 
 Le bouton **Règles**, à droite de la barre, remplace le graphe par la liste de tout ce que la salle fait, **en phrases entières**, énigme par énigme. Chaque phrase traverse les blocs : portes, durées, seuils et mémoires sont redits en mots.
@@ -362,7 +400,7 @@ La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Aju
 
 - **Ctrl + molette** sur le graphe (ou pincer sur un pavé tactile) : le zoom se fait autour du pointeur ;
 - les boutons **−** et **+** de la ligne d'état, sous le graphe ; entre les deux, le pourcentage — **cliquez-le pour revenir à 100 %** ;
-- les touches **+**, **−** et **0** quand le graphe a le clavier (cliquez-le d'abord).
+- les touches **+**, **−** et **0** quand le graphe a le clavier (cliquez-le d'abord) ; le reste du clavier est décrit [plus haut](#le-graphe-au-clavier-le-clic-droit-renommer-sur-place).
 
 Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la main en sort, à partir de l'échelle affichée.
 
@@ -381,7 +419,10 @@ Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la ma
 - Déplacer un nœud à la main : la disposition est calculée.
 - Montrer ce que vous n'avez pas câblé vous-même : un laser qui atteint un capteur, une zone qui ouvre une porte automatique posée par le plan apparaissent seulement s'ils passent par une liaison.
 - Ajuster le graphe en hauteur : « Ajuster » suit la largeur. Pour une vue d'ensemble, dézoomez.
-- Sélectionner plusieurs nœuds **au clavier seul** dans le graphe : il faut la souris (Maj+clic, Maj+glisser), ou l'arborescence. Pas de « tout sélectionner ».
+- Retirer un seul nœud d'une sélection **au clavier** : Maj + flèche ajoute, Ctrl+A prend tout, Échap vide ; pour en retirer un, Maj+clic.
+- Choisir **au clavier** l'entrée exacte d'un fil parmi beaucoup : les flèches les passent une à une, dans l'ordre du dessin. Dans une grande salle, la phrase « Quand… alors… » est plus rapide.
+- Ouvrir le menu d'un nœud **au doigt** : il demande un clic droit ou la touche Menu. Les boutons de la barre font les mêmes choses.
+- Replier une bande, régler un bloc dans une bulle près du nœud, ranger la palette en colonne : non faits (actions B8, B10 et B5 de [docs/44](44-critique-automatiser.md)).
 - Dupliquer un montage **avec son animation** : le contrôleur et les pistes ne se copient pas d'ici ; dupliquez l'animation dans « Animer », puis reliez-la.
 - Coller un montage dans **une autre salle** : le presse-papiers ne quitte pas la salle ouverte.
 - Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.

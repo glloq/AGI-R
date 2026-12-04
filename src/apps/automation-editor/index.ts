@@ -3,13 +3,16 @@ import { ROOM_LIMITS, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
 import { duplicateMontage, removeBlocks } from '../../content/wiring-copy';
-import { isGate, isLogicBlock, palette, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
+import { isGate, isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
+import { nodeHelp } from '../../content/wiring-walk';
 import type { Sentence } from '../../content/wiring-reading';
 import { ruleText, writeRule, type Rule } from '../../content/wiring-rules';
 import type { PoseHooks, mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { signalText } from '../signal-text';
 import { icon } from '../icons';
+import { markSvg } from './family-marks';
+import { mountGraphGestures } from './graph-gestures';
 import { GraphView, ZOOM, type DropTarget, type LiveValues } from './graph-view';
 import { mountRuleBar } from './rule-bar';
 import { mountRulesView } from './rules-view';
@@ -41,7 +44,7 @@ const markup = `
     <span class="auto-rule" data-auto-rule role="group" aria-label="Relier par une règle"></span>
     <span class="auto-test" data-auto-test role="group" aria-label="Commandes du test" hidden></span>
     <span class="auto-palette" data-auto-palette role="toolbar" aria-label="Blocs à poser entre une action et une réaction">
-      ${palette.map(family => `<button type="button" data-auto-family="${family.id}" aria-haspopup="menu" aria-expanded="false" title="${family.label} : ${family.hint.toLowerCase()}. Le bloc s’insère sur le fil sélectionné, ou se branche à la sortie du nœud sélectionné">${family.label}</button>`).join('')}
+      ${palette.map(family => `<button type="button" data-auto-family="${family.id}" aria-haspopup="menu" aria-expanded="false" title="${family.label} : ${family.hint.toLowerCase()}. Le bloc s’insère sur le fil sélectionné, ou se branche à la sortie du nœud sélectionné">${markSvg(family.id)}${family.label}</button>`).join('')}
       <button type="button" class="has-icon" data-auto-family="" aria-haspopup="menu" aria-expanded="false" aria-label="Ajouter un bloc" title="Ajouter un bloc logique : conditions, mémoire, temps, nombres">${icon('plus')}<span>Bloc</span></button>
     </span>
     <div class="auto-menu" data-auto-menu role="menu" aria-label="Blocs" hidden></div>
@@ -58,7 +61,7 @@ const markup = `
     <button type="button" class="has-icon" data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
-  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Touches + et − pour zoomer, 0 pour revenir à 100 %. Maj+clic sélectionne plusieurs nœuds, Ctrl+D les duplique avec leurs fils."></canvas>
+  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-auto-empty hidden></p>
     <div class="auto-rules" data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
     <div class="auto-why" data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
@@ -144,32 +147,44 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     report(`${ids.length} nœuds sélectionnés : Ctrl+D les duplique avec leurs fils${blocks ? ` ; Suppr retire ${blocks > 1 ? `les ${blocks} blocs logiques` : 'le bloc logique'}` : ''}. Maj+clic ajoute ou retire un nœud, Maj+glisser encadre.`);
   }
 
+  /** A node picked in the graph, by a click or from the keyboard (undefined: the background). */
+  function pickNode(id: string | undefined, add = false) {
+    view.selectWire(undefined);
+    if (id && add) {
+      // Maj or Ctrl: the node joins the selection, or leaves it; the last one added is the active one.
+      editor.toggle(id);
+      syncCut();
+      return tellPicked();
+    }
+    editor.select(id);
+    syncCut();
+    const at = id ? entity(id)?.position : undefined;
+    // The small view looks at what was picked in the graph.
+    if (at) lab.session().edit.focus([at[0], at[1], at[2]]);
+  }
+  /** A wire picked in the graph, by a click or from the keyboard. */
+  function pickWire(edge: DropTarget['edge']) {
+    if (!editor.editing) return;
+    view.selectWire(edge);
+    const current = room();
+    if (edge && current) {
+      // Nothing selected in the room: « Suppr » then cuts the wire, not an object.
+      editor.select(undefined);
+      report(`Fil sélectionné — ${ruleText(current, edge)}. Suppr le coupe${rules.sentence(edge) ? ' ; Entrée ouvre sa règle pour la modifier' : ''}.`);
+    }
+    syncCut();
+  }
   const view = new GraphView(canvas, {
     node(id, add) {
       if (!editor.editing) return press(id);
-      view.selectWire(undefined);
-      if (id && add) {
-        // Maj or Ctrl: the node joins the selection, or leaves it; the last one added is the active one.
-        editor.toggle(id);
-        syncCut();
-        return tellPicked();
-      }
-      editor.select(id);
-      syncCut();
-      const at = id ? entity(id)?.position : undefined;
-      // The small view looks at what was picked in the graph.
-      if (at) lab.session().edit.focus([at[0], at[1], at[2]]);
+      pickNode(id, add);
     },
-    wire(edge) {
-      if (!editor.editing) return;
-      view.selectWire(edge);
-      const current = room();
-      if (edge && current) {
-        // Nothing selected in the room: « Suppr » then cuts the wire, not an object.
-        editor.select(undefined);
-        report(`Fil sélectionné — ${ruleText(current, edge)}. Suppr le coupe${rules.sentence(edge) ? ' ; Entrée ouvre sa règle pour la modifier' : ''}.`);
-      }
-      syncCut();
+    wire: pickWire,
+    menu: (target, x, y) => gestures.openMenu(target, x, y),
+    rename: id => gestures.rename(id),
+    describe(id) {
+      const node = full.nodes.find(item => item.id === id);
+      return node ? `${nodeHelp(node, mechanismNames[node.type])}${editor.editing ? ' — clic droit : ce qui peut se faire.' : ''}` : '';
     },
     frame(ids) {
       if (!editor.editing) return;
@@ -442,11 +457,26 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       }
     }
     const bar = dock.getBoundingClientRect();
-    const box = button.getBoundingClientRect();
+    // Asked from a menu of the graph while « + Bloc » is folded away: the menu hangs under the palette.
+    const box = (button.offsetParent ? button : paletteBar).getBoundingClientRect();
     menu.hidden = false;
     menu.style.top = `${Math.round(box.bottom - bar.top + 3)}px`;
     menu.style.left = `${Math.round(Math.max(4, Math.min(box.left - bar.left, bar.width - menu.offsetWidth - 4)))}px`;
     menu.style.maxHeight = `${Math.max(120, Math.round(bar.bottom - box.bottom - 10))}px`;
+    // The menu must not cover the wire or the node the block will go to (docs/44, B18): it moves
+    // to the side of the panel that leaves it in sight.
+    const aimed = where.edge ? view.wirePoint(where.edge) : undefined;
+    const spot = aimed ? { left: aimed[0] - 60, top: aimed[1] - 18, width: 120, height: 36 } : where.node !== undefined ? view.nodeBox(where.node) : undefined;
+    if (spot) {
+      const width = menu.offsetWidth;
+      const covers = (left: number) => {
+        const shape = { left: bar.left + left, top: box.bottom + 3, right: bar.left + left + width, bottom: box.bottom + 3 + menu.offsetHeight };
+        return spot.left < shape.right && spot.left + spot.width > shape.left && spot.top < shape.bottom && spot.top + spot.height > shape.top;
+      };
+      const clear = [parseFloat(menu.style.left), bar.width - width - 4, 4].find(left => !covers(left));
+      if (clear !== undefined) menu.style.left = `${Math.round(clear)}px`;
+      menu.dataset.clear = String(clear !== undefined);
+    } else delete menu.dataset.clear;
     button.setAttribute('aria-expanded', 'true');
     opened = button;
     menu.querySelector<HTMLButtonElement>('button')?.focus();
@@ -592,6 +622,50 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     whyButton.setAttribute('aria-pressed', 'true');
   }
 
+  // ---- The graph without a pointer, its menus, a name changed in place (docs/44, B11, B16, B17) ---
+  const gestures = mountGraphGestures({
+    canvas,
+    layer: q('.auto-body'),
+    view,
+    graph: () => shown,
+    editing: () => editor.editing,
+    selected: picked,
+    label,
+    report,
+    pick: (id, quiet = false) => (editor.editing ? pickNode(id) : press(id, !quiet)),
+    pickAll(ids) { view.selectWire(undefined); editor.selectGroup(ids); syncCut(); },
+    pickWire,
+    refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucune salle.'; },
+    connect: wire,
+    rename(id, name) {
+      const current = room();
+      const before = label(id);
+      if (!current || !editor.editing) return;
+      if (commit({ ...current, entities: current.entities.map(item => (item.id === id ? { ...item, label: name } : item)) }, id)) report(`« ${before} » s’appelle maintenant « ${name} » (Ctrl+Z pour revenir).`);
+    },
+    isBlock: id => isLogicBlock(entity(id)),
+    hasRule: edge => rules.sentence(edge) !== undefined,
+    openRule,
+    remove: () => void (cut() || removePicked() || removeChosen()),
+    duplicate: () => duplicate(),
+    blocks(where) {
+      // The palette goes by what is selected: the wire or the node the menu was opened on.
+      if (where.edge) pickWire(where.edge);
+      else if (where.node !== undefined) pickNode(where.node);
+      closeMenu();
+      openMenu(paletteBar.querySelector<HTMLButtonElement>('[data-auto-family=""]')!);
+    },
+    invert: edge => addBlock(paletteBlocks.get('not')!, { edge }),
+    locate(id) {
+      const at = entity(id)?.position;
+      if (at) lab.session().edit.focus([at[0], at[1], at[2]]);
+      report(`« ${label(id)} » est au centre de la vue 3D.`);
+    },
+    find() { findInput.focus(); findInput.select(); },
+    why: id => void why(id),
+    forced: id => live.forced(id),
+  }, signal);
+
   // ---- Showing ---------------------------------------------------------------------------------
   const option = (text: string, value: string) => new Option(text, value);
   const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
@@ -606,6 +680,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       groupSelect.replaceChildren(option(`Tout (${puzzles.length} énigme${puzzles.length > 1 ? 's' : ''})`, 'all'), ...full.groups.map(group => option(`${group.label} (${group.nodes.length})`, group.id)));
       groupSelect.value = choice;
       shown = choice === 'all' ? full : wiringGraph(current, choice, prefs.all);
+      // The wiring changed: a wire being pulled from the keyboard aimed at inputs of the old one.
+      gestures.reset();
       view.set(shown, editing);
       if (findInput.value.trim()) search(0, false);
       bar.fill(current);
@@ -824,6 +900,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       // A new « Copier », from the graph or from the view: the next paste starts 25 cm away again.
       if (letter === 'c') pasted = { key: '', count: 0 };
       if (document.activeElement !== canvas) return false;
+      // Arrows, Entrée, L, F2, the menu key: the graph without a pointer.
+      if (gestures.key(event)) return true;
       if (letter === 'd') { duplicate(); return true; }
       if (letter === 'c') {
         // The editor copies as it always does; here is said what « Coller » will do on the graph.

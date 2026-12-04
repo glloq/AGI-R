@@ -419,7 +419,7 @@ Même demande (« continuer ») : B13 venait après A8 dans ce qui restait. Mode
 
 | Geste | État | Ce qui est fait, ce qui ne l'est pas |
 |---|---|---|
-| Sélection multiple | **Fait** | Maj+clic (ou Ctrl+clic) ajoute ou retire un nœud ; Maj+glisser sur le fond encadre. C'est la sélection de l'éditeur : la vue 3D et l'arborescence la partagent. Pas de sélection multiple au clavier seul dans le graphe, pas de « tout sélectionner » |
+| Sélection multiple | **Fait** | Maj+clic (ou Ctrl+clic) ajoute ou retire un nœud ; Maj+glisser sur le fond encadre. C'est la sélection de l'éditeur : la vue 3D et l'arborescence la partagent. Au clavier et « tout sélectionner » : faits depuis (§ 18) |
 | Dupliquer | **Fait** | Bouton « Dupliquer » et Ctrl+D : les nœuds, les pièces attachées, les fils entre eux ; les fils venus d'ailleurs sont gardés, les fils sortants non |
 | Copier, coller | **Fait, dans la salle ouverte** | Ctrl+C puis Ctrl+V sur le graphe : le presse-papiers de « Construire », collé avec les fils. Pas de collage d'une salle à l'autre |
 | Retirer plusieurs blocs | **Fait** (non demandé par B13, même sélection) | Suppr ou « Retirer N blocs » : chaque bloc logique comme s'il était seul ; les objets de la salle restent |
@@ -441,3 +441,28 @@ L'autre choix — ne copier aucun fil qui traverse le bord — laissait des copi
 **Ce que cela change.** Une seconde porte temporisée, câblée comme la première (plaque → « pendant 4 s » → porte). Par la phrase : poser une plaque et une porte dans « Construire », puis choisir la source, l'action, « pendant », la durée, et « Relier » — cinq gestes dans l'atelier, après la pose. En dupliquant : un clic, deux Maj+clic, Ctrl+D — quatre gestes, **objets posés compris**, sans rien régler de nouveau ; il reste à mettre les copies à leur place. L'écart grandit avec le montage : un cadre puis Ctrl+D, deux gestes quel que soit le nombre de nœuds. Compte fait par qui a construit l'outil, pas une mesure sur un auteur.
 
 Non commencés après ce lot : A10, A13, B5, B6, B8 à B11, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.
+
+## 18. Ce qui a été fait ensuite : AT-19, le graphe sans souris, ses menus, ses repères
+
+Demande : « on va chercher à finaliser les évolutions de la partie automatiser et animer ». Lue comme : finir ce qui reste de petit et de sans données dans la liste du § 9, en commençant par ce qui manquait le plus à l'atelier — il ne se pilotait qu'à la souris. Mode d'emploi : [guide](42-guide-automatiser.md#le-graphe-au-clavier-le-clic-droit-renommer-sur-place). Essais et mesures : [STATUS](STATUS.md). Pas d'ADR : aucun format, aucune interface du moteur ne change.
+
+| Action | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|
+| B17 — clavier | **Fait** | Flèches de nœud en nœud (le signal à gauche et à droite, le dessin sinon), Maj + flèche et Ctrl+A pour la sélection, Entrée pour parcourir les fils d'un nœud, L pour tirer un fil vers une entrée choisie aux flèches. Pendant le test : flèches, puis Espace pour forcer. On ne retire pas un nœud d'une sélection au clavier |
+| B16 — clic droit | **Fait** | Menu d'un nœud, d'un fil, du fond, et du nœud pendant le test ; aussi par la touche Menu et Maj+F10. Chaque ligne porte sa touche ; une ligne indisponible dit pourquoi. Pas au doigt (pas d'appui long) |
+| B11 — renommer sur place | **Fait** | F2, double-clic, ou le menu : un champ sur le nom du nœud |
+| B6 — repère de famille | **Fait** | Une forme et une couleur par famille, sur le bouton de la palette et devant le nom des blocs. Les objets de la salle gardent la couleur de leur rôle, sans repère |
+| F2 — aide du bloc | **Fait** | La bulle du nœud survolé, et la barre d'état quand on y arrive au clavier : la ligne de la palette pour un bloc, « émet / reçoit » pour un objet |
+| B18 — le menu ne couvre plus le fil visé | **Fait** | Le menu de la palette passe du côté du panneau qui laisse en vue le fil ou le nœud sélectionné |
+
+**Un défaut ancien, trouvé en écrivant le clavier.** L'éditeur écoute le clavier pour toute la page tant qu'il est sur un canevas : les flèches et Page préc./suiv. **déplaçaient l'objet sélectionné dans la salle** d'un pas de grille (5 cm par défaut), R le tournait, K le liait à un autre, quand le clavier était sur le graphe et sans que le graphe ne montre rien (lu dans le code de l'éditeur ; l'effet n'a pas été mesuré avant correction). Les flèches parcourent maintenant le graphe ; R, K et les deux touches de page y sont sans effet, et la barre d'état le dit. Le parcours navigateur compare l'objet avant et après.
+
+**Suivre le signal, ou le dessin ?** Les deux. À droite d'un capteur, l'auteur attend ce qu'il commande, pas le nœud qui se trouve en face par hasard : la flèche suit le fil quand il y en a un dans ce sens. Sans fil (un nœud non relié, la fin d'une chaîne), elle va au nœud le plus proche de ce côté du dessin, sinon rien ne serait atteignable. Le test unitaire vérifie que tous les nœuds d'un graphe s'atteignent depuis le premier avec les quatre touches.
+
+**Le fil au clavier ne propose que ce que la salle accepte.** Les entrées d'un autre type, celles qui fermeraient une boucle sans mémoire, le nœud lui-même : écartés avant d'être proposés, par la même règle que le fil tiré à la souris. L'entrée suivante d'une porte « Combiner », qui n'est pas dessinée, est proposée aussi.
+
+**Défaut trouvé à l'essai, corrigé : les repères faisaient repasser la barre sur deux lignes.** Cinq repères de 15 px ont suffi à rouvrir le défaut corrigé au lot précédent, à 1280 px de large, puis à 1312 et 1324 px une fois la première correction faite. La palette se resserre maintenant sous 1050 px de panneau et se replie dans « + Bloc » sous 960 px (820 avant). Balayage de 1024 à 1560 px de fenêtre, tous les 6 px, dans trois états (rien de sélectionné, une porte, un fil) : 71 px partout. Le lot précédent n'avait vérifié que six largeurs ; celles d'entre elles n'avaient pas été mesurées.
+
+**Ce que cela change.** Relier une plaque à une porte sans souris : flèches jusqu'à la plaque, L, flèches jusqu'à l'entrée, Entrée. Inverser un fil : clic droit, « Inverser » — deux gestes, contre quatre (sélectionner le fil, ouvrir « Conditions », choisir « Inverser », viser la bonne ligne). Comptes de gestes, non chronométrés ; aucun auteur ne l'a essayé.
+
+Non commencés après ce lot : A10, A13, B5, B8 à B10, C3 à C7, C9, D3 à D6, E1, E2, E4, F1, F3, F4.

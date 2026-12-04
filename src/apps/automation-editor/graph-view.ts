@@ -1,5 +1,7 @@
 import { mechanismNames } from '../../content/inspector-profile';
 import { inputName, inputPoint, outputPoint, signalPath, WIRING, type WiringEdge, type WiringGraph, type WiringNode } from '../../content/wiring-graph';
+import { familyOf } from '../../content/wiring-walk';
+import { drawMark } from './family-marks';
 
 /** What the graph asks of the atelier: it draws and reads gestures, it changes nothing itself. */
 export interface GraphHooks {
@@ -15,6 +17,12 @@ export interface GraphHooks {
   hint(text: string): void;
   /** The scale of the drawing changed (1: full size); `fit`: it follows the width of the panel. */
   scaled(scale: number, fit: boolean): void;
+  /** The menu of what is under the pointer was asked (right click): a node, a wire, or the background. */
+  menu(target: DropTarget, clientX: number, clientY: number): void;
+  /** The name of a node was double-clicked: it is to be renamed in place. */
+  rename(id: string): void;
+  /** What a node is, in one line: the tip shown while the pointer rests on it. */
+  describe(id: string): string;
 }
 /** Where a block dragged from the palette would go: on a wire, at the output of a node, or loose. */
 export interface DropTarget { readonly edge?: WiringEdge; readonly node?: string }
@@ -77,7 +85,7 @@ export class GraphView {
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly hooks: GraphHooks, signal: AbortSignal) {
     this.context = canvas.getContext('2d')!;
-    canvas.dataset.trace = canvas.dataset.found = canvas.dataset.selected = '';
+    canvas.dataset.trace = canvas.dataset.found = canvas.dataset.selected = canvas.dataset.wire = canvas.dataset.aim = '';
     canvas.addEventListener('pointerdown', event => this.down(event), { signal });
     canvas.addEventListener('wheel', event => {
       // Ctrl + wheel (and a pinch on a touchpad, which arrives the same way) zooms around the pointer.
@@ -106,6 +114,19 @@ export class GraphView {
       this.rest(this.nodeAt(this.toGraph(event))?.id);
     }, { signal });
     canvas.addEventListener('pointerleave', () => this.rest(undefined), { signal });
+    canvas.addEventListener('contextmenu', event => {
+      event.preventDefault();
+      const point = this.toGraph(event);
+      const node = this.nodeAt(point);
+      const edge = node ? undefined : this.edgeAt(point);
+      this.rest(undefined);
+      canvas.focus();
+      this.hooks.menu(node ? { node: node.id } : edge ? { edge } : {}, event.clientX, event.clientY);
+    }, { signal });
+    canvas.addEventListener('dblclick', event => {
+      const node = this.editable ? this.nodeAt(this.toGraph(event)) : undefined;
+      if (node) this.hooks.rename(node.id);
+    }, { signal });
     // Places of the ports on screen, for tests and tooling (as the 3D editor does for its anchor).
     canvas.addEventListener('diagnostic', () => {
       const ports: Record<string, { out?: number[]; in: Record<string, number[]> }> = {};
@@ -125,7 +146,7 @@ export class GraphView {
     this.graph = graph;
     this.editable = editable;
     this.byId = new Map(graph.nodes.map(node => [node.id, node]));
-    if (this.chosenWire && !graph.edges.some(edge => edge.to === this.chosenWire!.to && edge.input === this.chosenWire!.input && edge.from === this.chosenWire!.from)) this.chosenWire = undefined;
+    if (this.chosenWire && !graph.edges.some(edge => edge.to === this.chosenWire!.to && edge.input === this.chosenWire!.input && edge.from === this.chosenWire!.from)) this.selectWire(undefined);
     this.canvas.dataset.nodes = String(graph.nodes.length);
     this.canvas.dataset.edges = String(graph.edges.length);
     this.canvas.dataset.groups = String(graph.groups.length);
@@ -186,6 +207,8 @@ export class GraphView {
   private rest(id: string | undefined) {
     if (id === this.over) return;
     this.over = id;
+    // The tip of the browser says what the node is; no node, no tip.
+    this.canvas.title = id ? this.hooks.describe(id) : '';
     clearTimeout(this.dwell);
     if (!id) return this.setTrace(undefined);
     this.dwell = window.setTimeout(() => { if (this.over === id) this.setTrace(id); }, DWELL);
@@ -217,8 +240,54 @@ export class GraphView {
   private tellSelected() {
     this.canvas.dataset.selected = [...new Set([...(this.chosen ? [this.chosen] : []), ...this.extra])].filter(id => this.byId.has(id)).join(' ');
   }
-  selectWire(edge: WiringEdge | undefined) { this.chosenWire = edge; this.invalidate(); }
+  selectWire(edge: WiringEdge | undefined) {
+    this.chosenWire = edge;
+    this.canvas.dataset.wire = edge ? `${edge.from}>${edge.to}.${edge.input}` : '';
+    const ends = edge ? [this.byId.get(edge.from), this.byId.get(edge.to)] : [];
+    // A wire picked without a pointer must be seen: its target comes into view.
+    if (ends[1] && this.keyed) this.reveal(ends[1]);
+    this.invalidate();
+  }
   get wire() { return this.chosenWire; }
+  /** The node picked (the active one of a selection). */
+  get picked() { return this.chosen; }
+  /** True while the graph is driven from the keyboard: what is picked is then brought into view. */
+  keyed = false;
+  /**
+   * A wire pulled without a pointer (docs/44, B17): from the output of `from` towards the input
+   * aimed at, drawn as a wire pulled by hand. `undefined` ends it.
+   */
+  aim(from: string | undefined, target?: { readonly id: string; readonly input: string }) {
+    const source = from === undefined ? undefined : this.byId.get(from);
+    if (!source) { this.pull = undefined; this.canvas.dataset.aim = ''; return this.invalidate(); }
+    const node = target ? this.byId.get(target.id) : undefined;
+    const index = node && target ? node.inputs.findIndex(input => input.name === target.input) : -1;
+    // An input that is not drawn (the next one of a gate) is aimed at below the last one drawn.
+    const at = node ? inputPoint(node, index >= 0 ? index : node.inputs.length) : outputPoint(source);
+    this.pull = { from: source.id, at: [at[0], at[1]], ...(target && node ? { target } : {}) };
+    this.canvas.dataset.aim = target && node ? `${target.id}.${target.input}` : '';
+    if (node) this.reveal(node);
+    this.invalidate();
+  }
+  /** Where a node stands in the window, for a field or a menu laid over the drawing. */
+  nodeBox(id: string): { left: number; top: number; width: number; height: number } | undefined {
+    const node = this.byId.get(id);
+    if (!node) return undefined;
+    const box = this.canvas.getBoundingClientRect();
+    return { left: box.left + node.x * this.scale - this.scroll[0], top: box.top + node.y * this.scale - this.scroll[1], width: node.w * this.scale, height: node.h * this.scale };
+  }
+  /** The middle of a wire in the window. */
+  wirePoint(wire: Pick<WiringEdge, 'from' | 'to' | 'input'>): [number, number] | undefined {
+    const edge = this.graph.edges.find(item => item.from === wire.from && item.to === wire.to && item.input === wire.input);
+    const c = edge ? this.curve(edge) : undefined;
+    if (!c) return undefined;
+    const box = this.canvas.getBoundingClientRect();
+    const x = (c[0] + 3 * c[2] + 3 * c[4] + c[6]) / 8;
+    const y = (c[1] + 3 * c[3] + 3 * c[5] + c[7]) / 8;
+    return [box.left + x * this.scale - this.scroll[0], box.top + y * this.scale - this.scroll[1]];
+  }
+  /** The height of a row of the drawing on screen: the size of the name of a node. */
+  get headHeight() { return WIRING.head * this.scale; }
 
   /** One drawing at the next frame, however many changes ask for it. */
   invalidate() {
@@ -229,7 +298,7 @@ export class GraphView {
 
   private size(): [number, number] { return [this.canvas.clientWidth, this.canvas.clientHeight]; }
   private toScreen([x, y]: readonly number[]) { return [Math.round(x! * this.scale - this.scroll[0]), Math.round(y! * this.scale - this.scroll[1])]; }
-  private toGraph(event: PointerEvent): [number, number] {
+  private toGraph(event: MouseEvent): [number, number] {
     const box = this.canvas.getBoundingClientRect();
     return [(event.clientX - box.left + this.scroll[0]) / this.scale, (event.clientY - box.top + this.scroll[1]) / this.scale];
   }
@@ -486,7 +555,11 @@ export class GraphView {
         ctx.fillStyle = COLORS.text;
         ctx.textAlign = 'left';
       }
-      ctx.fillText(this.cut(node.label, Math.max(30, room)), node.x + 8, node.y + WIRING.head / 2 + 1);
+      // The mark of the family the block comes from, the same as on the palette.
+      const family = node.role === 'logic' ? familyOf(node.type) : undefined;
+      if (family) drawMark(ctx, family, node.x + 7, node.y + WIRING.head / 2 - 5, 10);
+      const indent = family ? 15 : 0;
+      ctx.fillText(this.cut(node.label, Math.max(30, room - indent)), node.x + 8 + indent, node.y + WIRING.head / 2 + 1);
       ctx.font = '11px system-ui, sans-serif';
       if (!node.inputs.length) {
         ctx.fillStyle = COLORS.muted;
