@@ -22,11 +22,16 @@ const heading = (text: string) => el('h4', { className: 'anim-heading' }, text);
 export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () => void): Panel {
   /** Where the next behaviour goes: its own animation, or one more track of the open one. */
   let into: 'new' | 'open' = 'new';
+  /** The clip the choice above was made for: another clip opened starts from its own default. */
+  let intoFor: string | undefined;
   let redraw = () => {};
   /** A behaviour added to the open animation plays with it: same length, same loop, same start. */
   function extend(preset: AnimationPreset, targets: readonly Entity[], open: AnimationClip) {
     const built = preset.build(targets);
-    const merged = appendTracks(open, built.tracks, built.duration);
+    const appended = appendTracks(open, built.tracks, built.duration);
+    // An animation still empty takes the movement's own length and loop (a fan turns round, a door
+    // opens once); whether it starts alone stays what its usage decided.
+    const merged = appended && !open.tracks.length ? { ...appended, duration: built.duration, loop: built.loop } : appended;
     if (!merged) return bench.report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes : « ${open.label} » en a ${open.tracks.length}.`);
     const added = merged.tracks.slice(open.tracks.length);
     const lit = bench.lightsFor(targets);
@@ -101,6 +106,11 @@ export function mountBehaviours(root: HTMLElement, bench: Workbench, play: () =>
           ? `Pour ${selected.length === 1 ? `« ${selected[0]!.label} »` : `${selected.length} objets sélectionnés`} : un clic crée l’animation et la joue en aperçu.`
           : 'Sélectionnez un ou plusieurs objets dans la vue, puis choisissez un comportement.'));
         const open = bench.clip();
+        if (open?.id !== intoFor) {
+          // An empty animation (just made for a usage) is the one to fill; a full one is left alone by default.
+          intoFor = open?.id;
+          into = open && !open.tracks.length ? 'open' : 'new';
+        }
         if (!open) into = 'new';
         if (open) {
           list.append(selectField<'new' | 'open'>('behaviour.into', 'Le comportement va dans', into,

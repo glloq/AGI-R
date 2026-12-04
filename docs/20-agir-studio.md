@@ -26,7 +26,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | · Statut | Une ligne sous le bloc après une ouverture ou un export (erreur de schéma, images importées) |
 | Plan | En édition seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
 | Éditer / Tester | Passe en édition (crayon), ou joue la salle éditée (▶ Tester) |
-| Animer | En édition seulement. Ouvre l’atelier d’animation sur la même salle : bibliothèque d’animations à gauche, panneau de lecture et timeline sous la vue, inspecteur à droite ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) |
+| Animer | En édition seulement. Ouvre l’atelier d’animation sur la même salle, et réorganise la fenêtre pour lui : animations par usage à gauche, aperçu réduit et réglages de l’animation en haut, lecture, timeline et volet « Robot » en bas ; le catalogue et l’inspecteur d’objet sont retirés tant que le mode est ouvert ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) |
 | Réglages niveau | En édition seulement. Modal à onglets des réglages du niveau (voir « Réglages niveau » plus bas). Le panneau flottant des lumières s'ouvre depuis son onglet Ambiance ; le bouton « Éclairage » a été retiré (2026-12-02) |
 | ? | Aide (commandes, objectif) |
 | ⚙ | Réglages (profil, chargement, modèle du robot, mesures, sons) |

@@ -19,6 +19,9 @@ async function animate(page: Page, scene: string) {
   await page.goto(`./?page=sandbox&scene=${scene}`);
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // « Animer » belongs to the editor: while the level plays the header only offers « Éditer ».
+  await expect(page.locator('[data-animate-mode]')).toBeHidden();
+  await page.locator('[data-edit-mode]').click();
   await page.locator('[data-animate-mode]').click();
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'edit');
@@ -29,7 +32,7 @@ const seek = async (page: Page, seconds: number) => {
   await page.locator('[data-anim-time]').fill(String(seconds));
   await page.locator('[data-anim-time]').press('Enter');
 };
-const tab = (page: Page, name: 'behaviours' | 'timeline' | 'logic' | 'diagnostic') => page.locator(`[data-anim-tab="${name}"]`).click();
+const tab = (page: Page, name: 'behaviours' | 'timeline' | 'robot' | 'logic' | 'diagnostic') => page.locator(`[data-anim-tab="${name}"]`).click();
 const exportRoom = async (page: Page) => {
   const dialog = await openFiles(page, 'Exporter');
   const pending = page.waitForEvent('download');
@@ -271,12 +274,20 @@ test.describe('atelier d’animation', () => {
     await controller.locator('[data-anim-more-inputs] summary').click();
     await expect(controller.locator('[data-anim-input="pause"]')).toBeVisible();
 
-    // The lighting of the view is a setting of the mode; a camera taken from the overview is outside the room, and says so.
+    // The lighting of the view is a setting of the mode.
     await page.locator('[data-left-tab="animations"]').click();
     await expect(page.locator('[data-key="view.light"]')).toHaveValue('lit');
     await page.locator('[data-key="view.light"]').selectOption('work');
     await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+    // The view stands on what the animation animates: a camera taken from it is inside the room.
+    await expect(page.locator('[data-anim-view]')).toHaveValue('subject');
     await page.locator('[data-anim-library]').getByRole('button', { name: 'Caméra depuis la vue' }).click();
+    await expect(page.locator('[data-anim-camera-row]')).toHaveCount(1);
+    await expect(page.locator('[data-anim-camera-outside]')).toHaveCount(0);
+    // From above the view is over the ceiling: a camera taken there is outside the room, and says so.
+    await page.locator('[data-anim-view]').selectOption('top');
+    await page.locator('[data-anim-library]').getByRole('button', { name: 'Caméra depuis la vue' }).click();
+    await expect(page.locator('[data-anim-camera-row]')).toHaveCount(2);
     await expect(page.locator('[data-anim-camera-outside]')).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -373,11 +384,134 @@ test.describe('atelier d’animation', () => {
     expect(errors).toEqual([]);
   });
 
+  test('fenêtre réorganisée : bouton en édition seulement, animations par usage, volet Robot, vues de l’aperçu, test du niveau', async ({ page }, testInfo) => {
+    test.setTimeout(150_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const canvas = await animate(page, 'lampe');
+    const shell = page.locator('.studio-shell');
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const usage = (name: string) => page.locator(`[data-anim-usage="${name}"]`);
+
+    // 1. The window: library on the left over the whole height, a small view and the settings of the
+    //    animation side by side, the dock under them; nothing of the room editor's panels.
+    await expect(page.locator('[data-left-tab="catalog"]')).toBeHidden();
+    await expect(page.locator('[data-left-tab="tree"]')).toBeVisible();
+    await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    const [left, view, side, dock] = [await box('.studio-left'), await box('.stage'), await box('.studio-right'), await box('[data-anim-dock]')];
+    expect(Math.abs(left.y + left.height - (dock.y + dock.height))).toBeLessThanOrEqual(2);
+    expect(view.x + view.width).toBeLessThanOrEqual(side.x);
+    expect(Math.abs(side.height - view.height)).toBeLessThanOrEqual(2);
+    expect(dock.y).toBeGreaterThanOrEqual(view.y + view.height);
+    expect(Math.abs(dock.x + dock.width - (side.x + side.width))).toBeLessThanOrEqual(2);
+    expect(dock.height).toBeGreaterThan(view.height * 1.2);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
+    // The editor's tools lie in a row over the low view, inside it.
+    const tools = await box('.editor-tools');
+    expect(tools.height).toBeLessThan(50);
+    expect(tools.y + tools.height).toBeLessThan(view.y + view.height);
+
+    // 2. The library by usage: five usages, empty, each with its « + ».
+    for (const name of ['ambience', 'mechanism', 'sequence', 'cinematic', 'robot']) await expect(usage(name)).toHaveAttribute('data-count', '0');
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-left-tab="animations"]').click();
+    await page.locator('[data-anim-new-usage="ambience"]').click();
+    await expect(page.locator('[data-anim-tab="behaviours"]')).toHaveAttribute('aria-selected', 'true');
+    // The empty animation just made is the one a behaviour fills: no second animation appears.
+    await expect(page.locator('[data-key="behaviour.into"]')).toHaveValue('open');
+    await page.locator('[data-anim-preset="shuttle"]').click();
+    await expect(page.locator('[data-anim-clip] option')).toHaveCount(1);
+    await expect(usage('ambience')).toHaveAttribute('data-count', '1');
+    await expect(page.locator('[data-anim-duration]')).toHaveText('/ 4 s');
+
+    // 3. The view goes where the animation is: on the table and its stroke, from the side, then from above.
+    await expect(page.locator('[data-anim-view]')).toHaveValue('subject');
+    await expect(canvas).toHaveAttribute('data-orbit-pitch', '0.55');
+    await expect.poll(async () => Number(await canvas.getAttribute('data-orbit-distance'))).toBeLessThan(4);
+    await page.locator('[data-anim-view]').selectOption('top');
+    await expect(canvas).toHaveAttribute('data-orbit-pitch', '1.55');
+    await page.locator('[data-anim-view]').selectOption('free');
+    await expect(page.locator('[data-anim-reframe]')).toBeDisabled();
+    await expect(canvas).toHaveAttribute('data-orbit-pitch', '1.55');
+    await page.locator('[data-anim-view]').selectOption('subject');
+    await expect(canvas).toHaveAttribute('data-orbit-pitch', '0.55');
+    await shot(page, testInfo, '06-fenetre');
+
+    // 4. The robot: an animation made for it opens on its pane; actions are added and set in place.
+    await page.locator('[data-anim-new-usage="robot"]').click();
+    await expect(page.locator('[data-anim-tab="robot"]')).toHaveAttribute('aria-selected', 'true');
+    const rows = page.locator('[data-anim-robot-row]');
+    await expect(rows).toHaveCount(1);
+    await seek(page, 1);
+    await page.locator('[data-anim-robot-add="goto"]').click();
+    await expect(rows).toHaveCount(2);
+    const drive = page.locator('[data-anim-robot-row][data-do="goto"]');
+    await expect(drive).toHaveClass(/is-chosen/);
+    await drive.locator('[data-key="robot.1.to.0"]').fill('1.5');
+    await drive.locator('[data-key="robot.1.to.0"]').press('Enter');
+    await expect(drive).toHaveAttribute('title', /vers X 1\.5 · Z /);
+    // « Objet sélectionné » : the destination is where the selected table stands.
+    await drive.getByRole('button', { name: 'Objet sélectionné' }).click();
+    await expect(drive).not.toHaveAttribute('title', /vers X 1\.5 · Z /);
+    await seek(page, 3);
+    await page.locator('[data-anim-robot-add="lamp"]').click();
+    await expect(rows).toHaveCount(3);
+    await rows.nth(2).getByRole('button', { name: 'Supprimer cette action' }).click();
+    await expect(rows).toHaveCount(2);
+    await page.locator('[data-key="robot.lock"]').selectOption('move');
+    await expect(usage('robot')).toHaveAttribute('data-count', '1');
+    // The same actions are items of the timeline's robot track.
+    await tab(page, 'timeline');
+    await expect(page.locator('[data-anim-track][data-type="robot"]')).toHaveCount(1);
+    await tab(page, 'robot');
+    await shot(page, testInfo, '07-robot');
+
+    // 5. A cinematic comes with its camera track and its first camera, and the view can look through it.
+    await page.locator('[data-anim-new-usage="cinematic"]').click();
+    await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-anim-track][data-type="camera"]')).toHaveCount(1);
+    await expect(page.locator('[data-anim-camera-row]')).toHaveCount(1);
+    await page.locator('[data-anim-view]').selectOption('camera');
+    await expect(page.locator('.anim-view')).toHaveAttribute('data-view', 'camera');
+    await expect(page.locator('[data-anim-reframe]')).toBeDisabled();
+    await page.locator('[data-anim-view]').selectOption('subject');
+    for (const [name, count] of [['ambience', '1'], ['mechanism', '0'], ['sequence', '0'], ['cinematic', '1'], ['robot', '1']] as const) await expect(usage(name)).toHaveAttribute('data-count', count);
+
+    // 6. The document: three clips, each what its usage promised.
+    const exported = JSON.parse(await exportRoom(page)) as { animations: { clips: { autoplay: boolean; loop: string; cinematic?: { lock: string }; tracks: { type: string; actions?: { do: string }[] }[] }[]; cameras: unknown[] } };
+    const [ambience, robot, cinematic] = exported.animations.clips;
+    expect(ambience).toMatchObject({ autoplay: true, loop: 'loop' });
+    expect(ambience!.tracks.map(track => track.type)).toEqual(['behaviour']);
+    expect(robot!.tracks[0]!.actions!.map(action => action.do)).toEqual(['react', 'goto']);
+    expect(robot!.cinematic).toMatchObject({ lock: 'move' });
+    expect(cinematic!.tracks.map(track => track.type)).toEqual(['camera']);
+    expect(exported.animations.cameras).toHaveLength(1);
+
+    // 7. While the level plays the header has no « Animer »; the view comes first, the test tools under it.
+    await page.locator('[data-edit-mode]').click();
+    await expect(shell).toHaveAttribute('data-animate', 'test');
+    await expect(page.locator('[data-animate-mode]')).toBeHidden();
+    await expect(page.locator('[data-anim-view]')).toBeHidden();
+    await expect.poll(async () => (await box('.stage')).height).toBeGreaterThan((await box('[data-anim-dock]')).height * 1.4);
+    const status = await box('.anim-status');
+    expect(status.y + status.height).toBeLessThanOrEqual(900);
+    await page.locator('[data-edit-mode]').click();
+    await expect(shell).toHaveAttribute('data-animate', 'edit');
+    // 8. Closing the mode gives the editor back: catalogue, object inspector, a view of full height.
+    await page.locator('[data-animate-mode]').click();
+    await expect(shell).not.toHaveAttribute('data-animate', /./);
+    await expect(page.locator('[data-left-tab="catalog"]')).toBeVisible();
+    await expect(page.locator('[data-anim-dock]')).toBeHidden();
+    expect((await box('.stage')).height).toBeGreaterThan(600);
+    expect(errors).toEqual([]);
+  });
+
   test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./?page=sandbox&scene=anim-cellule');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     const before = JSON.parse(await exportRoom(page)) as unknown;
+    await page.locator('[data-edit-mode]').click();
     await page.locator('[data-animate-mode]').click();
     await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
     await page.locator('[data-anim-clip]').selectOption('cycle');
@@ -409,7 +543,15 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(view.height).toBeGreaterThanOrEqual(190);
     expect(view.width).toBeGreaterThan(300);
     const timeline = (await page.locator('[data-anim-timeline]').boundingBox())!;
-    expect(timeline.width).toBeGreaterThan(width < 1300 ? 380 : 250);
+    // The timeline is the main surface of the mode: more than half the window wide, and a dock at least as high as the view.
+    expect(timeline.width).toBeGreaterThan(width * 0.5);
+    const dock = (await page.locator('[data-anim-dock]').boundingBox())!;
+    expect(dock.height).toBeGreaterThanOrEqual(view.height);
+    // What belongs to the room editor is out of the way: no catalogue tab, no object inspector.
+    await expect(page.locator('[data-left-tab="catalog"]')).toBeHidden();
+    await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
+    await expect(page.locator('[data-anim-inspector]')).toBeVisible();
+    await expect(page.locator('[data-anim-view]')).toBeVisible();
     // Each bar of the dock holds on one line, and the line of feedback is in sight under the panes.
     for (const bar of await page.locator('[data-anim-dock] .anim-bar').all()) expect((await bar.boundingBox())!.height).toBeLessThan(40);
     await expect(page.locator('[data-anim-message]')).toBeVisible();
@@ -424,13 +566,14 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
       expect(box.y + box.height).toBeLessThanOrEqual(dockTop);
     }
     // On a narrow window the library is folded to leave the room to the view and the timeline; its edge button brings it back.
-    if (width < 1300) {
+    if (width < 1100) {
       await expect(page.locator('.studio-shell')).toHaveAttribute('data-hide-left', '');
       await page.locator('[data-toggle-panel="left"]').click();
       await expect(page.locator('[data-anim-clip-row]').first()).toBeVisible();
       await page.locator('[data-toggle-panel="left"]').click();
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(1);
     await shot(page, testInfo, `taille-${width}x${height}`);
     // Folded, the dock gives its height back to the view.
     await page.locator('[data-anim-collapse]').click();

@@ -1,6 +1,6 @@
 # 39 — Atelier d'animation, de séquences et de cinématiques (lots AN-00 à AN-16)
 
-Date : 2026-12-03. Contrats en vigueur que ce document précise sans les remplacer : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [14 Chargement adaptatif](14-adaptive-loading.md), [15 Objectifs du bac à sable](15-sandbox-objectives.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [37 Modèles importés](37-modeles-importes.md). Décision : [ADR 0062](adr/0062-atelier-animation.md). Guide d'auteur : [40 Guide des animations](40-guide-animations.md).
+Date : 2026-12-03 ; fenêtre du mode réorganisée le 2026-12-04 (§ 10 à 10.4, [ADR 0064](adr/0064-espace-de-travail-animer.md)). Contrats en vigueur que ce document précise sans les remplacer : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [14 Chargement adaptatif](14-adaptive-loading.md), [15 Objectifs du bac à sable](15-sandbox-objectives.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [37 Modèles importés](37-modeles-importes.md). Décision : [ADR 0062](adr/0062-atelier-animation.md). Guide d'auteur : [40 Guide des animations](40-guide-animations.md).
 
 État : **implémenté et testé** (unitaire, intégration, navigateur en rendu logiciel). **Rien n'est qualifié sur matériel** : ce conteneur n'a ni carte graphique ni ancien PC. Les mesures du § 12 disent pour chacune d'où elle vient.
 
@@ -10,7 +10,9 @@ Un auteur anime les objets d'un niveau dans AGI-R Lab (mode « Animer ») : clé
 
 | Action | Où |
 |---|---|
-| Animer un objet, poser des clés, régler un comportement | Studio, bouton « Animer » de la barre du haut |
+| Animer un objet, poser des clés, régler un comportement | Studio en édition (« Éditer »), bouton « Animer » de la barre du haut ; le bouton n'existe pas pendant que le niveau joue |
+| Créer une animation pour un usage précis (ambiance, mécanisme, séquence, cinématique, robot) | Mode « Animer » → bibliothèque, à gauche → « + » de l'usage |
+| Faire agir R-01 | Mode « Animer » → onglet « Robot » |
 | Relier une animation à un bouton, une plaque, un capteur | Onglet « Logique » du panneau « Animer », ou les blocs « Animation », « État d'animation », « Valeur d'animation » du catalogue |
 | Poser un convoyeur qui transporte | Catalogue → « Convoyeur » |
 | Régler une cinématique (caméras, verrou des commandes, passage) | Mode « Animer » → bibliothèque → « Caméras », réglages de l'animation → « Cinématique » |
@@ -381,19 +383,87 @@ L'instantané du monde porte l'état des lecteurs (statut, tête de lecture, ret
 
 ## 10. Mode « Animer » du Studio
 
-Pas de second éditeur : le mode ajoute un panneau sous la vue d'édition, une bibliothèque à gauche et un inspecteur à droite, sur le **même document** et le **même historique** (annuler/rétablir) que le reste du Studio.
+Pas de second éditeur : le mode réorganise la fenêtre du Studio en **espace de travail d'animation**, sur le **même document** et le **même historique** (annuler/rétablir) que le reste du Studio. Le bouton « Animer » n'est offert qu'en édition ; pendant que le niveau joue, la barre du haut ne garde que « Éditer ».
+
+```
+┌──────────────┬───────────────────────────────┬──────────────────┐
+│ Bibliothèque │ Aperçu (vue 3D réduite)       │ Réglages de      │
+│ par usage    │ + choix de la vue             │ l'animation      │
+│              ├───────────────────────────────┴──────────────────┤
+│ Caméras      │ Lecture · onglets · poses                        │
+│ Aides        │ Comportements │ Timeline │ Robot │ Logique │ Diag│
+│ Réutiliser   │ Ligne d'état                  budget du niveau   │
+└──────────────┴──────────────────────────────────────────────────┘
+```
+
+Ce qui disparaît dans le mode : l'onglet « Catalogue » du volet de gauche et l'inspecteur d'objet du Lab à droite (il ne reste à droite que les réglages d'animation). On pose et on règle les objets en quittant le mode ; l'arborescence reste accessible pour sélectionner.
 
 | Zone | Contenu |
 |---|---|
-| Barre de lecture | Choix de l'animation, nouvelle animation, lecture, pause, arrêt, tick suivant, début et fin, tête de lecture en secondes, vitesse de l'aperçu, repli du panneau |
-| Barre d'édition | Les quatre onglets, « Enregistrer », « Auto », « Poser une clé », abandon de la pose, vue caméra, aperçu isolé ou synchronisé (bouton à bascule) |
-| Ligne d'état | Sous le panneau, sur toute la largeur : ce que le dernier geste a fait et ce qu'il reste à faire ; à droite, le **budget du niveau** (images par seconde que ses animations demandent une fois lancé) |
+| Bibliothèque (gauche, toute la hauteur) | Animations **par usage** (§ 10.1), caméras (avec un avertissement quand une caméra est hors de la salle), aides visuelles et éclairage de la vue, import/export `agi-r-animations` |
+| Aperçu (haut, centre) | La vue d'édition, réduite, avec son **choix de vue** (§ 10.2) |
+| Réglages (haut, droite) | Champs générés depuis le registre des propriétés et la définition des comportements ; dans l'ordre : clé ou plan choisi, piste (comportement et paramètres d'abord, organisation en dernier), objet sélectionné, animation |
+| Barre de lecture | Choix de l'animation, nouvelle animation (vide, sans usage imposé), lecture, pause, arrêt, tick suivant, début et fin, tête de lecture en secondes, vitesse de l'aperçu, repli du panneau |
+| Barre d'édition | Les cinq onglets, « Enregistrer », « Auto », « Poser une clé », abandon de la pose, aperçu isolé ou synchronisé (bouton à bascule) |
 | Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; un choix « nouvelle animation » ou « animation ouverte » ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
-| Timeline | Canvas 2D : pistes, clés, repères ; marque de conflit sur les pistes qui écrivent la même propriété ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes |
+| Timeline | Canvas 2D : pistes, clés, repères ; marque de conflit sur les pistes qui écrivent la même propriété ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes. À l'ouverture d'une animation, l'échelle se cale sur sa durée |
+| Robot | Les actions de R-01 dans l'animation ouverte (§ 10.3) |
 | Logique | « Démarre avec le niveau », création et liaison des contrôleurs et des blocs de lecture (Démarrer, Arrêter, Remettre au début ; les autres entrées sous « Autres commandes ») ; signaux forcés |
 | Diagnostic | État des clips, remarques, conflits, compteurs (pas simulés et au repos, évaluations, visuels écrits ou inchangés), signaux forcés, journal borné et filtrable |
-| Bibliothèque | Animations par dossier, caméras (avec un avertissement quand une caméra est hors de la salle), aides visuelles et éclairage de la vue, import/export `agi-r-animations` |
-| Inspecteur | Champs générés depuis le registre des propriétés et la définition des comportements ; dans l'ordre : clé ou plan choisi, piste (comportement et paramètres d'abord, organisation en dernier), objet sélectionné, animation |
+| Ligne d'état | Sous le panneau, sur toute sa largeur : ce que le dernier geste a fait et ce qu'il reste à faire ; à droite, le **budget du niveau** (images par seconde que ses animations demandent une fois lancé) |
+
+**Partage de la hauteur.** Le panneau du bas prend 60 % de la hauteur disponible sous la barre du haut (réglable de 30 à 78 % par sa poignée, mémorisé), l'aperçu le reste, jamais moins de 200 px. Tailles mesurées dans Chromium : à 1440 × 900, bibliothèque 260 × 815, aperçu 804 × 320, réglages 320 × 320, panneau 1136 × 489 ; à 1366 × 768, aperçu 730 × 248, panneau 1062 × 381 ; à 1024 × 600, bibliothèque repliée, aperçu 654 × 200, panneau 986 × 261. La page ne défile à aucune de ces tailles.
+
+### 10.1 Animations par usage
+
+La bibliothèque range les animations en cinq groupes. L'usage n'est **pas enregistré** : il se lit dans ce que l'animation contient et dans ce qui la démarre (`content/animation/usage.ts`), donc il n'est jamais faux et aucune salle n'a besoin de migration. Première règle qui convient :
+
+| Usage | Règle | « + » crée |
+|---|---|---|
+| Cinématiques | Une piste « Caméra », ou un verrou des commandes sans piste « Robot » | 4 s, déplacement verrouillé, passable ; une piste « Caméra » sur la première caméra de la salle (créée depuis la vue s'il n'y en a pas) |
+| Robot | Une piste « Robot » (même avec un verrou des commandes) | 4 s, une piste « Robot » avec une première réaction ; ouvre l'onglet « Robot » |
+| Séquences | Une piste d'événements, de signal ou de sous-animation | 4 s, une piste d'événements avec un premier son ; ouvre la timeline |
+| Mécanismes | Ne démarre pas avec le niveau, ou est commandée par un bloc « Animation » ou par une autre animation | Une animation vide qui attend ; ouvre « Comportements » |
+| Ambiance | Tout le reste : démarre seule avec le niveau | Une animation vide, en boucle, démarrée avec le niveau ; ouvre « Comportements » |
+
+Une animation change donc de groupe d'elle-même : décocher « Démarre avec le niveau » sur une ambiance en fait un mécanisme. Un comportement appliqué pendant qu'une animation **vide** est ouverte va dans celle-ci (elle prend la durée et la boucle du préréglage) : « + Ambiance », un objet, un comportement, et l'ambiance existe.
+
+### 10.2 Vues de l'aperçu
+
+L'aperçu est petit : il montre ce que l'animation anime plutôt que toute la salle. Un sélecteur dans son coin choisit la vue ; « Recadrer » la replace.
+
+| Vue | Ce qu'elle montre |
+|---|---|
+| Cadrer l'animation (par défaut) | La boîte de tout ce que l'animation ouverte déplace : ses cibles, là où ses clés et ses comportements les emmènent (échantillonnés), les points où va le robot (`animation-editor/framing.ts`) |
+| Dessus | La même boîte, vue d'en haut : trajets, convoyeurs, déplacements du robot |
+| Libre | La vue reste où l'auteur la place |
+| Caméra de l'animation | L'image que verra le joueur (piste « Caméra ») ; chaque caméra de la salle est aussi proposée |
+| Robot | La vue suit la doublure du robot pendant la lecture |
+
+Ces vues utilisent la **caméra de l'éditeur** : pas de second rendu, pas de seconde fenêtre WebGL. Le cadrage est posé une fois, quand la vue, l'animation ouverte ou son contenu change ; l'auteur peut ensuite tourner et zoomer. La cadence de rendu ne change pas. En quittant le mode, la vue d'édition retrouve la place qu'elle avait.
+
+### 10.3 Volet « Robot »
+
+Tout ce que fait R-01 dans l'animation ouverte, dans l'ordre, chaque action avec ses réglages à côté d'elle. Les données sont celles de la piste « Robot » : la timeline et les réglages de droite montrent les mêmes actions.
+
+- **Palette** : aller à un point, se tourner, regarder, tête, sauter, lampe, actionner, saisir, réagir. Un clic place l'action à la tête de lecture ; la piste « Robot » est créée si l'animation n'en a pas.
+- **Aller à un point** : la destination se saisit, ou se prend d'un clic au « Centre de la vue » ou sur l'« Objet sélectionné ».
+- **Commandes du joueur** : libres, déplacement verrouillé, ou tout verrouillé pendant que l'animation joue. Une animation qui fait agir le robot ne peut pas être passée (§ 8), le volet ne le propose pas.
+- Sans animation ouverte : « Nouvelle animation du robot ».
+
+Limites inchangées : une piste « Robot » par animation, 32 actions au plus ; dans l'aperçu une doublure va droit à ses points, « Tester » montre le vrai trajet.
+
+### 10.4 Une page à part pour les animations : les voies possibles
+
+Demande du concepteur : comment disposer d'une page propre à la gestion des animations. Cinq voies, de la moins à la plus coûteuse ; le détail et le choix sont dans l'[ADR 0064](adr/0064-espace-de-travail-animer.md).
+
+| Voie | Ce que c'est | État |
+|---|---|---|
+| A. Espace de travail dans le Lab | La fenêtre du Studio réorganisée (ce paragraphe 10) : même page, même moteur, même historique | **Fait** |
+| B. Adresse directe | Un lien (`?page=sandbox&scene=…&atelier=animer`) qui ouvre le Lab directement dans l'atelier, et une entrée dans le menu d'accueil | Non fait ; petit |
+| C. Fenêtre détachée | La timeline et les réglages dans une seconde fenêtre du navigateur (second écran), l'aperçu restant dans le Lab ; les deux se parlent par messages | Non fait ; moyen |
+| D. Page autonome | Une page `?page=animations` avec son propre moteur et sa propre vue, qui échange la salle avec le Lab comme « Plan 2D et fichiers » | Non fait ; lourd, second contexte WebGL |
+| E. Bibliothèque hors salle | Une page qui gère des fichiers `agi-r-animations` réutilisables, sans salle ouverte : classer, renommer, prévisualiser sur un objet témoin | Non fait ; moyen, complémentaire |
 
 **Aperçu non destructif.** L'aperçu est une seconde instance du moteur du jeu (`AnimationEngine` en mode `preview`) qui rejoue le document édité. Il n'écrit rien dans la salle : quitter le mode ou arrêter la lecture rend chaque objet à sa pose. Deux modes : *isolé* (le clip ouvert seul) et *synchronisé* (tous les clips du niveau). L'aperçu avance sur la boucle de la session ; il n'a pas de minuteur et ne dépasse pas la cadence de rendu.
 
@@ -410,7 +480,7 @@ flowchart TB
 
 **Capture de pose.** En « Enregistrer », déplacer, tourner ou redimensionner un objet dans la vue règle une pose en attente à la tête de lecture. Les **trois anneaux** de l'outil « Tourner » règlent la rotation X, Y et Z de la pose par le pas du réglage « Rotation » (Maj : sens inverse), sans tourner la salle ; « Poser une clé » l'écrit (ou « Auto », désactivée par défaut).
 
-**« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal.
+**« Tester »** garde le panneau ouvert sur le vrai jeu : état des clips, pause, tick suivant, ralenti et accéléré, signaux forcés (marqués, retirés en quittant), journal. La fenêtre se réorganise pour le jeu : la vue sur toute la largeur, le panneau dessous, plafonné à 34 % de la hauteur ; la bibliothèque, les réglages et le choix de vue sont retirés, et la barre du haut n'offre que « Éditer », qui ramène à l'atelier.
 
 **Aides visuelles** (trajectoires, pivots, poses fantômes, caméras) : tracées dans la vue d'édition seulement, jamais dans le jeu.
 
@@ -428,7 +498,7 @@ flowchart TB
 
 **Ouverture.** Une salle sans animation ouvre le mode sur « Comportements » ; sinon sur l'onglet utilisé la dernière fois (Timeline par défaut).
 
-**Fenêtres étroites.** Sous 1 300 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton) ; le panneau ne prend jamais plus de 44 % de la hauteur, et sa hauteur tient compte de ce qui est réellement au-dessus de la vue (la barre du haut du Studio passe sur deux lignes à 1 366 px de large et moins) : il se termine toujours dans la fenêtre. Sous 700 px de panneau, les boutons « début » et « fin » disparaissent (touches Début et Fin), « Poser une clé » se réduit à son icône et l'aimantation perd son libellé : les deux barres et les outils de la timeline tiennent chacun sur une ligne aux quatre tailles testées. Les poignées qui replient les panneaux latéraux se placent à mi-hauteur de la vue, pas sur le panneau.
+**Fenêtres étroites.** Sous 1 100 px de large, la bibliothèque se replie en entrant dans le mode (elle se rouvre d'un bouton). La hauteur disponible est mesurée sous la barre du haut du Studio, qui passe sur deux lignes à 1 366 px de large et moins, et suivie quand cette barre change de hauteur : le panneau se termine toujours dans la fenêtre. Sous 760 px de panneau, les boutons « début » et « fin » disparaissent (touches Début et Fin), « Poser une clé » se réduit à son icône et l'aimantation perd son libellé : les deux barres et les outils de la timeline tiennent chacun sur une ligne aux quatre tailles testées. Sous 900 px de large, la grille est abandonnée et les zones s'empilent (disposition de secours, non testée en navigateur).
 
 ![Mode « Animer » dans une fenêtre de 1024 × 600](assets/animer/taille-1024x600.jpg)
 
@@ -664,9 +734,10 @@ Les copies de matériau d'un objet animé sont détruites quand la salle se ferm
 | Coût des 21 préréglages (classe déclarée = classe mesurée) | `tests/animation-preset-cost.test.ts` | 1 |
 | Budget d'un niveau (images demandées au départ et au repos) | `tests/animation-demand.test.ts` | 3 |
 | Blocs logiques en coulisses (schéma v26) | `tests/backstage.test.ts` | 4 |
-| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 11 |
+| Usage d'une animation, animation neuve par usage, cadrage de l'aperçu | `tests/animation-usage.test.ts` | 4 |
+| Studio (navigateur) | `tests/e2e/animation-editor.spec.ts` | 12 |
 
-Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. Un troisième couvre le budget du niveau, un comportement ajouté à l'animation ouverte, la marque de conflit, une pose prise sur les anneaux X et Z, et un contrôleur créé en coulisses que le jeu ne dessine pas ; un quatrième remet un bloc en scène depuis l'inspecteur. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres et outils sur une ligne, ligne d'état dans la fenêtre, poignées hors du panneau, panneau repliable.
+Le test de navigateur principal suit le parcours complet d'un auteur : ouvrir une scène, sélectionner un objet, appliquer un comportement, régler un paramètre, lire et arrêter l'aperçu, ajouter une piste, enregistrer deux poses, déplacer des clés, relier l'animation à un interrupteur, forcer un signal, lire le diagnostic, annuler et rétablir, tester le niveau (pause, tick, signal forcé, redémarrage), exporter, réimporter dans un Studio neuf, comparer le JSON, puis jouer le niveau et actionner l'interrupteur. Un second test suit le chemin court : un comportement appliqué à une lampe en un clic (vue éclairée, classe de coût, message lisible), un paramètre changé à côté de la liste pendant que l'aperçu joue, puis un déclencheur qui décoche le départ automatique et que « Annuler » défait d'un pas. Un troisième couvre le budget du niveau, un comportement ajouté à l'animation ouverte, la marque de conflit, une pose prise sur les anneaux X et Z, et un contrôleur créé en coulisses que le jeu ne dessine pas ; un quatrième remet un bloc en scène depuis l'inspecteur. Un cinquième couvre la fenêtre réorganisée : bouton « Animer » absent pendant le jeu, catalogue et inspecteur d'objet retirés, panneau plus haut que l'aperçu, une animation créée par usage, un comportement reçu par une ambiance vide, les vues « Cadrer » et « Dessus », le volet « Robot » (action ajoutée, destination prise sur l'objet sélectionné, verrou des commandes), une cinématique avec sa caméra, l'export, la disposition pendant le test, puis le retour à l'éditeur. L'ouverture du mode est vérifiée à quatre tailles de fenêtre (1024×600, 1280×720, 1366×768, 1920×1080) : barres et outils sur une ligne, timeline sur plus de la moitié de la largeur, panneau au moins aussi haut que l'aperçu, ligne d'état dans la fenêtre, aucun défilement vertical, panneau repliable.
 
 Commandes et résultats exacts : [STATUS](STATUS.md).
 
@@ -695,7 +766,11 @@ Ce que le système ne fait pas, dit sans détour.
 **Studio**
 - La capture de pose par les anneaux tourne par pas (le réglage « Rotation », 1° au plus fin) ; une valeur exacte se saisit dans l'inspecteur. Les têtes de piste marquent les conflits de l'animation ouverte ; ceux des autres animations se lisent dans le diagnostic.
 - Le budget du niveau ne compte pas les animations déclenchées par un signal, et ne mesure pas un temps de processeur graphique.
-- Un préréglage crée son propre clip, en boucle et démarré avec le niveau ; pour le commander par un signal, décocher « Démarre avec le niveau ».
+- Un préréglage crée son propre clip, en boucle et démarré avec le niveau (sauf quand une animation vide est ouverte : il va dedans) ; pour le commander par un signal, décocher « Démarre avec le niveau ».
+- L'usage d'une animation est déduit, pas choisi : on ne peut pas ranger à la main une animation dans un autre groupe, ni créer ses propres groupes (le champ « dossier » existe toujours, visible en info-bulle).
+- Dans le mode, le catalogue et l'inspecteur d'objet sont retirés : poser ou régler un objet demande de quitter le mode (un clic), la sélection reste.
+- Les vues de l'aperçu cadrent une boîte englobante : une animation qui n'anime rien de situé (sons, signaux) garde la vue en place ; la vue « Robot » suit la doublure, pas le vrai robot.
+- Pas de page à part pour les animations : voir § 10.4.
 - Le robot de l'aperçu est une doublure cinématique : il montre la trajectoire demandée, pas les blocages. « Tester » montre le vrai.
 - La suppression d'une animation est confirmée par la boîte de dialogue du navigateur.
 

@@ -1,6 +1,6 @@
-# 40 — Guide des animations : dix modes d'emploi
+# 40 — Guide des animations : onze modes d'emploi
 
-Date : 2026-12-03. Pour les auteurs de niveaux. Aucune ligne de code n'est nécessaire. L'architecture et les limites sont dans [39 Atelier d'animation](39-atelier-animation.md).
+Date : 2026-12-03 ; fenêtre du mode réorganisée le 2026-12-04. Pour les auteurs de niveaux. Aucune ligne de code n'est nécessaire. L'architecture et les limites sont dans [39 Atelier d'animation](39-atelier-animation.md).
 
 Les captures viennent du test de navigateur `tests/e2e/animation-editor.spec.ts` (Chromium, rendu logiciel). Pour les refaire :
 
@@ -10,16 +10,42 @@ AGI_R_ANIM_SHOTS=docs/assets/animer AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx
 
 ## Avant de commencer
 
-Ouvrez AGI-R Lab, chargez une salle, puis cliquez sur **Animer** dans la barre du haut. Le Studio garde la même salle et le même historique : **Annuler** et **Rétablir** défont aussi les animations.
+Ouvrez AGI-R Lab, chargez une salle, passez en édition (**Éditer**), puis cliquez sur **Animer** dans la barre du haut. Le bouton n'existe qu'en édition : pendant que le niveau joue, la barre ne garde qu'**Éditer**. Le Studio garde la même salle et le même historique : **Annuler** et **Rétablir** défont aussi les animations.
+
+La fenêtre se réorganise pour l'animation : le catalogue et l'inspecteur d'objet s'effacent, la vue 3D devient un aperçu, la timeline prend la place. Recliquez **Animer** pour retrouver l'éditeur tel qu'il était, vue comprise.
+
+![La fenêtre du mode « Animer »](assets/animer/06-fenetre.jpg)
 
 ![Mode « Animer » : onglet Comportements](assets/animer/01-comportements.jpg)
 
 | Zone | À quoi elle sert |
 |---|---|
-| À gauche | La **bibliothèque** : les animations de la salle par dossier, les caméras, l'import et l'export |
-| Au centre | La vue d'édition. L'aperçu s'y joue, sans rien changer à la salle |
-| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les quatre onglets — **Comportements**, **Timeline**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait et, à droite, ce que le niveau coûte |
-| À droite | L'**inspecteur** : réglages de la clé, de la piste ou de l'animation choisie |
+| À gauche, sur toute la hauteur | La **bibliothèque** : les animations de la salle rangées par usage, chacun avec son **+** ; puis les caméras, les aides visuelles, l'import et l'export. L'onglet **Arborescence** reste là pour sélectionner un objet |
+| En haut, au centre | L'**aperçu**. Il se cadre sur ce que l'animation ouverte anime ; le sélecteur dans son coin change de vue (voir plus bas). L'aperçu ne change rien à la salle |
+| En haut, à droite | Les **réglages** de la clé, de la piste ou de l'animation choisie |
+| En bas | Le panneau « Animer » : une barre de lecture, une barre avec les cinq onglets — **Comportements**, **Timeline**, **Robot**, **Logique**, **Diagnostic** — et l'enregistrement des poses, puis une **ligne d'état** qui dit ce que le dernier geste a fait et, à droite, ce que le niveau coûte. La poignée au-dessus du panneau règle sa hauteur |
+
+**Les cinq usages.** Le **+** d'un groupe crée une animation prête pour lui. Vous n'avez rien à ranger : une animation se place d'elle-même selon ce qu'elle contient.
+
+| Groupe | Pour quoi | Le « + » vous donne |
+|---|---|---|
+| **Ambiance** | Ce qui vit seul dès le début : néons, ventilateurs, décor | Une animation en boucle qui démarre avec le niveau. Sélectionnez un objet, choisissez un comportement : il va dedans |
+| **Mécanismes** | Ce qui attend un signal : portes, plateformes, réactions | Une animation qui attend. Donnez-lui un comportement ou des poses, puis reliez-la dans **Logique** (§ 7) |
+| **Séquences** | Ce qui s'enchaîne : sons, signaux, attentes, autres animations | Une animation avec sa piste d'événements (§ 6) |
+| **Cinématiques** | Ce qui prend la caméra ou les commandes | Une animation avec sa piste « Caméra » et une première caméra (§ 8) |
+| **Robot** | Ce que fait R-01 | Une animation avec sa piste « Robot », ouverte sur l'onglet **Robot** (§ 11) |
+
+**Les vues de l'aperçu.**
+
+| Vue | Quand la choisir |
+|---|---|
+| **Cadrer l'animation** | Par défaut : l'objet animé et tout son trajet tiennent dans l'aperçu. Elle se replace quand vous ouvrez une autre animation |
+| **Dessus** | Pour un trajet au sol : convoyeur, plateforme, déplacement du robot |
+| **Libre** | La vue reste où vous la mettez |
+| **Caméra de l'animation** | L'image que verra le joueur pendant une cinématique ; chaque caméra de la salle est aussi dans la liste |
+| **Robot** | La vue suit le robot pendant la lecture |
+
+Le bouton à côté du sélecteur replace la vue. Dans toutes les vues sauf « Caméra », vous pouvez tourner et zoomer comme dans l'éditeur.
 
 Trois règles à garder en tête :
 
@@ -81,7 +107,7 @@ Le tapis du convoyeur défile exactement de la distance simulée : ce que vous v
 
 But : animer un objet en le plaçant à la main, instant par instant.
 
-1. Ouvrez ou créez une animation (**+**). Réglez sa durée dans l'inspecteur.
+1. Ouvrez ou créez une animation (**+** d'un usage dans la bibliothèque, ou **+** de la barre de lecture pour une animation vide). Réglez sa durée dans les réglages, à droite de l'aperçu.
 2. Cliquez **Enregistrer**. À partir de là, manipuler un objet ne change plus la salle : cela prépare une pose.
 3. Placez la tête de lecture (clic dans la timeline, ou champ des secondes).
 4. Déplacez, tournez ou redimensionnez l'objet dans la vue. Pour tourner : outil **Tourner**, puis un clic sur un des trois anneaux (rouge X, vert Y, bleu Z) tourne la pose du pas réglé dans « Rotation » ; Maj+clic tourne dans l'autre sens, la touche R tourne autour de la verticale. La ligne d'état annonce la **pose en attente**.
@@ -105,7 +131,7 @@ But : un bras à plusieurs segments, comme dans ANIM-03.
 
 1. Construisez le bras avec des pièces séparées : socle, tourelle, bras, avant-bras, pince.
 2. Dans l'arbre de scène, **attachez** chaque pièce à la précédente (la tourelle au socle, le bras à la tourelle…). Un objet attaché suit la rotation et le déplacement de son parent.
-3. Mode **Animer**, nouvelle animation. Pour chaque articulation : sélectionnez la pièce, **Timeline** → *Ajouter une piste* → **Rotation**, puis réglez le **Pivot** de la piste sur l'axe de l'articulation.
+3. Mode **Animer**, bibliothèque → **+** de « Mécanismes » (ou « Ambiance » si le bras bouge seul). Pour chaque articulation : sélectionnez la pièce, **Timeline** → *Ajouter une piste* → **Rotation**, puis réglez le **Pivot** de la piste sur l'axe de l'articulation.
 4. Posez les clés de chaque piste (capture de pose, ou valeurs dans l'inspecteur). Les pistes d'une même animation sont synchrones par construction.
 5. Pour une pièce saisie puis déposée : deux objets (la pièce sur la pince, la pièce sur la table) et une piste **Visible** sur chacun, avec des clés par palier.
 
@@ -161,9 +187,9 @@ Seuls les blocs de logique pure peuvent aller en coulisses. Un bouton, un capteu
 ## 8. Construire une cinématique
 
 1. **Caméras.** Placez la vue de l'éditeur là où la caméra doit être, puis bibliothèque → **Caméra depuis la vue**. Recommencez pour chaque plan. Une caméra prise depuis la vue d'ensemble est souvent **hors de la salle** : la bibliothèque l'indique, car en jeu elle verrait les murs de dehors. Dans l'inspecteur : champ, roulis, **Suit du regard** (un objet ou le robot), **Tourne autour de sa cible**.
-2. **Animation.** Créez une animation, puis dans ses réglages ouvrez **Cinématique** : choisissez ce qui est verrouillé pendant la lecture (déplacement, ou tout), et si le joueur peut la **passer** (touche Entrée).
-3. **Plans.** *Ajouter une piste* → **Caméra (plans)**. Chaque plan a un instant, une caméra et une transition ; « par palier » fait une coupe franche. **Vue caméra** montre l'aperçu par l'œil de la cinématique.
-4. **Robot** (facultatif). *Ajouter une piste* → **Robot** : aller à un point, se tourner, regarder, allumer sa lampe, sauter, actionner un objet, saisir, réagir. R-01 roule vraiment, en ligne droite vers le point demandé : il est arrêté par un mur, l'animation l'attend, et s'il n'arrive pas elle continue ou s'arrête après le délai réglé. Il ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
+2. **Animation.** Bibliothèque → **+** de « Cinématiques » : l'animation arrive avec sa piste « Caméra », la première caméra de la salle (créée depuis la vue s'il n'y en avait pas), le déplacement verrouillé et le passage autorisé. Dans ses réglages, **Cinématique** : choisissez ce qui est verrouillé pendant la lecture (déplacement, ou tout), et si le joueur peut la **passer** (touche Entrée).
+3. **Plans.** La piste « Caméra » est déjà là (sinon *Ajouter une piste* → **Caméra (plans)**). Chaque plan a un instant, une caméra et une transition ; « par palier » fait une coupe franche. La vue **Caméra de l'animation** de l'aperçu montre l'image par l'œil de la cinématique.
+4. **Robot** (facultatif). Onglet **Robot** (§ 11) : aller à un point, se tourner, regarder, allumer sa lampe, sauter, actionner un objet, saisir, réagir. R-01 roule vraiment, en ligne droite vers le point demandé : il est arrêté par un mur, l'animation l'attend, et s'il n'arrive pas elle continue ou s'arrête après le délai réglé. Il ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
 5. **Déclenchement** : comme toute animation (§ 7), ou « Démarre avec le niveau » pour une introduction.
 
 À savoir :
@@ -177,7 +203,7 @@ Exemple : scène **ANIM-05** (un survol passable, et une visite où R-01 va acti
 
 **Dans l'aperçu** (mode Animer) : l'animation ouverte joue seule ; le bouton à bascule en forme de maillon, à droite de la barre des onglets, passe en *aperçu synchronisé* et joue avec elle celles qui démarrent avec le niveau. **Tick suivant** avance d'un trentième de seconde. Le sélecteur de vitesse (× 0,1 à × 4) ralentit ou accélère.
 
-**Dans le vrai jeu** : cliquez **Tester**. Le panneau reste ouvert sur le niveau qui joue.
+**Dans le vrai jeu** : cliquez **Tester**. La vue reprend toute la largeur, le panneau reste ouvert dessous sur le niveau qui joue ; **Éditer** ramène à l'atelier.
 
 ![Test du niveau : état des animations, signaux forcés, journal](assets/animer/05-test.jpg)
 
@@ -209,6 +235,24 @@ Les identifiants en double sont renommés. L'import est refusé si la salle dép
 Les contrôleurs et leurs liens ne voyagent pas avec l'animation : ils appartiennent à la salle. Refaites-les dans l'onglet Logique (§ 7).
 
 ---
+
+## 11. Faire agir le robot
+
+But : R-01 va quelque part, regarde, réagit, actionne un objet, sans que le joueur le pilote.
+
+1. Bibliothèque → **+** de « Robot ». L'animation s'ouvre sur l'onglet **Robot**, avec une première action (une réaction) à 0 s.
+2. Placez la tête de lecture à l'instant voulu (un clic dans la timeline, ou le champ des secondes), puis cliquez une action de la palette : elle se place à cet instant.
+3. Réglez-la sur sa ligne. Pour **Aller à un point**, deux raccourcis : **Centre de la vue** (le point du sol que l'aperçu regarde ; la vue « Dessus » aide à viser) et **Objet sélectionné** (R-01 va à la place de l'objet, et s'arrête devant s'il est solide).
+4. **Commandes du joueur** : laissez-les libres, verrouillez le déplacement, ou tout, pendant que l'animation joue.
+5. Lisez l'aperçu en vue **Robot** ou **Dessus** : une doublure va droit à ses points. **Tester** montre le vrai robot, arrêté par les murs.
+6. Déclenchez l'animation comme une autre (§ 7).
+
+![Onglet Robot : les actions de R-01, dans l'ordre](assets/animer/07-robot.jpg)
+
+À savoir :
+- Une animation a une seule piste « Robot », de 32 actions au plus. Les mêmes actions se voient dans la timeline.
+- R-01 ne cherche pas de chemin : donnez-lui des points qu'il peut atteindre l'un après l'autre.
+- Une animation qui fait agir le robot ne peut pas être passée par le joueur.
 
 ## Garder un niveau léger
 

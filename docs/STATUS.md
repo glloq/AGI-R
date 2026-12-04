@@ -1,5 +1,37 @@
 # État du prototype AGI-R
 
+## Mode « Animer » : fenêtre réorganisée, animations par usage, volet « Robot » (2026-12-04)
+
+Base `6d03300` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.
+
+**État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Pas fusionné dans `main`.**
+
+- **Demande du concepteur.** Bouton « Animer » en édition seulement ; pas de catalogue ni de volet de droite du Lab dans le mode ; timeline plus grande, vue 3D plus petite avec un mode d'affichage adapté ; fenêtre réorganisée ; animations découpées par usage ; accès facile aux animations du robot ; lister les façons d'avoir une page propre aux animations.
+- **Fenêtre (ADR 0064, décision D41, docs/39 § 10).** Le mode redistribue la grille du Studio, sans dupliquer d'élément : bibliothèque à gauche sur toute la hauteur, aperçu réduit et réglages d'animation en haut, panneau (lecture, onglets, timeline) en bas sur 60 % de la hauteur disponible (30 à 78 % par la poignée, mémorisé). L'onglet « Catalogue » et l'inspecteur d'objet du Lab sont retirés tant que le mode est ouvert. Le bouton « Animer » porte `data-edit-only` : absent pendant que le niveau joue, où la barre ne garde qu'« Éditer ». Tester depuis le mode : vue sur toute la largeur, diagnostic dessous (34 % au plus).
+- **Vues de l'aperçu (§ 10.2).** Cadrer l'animation (par défaut), dessus, libre, caméra de l'animation ou d'une caméra de la salle, robot. Toutes passent par la caméra de l'éditeur : aucun second rendu, aucun second contexte WebGL ; le cadrage est posé une fois par changement de vue, d'animation ou de contenu, jamais par image. La vue d'édition retrouve sa place en quittant le mode.
+- **Animations par usage (§ 10.1).** Ambiance, mécanismes, séquences, cinématiques, robot. L'usage est déduit par une fonction pure (`content/animation/usage.ts`) : rien n'est ajouté au schéma (v26 inchangé), aucune migration. Chaque groupe a un « + » qui crée une animation prête pour lui ; un comportement appliqué pendant qu'une animation vide est ouverte va dedans.
+- **Volet « Robot » (§ 10.3).** Cinquième onglet du panneau : palette des neuf actions (un clic place l'action à la tête de lecture, la piste est créée au besoin), liste des actions avec leurs réglages, destination prise au centre de la vue ou sur l'objet sélectionné, verrou des commandes du joueur. Il édite la piste « Robot » existante.
+- **Page à part : voies listées (§ 10.4, ADR 0064).** A, espace de travail dans le Lab : fait. B, adresse directe vers l'atelier : non fait, recommandée ensuite. C, fenêtre détachée pour la timeline : non fait, sur demande après essai. D, page autonome avec son moteur : écartée (second contexte WebGL, seconde copie de la salle). E, page de bibliothèque hors salle pour les fichiers `agi-r-animations` : non fait, complément possible.
+- **Défauts trouvés en vérifiant, et corrigés.**
+  - Le verrou des commandes posé depuis le volet « Robot » était refusé par la validation (une animation qui fait agir le robot ne peut pas être passable, et le volet la créait passable) : il ne la rend plus passable. Trouvé par le test de navigateur.
+  - Une animation du robot qui verrouille les commandes passait dans « Cinématiques » : elle reste dans « Robot ».
+  - Après le premier comportement ajouté à une animation vide, l'aperçu n'était pas recadré, et la timeline gardait l'échelle de 10 s d'une animation de 1 s : recadrage quand le contenu change, échelle calée à l'ouverture d'une animation.
+  - En test à 1 366 px, le panneau s'arrêtait 48 px au-dessus du bas de la fenêtre (hauteur de la barre du haut lue avant son changement) : la barre est maintenant observée.
+- **Mesures (Chromium, rendu logiciel, tailles des zones en px).**
+
+  | Fenêtre | Bibliothèque | Aperçu | Réglages | Panneau | Défilement de la page |
+  |---|---|---|---|---|---|
+  | 1440 × 900 | 260 × 815 | 804 × 320 | 320 × 320 | 1136 × 489 | non |
+  | 1366 × 768 | ouverte | 730 × 248 | — | 1062 × 381 | non (elle défilait avant) |
+  | 1024 × 600 | repliée | 654 × 200 | — | 986 × 261 | non |
+  | 1440 × 900, test du niveau | retirée | 1396 × 532 | retirés | 1402 × 277 | non |
+
+  Avant, le panneau était plafonné à 44 % de la hauteur de la fenêtre et partageait la largeur avec les deux volets du Lab. Les trois premières lignes ont été relevées avant les dernières corrections (verrou, classement) ; le test de navigateur revérifie sur l'arbre final les rapports (timeline sur plus de la moitié de la largeur, panneau au moins aussi haut que l'aperçu, pas de défilement) aux quatre tailles, pas ces valeurs au pixel.
+- **Poids** (`npm run build`, gzip selon Vite) : `animation-editor` 113,9 → 126,9 ko (39,2 → 43,7), feuille de style 12,8 → 16,2 ko (3,2 → 3,8) ; `lab-editing` 196,6 ko (66,7) et `session` 267,2 ko (92,0) inchangés. `animation-editor` n'est chargé qu'à l'ouverture du mode.
+- **Tests.** `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` : 129 fichiers, 1818 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **163 réussis, 0 échec** (10,0 min). Ensuite, sans changement de code : `tests/e2e/animation-editor.spec.ts` seul avec `AGI_R_ANIM_SHOTS=docs/assets/animer`, 12 réussis (1,0 min), captures régénérées (`06-fenetre`, `07-robot` nouvelles).
+- **Limites.** L'usage est déduit, pas choisi : pas de rangement manuel ni de groupes libres (le champ « dossier » reste dans les données, visible en info-bulle). Poser ou régler un objet demande de quitter le mode. Les vues cadrent une boîte englobante : une animation sans rien de situé (sons, signaux) laisse la vue en place ; la vue « Robot » suit la doublure de l'aperçu, pas le vrai robot. Sous 900 px de large, les zones s'empilent : disposition de secours non testée. Le coût d'image de l'aperçu réduit n'a pas été mesuré (moins de pixels à dessiner, gain attendu mais non chiffré). Le 404 au chargement de la page, déjà présent, n'est toujours pas expliqué.
+- **Prochaines tâches** : essai par un auteur humain ; voie B (adresse directe) si le concepteur la retient ; points 6 à 14 de la liste précédente (non commencés) ; qualification matérielle inchangée.
+
 ## Mode « Animer » : cinq compléments, et blocs logiques en coulisses (2026-12-03)
 
 Base `d537d3a` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.

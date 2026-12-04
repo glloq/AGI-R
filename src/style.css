@@ -351,6 +351,7 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .studio-shell[data-mode="edit"] [data-play-only] { display: none; }
 /* Mode « Animer » (docs/39): its tab of the left panel only shows while the mode is on (its own styles load with it). */
 .studio-shell:not([data-animate]) [data-animate-only] { display: none; }
+.studio-shell[data-animate] [data-animate-hide] { display: none; }
 .studio-shell [data-animate-mode][aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .studio-top { align-items: center; }
 .studio-title h1 { margin: 0; font-size: 1.35rem; }

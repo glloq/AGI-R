@@ -5,11 +5,12 @@ import {
   timedItems, trackTitle, updateTrack,
 } from '../../content/animation/edit';
 import { functionalOn, properties, propertyIds, type PropertyId } from '../../content/animation/properties';
-import { animationCues, animationMoods, type AnimationClip, type AnimationEvent, type AnimationTrack, type RobotAction, type Stagger } from '../../content/animation/schema';
-import { ports, signalKind } from '../../content/room';
+import { animationCues, type AnimationClip, type AnimationEvent, type AnimationTrack, type Stagger } from '../../content/animation/schema';
+import { signalKind } from '../../content/room';
 import { button, el, hint } from '../dom';
 import { checkField, keepFocus, numberField, numberInput, section, selectField, selectInput, textField, tidy, valueEditor, vectorInput } from './fields';
 import { paramField } from './params';
+import { MOODS, actionFields, otherwiseField } from './robot-actions';
 import type { Panel, Workbench } from './workbench';
 
 const TRACK_TYPES: Record<AnimationTrack['type'], string> = {
@@ -19,11 +20,6 @@ const EVENT_LABELS: Record<AnimationEvent['do'], string> = {
   sound: 'Jouer un son', play: 'Lancer une animation', stop: 'Arrêter une animation', pause: 'Mettre en pause une animation', resume: 'Reprendre une animation',
   reset: 'Remettre une animation au début', react: 'Réaction du robot', wait: 'Attendre un signal', 'wait-clip': 'Attendre la fin d’une animation',
 };
-const ROBOT_LABELS: Record<RobotAction['do'], string> = {
-  goto: 'Aller à un point', turn: 'S’orienter', look: 'Tourner la tête', head: 'Monter ou baisser la tête', jump: 'Sauter', lamp: 'Lampe', interact: 'Actionner un objet',
-  grip: 'Pince (saisir ou poser)', react: 'Réaction',
-};
-const MOODS: Record<typeof animationMoods[number], string> = { yes: 'Oui', no: 'Non', answer: 'Réponse', wrong: 'Erreur', surprise: 'Surprise', victory: 'Victoire' };
 const TURNS = [['raw', 'Angles tels quels (plusieurs tours possibles)'], ['short', 'Plus court chemin'], ['cw', 'Sens horaire'], ['ccw', 'Sens antihoraire'], ['slerp', 'Rotation combinée des trois axes']] as const;
 const easeOptions = easings.map(id => [id, easingLabels[id]] as const);
 const ID = /^[a-z][a-z0-9-]{0,63}$/;
@@ -300,7 +296,6 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
 
   /** Entities whose output is a yes/no signal (what an event may wait for). */
   const booleanSources = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && signalKind(entity.mechanism) === 'boolean');
-  const interactive = () => (bench.room()?.entities ?? []).filter(entity => entity.mechanism && ports[entity.mechanism.type].interactive);
   const entityOptions = (entities: readonly { id: string; label: string }[]) => entities.map(entity => [entity.id, entity.label] as const);
 
   function defaultEvent(kind: AnimationEvent['do'], t: number, clip: AnimationClip): AnimationEvent | string {
@@ -316,23 +311,6 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       default: return other ? { t, do: kind, clip: other.id } : 'Il faut une autre animation à commander.';
     }
   }
-
-  function defaultAction(kind: RobotAction['do'], t: number): RobotAction | string {
-    switch (kind) {
-      case 'goto': { const spawn = bench.room()?.spawn ?? [0, 0, 0]; return { t, do: 'goto', to: [spawn[0], spawn[2]], timeout: 12, otherwise: 'continue' }; }
-      case 'turn': return { t, do: 'turn', heading: 90, timeout: 6, otherwise: 'continue' };
-      case 'look': return { t, do: 'look', yaw: 0, pitch: 0 };
-      case 'head': return { t, do: 'head', direction: 'up', steps: 1 };
-      case 'jump': return { t, do: 'jump', power: 0 };
-      case 'lamp': return { t, do: 'lamp', on: true };
-      case 'interact': { const target = bench.selected().find(entity => interactive().includes(entity)) ?? interactive()[0]; return target ? { t, do: 'interact', entity: target.id } : 'Aucun objet de la salle ne s’actionne.'; }
-      case 'grip': return { t, do: 'grip' };
-      case 'react': return { t, do: 'react', mood: 'yes' };
-    }
-  }
-
-  const otherwiseField = (key: string, value: 'continue' | 'stop', change: (value: 'continue' | 'stop') => void, locked: boolean) =>
-    selectField(key, 'Après le délai', value, [['continue', 'Continuer'], ['stop', 'Arrêter l’animation']], change, 'Ce que fait l’animation quand l’attente dépasse son délai maximal.', locked);
 
   function eventFields(box: HTMLElement, clip: AnimationClip, track: Extract<AnimationTrack, { type: 'events' }>, index: number, locked: boolean) {
     const event = track.events[index]!;
@@ -361,48 +339,6 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         );
         break;
       default: box.append(selectField('item.clip', 'Animation', event.clip, clips, id => set({ ...event, clip: id }), '', locked));
-    }
-  }
-
-  function actionFields(box: HTMLElement, track: Extract<AnimationTrack, { type: 'robot' }>, index: number, locked: boolean) {
-    const action = track.actions[index]!;
-    const set = (next: RobotAction) => bench.changeClip(current => updateTrack(current, track.id, item => replaceItem(item, index, next)));
-    box.append(selectField('item.do', 'Action', action.do, Object.entries(ROBOT_LABELS) as [RobotAction['do'], string][], kind => {
-      const next = defaultAction(kind, action.t);
-      if (typeof next === 'string') { bench.report(next); bench.refresh(); } else set(next);
-    }, 'Le robot utilise ses vraies capacités : il roule, tourne et saute comme en jeu, sans téléportation.', locked));
-    switch (action.do) {
-      case 'goto':
-        box.append(
-          el('label', { className: 'anim-field' }, el('span', {}, 'Point au sol X, Z (m)'), vectorInput('item.to', action.to, { min: -100, max: 100, step: 0.1, disabled: locked }, to => set({ ...action, to: [to[0]!, to[1]!] }))),
-          numberField('item.timeout', 'Délai maximal', action.timeout, { min: 0.5, max: 120, step: 0.5, unit: 's', disabled: locked }, timeout => set({ ...action, timeout })),
-          otherwiseField('item.otherwise', action.otherwise, otherwise => set({ ...action, otherwise }), locked),
-        );
-        break;
-      case 'turn':
-        box.append(
-          numberField('item.heading', 'Cap', action.heading, { min: -360, max: 360, step: 5, unit: '°', disabled: locked }, heading => set({ ...action, heading })),
-          numberField('item.timeout', 'Délai maximal', action.timeout, { min: 0.5, max: 60, step: 0.5, unit: 's', disabled: locked }, timeout => set({ ...action, timeout })),
-          otherwiseField('item.otherwise', action.otherwise, otherwise => set({ ...action, otherwise }), locked),
-        );
-        break;
-      case 'look':
-        box.append(
-          numberField('item.yaw', 'Tête : gauche / droite', action.yaw, { min: -180, max: 180, step: 5, unit: '°', disabled: locked }, yaw => set({ ...action, yaw })),
-          numberField('item.pitch', 'Tête : bas / haut', action.pitch, { min: -90, max: 90, step: 5, unit: '°', disabled: locked }, pitch => set({ ...action, pitch })),
-        );
-        break;
-      case 'head':
-        box.append(
-          selectField('item.direction', 'Sens', action.direction, [['up', 'Monter'], ['down', 'Baisser']], direction => set({ ...action, direction }), '', locked),
-          numberField('item.steps', 'Crans', action.steps, { min: 1, max: 12, step: 1, disabled: locked }, steps => set({ ...action, steps: Math.round(steps) })),
-        );
-        break;
-      case 'jump': box.append(numberField('item.power', 'Charge du saut', action.power, { min: 0, max: 1, step: 0.05, disabled: locked }, power => set({ ...action, power }))); break;
-      case 'lamp': box.append(checkField('item.on', 'Lampe allumée', action.on, on => set({ ...action, on }), '', locked)); break;
-      case 'interact': box.append(selectField('item.entity', 'Objet actionné', action.entity, entityOptions(interactive()), entity => set({ ...action, entity }), 'Le robot doit être à portée, comme le joueur.', locked)); break;
-      case 'react': box.append(selectField('item.mood', 'Réaction', action.mood, Object.entries(MOODS) as [typeof action.mood, string][], mood => set({ ...action, mood }), '', locked)); break;
-      case 'grip': break;
     }
   }
 
@@ -466,7 +402,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
         );
       }
     } else if (track.type === 'events') eventFields(box, clip, track, index, locked);
-    else if (track.type === 'robot') actionFields(box, track, index, locked);
+    else if (track.type === 'robot') actionFields(bench, box, track, index, locked);
     else if (track.type === 'camera') {
       const shot = track.shots[index]!;
       const set = (next: typeof shot) => bench.changeClip(current => updateTrack(current, track.id, other => replaceItem(other, index, next)));

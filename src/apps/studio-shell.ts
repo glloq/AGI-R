@@ -6,7 +6,8 @@ import { icon } from './icons';
 import { tabStep } from './dom';
 
 /**
- * AGI-R Studio layout: one 3D view in the middle, the test tools below. Left: choosing (the
+ * AGI-R Studio layout: one 3D view in the middle, the test tools below. The mode « Animer »
+ * rearranges the same panels around a smaller view and a wide dock (docs/39 § 10). Left: choosing (the
  * selection, the scene tree) and adding (the catalogue). Right: the inspector, which only sets
  * the selection or the room (docs/20-agir-studio.md, « Responsabilités des panneaux »). Side panels resize with their splitters and hide from the
  * toolbar; the view keeps the remaining space, also while testing. Widths are remembered per
@@ -34,7 +35,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-actions">
           <button class="has-icon" type="button" data-open-plan data-edit-only title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}<span>Plan</span></button>
           <button class="has-icon" type="button" data-edit-mode aria-pressed="false">${icon('edit')}<span>Éditer</span></button>
-          <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : comportements, timeline, séquences et cinématiques de la salle (panneau sous la vue)">${icon('film')}<span>Animer</span></button>
+          <button class="has-icon" type="button" data-animate-mode data-edit-only aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
           <button class="has-icon" type="button" data-open-level data-edit-only title="Réglages du niveau : général, ambiance, robot, Ghost Protocol, Browser Protocol, chargement, vérification">${icon('settings')}<span>Réglages niveau</span></button>
           <button type="button" data-open-why data-play-only title="Pourquoi une porte reste fermée : ce que reçoit un objet, et ce qui bloque">Pourquoi ?</button>
           <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
@@ -106,7 +107,7 @@ ${floorPlanMarkup}
       <div class="studio-body" data-studio-body>
         <aside class="panel studio-left" data-panel="left" aria-label="Catalogue">
           <div class="studio-left-tabs" role="tablist" aria-label="Panneau de gauche">
-            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true">Catalogue</button>
+            <button type="button" role="tab" data-left-tab="catalog" aria-selected="true" data-animate-hide>Catalogue</button>
             <button type="button" role="tab" data-left-tab="tree" aria-selected="false">Arborescence</button>
             <button type="button" role="tab" data-left-tab="animations" aria-selected="false" data-animate-only>Animations</button>
           </div>
@@ -125,7 +126,6 @@ ${floorPlanMarkup}
             <p class="stage-toast" data-toast hidden></p>
             <output data-trace hidden></output>
           </div>
-          <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
           <p class="controls" hidden><kbd>ZQSD</kbd> ou flèches · <kbd>A</kbd> Vue du robot · Glisser pour tourner la vue (vers le haut : regarder le plafond) · Molette pour l’éloigner · <kbd>E</kbd> Interagir ou ouvrir le panneau · <kbd>Tab</kbd> Cible suivante · <kbd>P</kbd> Projeter · <kbd>G</kbd> Saisir · <kbd>F</kbd> Lampe · <kbd>&amp;</kbd>/<kbd>é</kbd> Tête. En édition : outils à droite de la vue, réglages et actions au-dessus, <kbd>R</kbd> tourner ; vue : glisser dans le vide, clic droit ou <kbd>ZQSD</kbd> pour déplacer, cube de vue en bas à droite.</p>
         </div>
         <div class="studio-splitter" data-splitter="right" role="separator" aria-orientation="vertical" aria-label="Largeur de l’inspecteur" tabindex="0"></div>
@@ -133,6 +133,7 @@ ${floorPlanMarkup}
           <section class="anim-inspector" data-anim-inspector aria-label="Animation" hidden></section>
           ${inspector}
         </aside>
+        <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
       </div>
     </section>`;
   host.querySelector('h1')!.textContent = title;
@@ -195,12 +196,14 @@ ${floorPlanMarkup}
     host.querySelector<HTMLElement>('[data-scene-tree]')!.hidden = chosen !== 'tree';
     host.querySelector<HTMLElement>('[data-anim-library]')!.hidden = chosen !== 'animations';
   };
-  for (const [index, tab] of leftTabs.entries()) {
+  for (const tab of leftTabs) {
     tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
     tab.onclick = () => chooseLeft(tab);
     tab.onkeydown = event => {
-      const step = tabStep(event.key, index, leftTabs.length);
-      const next = step === undefined ? undefined : leftTabs[step];
+      // Only the tabs on screen: the catalogue leaves in the mode « Animer », « Animations » outside it.
+      const shown = leftTabs.filter(other => other.offsetParent !== null);
+      const step = tabStep(event.key, shown.indexOf(tab), shown.length);
+      const next = step === undefined ? undefined : shown[step];
       if (!next) return;
       event.preventDefault();
       // The view's own arrow keys (camera) must not also answer.

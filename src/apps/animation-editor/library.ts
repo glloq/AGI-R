@@ -1,5 +1,6 @@
-import { addCamera, addClip, clipReferences, clipUsers, duplicateClip, exportLibrary, importLibrary, newClip, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
+import { addCamera, clipReferences, clipUsers, duplicateClip, exportLibrary, importLibrary, removeCamera, removeClip, retargetClip, updateCamera } from '../../content/animation/edit';
 import { ANIMATION_LIMITS, animationLibrarySchema, type AnimationCamera, type AnimationClip } from '../../content/animation/schema';
+import { clipUsages, clipsByUsage, usageLabels } from '../../content/animation/usage';
 import { roomSize } from '../../content/room-edit';
 import { describeError } from '../../content/validation-messages';
 import type { EditLight } from '../../rendering/view';
@@ -15,9 +16,9 @@ function clipTargets(clip: AnimationClip) {
 }
 
 /**
- * Left panel of the mode « Animer »: the animations of the room by folder, its virtual cameras,
- * the exchange file of the library (export, import onto the selection) and the visual aids of
- * the edit view.
+ * Left panel of the mode « Animer »: the animations of the room by usage (ambience, mechanisms,
+ * sequences, cinematics, robot), each usage with its « + », then the virtual cameras, the visual
+ * aids of the edit view and the exchange file of the library (export, import onto the selection).
  */
 export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
   let cameraOpen: string | undefined;
@@ -41,14 +42,6 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     }
   };
 
-  function create() {
-    const room = bench.room();
-    if (!room) return;
-    if (bench.animations().clips.length >= ANIMATION_LIMITS.clips) return bench.report(`Une salle a au plus ${ANIMATION_LIMITS.clips} animations.`);
-    const clip = newClip(room.animations, `Animation ${bench.animations().clips.length + 1}`);
-    if (bench.changeAnimations(addClip(room.animations, clip), `« ${clip.label} » créée : sélectionnez un objet, puis « Enregistrer » ou un comportement.`)) bench.openClip(clip.id);
-  }
-
   function remove(clip: AnimationClip) {
     const room = bench.room();
     if (!room) return;
@@ -67,7 +60,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     const open = bench.clip()?.id === clip.id;
     const line = el('div', { className: `anim-clip-row${open ? ' is-open' : ''}` });
     line.dataset.animClipRow = clip.id;
-    const name = button(clip.label, () => bench.openClip(clip.id), `${clip.id} · ${clip.duration} s · ${clip.tracks.length} piste(s)`);
+    const name = button(clip.label, () => bench.openClip(clip.id), `${clip.id} · ${clip.duration} s · ${clip.tracks.length} piste(s)${clip.folder ? ` · dossier « ${clip.folder} »` : ''}`);
     name.className = 'anim-clip-name';
     name.setAttribute('aria-current', String(open));
     const badges = el('span', { className: 'anim-badges' });
@@ -83,21 +76,26 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
     return line;
   }
 
+  /** The animations sorted by what they are for; every usage is there, with its « + », even empty. */
   function clipsSection() {
+    const room = bench.room()!;
     const clips = bench.animations().clips;
     const box = section(`Animations (${clips.length}/${ANIMATION_LIMITS.clips})`);
     box.dataset.animClips = '';
-    const create_ = button('Nouvelle animation', create);
-    create_.dataset.animNew = '';
-    create_.classList.add('primary');
-    box.append(create_);
-    if (!clips.length) box.append(hint('Aucune animation. Créez-en une, ou choisissez un comportement prêt à l’emploi dans le panneau du bas (onglet « Comportements »).'));
-    const folders = new Map<string, AnimationClip[]>();
-    for (const clip of clips) folders.set(clip.folder ?? '', [...folders.get(clip.folder ?? '') ?? [], clip]);
-    for (const [folder, list] of [...folders].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
-      if (!folder) { box.append(...list.map(clipRow)); continue; }
-      const group = el('details', { className: 'anim-folder', open: true }, el('summary', {}, `${folder} (${list.length})`));
-      group.append(...list.map(clipRow));
+    if (!clips.length) box.append(hint('Aucune animation. Le « + » d’un usage en crée une, prête à remplir.'));
+    const groups = clipsByUsage(room);
+    for (const usage of clipUsages) {
+      const [label, description] = usageLabels[usage];
+      const list = groups[usage];
+      const group = el('div', { className: 'anim-usage' });
+      group.dataset.animUsage = usage;
+      group.dataset.count = String(list.length);
+      const create = iconButton(icon('plus'), `Nouvelle animation : ${label}`, () => bench.createClip(usage), { title: `Nouvelle animation « ${label} ». ${description}` });
+      create.dataset.animNewUsage = usage;
+      group.append(el('div', { className: 'anim-usage-head', title: description }, el('span', { className: 'anim-usage-name' }, label), el('small', {}, String(list.length)), create));
+      // The usages explain themselves while the library is empty; afterwards an empty one is a single line (its tooltip keeps the text).
+      if (list.length) group.append(...list.map(clipRow));
+      else if (!clips.length) group.append(el('p', { className: 'hint anim-usage-hint' }, description));
       box.append(group);
     }
     return box;
@@ -220,7 +218,7 @@ export function mountLibrary(root: HTMLElement, bench: Workbench): Panel {
           root.append(hint('Le niveau joue. « Éditer » rouvre la bibliothèque d’animations.'));
           return;
         }
-        root.append(clipsSection(), reuseSection(), camerasSection(), aidsSection());
+        root.append(clipsSection(), camerasSection(), aidsSection(), reuseSection());
       });
     },
   };
