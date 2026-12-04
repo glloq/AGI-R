@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
-import { contactPatches, patchGeometry, robotCastShadow, staysPut } from '../src/rendering/contact-shadows';
+import { contactPatches, patchGeometry, robotCastShadow, standingDecor, staysPut } from '../src/rendering/contact-shadows';
+import { castsShadow, markStanding } from '../src/rendering/casts-shadow';
 import { kitAssetIds, kitAssets } from '../src/content/asset-kit';
 import { kitFootprint } from '../src/rendering/kit/footprint';
 import { roomSchema } from '../src/content/room';
@@ -167,4 +168,28 @@ test('un carré par ombre, tourné comme son objet, pénombre comprise', () => {
   expect(geometry.getAttribute('shape').getZ(0)).toBeCloseTo(0.1, 6);
   expect(geometry.getAttribute('shade').getX(0)).toBe(0.5);
   geometry.dispose();
+});
+
+test('un objet non solide posé projette une ombre ; ni une lampe, ni un décor mural, ni un refus explicite', () => {
+  const soft = (id: string, position: Entity['position'], extra: Partial<Entity> = {}) => box(id, position, [0.3, 0.4, 0.3], { solid: false, ...extra });
+  const table = box('table', [1.5, 0.375, 0], [1.2, 0.75, 0.7]);
+  const cone = soft('cone', [0, 0.2, 0], { model: 'traffic-cone' });
+  const onTable = soft('monitor', [1.5, 0.95, 0]);
+  const vent = soft('vent', [0, 1.6, -2.4]);
+  const floorLamp = soft('floor-lamp', [-1.5, 0.2, 0], { mechanism: { type: 'light', kind: 'point', style: 'floor', intensity: 3, range: 5, on: true, angle: 0.6, yaw: 0, pitch: 0 } } as Partial<Entity>);
+  const mark = soft('mark', [-1, 0.2, 1], { mechanism: { type: 'decal', facing: '+y', content: 'text', text: 'A' } } as Partial<Entity>);
+  const silent = soft('silent', [1, 0.2, 1.5], { castShadow: false });
+  const all = [...shell, table, cone, onTable, vent, floorLamp, mark, silent];
+  expect(standingDecor(all).map(entity => entity.id).sort()).toEqual(['cone', 'monitor', 'silent']);
+  // Unknown to the renderer until the view says so: thumbnails and exports keep the plain rule.
+  expect(castsShadow(cone)).toBe(false);
+  markStanding(standingDecor(all));
+  expect(castsShadow(cone)).toBe(true);
+  expect(castsShadow(onTable)).toBe(true);
+  expect(castsShadow(vent)).toBe(false);
+  expect(castsShadow(floorLamp)).toBe(false);
+  // The author's choice wins both ways.
+  expect(castsShadow(silent)).toBe(false);
+  expect(castsShadow({ ...vent, castShadow: true })).toBe(true);
+  expect(castsShadow(table)).toBe(true);
 });

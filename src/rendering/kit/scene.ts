@@ -1,3 +1,4 @@
+import { castsShadow, markStanding } from '../casts-shadow';
 import {
   BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial, type Material,
   type Object3D, type Texture,
@@ -26,7 +27,7 @@ export const emissiveMechanisms: ReadonlySet<string> = new Set(
 /** Merged into the static batches: the rule the level manifest counts with (content/static-entity.ts). */
 export const isStatic = staticEntity;
 
-export const castsShadow = (entity: Entity) => entity.castShadow ?? entity.solid;
+export { castsShadow, markStanding };
 
 /** `idle`: the off indicator of a control the player operates, with its night glow. */
 type IndicatorState = 'dim' | 'idle' | 'base' | 'active';

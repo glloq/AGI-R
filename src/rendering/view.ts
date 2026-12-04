@@ -2,7 +2,7 @@ import { fillHarmonics } from './fill-light';
 import { DEFAULT_REFLECTIONS, operated } from '../content/room';
 import { blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { nextPaint } from '../loading/browser';
-import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, type Indicator } from './kit/scene';
+import { castsShadow, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, type Indicator } from './kit/scene';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
 import { ROBOT_LAMP, robotLampEmitter } from '../runtime/lighting';
 import { HEAD_LAMP_PENUMBRA, visualAngle, visualRange } from '../content/light-shape';
@@ -21,7 +21,7 @@ import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-en
 installProjectionClip();
 installShadowFilter();
 installSpecularReflections();
-import { contactMovers, ContactShadows, contactPatches, staysPut } from './contact-shadows';
+import { contactMovers, ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
 import { ViewCone } from './animation/view-cone';
@@ -334,6 +334,8 @@ export class View {
     this.engine = world.room.settings?.engine;
     this.setLighting(world.room.lighting, world);
 
+    // Before any visual is built: decor that stands on something casts a shadow.
+    markStanding(standingDecor(world.room.entities));
     const statics = [];
     let backstage = 0;
     for (const entity of world.room.entities) {
@@ -1201,6 +1203,7 @@ export class View {
   upsertEntity(entity: Entity) {
     if (!this.editable) throw new Error('La vue n’est pas en mode édition.');
     this.removeEntity(entity.id);
+    markStanding(standingDecor([...this.dynamic.map(item => item.entity), entity]));
     this.addEntity(entity);
     this.contactDirty = true;
     this.invalidateShadows();

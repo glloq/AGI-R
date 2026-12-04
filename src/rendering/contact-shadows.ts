@@ -128,6 +128,17 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
   return patches;
 }
 
+/**
+ * Objects that are not solid yet stand on something (a cone, a terminal, a button on its base):
+ * they cast a real shadow like the solids around them (casts-shadow.ts, `markStanding`). Lamps are
+ * left out (a housing would shadow its own bulb), and so is what hangs on a wall or a ceiling.
+ */
+export function standingDecor(entities: readonly Entity[]): Entity[] {
+  const candidates = new Map(entities.filter(entity => !entity.solid && entity.mechanism?.type !== 'light').map(entity => [entity.id, entity]));
+  const ids = new Set(patchesOf(entities, entity => candidates.get(entity.id) === entity, true).map(item => item.id));
+  return [...candidates.values()].filter(entity => ids.has(entity.id));
+}
+
 /** Moving solids whose soft shadow follows them: pushed blocks, lifts, doors and slides. */
 const MOVERS = new Set(['push-block', 'elevator', 'door', 'slider']);
 /** Carried, printed or articulated: where they are is not where the room data puts them. */
