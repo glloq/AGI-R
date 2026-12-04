@@ -1,5 +1,18 @@
 # État du prototype AGI-R
 
+## Studio : étude des blocs d'automatisme et de la palette (2026-12-04)
+
+Base `eac18b0`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
+
+**État : étude rédigée, à valider par le concepteur. Rien de ce qu'elle propose n'est implémenté.**
+
+- **Demande du concepteur.** Étudier le besoin en nœuds : le bon nombre pour construire un maximum de réactions (« action → réaction », avec états logiques et mathématiques, répétition, animations entre les deux) sans surcharger la palette ; savoir ce qui est nécessaire et comment brancher la logique au jeu.
+- **Étude : [docs/43](43-etude-blocs-et-palette.md).** Inventaire des 56 types de mécanismes par rôle (19 actions, 18 réactions, 16 blocs logiques, 3 sans port). Usage mesuré sur les 33 scènes du catalogue : 272 fils, dont 120 (44 %) directs d'une action à une réaction ; 75 blocs logiques ; trois types jamais utilisés (OU exclusif, sélecteur oui/non, oui/non en nombre). Vingt réactions types confrontées au moteur : 10 coûtent 0 ou 1 bloc, 5 sont possibles mais chères (« inverser à chaque déclenchement » depuis un capteur : 8 blocs, 12 fils ; « au moins 2 parmi 3 » : 6 blocs ; « pendant N s » et « toutes les N s » : 2 blocs en boucle), 5 sont impossibles (donner une valeur, compter, calculer autre chose qu'une somme, début du niveau, objectif atteint).
+- **Proposition.** 11 entrées de palette en 5 familles (Conditions, Mémoire, Temps, Nombres, Jeu) au lieu de 13 en liste ; deux types nouveaux (`count`, `game-state`) et quatre types étendus par un réglage (`signal-timer`, `latch`, `sum`, `to-number`) ; 18 besoins sur 20 à 0 ou 1 bloc. Le temps entre dans la phrase (« depuis 3 s », « pendant 5 s »). Poser un bloc s'adapte à la sélection : sur un fil, il s'y insère. Du côté des réactions, aucun bloc à ajouter : « Lancer une animation » est la réaction universelle. Lots AT-8 à AT-12 ; AT-9 à AT-11 changent le format des salles (v27, compatible) et attendent un accord.
+- **Vérification.** Les montages chiffrés (horloge, impulsion, bascule à chaque appui, N fois, 2 parmi 3) ont été construits et joués dans le moteur par des tests jetables, non conservés. Aucun code du dépôt n'est modifié par cette étude.
+- **Limites.** Chiffres d'usage tirés de nos scènes de démonstration, pas de salles d'auteurs. Liste des besoins issue de la connaissance des mécanismes d'énigmes courants, non confrontée à un cahier d'énigmes du projet. Noms des blocs lus par aucun auteur.
+- **Prochaines tâches** : décisions du § 8 de docs/43 ; AT-8 (palette avec les blocs existants, sans changement de données).
+
 ## Studio : « Automatiser », actions nommées, animations dans les règles, commandes du jeu pendant le test (lot AT-7) (2026-12-04)
 
 Base `4deaf22`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).

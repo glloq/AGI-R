@@ -128,7 +128,7 @@ Frontières tranchées par cette table :
 
 ### 5.1 Ce qui est réalisé (lots AT-3 et AT-4)
 
-Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0065-atelier-automatiser.md).
+Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0065-atelier-automatiser.md). Suite : [docs/43](43-etude-blocs-et-palette.md), étude du jeu de blocs et de la palette (lots AT-8 à AT-12).
 
 | Prévu ci-dessus | État |
 |---|---|

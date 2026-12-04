@@ -169,6 +169,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
   - [atelier d’animation](docs/39-atelier-animation.md) et [guide des animations](docs/40-guide-animations.md) ;
   - [atelier « Automatiser »](docs/42-guide-automatiser.md) : le câblage en graphe ;
+  - [étude des blocs et de la palette](docs/43-etude-blocs-et-palette.md) : quels blocs entre l’action et la réaction, à valider ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;
