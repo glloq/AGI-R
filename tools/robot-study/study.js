@@ -206,13 +206,112 @@ window.exportGlb = async (design, pose) => {
  * Planche d'un GLB reçu (modèle Blender du concepteur) : quatre vues cadrées sur sa boîte.
  * `window.renderGlb(base64)` renvoie { png, size, triangles }.
  */
-window.renderGlb = async base64 => {
+/**
+ * Pose humanoïde du modèle Blender AGIR_R1 (objets séparés, 3e envoi) : chaque objet reçoit une
+ * transformation rigide autour de pivots estimés sur sa géométrie. Unités et axes du fichier
+ * (avant +Z, haut +Y). Les noms d'objets sont ceux du fichier ; l'attribution bras / avant-bras
+ * est une hypothèse (docs/41).
+ */
+const AGIR_R1 = {
+  chassis: ['Cube001', 'Cube006'], neck: ['Cylinder002', 'Cylinder003'], head: ['Cylinder'],
+  sides: [
+    { sign: 1, thigh: 'Cube002', shinUp: 'Cube018', upper: ['Cube011', 'Cube012'], fore: ['Cube010', 'Cube004'] },
+    { sign: -1, thigh: 'Cube005', shinUp: 'Cube008', upper: ['Cube014', 'Cube016'], fore: ['Cube015', 'Cube013'] },
+  ],
+};
+async function poseHumanoid(model, options = {}) {
+  const { Box3, Matrix4 } = await import('three');
+  const { knee = 3, neck = 3.3, spread = 7 } = options;
+  model.updateMatrixWorld(true);
+  const get = name => model.getObjectByName(name);
+  const verts = name => {
+    const out = [];
+    get(name).traverse(node => {
+      if (!node.isMesh) return;
+      const p = node.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) out.push(new Vector3().fromBufferAttribute(p, i).applyMatrix4(node.matrixWorld));
+    });
+    return out;
+  };
+  /** Centre d'un bout arrondi d'une pièce allongée selon Z : à une demi-hauteur du bout. */
+  const end = (name, which) => {
+    const all = verts(name);
+    const zs = all.map(v => v.z);
+    const edge = which === 'front' ? Math.max(...zs) : Math.min(...zs);
+    const near = all.filter(v => Math.abs(v.z - edge) < 1.2);
+    const ys = near.map(v => v.y);
+    const xs = near.map(v => v.x);
+    const half = (Math.max(...ys) - Math.min(...ys)) / 2;
+    return new Vector3((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...ys) + Math.min(...ys)) / 2, edge + (which === 'front' ? -half : half));
+  };
+  const T = v => new Matrix4().makeTranslation(v.x, v.y, v.z);
+  const about = (rotation, pivot) => T(pivot).multiply(rotation).multiply(T(pivot.clone().negate()));
+  const Rx = degrees => new Matrix4().makeRotationX(degrees * Math.PI / 180);
+  const Ry = degrees => new Matrix4().makeRotationY(degrees * Math.PI / 180);
+  const apply = (names, matrix) => names.forEach(name => get(name).applyMatrix4(matrix));
+  const lift = T(new Vector3(0, knee, 0));
+  // Hanche et genou : les deux bouts de la cuisse (côté +X ; l'autre est symétrique).
+  const kneePivot = end(AGIR_R1.sides[0].thigh, 'front').setX(0);
+  const hipPivot = end(AGIR_R1.sides[0].thigh, 'rear').setX(0);
+  const thighMatrix = lift.clone().multiply(about(Rx(90), kneePivot));
+  const hipStanding = hipPivot.clone().applyMatrix4(thighMatrix);
+  const chassisMatrix = T(hipStanding.clone().sub(hipPivot)).multiply(about(Rx(-90), hipPivot));
+  const report = { kneePivot: kneePivot.toArray(), hipPivot: hipPivot.toArray() };
+  for (const side of AGIR_R1.sides) {
+    const shoulder = new Box3().setFromObject(get(side.upper[1])).getCenter(new Vector3());
+    const a = end(side.upper[0], 'rear');
+    const b = end(side.fore[0], 'rear');
+    const elbow = a.clone().add(b).multiplyScalar(0.5);
+    const upperMatrix = chassisMatrix.clone().multiply(about(Ry(-side.sign * spread), shoulder));
+    const foreMatrix = upperMatrix.clone().multiply(about(Rx(180), elbow));
+    if (side.sign > 0) Object.assign(report, { shoulder: shoulder.toArray(), elbow: elbow.toArray() });
+    apply([side.shinUp], lift);
+    apply([side.thigh], thighMatrix);
+    apply(side.upper, upperMatrix);
+    apply(side.fore, foreMatrix);
+  }
+  const headPivot = new Box3().setFromObject(get('Cylinder003')).getCenter(new Vector3());
+  headPivot.z = new Box3().setFromObject(get('Cylinder')).min.z + 0.6;
+  const out = T(new Vector3(0, 0, neck));
+  apply(AGIR_R1.head, chassisMatrix.clone().multiply(out).multiply(about(Rx(90), headPivot)));
+  apply(AGIR_R1.neck, chassisMatrix.clone().multiply(out));
+  apply(AGIR_R1.chassis, chassisMatrix);
+  report.headPivot = headPivot.toArray();
+  model.updateMatrixWorld(true);
+  return report;
+}
+
+window.renderGlb = async (base64, colourise = false, pose = null) => {
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const { Box3 } = await import('three');
   const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer, '');
   const model = gltf.scene;
-  model.traverse(node => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
+  const { MeshStandardMaterial, DoubleSide } = await import('three');
+  const hues = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#46f0f0', '#f032e6', '#bcf60c', '#fabebe', '#008080', '#e6beff', '#9a6324', '#800000', '#808000', '#000075'];
+  const parts = [];
+  model.updateMatrixWorld(true);
+  for (const child of [...model.children]) if (!child.isMesh && !child.children.some(c => c.isMesh)) model.remove(child);
+  const report = pose ? await poseHumanoid(model, pose) : null;
+  let glb = null;
+  if (pose) {
+    const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js');
+    const buffer = await new GLTFExporter().parseAsync(model, { binary: true });
+    let binary = '';
+    new Uint8Array(buffer).forEach(byte => { binary += String.fromCharCode(byte); });
+    glb = btoa(binary);
+  }
+  for (const child of [...model.children]) {
+    const b = new Box3().setFromObject(child);
+    const colour = hues[parts.length % hues.length];
+    parts.push({ name: child.name, colour, min: b.min.toArray().map(v => +v.toFixed(2)), max: b.max.toArray().map(v => +v.toFixed(2)) });
+    child.traverse(node => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      if (colourise) node.material = new MeshStandardMaterial({ color: colour, flatShading: true, side: DoubleSide });
+    });
+  }
   const box = new Box3().setFromObject(model);
   const size = box.getSize(new Vector3());
   const centre = box.getCenter(new Vector3());
@@ -229,12 +328,12 @@ window.renderGlb = async base64 => {
   g.fillStyle = '#14181b';
   g.fillRect(0, 0, out.width, out.height);
   views.forEach(([label, view], i) => {
-    g.drawImage(renderCell(model, view, { centre: size.y * k / 2, height: 1.5, z: 0 }, cell, cell), i * cell, 0);
+    g.drawImage(renderCell(model, view, { centre: size.y * k / 2, height: pose ? 1.15 : 1.5, z: 0 }, cell, cell), i * cell, 0);
     g.fillStyle = '#fff';
     g.font = '600 18px system-ui, sans-serif';
     g.fillText(label, i * cell + 10, cell + 27);
   });
-  return { png: out.toDataURL('image/png'), size: size.toArray(), triangles: countTriangles(model) };
+  return { png: out.toDataURL('image/png'), size: size.toArray(), triangles: countTriangles(model), parts, report, glb };
 };
 
 const params = new URLSearchParams(location.search);
