@@ -1014,15 +1014,15 @@ Limites du lot 25 :
 - Le cône dessiné n’est coupé que par la profondeur (murs, sol), pas par les objets non solides.
 - Une imprimante imprime une seule feuille, une seule fois.
 
-## Lot 26 : haut-parleurs et interphone — en revue
+## Lot 26 : haut-parleurs et interphone, validé
 
-Demandé dans la liste du concepteur (« interphone ou haut-parleur mural, audio à créer »), fait le 2026-12-04 (« suite »). Un mécanisme nouveau ([docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md), schéma v30) : le haut-parleur annonce un message en sous-titre, noté dans le carnet, précédé d’un carillon et suivi d’une mélodie de chiffres écrite. L’interphone de porte du lot 11 (`intercom`, validé) le porte aussi, inchangé. Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (verdicts dans la collection `verdicts-decor-26`, captures de la scène en tête de page).
+Demandé dans la liste du concepteur (« interphone ou haut-parleur mural, audio à créer »), fait le 2026-12-04 (« suite »). Un mécanisme nouveau ([docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md), schéma v30) : le haut-parleur annonce un message en sous-titre, noté dans le carnet, précédé d’un carillon et suivi d’une mélodie de chiffres écrite. L’interphone de porte du lot 11 (`intercom`, validé) le porte aussi, inchangé. Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (verdicts dans la collection `verdicts-decor-26`, captures de la scène en tête de page). Trois « OK » ([compte rendu](reviews/2026-12-04-lot-26-nouveaux-modeles.json)). C’est le dernier lot d’assets : le concepteur arrête là les ajouts pour structurer le catalogue.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
 |---|---|---|---|---|---|
-| Pavillon de sonorisation (`pa-horn`) | 0,24 × 0,26 × 0,34 | 142 | `speaker`, `lamp` | Platine murale, étrier, moteur, pavillon évasé à bouche sombre vers +z, voyant ambre sous lui | ⏳ |
-| Enceinte murale (`wall-speaker`) | 0,20 × 0,30 × 0,14 | 72 | `speaker`, `lamp` | Caisson sur patte murale, façade, boomer (suspension claire, cône, cache-noyau), tweeter, voyant ambre | ⏳ |
-| Haut-parleur de plafond (`ceiling-speaker`) | 0,30 × 0,06 × 0,30 | 144 | `speaker`, `lamp` | Collerette ronde, grille vers le bas et son centre, voyant ambre sur la collerette | ⏳ |
+| Pavillon de sonorisation (`pa-horn`) | 0,24 × 0,26 × 0,34 | 142 | `speaker`, `lamp` | Platine murale, étrier, moteur, pavillon évasé à bouche sombre vers +z, voyant ambre sous lui | ✅ |
+| Enceinte murale (`wall-speaker`) | 0,20 × 0,30 × 0,14 | 72 | `speaker`, `lamp` | Caisson sur patte murale, façade, boomer (suspension claire, cône, cache-noyau), tweeter, voyant ambre | ✅ |
+| Haut-parleur de plafond (`ceiling-speaker`) | 0,30 × 0,06 × 0,30 | 144 | `speaker`, `lamp` | Collerette ronde, grille vers le bas et son centre, voyant ambre sur la collerette | ✅ |
 
 Total : 358 triangles pour trois modèles, 330 après faces cachées ; aucune face superposée visible.
 
@@ -1041,6 +1041,14 @@ Limites du lot 26 :
 - Pas de voix : le message est lu.
 - Toute la salle entend ; un seul sous-titre à la fois (le plus récent), les autres dans le carnet.
 - L’interphone n’a pas de voyant.
+
+## Après les lots : le catalogue rangé
+
+Le concepteur a arrêté les ajouts après le lot 26 (2026-12-04) : « structurer tous les assets ajoutés avec ceux existants, rendre le catalogue compact et facile d’utilisation ».
+
+Les 507 modèles du kit, les pièces et les prefabs sont rangés dans `src/content/catalog-sections.ts`, décrit dans [docs/engine/31](engine/31-catalogue.md) et l’[ADR 0069](adr/0069-catalogue-compact.md). Le décor est classé par pièce, les portes et commandes par usage, et les variantes sont regroupées. Les portes et commandes de ces lots fonctionnent dès l’ajout.
+
+Un lot d’assets futur range ses modèles dans ce fichier : le test de couverture l’exige.
 
 ## Pistes pour les lots suivants
 

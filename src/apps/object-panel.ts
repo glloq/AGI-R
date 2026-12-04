@@ -537,9 +537,32 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     direction.onchange = length.onchange = () => change(makeTravel(direction.value, Math.max(0.05, length.valueAsNumber || current.distance || fallback)));
     return [field(label, direction), field('Distance d’ouverture (m)', length)];
   }
+  /**
+   * A door slides (travel) or turns on hinges (swing, docs/engine/28): the second one is what most
+   * kit doors do once added from the catalogue (docs/engine/31), so both are set here.
+   */
   function doorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'door' }>) {
-    return el('section', {}, el('h3', {}, 'Porte'),
-      ...travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel })),
+    type Swing = NonNullable<typeof mechanism.swing>;
+    const motion = el('select', {});
+    motion.add(new Option('Coulisse ou monte', 'slide'));
+    motion.add(new Option('Pivote sur des gonds', 'swing'));
+    motion.value = mechanism.swing ? 'swing' : 'slide';
+    motion.dataset.field = 'door-motion';
+    motion.onchange = () => withMechanism<typeof mechanism>(entity, motion.value === 'swing'
+      ? { swing: { hinge: '-x', toward: '-z' } }
+      : { swing: undefined, travel: readTravel(mechanism.travel).distance ? mechanism.travel : [0, entity.size[1], 0] });
+    const sides: [Swing['hinge'], string][] = [['-x', 'Gauche (−X)'], ['+x', 'Droite (+X)'], ['+y', 'Haut'], ['-y', 'Bas'], ['-z', 'Arrière (−Z)'], ['+z', 'Avant (+Z)']];
+    const side = (label: string, key: keyof Swing) => {
+      const select = el('select', {});
+      for (const [value, name] of sides) select.add(new Option(name, value));
+      select.value = mechanism.swing![key];
+      select.dataset.field = `swing-${key}`;
+      select.onchange = () => withMechanism<typeof mechanism>(entity, { swing: { ...mechanism.swing!, [key]: select.value } });
+      return field(label, select);
+    };
+    return el('section', {}, el('h3', {}, 'Porte'), field('Mouvement', motion),
+      ...(mechanism.swing ? [side('Gonds', 'hinge'), side('S’ouvre vers', 'toward')]
+        : travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel }))),
       el('p', { className: 'hint' }, drivenBy(entity)));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {

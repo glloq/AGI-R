@@ -153,20 +153,28 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bure
 
 ## Catalogue et placement
 
-Le catalogue est rangé en **huit familles**, choisies par des pastilles au-dessus des vignettes. Chaque famille montre ses catégories en petits titres :
+Le catalogue est **compact** ([docs/engine/31](engine/31-catalogue.md), [ADR 0069](adr/0069-catalogue-compact.md)). Son rangement est une donnée (`content/catalog-sections.ts`) : des **familles** en pastilles, des **sections repliées** avec leur compteur, une vignette par **groupe de variantes**.
 
-| Famille | Catégories |
+| Famille | Sections |
 |---|---|
-| Construction | blocs, rampes, escaliers, cloisons, plateformes, poutres, tuyaux |
-| Mobilier et objets | mobilier, cuisine et pause, objets, décor |
-| Équipement | laboratoire, atelier, informatique |
-| Mécanismes et signaux | mécanismes, électricité et signaux, gameplay |
-| Lumière et optique | éclairage, optique |
-| Affichage et indices | affiches, tableaux, photos, plans, documents, marquages |
-| Assemblages | prefabs câblés |
-| Mes modèles | modèles importés de Blender, avec la vignette de l’importateur ([docs/37](37-modeles-importes.md)) |
+| Construction | volumes et sols, structure, tuyaux, gaines et câbles |
+| Portes | battantes, coulissantes, qui montent, trappes et barrières, encadrements et passages |
+| Commandes | boutons, leviers et manivelles, claviers et terminaux, plaques et zones, caméras et capteurs, haut-parleurs, objets à prendre et socles |
+| Logique | portes logiques, mémoire et temps, nombres, voyants |
+| Lumière, optique | éclairage, miroirs, lentilles et filtres, banc optique, rayons et détecteurs |
+| Indices | indices, signalétique, tableaux et calendriers |
+| Décor | par pièce : partout, bureau, archives, accueil, cuisine et pause, laboratoire, infirmerie, sanitaires, dortoir, atelier, électricité et machines, robotique, serre, sécurité, extérieur, abandon |
+| Assemblages | portes prêtes, énigmes de porte, optique, ateliers et parcours |
+| Mes modèles | modèles importés de Blender, avec la vignette de l’importateur ([docs/37](37-modeles-importes.md)) ; pastille absente sans modèle |
 
-La recherche porte sur toutes les familles à la fois. Chaque élément a une vignette rendue avec le kit du jeu. Il n’y a ni titre ni texte d’aide : l’info-bulle d’un élément rappelle qu’on le glisse ou qu’on le clique. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
+Fonctionnement du panneau :
+
+- **Décor** : une seconde rangée de pastilles filtre par fonction (meubles, rangement, appareils, petits objets, plantes, au mur, au plafond, au sol). Les sections qui ont des résultats s’ouvrent seules.
+- **Vignettes** : 48 px, nom court dessous, nom complet en info-bulle.
+- **Variantes** : un badge « +N » déplie les variantes d’une vignette.
+- **Recherche** : elle porte sur toutes les familles et montre chaque variante qui correspond.
+
+Les portes, commandes, claviers et haut-parleurs du kit **fonctionnent dès l’ajout**. Leur apparence se change ensuite dans l’inspecteur (« Modèle » : variantes, puis modèles compatibles), et une porte y règle ses gonds ou sa course. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 

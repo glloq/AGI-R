@@ -1,10 +1,53 @@
 # État du prototype AGI-R
 
+## Catalogue compact : rangement par pièce, modèles fonctionnels, choix du modèle (2026-12-04)
+
+Branche `claude/eloquent-volta-838q3s`. Demande du concepteur après le lot 26 : arrêter les ajouts, structurer tous les assets et rendre le catalogue compact. Il a choisi :
+
+- un rangement par pièce, avec un filtre par fonction ;
+- des modèles fonctionnels dès l’ajout ;
+- des vignettes plus petites, des groupes repliables et des variantes regroupées.
+
+Fiche : [docs/engine/31](engine/31-catalogue.md). Décision : [ADR 0069](adr/0069-catalogue-compact.md).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader). Rien n’est qualifié sur matériel. Le schéma ne change pas (v30).**
+
+- **Données.** `src/content/catalog-sections.ts` range les 586 entrées en 9 familles :
+  - Construction, Portes, Commandes, Logique, Lumière/optique, Indices, Décor, Assemblages, Mes modèles ;
+  - 47 sections, dont 16 pièces pour le décor ;
+  - 88 groupes de variantes, cinq fonctions et la pose pour le filtre ;
+  - trois doublons masqués.
+
+  Les listes écrites à la main de `studio-catalog.ts` sont supprimées.
+- **Fonctionnels à l’ajout.** 36 modèles du kit reçoivent leur mécanisme par défaut, repris des prefabs :
+  - portes battantes, coulissantes, levantes, trappes, pont-levis, lisse ;
+  - interrupteurs, boutons, volant, cadran, digicode, clavier ;
+  - quatre haut-parleurs, lampe UV.
+
+  Chacun passe la validation de la salle. Le décor reste décor.
+- **Inspecteur.** Le choix « Modèle » propose les variantes, puis les modèles compatibles avec le mécanisme : la boîte, les réglages et les connexions sont gardés, la couleur suit le modèle. La section « Porte » règle désormais les gonds (`swing`) aussi bien que la course. Ce manque existait déjà pour les portes battantes des assemblages.
+- **Panneau** :
+  - pastilles courtes ;
+  - sections `<details>` repliées par défaut, avec leur compteur ;
+  - vignettes de 48 px, trois par ligne dans le panneau de 260 px ;
+  - badge « +N » qui déplie les variantes ;
+  - filtre par fonction pour le décor ;
+  - recherche qui ouvre les sections et montre chaque variante trouvée.
+- **Tests** :
+  - `tests/catalog-sections.test.ts` (6) : couverture exacte de la palette, identifiants, mécanismes par défaut valides et adaptés au modèle, fonctions, ajout fonctionnel dans une salle valide, choix du modèle ;
+  - e2e `agir-studio.spec.ts` : parcours du panneau (section repliée, compteur, « +N », filtre « Au mur ») et nouveau test « catalogue compact » (porte battante fonctionnelle, modèle changé en porte bois, pavillon qui est un haut-parleur).
+- **Mesure.** Rendu complet du panneau, 584 vignettes : 10,4 ms en médiane, 13,7 ms au pire. Mesuré sur 20 frappes de recherche, Chromium SwiftShader, 4 cœurs. Ce rendu n’a lieu qu’à une action de l’auteur, aucun par image.
+- **Verdicts du lot 26** : trois « OK » ([compte rendu](reviews/2026-12-04-lot-26-nouveaux-modeles.json)).
+- **Limites** :
+  - une porte du kit posée seule n’a ni mur ni commande ;
+  - le filtre « Au sol (plat) » compte aussi les petits objets plats ;
+  - chaque élément n’est rangé que dans une pièce.
+
 ## Lot 26 : haut-parleurs et interphone, annonces sous-titrées (2026-12-04)
 
 Base `bb6c93a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (collection `verdicts-decor-26`).
 
-**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; en attente des verdicts du lot 26. Rien n’est qualifié sur matériel.**
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; trois « OK » au lot 26. Rien n’est qualifié sur matériel.**
 
 - **Moteur (schéma v30).** `speaker` : au front montant de son entrée ou sur E, annonce `message` et joue `tones` (chiffres 0–9, gamme majeure) pendant `seconds` au moins ; sortie active pendant l’annonce ; état (dernière entrée, temps écoulé, annonces faites) dans l’instantané. Session : carillon et notes en Web Audio, sous-titre en bas de l’écran (qui parle, message, notes écrites, rôle `status`), note « Annonce » dans le carnet. Le son ne porte jamais seul l’indice.
   - Fichiers : `src/runtime/announcements.ts`, `src/apps/announcement-hud.ts`, `world.ts`, `world-snapshot.ts`, `session.ts`, `sound-player.ts`, `cues.ts`, `notebook.ts`, `room.ts`, champs d’éditeur, palette (pièce « Haut-parleur »).

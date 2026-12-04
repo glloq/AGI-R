@@ -1,4 +1,5 @@
 import { kitAssets, kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 
@@ -147,6 +148,15 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     const asset = choice.slice(4) as KitAssetId;
     const info = kitAssets[asset];
     if (!info) throw new Error(`Élément inconnu : ${choice}`);
+    // Doors, controls and speakers work as soon as they are added (docs/engine/31); the inspector
+    // then tunes the mechanism and may swap the model for another one that fits it.
+    const mechanism = functionalDefault(asset);
+    if (mechanism) {
+      return {
+        id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
+        color: kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
+      } as Entity;
+    }
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
     const solid = raised[asset] === undefined && !flat.includes(asset);
     const colliders = solid ? kitColliders(asset, info.size) : undefined;
@@ -170,6 +180,9 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     size, color: kind === 'portable-mirror' ? '#75aea9' : kind === 'floppy' ? '#3a6fd8' : kind === 'photo-floppy' ? '#d83a3a' : kind === 'ai-console' ? '#9aa63a' : '#d8a45f',
   }) as unknown as Entity;
 }
+
+/** Whether a kit decor asset is a flat floor cover R-01 drives over (catalogue filter). */
+export const isFlatDecor = (asset: KitAssetId) => flat.includes(asset);
 
 /** Palette entries for a select: built-in pieces, then low-poly decor (`kit:<asset>`). */
 export function pieceOptions(): [value: string, label: string][] {
