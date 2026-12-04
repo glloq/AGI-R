@@ -1,5 +1,5 @@
 import * as z from 'zod/mini';
-import { kitAssetFits, kitAssetIds, retiredKitAssets } from './asset-kit';
+import { kitAssetFits, kitAssetIds, logicMechanisms, retiredKitAssets } from './asset-kit';
 import { artworkIds, faces, frameStyles, IMAGE_ID, isPictureId, isSurfaceMaterial, markingSymbols } from './surface-materials';
 import { bundledImage } from './image-library';
 import { faceIds } from './console-faces';
@@ -50,12 +50,12 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('door'), travel: position,
     /**
-     * v26 (docs/engine/28): a hinged leaf instead of a sliding one. `hinge` is the end of the leaf
+     * v27 (docs/engine/28): a hinged leaf instead of a sliding one. `hinge` is the end of the leaf
      * that holds the hinges (along its long side), `toward` the side it opens to; open, the leaf
      * stands at 90° and collides there. `travel` is then ignored.
      */
     swing: z.optional(z.strictObject({ hinge: z.enum(['+x', '-x', '+z', '-z']), toward: z.enum(['+x', '-x', '+z', '-z']) })),
-    /** v26: duration of the opening and closing motion as drawn (s; 0.8 when absent, 0 jumps). Visual only. */
+    /** v27: duration of the opening and closing motion as drawn (s; 0.8 when absent, 0 jumps). Visual only. */
     seconds: z.optional(num(0, 10)),
   }),
   /** v16: the number received picks a position (percent of `travel`); before, an angle over `radians`. */
@@ -478,7 +478,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 26;
+export const ROOM_SCHEMA_VERSION = 27;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -638,16 +638,24 @@ function toV25(document: Record<string, unknown>) {
 }
 
 /**
- * v25 → v26: doors gain an optional hinged leaf (`swing`) and the duration of their motion as
- * drawn (`seconds`, docs/engine/28). Only optional fields: an older room is unchanged but for its
- * version, its doors slide as before (now drawn moving instead of jumping).
+ * v25 → v26: logic blocks may be put backstage (`entity.backstage`). Only an optional field is
+ * added: an older room is unchanged but for its version, and its logic blocks stay visible.
  */
 function toV26(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 26 };
 }
 
+/**
+ * v26 → v27: doors gain an optional hinged leaf (`swing`) and the duration of their motion as
+ * drawn (`seconds`, docs/engine/28). Only optional fields: an older room is unchanged but for its
+ * version, its doors slide as before (now drawn moving instead of jumping).
+ */
+function toV27(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 27 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -686,6 +694,8 @@ function upgrade(document: Record<string, unknown>) {
  * v22 → v23 adds the light language of the level (docs/engine/24).
  * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
  * v24 → v25 adds animations: clips, virtual cameras, animation blocks and the conveyor (docs/39).
+ * v25 → v26 adds backstage logic blocks (`entity.backstage`).
+ * v26 → v27 adds hinged doors and the drawn duration of a door's motion (docs/engine/28).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -965,6 +975,13 @@ export const roomDocumentSchema = z.strictObject({
     }).check(z.refine(value => value.text !== undefined || value.artwork !== undefined, 'Texte ou image requis.'))),
     /** Generated from the floor plan: wall, floor, ceiling or lintel (moved by the plan only). */
     structure: z.optional(z.enum(['wall', 'floor', 'ceiling', 'lintel', 'door', 'pillar', 'light', 'trigger'])),
+    /**
+     * Backstage (v26): a logic block that computes like any other but has no presence in play. It
+     * is not drawn, casts nothing and cannot be aimed at; the editor still shows it. Only for the
+     * pure logic mechanisms (gates, memories, animation blocks) on a non-solid entity. Left out,
+     * the block is a visible module of the room, with its indicator: a clue the player can read.
+     */
+    backstage: z.optional(z.boolean()),
     mechanism: z.optional(mechanisms),
   })).check(z.maxLength(150)),
   floorPlan: z.optional(floorPlanSchema),
@@ -1036,6 +1053,15 @@ export const roomDocumentSchema = z.strictObject({
       }
     }));
   }
+  // Backstage: pure logic only, and nothing the robot could bump into.
+  room.entities.forEach((entity, index) => {
+    if (!entity.backstage) return;
+    if (!entity.mechanism || !logicMechanisms.includes(entity.mechanism.type)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'backstage'], message: 'Seul un bloc logique (porte, mémoire, bloc d’animation) peut être en coulisses.' });
+    } else if (entity.solid) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'backstage'], message: 'Un bloc en coulisses n’est pas solide.' });
+    }
+  });
   // Ghost Protocol: decoys never match a real answer, nor each other, once normalised.
   room.entities.forEach((entity, index) => {
     const terminal = entity.mechanism?.type === 'terminal' ? entity.mechanism : undefined;

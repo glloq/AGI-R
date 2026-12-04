@@ -39,7 +39,7 @@ const control = (id: string, label: string, position: Position, size: Position, 
   part({ id, label, position, size, color, solid: false, model, mechanism, ...(back ? { yaw: 2 } : {}) });
 /** Hidden logic gate, on the floor at the right end of the bay. */
 const gate = (id: string, label: string, type: 'or' | 'xor' | 'not', x = 0.95) =>
-  part({ id, label, position: [x, 0.01, 0.3], size: [0.05, 0.02, 0.05], color: '#444444', solid: false, mechanism: { type } });
+  part({ id, label, position: [x, 0.01, 0.3], size: [0.05, 0.02, 0.05], color: '#444444', solid: false, mechanism: { type }, backstage: true });
 /** Presence zone through the opening: the door opens while the robot is within 1.5 m of it. */
 const zone = (x: number, width: number) =>
   part({ id: 'presence', label: 'Détecteur de présence', position: [x, 0.25, 0], size: [width, 0.5, 3], color: '#75d9af', solid: false, mechanism: { type: 'zone' } });

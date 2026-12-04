@@ -84,7 +84,7 @@ it('le mouvement dessiné suit le temps de simulation et repart d’où il est',
   expect(motion.update(false, 0, 0.8)).toEqual({ progress: 0, moving: false });
 });
 
-it('le schéma v26 vérifie les gonds, et une salle v25 migre sans changement', () => {
+it('le schéma v27 vérifie les gonds, et une salle v26 migre sans changement', () => {
   const issues = (entity: Entity) => {
     const result = roomSchema.safeParse({ ...room(door()), entities: room(door()).entities.map(item => (item.id === 'door' ? entity : item)) });
     return result.success ? [] : result.error.issues.map(issue => issue.message);
@@ -92,8 +92,8 @@ it('le schéma v26 vérifie les gonds, et une salle v25 migre sans changement', 
   expect(issues(door({ hinge: '-x', toward: '+z' }))).toEqual([]);
   expect(issues(door({ hinge: '-x', toward: '+x' })).join()).toMatch(/Porte battante/);
   expect(issues(door({ hinge: '+z', toward: '+x' })).join()).toMatch(/Porte battante/);
-  const old = { ...room(door()), schemaVersion: 25 };
+  const old = { ...room(door()), schemaVersion: 26 };
   const migrated = roomSchema.parse(old);
-  expect(migrated.schemaVersion).toBe(26);
+  expect(migrated.schemaVersion).toBe(27);
   expect(migrated.entities).toEqual(room(door()).entities);
 });

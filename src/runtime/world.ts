@@ -964,6 +964,8 @@ export class World {
   }
 
   visible(entity: Entity) {
+    // A backstage logic block computes but is never there for the player.
+    if (entity.backstage) return false;
     // A hidden marking is only painted while revealed (robot lamp or its light).
     if (entity.mechanism?.type === 'decal') return this.active(entity.id);
     return entity.mechanism?.type !== 'item' || (

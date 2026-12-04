@@ -896,7 +896,7 @@ Limites du lot 22 :
 
 ## Lot 23 : portes animées, validé
 
-Demandé le 2026-12-04 (« améliorer les portes (et assembler les modèles existants ?) ; ajouter un maximum de portes possible avec animation d’ouverture et de fermeture »). Le moteur dessine maintenant chaque porte en mouvement et sait faire pivoter un vantail sur ses gonds ([docs/engine/28](engine/28-portes-animees.md), ADR 0063, schéma v26). Six modèles nouveaux complètent les portes des lots 10, 11, 14 et 22, et onze prefabs assemblent huisseries, vantaux et commandes. Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (verdicts dans la collection `verdicts-decor-23`, captures de la galerie en tête de page).
+Demandé le 2026-12-04 (« améliorer les portes (et assembler les modèles existants ?) ; ajouter un maximum de portes possible avec animation d’ouverture et de fermeture »). Le moteur dessine maintenant chaque porte en mouvement et sait faire pivoter un vantail sur ses gonds ([docs/engine/28](engine/28-portes-animees.md), ADR 0064, schéma v27). Six modèles nouveaux complètent les portes des lots 10, 11, 14 et 22, et onze prefabs assemblent huisseries, vantaux et commandes. Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (verdicts dans la collection `verdicts-decor-23`, captures de la galerie en tête de page).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
 |---|---|---|---|---|---|

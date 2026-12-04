@@ -88,6 +88,11 @@ export interface PoseHooks {
   record(candidate: Room, current: Room): Room | 'held';
   /** A key pressed in the view or in the animation panel: true when the animation mode used it. */
   key(event: KeyboardEvent): boolean;
+  /**
+   * A ring of the turn tool (or R) while a pose is recorded: true when the turn was taken as a
+   * pose, about any of the three axes and by the Rotation step, so the room is not turned.
+   */
+  turn(axis: 'x' | 'y' | 'z', degrees: number, ids: readonly string[]): boolean;
 }
 
 export interface EditorHost {
@@ -234,6 +239,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
    */
   function turnSelection(axis: Axis, steps: number) {
     if (blocked()) return;
+    // Recording a pose (mode « Animer »): the three rings turn the pose freely, not the room.
+    if (pose?.turn(axis, steps * turnStep(), group().map(item => item.id))) {
+      showSelection();
+      return;
+    }
     try {
       const quarter = group().filter(item => axis === 'y' && turnStep() % 90 !== 0 && !freelyTurnable(item));
       const turned = new Map(group().map(item => [item.id, axis !== 'y' ? tiltEntity(item, axis, steps)
@@ -657,6 +667,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     draft = room;
     past.length = future.length = 0;
     hidden.clear();
+    // Backstage logic blocks are not part of the picture: hidden until the author asks for them
+    // (eye of the scene tree, « Tout montrer »).
+    for (const item of room.entities) if (item.backstage) hidden.add(item.id);
+    applyVisibility();
     unlocked.clear();
     locked.clear();
     pinned.clear();

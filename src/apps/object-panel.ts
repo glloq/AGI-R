@@ -3,6 +3,8 @@ import type { Entity, Mechanism, Room } from '../content/room';
 import { roomSize } from '../content/room-edit';
 import { artworkIds, artworkNames, type artworkIds as ArtworkIds } from '../content/surface-materials';
 import { grabEligible, inspectorProfile, mechanismNames } from '../content/inspector-profile';
+import { logicMechanisms } from '../content/asset-kit';
+import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
 import { comparisonText, type Comparison } from '../content/signal-migration';
@@ -606,6 +608,28 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       })));
   }
 
+  /** A logic block may leave the picture: computed as before, never drawn nor aimed at in play. */
+  function backstageSection(entity: Entity) {
+    const section = el('section', {}, el('h3', {}, 'Présence en jeu'),
+      // Drawn again at once: the hint below says what the block now is.
+      checkbox('En coulisses (calculé, jamais dessiné en jeu)', Boolean(entity.backstage), on => redraw(() => update(entity.id, item => {
+        const next = { ...item };
+        if (on) {
+          next.backstage = true;
+          next.solid = false;
+          delete next.colliders;
+        } else delete next.backstage;
+        return next;
+      }), 'section[data-backstage] input')),
+      el('p', { className: 'hint' }, entity.backstage
+        ? 'Ce bloc n’existe que pour la logique : le joueur ne le voit pas. L’éditeur le cache à l’ouverture de la salle ; l’œil de l’arborescence le montre.'
+        : mechanismTraits[entity.mechanism!.type].showsState
+          ? 'Ce bloc est un module visible de la salle : son voyant s’allume quand sa sortie est vraie, le joueur peut le lire. Cochez pour le retirer de l’image.'
+          : 'Ce bloc est un module visible de la salle, sans voyant d’état (reliez-lui un « Voyant » pour montrer sa sortie). Cochez pour le retirer de l’image.'));
+    section.dataset.backstage = String(Boolean(entity.backstage));
+    return section;
+  }
+
   /**
    * A change made with a button of the panel: the panel keeps itself while one of its controls
    * has the focus, so it is drawn again at once, and the same button gets the focus back.
@@ -1027,6 +1051,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism) section = genericSection(entity, mechanism);
       else if (grabEligible(entity)) section = grabSection(entity);
       if (section) body.append(section);
+      if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
       const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
       if (driven) (section ?? body).append(driven);
       // Moved parts: their positions by step received (docs/35).

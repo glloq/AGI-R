@@ -2,13 +2,13 @@
 
 ## Lot 23 : portes animées (2026-12-04)
 
-Base `f218d95`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0063](adr/0063-portes-animees.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (collection `verdicts-decor-23`).
+Base `f218d95`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0064](adr/0064-portes-animees.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (collection `verdicts-decor-23`).
 
 **État : implémenté et testé ; les six modèles sont validés par le concepteur (six « OK », [compte rendu](reviews/2026-12-04-lot-23-nouveaux-modeles.json)). Rien n’est qualifié sur matériel.**
 
-- **Moteur (schéma v26).**
+- **Moteur (schéma v27).**
   - Toutes les portes sont dessinées en mouvement (`seconds`, 0,8 s par défaut, 0 pour le saut), sur le temps de la simulation, adouci et réversible en cours de route. La logique reste instantanée.
-  - Vantail battant (`swing` : gonds et côté d’ouverture) : quart de tour dessiné, deux boîtes de collision du même identifiant (fermée, ouverte). Migration v25 → v26 sans changement de contenu.
+  - Vantail battant (`swing` : gonds et côté d’ouverture) : quart de tour dessiné, deux boîtes de collision du même identifiant (fermée, ouverte). Migration v26 → v27 sans changement de contenu.
   - Fichiers : `src/content/door-swing.ts`, `src/rendering/door-motion.ts`, `world.ts` (corps de collision), `view.ts` (pose dessinée).
 - **Six modèles** (`assets-decor-23.ts`) : porte battante de bureau, vantail à hublot, portillon, porte de grange, rail, bouton d’ouverture. 714 triangles après faces cachées, aucune face superposée visible. Kit à 493 modèles.
 - **Onze prefabs de portes** (`door-prefabs.ts`) qui assemblent huisseries, vantaux et commandes : bureau, double va-et-vient, vitrée automatique, grange, cellule à carte, coffre à digicode, étanche, rideau, coupe-feu sur alarme, portillon, chambre froide ; `turnedPrefab` pour l’autre face d’un mur.
@@ -303,6 +303,68 @@ Base `1b570d7` (= `main`), branche `claude/eloquent-volta-838q3s`. Liste et avan
 - **Suite.**
   1. Appliquer les verdicts du lot 14, du WC (quatrième passage) et de la chenille de rechange.
   2. Ranger le catalogue par thème.
+
+## Mode « Animer » : cinq compléments, et blocs logiques en coulisses (2026-12-03)
+
+Base `d537d3a` (`main` et la branche au même commit), branche `claude/focused-turing-67w9dv`.
+
+**État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Fusionné dans `main` (`bb5eb8d`).**
+
+- **Demande.** Les cinq premiers points de la liste proposée après la revue d'ergonomie, et une question de fond : pourquoi la logique passe par des objets de la scène 3D, comment s'en servir dans une énigme, comment les retirer quand ils ne servent à rien.
+- **Blocs logiques en coulisses (schéma v26, ADR 0063, décision D40).**
+  - *Pourquoi des objets.* Le graphe de signaux relie des entités de la salle par leur identifiant ; une porte, une mémoire ou un bloc d'animation est une entité comme une autre, dessinée avec le modèle « Module logique » (15 × 13 × 15 cm). Ce choix date d'avant l'atelier d'animation, qui a réutilisé le même câblage plutôt que d'en créer un second.
+  - *Ce qui change.* Champ optionnel `backstage` d'une entité, réservé aux 16 types de logique pure (`logicMechanisms`) et refusé sur tout autre type ou sur un bloc solide. Un bloc en coulisses est simulé à l'identique ; `World.visible` le dit absent ; la vue de jeu ne construit aucun objet pour lui (`canvas[data-backstage]` donne le nombre de blocs écartés) ; l'éditeur le masque à l'ouverture de la salle par le mécanisme de masquage existant (œil de l'arborescence, « Tout montrer »). Inspecteur : « Présence en jeu » → « En coulisses ».
+  - *Par défaut.* Les blocs créés depuis « Animer » naissent en coulisses, comme ceux des scènes ANIM. Migration v25 → v26 sans effet : les salles existantes gardent leurs blocs visibles.
+  - *Défaut corrigé au passage.* Le Studio annonçait un contrôleur « invisible en jeu » alors qu'il était dessiné. Le message est maintenant exact.
+- **Les cinq compléments.**
+  1. Conflit marqué sur la piste : un « ! » sur la tête de chaque piste qui écrit la même propriété de la même cible qu'une autre, avec la règle appliquée en info-bulle ; le clic ouvre le Diagnostic.
+  2. Comportement ajouté à l'animation ouverte : choix « Le comportement va dans » (nouvelle animation, ou celle qui est ouverte), limite de pistes respectée, un seul pas d'historique.
+  3. Budget du niveau toujours visible, à droite de la ligne d'état : images par seconde que les animations demandent une fois le niveau lancé, mesurées en rejouant le niveau sans l'afficher (`rendering/animation/demand.ts`), avec la couleur des classes de coût.
+  4. Pose sur les trois axes : pendant l'enregistrement d'une pose, les anneaux X, Y et Z de l'outil de rotation écrivent la rotation de la pose, au pas « Rotation » de l'éditeur.
+  5. Timeline à 1024 × 600 : barre d'outils sur une ligne (libellés repliés sous 700 px de large), onglet « Comportements » à l'ouverture quand la salle n'a aucune animation.
+- **Défauts trouvés en vérifiant, et corrigés.**
+  - À 1366 px de large et moins, la barre du haut du Studio passe sur deux lignes et le panneau débordait de la fenêtre de 47 px : la ligne d'état était coupée. La hauteur de la barre est maintenant mesurée (`--anim-top`), le panneau plafonné à 44 % de la fenêtre. Bas de la ligne d'état mesuré : 586 px à 1024 × 600, 754 à 1366 × 768, 886 à 1440 × 900.
+  - Ajouter un comportement à une animation en cours de lecture la mettait en pause : elle continue.
+  - L'inspecteur ne se redessinait pas après avoir décoché « En coulisses ».
+- **Correction d'un chiffre publié.** L'entrée précédente et docs/39 donnaient 244,4 ko pour `session`. Il manquait un second fichier, `engine` (23,6 ko, 8,4 compressés), que `session` importait : tout joueur chargeait déjà 268,0 ko (92,9 compressés). Les deux sont aujourd'hui en un seul fichier ; docs/39 § 12.5 est corrigé avec une note datée.
+- **Mesures.**
+  - Budget observé dans la page : ventilateur seul, « Niveau : 20 images/s (continu) » ; ANIM-01 en jeu, 3 blocs écartés de l'affichage.
+  - Coût de la mesure du budget (Node, machine de développement, médiane de 5 passages) : 2 à 10 ms pour les six scènes ANIM ; 14, 20 et 41 ms pour le banc de charge à 10, 100 et 500 animations. Elle part 300 ms après le dernier changement. Non mesuré dans un navigateur ni sur matériel ancien.
+  - Poids (`npm run build`, gzip selon Vite) : `session` 268,0 → 267,2 ko (92,9 → 92,1), `engine` compris des deux côtés ; `lab-editing` 195,4 → 196,6 ko (66,1 → 66,6) ; `animation-editor` 108,2 → 113,9 ko (37,3 → 39,2), feuille de style 11,8 → 12,8 ko (3,0 → 3,2).
+- **Tests.** `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` : 128 fichiers, 1814 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **162 réussis, 0 échec** (9,4 min), lancé avant une dernière retouche d'un texte d'aide de l'inspecteur ; après cette retouche et une nouvelle construction, `tests/e2e/animation-editor.spec.ts` seul : 11 réussis (52,3 s), captures de `docs/assets/animer/` régénérées. La suite complète sur l'arbre final est celle de la CI (ligne ci-dessous).
+- **CI** sur `7d980a4` (branche, passage 47216405911) : `checks` et les sept travaux `e2e` réussis.
+- **Fusion.** `main` n'avait pas bougé depuis `d537d3a` : avance directe à `bb5eb8d`, sans commit de fusion ni conflit. CI de `main` sur `bb5eb8d` (passage 47229102942) : `checks` et les sept travaux `e2e` réussis.
+- **Limites.** Un bloc en coulisses ne peut pas porter d'indice : c'est à l'auteur de laisser en scène ceux que le joueur doit lire ; les portes ET, OU, NON et le comparateur n'ont de toute façon aucun témoin (relier un voyant). Les marques de conflit ne couvrent que l'animation ouverte. Le budget ignore les animations déclenchées par un signal et n'est pas un temps de processeur graphique. Les anneaux tournent par pas (1° au plus fin). Avec l'outil de rotation, un clic hors des anneaux sélectionne un autre objet (comportement existant). À 1366 px et moins, la page défile encore à cause des panneaux latéraux du Studio (antérieur). Non mesuré : temps GPU, matériel ancien, Firefox.
+- **Prochaines tâches** : essai par un auteur humain ; points 6 à 14 de la liste (non commencés) ; qualification matérielle inchangée.
+
+## Mode « Animer » : revue d'ergonomie, corrections et coût des préréglages (2026-12-03)
+
+Base `d331ac9` (`main`, qui contient déjà l'atelier d'animation fusionné), branche `claude/focused-turing-67w9dv`.
+
+**État : implémenté et testé (unitaire, navigateur). La revue d'ergonomie a été faite par l'agent, dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé le mode. Rien n'est qualifié sur matériel.**
+
+- **Fusion.** `main` a été synchronisée deux fois (lots de décor 1 à 9, puis 10 à 13 ; seul conflit : ce fichier) et avancée à `d331ac9` ; CI de `main` sur `d331ac9` (passage 47192160919) : `checks` et les sept travaux `e2e` réussis. Les corrections ci-dessous ont ensuite été fusionnées avec `main` (`1b570d7` : reprises des lots 10 à 13, WC et urinoir ; seul conflit : ce fichier) dans `3bf96dc`, et `main` avancée à ce commit. Sur l'arbre fusionné : typecheck, lint et build réussis ; `npm test` 126 fichiers, 1806 réussis, 2 ignorés ; `animation-editor.spec.ts` et `agir-studio.spec.ts` 46 réussis (2,6 min) ; CI de `main` sur `3bf96dc` (passage 47200880570) réussie.
+- **Méthode.** Huit parcours d'auteur joués dans la page construite (`npm run build`, puis Chromium), scène `lampe`, avec capture d'écran relue à chaque étape et décompte des gestes : premier contact et néon, ventilateur et réglages, pose à la main, déclencheur, caméras et cinématique, diagnostic et test, deux comportements à la suite, souris sur la timeline, quatre tailles de fenêtre. Les scripts ne sont pas dans le dépôt ; ce qu'ils ont établi est repris par le nouveau test de navigateur.
+- **Ce qui marche tel quel** (gestes comptés après la sélection de l'objet) : néon sur une lampe, 1 clic, et il joue ; réglage d'un paramètre, 1 champ à côté de la liste ; déclencheur par un interrupteur, 3 gestes ; deux clés d'émission à deux instants, 5 gestes ; cinématique à deux caméras et deux plans, 8 gestes ; clic sur la règle = déplacement de la tête, double-clic dans une piste = nouvelle clé ; ouverture du mode en 1 s environ (rendu logiciel).
+- **Défauts trouvés et corrigés.**
+  - Les messages du mode étaient illisibles : coincés entre les boutons, réduits à une lettre. Ils ont maintenant une ligne d'état sur toute la largeur, sous le panneau.
+  - Les barres débordaient sur trois lignes et le bouton de repli se retrouvait seul. Deux barres (lecture ; onglets et poses), une ligne chacune de 1024 × 600 à 1920 × 1080 (32 et 31 px mesurés), sans défilement horizontal.
+  - Les paramètres d'un comportement étaient à trois niveaux de profondeur (Timeline → piste → bas de l'inspecteur). Ils s'affichent à côté de la liste dès l'application, avec la boucle et « Démarre avec le niveau » ; dans l'inspecteur, le comportement et ses paramètres passent avant l'organisation de la piste.
+  - Un comportement appliqué à une lampe ne montrait rien sous la lumière de travail. La vue passe en « Lampes allumées » et le dit ; l'éclairage de la vue se règle aussi depuis les aides visuelles.
+  - Relier « Démarrer » à un interrupteur n'avait aucun effet visible tant que « Démarre avec le niveau » restait coché. La liaison le décoche dans le même pas d'historique et l'annonce ; la case est aussi dans l'onglet Logique.
+  - Changer un réglage pendant la lecture arrêtait l'aperçu (trouvé par le nouveau test). L'aperçu reprend au même instant avec la nouvelle valeur.
+  - La timeline montrait des identifiants (`neon`, `spin`) et des pistes de même nom. Les blocs portent le nom français du comportement, les têtes de piste le nom de la cible.
+  - Rien ne disait comment ajouter un plan, une action ou un événement : le message d'ajout de piste l'explique (bouton ◆ ou double-clic).
+  - Une caméra prise depuis la vue d'ensemble est hors de la salle : la bibliothèque l'indique.
+  - Huit entrées de contrôleur d'un bloc : Démarrer, Arrêter et Remettre au début restent visibles, les autres sous « Autres commandes ».
+  - L'auteur n'avait aucune indication de coût : voir ci-dessous.
+- **Coût des 21 préréglages, mesuré** (`tests/animation-preset-cost.test.ts` : un décor et une lampe allumée, clip démarré avec le niveau ; images demandées par seconde sur 20, puis après la fin) : alternance de couleurs 1,3 ; clignotement 2,0 ; chenillard 2,5 ; néon 3,9 ; scintillement 8,0 ; plateau indexé 8,5 ; vibration 12,0 ; balancier 19,3 ; pulsation, urgence et va-et-vient 19,8 ; gyrophare, ventilateur, engrenages et défilement 20,0. Mouvements qui se terminent (moyenne sur la fenêtre de mesure, 4 s au moins, mouvement compris) : fondu 5,3 ; porte 7,8 ; barrière 8,3 ; vérin 8,5 ; montée en puissance 8,8 ; plateforme 15,3 ; **0 image après la fin pour les six**. Mises à jour d'ombres : 0 par seconde pour les 21. Écritures : une par cible et par image, deux pour le gyrophare. Chaque préréglage déclare sa classe (économe < 5, modéré 5 à 13, continu > 13, ponctuel) ; le test échoue si la classe déclarée n'est pas la classe mesurée. Le Studio l'affiche par une couleur et une info-bulle.
+- **Lecture de ces chiffres.** « Propre et peu coûteux » est vrai pour les préréglages économes et ponctuels (éclairage par à-coups, portes, vérins) : la vue reste au repos entre deux changements. Un mouvement continu (ventilateur, pulsation, défilement) demande 20 images par seconde tant qu'il joue, quel que soit le réglage : c'est le plafond du rendu, pas un surcoût, mais le niveau n'est plus au repos. Le coût par image du moteur reste celui de l'entrée précédente (0,4 % d'une image pour 500 valeurs).
+- **Tests** (sur l'arbre de `abb8263`) : `npm run typecheck` réussi ; `npm run lint` réussi ; `npm test` : 126 fichiers, 1806 réussis, 2 ignorés (Blender absent) ; `npm run build` réussi ; `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **160 réussis, 0 échec** (9,3 min), dont les 9 tests de `tests/e2e/animation-editor.spec.ts` (8 auparavant). Captures de `docs/assets/animer/` régénérées par ce même fichier (`AGI_R_ANIM_SHOTS=docs/assets/animer`, 9 réussis).
+- **CI sur `abb8263`** (passage 47197226785) : `checks` et les sept travaux `e2e` réussis. Le commit de documentation qui suit ne déclenche pas la CI (`paths-ignore`).
+- **Poids** (`npm run build`, gzip selon Vite) : `animation-editor` 102,5 → 108,2 ko (gzip 35,4 → 37,3), feuille de style 11,8 ko (3,0) ; `session` et `lab-editing` inchangés (244,4 et 195,4 ko).
+- **Limites et observations non traitées.** Revue faite sans utilisateur humain et sur une seule scène d'essai pour les parcours manuels. La vue d'édition de `lampe` est très sombre sous la lumière de travail (antérieur au mode). La barre du haut du Studio passe sur deux lignes à 1366 px et moins (antérieur). À 1024 × 600, la barre d'outils de la timeline passe sur deux lignes et la poignée de repli de la bibliothèque mord sur le bord gauche de la barre de lecture (visible sur `taille-1024x600.jpg`) : utilisable, mais serré. Les têtes de piste ne marquent pas un conflit entre deux pistes ; l'onglet Diagnostic le liste. Le vocabulaire du Diagnostic reste technique. La capture de pose ne tourne qu'autour de l'axe vertical. Non mesuré : temps GPU, matériel ancien, Firefox.
+- **Prochaines tâches** : essai par un auteur humain (les dix parcours du guide, chronométrés) ; marque de conflit sur les têtes de piste ; fusion de ces corrections dans `main` sur décision ; qualification matérielle inchangée.
 
 ## WC allégé, `main` avancée (2026-12-03)
 
@@ -2251,7 +2313,6 @@ Consulter le [guide d’assemblage des mécanismes](10-mecanismes.md) pour ajout
 
 Consulter [l’audit initial et le guide de construction](13-audit-construction.md).
 
-
 ## Chargement adaptatif
 
 Le [document de conception](14-adaptive-loading.md) et son [ADR](adr/0002-demarrage-progressif.md) décrivent la tranche livrée. Le choix Économique, Automatique ou Rapide reste accessible pendant le démarrage et, pour la prochaine scène, dans les réglages du Sandbox. En cas de stockage refusé, il est conservé en mémoire dans le document. L’éditeur 2D reste sans contexte WebGL.
@@ -2261,7 +2322,6 @@ Dans les réglages du Sandbox, le modèle Léger s’applique à la prochaine sc
 [B07](https://glloq.github.io/AGI-R/#/benchmark) expose les durées, les réservations, les tailles HTTP, le retard de la boucle d’événements et les tâches longues quand elles sont disponibles. Le bouton de redémarrage permet de comparer les trois modes sans modifier les mécanismes.
 
 Restent l’application du budget à un ensemble d’assets de salle, la mesure de la mémoire décodée et GPU, le préchargement et les variantes de salles, ainsi que l’endurance et la qualification sur anciens PC. Le décodage GLB en cours reste indivisible.
-
 
 ### Mesures B07 locales
 
@@ -2282,11 +2342,9 @@ Pic de réservation de 256 220 octets par essai. Resource Timing rapporte une ta
 
 Essai d’endurance fonctionnel sous Chromium avec SwiftShader. Cinquante allers-retours entre « Interrupteur et porte » et « Réflexion et détecteur » ont effectué 100 changements de scène, avec un seul canvas actif à chaque contrôle, une seule requête GLB et aucune erreur JavaScript. La mémoire résidente n’a pas été mesurée.
 
-
 ## Validation technique du Sandbox
 
 Les 23 scènes ont des objectifs qui observent des valeurs du graphe moteur dans l’ordre attendu. Les contrôles visuels et physiques restent à confirmer manuellement. Le Sandbox exporte la couverture locale, les preuves et les observations au format JSON v1. Les résultats restent disponibles en mémoire pendant la visite. Les tests matériels, le pipeline Blender et les mesures B07 ont leurs propres protocoles. [Guide des objectifs](16-validation-sandbox.md)
-
 
 **SB‑01/SB‑08, état et rejeu (2026-11-30).** `World.snapshot()` produit un état logique complet, versionné et sérialisable : temps, robot, traction, sorties, compteurs, crans, minuteries, séquences, inventaire, pince et blocs. Le minuteur de signal ne garde plus son état dans une fermeture. `World.restore()` valide un instantané et construit un nouveau monde, ou le refuse sans application partielle : autre salle, sorties incohérentes, objets inconnus ou robot dans un solide. Les touches E, G, R et T produisent des actions typées consommées au début du tick suivant. La lecture d’une photo projetée est aussi une action. Les réponses au terminal restent immédiates pour la boîte de dialogue et sont journalisées avant le tick suivant, là où le rejeu les applique. La session journalise les ticks non vides, au plus 20 000 entrées. Le Sandbox propose « Vérifier le rejeu », qui rejoue le journal depuis l’état initial et compare l’état final, et « Exporter l’état et le rejeu » en JSON v1 avec l’empreinte de la salle. Tests : rejeu identique, poursuite identique après instantané et restauration dans les 24 scènes, refus des instantanés invalides, e2e de vérification et d’export. La caméra, la tête et la visée restent hors du journal : une photo dépend de la vue au moment de la capture.
 

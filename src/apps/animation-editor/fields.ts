@@ -12,6 +12,8 @@ export interface NumberOptions { readonly min?: number | undefined; readonly max
 const clamp = (value: number, { min = -Infinity, max = Infinity }: NumberOptions) => Math.max(min, Math.min(max, value));
 /** Numbers as an author types them: no float noise. */
 export const tidy = (value: number) => String(Number(value.toFixed(4)));
+/** The same for a sentence: a decimal comma. */
+export const spoken = (value: number) => tidy(value).replace('.', ',');
 
 export function numberInput(key: string, value: number, options: NumberOptions, change: (value: number) => void) {
   const input = el('input', { type: 'number', value: tidy(value), step: String(options.step ?? 'any'), disabled: options.disabled === true });

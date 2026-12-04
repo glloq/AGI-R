@@ -1,7 +1,7 @@
 // Atelier d’animation du Studio (docs/39, docs/40) : parcours complet, tailles de fenêtre, scènes de référence.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { approachPrompt, openFiles, selectEntity } from './helpers';
+import { approachPrompt, editorTool, frameSelection, openFiles, ROOM_SCHEMA_VERSION, selectEntity } from './helpers';
 
 /**
  * Screenshots of the interface: attached to the test, and written to AGI_R_ANIM_SHOTS when it is
@@ -217,6 +217,162 @@ test.describe('atelier d’animation', () => {
     expect(errors).toEqual([]);
   });
 
+  test('un comportement en deux gestes : réglages à côté de la liste, lampe visible, coût affiché, déclencheur qui décoche le départ automatique', async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(15_000);
+    const canvas = await animate(page, 'lampe');
+    const message = page.locator('[data-anim-message]');
+    await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+
+    // One object, one click: the list says what each behaviour costs and why one is refused.
+    await selectEntity(page, 'centre-lamp');
+    await tab(page, 'behaviours');
+    await expect(page.locator('[data-anim-preset="neon"]')).toHaveAttribute('data-cost', 'low');
+    await expect(page.locator('[data-anim-preset="fan"]')).toHaveAttribute('data-cost', 'high');
+    await expect(page.locator('[data-anim-preset="shuttle"]')).toBeDisabled();
+    await expect(page.locator('[data-anim-preset="shuttle"]')).toHaveAttribute('title', /Indisponible ici/);
+    await page.locator('[data-anim-preset="neon"]').click();
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    // A lamp shows nothing under the work light: the view lights the lamps, and says so on the line of feedback.
+    await expect(canvas).toHaveAttribute('data-edit-light', 'lit');
+    await expect(message).toContainText('créée');
+    await expect(message).toContainText('Lampes allumées');
+    expect((await message.boundingBox())!.width).toBeGreaterThan(400);
+
+    // Its settings are beside the list, and the preview follows them while it plays.
+    const side = page.locator('[data-anim-behaviour-settings]');
+    const fault = side.locator('[data-key="param.fault"]');
+    await expect(fault).toBeVisible();
+    await fault.fill('0.8');
+    await fault.press('Enter');
+    await expect(page.locator('[data-anim-track-settings] [data-key="param.fault"]')).toHaveValue('0.8');
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    // The inspector opens on the track; the timeline names whose track it is.
+    await expect(page.locator('[data-anim-inspector] > :first-child')).toHaveAttribute('data-anim-track-settings', /./);
+    await tab(page, 'timeline');
+    await expect(page.locator('[data-anim-heads] [data-anim-track]').first()).toContainText('Lampe centrale');
+    await page.locator('[data-anim-go="stop"]').click();
+
+    // A start signal on an animation that starts with the level: the box is unchecked with the link, in one undo step.
+    await tab(page, 'logic');
+    const autoplay = page.locator('[data-key="logic.autoplay"]');
+    await expect(autoplay).toBeChecked();
+    await page.locator('[data-anim-add-controller]').click();
+    const controller = page.locator('[data-anim-controller]');
+    await expect(controller.locator('[data-anim-input="pause"]')).toBeHidden();
+    await controller.locator('[data-anim-input="start"]').selectOption('lamp-switch');
+    await expect(autoplay).not.toBeChecked();
+    await expect(message).toContainText('décoché');
+    await page.locator('[data-edit-undo]').click();
+    await expect(autoplay).toBeChecked();
+    await expect(controller.locator('[data-anim-input="start"]')).toHaveValue('');
+    await controller.locator('[data-anim-more-inputs] summary').click();
+    await expect(controller.locator('[data-anim-input="pause"]')).toBeVisible();
+
+    // The lighting of the view is a setting of the mode; a camera taken from the overview is outside the room, and says so.
+    await page.locator('[data-left-tab="animations"]').click();
+    await expect(page.locator('[data-key="view.light"]')).toHaveValue('lit');
+    await page.locator('[data-key="view.light"]').selectOption('work');
+    await expect(canvas).toHaveAttribute('data-edit-light', 'work');
+    await page.locator('[data-anim-library]').getByRole('button', { name: 'Caméra depuis la vue' }).click();
+    await expect(page.locator('[data-anim-camera-outside]')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('budget du niveau, comportement ajouté à l’animation ouverte, conflit marqué sur la piste, pose sur les trois axes, contrôleur en coulisses', async ({ page }) => {
+    test.setTimeout(150_000);
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(15_000);
+    const canvas = await animate(page, 'lampe');
+    const message = page.locator('[data-anim-message]');
+    const budget = page.locator('[data-anim-budget]');
+    // No animation: no cost to show. The mode opens on the ready-made behaviours.
+    await expect(budget).toBeHidden();
+    await expect(page.locator('[data-anim-tab="behaviours"]')).toHaveAttribute('aria-selected', 'true');
+
+    // A continuous behaviour: the level's cost is measured and stays in sight.
+    await selectEntity(page, 'table-top');
+    await page.locator('[data-anim-preset="fan"]').click();
+    await expect(budget).toBeVisible();
+    await expect(budget).toHaveAttribute('data-cost', 'high');
+    expect(Number(await budget.getAttribute('data-rest'))).toBeGreaterThan(19);
+    await expect(budget).toHaveAttribute('title', /Mesuré en rejouant le niveau/);
+
+    // A second behaviour as one more track of the open animation: no new clip, same playback.
+    await page.locator('[data-key="behaviour.into"]').selectOption('open');
+    await page.locator('[data-anim-preset="pendulum"]').click();
+    await expect(message).toContainText('ajouté à « Ventilateur · Table »');
+    await expect(page.locator('[data-anim-clip] option')).toHaveCount(1);
+    await expect(page.locator('[data-anim-go="play"]')).toHaveAttribute('data-playing', 'true');
+    await page.locator('[data-anim-go="stop"]').click();
+
+    // Both tracks turn the same object: each head says so, with the rule, and leads to the diagnostic.
+    await tab(page, 'timeline');
+    const marks = page.locator('[data-anim-heads] [data-anim-conflict]');
+    await expect(marks).toHaveCount(2);
+    await expect(marks.first()).toHaveAttribute('title', /Table · Rotation : écrit aussi par la piste .* la piste la plus basse l’emporte/);
+    await marks.first().click();
+    await expect(page.locator('[data-anim-tab="diagnostic"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-anim-conflicts]')).toHaveAttribute('data-anim-conflicts', '1');
+    // One undo takes the added behaviour away, and the mark with it.
+    await page.locator('[data-edit-undo]').click();
+    await tab(page, 'timeline');
+    await expect(marks).toHaveCount(0);
+
+    // A pose about each axis: while recording, the three rings of the turn tool set the pose by the Rotation step.
+    await page.locator('[data-anim-dock] [data-anim-new]').click();
+    await page.locator('button[data-anim-record]').click();
+    await selectEntity(page, 'table-top');
+    await frameSelection(page);
+    await editorTool(page, 'Tourner');
+    await expect(canvas).toHaveAttribute('data-edit-gizmo', 'rotate');
+    const view = (await canvas.boundingBox())!;
+    const centre = [view.x + view.width / 2, view.y + view.height / 2] as const;
+    const found = new Map<string, readonly [number, number]>();
+    for (let radius = 10; radius <= 140 && found.size < 3; radius += 4) {
+      for (let angle = 0; angle < 360 && found.size < 3; angle += 12) {
+        const point = [centre[0] + radius * Math.cos(angle * Math.PI / 180), centre[1] + radius * Math.sin(angle * Math.PI / 180)] as const;
+        await page.mouse.move(point[0], point[1]);
+        const hot = /rotate:([xyz])/.exec(await canvas.getAttribute('data-edit-gizmo') ?? '')?.[1];
+        if (hot && !found.has(hot)) found.set(hot, point);
+      }
+    }
+    expect([...found.keys()].sort()).toEqual(['x', 'y', 'z']);
+    for (const axis of ['x', 'z'] as const) {
+      await page.mouse.click(...found.get(axis)!);
+      await expect(message).toContainText(`rotation ${axis.toUpperCase()} de +10°`);
+    }
+    await page.keyboard.press('Enter');
+    await expect(message).toContainText('clé(s) posée(s)');
+    await page.locator('button[data-anim-record]').click();
+
+    // A controller is added backstage: it is in the document, not in the picture.
+    await tab(page, 'logic');
+    await page.locator('[data-anim-add-controller]').click();
+    await expect(message).toContainText('en coulisses');
+    type Piece = Exported['entities'][number] & { backstage?: boolean; yaw?: number; tilt?: number[]; angle?: number };
+    const room = JSON.parse(await exportRoom(page)) as Omit<Exported, 'entities'> & { schemaVersion: number; entities: Piece[] };
+    expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
+    const block = room.entities.find(entity => entity.mechanism?.type === 'animation')!;
+    expect(block.backstage).toBe(true);
+    // The pose is in the clip; the room itself was not turned.
+    const posed = room.animations.clips.at(-1)!.tracks.find(track => track.property === 'transform.rotation')!;
+    expect(posed.keys![0]!.v).toEqual([10, 0, 10]);
+    const table = room.entities.find(entity => entity.id === 'table-top')!;
+    expect([table.yaw, table.tilt, table.angle]).toEqual([undefined, undefined, undefined]);
+    // Hidden in the edit view (the tree's eye shows it), and left out of the game.
+    await page.locator('[data-left-tab="tree"]').click();
+    await page.locator('[data-tree-filter]').fill(block.id);
+    await expect(page.locator(`[data-tree-item="${block.id}"] .scene-tree-eye`).first()).toHaveAttribute('data-hidden', 'true');
+    await page.locator('[data-edit-mode]').click();
+    await expect(page.locator('.studio-shell')).toHaveAttribute('data-animate', 'test');
+    await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '1');
+    expect(errors).toEqual([]);
+  });
+
   test('l’aperçu ne modifie pas la salle : lecture, déplacement de la tête, arrêt, puis export identique', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto('./?page=sandbox&scene=anim-cellule');
@@ -243,6 +399,8 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     const page = await context.newPage();
     const canvas = await animate(page, 'anim-cellule');
     await page.locator('[data-anim-clip]').selectOption('cycle');
+    // A room that has animations opens on the timeline.
+    await expect(page.locator('[data-anim-tab="timeline"]')).toHaveAttribute('aria-selected', 'true');
     // Transport, record and tabs are reachable; the view keeps a usable height; the page does not scroll sideways.
     for (const selector of ['[data-anim-go="play"]', 'button[data-anim-record]', '[data-anim-tab="diagnostic"]', '[data-anim-collapse]']) {
       await expect(page.locator(selector)).toBeVisible();
@@ -251,9 +409,22 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     expect(view.height).toBeGreaterThanOrEqual(190);
     expect(view.width).toBeGreaterThan(300);
     const timeline = (await page.locator('[data-anim-timeline]').boundingBox())!;
-    expect(timeline.width).toBeGreaterThan(width < 1200 ? 380 : 250);
+    expect(timeline.width).toBeGreaterThan(width < 1300 ? 380 : 250);
+    // Each bar of the dock holds on one line, and the line of feedback is in sight under the panes.
+    for (const bar of await page.locator('[data-anim-dock] .anim-bar').all()) expect((await bar.boundingBox())!.height).toBeLessThan(40);
+    await expect(page.locator('[data-anim-message]')).toBeVisible();
+    // The dock ends inside the window whatever stands above the view, the timeline's tools hold on one line, and the handles of the side panels stand beside the view.
+    const status = (await page.locator('.anim-status').boundingBox())!;
+    expect(status.y + status.height).toBeLessThanOrEqual(height);
+    await tab(page, 'timeline');
+    expect((await page.locator('.anim-tools').boundingBox())!.height).toBeLessThan(40);
+    const dockTop = (await page.locator('[data-anim-dock]').boundingBox())!.y;
+    for (const edge of await page.locator('.studio-edge').all()) {
+      const box = (await edge.boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(dockTop);
+    }
     // On a narrow window the library is folded to leave the room to the view and the timeline; its edge button brings it back.
-    if (width < 1200) {
+    if (width < 1300) {
       await expect(page.locator('.studio-shell')).toHaveAttribute('data-hide-left', '');
       await page.locator('[data-toggle-panel="left"]').click();
       await expect(page.locator('[data-anim-clip-row]').first()).toBeVisible();
@@ -265,6 +436,10 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     await page.locator('[data-anim-collapse]').click();
     await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'true');
     expect((await canvas.boundingBox())!.height).toBeGreaterThan(view.height);
+    // …and unfolds from the same button.
+    await page.locator('[data-anim-collapse]').click();
+    await expect(page.locator('[data-anim-dock]')).toHaveAttribute('data-collapsed', 'false');
+    await expect(page.locator('[data-anim-tab="timeline"]')).toBeVisible();
     await context.close();
   });
 }
@@ -302,6 +477,8 @@ test('en jeu, la mise sous tension d’ANIM-01 joue sa séquence et révèle la 
   await page.goto('./?page=sandbox&scene=anim-eclairage');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
+  // Its three animation blocks are backstage: they drive the sequence, none is drawn.
+  await expect(canvas).toHaveAttribute('data-backstage', '3');
   await canvas.focus();
   await approachPrompt(page, Math.atan2(1.2, 0.8), 'Mise sous tension');
   await page.keyboard.press('e');
@@ -309,4 +486,27 @@ test('en jeu, la mise sous tension d’ANIM-01 joue sa séquence et révèle la 
   await expect(canvas).toHaveAttribute('data-animation-clips', 'allumage:done alarme:idle', { timeout: 20_000 });
   await expect(page.locator('[data-trace]')).toContainText('consigne · actif');
   await expect(page.locator('[data-trace]')).toContainText('work-light · actif');
+});
+
+test('un bloc logique en coulisses est caché dans l’éditeur, se remet en scène depuis l’inspecteur, et le jeu suit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./?page=sandbox&scene=anim-eclairage');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-backstage', '3');
+  await page.locator('[data-edit-mode]').click();
+  // The editor hides backstage blocks when it opens the room; the tree lists them, eye closed.
+  await page.locator('[data-left-tab="tree"]').click();
+  await page.locator('[data-tree-filter]').fill('alarm');
+  await expect(page.locator('[data-tree-item="alarm"] .scene-tree-eye').first()).toHaveAttribute('data-hidden', 'true');
+  await page.locator('[data-tree-filter]').fill('');
+  await selectEntity(page, 'alarm');
+  const presence = page.locator('section[data-backstage]');
+  await expect(presence).toHaveAttribute('data-backstage', 'true');
+  await expect(presence.locator('input[type="checkbox"]')).toBeChecked();
+  // Unchecked, it is a visible module of the room again: one block less is kept out of the game's picture.
+  await presence.locator('input[type="checkbox"]').uncheck();
+  await expect(page.locator('section[data-backstage]')).toHaveAttribute('data-backstage', 'false');
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-backstage', '2');
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-animation-clips', 'allumage:idle alarme:idle');
 });

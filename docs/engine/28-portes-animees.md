@@ -1,19 +1,19 @@
 # 28 — Portes animées : mouvement dessiné et vantaux battants
 
-Date : 2026-12-04. Décision : [ADR 0063](../adr/0063-portes-animees.md). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles et prefabs : lot 23 de [docs/38](../38-nouveaux-assets-decor.md).
+Date : 2026-12-04. Décision : [ADR 0064](../adr/0064-portes-animees.md). Contrats en vigueur que ce document précise : [03 Performance](../03-performance.md), [10 Mécanismes](../10-mecanismes.md). Modèles et prefabs : lot 23 de [docs/38](../38-nouveaux-assets-decor.md).
 
 **État : implémenté et testé (rendu logiciel). Non qualifié sur matériel.**
 
 ## 1. Ce qui change
 
-Avant ce lot, une porte (`door`) sautait de sa place fermée à sa place ouverte (`position + travel`) au tick où son entrée `in` changeait. Deux ajouts, tous deux optionnels (schéma v26) :
+Avant ce lot, une porte (`door`) sautait de sa place fermée à sa place ouverte (`position + travel`) au tick où son entrée `in` changeait. Deux ajouts, tous deux optionnels (schéma v27) :
 
 | Champ | Valeurs | Effet |
 |---|---|---|
 | `seconds` | 0 à 10 s, 0,8 par défaut | Durée du mouvement **dessiné** ; 0 garde le saut |
 | `swing` | `{ hinge, toward }`, chacun parmi `+x`, `-x`, `+z`, `-z` | Le vantail pivote d’un quart de tour autour de l’arête verticale `hinge`, vers le côté `toward`, au lieu de coulisser de `travel` |
 
-Une salle v25 migre en v26 sans autre changement que sa version : ses portes coulissent comme avant, désormais dessinées en mouvement.
+Une salle v26 migre en v27 sans autre changement que sa version : ses portes coulissent comme avant, désormais dessinées en mouvement.
 
 ## 2. Règles
 

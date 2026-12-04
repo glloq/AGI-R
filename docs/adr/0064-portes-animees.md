@@ -1,4 +1,4 @@
-# ADR 0063 — Portes animées : logique instantanée, mouvement dessiné, vantail battant en deux boîtes
+# ADR 0064 — Portes animées : logique instantanée, mouvement dessiné, vantail battant en deux boîtes
 
 Date : 2026-12-04. Statut : accepté, implémenté et testé (rendu logiciel) ; non qualifié matériel. Détail : [docs/engine/28](../engine/28-portes-animees.md).
 
@@ -10,7 +10,7 @@ Les portes sautaient d’un état à l’autre. Le concepteur demande des portes
 
 1. **La logique reste instantanée** ; la vue dessine le mouvement sur `seconds` (0,8 s par défaut) du temps de la simulation, adouci, réversible en cours de route.
 2. **Un vantail battant (`swing`) ne tourne que d’un quart de tour** : ouvert, il redevient une boîte alignée. Ses deux états sont deux corps de collision du même identifiant, déplacés par la règle ordinaire des portes (l’un part sous le sol, l’autre en revient).
-3. **Schéma v26**, champs optionnels, migration sans changement de contenu.
+3. **Schéma v27**, champs optionnels, migration sans changement de contenu.
 
 ## Écarté
 

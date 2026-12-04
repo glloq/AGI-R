@@ -10,10 +10,11 @@ import type { Entity, Room } from '../../content/room';
 import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import type { CameraPose } from '../../runtime/animation/engine';
+import type { EditLight } from '../../rendering/view';
 import { button, el } from '../dom';
 import { icon } from '../icons';
 import type { PoseHooks } from '../sandbox-editor';
-import { tidy } from './fields';
+import { spoken, tidy } from './fields';
 import { buildGuides } from './guides';
 import { mountInspector } from './inspector';
 import { mountLibrary } from './library';
@@ -21,6 +22,8 @@ import { mountBehaviours, mountDiagnostics, mountLogic } from './panes';
 import { AnimationPreview, type PreviewMode } from './preview';
 import { ROW, RULER, Timeline, type TimelineRow } from './timeline';
 import type { Aid, Editor, Session, Workbench } from './workbench';
+import { trackConflicts } from './conflicts';
+import { mountBudget } from './budget';
 
 /** What the Lab gives the animation mode: its editor, its running session and a way to replay the room. */
 export interface AnimationEditorHost {
@@ -29,6 +32,8 @@ export interface AnimationEditorHost {
   session(): Session;
   /** Plays the room again from its start (test tools). */
   restart(): void;
+  /** How the edit view is lit (the same setting as « Réglages niveau » › « Ambiance »). */
+  readonly editLight: { get(): EditLight; set(mode: EditLight): void };
 }
 
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
@@ -71,22 +76,21 @@ const markup = `
       <button type="button" class="has-icon" data-anim-loop aria-pressed="false" aria-label="Boucle" title="Lecture en boucle (réglage de l’animation)">${icon('loop')}</button>
     </span>
     <label class="anim-time" title="Tête de lecture, en secondes de l’animation"><input type="number" data-anim-time min="0" step="0.05" value="0" aria-label="Tête de lecture (s)"><span data-anim-duration>/ 0 s</span></label>
-    <label class="anim-speed" title="Vitesse de l’aperçu (la vitesse de l’animation en jeu se règle dans l’inspecteur)">Aperçu <select data-anim-speed aria-label="Vitesse de l’aperçu">${SPEEDS.map(value => `<option value="${value}"${value === '1' ? ' selected' : ''}>× ${value.replace('.', ',')}</option>`).join('')}</select></label>
+    <label class="anim-speed" title="Vitesse de l’aperçu (la vitesse de l’animation en jeu se règle dans l’inspecteur)"><select data-anim-speed aria-label="Vitesse de l’aperçu">${SPEEDS.map(value => `<option value="${value}"${value === '1' ? ' selected' : ''}>× ${value.replace('.', ',')}</option>`).join('')}</select></label>
+    <span class="anim-gap"></span>
+    <button type="button" class="has-icon" data-anim-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </header>
   <div class="anim-bar anim-bar-pose">
+    <span class="anim-tabs" role="tablist" aria-label="Volets du panneau d’animation">${tabs.map(([id, label, title]) => `<button type="button" role="tab" data-anim-tab="${id}" aria-selected="false" title="${title}">${label}</button>`).join('')}</span>
+    <span class="anim-gap"></span>
     <span class="anim-record" role="group" aria-label="Capture de pose">
       <button type="button" class="has-icon" data-anim-record aria-pressed="false" title="Enregistrer : déplacer, tourner ou redimensionner un objet dans la vue règle sa pose à la tête de lecture, sans changer la salle">${icon('record')}<span>Enregistrer</span></button>
-      <label class="anim-check" title="Chaque manipulation pose aussitôt sa clé. Désactivé par défaut : une pose attend « Poser une clé »."><input type="checkbox" data-anim-autokey><span>Clé auto</span></label>
+      <label class="anim-check" title="Clé automatique : chaque manipulation pose aussitôt sa clé. Désactivée par défaut : une pose attend « Poser une clé »."><input type="checkbox" data-anim-autokey><span>Auto</span></label>
       <button type="button" class="has-icon" data-anim-key title="Écrit la pose en attente comme clés à la tête de lecture (Entrée)">${icon('key')}<span>Poser une clé</span></button>
-      <button type="button" data-anim-cancel-pose title="Abandonne la pose en attente (Échap)" hidden>Annuler la pose</button>
+      <button type="button" class="has-icon" data-anim-cancel-pose aria-label="Annuler la pose" title="Abandonne la pose en attente (Échap)" hidden>${icon('close')}</button>
     </span>
     <button type="button" class="has-icon" data-anim-camera-view aria-pressed="false" title="Regarder l’aperçu par la piste « Caméra » de l’animation" hidden>${icon('camera')}<span>Vue caméra</span></button>
-    <select data-anim-preview-mode aria-label="Mode d’aperçu" title="Isolé : seule l’animation ouverte joue. Synchronisé : les animations qui démarrent avec le niveau jouent avec elle.">
-      <option value="isolated">Aperçu isolé</option><option value="synchronised">Aperçu synchronisé</option>
-    </select>
-    <p class="anim-message" data-anim-message role="status"></p>
-    <span class="anim-tabs" role="tablist" aria-label="Volets du panneau d’animation">${tabs.map(([id, label, title]) => `<button type="button" role="tab" data-anim-tab="${id}" aria-selected="false" title="${title}">${label}</button>`).join('')}</span>
-    <button type="button" class="has-icon" data-anim-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
+    <button type="button" class="has-icon" data-anim-preview-mode aria-pressed="false" aria-label="Aperçu synchronisé" title="Aperçu synchronisé : les animations qui démarrent avec le niveau jouent avec l’animation ouverte. Relâché : elle joue seule.">${icon('chain')}</button>
   </div>
   <div class="anim-body" data-anim-body>
     <div class="anim-pane" data-anim-pane="behaviours" role="tabpanel" hidden></div>
@@ -99,7 +103,7 @@ const markup = `
         <button type="button" data-anim-do="reverse" title="Inverser les éléments choisis dans leur intervalle">Inverser</button>
         <button type="button" class="has-icon" data-anim-do="delete" aria-label="Supprimer" title="Supprimer les éléments choisis (Suppr)">${icon('trash')}</button>
         <span class="anim-gap"></span>
-        <label title="Pas d’aimantation des clés et de la tête de lecture">Aimant <select data-anim-snap aria-label="Aimantation">${SNAPS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+        <label title="Pas d’aimantation des clés et de la tête de lecture"><span class="anim-label">Aimant </span><select data-anim-snap aria-label="Aimantation">${SNAPS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
         <button type="button" class="has-icon" data-anim-do="zoom-out" aria-label="Dézoomer" title="Dézoomer (Ctrl+molette)">${icon('zoomOut')}</button>
         <button type="button" class="has-icon" data-anim-do="zoom-in" aria-label="Zoomer" title="Zoomer (Ctrl+molette)">${icon('zoomIn')}</button>
         <button type="button" class="has-icon" data-anim-do="fit" aria-label="Tout voir" title="Ajuster : toute l’animation dans la largeur">${icon('fit')}</button>
@@ -111,6 +115,10 @@ const markup = `
     </div>
     <div class="anim-pane" data-anim-pane="logic" role="tabpanel" hidden></div>
     <div class="anim-pane" data-anim-pane="diagnostic" role="tabpanel" hidden></div>
+  </div>
+  <div class="anim-status">
+    <p class="anim-message" data-anim-message role="status"></p>
+    <button type="button" class="anim-budget" data-anim-budget hidden></button>
   </div>`;
 
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((value, index) => Math.abs(value - b[index]!) < 1e-6);
@@ -436,6 +444,37 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       queueMicrotask(() => { report('Pose en attente : « Poser une clé » (Entrée) l’enregistre à la tête de lecture, « Annuler la pose » (Échap) l’abandonne.'); render(); });
       return 'held';
     },
+    turn(axis, degrees, ids) {
+      const open = clip();
+      const current = room();
+      if (!recording || !open || !current) return false;
+      const linked = new Set(current.links.map(link => link.to));
+      const index = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+      let refused: string | undefined;
+      let captured = 0;
+      for (const id of ids) {
+        const entity = bench.entity(id);
+        if (!entity) continue;
+        const reason = properties['transform.rotation'].unavailable(entity, linked.has(id));
+        if (reason) { refused ??= `« ${entity.label} » : ${reason}`; continue; }
+        const next = [...valueOf(id, 'transform.rotation') as readonly number[]];
+        next[index] = round3(next[index]! + degrees);
+        hold(id, 'transform.rotation', next);
+        captured++;
+      }
+      // The room is left as it is either way: while recording, a ring never turns the document.
+      if (!captured) { report(refused ?? 'Rien à tourner.'); return true; }
+      if (autoKey) {
+        const posed = keyPose(open, pending, time);
+        pending.clear();
+        if (posed) changeClip(() => posed, `Clé posée à ${tidy(time)} s (clé auto).`);
+        return true;
+      }
+      rebuildPreview();
+      report(`Pose en attente (rotation ${axis.toUpperCase()} de ${degrees > 0 ? '+' : ''}${spoken(degrees)}°) : « Poser une clé » (Entrée) l’enregistre, « Annuler la pose » (Échap) l’abandonne.`);
+      render();
+      return true;
+    },
     key(event) {
       const key = event.key;
       const ctrl = event.ctrlKey || event.metaKey;
@@ -541,7 +580,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     activeTrack: () => activeTrack,
     snap: () => prefs.snap,
     clipDuration: id => findClip(room()?.animations, id)?.duration,
-    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : findClip(room()?.animations, id)?.label) ?? id,
+    label: (kind, id) => (kind === 'camera' ? animations().cameras.find(item => item.id === id)?.label : kind === 'behaviour' ? findBehaviour(id)?.label : findClip(room()?.animations, id)?.label) ?? id,
     scrub: at => { if (preview?.running) preview.pause(); seek(at, true); },
     select,
     move: delta => {
@@ -651,7 +690,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!made) return;
     const added = made;
     const base = nextAnimations ?? animations();
-    if (changeAnimations(updateClip(base, current.id, item => addTrack(item, added)), `Piste « ${trackTitle(added)} » ajoutée.`)) setTrack(added.id);
+    if (changeAnimations(updateClip(base, current.id, item => addTrack(item, added)), `Piste « ${trackTitle(added)} » ajoutée${added.type === 'behaviour' || added.type === 'sub' ? '.' : ` : son bouton ◆, ou un double-clic dans la piste, y pose ${added.type === 'camera' ? 'un plan' : added.type === 'robot' ? 'une action' : added.type === 'events' ? 'un événement' : 'une clé'} à la tête de lecture.`}`)) setTrack(added.id);
   }
 
   function setTrack(id: string | undefined) {
@@ -691,6 +730,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     select,
     seek,
     changeClip, changeAnimations, changeRoom,
+    hideInView: ids => editor.setHidden(ids, true),
     keyValue(entities, property, value) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
@@ -707,6 +747,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       prefs.aids[name] = value;
       savePrefs();
       drawGuides();
+    },
+    editLight: () => lab.editLight.get(),
+    setEditLight(mode) {
+      lab.editLight.set(mode);
+      render();
+    },
+    lightsFor(targets) {
+      if (lab.editLight.get() !== 'work' || !targets.some(target => target.mechanism?.type === 'light')) return false;
+      lab.editLight.set('lit');
+      return true;
     },
     lookThrough(camera) {
       looking = camera;
@@ -730,7 +780,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   };
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
-  const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, play);
+  const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, () => { if (!preview?.running) play(); });
   const logicPane = mountLogic(q('[data-anim-pane="logic"]'), bench);
   const diagnostics = mountDiagnostics(q('[data-anim-pane="diagnostic"]'), bench, {
     playing: () => !editor.editing,
@@ -788,7 +838,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const cameraButton = q<HTMLButtonElement>('[data-anim-camera-view]');
     cameraButton.hidden = !editing || !current?.tracks.some(item => item.type === 'camera');
     cameraButton.setAttribute('aria-pressed', String(cameraView));
-    q<HTMLSelectElement>('[data-anim-preview-mode]').disabled = !editing;
+    q<HTMLButtonElement>('[data-anim-preview-mode]').disabled = !editing;
     q<HTMLSelectElement>('[data-anim-speed]').disabled = !editing;
     shell.dataset.animRecording = String(recording && editing);
     const tab = shownTab();
@@ -816,6 +866,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function renderHeads() {
     heads.replaceChildren(el('div', { className: 'anim-head-ruler' }, clip() ? `${clip()!.tracks.length}/${ANIMATION_LIMITS.tracks} pistes` : ''));
+    const current = room();
+    const conflicts = current && clipId ? trackConflicts(current, clipId, bench.entityLabel) : undefined;
     for (const item of rows()) {
       if (item.kind === 'group') {
         const fold = button(`${item.collapsed ? '▸' : '▾'} ${item.name}`, () => { if (item.collapsed) folded.delete(item.name); else folded.add(item.name); renderHeads(); timeline.invalidate(); }, 'Replier ou déplier ce groupe de pistes');
@@ -836,15 +888,28 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         return node;
       };
       const without = (source: AnimationTrack, key: 'solo' | 'locked') => { const rest = { ...source }; delete rest[key]; return rest; };
+      // Two tracks may write the same property: the name says whose, and what kind of track it is.
+      const targeted = current.type === 'keys' || current.type === 'behaviour';
+      const whose = !targeted || current.label ? '' : current.targets.length === 1 ? bench.entityLabel(current.targets[0]!) : `${current.targets.length} objets`;
       const name = button(trackTitle(current), () => setTrack(current.id),
-        current.type === 'keys' || current.type === 'behaviour' ? current.targets.map(bench.entityLabel).join(', ') : trackTitle(current));
+        targeted ? `${current.type === 'behaviour' ? `Comportement « ${findBehaviour(current.behaviour)?.label ?? current.behaviour} »` : 'Clés'} · ${current.targets.map(bench.entityLabel).join(', ')}` : trackTitle(current));
       name.className = 'anim-head-name';
+      if (whose) name.append(el('small', {}, ` · ${whose}`));
       line.append(
         flag('Muette', 'M', !current.enabled, 'Muette : la piste est gardée mais ne joue pas', source => ({ ...source, enabled: !source.enabled })),
         flag('Solo', 'S', current.solo === true, 'Solo : seules les pistes solo jouent', source => (source.solo ? without(source, 'solo') : { ...source, solo: true })),
         flag('Verrou', 'V', current.locked === true, 'Verrouillée : la piste ne se modifie plus', source => (source.locked ? without(source, 'locked') : { ...source, locked: true })),
         name,
       );
+      const clash = conflicts?.get(current.id);
+      if (clash) {
+        // Another track writes the same property: said where the author looks, not only in Diagnostic.
+        const mark = button('!', () => showTab('diagnostic'), `${clash.join('\n')}\nClic : ouvrir le diagnostic.`);
+        mark.className = 'anim-flag anim-conflict';
+        mark.dataset.animConflict = String(clash.length);
+        mark.setAttribute('aria-label', `Conflit d’écriture : ${clash.join(' ')}`);
+        line.append(mark);
+      }
       if (current.type !== 'behaviour' && current.type !== 'sub') {
         const add = button('◆', () => addItemAt(current.id, time), 'Ajouter une clé ou un élément à la tête de lecture');
         add.className = 'anim-flag';
@@ -859,6 +924,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function render() {
     if (!on) return;
+    budget.refresh();
     renderBar();
     renderHeads();
     timeline.invalidate();
@@ -893,7 +959,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         }
         for (const id of [...pending.keys()]) if (!current.entities.some(entity => entity.id === id)) pending.delete(id);
         editor.setPose(hooks);
+        // A setting changed while the preview played: it goes on from the same instant, with the new value.
+        const resume = preview?.running === true && !pending.size;
         rebuildPreview();
+        if (resume && preview && clip()) {
+          preview.play(clipId!, prefs.mode);
+          wasRunning = true;
+        }
         clearInterval(poll);
         poll = 0;
       } else {
@@ -948,10 +1020,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     speed = Number((event.target as HTMLSelectElement).value) || 1;
     if (preview) preview.speed = speed;
   };
-  const modeSelect = q<HTMLSelectElement>('[data-anim-preview-mode]');
-  modeSelect.value = prefs.mode;
-  modeSelect.onchange = () => {
-    prefs.mode = modeSelect.value === 'synchronised' ? 'synchronised' : 'isolated';
+  const modeToggle = q<HTMLButtonElement>('[data-anim-preview-mode]');
+  modeToggle.setAttribute('aria-pressed', String(prefs.mode === 'synchronised'));
+  modeToggle.onclick = () => {
+    prefs.mode = prefs.mode === 'synchronised' ? 'isolated' : 'synchronised';
+    modeToggle.setAttribute('aria-pressed', String(prefs.mode === 'synchronised'));
+    report(prefs.mode === 'synchronised' ? 'Aperçu synchronisé : les animations qui démarrent avec le niveau jouent aussi.' : 'Aperçu isolé : seule l’animation ouverte joue.');
     savePrefs();
     if (editor.editing) rebuildPreview();
     render();
@@ -972,14 +1046,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     render();
   };
   const tabButtons = [...dock.querySelectorAll<HTMLButtonElement>('[data-anim-tab]')];
+  const budget = mountBudget(q<HTMLButtonElement>('[data-anim-budget]'), room, () => showTab('diagnostic'));
+  function showTab(tab: Tab) {
+    prefs.tab = tab;
+    if (prefs.collapsed) setCollapsed(false);
+    savePrefs();
+    render();
+    if (tab === 'timeline') timeline.invalidate();
+  }
   for (const control of tabButtons) {
-    control.onclick = () => {
-      prefs.tab = control.dataset.animTab as Tab;
-      if (prefs.collapsed) setCollapsed(false);
-      savePrefs();
-      render();
-      if (prefs.tab === 'timeline') timeline.invalidate();
-    };
+    control.onclick = () => showTab(control.dataset.animTab as Tab);
     control.addEventListener('keydown', event => {
       const index = tabButtons.indexOf(control);
       const next = event.key === 'ArrowRight' ? (index + 1) % tabButtons.length : event.key === 'ArrowLeft' ? (index + tabButtons.length - 1) % tabButtons.length : -1;
@@ -1003,6 +1079,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const applyLayout = () => {
     const height = prefs.collapsed ? 46 : Math.max(160, Math.min(Math.round(window.innerHeight * 0.7), prefs.height));
     shell.style.setProperty('--anim-height', `${height}px`);
+    // What stands above the view is measured, not assumed: the Studio's top bar wraps on a narrow
+    // window, and the dock must still end inside it (19 px: the gap above the dock and the page's foot).
+    const stage = shell.querySelector<HTMLElement>('.studio-center .stage');
+    if (stage) shell.style.setProperty('--anim-top', `${Math.round(stage.getBoundingClientRect().top + window.scrollY) + 19}px`);
     dock.dataset.collapsed = String(prefs.collapsed);
     const collapse = q<HTMLButtonElement>('[data-anim-collapse]');
     collapse.innerHTML = icon(prefs.collapsed ? 'up' : 'down');
@@ -1066,12 +1146,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       dock.hidden = false;
       inspectorRoot.hidden = false;
       applyLayout();
+      // A room without any animation opens on the ready-made behaviours: the shortest way to a first one.
+      if (!room()?.animations?.clips.length) prefs.tab = 'behaviours';
       shownRoom = undefined;
       wasEditing = undefined;
       leftTab.click();
       // Narrow window (old laptops): the library folds so the view and the timeline keep their
       // width. Its edge button brings it back; the user's own choice of panels is not rewritten.
-      foldedLibrary = window.innerWidth < 1200 && !shell.hasAttribute('data-hide-left');
+      foldedLibrary = window.innerWidth < 1300 && !shell.hasAttribute('data-hide-left');
       if (foldedLibrary) foldLibrary(true);
       sync();
       timeline.fit();
@@ -1109,6 +1191,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     delete shell.dataset.animate;
     delete shell.dataset.animRecording;
     shell.style.removeProperty('--anim-height');
+    shell.style.removeProperty('--anim-top');
     if (leftTab.getAttribute('aria-selected') === 'true') host.querySelector<HTMLButtonElement>('[data-left-tab="catalog"]')!.click();
     message.textContent = '';
   }
@@ -1128,6 +1211,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       clearTimeout(inspectorTimer);
       clearTimeout(guideTimer);
       timeline.dispose();
+      budget.dispose();
       dock.replaceChildren();
       libraryRoot.replaceChildren();
       inspectorRoot.replaceChildren();
