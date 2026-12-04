@@ -32,6 +32,13 @@
 .auto-field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; min-width: 0; }
 .auto-rule { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 6px; border: 1px solid #33485a; border-radius: 6px; background: #101c25; min-width: 0; }
 .auto-spring { flex: 1 1 0; }
+/* While the level plays: the commands of the game, then those of the node picked in the graph. */
+/* Its commands flow in the bar one by one, so a narrow bar wraps between them and not around them. */
+.auto-test { display: contents; }
+.auto-node { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid #33485a; border-radius: 6px; background: #101c25; min-width: 0; }
+.auto-node strong { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auto-node-value { min-width: 4.5em; color: #e8c58a; white-space: nowrap; }
+.auto-node input { width: 5.5em; height: 26px; padding: 2px 4px; box-sizing: border-box; font-size: .8rem; }
 .auto-bar [aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
 .auto-body { position: relative; flex: 1 1 0; min-height: 0; }
 .auto-graph { display: block; width: 100%; height: 100%; outline: none; touch-action: none; cursor: default; }
@@ -44,6 +51,17 @@
 .auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
 /* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
 .auto-dock { container-type: inline-size; }
+/* The sentence takes its own row under the tools as soon as both no longer fit on one. */
+@container (max-width: 1320px) {
+  .auto-rule { order: 9; flex: 1 1 100%; }
+  .auto-rule select { max-width: 320px; }
+}
+@container (max-width: 1000px) {
+  .auto-bar [data-auto-pause] span, .auto-bar [data-auto-step] span { display: none; }
+  .auto-bar select[data-auto-play], .auto-bar select[data-auto-group] { max-width: 150px; }
+  .auto-node strong { max-width: 130px; }
+  .auto-rule select { max-width: 200px; }
+}
 @container (max-width: 820px) {
   .auto-bar [data-auto-cut] span { display: none; }
   .auto-bar select { max-width: 150px; }

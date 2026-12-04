@@ -88,14 +88,15 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await page.locator('[data-auto-link]').click();
   await expect(graph).toHaveAttribute('data-edges', '2');
   await expect(graph).toHaveAttribute('data-groups', '2');
-  await expect(status).toContainText('« Interrupteur de la lampe » commande');
+  await expect(status).toContainText('Quand « Interrupteur de la lampe » est actif : Envoyer à « ');
   // The lamp is already commanded: the rule offers both sources (AND), either (OR), or the new one alone.
   await page.locator('[data-auto-from]').selectOption(inverter);
   await page.locator('[data-auto-to]').selectOption('centre-lamp/in');
   await expect(page.locator('[data-auto-gate]')).toBeVisible();
   await page.locator('[data-auto-gate]').selectOption('or');
   await page.locator('[data-auto-link]').click();
-  await expect(status).toContainText('une porte OU a été ajoutée en coulisses');
+  // The rule is read back in words: the inverter says its source is inactive.
+  await expect(status).toContainText('Quand « Interrupteur de la lampe » est inactif ou « Interrupteur de la lampe » est actif : Allumer « Lampe centrale ». Une porte OU a été ajoutée en coulisses');
   await expect(graph).toHaveAttribute('data-nodes', '6');
   await expect(graph).toHaveAttribute('data-edges', '4');
   await shot(page, testInfo, '01-graphe');
@@ -215,4 +216,211 @@ test('atelier « Automatiser » : une scène câblée s’ouvre en énigmes, à 
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(Number(await graph.getAttribute('data-draw-ms'))).toBeLessThan(50);
   }
+});
+
+/** Opens the atelier on a scene of the Lab, in the editor. */
+async function openAtelier(page: Page, scene: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`./?page=sandbox&scene=${scene}`);
+  await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
+  await page.locator('[data-edit-mode]').click();
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Automatiser' }).click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });
+}
+/** What the graph says of itself, and a click on a node wherever it stands (the graph is scrolled to it). */
+function graphOf(page: Page) {
+  const graph = page.locator('[data-auto-graph]');
+  const read = async <T>(name: string) => {
+    await graph.dispatchEvent('diagnostic');
+    return JSON.parse((await graph.getAttribute(name))!) as T;
+  };
+  const ports = () => read<Ports>('data-ports');
+  const place = async (id: string) => {
+    const node = (await ports())[id]!;
+    return node.out ? [node.out[0] - 60, node.out[1]] as const : [Object.values(node.in)[0]![0] + 60, Object.values(node.in)[0]![1] - 17] as const;
+  };
+  return {
+    graph, ports,
+    values: () => read<Record<string, string>>('data-values'),
+    async press(id: string) {
+      const box = (await graph.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      for (let turn = 0; turn < 20; turn++) {
+        const [, y] = await place(id);
+        if (y > 14 && y < box.height - 14) break;
+        await page.mouse.wheel(0, y > 14 ? 100 : -100);
+        await page.waitForTimeout(80);
+      }
+      const [x, y] = await place(id);
+      await page.mouse.click(box.x + x, box.y + y);
+    },
+  };
+}
+
+test('atelier « Automatiser » : actions nommées, animations lancées par une règle, « est inactif », commandes du jeu pendant le test', async ({ page }, testInfo) => {
+  await openAtelier(page, 'anim-eclairage');
+  const view = page.locator('canvas[data-robot-model]');
+  const shell = page.locator('.studio-shell');
+  const status = page.locator('[data-auto-message]');
+  const from = page.locator('[data-auto-from]');
+  const when = page.locator('[data-auto-when]');
+  const to = page.locator('[data-auto-to]');
+  const { graph, ports, values, press } = graphOf(page);
+  await expect(graph).toHaveAttribute('data-nodes', '13');
+  await expect(graph).toHaveAttribute('data-edges', '6');
+
+  // 1. After « alors »: actions said by what they do, objects first, then the animations.
+  await from.selectOption('alarm-switch');
+  await expect(when.locator('option')).toHaveText(['est actif', 'est inactif']);
+  expect(await to.locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Objets de la salle', 'Animations, cinématiques, robot']);
+  await expect(to.locator('option[value="neon-a/in"]')).toHaveText('Allumer « Néon A (lumière réelle) »');
+  await expect(to.locator('option[value="power/start"]')).toHaveText('Lancer « Séquence d’allumage » (séquence) — déjà : Mise sous tension');
+  await expect(to.locator('option[value="@chenillard/stop"]')).toHaveText('Arrêter « Chenillard » (animation)');
+
+  // 2. An animation nothing commanded: the rule makes its controller backstage, as one step.
+  await to.selectOption('@chenillard/stop');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Alarme » est actif : Arrêter « Chenillard » (animation) (bloc ajouté en coulisses : « Contrôle · Chenillard »)');
+  await expect(graph).toHaveAttribute('data-nodes', '14');
+  await expect(graph).toHaveAttribute('data-edges', '7');
+  await expect(graph).toHaveAttribute('data-chosen', 'controle-chenillard');
+  // A controller shows « démarrer, arrêter »; « toutes les entrées » unfolds its other commands.
+  expect(Object.keys((await ports())['controle-chenillard']!.in)).toEqual(['start', 'stop']);
+  await page.locator('[data-auto-all]').click();
+  expect(Object.keys((await ports())['controle-chenillard']!.in)).toEqual(['start', 'stop', 'reset', 'pause', 'enable', 'reverse', 'speed', 'progress']);
+  await page.locator('[data-auto-all]').click();
+  expect(Object.keys((await ports())['controle-chenillard']!.in)).toHaveLength(2);
+
+  // 3. « est inactif »: an inverter is made once for that source.
+  await from.selectOption('power-switch');
+  await when.selectOption('off');
+  await to.selectOption('@neon-panne/stop');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Mise sous tension » est inactif : Arrêter « Néon défectueux » (animation) (blocs ajoutés en coulisses : « Inverse · Mise sous tension », « Contrôle · Néon défectueux »)');
+  await expect(graph).toHaveAttribute('data-nodes', '16');
+  await expect(graph).toHaveAttribute('data-edges', '9');
+
+  // 4. The state of an animation as a condition; Ctrl+Z takes the whole rule back.
+  await from.selectOption('@allumage');
+  await expect(when.locator('option')).toHaveText(['est terminée', 'n’est pas terminée', 'est en cours', 'n’est pas en cours']);
+  await when.selectOption('done');
+  // A rule the room refuses says why in the atelier, and changes nothing: that light is animated already.
+  await to.selectOption('emergency-light/in');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Refusé — ');
+  await expect(status).toContainText('Cette lumière est déjà commandée par un signal');
+  await expect(graph).toHaveAttribute('data-nodes', '16');
+  await to.selectOption('alarm/reset');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Séquence d’allumage » (séquence) est terminée : Remettre au début « Alarme et éclairage de secours » (animation) (bloc ajouté en coulisses : « Fin · Séquence d’allumage »)');
+  await expect(graph).toHaveAttribute('data-nodes', '17');
+  await expect(graph).toHaveAttribute('data-edges', '10');
+  await shot(page, testInfo, '03-regles');
+  await page.locator('[data-edit-undo]').click();
+  await expect(graph).toHaveAttribute('data-nodes', '16');
+  await expect(graph).toHaveAttribute('data-edges', '9');
+
+  // 5. The document: ordinary blocks and links; an animation that is only stopped still starts alone.
+  const room = await exportRoom(page) as Awaited<ReturnType<typeof exportRoom>> & { animations: { clips: { id: string; autoplay?: boolean }[] } };
+  const made = room.entities.filter(entity => ['controle-chenillard', 'controle-neon-panne'].includes(entity.id) || entity.label === 'Inverse · Mise sous tension');
+  expect(made.map(entity => [entity.backstage, entity.mechanism!.type])).toEqual([[true, 'animation'], [true, 'not'], [true, 'animation']]);
+  const inverter = made[1]!.id;
+  expect(room.links).toEqual(expect.arrayContaining([
+    { from: 'alarm-switch', to: 'controle-chenillard', input: 'stop' }, { from: 'power-switch', to: inverter, input: 'in' }, { from: inverter, to: 'controle-neon-panne', input: 'stop' },
+  ]));
+  expect(room.animations.clips.find(clip => clip.id === 'chenillard')!.autoplay).toBe(true);
+
+  // 6. While the level plays: the commands of the game replace the rule.
+  await page.locator('[data-edit-mode]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'test');
+  await expect(page.locator('[data-auto-rule]')).toBeHidden();
+  await expect(page.locator('[data-auto-test]')).toBeVisible();
+  // The switch is off: its inverter stops the defective neon at once; the chaser runs alone.
+  await expect(view).toHaveAttribute('data-animation-clips', /neon-panne:idle chenillard:playing/);
+  const pause = page.locator('[data-auto-pause]');
+  await expect(page.locator('[data-auto-step]')).toBeDisabled();
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'true');
+  await expect(pause).toHaveText('Reprendre');
+  await expect(status).toContainText('Jeu en pause');
+  await page.locator('[data-auto-step]').click();
+  await pause.click();
+  await expect(pause).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('[data-auto-speed]').selectOption('2');
+  await expect(view).toHaveAttribute('data-time-scale', '2');
+
+  // 7. « Lancer… »: a clip its controller holds back is started by what triggers it — and the new rule stops the chaser.
+  expect(await page.locator('[data-auto-play] option').allInnerTexts()).toEqual(['Lancer…', 'Séquence d’allumage', 'Néon défectueux', 'Chenillard', 'Alarme et éclairage de secours']);
+  await page.locator('[data-auto-play]').selectOption('alarme');
+  await expect(status).toContainText('« Alarme et éclairage de secours » lancée par ce qui la déclenche : « Alarme » est tenu actif (⚑)');
+  await expect(view).toHaveAttribute('data-animation-clips', /chenillard:idle alarme:playing/);
+  expect(await values()).toMatchObject({ 'alarm-switch': 'actif', alarm: 'actif' });
+
+  // 8. A controller picked in the graph: its commands come in the bar.
+  const strip = page.locator('[data-auto-node]');
+  await press('controle-chenillard');
+  await expect(strip.locator('strong')).toHaveText('Contrôle · Chenillard');
+  await expect(strip.getByRole('button')).toHaveText(['Lancer', 'Arrêter', 'Pause', 'Début']);
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('en attente');
+  await strip.getByRole('button', { name: 'Lancer' }).click();
+  await expect(status).toContainText('« Chenillard » lancée à la main');
+  await expect(strip.locator('[data-auto-node-value]')).toContainText('en cours à');
+  await strip.getByRole('button', { name: 'Pause' }).click();
+  await expect(strip.locator('[data-auto-node-value]')).toContainText('en pause à');
+  await strip.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('en attente');
+
+  // 9. A yes/no node: forced from the bar, released from the bar.
+  await press('alarm-switch');
+  await expect(status).toContainText('« Alarme » relâché');
+  await expect(strip.getByRole('button')).toHaveText(['Actif', 'Inactif', 'Relâcher']);
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('inactif');
+  await expect(view).toHaveAttribute('data-animation-clips', /alarme:idle/);
+  await strip.getByRole('button', { name: 'Actif', exact: true }).click();
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('actif ⚑ forcé');
+  await expect(view).toHaveAttribute('data-animation-clips', /alarme:playing/);
+  await shot(page, testInfo, '04-test-commandes');
+  await strip.getByRole('button', { name: 'Relâcher' }).click();
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('inactif');
+
+  // 10. Back to the editor: the rule comes back, nothing of the test is left in the room.
+  await page.locator('[data-edit-mode]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit');
+  await expect(page.locator('[data-auto-test]')).toBeHidden();
+  await expect(page.locator('[data-auto-rule]')).toBeVisible();
+  await expect(graph).toHaveAttribute('data-nodes', '16');
+});
+
+test('atelier « Automatiser » : pendant le test, un nombre se tient à une valeur et une animation qui suit son signal se lance par lui', async ({ page }) => {
+  await openAtelier(page, 'anim-convoyeur');
+  const view = page.locator('canvas[data-robot-model]');
+  const status = page.locator('[data-auto-message]');
+  const strip = page.locator('[data-auto-node]');
+  const { values, press } = graphOf(page);
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+
+  // A selector emits a number: it is held at the value typed in the bar.
+  await press('speed-selector');
+  await expect(status).toContainText('« Vitesse du convoyeur » émet un nombre');
+  const before = (await values())['speed-selector'];
+  await strip.locator('[data-auto-number]').fill('2');
+  await strip.getByRole('button', { name: 'Tenir' }).click();
+  await expect(status).toContainText('« Vitesse du convoyeur » tenu à cran 2 (⚑)');
+  await expect(strip.locator('[data-auto-node-value]')).toHaveText('cran 2 ⚑ forcé');
+  // The gear after it follows: 2 × 0,4.
+  await expect.poll(async () => (await values()).speed).toBe('0.8');
+  await strip.getByRole('button', { name: 'Relâcher' }).click();
+  await expect.poll(async () => (await values())['speed-selector']).toBe(before);
+
+  // « Barrière » follows its switch: starting it holds the switch; stopping it gives the switch back.
+  await page.locator('[data-auto-play]').selectOption('barriere');
+  await expect(status).toContainText('« Barrière » est tenu actif (⚑)');
+  await expect(view).toHaveAttribute('data-animation-clips', /barriere:(playing|done)/);
+  expect((await values())['barrier-switch']).toBe('actif');
+  await press('barrier-ctrl');
+  await strip.getByRole('button', { name: 'Arrêter' }).click();
+  await expect(status).toContainText('arrêtée');
+  await expect.poll(async () => (await values())['barrier-switch']).toBe('inactif');
+  await expect(view).toHaveAttribute('data-animation-clips', /barriere:idle/);
 });

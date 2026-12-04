@@ -16,6 +16,7 @@ En édition, dans la barre du haut : **Automatiser** (à côté de « Construire
 - **Un nœud** = un objet de la salle. Son nom en titre ; dessous, son type, ou la liste de ses entrées s'il en a plusieurs. Un contour en pointillé : le bloc est **en coulisses** (il calcule, le joueur ne le voit pas).
 - **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Turquoise : signal oui/non. Ambre : nombre ou cran. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
 - **Une bande** = une **énigme** : un groupe d'objets reliés entre eux, nommé d'après ce qu'il commande. La bande « Non reliés » range les objets qui ont un port mais aucun fil. Le menu **Énigme** n'affiche qu'une bande.
+- **Un contrôleur d'animation** ne montre que « démarrer » et « arrêter », plus ce qui est relié ; la ligne « + 6 autres commandes » rappelle le reste (remettre à zéro, pause, autoriser, inverser, vitesse, avancement). Le bouton **Toutes les entrées**, à droite de la barre, les déplie pour y tirer un fil ; la phrase « Quand… alors… » les propose toujours.
 - **Un clic sur un nœud** sélectionne l'objet dans la vue et dans l'arborescence, et ouvre ses réglages à droite. Dans l'autre sens, sélectionner un objet dans la vue ou l'arborescence amène le graphe sur son nœud.
 
 Vous ne placez pas les nœuds : la disposition est calculée, et se refait quand le câblage change.
@@ -24,17 +25,35 @@ Vous ne placez pas les nœuds : la disposition est calculée, et se refait quand
 
 Pour le cas courant, la barre au-dessus du graphe se lit comme une phrase :
 
-> **Quand** [ce qui émet] **alors** [ce qui réagit] — **Relier**
+> **Quand** [quoi] [dans quel état] **alors** [faire quoi] — **Relier**
 
-1. Choisissez la source dans « Quand ».
-2. Choisissez la cible dans « alors ». La liste ne propose que les entrées que cette source peut commander ; une entrée déjà prise le dit (« déjà : … »).
-3. Si l'entrée oui/non est déjà commandée, un troisième menu apparaît :
+![Une règle vers une animation, écrite en phrase](assets/automatiser/03-regles.jpg)
+
+1. **Quand** : choisissez ce qui déclenche. La liste est rangée en trois groupes : les *objets de la salle* (bouton, plaque, capteur…), les *animations, cinématiques, robot* (chaque animation de la salle), les *blocs logiques*.
+2. **L'état** : pour un objet, « est actif » ou « est inactif » ; pour une animation, « est terminée », « n'est pas terminée », « est en cours », « n'est pas en cours ». Un objet qui émet un nombre (levier, sélecteur) n'a pas d'état : il commande par sa valeur.
+3. **alors** : choisissez l'action. Elle est dite par ce qu'elle fait : « Ouvrir « Porte nord » », « Allumer « Lampe » », « Faire tourner « Convoyeur » », « Lancer « Arrivée » (cinématique) », « Arrêter « Chenillard » (animation) ». La liste ne propose que ce que cette source peut commander ; une action déjà commandée le dit (« déjà : … »).
+4. Si l'action oui/non est déjà commandée, un menu de plus apparaît :
    - **ET ce qui la commande déjà** : il faudra les deux ;
    - **OU ce qui la commande déjà** : l'un des deux suffit ;
    - **à la place** : l'ancienne source est remplacée.
-4. **Relier**. Pour « ET » et « OU », le Studio pose la porte logique en coulisses et tire les trois fils d'un coup.
+5. **Relier**.
 
-La barre d'état, sous le graphe, dit ce qui vient d'être fait. **Ctrl+Z** défait le tout en une fois.
+Le Studio pose en coulisses les blocs que la phrase demande, et tire les fils du même geste :
+
+| Vous écrivez | Le Studio ajoute |
+|---|---|
+| … alors **Lancer** (ou **Arrêter**) une animation que rien ne commandait | son **contrôleur** (« Contrôle · nom ») |
+| Quand une animation **est terminée** | un **lecteur d'état** (« Fin · nom ») ; « est en cours » se lit sur le contrôleur s'il existe |
+| Quand … **est inactif**, **n'est pas** … | un **inverseur** (« Inverse · nom »), une fois par source |
+| … **ET** / **OU** ce qui la commande déjà | une porte **ET** ou **OU** |
+
+La barre d'état, sous le graphe, redit la règle écrite : « Quand « Alarme » est actif : Arrêter « Chenillard » (animation) (bloc ajouté en coulisses : « Contrôle · Chenillard ») ». **Ctrl+Z** défait la règle entière en une fois.
+
+Trois choses à savoir sur les animations :
+
+- **Lancer** une animation qui démarrait avec le niveau la fait attendre votre signal : « Démarre avec le niveau » est décoché du même geste, et la barre d'état le dit. **Arrêter** n'y touche pas.
+- Une **cinématique**, une **action du robot**, une **séquence** se lancent comme une animation : ce sont des animations (leur nature est rappelée entre parenthèses).
+- Une règle que la salle refuse le dit ici (« Refusé — … ») et ne change rien. Exemple : allumer par un signal une lumière qu'une animation allume déjà.
 
 ## Relier : le fil
 
@@ -55,17 +74,37 @@ Ce qui est refusé, et quoi faire :
 
 ## Couper un fil
 
-Cliquez sur le fil (il s'épaissit), puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés » ; supprimez-le comme n'importe quel objet si vous n'en voulez plus.
+Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle (« Quand « Plaque » est actif : Ouvrir « Porte » »). Puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés » ; supprimez-le comme n'importe quel objet si vous n'en voulez plus.
 
-## Essayer
+## Essayer et commander le jeu
 
 **Tester** lance le niveau sans quitter l'atelier : le jeu prend toute la largeur, le graphe reste dessous.
 
 ![Le graphe pendant que le niveau joue](assets/automatiser/02-test.jpg)
 
 - Un fil **allumé** porte un signal ; un fil sombre n'en porte pas. La valeur de chaque nœud est écrite à droite de son nom (actif, inactif, cran, nombre).
-- **Cliquez un capteur** oui/non pour le **forcer** dans l'autre sens sans y envoyer le robot (un drapeau ⚑ le marque) ; recliquez pour le relâcher. Rien n'est écrit dans la salle, et tout est relâché en quittant l'atelier.
 - On ne modifie pas le câblage pendant le test : **Éditer** ramène à l'atelier.
+
+La barre de la règle laisse la place aux **commandes du jeu** :
+
+![Les commandes du jeu pendant le test](assets/automatiser/04-test-commandes.jpg)
+
+| Commande | Effet |
+|---|---|
+| **Pause** / **Reprendre** | Fige le jeu ; le graphe garde ses valeurs. Forcer un signal reste possible pendant la pause |
+| **Un pas** | Pendant la pause : avance d'un seul pas de simulation, pour suivre un enchaînement |
+| **× 0,25 … × 2** | Vitesse du jeu, pour ce test seulement |
+| **Lancer…** | Fait partir tout de suite une animation, une cinématique ou une action du robot |
+
+**Cliquez un nœud** : ses commandes viennent dans la barre, avec sa valeur.
+
+- Un objet **oui/non** (capteur, bouton, mais aussi porte ou lampe) : le clic le **force** dans l'autre sens (drapeau ⚑), un second clic le relâche. Dans la barre : **Actif**, **Inactif**, **Relâcher**. Forcer une lampe « active », c'est l'allumer à la main, quoi que disent ses entrées.
+- Un objet qui émet un **nombre** (levier, sélecteur, coulisse) : entrez la valeur, puis **Tenir** (ou Entrée). **Relâcher** la rend au jeu. C'est la valeur brute du signal : un cran pour un levier ou un sélecteur, des radians pour un miroir, 0 à 1 pour une coulisse.
+- Le **contrôleur d'une animation** : **Lancer**, **Arrêter**, **Pause**, **Début**, et son état (en attente, en cours à 1,2 s, en pause, terminée, ce qu'elle attend).
+
+**Lancer à la main, c'est faire arriver le déclencheur.** Si un contrôleur retient l'animation — elle attend « démarrer », ou « autoriser » est faux —, le Studio tient *actif* ce qui la commande (drapeau ⚑ sur ce nœud), au lieu de la faire partir dans son dos : le contrôleur l'arrêterait aussitôt. Conséquence voulue : tout ce que ce même signal commande réagit aussi, comme en jeu. **Arrêter** relâche ces signaux. Une animation que rien ne retient part directement.
+
+Rien de tout cela n'est écrit dans la salle ; revenir à l'éditeur, ou quitter l'atelier, relâche tout et remet la vitesse normale.
 
 ## Régler la place
 
@@ -75,6 +114,8 @@ La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Aju
 
 - Déplacer un nœud à la main : la disposition est calculée.
 - Montrer ce que vous n'avez pas câblé vous-même : un laser qui atteint un capteur, une zone qui ouvre une porte automatique posée par le plan apparaissent seulement s'ils passent par une liaison.
-- Forcer un signal **nombre** d'un clic (faites-le depuis l'objet, en jouant).
 - Zoomer : « Ajuster » est le seul changement d'échelle.
-- Remplacer l'onglet « Logique » d'« Animer », qui reste le chemin le plus court pour relier *une* animation à son déclencheur.
+- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**.
+- Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
+- Proposer « au début du niveau » ou « quand l'objectif est atteint » comme déclencheur : le premier est le réglage « Démarre avec le niveau » de l'animation, le second n'existe pas encore.
+- Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.

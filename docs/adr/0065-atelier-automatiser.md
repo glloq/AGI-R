@@ -18,20 +18,33 @@ Le concepteur a demandé un espace pour « la logique de déclenchement des acti
 6. **En test, le graphe montre les valeurs** : fils allumés ou éteints, valeur à droite du titre de chaque nœud. Un clic sur un capteur oui/non le force dans l'autre sens, un second le relâche (`world.force`, déjà utilisé par « Animer ») ; rien n'est écrit dans la salle.
 7. **Coût borné.** Un `<canvas>` 2D, redessiné seulement quand quelque chose change (au plus une fois par image d'écran) ; aucune boucle d'animation, aucun second rendu 3D, aucune dépendance. En test, les valeurs sont relues quatre fois par seconde et le dessin n'est refait que si l'une d'elles a changé. La cadence de la vue 3D (20 images/s, 30 au plus) n'est pas touchée.
 
+## Complément : règles en mots d'auteur et commandes du jeu (lot AT-7)
+
+Retour du concepteur après la première version : aller plus loin dans le contrôle du jeu et des actions ou animations à lancer.
+
+8. **Une règle nomme l'action, pas le port.** Après « alors », l'auteur lit « Ouvrir « Porte » », « Lancer « Arrivée » (cinématique) », pas « Porte › in ». Les verbes sont une table par type de mécanisme et par entrée, dans une fonction pure (`content/wiring-rules.ts`) ; un type sans verbe garde une forme générique. Aucune donnée : c'est une lecture des ports existants.
+9. **Les animations entrent dans la phrase des deux côtés.** En action (« Lancer », « Arrêter ») et en condition (« est terminée », « est en cours »). Les blocs nécessaires — contrôleur, lecteur d'état — sont ceux de l'atelier « Animer », créés en coulisses à la demande, dans la même étape d'historique que le fil. Le contrôleur a l'identifiant et le nom que lui donne « Animer » (`controle-…`, « Contrôle · nom ») : les deux ateliers produisent le même bloc. Le lecteur d'état est nommé d'après ce qu'il lit (« Fin · nom », « En cours · nom »). Lancer par une règle une animation qui démarrait seule décoche « Démarre avec le niveau », comme le fait l'onglet « Logique ».
+10. **« est inactif » est un inverseur, créé une fois par source et réutilisé.** La règle se relit à travers lui : le fil qui sort de l'inverseur se lit « Quand … est inactif ».
+11. **Un contrôleur d'animation est replié dans le graphe** : « démarrer », « arrêter », et ce qui est relié. Les six autres commandes restent accessibles par la phrase et par « Toutes les entrées ». Choix de lisibilité, calculé comme le reste : rien n'est mémorisé dans la salle.
+12. **Pendant le test, l'atelier commande le jeu par les outils de test existants** : pause, pas, vitesse (ceux d'« Animer »), signaux tenus (`world.force`, oui/non et nombres), lecture d'une animation (`world.animation`). Rien n'est écrit dans la salle ; tout est relâché en revenant à l'éditeur.
+13. **Lancer une animation à la main passe par ce qui la déclenche.** Un contrôleur dont « démarrer » ou « autoriser » est relié arrêterait au pas suivant une animation partie sans lui. Le Studio tient donc actif le signal qui la commande, et le dit ; « Arrêter » le relâche. Une animation que rien ne retient est lancée directement. Variante écartée : court-circuiter le contrôleur — l'auteur verrait un comportement que le jeu ne peut pas produire.
+
+Limite assumée : ces commandes ne sont ni enregistrées ni rejouées ; un enregistrement de test fait pendant qu'on force des signaux ne se rejoue pas à l'identique.
+
 ## Variantes écartées
 
 | Variante | Pourquoi non |
 |---|---|
 | Graphe enregistré dans la salle (nœuds, positions, fils) | Deux descriptions du même câblage à garder d'accord ; migration ; une salle ancienne ne s'ouvrirait pas dans le graphe sans conversion |
 | Positions choisies à la main et mémorisées | Demande un champ d'éditeur dans la salle (schéma v27) ; à décider après usage, si la disposition calculée gêne |
-| Bibliothèque de graphes (React Flow, Rete, LiteGraph) | Dépendance lourde pour 35 nœuds ; le dessin fait ici tient en 27 ko (10 ko compressés) |
+| Bibliothèque de graphes (React Flow, Rete, LiteGraph) | Dépendance lourde pour 35 nœuds ; l'atelier entier (graphe, règles, commandes de test) tient en 43 ko (16 ko compressés) |
 | Nœuds en éléments HTML/SVG | Mise en page et repeinture du navigateur à chaque déplacement ; le Canvas ne coûte qu'au changement |
 | Modèle « messages » de Node-RED | Nos signaux sont des niveaux réévalués à chaque pas, pas des événements ; un fil affiche une valeur |
 | Nœuds à code libre | Interdit par les règles du dépôt (pas de code arbitraire dans les contenus) |
 
 ## Conséquences
 
-- L'inspecteur (« Fonctionnement », « Câblage de la salle ») et l'onglet « Logique » d'« Animer » continuent d'écrire les mêmes liens : plusieurs entrées vers une même donnée. L'onglet « Logique » n'a pas été réduit à un résumé ; ce reste du lot AT-4 est à décider après essai.
+- L'inspecteur (« Fonctionnement », « Câblage de la salle ») et l'onglet « Logique » d'« Animer » continuent d'écrire les mêmes liens : plusieurs entrées vers une même donnée. L'onglet « Logique » n'a pas été réduit à un résumé ; ce reste du lot AT-4 est à décider après essai. Depuis AT-7, la phrase d'« Automatiser » fait ce que fait « Ajouter un contrôleur » : le recouvrement est plus grand, la question plus pressante.
 - Le graphe ne montre que les liens tirés par l'auteur. Les dépendances optiques (un laser qui atteint un capteur) et les zones n'y figurent pas.
 - La disposition peut changer quand on ajoute un fil : un nœud peut passer d'une colonne à l'autre. C'est le prix de l'absence de positions mémorisées.
 - Mesuré en Chromium, rendu logiciel : voir [STATUS](../STATUS.md). Rien n'est mesuré sur un ancien PC réel.

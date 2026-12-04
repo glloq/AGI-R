@@ -339,6 +339,13 @@ export class GraphView {
         ctx.stroke();
         ctx.globalAlpha = 1;
       });
+      if (node.folded) {
+        // Secondary commands nothing drives: one muted row, no port.
+        ctx.fillStyle = COLORS.muted;
+        ctx.globalAlpha = 0.7;
+        ctx.fillText(this.cut(`+ ${node.folded} autre${node.folded > 1 ? 's' : ''} commande${node.folded > 1 ? 's' : ''}`, node.w - 20), node.x + 10, inputPoint(node, node.inputs.length)[1]);
+        ctx.globalAlpha = 1;
+      }
       if (node.output) {
         const [x, y] = outputPoint(node);
         ctx.fillStyle = COLORS[node.output];

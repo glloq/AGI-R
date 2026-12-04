@@ -174,7 +174,7 @@ Pour essayer sans jouer : le bouton à côté de chaque entrée **force** le sig
 
 Le contrôleur a une sortie (vrai tant que l'animation joue) : reliez-la à une lampe témoin si vous voulez.
 
-Pour voir **tout** le câblage de la salle d'un coup, ou pour combiner plusieurs déclencheurs (ET, OU), passez par l'atelier **Automatiser** ([guide](42-guide-automatiser.md)) : le contrôleur y est un nœud comme les autres, avec ses entrées « démarrer », « arrêter », « remettre à zéro ».
+Pour voir **tout** le câblage de la salle d'un coup, pour combiner plusieurs déclencheurs (ET, OU) ou pour enchaîner (« quand cette animation est terminée, lancer celle-là »), passez par l'atelier **Automatiser** ([guide](42-guide-automatiser.md)). Sa phrase « Quand… alors Lancer « mon animation » » crée le même contrôleur que le bouton ci-dessus ; dans le graphe, c'est un nœud avec ses entrées « démarrer » et « arrêter ».
 
 ### Blocs logiques : en scène ou en coulisses
 

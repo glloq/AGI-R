@@ -27,7 +27,7 @@ Les touches sont lues par position : sur un clavier QWERTY, **WASD** conduit.
 L’en-tête contient, dans l’ordre ([étude des ateliers](docs/41-etude-ateliers-du-studio.md)) :
 - **AGI-R Lab** ;
 - le **bloc fichier** : nom de la scène, Annuler et Rétablir (en édition), puis en icônes **Charger** (scène, station, fichier JSON), **Exporter** (salle JSON, ou salle et ses images en un seul fichier) et **Nouvelle scène** (modèle en vignettes ou plan d’étage), puis **Éditer / Tester** ;
-- les **ateliers** (en édition seulement) : **Construire** (l’éditeur), **Animer** (animations, convoyeurs, séquences et cinématiques, sans code — [guide](docs/40-guide-animations.md)) et **Automatiser** (le câblage de la salle en graphe : ce qui déclenche quoi — [guide](docs/42-guide-automatiser.md)) ;
+- les **ateliers** (en édition seulement) : **Construire** (l’éditeur), **Animer** (animations, convoyeurs, séquences et cinématiques, sans code — [guide](docs/40-guide-animations.md)) et **Automatiser** (le câblage de la salle en graphe : ce qui déclenche quoi, règles « Quand… alors ouvrir, allumer, lancer une animation », commandes du jeu pendant le test — [guide](docs/42-guide-automatiser.md)) ;
 - en icônes : **Plan** (atelier « Construire »), **Réglages niveau** ; en jeu, **Pourquoi ?** ;
 - **Aide** (?) et **Réglages** (⚙).
 

@@ -1,6 +1,6 @@
 # 41 — Étude : découper le Studio en ateliers (construire, animer, automatiser, mettre en scène)
 
-Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
+Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)), AT-7 (actions du jeu dans « Automatiser », § 5.2). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
 
 Nature de la comparaison du § 2 : elle vient de la connaissance de ces logiciels, pas d'essais refaits pour cette étude ni d'une recherche en ligne datée. Elle décrit des principes d'organisation stables, pas des versions.
 
@@ -139,11 +139,32 @@ Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0
 | Tirer un fil ; entrées incompatibles grisées ; cycle refusé | Fait ; la raison du refus s'écrit dans la barre d'état pendant le geste |
 | Couper un fil | Fait (bouton ou Suppr) |
 | Disposition calculée, aucun changement de schéma | Fait (schéma v26 inchangé) |
-| En test : valeurs sur les fils, injection | Fait : fils allumés, valeur par nœud, capteur oui/non forcé d'un clic |
+| En test : valeurs sur les fils, injection | Fait : fils allumés, valeur par nœud, capteur oui/non forcé d'un clic ; étendu par AT-7 (§ 5.2) |
 | En test : nœuds qui viennent de changer marqués ; « Pourquoi ? » sur un nœud | **Non fait** |
 | Survoler un nœud surligne l'objet | **Non fait** : c'est le clic qui sélectionne (dans les deux sens) |
 | Dépendances optiques en pointillé | **Non fait** |
 | L'onglet « Logique » d'« Animer » devient un résumé | **Non fait**, laissé tel quel : à décider après essai |
+
+### 5.2 Actions du jeu (lot AT-7)
+
+Demande du concepteur après AT-3 et AT-4 : faire évoluer l'atelier pour mieux contrôler le jeu et les actions ou animations à lancer. Deux manques de la première version y répondaient mal :
+
+- la phrase parlait de **ports** (« Lampe », « Contrôle · X (démarrer) ») et ne connaissait que les objets déjà câblables : une animation sans contrôleur n'y figurait pas ;
+- en test, on pouvait seulement inverser un signal oui/non d'un clic.
+
+| Ajout | Détail |
+|---|---|
+| Actions nommées | « Ouvrir », « Allumer », « Faire tourner », « Déverrouiller », « Lancer », « Arrêter »… par type d'objet ; trois groupes dans les listes (objets, animations, blocs logiques) |
+| Animations en action | Toute animation de la salle — mécanisme, séquence, cinématique, action du robot — se lance ou s'arrête par une règle ; son contrôleur naît en coulisses s'il manque |
+| Animations en condition | « est terminée », « est en cours », et leurs négations ; le lecteur d'état naît en coulisses s'il manque |
+| « est inactif » | Un inverseur par source, créé une fois, relu comme une négation |
+| Contrôleurs repliés | « démarrer », « arrêter » et ce qui est relié ; bouton « Toutes les entrées » |
+| Refus dits sur place | Un changement que la validation de la salle refuse s'écrit dans la barre de l'atelier |
+| Commandes du jeu en test | Pause, un pas, vitesse ; « Lancer… » une animation ; nœud choisi : Actif / Inactif / Relâcher, valeur tenue pour un nombre, Lancer / Arrêter / Pause / Début pour un contrôleur |
+
+Ce lot recoupe AT-2 sur un point : **déclencher** une cinématique ou une action du robot se fait désormais ici. « Mettre en scène » garde ce qui lui est propre : composer les plans, voir par la caméra, écrire l'histoire.
+
+Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l'objectif est atteint » dans la phrase (§ 6) ; le choix du mode « suit le signal » depuis la phrase ; ouvrir une animation dans « Animer » depuis son nœud.
 
 ## 6. Mettre en scène : le détail
 
@@ -167,6 +188,7 @@ Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0
 | AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | **Fait, sauf** l'onglet « Logique », inchangé (§ 5.1) |
 | AT-5 | Textes d'histoire (schéma v27) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
 | AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
+| AT-7 | « Automatiser », actions du jeu : actions nommées, animations en action et en condition, « est inactif », commandes du jeu pendant le test (§ 5.2) | AT-4 | Moyenne | **Fait** (STATUS) |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

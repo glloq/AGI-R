@@ -16,6 +16,8 @@ export interface WiringNode {
   readonly role: WiringRole;
   readonly backstage: boolean;
   readonly inputs: readonly WiringInput[];
+  /** Inputs left out of the drawing: secondary commands nothing drives (shown by `all`). */
+  readonly folded: number;
   readonly output?: SignalType;
   /** Index in `groups`. */
   readonly group: number;
@@ -62,7 +64,13 @@ export const inputName = (name: string) => inputNames[name] ?? name;
 type RoomLike = Pick<Room, 'entities' | 'links'>;
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
-const nodeHeight = (inputs: number) => WIRING.head + Math.max(1, inputs) * WIRING.row + WIRING.foot;
+const nodeHeight = (rows: number) => WIRING.head + Math.max(1, rows) * WIRING.row + WIRING.foot;
+/**
+ * Commands an author rarely wires: left out of a node until something drives them, so a
+ * controller of animation reads « démarrer, arrêter » and not eight rows. The rule sentence and
+ * « toutes les entrées » still reach them.
+ */
+const secondary: Readonly<Record<string, readonly string[]>> = { animation: ['reset', 'pause', 'enable', 'reverse', 'speed', 'progress'] };
 
 /**
  * The graph of a room, laid out. `only`: a group id, to lay out that group alone from the top.
@@ -70,15 +78,19 @@ const nodeHeight = (inputs: number) => WIRING.head + Math.max(1, inputs) * WIRIN
  * delayed block may go back). Rows follow the nodes they are wired to, so wires cross little.
  * Linked nodes form one group per puzzle (a set of nodes wired together); what is wired to
  * nothing waits in the group `free`: sensors left, logic in the middle, actuators right.
+ * `all`: every input of every node, secondary commands included.
  */
-export function wiringGraph(room: RoomLike, only?: string): WiringGraph {
+export function wiringGraph(room: RoomLike, only?: string, all = false): WiringGraph {
   const members = room.entities.flatMap(entity => {
     if (!entity.mechanism) return [];
     const descriptor = ports[entity.mechanism.type];
     const inputs = Object.entries(descriptor.inputs ?? {});
     if (!descriptor.output && !inputs.length) return [];
     const role: WiringRole = isLogic(entity.mechanism.type) ? 'logic' : inputs.length ? 'actuator' : 'sensor';
-    return [{ entity, role, output: descriptor.output, inputs: inputs.map(([name, type]) => ({ name, type, from: room.links.find(link => link.to === entity.id && link.input === name)?.from })) }];
+    const every = inputs.map(([name, type]) => ({ name, type, from: room.links.find(link => link.to === entity.id && link.input === name)?.from }));
+    const rare = all ? undefined : secondary[entity.mechanism.type];
+    const shown = rare ? every.filter(input => input.from !== undefined || !rare.includes(input.name)) : every;
+    return [{ entity, role, output: descriptor.output, inputs: shown, folded: every.length - shown.length }];
   });
   const byId = new Map(members.map(member => [member.entity.id, member]));
   const links = room.links.filter(link => byId.get(link.from)?.output && byId.get(link.to)?.inputs.some(input => input.name === link.input));
@@ -151,10 +163,10 @@ export function wiringGraph(room: RoomLike, only?: string): WiringGraph {
       let y = top + WIRING.band;
       for (const node of list) {
         const member = byId.get(node)!;
-        const h = nodeHeight(member.inputs.length);
+        const h = nodeHeight(member.inputs.length + (member.folded ? 1 : 0));
         nodes.push({
           id: node, label: member.entity.label, type: member.entity.mechanism!.type, role: member.role, backstage: member.entity.backstage === true,
-          inputs: member.inputs, ...(member.output ? { output: member.output } : {}), group: index, column: at,
+          inputs: member.inputs, folded: member.folded, ...(member.output ? { output: member.output } : {}), group: index, column: at,
           x: WIRING.margin + at * (WIRING.node + WIRING.columnGap), y, w: WIRING.node, h,
         });
         ids.push(node);
