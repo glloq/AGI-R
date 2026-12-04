@@ -120,6 +120,23 @@
   /* « ET ce qui la commande déjà » is the same three choices every time: it gives its width to the sentence. */
   .auto-rule select[data-auto-gate] { max-width: 104px; }
 }
+/*
+ * While the level plays, the bar keeps its height whatever node is chosen: a click on a node must
+ * not move the graph under the pointer (the second click that releases a forced signal would miss).
+ * Wide dock: one row, the commands of the node give way. Narrower: they have a row of their own,
+ * kept even while nothing is chosen.
+ */
+.studio-shell[data-automate="test"] .auto-bar { flex-wrap: nowrap; }
+.studio-shell[data-automate="test"] .auto-bar button, .studio-shell[data-automate="test"] .auto-bar .auto-field { flex: none; white-space: nowrap; }
+.studio-shell[data-automate="test"] .auto-node { flex: 0 1 auto; flex-wrap: nowrap; overflow: hidden; margin-block: -3px; }
+.studio-shell[data-automate="test"] .auto-node > * { flex: none; }
+.studio-shell[data-automate="test"] .auto-node strong { flex: 0 1 auto; min-width: 2.5em; }
+@container (max-width: 1320px) {
+  .studio-shell[data-automate="test"] .auto-bar { flex-wrap: wrap; }
+  .studio-shell[data-automate="test"] .auto-node { order: 9; flex: 1 1 100%; box-sizing: border-box; min-height: 32px; margin-block: 0; }
+  .studio-shell[data-automate="test"] .auto-node[hidden] { display: inline-flex !important; border-color: transparent; background: none; }
+  .studio-shell[data-automate="test"] .auto-node[hidden]::before { content: 'Cliquez un nœud du graphe pour le commander.'; color: var(--muted); font-size: .8rem; }
+}
 /* The choices of the sentence take the width of what is chosen, where the browser can (the list still shows every option). */
 .auto-rule select { field-sizing: content; }
 .auto-rule select[data-auto-add] { max-width: 4.6em; color: var(--muted); }

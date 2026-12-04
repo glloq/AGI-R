@@ -180,8 +180,12 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   // A press on the switch forces it: everything is on but the inverter; a second press releases it.
   places = await ports();
   const [sx, sy] = await at(places['lamp-switch']!.out!);
+  const top = (await graph.boundingBox())!.y;
   await page.mouse.click(sx - 80, sy);
   await expect(status).toContainText('forcé à oui');
+  // The commands of the node came into the bar: the graph did not move under the pointer.
+  await expect(page.locator('[data-auto-node]')).toBeVisible();
+  expect((await graph.boundingBox())!.y).toBe(top);
   const values = async () => {
     await graph.dispatchEvent('diagnostic');
     return JSON.parse((await graph.getAttribute('data-values'))!) as Record<string, string>;

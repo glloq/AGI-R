@@ -237,7 +237,7 @@ La barre de la règle laisse la place aux **commandes du jeu** :
 | **× 0,25 … × 2** | Vitesse du jeu, pour ce test seulement |
 | **Lancer…** | Fait partir tout de suite une animation, une cinématique ou une action du robot |
 
-**Cliquez un nœud** : ses commandes viennent dans la barre, avec sa valeur.
+**Cliquez un nœud** : ses commandes viennent dans la barre, avec sa valeur. La barre ne change pas de hauteur pour autant, et le graphe ne bouge pas sous le pointeur : dans une fenêtre large, tout tient sur une ligne ; dans une fenêtre plus étroite, les commandes du nœud ont leur propre ligne, présente dès le début du test.
 
 - Un objet **oui/non** (capteur, bouton, mais aussi porte ou lampe) : le clic le **force** dans l'autre sens (drapeau ⚑), un second clic le relâche. Dans la barre : **Actif**, **Inactif**, **Relâcher**. Forcer une lampe « active », c'est l'allumer à la main, quoi que disent ses entrées.
 - Un objet qui émet un **nombre** (levier, sélecteur, coulisse) : entrez la valeur, puis **Tenir** (ou Entrée). **Relâcher** la rend au jeu. C'est la valeur brute du signal : un cran pour un levier ou un sélecteur, des radians pour un miroir, 0 à 1 pour une coulisse.
