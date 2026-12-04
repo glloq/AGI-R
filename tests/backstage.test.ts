@@ -14,11 +14,11 @@ const wired = (backstage: boolean) => animatedRoom({
   links: [{ from: 'bouton', to: 'porte', input: 'a' }, { from: 'porte', to: 'lampe' }],
 });
 
-test('une salle v25 migre en v26 sans autre changement : ses blocs logiques restent visibles', () => {
+test('une salle v25 migre jusqu’à la version courante sans autre changement : ses blocs logiques restent visibles', () => {
   const room = wired(false);
   const migrated = roomSchema.parse({ ...room, schemaVersion: 25 });
-  expect(ROOM_SCHEMA_VERSION).toBe(26);
-  expect(migrated.schemaVersion).toBe(26);
+  expect(ROOM_SCHEMA_VERSION).toBe(27);
+  expect(migrated.schemaVersion).toBe(27);
   expect(migrated.entities.find(entity => entity.id === 'porte')!.backstage).toBeUndefined();
   expect(migrated.entities).toEqual(roomSchema.parse(room).entities);
 });

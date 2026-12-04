@@ -32,7 +32,7 @@ test('le graphe range le câblage de gauche à droite, une énigme par groupe, l
   expect([node('a').role, node('et').role, node('lampe').role]).toEqual(['sensor', 'logic', 'actuator']);
   expect(node('memoire').backstage).toBe(true);
   expect(node('et').inputs).toEqual([{ name: 'a', type: 'boolean', from: 'a' }, { name: 'b', type: 'boolean', from: 'b' }]);
-  expect(node('memoire').inputs.map(input => input.from)).toEqual(['et', undefined]);
+  expect(node('memoire').inputs.map(input => [input.name, input.from])).toEqual([['set', 'et'], ['reset', undefined], ['toggle', undefined]]);
   // What is wired to nothing: sensors left, actuators right.
   expect(node('d').column).toBe(0);
   expect(node('lampe3').column).toBe(2);
@@ -79,7 +79,7 @@ test('relier, couper, combiner : des changements ordinaires de `links`, validés
   expect(refusal(base, 'et', 'et', 'a')).toBe('Un objet ne se commande pas lui-même.');
   const numbered = roomSchema.parse({ ...base, entities: [...base.entities, { ...createPiece(base, 'sum'), id: 'somme' }, { ...createPiece(base, 'not'), id: 'non' }] });
   expect(refusal(numbered, 'somme', 'lampe3', 'in')).toMatch(/comparateur/);
-  expect(refusal(numbered, 'd', 'somme', 'a')).toMatch(/Oui\/non en nombre/);
+  expect(refusal(numbered, 'd', 'somme', 'a')).toMatch(/bloc « Valeur »/);
   // A loop without memory: et → non → et.
   const half = connect(numbered, 'et', 'non', 'in');
   expect(refusal(half, 'non', 'et', 'a')).toBe('Ce fil fermerait une boucle sans mémoire ni délai.');

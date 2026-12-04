@@ -26,13 +26,16 @@ const share = (positions: Positions | undefined, fallback: Positions, value: Sig
 const operators: OperatorTable = {
   'boolean-select': (_, read) => read(read('select') === true ? 'b' : 'a') === true,
   'number-select': (_, read) => number(read(read('select') === true ? 'b' : 'a')),
-  'to-number': (_, read) => read('in') === true ? 1 : 0,
+  'to-number': ({ low, high }, read) => read('in') === true ? high : low,
   gear: ({ ratio, offset }, read) => number(read('in')) * ratio + offset,
   not: (_, read) => read('in') === false,
   and: (_, read) => read('a') === true && read('b') === true,
   or: (_, read) => read('a') === true || read('b') === true,
   xor: (_, read) => (read('a') === true) !== (read('b') === true),
-  sum: (_, read) => number(read('a')) + number(read('b')),
+  sum: ({ operation }, read) => {
+    const a = number(read('a')), b = number(read('b'));
+    return operation === 'subtract' ? a - b : operation === 'multiply' ? a * b : operation === 'min' ? Math.min(a, b) : operation === 'max' ? Math.max(a, b) : a + b;
+  },
   compare: (comparison, read) => {
     const value = read('in');
     return typeof value === 'number' && compareNumber(comparison as Comparison, value);

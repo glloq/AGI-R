@@ -102,7 +102,7 @@ export const kitColors: Readonly<Record<string, string>> = {
  */
 export const logicMechanisms: readonly MechanismType[] = [
   'and', 'or', 'xor', 'not', 'latch', 'tick-delay', 'sequence', 'signal-timer', 'sum',
-  'number-select', 'boolean-select', 'compare', 'to-number',
+  'number-select', 'boolean-select', 'compare', 'to-number', 'count', 'game-state',
   'animation', 'animation-state', 'animation-value',
 ];
 

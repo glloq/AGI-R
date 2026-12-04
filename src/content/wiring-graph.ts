@@ -56,7 +56,7 @@ export const WIRING = { node: 172, head: 24, row: 17, foot: 5, columnGap: 76, ro
 
 /** Names of the input ports, as an author reads them. */
 const inputNames: Readonly<Record<string, string>> = {
-  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mettre à un', reset: 'remettre à zéro', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
+  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mettre à un', reset: 'remettre à zéro', toggle: 'inverser', up: 'compter +1', down: 'compter −1', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
   start: 'démarrer', stop: 'arrêter', pause: 'pause', enable: 'autoriser', reverse: 'inverser', speed: 'vitesse', progress: 'avancement',
 };
 export const inputName = (name: string) => inputNames[name] ?? name;
@@ -235,7 +235,7 @@ export function refusal(room: RoomLike, from: string, to: string, input: string)
   if (!source || !target || !output) return 'Cet objet n’émet pas de signal.';
   if (!wanted) return 'Cet objet n’a pas cette entrée.';
   if (from === to) return 'Un objet ne se commande pas lui-même.';
-  if (output !== wanted) return wanted === 'boolean' ? 'Cette entrée attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette entrée attend un nombre, la source émet un oui/non : passez par « Oui/non en nombre ».';
+  if (output !== wanted) return wanted === 'boolean' ? 'Cette entrée attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette entrée attend un nombre, la source émet un oui/non : passez par un bloc « Valeur ».';
   const links = [...room.links.filter(link => link.to !== to || link.input !== input), { from, to, input }];
   if (!signalOrder(room.entities, links)) return 'Ce fil fermerait une boucle sans mémoire ni délai.';
   return undefined;

@@ -141,8 +141,14 @@ export class World {
   }[] = [];
   private readonly clocked: {
     id: string;
-    sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => boolean;
+    sample: (signals: ReadonlyMap<string, Signal>, seconds: number) => Signal;
   }[] = [];
+  /**
+   * Inputs that were on at the last step, per block that acts when one turns on (a pulse timer,
+   * the toggle of a memory, a counter): one bit per input.
+   */
+  private readonly edges = new Map<string, number>();
+  private readonly edged: { id: string; now: (signals: ReadonlyMap<string, Signal>) => number }[] = [];
   private readonly timers = new Map<string, number>();
   /** Accumulated true-input time of each signal timer. */
   private readonly elapsed = new Map<string, number>();
@@ -235,24 +241,78 @@ export class World {
     for (const { id, mechanism } of this.room.entities) {
       const initial = mechanism && mechanismTraits[mechanism.type].initial;
       if (mechanism && initial) this.outputs.set(id, initial(mechanism));
-      if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer') {
+      if (mechanism?.type === 'tick-delay' || mechanism?.type === 'latch' || mechanism?.type === 'signal-timer' || mechanism?.type === 'count' || mechanism?.type === 'game-state') {
         const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
         const read = (signals: ReadonlyMap<string, Signal>, input: string) =>
           signals.get(sources.get(input) ?? '') === true;
+        /** Which of `names` have just turned on (bit n for the n-th); an input on from the start is not an event. */
+        const watch = (names: readonly string[]) => {
+          const now = (signals: ReadonlyMap<string, Signal>) => names.reduce((bits, name, index) => (read(signals, name) ? bits | 1 << index : bits), 0);
+          this.edged.push({ id, now });
+          return (signals: ReadonlyMap<string, Signal>) => {
+            const bits = now(signals);
+            const fresh = bits & ~(this.edges.get(id) ?? 0);
+            this.edges.set(id, bits);
+            return fresh;
+          };
+        };
         if (mechanism.type === 'signal-timer') {
           const duration = mechanism.seconds;
           this.elapsed.set(id, 0);
-          this.clocked.push({ id, sample: (signals, seconds) => {
-            const elapsed = read(signals, 'in') ? Math.min(duration, (this.elapsed.get(id) ?? 0) + seconds) : 0;
-            this.elapsed.set(id, elapsed);
-            return elapsed + 1e-9 >= duration;
+          if (mechanism.mode === 'pulse') {
+            // `elapsed` holds what is left of the pulse; a new trigger starts it again.
+            const rising = watch(['in']);
+            this.clocked.push({ id, sample: (signals, seconds) => {
+              const left = rising(signals) ? duration : Math.max(0, (this.elapsed.get(id) ?? 0) - seconds);
+              this.elapsed.set(id, left);
+              return left > 1e-9;
+            } });
+          } else if (mechanism.mode === 'repeat') {
+            // `elapsed` holds the place in the cycle: on for its first half. Without a link it always runs.
+            const linked = sources.has('in');
+            this.clocked.push({ id, sample: (signals, seconds) => {
+              if (linked && !read(signals, 'in')) {
+                this.elapsed.set(id, 0);
+                return false;
+              }
+              const phase = this.elapsed.get(id) ?? 0;
+              const next = phase + seconds;
+              this.elapsed.set(id, next + 1e-9 >= duration ? Math.max(0, next - duration) : next);
+              return phase + 1e-9 < duration / 2;
+            } });
+          } else {
+            this.clocked.push({ id, sample: (signals, seconds) => {
+              const elapsed = read(signals, 'in') ? Math.min(duration, (this.elapsed.get(id) ?? 0) + seconds) : 0;
+              this.elapsed.set(id, elapsed);
+              return elapsed + 1e-9 >= duration;
+            } });
+          }
+        } else if (mechanism.type === 'count') {
+          const { min, max, wrap } = mechanism;
+          const rising = watch(['up', 'down']);
+          this.clocked.push({ id, sample: signals => {
+            const fresh = rising(signals);
+            if (read(signals, 'reset')) return min;
+            const held = signals.get(id);
+            const value = (typeof held === 'number' ? held : min) + (fresh & 1 ? 1 : 0) - (fresh & 2 ? 1 : 0);
+            return value > max ? (wrap ? min : max) : value < min ? (wrap ? max : min) : value;
+          } });
+        } else if (mechanism.type === 'game-state') {
+          // Read one step late, like every block with a memory: the objectives follow the signals.
+          const { read: what } = mechanism;
+          const index = this.room.objectives?.steps.findIndex(step => step.id === mechanism.step) ?? -1;
+          this.clocked.push({ id, sample: () => what === 'started' || (what === 'complete'
+            ? this.objectiveCheck?.complete === true : this.objectiveCheck?.proven.includes(index) === true) });
+        } else if (mechanism.type === 'latch') {
+          // `toggle` flips the memory each time it turns on; `set` and `reset` are levels and win over it.
+          const rising = sources.has('toggle') ? watch(['toggle']) : undefined;
+          this.clocked.push({ id, sample: signals => {
+            const held = signals.get(id) === true;
+            const kept = rising?.(signals) ? !held : held;
+            return !read(signals, 'reset') && (read(signals, 'set') || kept);
           } });
         } else {
-          const sample = mechanism.type === 'tick-delay'
-            ? (signals: ReadonlyMap<string, Signal>) => read(signals, 'in')
-            : (signals: ReadonlyMap<string, Signal>) =>
-                !read(signals, 'reset') && (read(signals, 'set') || signals.get(id) === true);
-          this.clocked.push({ id, sample });
+          this.clocked.push({ id, sample: signals => read(signals, 'in') });
         }
       }
     }
@@ -261,6 +321,7 @@ export class World {
     for (const sensor of this.facingSensors) this.outputs.set(sensor.id, false);
     for (const [id, value] of this.blocks.signals()) this.outputs.set(id, value);
     this.refreshSignals();
+    for (const { id, now } of this.edged) this.edges.set(id, now(this.signals));
     for (const { id, mechanism } of this.room.entities) {
       if (mechanism?.type !== 'sequence') continue;
       const sources = new Map(this.room.links.filter(link => link.to === id).map(link => [link.input, link.from]));
@@ -401,6 +462,7 @@ export class World {
       levers: record(this.leverSteps),
       timers: record(this.timers),
       elapsed: record(this.elapsed),
+      ...(this.edges.size ? { edges: record(this.edges) } : {}),
       sequences: Object.fromEntries(this.sequences.map(({ id, sequence }) => [id, sequence.state])) as WorldSnapshot['sequences'],
       inventory: [...this.inventory],
       away: [...this.away],
@@ -506,6 +568,7 @@ export class World {
     assign(this.leverSteps, state.levers);
     assign(this.timers, state.timers);
     assign(this.elapsed, state.elapsed);
+    assign(this.edges, state.edges ?? {});
     this.inventory.clear();
     for (const id of state.inventory) this.inventory.add(id);
     this.away.clear();

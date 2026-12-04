@@ -1,8 +1,8 @@
 import './automation-editor.css';
 import type { Room } from '../../content/room';
 import { disconnect, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
-import { palette, placeBlock, placement, type PaletteEntry, type PaletteTarget } from '../../content/wiring-palette';
-import { applyRule, ruleActions, ruleGroupLabels, ruleSources, ruleText, type RuleAction, type RuleGroup, type RuleMode, type RuleSource } from '../../content/wiring-rules';
+import { isGate, palette, placeBlock, placement, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
+import { applyRule, ruleActions, ruleGroupLabels, ruleSources, ruleText, type RuleAction, type RuleGroup, type RuleMode, type RuleOptions, type RuleSource } from '../../content/wiring-rules';
 import type { PoseHooks, mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { signalText } from '../signal-text';
@@ -37,7 +37,11 @@ const markup = `
     <span class="auto-rule" data-auto-rule role="group" aria-label="Relier par une règle">
       <label class="auto-field">Quand <select data-auto-from title="La source : un bouton, un capteur, l’état d’une animation, un bloc logique"></select></label>
       <select data-auto-when aria-label="Condition" title="La condition : « est inactif » et « n’est pas… » passent par un inverseur, créé en coulisses une fois par source" hidden></select>
+      <label class="auto-field auto-amount" data-auto-timed hidden>depuis <input type="number" data-auto-since min="0" max="120" step="0.5" placeholder="0" title="La condition doit avoir duré ce temps (vide ou 0 : tout de suite). Une minuterie est créée en coulisses"> s</label>
       <label class="auto-field">alors <select data-auto-to title="L’action : ouvrir, allumer, lancer une animation, une cinématique, une action du robot…"></select></label>
+      <label class="auto-field auto-amount" data-auto-timed hidden>pendant <input type="number" data-auto-during min="0" max="120" step="0.5" placeholder="∞" title="L’action dure ce temps à chaque déclenchement (vide ou 0 : tant que la condition tient). Une minuterie est créée en coulisses"> s</label>
+      <label class="auto-field auto-amount" data-auto-valued hidden>à <input type="number" data-auto-high step="any" value="1" title="Valeur donnée quand la condition est vraie"> sinon <input type="number" data-auto-low step="any" value="0" title="Valeur donnée le reste du temps"></label>
+      <button type="button" data-auto-time aria-pressed="false" title="Ajouter une durée à la règle : « depuis 3 s », « pendant 5 s »">Durée</button>
       <select data-auto-gate aria-label="Avec ce qui commande déjà cette entrée" title="Cette entrée est déjà commandée : les deux à la fois (ET), l’un ou l’autre (OU), ou à la place" hidden>
         <option value="and">ET ce qui la commande déjà</option><option value="or">OU ce qui la commande déjà</option><option value="replace">à la place</option>
       </select>
@@ -49,6 +53,9 @@ const markup = `
       <button type="button" class="has-icon" data-auto-family="" aria-haspopup="menu" aria-expanded="false" aria-label="Ajouter un bloc" title="Ajouter un bloc logique : conditions, mémoire, temps, nombres">${icon('plus')}<span>Bloc</span></button>
     </span>
     <div class="auto-menu" data-auto-menu role="menu" aria-label="Blocs" hidden></div>
+    <select data-auto-combine aria-label="Ce bloc est actif quand" title="Ce bloc « Combiner » est actif quand : toutes ses entrées, au moins une, ou une seule" hidden>
+      <option value="and">Toutes (ET)</option><option value="or">Au moins une (OU)</option><option value="xor">Une seule</option>
+    </select>
     <button type="button" class="has-icon" data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
     <span class="auto-spring"></span>
     <button type="button" class="has-icon" data-auto-all aria-pressed="false" aria-label="Toutes les entrées" title="Montrer toutes les entrées des nœuds, y compris les commandes rarement reliées d’une animation (pause, sens inverse, vitesse…)">${icon('sliders')}</button>
@@ -94,6 +101,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const toSelect = q<HTMLSelectElement>('[data-auto-to]');
   const gateSelect = q<HTMLSelectElement>('[data-auto-gate]');
   const linkButton = q<HTMLButtonElement>('[data-auto-link]');
+  const timeButton = q<HTMLButtonElement>('[data-auto-time]');
+  const sinceInput = q<HTMLInputElement>('[data-auto-since]');
+  const duringInput = q<HTMLInputElement>('[data-auto-during]');
+  const highInput = q<HTMLInputElement>('[data-auto-high]');
+  const lowInput = q<HTMLInputElement>('[data-auto-low]');
+  const combineSelect = q<HTMLSelectElement>('[data-auto-combine]');
+  let timed = false;
   const paletteBar = q('[data-auto-palette]');
   const menu = q('[data-auto-menu]');
   const cutButton = q<HTMLButtonElement>('[data-auto-cut]');
@@ -156,7 +170,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     return false;
   }
   /** Writes a rule: the links and the backstage blocks it needs, as one undo step. */
-  function write(source: RuleSource, action: RuleAction, options: { negate?: boolean; mode?: RuleMode } = {}) {
+  function write(source: RuleSource, action: RuleAction, options: RuleOptions = {}) {
     const current = room();
     if (!current || !editor.editing) return;
     const result = applyRule(current, source, action, options);
@@ -191,12 +205,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
   /** What a new block would be placed on: the wire picked in the graph, else the node selected. */
   const target = (): PaletteTarget => (view.wire ? { edge: view.wire } : { node: editor.selection?.id });
-  function addBlock(entry: PaletteEntry) {
+  function addBlock(block: PaletteBlock) {
     const current = room();
     if (!current || !editor.editing) return;
     const where = target();
     const near = editor.selection?.position ?? (where.edge && entity(where.edge.to)?.position) ?? current.spawn;
-    const placed = placeBlock(current, entry.kind, where, near);
+    const placed = placeBlock(current, block, where, near);
     if (!commit(placed.room, placed.block.id)) return;
     view.selectWire(undefined);
     cutButton.disabled = true;
@@ -238,21 +252,44 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         menu.append(title);
       }
       for (const entry of [...family.entries].sort((a, b) => Number(a.advanced ?? false) - Number(b.advanced ?? false))) {
-        const how = placement(current, entry.kind, where).how;
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.setAttribute('role', 'menuitem');
-        item.dataset.autoKind = entry.kind;
-        item.dataset.how = how;
-        const name = document.createElement('strong');
-        name.textContent = entry.name;
-        const tag = document.createElement('em');
-        tag.textContent = how === 'insert' ? 's’insère sur le fil' : how === 'append' ? 'se branche à la sortie' : entry.advanced ? 'avancé' : '';
+        const words = (how: string) => (how === 'insert' ? 's’insère sur le fil' : how === 'append' ? 'se branche à la sortie' : '');
+        const button = (block: PaletteBlock, text: string) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.setAttribute('role', 'menuitem');
+          item.dataset.autoBlock = block.id;
+          item.dataset.how = placement(current, block.kind, where).how;
+          item.title = words(item.dataset.how) || 'attendra dans « Non reliés »';
+          const name = document.createElement('strong');
+          name.textContent = text;
+          item.append(name);
+          item.onclick = () => { closeMenu(); addBlock(block); };
+          return item;
+        };
         const hint = document.createElement('span');
         hint.textContent = entry.hint;
-        item.append(name, tag, hint);
-        item.onclick = () => { closeMenu(); addBlock(entry); };
-        menu.append(item);
+        const tag = document.createElement('em');
+        if (entry.blocks.length === 1) {
+          // One block: the whole row is the button.
+          const item = button(entry.blocks[0]!, entry.name);
+          tag.textContent = words(item.dataset.how!) || (entry.advanced ? 'avancé' : '');
+          item.append(tag, hint);
+          menu.append(item);
+        } else {
+          // Variants of one idea: its name and what it is for, then one button per variant.
+          const row = document.createElement('div');
+          row.className = 'auto-menu-entry';
+          row.dataset.autoEntry = entry.name;
+          const name = document.createElement('strong');
+          name.textContent = entry.name;
+          const items = entry.blocks.map(block => button(block, block.name));
+          tag.textContent = words(items[0]!.dataset.how!);
+          const choices = document.createElement('div');
+          choices.className = 'auto-menu-variants';
+          choices.append(...items);
+          row.append(name, tag, hint, choices);
+          menu.append(row);
+        }
       }
     }
     const bar = dock.getBoundingClientRect();
@@ -379,6 +416,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const action = actions.find(item => item.key === toSelect.value);
     // Two yes/no sources on one input: both, either, or the new one alone.
     gateSelect.hidden = !(action?.taken && action.type === 'boolean');
+    // Durations belong to a yes/no rule; a number set by a yes/no asks for its two values.
+    const chosen = condition();
+    const yesNo = chosen?.source.type === 'boolean';
+    timeButton.hidden = !yesNo;
+    timeButton.setAttribute('aria-pressed', String(timed));
+    q('[data-auto-rule]').toggleAttribute('data-timed', timed && yesNo);
+    for (const field of dock.querySelectorAll<HTMLElement>('[data-auto-timed]')) field.hidden = !(timed && yesNo);
+    q('[data-auto-valued]').hidden = !action?.convert;
     linkButton.disabled = !action || !editor.editing;
     linkButton.textContent = action?.taken && gateSelect.hidden ? 'Remplacer' : 'Relier';
   }
@@ -408,6 +453,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (!editing) { toSelect.disabled = true; cutButton.disabled = true; }
     q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = !editing;
     q('[data-auto-test]').hidden = editing;
+    const gate = editing ? editor.selection?.mechanism?.type : undefined;
+    combineSelect.hidden = !isGate(gate);
+    if (isGate(gate)) combineSelect.value = gate;
     syncRule();
     const chosen = editing ? editor.selection?.id : undefined;
     // A selection made in the 3D view or in the tree shows where it stands in the graph.
@@ -491,7 +539,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const chosen = condition();
     const action = actions.find(item => item.key === toSelect.value);
     if (!chosen || !action) return report('Choisissez la source (« Quand »), puis l’action (« alors »).');
-    write(chosen.source, action, { negate: chosen.negate, mode: gateSelect.hidden ? 'replace' : gateSelect.value as RuleMode });
+    const amount = (input: HTMLInputElement) => (timed && Number(input.value) > 0 ? Math.min(120, Math.max(0.1, Number(input.value))) : undefined);
+    const since = amount(sinceInput), during = amount(duringInput);
+    const high = Number(highInput.value), low = Number(lowInput.value);
+    if (action.convert && !(Number.isFinite(high) && Number.isFinite(low) && highInput.value !== '' && lowInput.value !== '')) return report('Donnez les deux valeurs : celle quand la condition est vraie (« à »), et l’autre (« sinon »).');
+    write(chosen.source, action, {
+      negate: chosen.negate, mode: gateSelect.hidden ? 'replace' : gateSelect.value as RuleMode,
+      ...(since ? { since } : {}), ...(during ? { during } : {}), ...(action.convert ? { value: { high, low } } : {}),
+    });
+  };
+  timeButton.onclick = () => { timed = !timed; syncRule(); if (timed) sinceInput.focus(); };
+  // A « Combiner » block picked in the graph changes its rule in place: same inputs, same wires.
+  combineSelect.onchange = () => {
+    const current = room();
+    const picked = editor.selection;
+    if (!current || !picked || !editor.editing || !isGate(picked.mechanism?.type)) return;
+    const kind = combineSelect.value as GateKind;
+    if (commit(switchGate(current, picked.id, kind), picked.id)) report(`« ${label(picked.id)} » est maintenant actif quand ${kind === 'and' ? 'toutes ses entrées le sont' : kind === 'or' ? 'au moins une de ses entrées l’est' : 'une seule de ses entrées l’est'}. Ses fils n’ont pas changé.`);
   };
   for (const button of paletteBar.querySelectorAll<HTMLButtonElement>('button')) button.onclick = () => openMenu(button);
   menu.onkeydown = event => {

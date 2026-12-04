@@ -20,8 +20,8 @@ test('une salle v24 sans animation migre jusqu’à la version courante sans aut
   const old = { ...room, schemaVersion: 24 };
   delete (old as { animations?: unknown }).animations;
   const migrated = roomSchema.parse(old);
-  expect(ROOM_SCHEMA_VERSION).toBe(26);
-  expect(migrated.schemaVersion).toBe(26);
+  expect(ROOM_SCHEMA_VERSION).toBe(27);
+  expect(migrated.schemaVersion).toBe(27);
   expect(migrated.animations).toBeUndefined();
   expect(migrated.entities).toEqual(room.entities);
 });

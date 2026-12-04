@@ -21,6 +21,10 @@ const flag = (value: boolean) => z._default(z.boolean(), value);
 const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
+/** What a « Calculer » block does with its two numbers (v27). */
+export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as const;
+/** How a timer answers its input (v27). */
+export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
 const knownPicture = (id: string) => !IMAGE_ID.test(id) || bundledImage(id) !== undefined;
@@ -68,7 +72,11 @@ const mechanisms = z.discriminatedUnion('type', [
   /** v16: number `a`, or `b` while `select` is on (« Sélecteur de nombre »; `angle-select` before). */
   z.strictObject({ type: z.literal('number-select') }),
   /** v16: on → 1, off → 0 (to add switches up, or compare them). */
-  z.strictObject({ type: z.literal('to-number') }),
+  /**
+   * v27 (docs/43): the number given when the input is off and when it is on (0 and 1 before).
+   * Without a link it gives `low`: a constant.
+   */
+  z.strictObject({ type: z.literal('to-number'), low: z._default(num(-9999, 9999), 0), high: z._default(num(-9999, 9999), 1) }),
   z.strictObject({ type: z.literal('lamp') }),
   /**
    * Articulated imported model (v19, P3b/P3c, docs/37): the parts and clips of its model follow a
@@ -133,8 +141,8 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('and') }),
   z.strictObject({ type: z.literal('or') }),
   z.strictObject({ type: z.literal('xor') }),
-  /** v16: `a` + `b` (numbers; `angle-sum` before). */
-  z.strictObject({ type: z.literal('sum') }),
+  /** v16: `a` + `b` (numbers; `angle-sum` before). v27: or their difference, product, smaller or larger one. */
+  z.strictObject({ type: z.literal('sum'), operation: z._default(z.enum(calculations), 'add') }),
   /**
    * v16: compares the number received (« Comparateur »), replacing the angle window and threshold:
    * equal to, at least, at most, between `value` and `max`, or one of `values`.
@@ -156,8 +164,24 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('facing-sensor'), range: pos(20),
     halfAngle: pos(Math.PI / 2),
   }),
-  z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120) }),
+  /**
+   * `hold`: on once the input has stayed on for `seconds`. v27 (docs/43) — `pulse`: on for
+   * `seconds` from each time the input turns on; `repeat`: on then off, `seconds` per cycle,
+   * while the input is on (always, without a link).
+   */
+  z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120), mode: z._default(z.enum(timerModes), 'hold') }),
+  /** `set` and `reset` are levels; `toggle` (v27) flips the memory each time it turns on. */
   z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
+  /**
+   * v27 (docs/43): a number that remembers. +1 each time `up` turns on, −1 for `down`, back to
+   * `min` while `reset` is on. Kept between `min` and `max`: it stops there, or goes round (`wrap`).
+   */
+  z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false) }),
+  /**
+   * v27 (docs/43): what the level itself says. `started`: on from the first step of the level;
+   * `complete`: every objective is proven; `objective`: the step `step` of the objectives is.
+   */
+  z.strictObject({ type: z.literal('game-state'), read: z.enum(['started', 'complete', 'objective']), step: z.optional(id) }),
   z.strictObject({ type: z.literal('tick-delay'), initial: flag(false) }),
   z.strictObject({ type: z.literal('sequence'), steps: list(z.enum(sequencePorts), 2, 16) }),
   z.strictObject({ type: z.literal('counter'), presses: int(2, 32) }),
@@ -374,6 +398,8 @@ export const ports: Record<MechanismType, Ports> = {
   'boolean-select': { inputs: { ...booleanPair, select: 'boolean' }, output: 'boolean' },
   'number-select': { inputs: { a: 'number', b: 'number', select: 'boolean' }, output: 'number' },
   'to-number': { inputs: { in: 'boolean' }, output: 'number' },
+  count: { inputs: { up: 'boolean', down: 'boolean', reset: 'boolean' }, output: 'number', delayed: true },
+  'game-state': { output: 'boolean', delayed: true },
   door: { inputs: { in: 'boolean' } },
   'photo-clue': {},
   'photo-reader': { inputs: { angle: 'number' }, output: 'boolean' },
@@ -408,7 +434,7 @@ export const ports: Record<MechanismType, Ports> = {
   sum: { inputs: { a: 'number', b: 'number' }, output: 'number' },
   compare: { inputs: { in: 'number' }, output: 'boolean' },
   'signal-timer': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
-  latch: { inputs: { set: 'boolean', reset: 'boolean' }, output: 'boolean', delayed: true },
+  latch: { inputs: { set: 'boolean', reset: 'boolean', toggle: 'boolean' }, output: 'boolean', delayed: true },
   'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   sequence: { inputs: { ...booleanPair, c: 'boolean', reset: 'boolean' }, output: 'boolean' },
   plate: { output: 'boolean' },
@@ -468,7 +494,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 26;
+export const ROOM_SCHEMA_VERSION = 27;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -636,7 +662,16 @@ function toV26(document: Record<string, unknown>) {
 }
 
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26] as const;
+/**
+ * v26 → v27 (docs/43): timers get a mode, memories a `toggle` input, sums an operation, yes/no to
+ * number its two values; counters and the state of the level are new blocks. Every addition has
+ * the old behaviour as its default: an older room is unchanged but for its version.
+ */
+function toV27(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 27 };
+}
+
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -676,6 +711,7 @@ function upgrade(document: Record<string, unknown>) {
  * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
  * v24 → v25 adds animations: clips, virtual cameras, animation blocks and the conveyor (docs/39).
  * v25 → v26 adds backstage logic blocks (`entity.backstage`).
+ * v26 → v27 adds timer modes, the toggle of memories, calculations, counters and the level state (docs/43).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1033,6 +1069,20 @@ export const roomDocumentSchema = z.strictObject({
       }
     }));
   }
+  // Blocks of v27: a counter needs room to count, the state of an objective names one that exists.
+  room.entities.forEach((entity, index) => {
+    const mechanism = entity.mechanism;
+    if (mechanism?.type === 'count' && mechanism.max <= mechanism.min) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'max'], message: 'Compteur : le maximum doit dépasser le minimum.' });
+    }
+    if (mechanism?.type !== 'game-state') return;
+    if (mechanism.read === 'objective' && !room.objectives?.steps.some(step => step.id === mechanism.step)) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : choisissez une étape des objectifs du niveau (Réglages niveau › Objectifs).' });
+    }
+    if (mechanism.read !== 'objective' && mechanism.step !== undefined) {
+      context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'step'], message: 'État du jeu : une étape ne se choisit que pour « objectif atteint ».' });
+    }
+  });
   // Backstage: pure logic only, and nothing the robot could bump into.
   room.entities.forEach((entity, index) => {
     if (!entity.backstage) return;

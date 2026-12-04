@@ -38,6 +38,13 @@ Pour le cas courant, la barre au-dessus du graphe se lit comme une phrase :
    - **à la place** : l'ancienne source est remplacée.
 5. **Relier**.
 
+Deux compléments, facultatifs :
+
+- **Durée** (bouton à droite de la phrase) ajoute deux cases. **depuis … s**, après l'état : la source doit le rester ce temps-là (« quand la plaque est active depuis 3 s »). **pendant … s**, après l'action : elle dure ce temps-là à chaque déclenchement, même si la source retombe (« ouvrir la porte pendant 5 s »). Une case vide ne compte pas. Les deux ne valent que pour un signal oui/non.
+- **Régler un nombre par un oui/non.** Une source oui/non propose aussi les entrées nombre (la vitesse d'un convoyeur, une entrée d'un calcul), marquées « à… ». Deux cases apparaissent : la valeur **quand la source est active**, et la valeur **sinon** (« régler la vitesse à 0,8, sinon 0,2 »).
+
+![La phrase avec une durée](assets/automatiser/07-duree.jpg)
+
 Le Studio pose en coulisses les blocs que la phrase demande, et tire les fils du même geste :
 
 | Vous écrivez | Le Studio ajoute |
@@ -46,6 +53,9 @@ Le Studio pose en coulisses les blocs que la phrase demande, et tire les fils du
 | Quand une animation **est terminée** | un **lecteur d'état** (« Fin · nom ») ; « est en cours » se lit sur le contrôleur s'il existe |
 | Quand … **est inactif**, **n'est pas** … | un **inverseur** (« Inverse · nom »), une fois par source |
 | … **ET** / **OU** ce qui la commande déjà | une porte **ET** ou **OU** |
+| … **depuis** N s | un bloc **Temps** réglé « après la durée » (« Depuis 3 s · nom ») |
+| … **pendant** N s | un bloc **Temps** réglé « pendant la durée » (« Pendant 5 s · nom ») |
+| … **à** X (sinon Y) | un bloc **Valeur** (« Valeur · nom ») |
 
 La barre d'état, sous le graphe, redit la règle écrite : « Quand « Alarme » est actif : Arrêter « Chenillard » (animation) (bloc ajouté en coulisses : « Contrôle · Chenillard ») ». **Ctrl+Z** défait la règle entière en une fois.
 
@@ -65,21 +75,28 @@ Ce qui est refusé, et quoi faire :
 |---|---|---|
 | Un objet ne se commande pas lui-même | Sortie et entrée du même nœud | Passez par une mémoire ou un délai si c'est voulu |
 | … passez par un comparateur | Un nombre vers une entrée oui/non | Posez un bloc « Comparateur » entre les deux |
-| … « Oui/non en nombre » | Un oui/non vers une entrée nombre | Posez ce bloc entre les deux |
+| … passez par un bloc « Valeur » | Un oui/non vers une entrée nombre | Posez ce bloc entre les deux, ou écrivez la règle par la phrase (« à… ») |
 | Ce fil fermerait une boucle sans mémoire ni délai | Le signal dépendrait de lui-même dans le même pas | Mettez une mémoire ou un délai dans la boucle |
 
 ## Poser un bloc : la palette
 
-Entre une action et une réaction, on met des **blocs**. La barre les range en quatre familles, par ce qu'ils servent à dire :
+Entre une action et une réaction, on met des **blocs**. La barre les range en cinq familles, par ce qu'ils servent à dire :
 
-| Famille | Blocs | Pour dire |
-|---|---|---|
-| **Conditions** | Toutes (ET), Au moins une (OU), Une seule (OU exclusif), Le contraire (NON) | « il faut les deux », « l'un suffit », « quand ce n'est pas… » |
-| **Mémoire** | Retenir (bascule), Dans l'ordre (séquence) | « une fois déclenché, ça reste », « A puis B puis C », « trois fois » (séquence réglée « a, a, a ») |
-| **Temps** | Tenu N secondes (minuterie), Délai d'un pas | « rester 3 s sur la plaque » ; le délai sert seulement à fermer une boucle |
-| **Nombres** | Comparer, Additionner, Oui/non en nombre, Choisir un nombre, Choisir un oui/non | « le levier est au cran 3 », « la somme vaut 7 », « l'une ou l'autre valeur » |
+| Famille | Bloc | Pour dire | Variantes, réglages |
+|---|---|---|---|
+| **Conditions** | **Combiner** | « il faut les deux », « l'un suffit », « un seul des deux » | Toutes (ET) · Au moins une (OU) · Une seule |
+| | **Inverser (NON)** | « quand ce n'est pas… » | — |
+| **Mémoire** | **Retenir** | « une fois déclenché, ça reste » ; « à chaque appui, ça change » | Entrées : *mémoriser*, *remettre à zéro*, *inverser* |
+| | **Ordre** | « A puis B puis C » ; « trois fois » | Dans l'ordre · Trois fois (les pas se règlent à droite) |
+| | **Compter** | « 3 fusibles posés sur 5 », un score | Entrées : *compter +1*, *compter −1*, *remettre à zéro*. Réglages : minimum, maximum, « reboucle » |
+| **Temps** | **Temps** | « rester 3 s sur la plaque » ; « ouvert pendant 5 s » ; « clignote toutes les 2 s » | Après N s · Pendant N s · Toutes les N s |
+| **Nombres** | **Comparer** | « le levier est au cran 3 », « le total vaut au moins 3 » | Égal, au moins, au plus, entre, l'un de |
+| | **Calculer** | « la somme vaut 7 », « l'écart », « le plus grand des deux » | A + B · A − B · A × B · le plus petit · le plus grand |
+| | **Valeur** | « la vitesse vaut 0,8 si…, sinon 0,2 » ; un nombre fixe | Valeur si actif, valeur sinon |
+| | **Choisir** | « l'une ou l'autre, selon un oui/non » | Entre deux nombres · Entre deux oui/non |
+| **Jeu** | **État du jeu** | « au début du niveau » ; « quand les objectifs sont atteints » | Début du niveau · Objectifs atteints (une étape précise : à droite) |
 
-Un clic sur une famille ouvre ses blocs, chacun avec une ligne qui dit ce qu'il fait. Dans une fenêtre étroite, les quatre familles tiennent dans un seul bouton **+ Bloc**.
+Un clic sur une famille ouvre ses blocs, chacun avec une ligne qui dit ce qu'il fait. Un bloc qui a des variantes les montre en boutons sous son nom : cliquez celle que vous voulez. Sous « Temps », à part, le **Délai d'un pas** : il ne sert qu'à fermer une boucle. Dans une fenêtre étroite, les cinq familles tiennent dans un seul bouton **+ Bloc**.
 
 ![La palette, ouverte sur un fil sélectionné](assets/automatiser/05-palette.jpg)
 
@@ -87,7 +104,7 @@ Un clic sur une famille ouvre ses blocs, chacun avec une ligne qui dit ce qu'il 
 
 | Vous avez sélectionné | Le bloc… | Il reste à tirer |
 |---|---|---|
-| **Un fil** | **s'insère sur ce fil** : la source entre dans le bloc, le bloc entre dans la cible | rien (ou sa seconde entrée, pour un ET, un OU, une bascule) |
+| **Un fil** | **s'insère sur ce fil** : la source entre dans le bloc, le bloc entre dans la cible | rien (ou sa seconde entrée, pour un bloc à deux entrées) |
 | **Un nœud qui émet** | est **branché à sa sortie** | le fil de sa sortie |
 | Rien, ou un nœud qui n'émet pas | attend dans « Non reliés » | ses entrées et sa sortie |
 
@@ -95,7 +112,25 @@ Un bloc ne s'insère que s'il convient au fil : un comparateur lit un nombre, il
 
 Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné, ses réglages à droite. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
 
-Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »). Ce que la palette ne sait pas encore dire — « pendant 5 s », « toutes les 2 s », « à chaque appui », compter, donner une valeur — est étudié dans [docs/43](43-etude-blocs-et-palette.md).
+**Changer un « Combiner » sur place.** Sélectionnez une porte ET, OU ou « une seule » : une liste apparaît dans la barre (« Toutes », « Au moins une », « Une seule »). Le bloc change de règle, ses fils restent ; un nom comme « Porte ET » ou « A ET B » suit.
+
+Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »).
+
+### Les blocs de temps, de mémoire et de nombres, en détail
+
+![La scène « Temps, mémoire et nombres » dans l'atelier](assets/automatiser/06-blocs.jpg)
+
+La scène **« Temps, mémoire et nombres »** du Lab (`?scene=automates`, ou Studio › scène « automates ») montre chacun de ces blocs dans un montage à jouer.
+
+- **Temps, « après N s »** : la sortie s'allume quand l'entrée est restée active N secondes ; elle retombe avec l'entrée. C'est « depuis » dans la phrase.
+- **Temps, « pendant N s »** : chaque déclenchement de l'entrée allume la sortie N secondes, même si l'entrée retombe avant, même si elle reste active après. Un nouveau déclenchement pendant ce temps relance la durée entière.
+- **Temps, « toutes les N s »** : la sortie s'allume la première moitié de chaque durée, s'éteint la seconde. **Sans fil sur son entrée, il tourne dès le début du niveau** ; avec un fil, seulement tant que l'entrée est active, et il repart du début à chaque fois.
+- **Retenir, entrée « inverser »** : chaque déclenchement change l'état — une plaque qui allume au premier passage, éteint au second. « Remettre à zéro » l'emporte sur « mémoriser », qui l'emporte sur « inverser ».
+- **Compter** : le total part du minimum, monte de 1 par déclenchement de « compter +1 », descend de 1 par « compter −1 », s'arrête aux bornes (ou reboucle, si coché). Tant que « remettre à zéro » est actif, il vaut le minimum. Pour en faire un oui/non : un bloc **Comparer** à sa sortie.
+- **Valeur** : sans fil sur son entrée, c'est un nombre fixe (la valeur « sinon ») à brancher sur un calcul ou une vitesse.
+- **État du jeu** : « Début du niveau » est actif dès le premier instant et le reste ; « Objectifs atteints » le devient quand le dernier objectif du niveau est prouvé. Pour une **étape** précise des objectifs, choisissez « Une étape des objectifs » dans ses réglages et donnez l'identifiant de l'étape (Réglages niveau › Objectifs).
+
+Ces blocs comptent des **déclenchements** : le passage d'inactif à actif. Une plaque sur laquelle le robot reste ne compte qu'une fois.
 
 ## Couper un fil
 
@@ -142,5 +177,8 @@ La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Aju
 - Zoomer : « Ajuster » est le seul changement d'échelle.
 - Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
-- Proposer « au début du niveau » ou « quand l'objectif est atteint » comme déclencheur : le premier est le réglage « Démarre avec le niveau » de l'animation, le second n'existe pas encore.
+- Dire « au moins 2 parmi 3 » ou combiner plus de deux signaux en un bloc : il faut enchaîner des « Combiner », ou additionner des « Valeur » et comparer. Étudié dans [docs/43](43-etude-blocs-et-palette.md) (lot AT-12, non fait).
+- Réutiliser un bloc de temps : chaque règle écrite avec « depuis » ou « pendant » pose le sien.
+- Régler le rapport allumé/éteint de « toutes les N s » : c'est moitié-moitié.
+- Tirer un bloc de la palette vers le graphe : il se place d'après la sélection.
 - Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.

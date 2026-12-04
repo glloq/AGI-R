@@ -77,11 +77,11 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   // 3. The palette: one button per family of blocks; each block says where it would go. The switch
   // is selected: a block that reads a yes/no would be fed by it.
   const menu = page.locator('[data-auto-menu]');
-  await expect(page.locator('[data-auto-palette] button:visible')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres']);
+  await expect(page.locator('[data-auto-palette] button:visible')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres', 'Jeu']);
   await page.locator('[data-auto-family="conditions"]').click();
-  await expect(menu.getByRole('menuitem')).toHaveText([/^Toutes \(ET\)/, /^Au moins une \(OU\)/, /^Une seule \(OU exclusif\)/, /^Le contraire \(NON\)/]);
+  await expect(menu.getByRole('menuitem')).toHaveText([/^Toutes \(ET\)/, /^Au moins une \(OU\)/, /^Une seule/, /^Inverser \(NON\)/]);
   await expect(menu.locator('[data-auto-where]')).toHaveText('« Interrupteur de la lampe » sélectionné : le bloc se branche à sa sortie s’il convient.');
-  await expect(menu.locator('[data-auto-kind="not"]')).toHaveAttribute('data-how', 'append');
+  await expect(menu.locator('[data-auto-block="not"]')).toHaveAttribute('data-how', 'append');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(page.locator('[data-auto-family="conditions"]')).toBeFocused();
@@ -89,7 +89,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await selectEntity(page, 'centre-lamp');
   await page.locator('[data-auto-family="conditions"]').click();
   await expect(menu.locator('[data-auto-where]')).toContainText('le bloc attendra dans « Non reliés »');
-  await menu.locator('[data-auto-kind="not"]').click();
+  await menu.locator('[data-auto-block="not"]').click();
   await expect(menu).toBeHidden();
   await expect(graph).toHaveAttribute('data-nodes', '5');
   await expect(status).toContainText('ajouté en coulisses');
@@ -119,7 +119,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   // 5. A wire pulled with the mouse; a refused one says why and changes nothing.
   await selectEntity(page, 'centre-lamp');
   await page.locator('[data-auto-family="conditions"]').click();
-  await menu.locator('[data-auto-kind="and"]').click();
+  await menu.locator('[data-auto-block="and"]').click();
   await expect(graph).toHaveAttribute('data-nodes', '7');
   await expect(graph).toHaveAttribute('data-edges', '4');
   const gate = (await graph.getAttribute('data-chosen'))!;
@@ -461,12 +461,13 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   await pickWire();
   await page.locator('[data-auto-family="time"]').click();
   await expect(menu.locator('[data-auto-where]')).toHaveText('Fil « Interrupteur de la lampe → Lampe centrale » sélectionné : le bloc s’y insère s’il convient.');
-  await expect(menu.locator('[data-auto-kind="signal-timer"]')).toHaveAttribute('data-how', 'insert');
-  await expect(menu.locator('[data-auto-kind="signal-timer"]')).toContainText('s’insère sur le fil');
+  await expect(menu.locator('[data-auto-block="hold"]')).toHaveAttribute('data-how', 'insert');
+  await expect(menu.locator('[data-auto-entry="Temps"] > em')).toHaveText('s’insère sur le fil');
+  await expect(menu.locator('[data-auto-entry="Temps"] [role="menuitem"]')).toHaveText(['Après N s', 'Pendant N s', 'Toutes les N s']);
   await shot(page, testInfo, '05-palette');
   await page.locator('[data-auto-family="numbers"]').click();
-  await expect(menu.locator('[data-auto-kind="compare"]')).toHaveAttribute('data-how', 'free');
-  await expect(menu.locator('[data-auto-kind="to-number"]')).toHaveAttribute('data-how', 'append');
+  await expect(menu.locator('[data-auto-block="compare"]')).toHaveAttribute('data-how', 'free');
+  await expect(menu.locator('[data-auto-block="to-number"]')).toHaveAttribute('data-how', 'append');
   // The menu closes on a press elsewhere, and the wire stays picked.
   await page.locator('[data-auto-count]').click();
   await expect(menu).toBeHidden();
@@ -474,7 +475,7 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
 
   // 2. The timer takes the place of the wire, in one step: switch → timer → lamp.
   await page.locator('[data-auto-family="time"]').click();
-  await menu.locator('[data-auto-kind="signal-timer"]').click();
+  await menu.locator('[data-auto-block="hold"]').click();
   await expect(graph).toHaveAttribute('data-nodes', '5');
   await expect(graph).toHaveAttribute('data-edges', '2');
   const timer = (await graph.getAttribute('data-chosen'))!;
@@ -484,7 +485,7 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   // 3. The timer is selected: the next block is fed by its output, and asks for its other input.
   await page.locator('[data-auto-family="conditions"]').click();
   await expect(menu.locator('[data-auto-where]')).toHaveText('« Minuterie » sélectionné : le bloc se branche à sa sortie s’il convient.');
-  await menu.locator('[data-auto-kind="and"]').click();
+  await menu.locator('[data-auto-block="and"]').click();
   await expect(graph).toHaveAttribute('data-edges', '3');
   const gate = (await graph.getAttribute('data-chosen'))!;
   await expect(status).toContainText('branché à la sortie de « Minuterie », en coulisses. Reliez son autre entrée (b). Tirez ensuite un fil de sa sortie.');
@@ -510,12 +511,99 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   await page.setViewportSize({ width: 1024, height: 600 });
   await expect(page.locator('[data-auto-palette] button:visible')).toHaveCount(1);
   await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
-  await expect(menu.locator('.auto-menu-family')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres']);
-  await expect(menu.getByRole('menuitem')).toHaveCount(13);
+  await expect(menu.locator('.auto-menu-family')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres', 'Jeu']);
+  await expect(menu.getByRole('menuitem')).toHaveCount(19);
   expect((await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(72);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   await page.keyboard.press('ArrowDown');
-  await expect(menu.locator('[data-auto-kind="or"]')).toBeFocused();
+  await expect(menu.locator('[data-auto-block="or"]')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
+});
+
+test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combiner » changé sur place, blocs de temps et de comptage en jeu', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph, values, press } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const menu = page.locator('[data-auto-menu]');
+  const undo = page.locator('[data-edit-undo]');
+  // Seven puzzles: four cells and the three lamps the level drives by itself.
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+  await expect(graph).toHaveAttribute('data-groups', '7');
+  await page.locator('[data-auto-family="time"]').click();
+  await shot(page, testInfo, '06-blocs');
+  await page.keyboard.press('Escape');
+
+  // 1. A yes/no sets a number: the sentence asks for the two values and makes a « Valeur » block.
+  await page.locator('[data-auto-from]').selectOption('fast-switch');
+  await expect(page.locator('[data-auto-valued]')).toBeHidden();
+  await page.locator('[data-auto-to]').selectOption('product/b');
+  await expect(page.locator('[data-auto-valued]')).toBeVisible();
+  await expect(page.locator('[data-auto-gate]')).toBeHidden();
+  await page.locator('[data-auto-high]').fill('4');
+  await page.locator('[data-auto-low]').fill('2');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Interrupteur « rapide » » est actif : Envoyer à « Valeur × cran » (b) à 4 (sinon 2), à la place de « Bouton à trois crans »');
+  await expect(graph).toHaveAttribute('data-nodes', '24');
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+
+  // 2. « pendant 2 s »: the durations show on demand; a pulse timer is made with the OR gate, in one step.
+  await page.locator('[data-auto-from]').selectOption('count-button');
+  await expect(page.locator('[data-auto-during]')).toBeHidden();
+  await page.locator('[data-auto-time]').click();
+  await page.locator('[data-auto-during]').fill('2');
+  await page.locator('[data-auto-to]').selectOption('flip-lamp/in');
+  await page.locator('[data-auto-gate]').selectOption('or');
+  await shot(page, testInfo, '07-duree');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Bouton « +1 » » est actif ou « Allumée, éteinte » est actif : Allumer « Voyant à bascule » pendant 2 s. Une porte OU a été ajoutée en coulisses (bloc ajouté en coulisses : « Pendant 2 s · Bouton « +1 » »)');
+  await expect(graph).toHaveAttribute('data-nodes', '25');
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+
+  // 3. A « Combiner » block changes its rule in place.
+  const combine = page.locator('[data-auto-combine]');
+  await expect(combine).toBeHidden();
+  await page.locator('[data-auto-family="conditions"]').click();
+  await menu.locator('[data-auto-block="and"]').click();
+  await expect(combine).toBeVisible();
+  await expect(combine).toHaveValue('and');
+  await combine.selectOption('xor');
+  await expect(status).toContainText('« Porte OU exclusif » est maintenant actif quand une seule de ses entrées l’est.');
+  let room = await exportRoom(page);
+  expect(room.entities.filter(entity => entity.mechanism?.type === 'xor').map(entity => entity.label)).toEqual(['Porte OU exclusif']);
+  await undo.click();
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  room = await exportRoom(page);
+  expect(room.links).toHaveLength(16);
+
+  // 4. The level plays: a beacon blinks by itself, the level says it has started.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await expect.poll(async () => (await values())['running-lamp']).toBe('actif');
+  // (At normal speed: the graph reads the values four times a second, the beacon changes twice.)
+  const seen = new Set<string>();
+  await expect.poll(async () => { seen.add((await values()).beacon!); return seen.size; }, { timeout: 8_000 }).toBe(2);
+  await page.locator('[data-auto-speed]').selectOption('2');
+  // The door opens for four seconds of the game, although the plate stays held.
+  await press('pulse-plate');
+  await expect.poll(async () => (await values())['pulse-door']).toBe('actif');
+  await expect.poll(async () => (await values())['pulse-door'], { timeout: 10_000 }).toBe('inactif');
+  expect((await values())['pulse-plate']).toContain('actif');
+  // Each arrival flips the lamp; each press counts.
+  await press('flip-plate');
+  await expect.poll(async () => (await values())['flip-lamp']).toBe('actif');
+  await press('flip-plate');
+  await press('flip-plate');
+  await expect.poll(async () => (await values())['flip-lamp']).toBe('inactif');
+  for (let index = 0; index < 3; index++) {
+    await press('count-button');
+    await expect.poll(async () => (await values()).total).toContain(String(index + 1));
+    await press('count-button');
+  }
+  await expect.poll(async () => (await values())['three-lamp']).toBe('actif');
 });

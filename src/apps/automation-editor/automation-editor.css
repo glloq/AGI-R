@@ -44,6 +44,14 @@
 .auto-menu button em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
 .auto-menu button[data-how="free"] em { color: var(--muted); }
 .auto-menu button span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.auto-menu-entry { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; }
+.auto-menu-entry > em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
+.auto-menu-entry > span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.auto-menu-variants { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.auto-menu .auto-menu-variants button { display: inline-flex; padding: 3px 9px; border: 1px solid #3a5163; background: #1b2c39; }
+.auto-menu .auto-menu-variants button[data-how="insert"], .auto-menu .auto-menu-variants button[data-how="append"] { border-color: #3f8f84; }
+.auto-amount input { width: 3.6em; height: 26px; padding: 2px 4px; box-sizing: border-box; font-size: .8rem; }
+.auto-bar select[data-auto-combine] { max-width: 170px; border-color: #58c7b5; }
 /* While the level plays: the commands of the game, then those of the node picked in the graph. */
 /* Its commands flow in the bar one by one, so a narrow bar wraps between them and not around them. */
 .auto-test { display: contents; }
@@ -67,6 +75,7 @@
 @container (max-width: 1320px) {
   .auto-rule { order: 9; flex: 1 1 100%; }
   .auto-rule select { max-width: 320px; }
+  .auto-rule[data-timed] select { max-width: 230px; }
 }
 @container (max-width: 1000px) {
   .auto-bar [data-auto-pause] span, .auto-bar [data-auto-step] span { display: none; }

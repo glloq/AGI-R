@@ -5,44 +5,77 @@ import { connect, refusal } from './wiring-graph';
 type RoomLike = Pick<Room, 'entities' | 'links'>;
 type Kind = keyof typeof ports;
 
-export interface PaletteEntry {
+/** One block an entry makes: a type of mechanism, with the settings and the name that go with this choice. */
+export interface PaletteBlock {
+  /** Stable within the palette: `pulse`, `and`, `times`… */
+  readonly id: string;
   readonly kind: Kind;
-  /** What the block does, in the author's words; the usual name of the gate in brackets. */
+  /** What the author picks: the name of the entry, or of this variant of it. */
+  readonly name: string;
+  /** Settings this choice starts with (over the defaults of the type). */
+  readonly preset?: Readonly<Record<string, unknown>>;
+  /** Name given to the block (the default name of the type otherwise). */
+  readonly label?: string;
+}
+export interface PaletteEntry {
+  /** What the entry is for, in the author's words. */
   readonly name: string;
   readonly hint: string;
+  /** One block, or the variants of one idea (« toutes », « au moins une », « une seule »). */
+  readonly blocks: readonly PaletteBlock[];
   /** Plumbing an author rarely needs: listed last, apart. */
   readonly advanced?: boolean;
 }
 export interface PaletteFamily { readonly id: string; readonly label: string; readonly hint: string; readonly entries: readonly PaletteEntry[] }
 
+const one = (kind: Kind, name: string, hint: string, advanced = false): PaletteEntry => ({ name, hint, blocks: [{ id: kind, kind, name }], ...(advanced ? { advanced } : {}) });
+
 /**
- * The blocks an author puts between an action and a reaction (docs/43), by what they are for.
- * Every logic mechanism stands here once, except those of an animation: the rule sentence makes
- * them from the animation itself. Presentation only: the data keeps one type per block.
+ * The blocks an author puts between an action and a reaction (docs/43), by what they are for:
+ * eleven entries in five families, and one apart. Every logic mechanism stands here once, except
+ * those of an animation: the rule sentence makes them from the animation itself. Presentation
+ * only: the data keeps one type per block.
  */
 export const palette: readonly PaletteFamily[] = [
   { id: 'conditions', label: 'Conditions', hint: 'Combiner des signaux oui/non', entries: [
-    { kind: 'and', name: 'Toutes (ET)', hint: 'Actif quand ses deux entrées le sont.' },
-    { kind: 'or', name: 'Au moins une (OU)', hint: 'Actif dès qu’une de ses deux entrées l’est.' },
-    { kind: 'xor', name: 'Une seule (OU exclusif)', hint: 'Actif quand une seule de ses deux entrées l’est.' },
-    { kind: 'not', name: 'Le contraire (NON)', hint: 'Actif quand son entrée ne l’est pas.' },
+    { name: 'Combiner', hint: 'Actif quand ses deux entrées le sont, quand l’une au moins l’est, ou quand une seule l’est. Se change ensuite d’un clic.', blocks: [
+      { id: 'and', kind: 'and', name: 'Toutes (ET)' }, { id: 'or', kind: 'or', name: 'Au moins une (OU)' }, { id: 'xor', kind: 'xor', name: 'Une seule' },
+    ] },
+    one('not', 'Inverser (NON)', 'Actif quand son entrée ne l’est pas.'),
   ] },
-  { id: 'memory', label: 'Mémoire', hint: 'Retenir, suivre un ordre', entries: [
-    { kind: 'latch', name: 'Retenir (bascule)', hint: 'Reste actif une fois déclenché, jusqu’à « effacer ».' },
-    { kind: 'sequence', name: 'Dans l’ordre (séquence)', hint: 'Actif quand ses entrées ont été déclenchées dans l’ordre réglé ; « a, a, a » compte trois fois.' },
+  { id: 'memory', label: 'Mémoire', hint: 'Retenir, suivre un ordre, compter', entries: [
+    one('latch', 'Retenir', 'Reste actif une fois déclenché, jusqu’à « remettre à zéro ». Son entrée « inverser » le bascule à chaque déclenchement.'),
+    { name: 'Ordre', hint: 'Actif quand ses entrées ont été déclenchées dans l’ordre réglé, ou la même plusieurs fois.', blocks: [
+      { id: 'sequence', kind: 'sequence', name: 'Dans l’ordre' },
+      { id: 'times', kind: 'sequence', name: 'Trois fois', preset: { steps: ['a', 'a', 'a'] }, label: 'Trois fois' },
+    ] },
+    one('count', 'Compter', 'Un nombre qui monte de 1 à chaque déclenchement, redescend, se remet à zéro. À lire avec « Comparer ».'),
   ] },
-  { id: 'time', label: 'Temps', hint: 'Attendre', entries: [
-    { kind: 'signal-timer', name: 'Tenu N secondes (minuterie)', hint: 'Actif quand son entrée est restée active la durée réglée.' },
-    { kind: 'tick-delay', name: 'Délai d’un pas', hint: 'Recopie son entrée un pas plus tard : sert à fermer une boucle.', advanced: true },
+  { id: 'time', label: 'Temps', hint: 'Attendre, maintenir, répéter', entries: [
+    { name: 'Temps', hint: 'Après : l’entrée doit rester active la durée. Pendant : actif la durée à chaque déclenchement. Toutes les : s’allume et s’éteint, un cycle par durée.', blocks: [
+      { id: 'hold', kind: 'signal-timer', name: 'Après N s', preset: { mode: 'hold' } },
+      { id: 'pulse', kind: 'signal-timer', name: 'Pendant N s', preset: { mode: 'pulse' }, label: 'Impulsion' },
+      { id: 'repeat', kind: 'signal-timer', name: 'Toutes les N s', preset: { mode: 'repeat' }, label: 'Clignoteur' },
+    ] },
+    one('tick-delay', 'Délai d’un pas', 'Recopie son entrée un pas plus tard : sert à fermer une boucle.', true),
   ] },
-  { id: 'numbers', label: 'Nombres', hint: 'Comparer, calculer, choisir', entries: [
-    { kind: 'compare', name: 'Comparer', hint: 'Oui quand le nombre reçu est égal, au moins, au plus, entre deux bornes, ou l’un de ceux listés.' },
-    { kind: 'sum', name: 'Additionner', hint: 'La somme de ses deux nombres.' },
-    { kind: 'to-number', name: 'Oui/non en nombre', hint: '1 quand son entrée est active, 0 sinon.' },
-    { kind: 'number-select', name: 'Choisir un nombre', hint: 'L’un ou l’autre de deux nombres, selon un oui/non.' },
-    { kind: 'boolean-select', name: 'Choisir un oui/non', hint: 'L’un ou l’autre de deux signaux, selon un troisième.', advanced: true },
+  { id: 'numbers', label: 'Nombres', hint: 'Comparer, calculer, fixer, choisir', entries: [
+    one('compare', 'Comparer', 'Oui quand le nombre reçu est égal, au moins, au plus, entre deux bornes, ou l’un de ceux listés.'),
+    one('sum', 'Calculer', 'A + B, A − B, A × B, le plus petit ou le plus grand de ses deux nombres.'),
+    one('to-number', 'Valeur', 'Un nombre fixe ; ou une valeur quand son entrée est active, une autre sinon.'),
+    { name: 'Choisir', hint: 'L’une ou l’autre de ses deux entrées, selon un oui/non.', blocks: [
+      { id: 'number-select', kind: 'number-select', name: 'Entre deux nombres' }, { id: 'boolean-select', kind: 'boolean-select', name: 'Entre deux oui/non' },
+    ] },
+  ] },
+  { id: 'game', label: 'Jeu', hint: 'Ce que fait le niveau', entries: [
+    { name: 'État du jeu', hint: 'Actif quand le niveau a commencé, ou quand ses objectifs sont atteints (une étape précise : dans ses réglages).', blocks: [
+      { id: 'started', kind: 'game-state', name: 'Début du niveau', preset: { read: 'started' }, label: 'Début du niveau' },
+      { id: 'complete', kind: 'game-state', name: 'Objectifs atteints', preset: { read: 'complete' }, label: 'Objectifs atteints' },
+    ] },
   ] },
 ];
+/** Every block of the palette, by its id. */
+export const paletteBlocks: ReadonlyMap<string, PaletteBlock> = new Map(palette.flatMap(family => family.entries.flatMap(entry => entry.blocks.map(block => [block.id, block] as const))));
 
 /** A wire or a node picked in the graph: where the new block goes. */
 export interface PaletteTarget {
@@ -91,9 +124,11 @@ function remaining(block: Entity, taken?: string) {
  * A new backstage block of `kind`, placed for what is picked (see `placement`), in one step.
  * The room is returned whole; the caller commits it.
  */
-export function placeBlock<T extends RoomLike>(room: T, kind: Kind, target: PaletteTarget, near: readonly number[] = [0, 0, 0]): PlacedBlock & { readonly room: T } {
+export function placeBlock<T extends RoomLike>(room: T, choice: Kind | PaletteBlock, target: PaletteTarget, near: readonly number[] = [0, 0, 0]): PlacedBlock & { readonly room: T } {
   const round = (value: number) => Number(value.toFixed(2));
-  const block = { ...createPiece(room, kind, round((near[0] ?? 0) + 0.3), round((near[2] ?? 0) + 0.3)), backstage: true } as Entity;
+  const { kind, preset = undefined, label = undefined } = typeof choice === 'string' ? { kind: choice } : choice;
+  const piece = createPiece(room, kind, round((near[0] ?? 0) + 0.3), round((near[2] ?? 0) + 0.3));
+  const block = { ...piece, ...(label ? { label } : {}), mechanism: { ...piece.mechanism, ...preset }, backstage: true } as Entity;
   const name = (id: string) => room.entities.find(entity => entity.id === id)?.label ?? id;
   const added = { ...room, entities: [...room.entities, block] };
   const place = placement(room, kind, target);
@@ -109,4 +144,22 @@ export function placeBlock<T extends RoomLike>(room: T, kind: Kind, target: Pale
     };
   }
   return { room: fed, block, how: 'append', text: `« ${block.label} » branché à la sortie de « ${name(place.from)} », en coulisses.${remaining(block, place.input)} Tirez ensuite un fil de sa sortie.` };
+}
+
+const gateWords = { and: 'ET', or: 'OU', xor: 'OU exclusif' } as const;
+export type GateKind = keyof typeof gateWords;
+export const isGate = (type: string | undefined): type is GateKind => type !== undefined && type in gateWords;
+
+/**
+ * A « Combiner » block becomes another one: all, at least one, only one. Same inputs, same
+ * wires; a name that said the old rule (« Porte ET », « A ET B ») says the new one.
+ */
+export function switchGate<T extends RoomLike>(room: T, id: string, kind: GateKind): T {
+  return { ...room, entities: room.entities.map(entity => {
+    const old = entity.mechanism?.type;
+    if (entity.id !== id || !isGate(old) || old === kind) return entity;
+    const label = entity.label.startsWith(`Porte ${gateWords[old]}`) ? `Porte ${gateWords[kind]}${entity.label.slice(`Porte ${gateWords[old]}`.length)}`
+      : entity.label.replace(` ${gateWords[old]} `, ` ${gateWords[kind]} `);
+    return { ...entity, label, mechanism: { type: kind } } as Entity;
+  }) };
 }

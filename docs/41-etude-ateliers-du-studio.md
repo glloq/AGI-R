@@ -1,6 +1,6 @@
 # 41 — Étude : découper le Studio en ateliers (construire, animer, automatiser, mettre en scène)
 
-Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)), AT-7 (actions du jeu dans « Automatiser », § 5.2). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
+Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)), AT-7 (actions du jeu dans « Automatiser », § 5.2), AT-8 à AT-11 (palette et blocs de temps, de mémoire, de nombres, état du jeu : [docs/43](43-etude-blocs-et-palette.md), [ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md)). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
 
 Nature de la comparaison du § 2 : elle vient de la connaissance de ces logiciels, pas d'essais refaits pour cette étude ni d'une recherche en ligne datée. Elle décrit des principes d'organisation stables, pas des versions.
 
@@ -190,7 +190,10 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
 | AT-7 | « Automatiser », actions du jeu : actions nommées, animations en action et en condition, « est inactif », commandes du jeu pendant le test (§ 5.2) | AT-4 | Moyenne | **Fait** (STATUS) |
 | AT-8 | « Automatiser », palette des blocs par familles ; un bloc s'insère sur le fil sélectionné ou se branche à la sortie du nœud ([docs/43](43-etude-blocs-et-palette.md)) | AT-4 | Petite | **Fait** (STATUS) |
-| AT-9 à AT-12 | Blocs de temps, de mémoire, de nombres, état du jeu ([docs/43 § 7](43-etude-blocs-et-palette.md)) ; schéma v27 | AT-8 | Moyenne | À valider |
+| AT-9 | « Temps » : pendant N s, toutes les N s ; « Retenir » : inverser à chaque déclenchement ; « depuis » et « pendant » dans la phrase ; schéma v27 ([docs/43 § 10](43-etude-blocs-et-palette.md)) | AT-8 | Moyenne | **Fait** (STATUS) |
+| AT-10 | « Valeur », « Calculer », « Compter » ; « à X (sinon Y) » dans la phrase | AT-9 | Moyenne | **Fait** (STATUS) |
+| AT-11 | « État du jeu » : début du niveau, objectifs atteints | AT-9 | Petite | **Fait** (STATUS) |
+| AT-12 | « Combiner » à quatre entrées, « au moins N parmi M » | AT-10 | Moyenne | Attend un retour d'usage (décision du concepteur) |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

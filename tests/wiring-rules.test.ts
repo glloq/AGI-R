@@ -55,6 +55,8 @@ test('après « alors » : des actions nommées par ce qu’elles font, compatib
     ['@glisse/start', 'Lancer « Glissière » (animation)', 'animation', undefined], ['@glisse/stop', 'Arrêter « Glissière » (animation)', 'animation', undefined],
     ['@arrivee/start', 'Lancer « Arrivée » (cinématique)', 'animation', undefined], ['@arrivee/stop', 'Arrêter « Arrivée » (cinématique)', 'animation', undefined],
     ['@ronde/start', 'Lancer « Ronde » (animation)', 'animation', undefined], ['@ronde/stop', 'Arrêter « Ronde » (animation)', 'animation', undefined],
+    // A yes/no may also set a number, with two values to give.
+    ['somme/a', 'Envoyer à « somme » (a) à…', 'logic', undefined], ['somme/b', 'Envoyer à « somme » (b) à…', 'logic', undefined],
   ]);
   // A number commands numbers only; a source never commands itself, nor what it commands already.
   expect(ruleActions(current, source(current, 'somme')).map(item => item.key)).toEqual([]);
@@ -190,4 +192,50 @@ test('chaque action se dit par ce qu’elle fait ; un type sans verbe garde une 
     'Mémoriser dans « Mémoire »', 'Effacer « Mémoire »', 'Régler « Bras »',
     'Envoyer à « Porte ET » (b)', 'Régler « Miroir » (inclinaison)', 'Envoyer à « Minuterie »', 'Actionner « Ascenseur »',
   ]);
+});
+
+test('la durée entre dans la phrase : « depuis N s » attend, « pendant N s » dure, par une minuterie en coulisses', () => {
+  const current = room();
+  const lamp = () => action(current, source(current, 'a'), 'lampe/in');
+  const waited = done(applyRule(current, source(current, 'a'), lamp(), { since: 0.2 }));
+  expect(waited.text).toBe('Quand « Interrupteur » est actif depuis 0,2 s : Allumer « Lampe » (bloc ajouté en coulisses : « Depuis 0,2 s · Interrupteur »). Ctrl+Z pour revenir.');
+  expect(waited.made.map(entity => entity.mechanism)).toEqual([{ type: 'signal-timer', seconds: 0.2, mode: 'hold' }]);
+  let world = new World(roomSchema.parse(waited.room));
+  world.force('a', true); ticks(world, 4);
+  expect(world.active('lampe')).toBe(false);
+  ticks(world, 4);
+  expect(world.active('lampe')).toBe(true);
+  // The wire that leaves the timer reads as the rule it is part of.
+  const timer = waited.made[0]!.id;
+  expect(ruleText(waited.room, { from: timer, to: 'lampe', input: 'in' })).toBe('Quand « Interrupteur » est actif depuis 0,2 s : Allumer « Lampe »');
+
+  const lasting = done(applyRule(current, source(current, 'a'), lamp(), { negate: true, since: 1, during: 0.2 }));
+  expect(lasting.text).toContain('Quand « Interrupteur » est inactif depuis 1 s : Allumer « Lampe » pendant 0,2 s (blocs ajoutés en coulisses : « Inverse · Interrupteur », « Depuis 1 s · Interrupteur », « Pendant 0,2 s · Interrupteur »)');
+  const pulse = done(applyRule(current, source(current, 'a'), lamp(), { during: 0.2 }));
+  world = new World(roomSchema.parse(pulse.room));
+  world.force('a', true); ticks(world, 3);
+  expect(world.active('lampe')).toBe(true);
+  ticks(world, 8);
+  // The switch is still on: the lamp went off by itself.
+  expect(world.active('lampe')).toBe(false);
+  expect(applyRule(current, source(current, 'somme'), { ...lamp(), type: 'number' }, { since: 1 })).toEqual({ refusal: '« depuis » et « pendant » ne valent que pour un signal oui/non.' });
+});
+
+test('un oui/non règle un nombre : la phrase demande deux valeurs et pose un bloc « Valeur »', () => {
+  const current = room();
+  const set = ruleActions(current, source(current, 'a')).find(item => item.key === 'somme/a')!;
+  expect(set).toMatchObject({ label: 'Envoyer à « somme » (a) à…', type: 'number', convert: true });
+  // Without the two values the rule is not written.
+  expect(applyRule(current, source(current, 'a'), set)).toHaveProperty('refusal');
+  const result = done(applyRule(current, source(current, 'a'), set, { value: { high: 0.8, low: 0.2 } }));
+  expect(result.text).toBe('Quand « Interrupteur » est actif : Envoyer à « somme » (a) à 0,8 (sinon 0,2) (bloc ajouté en coulisses : « Valeur · somme »). Ctrl+Z pour revenir.');
+  expect(result.made[0]!.mechanism).toEqual({ type: 'to-number', low: 0.2, high: 0.8 });
+  const world = new World(roomSchema.parse(result.room));
+  ticks(world, 1);
+  expect(world.signalValue('somme')).toBeCloseTo(0.2);
+  world.force('a', true); ticks(world, 1);
+  expect(world.signalValue('somme')).toBeCloseTo(0.8);
+  // Verbs of the blocks of v27.
+  expect(actionText(current, { label: 'Total', mechanism: { type: 'count', min: 0, max: 9, wrap: false } }, 'up')).toBe('Compter +1 dans « Total »');
+  expect(actionText(current, { label: 'Mémoire', mechanism: { type: 'latch', initial: false } }, 'toggle')).toBe('Inverser « Mémoire »');
 });

@@ -71,13 +71,17 @@ const pieces = {
   xor: { label: 'Porte OU exclusif', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'xor' } },
   not: { label: 'Inverseur', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'not' } },
   latch: { label: 'Mémoire', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'latch', initial: false } },
-  'signal-timer': { label: 'Minuterie', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'signal-timer', seconds: 3 } },
+  'signal-timer': { label: 'Minuterie', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'signal-timer', seconds: 3, mode: 'hold' } },
   sequence: { label: 'Séquence', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sequence', steps: ['a', 'b', 'c'] } },
+  'tick-delay': { label: 'Délai d’un pas', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'tick-delay', initial: false } },
   // Numbers between objects (v16, docs/35): compare a step, add two, choose one, turn a yes/no into 0 or 1.
   compare: { label: 'Comparateur', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'compare', mode: 'equal', value: 1 } },
-  sum: { label: 'Somme', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sum' } },
+  sum: { label: 'Calcul', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'sum', operation: 'add' } },
   'number-select': { label: 'Sélecteur de nombre', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'number-select' } },
-  'to-number': { label: 'Oui/non en nombre', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'to-number' } },
+  'boolean-select': { label: 'Sélecteur de signal', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'boolean-select' } },
+  'to-number': { label: 'Valeur', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'to-number', low: 0, high: 1 } },
+  count: { label: 'Compteur de signaux', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'count', min: 0, max: 9, wrap: false } },
+  'game-state': { label: 'État du jeu', solid: false, size: [0.15, 0.13, 0.15], y: 0.065, mechanism: { type: 'game-state', read: 'started' } },
   // Animation workshop (v25, docs/39): a functional belt, and what links a clip to the signal graph.
   conveyor: { label: 'Convoyeur fonctionnel', solid: true, size: [2, 0.4, 0.6], y: 0.2, model: 'conveyor', mechanism: { type: 'conveyor', axis: 'x', speed: 0.6, acceleration: 2, on: true } },
   mirror: { label: 'Miroir fixe', solid: false, size: [0.5, 0.5, 0.05], y: 0.5, mechanism: { type: 'mirror', axis: 'y' } },
@@ -179,7 +183,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
-    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
+    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',

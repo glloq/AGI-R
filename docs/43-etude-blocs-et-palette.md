@@ -1,6 +1,6 @@
 # 43. Étude : de quels blocs l'automatisme a-t-il besoin, et comment les présenter
 
-Date : 2026-12-04. Statut : **étude, à valider par le concepteur**. Fait : le lot AT-8 (palette par familles avec les blocs existants, § 7), qui ne change aucune donnée. Le reste n'est pas implémenté. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
+Date : 2026-12-04. Statut : **étude validée par le concepteur le 2026-12-04** (points 1 à 5 du § 8). Faits : les lots AT-8, AT-9, AT-10 et AT-11 (§ 10, schéma v27). Non fait, à la demande : AT-12. Les § 1 à 9 gardent le texte de l'étude ; les écarts de l'implémentation sont au § 10. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
 
 ## 1. La demande
 
@@ -103,7 +103,7 @@ Liste établie à partir des mécanismes d'énigmes courants (salles d'évasion,
 | **Temps** | **Temps** | Après N s tenu · **pendant N s** · **toutes les N s** | `signal-timer` + un réglage `mode` (nouveau) | 5, **11**, **12** |
 | **Nombres** | **Comparer** | Égal, au moins, au plus, entre, l'un de | `compare` existant | 8 |
 | | **Calculer** | a + b, **a − b, a × b, plus petit, plus grand** | `sum` + un réglage `operation` (nouveau) | **18** |
-| | **Valeur** | Vaut X ; vaut Y quand l'entrée est active | `to-number` + deux réglages `off`, `on` (nouveaux ; 0 et 1 par défaut) | **16** |
+| | **Valeur** | Vaut X ; vaut Y quand l'entrée est active | `to-number` + deux réglages `low`, `high` (nouveaux ; 0 et 1 par défaut) | **16** |
 | | **Choisir** | L'une ou l'autre de deux valeurs | `number-select`, `boolean-select` existants, une entrée | 10 |
 | **Jeu** | **État du jeu** | Le niveau a commencé ; tel objectif est atteint ; tous le sont | **nouveau** type `game-state` (sortie oui/non) | **19, 20** |
 
@@ -116,7 +116,7 @@ Hors palette, parce que posés par la phrase ou réservés à un usage rare :
 
 | | Aujourd'hui | Proposé |
 |---|---|---|
-| Entrées du menu « + Bloc logique… » | 13, en une liste | 11, en 5 familles (+ 1 sous « Avancé ») |
+| Entrées du menu « + Bloc logique… » | 13 types, dont 11 offerts par le menu (§ 10.3), en une liste | 11, en 5 familles (+ 1 sous « Avancé ») |
 | Types de blocs dans les données | 16 | 18 (deux nouveaux : `count`, `game-state`) |
 | Types étendus par un réglage ou une entrée | — | 4 (`signal-timer`, `latch`, `sum`, `to-number`) |
 | Besoins du § 3 à 0 ou 1 bloc | 10 sur 20 | 18 sur 20 |
@@ -188,15 +188,17 @@ Conséquence pour la palette : **du côté des réactions, aucun bloc n'est à a
 
 | Lot | Contenu | Données | Taille |
 |---|---|---|---|
-| **AT-8** | Palette par familles avec les blocs **existants** ; « insérer sur le fil », « brancher à la sortie ». **Fait** (voir [STATUS](STATUS.md), [guide](42-guide-automatiser.md)) : quatre familles, la famille « Jeu » n'ayant encore aucun bloc. **Non fait** : « Combiner » et « Choisir » en une entrée chacun (les 13 blocs restent listés un par un), préréglage « N fois » de « Ordre » (seule l'aide du bloc le dit) | Aucune (v26) | Petite |
-| **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase | v27, compatible | Moyenne |
-| **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] » | v27 (même version si fait avec AT-9) | Moyenne |
-| **AT-11** | **État du jeu** : début, objectif atteint | v27 ; recoupe AT-5 | Petite |
-| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N » | à décider | Moyenne |
+| **AT-8** | Palette par familles avec les blocs **existants** ; « insérer sur le fil », « brancher à la sortie ». **Fait** (voir [STATUS](STATUS.md), [guide](42-guide-automatiser.md)) : quatre familles, la famille « Jeu » n'ayant encore aucun bloc. **Non fait** : « Combiner » et « Choisir » en une entrée chacun (les 13 blocs restent listés un par un), préréglage « N fois » de « Ordre » (seule l'aide du bloc le dit) — **faits depuis**, avec AT-9 à AT-11 (§ 10) | Aucune (v26) | Petite |
+| **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase. **Fait** (§ 10) | v27, compatible | Moyenne |
+| **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] ». **Fait** (§ 10) | v27 | Moyenne |
+| **AT-11** | **État du jeu** : début, objectif atteint. **Fait** (§ 10) | v27 ; recoupe AT-5 | Petite |
+| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N ». **Non fait** : attend un retour d'usage (décision 4) | à décider | Moyenne |
 
 Chaque lot avec moteur livre sa scène de qualification (une salle par bloc nouveau, dans le catalogue du Lab), ses tests et sa page du guide.
 
 ## 8. Décisions à valider
+
+Les cinq points ont été validés par le concepteur le 2026-12-04, chacun selon la recommandation : AT-12 attend donc un retour d'usage.
 
 1. **Le jeu de blocs du § 4.2** : 11 entrées, dont deux types nouveaux et quatre extensions. *Recommandé.*
 2. **Le temps dans la phrase** (« depuis », « pendant ») plutôt que seulement dans la palette. *Recommandé* : c'est le besoin le plus courant après ET/OU.
@@ -210,4 +212,43 @@ Chaque lot avec moteur livre sa scène de qualification (une salle par bloc nouv
 - La liste des besoins du § 3 vient de la connaissance des mécanismes d'énigmes courants ; elle n'a pas été confrontée à un cahier d'énigmes réel du projet. Une énigme prévue qui n'y entre pas est le meilleur test de cette étude.
 - Les montages « vérifiés » l'ont été par des tests jetables, non conservés dans le dépôt.
 - Les noms proposés (« Combiner », « Retenir », « Temps », « Valeur ») n'ont été lus par aucun auteur.
-- Hors le lot AT-8, rien n'est implémenté ni mesuré : les coûts du § 4.4 sont des estimations.
+- À la date de l'étude, hors le lot AT-8, rien n'était implémenté ni mesuré. Depuis : § 10.
+
+## 10. Ce qui a été fait (AT-9, AT-10, AT-11 et les restes d'AT-8)
+
+Fait le 2026-12-04, schéma **v27**. Détail des essais et des mesures : [STATUS](STATUS.md). Mode d'emploi : [guide](42-guide-automatiser.md). Décision : [ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). Scène de qualification : « Temps, mémoire et nombres » (`?scene=automates`).
+
+### 10.1 Le jeu de blocs, tel que livré
+
+| Entrée | Variantes dans la palette | Données |
+|---|---|---|
+| Combiner | Toutes (ET) · Au moins une (OU) · Une seule | `and`, `or`, `xor`. Un bloc posé se change sur place (liste dans la barre) : mêmes fils |
+| Inverser (NON) | — | `not` |
+| Retenir | — | `latch`, entrée `toggle` (« inverser ») |
+| Ordre | Dans l'ordre · Trois fois | `sequence` ; « Trois fois » = pas réglés à `a, a, a` |
+| Compter | — | `count` : `up`, `down`, `reset` ; `min`, `max`, `wrap` |
+| Temps | Après N s · Pendant N s · Toutes les N s | `signal-timer`, `mode` : `hold`, `pulse`, `repeat` |
+| Comparer | — | `compare` |
+| Calculer | — | `sum`, `operation` : `add`, `subtract`, `multiply`, `min`, `max` |
+| Valeur | — | `to-number`, `low`, `high` |
+| Choisir | Entre deux nombres · Entre deux oui/non | `number-select`, `boolean-select` |
+| État du jeu | Début du niveau · Objectifs atteints | `game-state`, `read` : `started`, `complete`, `objective` (+ `step`) |
+| *Avancé* : Délai d'un pas | — | `tick-delay` |
+
+Onze entrées en cinq familles et une à part, dix-neuf choix en tout. La phrase pose seule « depuis N s » et « pendant N s » (un bloc « Temps ») et « à X (sinon Y) » (un bloc « Valeur »).
+
+### 10.2 Les besoins du § 3, recomptés
+
+Les lignes 11, 12, 13, 16, 17, 18, 19 et 20 se font en un bloc, joué dans le moteur (`tests/logic-blocks.test.ts`) : 18 besoins sur 20 à 0 ou 1 bloc, comme annoncé au § 4.3. Restent à plus d'un bloc les lignes 14 et 15 (AT-12, non fait).
+
+### 10.3 Écarts et corrections
+
+- **Les réglages de « Valeur » s'appellent `low` et `high`**, non `off` et `on` : `on` est déjà un champ booléen d'autres mécanismes.
+- **Correction d'un chiffre de l'étude et du lot AT-8.** Le menu « + Bloc logique… » offrait 11 blocs, non 13 : « délai d'un pas » et « sélecteur oui/non » n'avaient pas de pièce de catalogue, et le menu les passait sans le dire. La palette d'AT-8 les listait ; un clic sur l'un d'eux aurait échoué (« Élément inconnu »). Ce défaut, livré avec AT-8 et non vu par ses tests, est corrigé ici : les deux pièces existent, et un test pose chaque bloc de la palette.
+- **« Toutes les N s » est un clignotement à moitié allumé** (allumé la première moitié de la durée), pas une impulsion réglable. Sans fil sur son entrée il tourne toujours ; avec un fil, seulement tant qu'elle est active.
+- **« Pendant N s » repart à chaque nouveau déclenchement** ; il ne s'allonge pas tant que l'entrée reste active.
+- **« État du jeu » pour une étape précise des objectifs** se règle dans l'inspecteur (identifiant de l'étape) ; la palette n'offre que « début » et « objectifs atteints ».
+- **La phrase crée un bloc par règle** : deux règles « depuis 3 s » sur la même source posent deux blocs « Temps ».
+- **« Régler à » ne dit pas l'unité** : la valeur est le nombre brut attendu par l'entrée (un cran, une vitesse).
+- **Coût mesuré** (Node, cette machine, test jetable non conservé) : un pas de simulation de la scène de qualification coûte 2,4 µs avec ses dix blocs logiques, 0,9 à 1,4 µs sans eux — de l'ordre de 0,1 µs par bloc et par pas, pour un pas de 33 ms. Dans l'atelier, la scène (23 nœuds, 16 fils) se dessine en 0,5 à 0,6 ms. Rien n'est mesuré sur un ancien PC.
+

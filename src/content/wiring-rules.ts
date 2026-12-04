@@ -3,7 +3,7 @@ import { freshId } from './animation/edit';
 import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { createPiece } from './pieces';
-import { ports, type Entity, type Room, type SignalType } from './room';
+import { ports, signalOrder, type Entity, type Room, type SignalType } from './room';
 import { combine, connect, inputName, refusal } from './wiring-graph';
 
 /**
@@ -48,9 +48,20 @@ export interface RuleAction {
   readonly clip?: string;
   /** What drives this input today. */
   readonly taken?: string;
+  /** A number commanded by a yes/no: the rule needs the two values to give (`RuleOptions.value`). */
+  readonly convert?: boolean;
 }
 export type RuleMode = 'replace' | 'and' | 'or';
-export interface RuleOptions { readonly negate?: boolean; readonly mode?: RuleMode }
+export interface RuleOptions {
+  readonly negate?: boolean;
+  readonly mode?: RuleMode;
+  /** « depuis N s »: the condition must have held that long (seconds). */
+  readonly since?: number;
+  /** « pendant N s »: the action lasts that long from each time the condition comes true. */
+  readonly during?: number;
+  /** For a number commanded by a yes/no: its value while the condition holds, and otherwise. */
+  readonly value?: { readonly high: number; readonly low: number };
+}
 export interface RuleResult<T> {
   readonly room: T;
   /** Blocks the rule created, all backstage. */
@@ -66,6 +77,8 @@ type MechanismType = NonNullable<Entity['mechanism']>['type'];
 
 const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
 const quoted = (text: string) => `« ${text} »`;
+const number = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
+const seconds = (value: number) => `${number(value)} s`;
 const usageNames: Readonly<Record<ClipUsage, string>> = { ambience: 'animation', mechanism: 'animation', sequence: 'séquence', cinematic: 'cinématique', robot: 'action du robot' };
 const readNames: Readonly<Record<ClipRead, string>> = { done: 'terminée', running: 'en cours' };
 
@@ -81,7 +94,8 @@ const verbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>> = 
   elevator: { in: 'Actionner %' },
   articulated: { in: 'Actionner %', value: 'Régler %' },
   conveyor: { in: 'Faire tourner %', reverse: 'Inverser le sens de %', speed: 'Régler la vitesse de %' },
-  latch: { set: 'Mémoriser dans %', reset: 'Effacer %' },
+  latch: { set: 'Mémoriser dans %', reset: 'Effacer %', toggle: 'Inverser %' },
+  count: { up: 'Compter +1 dans %', down: 'Compter −1 dans %', reset: 'Remettre % à son minimum' },
 };
 const clipVerbs: Readonly<Record<string, string>> = {
   start: 'Lancer %', stop: 'Arrêter %', reset: 'Remettre au début %', pause: 'Mettre en pause %', enable: 'Autoriser %',
@@ -125,6 +139,13 @@ function conditionText(room: RoomLike, entity: Pick<Entity, 'id' | 'label' | 'me
   if (mechanism?.type === 'not') {
     const origin = room.entities.find(item => item.id === room.links.find(link => link.to === entity.id && link.input === 'in')?.from);
     if (origin && origin.mechanism?.type !== 'not') return conditionText(room, origin, !negate);
+  }
+  if (mechanism?.type === 'signal-timer' && mechanism.mode !== 'repeat') {
+    // A timer of a rule is read through: « depuis 3 s » for one that waits, « pendant 5 s » for one that lasts.
+    const origin = room.entities.find(item => item.id === room.links.find(link => link.to === entity.id && link.input === 'in')?.from);
+    if (origin && ports[origin.mechanism?.type ?? 'lamp'].output === 'boolean' && !negate) {
+      return `${conditionText(room, origin)}${mechanism.mode === 'hold' ? ` depuis ${seconds(mechanism.seconds)}` : ` (pendant ${seconds(mechanism.seconds)})`}`;
+    }
   }
   const read = mechanism?.type === 'animation' ? 'running' : mechanism?.type === 'animation-state' && (mechanism.read === 'done' || mechanism.read === 'running') ? mechanism.read : undefined;
   if (read && (mechanism?.type === 'animation' || mechanism?.type === 'animation-state')) {
@@ -177,8 +198,16 @@ export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOpt
   for (const entity of room.entities) {
     if (!entity.mechanism || entity.id === source.entity) continue;
     for (const [input, type] of Object.entries(ports[entity.mechanism.type].inputs ?? {})) {
-      if (type !== source.type) continue;
+      // A yes/no also sets a number, through a « Valeur » block the rule makes: one value on, one off.
+      const convert = type === 'number' && source.type === 'boolean';
+      if (type !== source.type && !convert) continue;
       const taken = room.links.find(link => link.to === entity.id && link.input === input)?.from;
+      if (convert) {
+        if (source.entity !== undefined && !signalOrder(room.entities, [...room.links, { from: source.entity, to: entity.id }])) continue;
+        out.push({ key: `${entity.id}/${input}`, label: `${actionText(room, entity, input)} à…`, type, entity: entity.id, input, convert: true,
+          group: entity.mechanism.type === 'animation' ? 'animation' : isLogic(entity.mechanism.type) ? 'logic' : 'object', ...(taken ? { taken } : {}) });
+        continue;
+      }
       if (from !== undefined && (taken === from || refusal(room, from, entity.id, input))) continue;
       // Not yet in the room: only the source can make a loop with what it feeds.
       if (from === undefined && source.entity !== undefined && refusal(room, source.entity, entity.id, input)) continue;
@@ -202,7 +231,7 @@ export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOpt
 
 const round = (value: number) => Number(value.toFixed(2));
 /** A backstage logic block next to `near`: it only exists for the signal graph. */
-function block(room: RoomLike, kind: 'not' | 'and' | 'or', near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
+function block(room: RoomLike, kind: 'not' | 'and' | 'or' | 'signal-timer' | 'to-number', near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
   const piece = createPiece(room, kind, round((near[0] ?? 0) + 0.3), round((near[2] ?? 0) + 0.3));
   return { ...piece, label: label.slice(0, 80), ...more, backstage: true } as Entity;
 }
@@ -220,7 +249,8 @@ const clipBlock = (room: RoomLike, clip: AnimationClip, name: string, label: str
  * already: both (`and`), either (`or`), or the new source alone (`replace`, the default).
  */
 export function applyRule<T extends RoomLike>(room: T, source: RuleSource, action: RuleAction, options: RuleOptions = {}): RuleResult<T> | { readonly refusal: string } {
-  if (source.type !== action.type) return { refusal: action.type === 'boolean' ? 'Cette action attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette action attend un nombre, la source émet un oui/non : passez par « Oui/non en nombre ».' };
+  const convert = source.type === 'boolean' && action.type === 'number' && options.value !== undefined;
+  if (source.type !== action.type && !convert) return { refusal: action.type === 'boolean' ? 'Cette action attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette action attend un nombre, la source émet un oui/non : passez par un bloc « Valeur ».' };
   let next: T = room;
   const made: Entity[] = [];
   const notes: string[] = [];
@@ -247,6 +277,17 @@ export function applyRule<T extends RoomLike>(room: T, source: RuleSource, actio
     }
   }
 
+  // 2b. Time, for a yes/no: « depuis N s » waits, « pendant N s » lasts; each is a timer made for this rule.
+  const { since, during } = options;
+  if ((since || during) && source.type !== 'boolean') return { refusal: '« depuis » et « pendant » ne valent que pour un signal oui/non.' };
+  const through = (kind: 'signal-timer' | 'to-number', label: string, mechanism: Entity['mechanism']) => {
+    const id = add(block(next, kind, origin.position, label, { mechanism } as Partial<Entity>));
+    next = connect(next, from!, id, 'in');
+    from = id;
+  };
+  if (since) through('signal-timer', `Depuis ${seconds(since)} · ${origin.label}`, { type: 'signal-timer', seconds: since, mode: 'hold' });
+  if (during) through('signal-timer', `Pendant ${seconds(during)} · ${origin.label}`, { type: 'signal-timer', seconds: during, mode: 'pulse' });
+
   // 3. The action: an input of an entity, or of the controller of an animation made on demand.
   let to = action.entity;
   if (to === undefined) {
@@ -256,6 +297,8 @@ export function applyRule<T extends RoomLike>(room: T, source: RuleSource, actio
   }
   const target = next.entities.find(entity => entity.id === to);
   if (!target?.mechanism) return { refusal: 'Cet objet n’existe plus.' };
+  // 3b. A number commanded by a yes/no: a « Valeur » block gives one number on, another off.
+  if (convert && options.value) through('to-number', `Valeur · ${target.label}`, { type: 'to-number', low: options.value.low, high: options.value.high });
   const why = refusal(next, from, to, action.input);
   if (why) return { refusal: why };
   const before = next.links.find(link => link.to === to && link.input === action.input);
@@ -271,8 +314,8 @@ export function applyRule<T extends RoomLike>(room: T, source: RuleSource, actio
   }
 
   const mode = options.mode ?? 'replace';
-  const condition = source.type === 'number' ? quoted(origin.label) : `Quand ${conditionText(next, origin, negate)}`;
-  const does = actionText(next, target, action.input);
+  const condition = source.type === 'number' ? quoted(origin.label) : `Quand ${conditionText(next, origin, negate)}${since ? ` depuis ${seconds(since)}` : ''}`;
+  const does = `${actionText(next, target, action.input)}${convert && options.value ? ` à ${number(options.value.high)} (sinon ${number(options.value.low)})` : ''}${during ? ` pendant ${seconds(during)}` : ''}`;
   let text: string;
   if (before && mode !== 'replace' && action.type === 'boolean') {
     const word = mode === 'and' ? 'ET' : 'OU';
