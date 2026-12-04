@@ -4,7 +4,7 @@ import {
   Color, DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, SRGBColorSpace,
   Vector3, WebGLRenderer, PCFShadowMap,
 } from 'three';
-import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, MIXES, PALETTE, STAGES } from './model.js';
+import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, MIXES, PALETTE, R2_DESIGNS, STAGES, stagesOf } from './model.js';
 
 const BACKGROUND = '#cfd5d8';
 const FOV = 22;
@@ -121,12 +121,13 @@ const SHEETS = {
   evolution(design) {
     const w = 300 * SCALE;
     sheet(`${DESIGNS[design].name} — évolution`, DESIGNS[design].pitch, [
-      { label: 'Châssis char — même échelle', cells: STAGES.slice(0, 5).map(s => stageCell(design, s, VIEWS.front34, TANK)) },
-      { label: 'Membres — échelle réduite (case de 1,2 m)', cells: STAGES.slice(5).map(s => stageCell(design, s, VIEWS.front34, s.level >= 6 ? TALL : { centre: 0.2, height: 0.98, z: -0.2 })) },
+      { label: 'Châssis char — même échelle', cells: stagesOf(design).slice(0, 5).map(s => stageCell(design, s, VIEWS.front34, TANK)) },
+      { label: 'Membres — échelle réduite (case de 1,2 m)', cells: stagesOf(design).slice(5).map(s => stageCell(design, s, VIEWS.front34, s.level >= 6 ? TALL : { centre: 0.2, height: 0.98, z: -0.2 })) },
     ], w, 300 * SCALE);
   },
   planche(design) {
-    const keys = [STAGES[0], STAGES[4], STAGES[7], STAGES[8]];
+    const all = stagesOf(design);
+    const keys = all === STAGES ? [all[0], all[4], all[7], all[8]] : [all[0], all[4], all[5], all[7], all[8]];
     sheet(`${DESIGNS[design].name} — planche tous angles`, 'Les mêmes pièces sous cinq angles : face, 3/4 avant, profil, 3/4 arrière, plongée du jeu.',
       keys.map(stage => ({
         label: stage.title,
@@ -154,21 +155,22 @@ const SHEETS = {
   },
   comparatif(_design, set = 'base') {
     const keys = [STAGES[1], STAGES[4], STAGES[6], STAGES[7], STAGES[8]];
-    const list = set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C'];
-    sheet(set === 'mix' ? 'Mélanges A × B' : 'Comparatif des trois directions', set === 'mix' ? 'Trois façons de croiser A et B. Bras fins, rien sous les bras en mode char.' : 'Même rig, mêmes articulations, mêmes étapes : seul l’habillage change (jaune, noir, blanc).',
+    const list = set === 'r2' ? Object.keys(R2_DESIGNS) : set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C'];
+    const pick = design => (set === 'r2' ? [0, 1, 4, 5, 7, 8].map(i => stagesOf(design)[i]) : keys);
+    sheet(set === 'r2' ? 'Rig R2 : deux trains de chenilles' : set === 'mix' ? 'Mélanges A × B' : 'Comparatif des trois directions', set === 'r2' ? 'Œil unique, tête logée dans le châssis, cuisses = flancs, bras plaqués.' : set === 'mix' ? 'Trois façons de croiser A et B. Bras fins, rien sous les bras en mode char.' : 'Même rig, mêmes articulations, mêmes étapes : seul l’habillage change (jaune, noir, blanc).',
       list.map(design => ({
         label: DESIGNS[design].name,
-        cells: keys.map(stage => ({ ...stageCell(design, stage, VIEWS.front34, stage.level >= 6 ? TALL : { centre: 0.2, height: 0.98, z: -0.2 }), note: '' })),
+        cells: pick(design).map(stage => ({ ...stageCell(design, stage, VIEWS.front34, stage.level >= 6 ? TALL : stage.pose.arms ? { centre: 0.2, height: 0.98, z: -0.2 } : TANK), note: '' })),
       })), 280 * SCALE, 300 * SCALE);
   },
   lisibilite(_design, set = 'base') {
     // Taille du jeu : le robot occupe quelques dizaines de pixels, en plongée, sur fond sombre.
     const keys = [STAGES[0], STAGES[4], STAGES[6], STAGES[7], STAGES[8]];
     const out = [];
-    for (const design of set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C']) {
+    for (const design of set === 'r2' ? Object.keys(R2_DESIGNS) : set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C']) {
       out.push({
         label: DESIGNS[design].name,
-        cells: keys.map(stage => ({ ...stageCell(design, stage, VIEWS.game, { centre: 0.45, height: 2.6 }), note: '' })),
+        cells: (set === 'r2' ? [0, 4, 6, 7, 8].map(i => stagesOf(design)[i]) : keys).map(stage => ({ ...stageCell(design, stage, VIEWS.game, { centre: 0.45, height: 2.6 }), note: '' })),
       });
     }
     sheetDark('Lisibilité à la taille du jeu', 'Plongée arrière, robot à ~12 % de la hauteur de l’image, sol sombre : la silhouette et le code couleur doivent suffire.', out);
@@ -186,7 +188,7 @@ if (name && SHEETS[name]) {
 } else {
   // Visionneuse.
   const bar = document.getElementById('bar');
-  const state = { design: 'A', stage: STAGES.length - 1, az: 35, el: 18 };
+  const state = { design: 'R2', stage: STAGES.length - 1, az: 35, el: 18 };
   const select = (label, options, key) => {
     const s = document.createElement('select');
     options.forEach(([value, text]) => s.add(new Option(text, value)));
@@ -199,7 +201,7 @@ if (name && SHEETS[name]) {
   bar.append('  Glisser pour tourner.');
   const out = document.getElementById('out');
   const draw = () => {
-    const stage = STAGES[state.stage];
+    const stage = stagesOf(state.design)[state.stage];
     const robot = buildRobot(state.design, stage.level, stage.pose);
     out.width = 900; out.height = 700;
     out.getContext('2d').drawImage(renderCell(robot, state, stage.level >= 6 ? TALL : { centre: 0.22, height: 0.8 }, 900, 700), 0, 0);

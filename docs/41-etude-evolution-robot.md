@@ -10,7 +10,44 @@ Demande du concepteur : repartir presque de zéro pour un robot qui évolue par 
 
 - `model.js` : un rig paramétrique unique (cotes dans `RIG`, étapes dans `STAGES`, séquences `ARM_SEQUENCE` et `LEG_SEQUENCE`) et trois habillages (`DESIGNS`).
 - `study.js` + `index.html` : planches de rendu, et visionneuse (design, étape, glisser pour tourner) à `http://localhost:5173/tools/robot-study/` sous `npm run dev`. Rendu à la demande, aucune boucle.
-- `render.mjs` : régénère les PNG de `docs/assets/robot-study/`. Commande : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/robot-study/render.mjs` (28 planches, rendu logiciel SwiftShader). Un argument filtre par nom : `render.mjs AB mix`.
+- `render.mjs` : régénère les PNG de `docs/assets/robot-study/`. Commande : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/robot-study/render.mjs` (38 planches, rendu logiciel SwiftShader). Un argument filtre par nom : `render.mjs R2 r2`.
+
+## 0. État courant : rig R2 (2e retour du 2026-12-04)
+
+Consignes du concepteur, appliquées dans `buildRobotR2` (`tools/robot-study/model.js`) :
+
+1. **Visage simple, un seul œil.** Plus de lampe sur la joue, plus de projecteur sur la tête. Tête : boîte blanche, face noire, un œil.
+2. **Cuisses plus larges, genou à l’intérieur.** La cuisse est une plaque de 10 cm de haut et 3 cm d’épaisseur : c’est le flanc du char. Tibia et genou sont cachés entre le châssis et cette plaque ; l’extérieur reste libre pour le bras.
+3. **Tête escamotable.** En char compact elle est logée dans un puits à l’avant du châssis, ouvert vers l’avant (l’œil voit) et vers le haut ; le dessus de la tête affleure le pont. En char tourelle, le mât télescopique la sort vers le haut.
+4. **Bras et cuisses intégrés.** Une épaulière prolonge le flanc jusqu’à l’avant et porte l’épaule ; le bras plié est plaqué contre le flanc, au-dessus de la chenille, sans support dessous.
+
+Choix que j’ai dû faire, à valider :
+
+- **Où vont lampe, caméra et projecteur ?** Dans l’œil. Il éclaire dès l’étape 0 ; la caméra ajoute une bague d’objectif jaune ; le projecteur ajoute un iris clair au centre. C’est cohérent avec la visée unique de la tête ([ADR 0025](adr/0025-visee-de-la-tete-dans-le-monde.md)), mais les étapes 2 et 4 se distinguent peu de loin.
+- **Disquette** : lecteur sur le pont, derrière le puits (dans le dos en humanoïde).
+- **Base** : coque jaune, bandes rayées, tête blanche. Deux trains de chenilles au choix : R2 (triangulaires) et R2o (ovales, celles du R‑01 actuel).
+- **Passage en humanoïde** : le mât bascule vers l’avant par l’ouverture du puits, qui devient le haut du torse.
+
+| # | Étape | Hauteur approx. |
+|---|---|---|
+| 0 | Mini tank compact, tête dans le châssis, tangage seul | 0,25 m |
+| 1 | Tourelle + saut, tête sortie, lacet libre | 0,36 m |
+| 2 | Caméra (bague autour de l’œil) | 0,36 m |
+| 3 | Disquette (lecteur sur le pont) | 0,36 m |
+| 4 | Projecteur (iris) | 0,36 m |
+| 5 | Bras, pliés contre le flanc ou déployés | 0,25 à 0,36 m |
+| 6 | Jambes, châssis levé de 20 cm | 0,56 m |
+| 7 | Humanoïde | 0,96 m |
+
+Triangles bruts : 1 392 (étape 0) à 1 876 (humanoïde), même réserve qu’au § 5.
+
+Planches : `comparatif-r2.png`, `lisibilite-r2.png`, et `evolution-`, `planche-`, `bras-`, `jambes-{R2,R2o}.png`.
+
+![Rig R2](assets/robot-study/comparatif-r2.png)
+
+![R2 sous tous les angles](assets/robot-study/planche-R2.png)
+
+Les sections suivantes gardent l’historique des deux premiers tours (directions A, B, C, puis mélanges A × B).
 
 ## 2. Étapes de déblocage
 
@@ -110,7 +147,7 @@ Planches (dans `docs/assets/robot-study/`) :
 
 ## 6. Décisions attendues du concepteur
 
-1. ~~Direction~~ : mélange A × B retenu. Reste à choisir entre AB1, AB2 et AB3, ou à préciser un autre dosage.
+1. ~~Direction~~ : rig R2 (§ 0). Reste à choisir les chenilles (triangulaires ou ovales) et à valider l’œil unique qui porte lampe, caméra et projecteur.
 2. Les yeux et voyants restent-ils cyan ?
 3. Hauteurs de collision par étape (le robot debout fait 1 m : passages, portes, portée de la pince).
 4. La posture humanoïde roule-t-elle sur ses chenilles, ou est-ce une pose à l’arrêt ?
