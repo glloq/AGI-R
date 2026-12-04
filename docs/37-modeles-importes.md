@@ -111,7 +111,7 @@ L’addon n’est qu’une aide : le jeu revalide tout à l’import et n’exé
 
 ### Modèles fournis avec le jeu (ADR 0065)
 
-Des GLB du dépôt (`public/`) sont déclarés dans `src/content/bundled-models.ts` avec leur manifeste ; ils apparaissent dans l’importeur avec la mention « (fourni) » et se chargent comme les modèles de l’auteur. Premier : le bras robotique (`mdl-0791f799eb73d81c`, six articulations, quatre poses choisies par un nombre), dans le prefab `robot-arm-cell` et la scène du Lab « Cellule robotisée ».
+Des GLB du dépôt (`public/`) sont déclarés dans `src/content/bundled-models.ts` avec leur manifeste ; ils se chargent comme les modèles de l’auteur et se posent par leurs prefabs (« Mes modèles » ne liste que ceux de l’auteur). Premier : le bras robotique (`mdl-0791f799eb73d81c`, six articulations, quatre poses choisies par un nombre), dans le prefab `robot-arm-cell` et la scène du Lab « Cellule robotisée ».
 
 Un maillage à plusieurs matériaux arrive en un groupe de primitives `<nœud>_<n>` : l’importeur les compte comme la géométrie du nœud, pas comme des pièces mobiles.
 

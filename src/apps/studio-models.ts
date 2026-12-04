@@ -1,6 +1,5 @@
 import { describeError } from '../content/validation-messages';
 import { modelRoleLabels } from '../content/model-manifest';
-import { bundledModels } from '../content/bundled-models';
 import { setKnownModels } from '../content/model-pieces';
 import type { StoredModel } from '../loading/model-store';
 import { download } from './layout';
@@ -102,11 +101,9 @@ export function mountModels(host: HTMLElement, context: {
   async function refresh() {
     const models = await (await store()).listModels();
     if (disposed) return;
-    // The models shipped with the game (ADR 0065) are placed like the author's own.
-    setKnownModels([
-      ...bundledModels.map(model => ({ id: model.id, label: `${model.label} (fourni)`, manifest: model.manifest })),
-      ...models.map(model => ({ id: model.id, label: model.label, manifest: model.manifest, ...(model.picture ? { picture: model.picture } : {}) })),
-    ]);
+    // « Mes modèles » lists the author's own; the models shipped with the game (ADR 0065) come
+    // with their prefabs (`robot-arm-cell`) and load through `modelCache` like these.
+    setKnownModels(models.map(model => ({ id: model.id, label: model.label, manifest: model.manifest, ...(model.picture ? { picture: model.picture } : {}) })));
     list.replaceChildren(...models.map(row));
     context.listed();
   }

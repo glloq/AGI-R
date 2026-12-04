@@ -9,7 +9,7 @@ Les modèles importés (docs/37, ADR 0044) n’existaient que dans le navigateur
 ## Décision
 
 1. **Un registre `bundledModels`** (`src/content/bundled-models.ts`) : identifiant, nom, chemin du GLB sous `public/`, et **manifeste écrit dans le code**, validé par `modelManifestSchema`. L’identifiant suit la règle des modèles importés (`mdl-` + 16 premiers chiffres hexadécimaux du SHA-256 du fichier) : il désigne exactement ces octets.
-2. **Même chemin que les modèles de l’auteur** : `readBundledModel` lit le fichier, puis le magasin local ; `modelCache` (Player, Lab, test du Studio) et l’importeur du Studio voient les modèles fournis comme les autres (« (fourni) »). Aucune règle de rendu ni de logique propre aux modèles fournis.
+2. **Même chemin que les modèles de l’auteur** : `readBundledModel` lit le fichier, puis le magasin local ; `modelCache` (Player, Lab, essai du Studio) les charge comme les autres. Dans le catalogue du Studio, ils arrivent par leurs prefabs (`robot-arm-cell`) : la famille « Mes modèles » reste celle des modèles de l’auteur. Aucune règle de rendu ni de logique propre aux modèles fournis.
 3. **Le manifeste est vérifié par les tests** : empreinte des octets, analyse par l’importeur sans erreur, bornes mesurées égales aux bornes déclarées, nœud trouvé pour chaque pièce.
 4. **Les poses sont des tables de positions** (`positions.table`) pilotées par l’entrée `value` : un sélecteur choisit une pose, chaque articulation y va en `seconds` du temps de la simulation. La logique lit le sélecteur, jamais la pose dessinée.
 5. **Correction de l’importeur** : les primitives qu’un maillage à plusieurs matériaux devient (`pivot_epaule_1`…) ne sont plus proposées comme pièces mobiles.
