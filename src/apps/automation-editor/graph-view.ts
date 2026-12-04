@@ -3,8 +3,10 @@ import { inputName, inputPoint, outputPoint, signalPath, WIRING, type WiringEdge
 
 /** What the graph asks of the atelier: it draws and reads gestures, it changes nothing itself. */
 export interface GraphHooks {
-  /** A node was pressed (undefined: the background). */
-  node(id: string | undefined): void;
+  /** A node was pressed (undefined: the background); `add`: with Maj or Ctrl, to add it to the selection or take it out. */
+  node(id: string | undefined, add?: boolean): void;
+  /** A frame was drawn on the background with Maj held: the nodes it touches. */
+  frame(ids: readonly string[]): void;
   wire(edge: WiringEdge | undefined): void;
   /** A wire pulled from an output was dropped on an input. */
   connect(from: string, to: string, input: string): void;
@@ -49,6 +51,10 @@ export class GraphView {
   private scroll: [number, number] = [0, 0];
   private chosen: string | undefined;
   private chosenWire: WiringEdge | undefined;
+  /** The other nodes of a multiple selection (docs/44, B13); `chosen` is the active one. */
+  private extra: ReadonlySet<string> = new Set();
+  /** The frame being drawn, in the units of the graph. */
+  private band: [number, number, number, number] | undefined;
   private live: LiveValues | undefined;
   private editable = true;
   private fit = false;
@@ -71,7 +77,7 @@ export class GraphView {
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly hooks: GraphHooks, signal: AbortSignal) {
     this.context = canvas.getContext('2d')!;
-    canvas.dataset.trace = canvas.dataset.found = '';
+    canvas.dataset.trace = canvas.dataset.found = canvas.dataset.selected = '';
     canvas.addEventListener('pointerdown', event => this.down(event), { signal });
     canvas.addEventListener('wheel', event => {
       // Ctrl + wheel (and a pinch on a touchpad, which arrives the same way) zooms around the pointer.
@@ -123,6 +129,7 @@ export class GraphView {
     this.canvas.dataset.nodes = String(graph.nodes.length);
     this.canvas.dataset.edges = String(graph.edges.length);
     this.canvas.dataset.groups = String(graph.groups.length);
+    this.tellSelected();
     // The wiring changed under the pointer: the path shown may no longer be true.
     this.over = undefined;
     this.setTrace(undefined);
@@ -195,9 +202,20 @@ export class GraphView {
     if (this.chosen === id && !reveal) return;
     this.chosen = id;
     this.canvas.dataset.chosen = id ?? '';
+    this.tellSelected();
     const node = id ? this.byId.get(id) : undefined;
     if (node && reveal) this.reveal(node);
     this.invalidate();
+  }
+  /** The other nodes selected with the chosen one: outlined like it. */
+  setExtra(ids: readonly string[]) {
+    if (ids.length === this.extra.size && ids.every(id => this.extra.has(id))) return;
+    this.extra = new Set(ids);
+    this.tellSelected();
+    this.invalidate();
+  }
+  private tellSelected() {
+    this.canvas.dataset.selected = [...new Set([...(this.chosen ? [this.chosen] : []), ...this.extra])].filter(id => this.byId.has(id)).join(' ');
   }
   selectWire(edge: WiringEdge | undefined) { this.chosenWire = edge; this.invalidate(); }
   get wire() { return this.chosenWire; }
@@ -256,6 +274,11 @@ export class GraphView {
     const input = accepts.find(item => !item.from) ?? node.spare.find(item => !this.hooks.refusal(from, node.id, item.name)) ?? accepts[0] ?? node.inputs[0]!;
     return { id: node.id, input: input.name };
   }
+  /** The nodes the frame touches. */
+  private framed() {
+    const band = this.band;
+    return band ? this.graph.nodes.filter(node => node.x <= band[2] && node.x + node.w >= band[0] && node.y <= band[3] && node.y + node.h >= band[1]) : [];
+  }
   private curve(edge: WiringEdge): [number, number, number, number, number, number, number, number] | undefined {
     const source = this.byId.get(edge.from);
     const target = this.byId.get(edge.to);
@@ -291,6 +314,9 @@ export class GraphView {
     const output = this.editable ? this.outputAt(start) : undefined;
     const node = output ? undefined : this.nodeAt(start);
     const edge = output || node ? undefined : this.edgeAt(start);
+    const add = event.shiftKey || event.ctrlKey || event.metaKey;
+    // Maj + drag on the background frames nodes; a plain drag still moves the graph.
+    const framing = this.editable && event.shiftKey && !output && !node && !edge;
     const origin: [number, number] = [event.clientX, event.clientY];
     const scroll = [...this.scroll] as [number, number];
     let moved = false;
@@ -310,6 +336,13 @@ export class GraphView {
           this.hooks.hint(refusal ?? `Relâchez pour relier à « ${name} »${target.input === 'in' ? '' : ` (${inputName(target.input)})`}.`);
         }
         this.invalidate();
+      } else if (framing) {
+        if (!moved) return;
+        const at = this.toGraph(moveEvent);
+        this.band = [Math.min(start[0], at[0]), Math.min(start[1], at[1]), Math.max(start[0], at[0]), Math.max(start[1], at[1])];
+        const inside = this.framed().length;
+        this.hooks.hint(inside ? `Relâchez : ${inside} nœud${inside > 1 ? 's' : ''} dans le cadre s’ajoute${inside > 1 ? 'nt' : ''} à la sélection.` : 'Encadrez des nœuds pour les sélectionner ensemble.');
+        this.invalidate();
       } else if (!node && !edge && moved) {
         this.scroll = [scroll[0] - (moveEvent.clientX - origin[0]), scroll[1] - (moveEvent.clientY - origin[1])];
         this.clamp();
@@ -326,13 +359,21 @@ export class GraphView {
         this.invalidate();
         return;
       }
-      if (node) this.hooks.node(node.id);
+      if (framing) {
+        // Maj + click on the background keeps the selection as it is.
+        if (!this.band) return;
+        const ids = this.framed().map(item => item.id);
+        this.band = undefined;
+        this.invalidate();
+        return this.hooks.frame(ids);
+      }
+      if (node) this.hooks.node(node.id, add);
       else if (edge) this.hooks.wire(edge);
       else if (!moved) { this.hooks.wire(undefined); this.hooks.node(undefined); }
     };
     this.canvas.addEventListener('pointermove', move);
     this.canvas.addEventListener('pointerup', up, { once: true });
-    this.canvas.addEventListener('pointercancel', () => { this.canvas.removeEventListener('pointermove', move); this.pull = undefined; this.invalidate(); }, { once: true });
+    this.canvas.addEventListener('pointercancel', () => { this.canvas.removeEventListener('pointermove', move); this.pull = this.band = undefined; this.invalidate(); }, { once: true });
   }
 
   // ---- Drawing --------------------------------------------------------------------------------
@@ -414,14 +455,15 @@ export class GraphView {
     const pull = this.pull;
     for (const node of graph.nodes) {
       if (node.y > bottom || node.y + node.h < top) continue;
-      const chosen = node.id === this.chosen;
+      const chosen = node.id === this.chosen || this.extra.has(node.id);
       const landing = drop?.node === node.id;
       const marked = this.found?.has(node.id) === true;
       const base = lit && !lit.has(node.id) && !chosen && !landing ? DIM : 1;
       ctx.globalAlpha = base;
       ctx.fillStyle = COLORS.node;
       ctx.strokeStyle = chosen || landing ? COLORS.chosen : marked ? COLORS.live : COLORS.line;
-      ctx.lineWidth = chosen || landing || marked ? 2 : 1;
+      // In a multiple selection the active node, whose settings are on the right, has the thicker outline.
+      ctx.lineWidth = node.id === this.chosen && this.extra.size ? 3 : chosen || landing || marked ? 2 : 1;
       ctx.setLineDash(landing ? [5, 3] : node.backstage ? [4, 3] : []);
       ctx.beginPath();
       this.box(node.x, node.y, node.w, node.h, 5);
@@ -512,6 +554,18 @@ export class GraphView {
         ctx.stroke();
         ctx.setLineDash([]);
       }
+    }
+    if (this.band) {
+      const [x1, y1, x2, y2] = this.band;
+      ctx.fillStyle = COLORS.chosen;
+      ctx.globalAlpha = 0.1;
+      ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = COLORS.chosen;
+      ctx.lineWidth = 1 / this.scale;
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      ctx.setLineDash([]);
     }
     // How many nodes carry a signal right now (tests, and a glance at the level's state).
     if (live) canvas.dataset.active = String(graph.nodes.filter(node => live.active(node.id)).length);

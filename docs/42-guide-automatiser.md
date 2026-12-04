@@ -182,7 +182,7 @@ Un bloc ne s'insère que s'il convient au fil : un comparateur lit un nombre, il
 
 Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné, ses réglages à droite. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
 
-**Changer un « Combiner » sur place.** Sélectionnez une porte ET, OU ou « une seule » : une liste apparaît dans la barre (« Toutes », « Au moins une », « Au moins 2 », « Au moins 3 », « Une seule »). Le bloc change de règle, ses fils restent ; un nom comme « Porte ET » ou « A ET B » suit. Le nombre d'entrées qu'il faut se règle aussi à droite, dans l'inspecteur (« Entrées actives qu'il faut », de 1 à 4).
+**Changer un « Combiner » sur place.** Sélectionnez une porte ET, OU ou « une seule » : une liste apparaît dans la barre (« Toutes », « Au moins une », « Au moins 2 », « Au moins 3 », « Une seule »). Elle prend la place des familles de la palette, qui se replient dans **+ Bloc** tant que la porte est sélectionnée (dans un panneau étroit, elle prend celle du menu « Énigme ») : la barre garde sa hauteur, le graphe ne bouge pas sous le pointeur. Le bloc change de règle, ses fils restent ; un nom comme « Porte ET » ou « A ET B » suit. Le nombre d'entrées qu'il faut se règle aussi à droite, dans l'inspecteur (« Entrées actives qu'il faut », de 1 à 4).
 
 **Combiner, de deux à quatre entrées.** Les entrées **a** et **b** comptent toujours : une porte « Toutes » dont **b** n'a pas de fil n'est jamais active. Les entrées **c** et **d** ne comptent qu'une fois reliées. « Toutes » demande toutes celles qui comptent ; « Au moins N », N d'entre elles ; « Une seule », exactement une. La scène **« Combiner et comparer »** du Lab (`?scene=combinaisons`) montre les trois lectures de trois interrupteurs, et un bouton à crans comparé à un seuil qui bouge.
 
@@ -217,6 +217,40 @@ Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle
 Sélectionnez un **bloc logique** : le même bouton devient **Retirer le bloc** (la touche **Suppr** aussi, quand le graphe a le clavier). Le bloc est supprimé avec ses fils, et **le fil qu'il coupait est recousu** quand c'est possible : retirer un bloc « Temps » posé entre une plaque et une porte relie de nouveau la plaque à la porte, et la barre d'état le dit (« « Plaque » commande de nouveau « Porte » directement »). Rien n'est recousu quand le bloc avait plusieurs entrées reliées (une porte ET), ni quand sa source ne convient pas à ce qu'il commandait (un comparateur entre un nombre et un oui/non) : il est alors retiré avec ses fils, et la barre d'état en donne le nombre. **Ctrl+Z** rend le bloc et ses fils.
 
 Les objets de la salle (bouton, porte, lampe) ne se retirent pas d'ici : supprimez-les dans « Construire ».
+
+Avec **plusieurs nœuds sélectionnés** (voir ci-dessous), le bouton devient **Retirer N blocs** : chaque bloc logique de la sélection est retiré comme s'il l'était seul, fil recousu compris ; les objets de la salle restent, et la barre d'état le dit. Le tout fait une seule étape pour **Ctrl+Z**.
+
+## Sélectionner plusieurs nœuds, dupliquer un montage
+
+Trois portes qui s'ouvrent de la même façon : câblez la première, puis **dupliquez-la avec ses fils**.
+
+**Sélectionner.**
+
+- **Maj+clic** (ou Ctrl+clic) sur un nœud l'**ajoute** à la sélection ; le même geste sur un nœud déjà pris l'en **retire**.
+- **Maj+glisser** sur le fond trace un **cadre** : les nœuds qu'il touche s'ajoutent à la sélection. Sans Maj, glisser le fond déplace toujours la vue.
+- Un clic simple sur un nœud ne garde que lui ; un clic sur le fond vide tout.
+
+Les nœuds pris sont entourés ; le nœud **actif** — le dernier cliqué — a le contour le plus épais : c'est lui dont les réglages sont à droite. Un cadre ajoute des nœuds sans changer le nœud actif. La sélection est la même que dans la vue 3D et dans l'arborescence (Maj+clic y marche aussi) : seuls les objets qui ont un nœud dans le graphe comptent ici. La barre d'état dit combien de nœuds sont pris et ce qu'on peut en faire.
+
+![Trois nœuds sélectionnés](assets/automatiser/19-selection.jpg)
+
+**Dupliquer.** Le bouton **Dupliquer** de la barre (deux carrés), ou **Ctrl+D** quand le graphe a le clavier. Un seul nœud se duplique aussi.
+
+| Ce qui est copié | Ce qui ne l'est pas |
+|---|---|
+| Les nœuds sélectionnés, et les pièces qui leur sont attachées (comme « Coller » dans « Construire ») | Un **contrôleur d'animation** : une animation n'a qu'un contrôleur. La duplication est refusée, et dit lequel retirer de la sélection |
+| Les fils **entre** deux nœuds sélectionnés | Les fils qui **sortent** de la sélection : l'entrée qu'ils commandent a déjà son fil |
+| Les fils qui **viennent d'ailleurs** : la copie lit la même source que son modèle | Les pistes d'animation d'un objet animé |
+
+Autrement dit : sélectionnez la plaque, la minuterie et la porte, et la copie est une seconde porte avec sa propre plaque ; sélectionnez seulement la minuterie et la porte, et la seconde porte obéit à **la même** plaque. Dans les deux cas le montage copié fonctionne tout de suite.
+
+Les copies sont posées **25 cm plus loin** dans la salle, portent le nom de leur modèle suivi de « (copie) » — blocs en coulisses compris, pour qu'une phrase ne nomme pas deux compteurs de la même façon — et restent **sélectionnées** : passez dans « Construire » pour les mettre à leur place. La copie d'un bloc en coulisses reste hors de la vue 3D, comme son modèle. La barre d'état fait le compte (« 3 nœuds dupliqués avec 2 fils entre eux ; 2 fils venus d'ailleurs sont gardés… »). Une seule étape pour **Ctrl+Z**.
+
+![Le montage dupliqué, relu en phrases](assets/automatiser/20-duplique.jpg)
+
+**Copier, coller.** **Ctrl+C** puis **Ctrl+V**, le clavier sur le graphe : même résultat que « Dupliquer », sur ce qui a été copié — chaque collage 25 cm plus loin que le précédent. C'est le presse-papiers de « Construire » : collé dans la vue 3D, le même contenu arrive **sans** ses fils, comme avant ; collé sur le graphe, **avec**.
+
+La duplication est refusée, avec le chiffre, si la salle dépasserait 150 objets ou 150 fils.
 
 ## Relire la salle en phrases : « Règles »
 
@@ -347,7 +381,9 @@ Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la ma
 - Déplacer un nœud à la main : la disposition est calculée.
 - Montrer ce que vous n'avez pas câblé vous-même : un laser qui atteint un capteur, une zone qui ouvre une porte automatique posée par le plan apparaissent seulement s'ils passent par une liaison.
 - Ajuster le graphe en hauteur : « Ajuster » suit la largeur. Pour une vue d'ensemble, dézoomez.
-- Sélectionner plusieurs nœuds, copier ou dupliquer un montage avec ses fils.
+- Sélectionner plusieurs nœuds **au clavier seul** dans le graphe : il faut la souris (Maj+clic, Maj+glisser), ou l'arborescence. Pas de « tout sélectionner ».
+- Dupliquer un montage **avec son animation** : le contrôleur et les pistes ne se copient pas d'ici ; dupliquez l'animation dans « Animer », puis reliez-la.
+- Coller un montage dans **une autre salle** : le presse-papiers ne quitte pas la salle ouverte.
 - Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.
 - Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».

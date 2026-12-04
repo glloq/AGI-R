@@ -2,6 +2,7 @@ import './automation-editor.css';
 import { ROOM_LIMITS, type Room } from '../../content/room';
 import { disconnect, findNodes, refusal, wireText, wiringGraph, type WiringGraph } from '../../content/wiring-graph';
 import { mechanismNames } from '../../content/inspector-profile';
+import { duplicateMontage, removeBlocks } from '../../content/wiring-copy';
 import { isGate, isLogicBlock, palette, placeBlock, placement, removeBlock, switchGate, type GateKind, type PaletteBlock, type PaletteTarget } from '../../content/wiring-palette';
 import type { Sentence } from '../../content/wiring-reading';
 import { ruleText, writeRule, type Rule } from '../../content/wiring-rules';
@@ -48,6 +49,7 @@ const markup = `
       <option value="and">Toutes (ET)</option><option value="or">Au moins une (OU)</option><option value="or:2">Au moins 2</option><option value="or:3">Au moins 3</option><option value="xor">Une seule</option>
     </select>
     <button type="button" class="has-icon" data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
+    <button type="button" class="has-icon" data-auto-copy disabled aria-label="Dupliquer" title="Dupliquer les nœuds sélectionnés avec leurs fils (Ctrl+D). Maj+clic sélectionne plusieurs nœuds, Maj+glisser les encadre">${icon('copy')}</button>
     <span class="auto-spring"></span>
     <button type="button" class="has-icon" data-auto-why aria-pressed="false" aria-label="Pourquoi ce nœud ?" title="Pourquoi ce nœud ? Cliquez ensuite un nœud du graphe : son état est expliqué, et tant que ce bouton est enfoncé un clic ne force rien" hidden>${icon('help')}</button>
     <button type="button" data-auto-read aria-pressed="false" title="Relire le câblage en phrases, énigme par énigme ; ce qui semble inachevé est en tête">Règles<b data-auto-warnings hidden></b></button>
@@ -56,7 +58,7 @@ const markup = `
     <button type="button" class="has-icon" data-auto-fit aria-pressed="false" aria-label="Ajuster à la largeur" title="Ajuster le graphe à la largeur du panneau">${icon('fit')}</button>
     <button type="button" class="has-icon" data-auto-collapse aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier le panneau">${icon('down')}</button>
   </div>
-  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Touches + et − pour zoomer, 0 pour revenir à 100 %."></canvas>
+  <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Touches + et − pour zoomer, 0 pour revenir à 100 %. Maj+clic sélectionne plusieurs nœuds, Ctrl+D les duplique avec leurs fils."></canvas>
     <p class="auto-empty" data-auto-empty hidden></p>
     <div class="auto-rules" data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
     <div class="auto-why" data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
@@ -103,6 +105,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const paletteBar = q('[data-auto-palette]');
   const menu = q('[data-auto-menu]');
   const cutButton = q<HTMLButtonElement>('[data-auto-cut]');
+  const copyButton = q<HTMLButtonElement>('[data-auto-copy]');
   const canvas = q<HTMLCanvasElement>('[data-auto-graph]');
   const findInput = q<HTMLInputElement>('[data-auto-find]');
   const foundText = q('[data-auto-found]');
@@ -130,11 +133,27 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const room = () => (editor.editing ? editor.document : lab.session().world.room);
   const entity = (id: string) => room()?.entities.find(item => item.id === id);
   const label = (id: string) => entity(id)?.label ?? id;
+  /** The nodes of the graph that are selected, the active one first (docs/44, B13). */
+  const picked = () => (editor.editing ? editor.selectedIds.filter(id => full.nodes.some(node => node.id === id)) : []);
+  const blocksAmong = (ids: readonly string[]) => ids.filter(id => { const item = entity(id); return item !== undefined && isLogicBlock(item); });
+  /** Says what a multiple selection is good for, where the author looks. */
+  function tellPicked() {
+    const ids = picked();
+    if (ids.length < 2) return report(ids.length ? `« ${label(ids[0]!)} » reste sélectionné. Maj+clic en ajoute d’autres ; Ctrl+D le duplique avec ses fils.` : 'Plus rien n’est sélectionné.');
+    const blocks = blocksAmong(ids).length;
+    report(`${ids.length} nœuds sélectionnés : Ctrl+D les duplique avec leurs fils${blocks ? ` ; Suppr retire ${blocks > 1 ? `les ${blocks} blocs logiques` : 'le bloc logique'}` : ''}. Maj+clic ajoute ou retire un nœud, Maj+glisser encadre.`);
+  }
 
   const view = new GraphView(canvas, {
-    node(id) {
+    node(id, add) {
       if (!editor.editing) return press(id);
       view.selectWire(undefined);
+      if (id && add) {
+        // Maj or Ctrl: the node joins the selection, or leaves it; the last one added is the active one.
+        editor.toggle(id);
+        syncCut();
+        return tellPicked();
+      }
       editor.select(id);
       syncCut();
       const at = id ? entity(id)?.position : undefined;
@@ -151,6 +170,16 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         report(`Fil sélectionné — ${ruleText(current, edge)}. Suppr le coupe${rules.sentence(edge) ? ' ; Entrée ouvre sa règle pour la modifier' : ''}.`);
       }
       syncCut();
+    },
+    frame(ids) {
+      if (!editor.editing) return;
+      if (!ids.length) return report('Aucun nœud dans le cadre : la sélection n’a pas changé.');
+      view.selectWire(undefined);
+      // Added in one go: the active node stays the active one, and the editor refreshes once.
+      const had = editor.selectedIds;
+      editor.selectGroup([...had, ...ids.filter(id => !had.includes(id))]);
+      syncCut();
+      tellPicked();
     },
     connect(from, to, input) { wire(from, to, input); },
     refusal: (from, to, input) => { const current = room(); return current ? refusal(current, from, to, input) : 'Aucune salle.'; },
@@ -201,12 +230,45 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** « Couper le fil » cuts the wire picked; with a logic block picked instead, it removes the block. */
   const cutLabel = cutButton.querySelector('span')!;
   function syncCut() {
-    const picked = editor.editing && !view.wire ? editor.selection : undefined;
-    const block = picked && isLogicBlock(picked) ? picked : undefined;
-    cutButton.disabled = !editor.editing || (!view.wire && !block);
-    cutButton.dataset.autoCut = block ? 'block' : 'wire';
-    cutLabel.textContent = block ? 'Retirer le bloc' : 'Couper le fil';
-    cutButton.title = block ? `Retirer « ${block.label} » du câblage (Suppr) : si une seule source y entrait, elle commande de nouveau ce qu’il commandait` : 'Couper le fil sélectionné (Suppr)';
+    const ids = picked();
+    copyButton.disabled = !ids.length;
+    const active = editor.editing && !view.wire ? editor.selection : undefined;
+    // Several nodes selected: the button takes out every logic block among them.
+    const several = !view.wire && ids.length > 1 ? blocksAmong(ids).length : 0;
+    const block = active && isLogicBlock(active) ? active : undefined;
+    cutButton.disabled = !editor.editing || (!view.wire && !block && !several);
+    cutButton.dataset.autoCut = block || several ? 'block' : 'wire';
+    cutLabel.textContent = several > 1 ? `Retirer ${several} blocs` : block || several ? 'Retirer le bloc' : 'Couper le fil';
+    cutButton.title = several ? 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets de la salle restent'
+      : block ? `Retirer « ${block.label} » du câblage (Suppr) : si une seule source y entrait, elle commande de nouveau ce qu’il commandait` : 'Couper le fil sélectionné (Suppr)';
+  }
+  /** Removes the logic blocks of a multiple selection, each one as alone; objects of the room are left to « Construire ». */
+  function removePicked() {
+    const current = room();
+    const ids = picked();
+    if (!current || !editor.editing || ids.length < 2) return false;
+    const result = removeBlocks(current, ids);
+    // Only objects of the room: the editor's own « Suppr » answers, with its checks.
+    if ('refusal' in result) return false;
+    if (commit(result.room)) report(result.text);
+    return true;
+  }
+  /** Duplicates nodes with their wiring (the selection, or what « Copier » holds), as one undo step. */
+  function duplicate(ids: readonly string[] = picked(), offset = 0.25) {
+    const current = room();
+    if (!current || !editor.editing) return;
+    const result = duplicateMontage(current, ids, offset);
+    if ('refusal' in result) return report(result.refusal);
+    const heads = ids.flatMap(id => result.ids.get(id) ?? []);
+    if (!commit(result.room, heads[0])) return;
+    // A copy stays out of the 3D view when its model does: backstage blocks, and what the author hid.
+    const unseen = result.copies.filter(copy => copy.backstage || [...result.ids].some(([from, to]) => to === copy.id && editor.isHidden(from))).map(copy => copy.id);
+    if (unseen.length) editor.setHidden(unseen, true);
+    // The copies are selected, ready to be moved or wired; the copy of the active node is the active one.
+    editor.selectGroup(heads);
+    view.selectWire(undefined);
+    syncCut();
+    report(result.text);
   }
   /** Removes the logic block picked, sewing back the wire it stood on. */
   function removeChosen() {
@@ -567,7 +629,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       liveKey = '';
     }
     if (!editing) closeMenu();
-    q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = !editing;
+    q('[data-auto-rule]').hidden = paletteBar.hidden = cutButton.hidden = copyButton.hidden = !editing;
     q('[data-auto-test]').hidden = whyButton.hidden = editing;
     // « Toutes les entrées » serves the wiring: it leaves its place to the commands of the test.
     allButton.hidden = !editing;
@@ -576,6 +638,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (editing) closeWhy();
     const gate = editing ? editor.selection?.mechanism?.type : undefined;
     combineSelect.hidden = !isGate(gate);
+    // The list takes the place of the families of the palette: the bar must not grow under the pointer.
+    q('.auto-bar').toggleAttribute('data-gate', isGate(gate));
     if (isGate(gate)) {
       const least = editor.selection?.mechanism?.type === 'or' ? editor.selection.mechanism.atLeast ?? 1 : 1;
       combineSelect.value = gate === 'or' && least > 1 ? `or:${Math.min(3, least)}` : gate;
@@ -590,11 +654,13 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     }
     if (editing) {
       view.select(chosen, true);
+      view.setExtra(picked().filter(id => id !== chosen));
       view.setLive(undefined);
       rules.live(undefined);
     } else {
       // While the level plays, the node picked in the graph keeps its commands in the bar.
       view.select(tools.chosen && full.nodes.some(node => node.id === tools.chosen) ? tools.chosen : undefined);
+      view.setExtra([]);
       watch();
       tools.refresh();
     }
@@ -740,7 +806,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (opened && !menu.contains(event.target as Node) && !paletteBar.contains(event.target as Node)) closeMenu();
   };
   document.addEventListener('pointerdown', outside, { capture: true, signal });
-  cutButton.onclick = () => void (cut() || removeChosen());
+  cutButton.onclick = () => void (cut() || removePicked() || removeChosen());
+  copyButton.onclick = () => duplicate();
+  /** How many times the same copy was pasted: each paste stands 25 cm further, as in « Construire ». */
+  let pasted = { key: '', count: 0 };
 
   // Keys pressed on the graph come here before the 3D editor's own shortcuts.
   const hooks: PoseHooks = {
@@ -750,12 +819,36 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     key(event) {
       // A block being dragged from the palette: Échap drops the gesture, not the selection.
       if (event.key === 'Escape' && cancelDrag) { cancelDrag(); return true; }
+      const ctrl = (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey;
+      const letter = ctrl ? event.key.toLowerCase() : '';
+      // A new « Copier », from the graph or from the view: the next paste starts 25 cm away again.
+      if (letter === 'c') pasted = { key: '', count: 0 };
       if (document.activeElement !== canvas) return false;
+      if (letter === 'd') { duplicate(); return true; }
+      if (letter === 'c') {
+        // The editor copies as it always does; here is said what « Coller » will do on the graph.
+        const count = picked().length;
+        if (count) report(`${count > 1 ? `${count} nœuds copiés` : `« ${label(picked()[0]!)} » copié`} : Ctrl+V sur le graphe ${count > 1 ? 'les' : 'le'} colle avec ${count > 1 ? 'leurs' : 'ses'} fils.`);
+        return false;
+      }
+      if (letter === 'v') {
+        // What was copied and is a node of the graph is pasted with its wiring; anything else is left to the editor.
+        const ids = editor.copiedIds.filter(id => full.nodes.some(node => node.id === id));
+        if (!ids.length) return false;
+        const key = ids.join(' ');
+        pasted = { key, count: pasted.key === key ? pasted.count + 1 : 1 };
+        duplicate(ids, 0.25 * pasted.count);
+        return true;
+      }
       // Entrée on the wire picked opens its rule, to change it where it is said.
       if (event.key === 'Enter' && view.wire) { openRule(view.wire); return true; }
       if (event.key !== 'Delete' && event.key !== 'Backspace') return false;
-      // The wire picked, else the logic block picked; a room object is left to the editor.
-      return cut() || removeChosen();
+      // The wire picked, else the logic blocks of a multiple selection, else the logic block picked; a room object is left to the editor.
+      if (cut() || removePicked() || removeChosen()) return true;
+      // Objects of the room: the editor answers. What it refuses is said here too, where the author looks.
+      const before = room();
+      if (picked().length) queueMicrotask(() => { if (on && room() === before) report(host.querySelector('[data-edit-message]')?.textContent ?? ''); });
+      return false;
     },
   };
 

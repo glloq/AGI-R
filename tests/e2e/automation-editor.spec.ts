@@ -831,7 +831,20 @@ test('atelier « Automatiser » : portes à plus de deux entrées, « au moins 2
 
   // 2. « Combiner » on the node: how many inputs it takes, without touching a wire.
   const combine = page.locator('[data-auto-combine]');
-  await selectEntity(page, 'two');
+  // Its list takes the place of the families of the palette: the bar keeps its height, so the graph stays under the pointer — on a narrow panel too.
+  for (const size of [{ width: 1024, height: 600 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size);
+    await selectEntity(page, 'two-lamp');
+    await expect(combine).toBeHidden();
+    await page.waitForTimeout(150);
+    const top = (await graph.boundingBox())!.y;
+    await selectEntity(page, 'two');
+    await expect(combine).toBeVisible();
+    await expect(page.locator('[data-auto-family="logic"]')).toBeHidden();
+    await expect(page.locator('[data-auto-family=""]')).toBeVisible();
+    await page.waitForTimeout(150);
+    expect((await graph.boundingBox())!.y).toBe(top);
+  }
   await expect(combine).toHaveValue('or:2');
   await expect(combine.locator('option')).toHaveCount(5);
   await combine.selectOption('or:3');
@@ -1206,4 +1219,142 @@ test('atelier « Automatiser » : une règle se modifie depuis sa phrase — dur
   await expect(rules.locator('[data-auto-sentence]')).toHaveCount(7);
   await expect(rules.locator('[data-auto-edit]')).toHaveCount(0);
   await expect(form).toHaveCount(0);
+});
+
+test('atelier « Automatiser » : plusieurs nœuds sélectionnés, un montage dupliqué avec ses fils, copié, collé, ses blocs retirés ensemble', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph, ports, press } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const undo = page.locator('[data-edit-undo]');
+  const cut = page.locator('[data-auto-cut]');
+  const copy = page.locator('[data-auto-copy]');
+  const rules = page.locator('[data-auto-rules]');
+  const eye = (id: string) => page.locator(`[data-tree-item="${id}"] > .scene-tree-row .scene-tree-eye`);
+  const also = async (id: string) => {
+    await page.keyboard.down('Shift');
+    await press(id);
+    await page.keyboard.up('Shift');
+  };
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-selected', '');
+  await expect(copy).toBeDisabled();
+  const top = (await graph.boundingBox())!.y;
+
+  // 1. A click selects one node; Maj+clic adds others, the last one being the active one; Maj+clic again takes one out.
+  await press('total');
+  await expect(graph).toHaveAttribute('data-selected', 'total');
+  await expect(copy).toBeEnabled();
+  await also('three');
+  await also('three-lamp');
+  await expect(graph).toHaveAttribute('data-selected', 'three-lamp total three');
+  await expect(graph).toHaveAttribute('data-chosen', 'three-lamp');
+  await expect(status).toHaveText('3 nœuds sélectionnés : Ctrl+D les duplique avec leurs fils ; Suppr retire les 2 blocs logiques. Maj+clic ajoute ou retire un nœud, Maj+glisser encadre.');
+  await expect(cut).toHaveAttribute('title', 'Retirer du câblage les blocs logiques sélectionnés (Suppr) ; les objets de la salle restent');
+  await expect(cut).toHaveText('Retirer 2 blocs');
+  // The bar did not change height: the graph is where it was.
+  expect((await graph.boundingBox())!.y).toBe(top);
+  await also('three');
+  await expect(graph).toHaveAttribute('data-selected', 'three-lamp total');
+  await also('three');
+  await expect(graph).toHaveAttribute('data-selected', 'three total three-lamp');
+  await shot(page, testInfo, '19-selection');
+
+  // 2. Ctrl+D: the three nodes and the two wires between them; the two buttons feed the copy of the counter too.
+  await page.keyboard.press('Control+d');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux ; 2 fils venus d’ailleurs sont gardés (les copies lisent les mêmes sources). Les copies sont sélectionnées, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-nodes', '26');
+  await expect(graph).toHaveAttribute('data-edges', '20');
+  await expect(graph).toHaveAttribute('data-selected', 'three-copy-1 total-copy-1 three-lamp-copy-1');
+  let room = await exportRoom(page);
+  expect(room.entities.filter(entity => entity.id.includes('-copy-')).map(entity => [entity.id, entity.label, entity.backstage === true])).toEqual([
+    ['total-copy-1', 'Total des appuis (copie)', true], ['three-copy-1', 'Total égal à 3 (copie)', true], ['three-lamp-copy-1', 'Voyant « trois » (copie)', false],
+  ]);
+  expect(room.links.slice(16)).toEqual([
+    { from: 'count-button', to: 'total-copy-1', input: 'up' }, { from: 'count-reset', to: 'total-copy-1', input: 'reset' },
+    { from: 'total-copy-1', to: 'three-copy-1', input: 'in' }, { from: 'three-copy-1', to: 'three-lamp-copy-1', input: 'in' },
+  ]);
+  // A copy stays out of the 3D view when its model does: the two backstage blocks, not the lamp.
+  await expect(eye('total-copy-1')).toHaveAttribute('data-hidden', 'true');
+  await expect(eye('three-copy-1')).toHaveAttribute('data-hidden', 'true');
+  await expect(eye('three-lamp-copy-1')).toHaveAttribute('data-hidden', 'false');
+  // The copy is a rule of its own, read like its model: its own counter, its own lamp.
+  await page.locator('[data-auto-read]').click();
+  await expect(rules.locator('[data-auto-sentence="three-lamp/in"]')).toHaveText('Quand « Total des appuis » vaut 3 : Allumer « Voyant « trois » »');
+  await expect(rules.locator('[data-auto-sentence="three-lamp-copy-1/in"]')).toHaveText('Quand « Total des appuis (copie) » vaut 3 : Allumer « Voyant « trois » (copie) »');
+  await shot(page, testInfo, '20-duplique');
+  await page.locator('[data-auto-read]').click();
+  // One step of the history.
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+
+  // 3. Maj + glisser on the background frames nodes and adds them to the selection; the active node stays the active one.
+  await press('flip-lamp');
+  const places = await ports();
+  const box = (await graph.boundingBox())!;
+  const far = [box.x + places['pulse-door']!.in.in![0] + 300, box.y + places['pulse-door']!.in.in![1] - 40] as const;
+  await page.keyboard.down('Shift');
+  await page.mouse.move(far[0], far[1]);
+  await page.mouse.down();
+  await page.mouse.move(box.x + places['pulse-plate']!.out![0] - 40, box.y + places['pulse-plate']!.out![1] + 10, { steps: 4 });
+  await expect(status).toHaveText('Relâchez : 3 nœuds dans le cadre s’ajoutent à la sélection.');
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(graph).toHaveAttribute('data-selected', 'flip-lamp pulse-plate pulse pulse-door');
+  await expect(status).toContainText('4 nœuds sélectionnés');
+  // The lamp leaves the selection: the montage of the door stays.
+  await also('flip-lamp');
+  await expect(graph).toHaveAttribute('data-selected', 'pulse-door pulse-plate pulse');
+
+  // 4. Ctrl+C then Ctrl+V on the graph: pasted with the wires, 25 cm further at each paste.
+  await page.keyboard.press('Control+c');
+  await expect(status).toHaveText('3 nœuds copiés : Ctrl+V sur le graphe les colle avec leurs fils.');
+  await page.keyboard.press('Control+v');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-selected', 'pulse-door-copy-1 pulse-plate-copy-1 pulse-copy-1');
+  await graph.focus();
+  await page.keyboard.press('Control+v');
+  await expect(status).toHaveText('3 nœuds dupliqués avec 2 fils entre eux. Les copies sont sélectionnées, 50 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-nodes', '29');
+  room = await exportRoom(page);
+  expect(room.links.slice(16)).toEqual([
+    { from: 'pulse-plate-copy-1', to: 'pulse-copy-1', input: 'in' }, { from: 'pulse-copy-1', to: 'pulse-door-copy-1', input: 'in' },
+    { from: 'pulse-plate-copy-2', to: 'pulse-copy-2', input: 'in' }, { from: 'pulse-copy-2', to: 'pulse-door-copy-2', input: 'in' },
+  ]);
+  await undo.click();
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+
+  // 5. The button « Dupliquer » does what Ctrl+D does, on what is selected — one node too.
+  await press('pulse');
+  await copy.click();
+  await expect(status).toHaveText('« Ouverte 4 s » dupliqué ; 1 fil venu d’ailleurs est gardé (la copie lit les mêmes sources) ; 1 fil sortant n’est pas copié (l’entrée a déjà son fil). La copie est sélectionnée, 25 cm plus loin dans la salle. Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-selected', 'pulse-copy-1');
+  await undo.click();
+
+  // 6. Suppr on several nodes: the logic blocks go, each one as alone; the objects of the room stay.
+  await press('pulse-plate');
+  await also('pulse');
+  await also('pulse-door');
+  await expect(cut).toHaveText('Retirer le bloc');
+  await graph.focus();
+  await page.keyboard.press('Delete');
+  await expect(status).toHaveText('1 bloc retiré, 1 fil de moins (1 fil recousu). 2 objets de la salle sont gardés : ils se suppriment depuis « Construire ». Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-nodes', '22');
+  await expect(graph).toHaveAttribute('data-edges', '15');
+  await undo.click();
+  // Two objects of the room: Suppr is the editor's, and what it refuses is said in the atelier.
+  await press('pulse-plate');
+  await also('pulse-door');
+  await graph.focus();
+  await page.keyboard.press('Delete');
+  await expect(status).toHaveText('« Porte temporisée » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.');
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+
+  // 7. While the level plays a click commands a node: no multiple selection, no duplication.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await expect(copy).toBeHidden();
+  await also('pulse-plate');
+  await expect(graph).toHaveAttribute('data-selected', 'pulse-plate');
 });

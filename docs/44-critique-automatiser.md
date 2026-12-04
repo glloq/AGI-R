@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15) et AT-17 (§ 16)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15), AT-17 (§ 16) et AT-18 (§ 17)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
 
 ## 1. La demande
 
@@ -412,3 +412,32 @@ Le § 12 notait qu'A8 « demande de reconnaître dans le câblage ce qu'une phra
 **Ce que cela change pour une retouche.** Passer « ouvrir pendant 4 s » à 6 s : par l'inspecteur, quatre gestes, à condition de savoir **quel bloc** porte la durée et de le trouver dans le graphe ; en coupant et en récrivant, six gestes et un bloc orphelin en reste. Depuis la phrase : quatre gestes aussi (« Règles », le crayon, la valeur, Entrée), trois si la vue est ouverte — le gain n'est pas dans le nombre de gestes, il est de ne pas avoir à chercher le bloc, et de lire le résultat dans la phrase elle-même. Compte fait par qui a construit l'outil, pas une mesure sur un auteur.
 
 Non commencés après ce lot : A10, A13, B5, B6, B8 à B11, B13, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.
+
+## 17. Ce qui a été fait ensuite : AT-18, plusieurs nœuds à la fois (B13)
+
+Même demande (« continuer ») : B13 venait après A8 dans ce qui restait. Mode d'emploi : [guide](42-guide-automatiser.md#sélectionner-plusieurs-nœuds-dupliquer-un-montage). Essais et mesures : [STATUS](STATUS.md). Pas d'ADR : aucun format, aucune interface du moteur ne change ; une duplication est un changement ordinaire de la salle, une étape d'historique.
+
+| Geste | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|
+| Sélection multiple | **Fait** | Maj+clic (ou Ctrl+clic) ajoute ou retire un nœud ; Maj+glisser sur le fond encadre. C'est la sélection de l'éditeur : la vue 3D et l'arborescence la partagent. Pas de sélection multiple au clavier seul dans le graphe, pas de « tout sélectionner » |
+| Dupliquer | **Fait** | Bouton « Dupliquer » et Ctrl+D : les nœuds, les pièces attachées, les fils entre eux ; les fils venus d'ailleurs sont gardés, les fils sortants non |
+| Copier, coller | **Fait, dans la salle ouverte** | Ctrl+C puis Ctrl+V sur le graphe : le presse-papiers de « Construire », collé avec les fils. Pas de collage d'une salle à l'autre |
+| Retirer plusieurs blocs | **Fait** (non demandé par B13, même sélection) | Suppr ou « Retirer N blocs » : chaque bloc logique comme s'il était seul ; les objets de la salle restent |
+| Dupliquer un contrôleur d'animation | **Refusé, avec la raison** | Une animation n'a qu'un contrôleur ; l'animation se duplique dans « Animer » |
+
+**Quels fils suivent la copie.** Trois réponses étaient possibles pour un fil qui traverse le bord de la sélection. Celle retenue vient de ce qu'une entrée ne reçoit qu'un fil, et une sortie autant qu'on veut :
+
+- un fil **entrant** (d'un nœud laissé de côté vers un nœud copié) est **gardé** : la copie lit la même source. Copier « minuterie + porte » sans la plaque donne une seconde porte sur la même plaque, qui marche tout de suite ;
+- un fil **sortant** (d'un nœud copié vers un nœud laissé de côté) n'est **pas copié** : l'entrée visée a déjà son fil, celui du modèle. Le copier serait un second fil sur la même entrée, que le format refuse ; le déplacer casserait le modèle.
+
+L'autre choix — ne copier aucun fil qui traverse le bord — laissait des copies inertes, à recâbler à la main : le cas d'usage (« trois portes identiques ») y perdait l'essentiel. La barre d'état fait le compte des trois sortes de fils après chaque duplication, pour que rien ne soit copié ou laissé en silence.
+
+**Le nom des copies.** « (copie) », « (copie 2) », sur tous les nœuds copiés, blocs en coulisses compris. Un premier essai laissait leur nom aux blocs en coulisses ; la vue « Règles » lisait alors « Quand « Total des appuis » vaut 3 » pour le modèle **et** pour la copie, deux compteurs différents sous un seul nom. Le nom qu'une règle a donné à son bloc suit toujours son réglage quand on retouche la règle (AT-17), « (copie) » compris.
+
+**Défaut trouvé en ajoutant le bouton, et corrigé : la barre changeait de hauteur.** Un bouton de plus faisait passer la barre sur trois lignes à 1280 px de large. En cherchant, un défaut plus ancien est apparu, **mesuré sur le commit précédent** : sélectionner un bloc « Combiner » ajoutait sa liste à la barre, qui gagnait une ligne **et décalait le graphe de 32 px sous le pointeur** à 1366, 1280 et 1024 px de large (pas à 1440 ni à 1920). La liste est dans la barre depuis les lots AT-9 à AT-11 ; chaque bouton ajouté depuis a rapproché le seuil. C'est la famille du défaut trouvé par la CI au lot AT-13 (§ 13), en édition cette fois. Trois corrections, dans la feuille de style : la liste d'un « Combiner » prend **la place** des familles de la palette (repliées dans « + Bloc » tant qu'une porte est sélectionnée), et celle du menu « Énigme » dans un panneau de moins de 820 px ; la phrase a **sa propre ligne à toute largeur** (au-delà de 1 320 px de panneau la barre se repliait d'elle-même selon ce qu'elle contenait : une fois les familles repliées, elle passait de deux lignes à une à 1920 px) ; « Couper le fil » perd ses mots plus tôt (1 100 px de panneau au lieu de 820). Mesuré après : barre de 71 px de 1024 à 2560 px de large, rien de sélectionné, un objet, un bloc, une porte, plusieurs nœuds. Un parcours navigateur le vérifie à 1024 et à 1440 px.
+
+**Un rafraîchissement, pas un par nœud.** La sélection de l'éditeur s'ajoutait nœud par nœud, et l'éditeur rafraîchissait l'inspecteur, la poignée et le contour 3D à chaque fois : un Maj+clic coûte 8 à 12 ms ici, un cadre de onze nœuds en aurait coûté onze fois autant. L'éditeur reçoit `selectGroup` (plusieurs objets, un rafraîchissement) : le cadre de onze nœuds se mesure à 9 ms.
+
+**Ce que cela change.** Une seconde porte temporisée, câblée comme la première (plaque → « pendant 4 s » → porte). Par la phrase : poser une plaque et une porte dans « Construire », puis choisir la source, l'action, « pendant », la durée, et « Relier » — cinq gestes dans l'atelier, après la pose. En dupliquant : un clic, deux Maj+clic, Ctrl+D — quatre gestes, **objets posés compris**, sans rien régler de nouveau ; il reste à mettre les copies à leur place. L'écart grandit avec le montage : un cadre puis Ctrl+D, deux gestes quel que soit le nombre de nœuds. Compte fait par qui a construit l'outil, pas une mesure sur un auteur.
+
+Non commencés après ce lot : A10, A13, B5, B6, B8 à B11, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.

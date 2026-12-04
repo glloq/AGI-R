@@ -1243,6 +1243,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toggle(id: string) { toggleInSelection(id); },
     /** Ids of the multiple selection, the active one first. */
     get selectedIds() { return group().map(item => item.id); },
+    /** Selects several entities at once, the first one as the active one: one refresh, however many they are. */
+    selectGroup(ids: readonly string[]) {
+      const [active, ...others] = ids.filter(id => entity(id));
+      extra.clear();
+      for (const id of others) extra.add(id);
+      select(active, true);
+    },
+    /** Ids of the objects « Copier » holds (the ones that were selected), for an atelier that pastes them its own way. */
+    get copiedIds(): readonly string[] { return clipboard?.heads ?? []; },
     link: linkSelection,
     unlink: unlinkSelection,
     report(text: string) { message.textContent = text; },

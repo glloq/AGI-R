@@ -1,6 +1,7 @@
 import { comparisonSummary, plainNumber, plainSeconds } from './mechanism-summary';
 import { gatePorts, type Entity, type Mechanism, type Room } from './room';
 import { comparesWith } from './signal-migration';
+import { COPY_TAG } from './wiring-copy';
 import { disconnect } from './wiring-graph';
 import { switchGate } from './wiring-palette';
 import { comparisonModes, isLogic, quoted, ruleSentences, sentenceFields, sentenceOf, type FieldKind, type ReadRoom, type Sentence, type SentenceField } from './wiring-reading';
@@ -46,16 +47,19 @@ export function readersOf(room: ReadRoom, block: string): number {
 }
 
 /** A name a rule gave its block says its setting: it follows the setting, any other name is kept. */
-function renamed(label: string, before: Mechanism, after: Mechanism, other?: string): string {
+function renamed(full: string, before: Mechanism, after: Mechanism, other?: string): string {
+  // The copy of a block (docs/44, B13) bears the name of its model and « (copie) »: the name follows the setting all the same.
+  const tag = COPY_TAG.exec(full)?.[0] ?? '';
+  const label = tag ? full.slice(0, -tag.length) : full;
   const swap = (old: string, next: string, where: 'start' | 'end') =>
-    (where === 'start' ? (label.startsWith(old) ? next + label.slice(old.length) : label) : label.endsWith(old) ? label.slice(0, label.length - old.length) + next : label).slice(0, 80);
+    (where === 'start' ? (label.startsWith(old) ? next + label.slice(old.length) : label) : label.endsWith(old) ? label.slice(0, label.length - old.length) + next : label).slice(0, 80 - tag.length) + tag;
   if (before.type === 'compare' && after.type === 'compare') return swap(` ${comparisonSummary(before, other)}`, ` ${comparisonSummary(after, other)}`, 'end');
   if (before.type === 'signal-timer' && after.type === 'signal-timer') {
     const word = before.mode === 'pulse' ? 'Pendant' : 'Depuis';
     return swap(`${word} ${plainSeconds(before.seconds)} · `, `${word} ${plainSeconds(after.seconds)} · `, 'start');
   }
   if (before.type === 'sequence' && after.type === 'sequence') return swap(`${before.steps.length} fois · `, `${after.steps.length} fois · `, 'start');
-  return label;
+  return full;
 }
 
 /**
