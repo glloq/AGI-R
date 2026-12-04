@@ -78,6 +78,8 @@ const scenes: readonly LabScene[] = [
     load: () => import('./number-controls-lab').then(module => module.numberControlsRoom()) },
   { key: 'focus', label: 'Interactions focalisées', roomId: 'focus-lab', guide: 'E ouvre le panneau de la commande visée : cadran de la manivelle, crans du levier (flèches, glisser ou clic), terminal, console AGI-R avec le choix de la disquette, plaque et consigne à lire. Tab passe à la cible suivante, Échap ou E referme le panneau. Mettez la manivelle à 135° et le levier en haut pour allumer les voyants.',
     load: () => import('./focus-lab').then(module => module.focusRoom()) },
+  { key: 'objets-base', label: 'Objets d’énigme de base', roomId: 'puzzle-basics-lab', guide: 'Lot 22 : chaque objet sert sa mécanique. Interrupteur bas [E] : la lampe UV révèle le code du cadenas. Réglez ses trois molettes [E, Tab] : la grille libère le tournevis, qui dévisse la grille d’aération du réduit. Le code du coffre est au sol (lampe F) : tapez-le au digicode, prenez la carte, posez-la sur le lecteur près de la porte ouest. Le bouton bleu ouvre la chatière six secondes.',
+    load: () => import('./puzzle-basics-lab').then(module => module.puzzleBasicsRoom()) },
   { key: 'kit', label: 'Galerie du kit low poly', roomId: 'kit-gallery', guide: 'Parcourez la galerie : décor fusionné au fond, mécanismes au centre. Actionnez l’interrupteur orange : le dôme du voyant doit s’allumer. Le terminal accepte « kit ».',
     load: () => import('./kit-gallery').then(module => module.kitGalleryRoom()) },
   // Reference scenes of the animation workshop (docs/39): open them in the Studio, mode « Animer », to read how they are made.

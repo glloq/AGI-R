@@ -127,6 +127,10 @@ export const kitColors: Readonly<Record<string, string>> = {
   'chain-hoist': '#e2b13c', 'motorized-valve': '#2a6fb8',
   'centrifugal-fan': '#7d8a8f', 'cam-timer': '#5f6b75',
   'mechanical-counter': '#2c343a',
+  'uv-lamp': '#8a4dff', 'wall-switch': '#e1a555', 'wall-button': '#3a8fd8',
+  'padlock-body': '#c9a227', 'padlock-dial': '#2c343a', 'padlock-shackle': '#c9d1d6',
+  digicode: '#58d8a0', 'safe-body': '#3d5a4a', 'safe-door': '#3d5a4a', 'access-card': '#2f7fd0',
+  'robot-flap': '#d8822e', 'vent-cover': '#b9c2c7', 'screw-socket': '#e2b13c',
  
 };
 
@@ -457,7 +461,7 @@ export const kitAssets = {
   'door-frame': { label: 'Huisserie de porte', size: [1.2, 2.3, 0.2], category: 'structure', mechanisms: [], decor: true },
   'airlock-frame': { label: 'Encadrement de sas', size: [2, 2.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'airlock-panel': { label: 'Pupitre de cycle de sas', size: [0.3, 0.4, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  'badge-reader': { label: 'Lecteur de badge', size: [0.08, 0.14, 0.04], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'badge-reader': { label: 'Lecteur de badge', size: [0.08, 0.14, 0.04], category: 'mécanisme', mechanisms: ['lamp', 'socket'], decor: true },
   intercom: { label: 'Interphone de porte', size: [0.12, 0.25, 0.04], category: 'décor', mechanisms: [], decor: true },
   'door-threshold': { label: 'Seuil de porte en rampe', size: [1, 0.04, 0.3], category: 'structure', mechanisms: [], decor: true },
   'door-wedge': { label: 'Cale de porte', size: [0.06, 0.04, 0.14], category: 'décor', mechanisms: ['item'], decor: true },
@@ -633,6 +637,20 @@ export const kitAssets = {
   'centrifugal-fan': { label: 'Ventilateur centrifuge', size: [0.8, 0.8, 0.5], category: 'décor', mechanisms: [], decor: true },
   'cam-timer': { label: 'Programmateur à cames', size: [0.7, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
   'mechanical-counter': { label: 'Compteur mécanique mural', size: [0.35, 0.18, 0.12], category: 'décor', mechanisms: [], decor: true },
+  // Lot 22 : objets d’énigme de base, chacun pour une mécanique existante (docs/38).
+  'uv-lamp': { label: 'Lampe UV murale', size: [0.5, 0.1, 0.1], category: 'mécanisme', mechanisms: ['light', 'lamp'], decor: true },
+  'wall-switch': { label: 'Interrupteur mural bas', size: [0.1, 0.14, 0.035], category: 'mécanisme', mechanisms: ['switch'], decor: true },
+  'wall-button': { label: 'Bouton poussoir mural', size: [0.1, 0.1, 0.05], category: 'mécanisme', mechanisms: ['counter', 'timed-button', 'step-button', 'switch'], decor: true },
+  'padlock-body': { label: 'Cadenas à molettes (corps)', size: [0.26, 0.26, 0.1], category: 'mécanisme', mechanisms: [], decor: true },
+  'padlock-dial': { label: 'Molette chiffrée de cadenas', size: [0.065, 0.07, 0.07], category: 'mécanisme', mechanisms: ['crank'], decor: true },
+  'padlock-shackle': { label: 'Anse de cadenas', size: [0.18, 0.14, 0.035], category: 'mécanisme', mechanisms: ['door', 'slider'], decor: true },
+  digicode: { label: 'Digicode à écran', size: [0.16, 0.24, 0.05], category: 'mécanisme', mechanisms: ['terminal', 'keypad'], decor: true },
+  'safe-body': { label: 'Coffre à code (caisson)', size: [0.6, 0.6, 0.5], category: 'mécanisme', mechanisms: [], decor: true },
+  'safe-door': { label: 'Porte de coffre à code', size: [0.52, 0.52, 0.05], category: 'mécanisme', mechanisms: ['door', 'slider'], decor: true },
+  'access-card': { label: 'Carte d’accès', size: [0.1, 0.006, 0.065], category: 'mécanisme', mechanisms: ['item'], decor: true },
+  'robot-flap': { label: 'Chatière pour robot', size: [0.62, 0.46, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'vent-cover': { label: 'Grille d’aération basse', size: [0.62, 0.46, 0.04], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'screw-socket': { label: 'Vis de blocage', size: [0.12, 0.12, 0.03], category: 'mécanisme', mechanisms: ['socket'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -826,6 +844,9 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'belt-drive': 'paint', 'electric-winch': 'paint', 'chain-hoist': 'paint',
   'motorized-valve': 'paint', 'centrifugal-fan': 'paint',
   'cam-timer': 'metal', 'mechanical-counter': 'gloss',
+  'uv-lamp': 'metal', 'wall-switch': 'gloss', 'wall-button': 'gloss', 'padlock-body': 'metal', 'padlock-dial': 'metal',
+  'padlock-shackle': 'metal', digicode: 'gloss', 'safe-body': 'paint', 'safe-door': 'paint', 'access-card': 'gloss',
+  'robot-flap': 'paint', 'vent-cover': 'metal', 'screw-socket': 'paint',
  
 };
 

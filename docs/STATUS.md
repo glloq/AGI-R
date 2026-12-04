@@ -1,5 +1,33 @@
 # État du prototype AGI-R
 
+## Lot 22 : objets d’énigme de base (2026-12-04)
+
+Base `225ef3e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 22](https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr) (collection `verdicts-decor-22`).
+
+**État : lot 22 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Treize modèles procéduraux, chacun pour une mécanique existante.**
+  - Lampe UV (`light`), interrupteur bas (`switch`), bouton mural (`counter`, `timed-button`, `step-button`).
+  - Cadenas à molettes en trois pièces : corps, molette chiffrée (`crank` à dix crans, axe x) et anse (`door`).
+  - Digicode à écran (`terminal`, `keypad`), caisson et porte de coffre, carte d’accès (`item`).
+  - Chatière pour robot et grille d’aération basse (`door`), vis de blocage (`socket`).
+  - Kit à 488 modèles ; 1 438 triangles pour les treize (après faces cachées), de 38 (interrupteur) à 252 (digicode).
+  - Le lecteur de badge du lot 11 accepte aussi `socket`. `digitSegments` est exporté de `parts.ts` pour dessiner des chiffres sur n’importe quel plan (molettes, carte).
+  - Fichier `src/rendering/kit/assets-decor-22.ts`.
+- **Prefabs et scène jouable.**
+  - Cinq prefabs : `uv-clue`, `combination-padlock`, `model-safe`, `robot-flap`, `vent-passage` (`code-safe` inchangé).
+  - Scène du Lab « Objets d’énigme de base » (`objets-base`) avec ses objectifs, dans `src/content/puzzle-basics-lab.ts`.
+  - `tests/puzzle-basics.test.ts` (6 tests) : modèle prévu pour chaque mécanique, lampe UV et marquage, code du cadenas et tournevis, digicode et carte, chatière franchie par R-01, prefabs seuls.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 126 fichiers, 2 270 tests passés, 2 ignorés.
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai et à leur taille par défaut (le test de rotation a rattrapé la vis de blocage à 3 cm de profondeur).
+  - Capture réelle de la scène dans le Lab (Chromium, rendu logiciel) : les modèles s’affichent et se lisent sous les deux plafonniers. e2e non relancé.
+- **Suite.**
+  1. Appliquer les verdicts du lot 22.
+  2. Mécanique conteneur (tiroir, armoire) : premier objet du groupe B.
+  3. Pousser les lots 14 à 22 sur `main` quand le concepteur le demande.
+
 ## Lot 21 revu : six gardés, treize retirés (2026-12-04)
 
 Base `e8a42d1`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 21](reviews/2026-12-04-lot-21-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).

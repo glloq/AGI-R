@@ -157,6 +157,95 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
       )),
     ],
   },
+  /*
+   * Lot 22 (docs/38): basic puzzle objects drawn for their mechanism. The wall-mounted prefabs
+   * stand against a wall whose face is the plane z = 0 (place them with the wall face at z 0).
+   */
+  'uv-clue': {
+    label: 'Lampe UV et code révélé',
+    entities: [
+      { ...box('lamp', 'Lampe UV', [0, 1, 0.05], [0.5, 0.1, 0.1], '#8a4dff', false,
+        { type: 'light', kind: 'point', style: 'wall', intensity: 2, range: 1.6, angle: 0.6, yaw: 0, pitch: -Math.PI / 2, on: false, shadows: false }), model: 'uv-lamp' },
+      box('clue', 'Code à la lumière UV', [0, 0.62, 0.005], [0.5, 0.3, 0.01], '#f4f1e8', false,
+        { type: 'decal', facing: '+z', content: 'text', text: 'CADENAS\n3 7 1', clue: true, reveal: 'light', light: 'lamp', frame: 'none' }),
+      { ...box('switch', 'Interrupteur de la lampe UV', [-0.45, 0.3, 0.0175], [0.1, 0.14, 0.035], '#e1a555', false, { type: 'switch', initial: false }), model: 'wall-switch' },
+    ],
+    links: [{ from: 'switch', to: 'lamp' }],
+  },
+  'combination-padlock': {
+    label: 'Cage à grille et cadenas à molettes',
+    entities: [
+      box('side-w', 'Montant ouest de la cage', [-0.47, 0.3, 0.25], [0.08, 0.6, 0.5], '#3a4148', true),
+      box('side-e', 'Montant est de la cage', [0.47, 0.3, 0.25], [0.08, 0.6, 0.5], '#3a4148', true),
+      { ...box('gate', 'Grille de la cage', [0, 0.3, 0.52], [0.94, 0.6, 0.04], '#3a4148', true, { type: 'door', travel: [0, 0.62, 0] }), model: 'cell-bars' },
+      box('post', 'Gâche du cadenas', [0.62, 0.3, 0.52], [0.3, 0.6, 0.06], '#3a4148', true),
+      { ...box('padlock', 'Cadenas à molettes', [0.62, 0.3, 0.6], [0.26, 0.26, 0.1], '#c9a227', false), model: 'padlock-body' },
+      { ...box('shackle', 'Anse du cadenas', [0.62, 0.47, 0.59], [0.18, 0.14, 0.035], '#c9d1d6', false, { type: 'door', travel: [0, 0.05, 0] }), model: 'padlock-shackle' },
+      ...[1, 2, 3].map(k => ({
+        ...box(`dial-${k}`, `Molette ${k} du cadenas`, [0.62 + (k - 2) * 0.072, 0.29, 0.63], [0.065, 0.07, 0.07], '#2c343a', false,
+          { type: 'crank', axis: 'x', stops: 10 }), model: 'padlock-dial' as const,
+      })),
+      // The code 3 7 1: wheel k shows digit n at step n + 1.
+      ...[4, 8, 2].map((step, k) => box(`digit-${k + 1}`, `Molette ${k + 1} sur le bon chiffre`, [0.56 + k * 0.06, 0.01, 0.2], [0.05, 0.02, 0.05], '#444444', false,
+        { type: 'compare', mode: 'equal', value: step })),
+      box('first-two', 'Deux premières molettes', [0.56, 0.01, 0.3], [0.05, 0.02, 0.05], '#444444', false, { type: 'and' }),
+      box('unlock', 'Code complet', [0.68, 0.01, 0.3], [0.05, 0.02, 0.05], '#444444', false, { type: 'and' }),
+      { ...box('tool', 'Tournevis', [0, 0.0125, 0.25], [0.2, 0.025, 0.025], '#c0392b', false, { type: 'item' }), model: 'screwdriver' },
+    ],
+    links: [
+      { from: 'dial-1', to: 'digit-1' }, { from: 'dial-2', to: 'digit-2' }, { from: 'dial-3', to: 'digit-3' },
+      { from: 'digit-1', to: 'first-two', input: 'a' }, { from: 'digit-2', to: 'first-two', input: 'b' },
+      { from: 'first-two', to: 'unlock', input: 'a' }, { from: 'digit-3', to: 'unlock', input: 'b' },
+      { from: 'unlock', to: 'gate' }, { from: 'unlock', to: 'shackle' },
+    ],
+  },
+  'model-safe': {
+    label: 'Coffre à digicode (modèles dédiés)',
+    entities: [
+      { ...box('body', 'Caisson du coffre', [0, 0.3, 0.25], [0.6, 0.6, 0.5], '#3d5a4a', true), model: 'safe-body',
+        // The walls of the caisson (feet and floor plate included): an item fits inside.
+        colliders: [
+          { min: [0, 0, 0], max: [1, 1, 0.1] }, { min: [0, 0, 0], max: [0.0833, 1, 1] }, { min: [0.9167, 0, 0], max: [1, 1, 1] },
+          { min: [0, 0.9167, 0], max: [1, 1, 1] }, { min: [0, 0, 0], max: [1, 0.1333, 1] },
+        ] },
+      { ...box('door', 'Porte du coffre', [0, 0.3, 0.525], [0.52, 0.52, 0.05], '#3d5a4a', true, { type: 'door', travel: [0.53, 0, 0] }), model: 'safe-door' },
+      { ...box('keypad', 'Digicode du coffre', [-0.42, 0.36, 0.025], [0.16, 0.24, 0.05], '#58d8a0', false, {
+        type: 'terminal', prompt: 'Code du coffre ?', answers: ['2604'], hint: 'Éclairez le sol devant le coffre avec la lampe du robot.',
+      }), model: 'digicode' },
+      box('code', 'Code au sol', [0, 0.001, 1], [0.3, 0.01, 0.2], '#f4f1e8', false, {
+        type: 'decal', facing: '+y', content: 'text', text: '2604', clue: true, reveal: 'robot-lamp', frame: 'none',
+      }),
+      { ...box('card', 'Carte d’accès', [0, 0.083, 0.25], [0.1, 0.006, 0.065], '#2f7fd0', false, { type: 'item' }), model: 'access-card' },
+    ],
+    links: [{ from: 'keypad', to: 'door' }],
+  },
+  'robot-flap': {
+    label: 'Cloison avec chatière pour robot',
+    entities: [
+      // A full-height partition 1.8 m wide, 12 cm thick, with a 62 × 46 cm opening at floor level.
+      { ...box('left', 'Cloison ouest', [-0.605, 1.2, 0], [0.59, 2.4, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('right', 'Cloison est', [0.605, 1.2, 0], [0.59, 2.4, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('over', 'Cloison au-dessus de la chatière', [0, 1.43, 0], [0.62, 1.94, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('flap', 'Chatière', [0, 0.23, 0], [0.62, 0.46, 0.05], '#d8822e', true, { type: 'door', travel: [0, 0.48, 0] }), model: 'robot-flap' },
+      { ...box('outer-button', 'Bouton de la chatière', [0.5, 0.3, 0.085], [0.1, 0.1, 0.05], '#3a8fd8', false, { type: 'timed-button', seconds: 6 }), model: 'wall-button' },
+      { ...box('inner-button', 'Bouton intérieur de la chatière', [-0.5, 0.3, -0.085], [0.1, 0.1, 0.05], '#3a8fd8', false, { type: 'timed-button', seconds: 6 }),
+        model: 'wall-button', yaw: 2 },
+      box('open', 'Un des deux boutons', [0.75, 0.01, 0.2], [0.05, 0.02, 0.05], '#444444', false, { type: 'or' }),
+    ],
+    links: [{ from: 'outer-button', to: 'open', input: 'a' }, { from: 'inner-button', to: 'open', input: 'b' }, { from: 'open', to: 'flap' }],
+  },
+  'vent-passage': {
+    label: 'Cloison avec grille d’aération vissée',
+    entities: [
+      { ...box('left', 'Cloison ouest', [-0.605, 1.2, 0], [0.59, 2.4, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('right', 'Cloison est', [0.605, 1.2, 0], [0.59, 2.4, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('over', 'Cloison au-dessus de la grille', [0, 1.43, 0], [0.62, 1.94, 0.12], '#536a76', true), finish: 'industrial-wall' },
+      { ...box('cover', 'Grille d’aération', [0, 0.23, 0], [0.62, 0.46, 0.04], '#b9c2c7', true, { type: 'door', travel: [0, 0.48, 0] }), model: 'vent-cover' },
+      { ...box('screw', 'Vis de blocage de la grille', [0.5, 0.3, 0.075], [0.12, 0.12, 0.03], '#e2b13c', false, { type: 'socket', item: 'tool' }), model: 'screw-socket' },
+      { ...box('tool', 'Tournevis', [0, 0.0125, 0.8], [0.2, 0.025, 0.025], '#c0392b', false, { type: 'item' }), model: 'screwdriver' },
+    ],
+    links: [{ from: 'screw', to: 'cover' }],
+  },
 };
 
 const translate = (a: Position, b: Position): Position => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

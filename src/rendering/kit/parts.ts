@@ -117,10 +117,11 @@ export function starBase(m: Mesher, [w, h, d]: Vec3, color: RGB) {
   return y + 3 * half;
 }
 
-/** Seven-segment strokes of the digit `digit` in a cell centred on (x, y), facing +z at depth `z`. */
-const segments: Record<string, string> = {
+/** Seven-segment strokes of each digit: a top, b and c right, d bottom, e and f left, g middle. */
+export const digitSegments: Record<string, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
 };
+/** The digit `value` in seven-segment strokes, in a cell centred on (x, y), facing +z at depth `z`. */
 export function digit(m: Mesher, value: string, x: number, y: number, width: number, height: number, line: number, z: number, color: RGB) {
   const l = x - width / 2;
   const r = x + width / 2;
@@ -130,7 +131,7 @@ export function digit(m: Mesher, value: string, x: number, y: number, width: num
     a: [[l, t], [r, t]], b: [[r, t], [r, y]], c: [[r, y], [r, b]], d: [[l, b], [r, b]],
     e: [[l, y], [l, b]], f: [[l, t], [l, y]], g: [[l, y], [r, y]],
   };
-  for (const segment of segments[value] ?? '') {
+  for (const segment of digitSegments[value] ?? '') {
     const [p, q] = ends[segment]!;
     // Trimmed by half a line so that the bars meet without overlapping (no coplanar overlap).
     const horizontal = p[1] === q[1];
