@@ -66,6 +66,23 @@ export function rod(m: Mesher, p: Vec3, q: Vec3, half: number, color: RGB) {
   m.orientedBox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [u, v, t], [length / 2, half, half], color);
 }
 
+/**
+ * Faceted torus in the plane normal to z (a wheel rim, a ring): `segments` convex lofts around the
+ * ring, each a `sides`-gon section joined to the next on the shared meridian plane, so the
+ * sections meet edge to edge with no overlap. The caps between two sections are hidden faces.
+ */
+export function torus(m: Mesher, center: Vec3, radius: number, tube: number, segments: number, sides: number, color: RGB) {
+  const section = (k: number) => {
+    const theta = 2 * Math.PI * k / segments;
+    return Array.from({ length: sides }, (_, i): Vec3 => {
+      const phi = Math.PI / sides + 2 * Math.PI * i / sides;
+      const r = radius + tube * Math.cos(phi);
+      return [center[0] + r * Math.cos(theta), center[1] + r * Math.sin(theta), center[2] + tube * Math.sin(phi)];
+    });
+  };
+  for (let k = 0; k < segments; k++) m.loft(section(k), section(k + 1), color);
+}
+
 /** A flat quad turned by `angle` about the vertical, at height `y` (cards, patterns on the floor). */
 export function flatQuad(m: Mesher, cx: number, cz: number, y: number, hw: number, hd: number, angle: number, color: RGB, diamond = false) {
   const c = Math.cos(angle);

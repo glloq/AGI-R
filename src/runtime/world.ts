@@ -9,6 +9,7 @@ import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import { AnimationEngine, type AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
+import { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
 import { mirrorTilt, SignalGraph, type Signal } from './signals';
@@ -91,6 +92,9 @@ export class World {
   /** Animation players of the room (docs/39); undefined when the room has no animation at all. */
   readonly animation: AnimationEngine | undefined;
   private readonly conveyors: Conveyors;
+  /** Surveillance cameras and printers (docs/engine/29). */
+  private readonly cameras: Cameras;
+  private readonly printers: Printers;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
   private readonly grippables: Entity[];
@@ -211,6 +215,8 @@ export class World {
     }
     this.blocks = new PushBlocks(this.bodies);
     this.conveyors = new Conveyors(this.room.entities);
+    this.cameras = new Cameras(this.room.entities);
+    this.printers = new Printers(this.room.entities);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     const usesAnimation = this.room.animations !== undefined && (this.room.animations.clips.length > 0 || this.room.animations.cameras.length > 0);
     this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
@@ -230,6 +236,8 @@ export class World {
     for (const decal of this.decals) {
       if (decal.mechanism?.type === 'decal') this.outputs.set(decal.id, decal.mechanism.reveal === 'always');
     }
+    // A sheet waits in its printer until the page is out.
+    for (const sheet of this.printers.sheets) this.outputs.set(sheet, false);
     // A light without input link keeps its configured state as its own output.
     for (const light of this.lights) {
       if (light.mechanism?.type === 'light' && !this.room.links.some(link => link.to === light.id)) this.outputs.set(light.id, light.mechanism.on);
@@ -418,6 +426,8 @@ export class World {
       projector: this.projector.state,
       ...(this.animation && !this.animation.idle ? { animations: this.animation.snapshot() } : {}),
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
+      ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
+      ...(this.printers.count ? { printers: this.printers.state } : {}),
     };
   }
 
@@ -480,6 +490,8 @@ export class World {
     if (!this.blocks.restore(state.blocks)) return false;
     if (!this.elevators.restore(state.elevators)) return false;
     if (!this.conveyors.restore(state.conveyors)) return false;
+    if (!this.cameras.restore(state.cameras)) return false;
+    if (!this.printers.restore(state.printers)) return false;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
     if (!this.body.restore(state.body)) return false;
@@ -1303,6 +1315,35 @@ export class World {
     if (ran) this.changes++;
   }
 
+  /** Cameras look after R-01 has moved: what each sees is this tick's picture (docs/engine/29). */
+  private watch(seconds: number) {
+    const body: Position = [this.player[0], this.player[1] + this.body.height / 2, this.player[2]];
+    const eye: Position = [this.player[0], this.player[1] + robotDimensions.eyeHeight, this.player[2]];
+    const { outputs, moved } = this.cameras.advance(seconds, id => this.active(id), {
+      input: (id, port) => this.inputValue(id, port),
+      position: entity => this.position(entity),
+      targets: () => [body, eye],
+      clear: (from, to, camera) => this.obstruction(from, to, 0, camera.id) >= 1,
+    });
+    this.commitOutputs(outputs);
+    if (moved) this.changes++;
+  }
+
+  /** World yaw and pitch of a surveillance camera's head (the view turns its model by them). */
+  cameraPose(id: string) {
+    return this.cameras.pose(id);
+  }
+
+  /** How far a printer's page is out, 0 to 1 (the view slides the sheet by it). */
+  printProgress(id: string) {
+    return this.printers.progress(id);
+  }
+
+  /** Printer that holds the sheet `id`, if any. */
+  printerOf(sheet: string) {
+    return this.printers.printerOf(sheet);
+  }
+
   /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
   beltTravel(id: string) {
     return this.conveyors.travel(id);
@@ -1550,6 +1591,12 @@ export class World {
     }
     if (this.facingSensors.length) {
       this.commitOutputs(this.facingSensors.map(entity => [entity.id, this.facesSensor(entity)]));
+    }
+    if (this.cameras.count) this.watch(seconds);
+    if (this.printers.count) {
+      const { outputs, moved } = this.printers.advance(seconds, (id, port) => this.inputValue(id, port));
+      this.commitOutputs(outputs);
+      if (moved) this.changes++;
     }
     // A floppy put down or inserted takes its photo with it: nothing left to project, off.
     if (this.projector.settle()) this.changes++;

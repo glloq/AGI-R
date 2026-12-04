@@ -167,6 +167,24 @@ const mechanisms = z.discriminatedUnion('type', [
     type: z.literal('facing-sensor'), range: pos(20),
     halfAngle: pos(Math.PI / 2),
   }),
+  /**
+   * Surveillance camera (v29, docs/engine/29): sees R-01 inside its view cone (`range`, half-angle
+   * `halfAngle`) when nothing solid stands between them. Its head looks along the entity's front
+   * turned by `yaw` (radians, towards +x for yaw > 0 when the front is +z), pitched down by `pitch`, and sweeps ±`sweep` radians about it, there and back in `period`
+   * seconds; with `track` it follows R-01 while it sees it, within the same sweep. `cone` draws the
+   * field of view on the scene. Input `in` (optional): powered. Output: R-01 seen.
+   */
+  z.strictObject({
+    type: z.literal('security-camera'), range: z._default(num(0.5, 20), 4), halfAngle: z._default(num(0.05, 1.2), 0.35),
+    yaw: z._default(num(-1.6, 1.6), 0), pitch: z._default(num(0, 1.4), 0.5), sweep: z._default(num(0, 3), 0.8), period: z._default(num(1, 120), 8),
+    track: flag(true), cone: flag(true),
+  }),
+  /**
+   * Printer (v29, docs/engine/29): when its input turns on, it prints `sheet`, a marking of the room
+   * that stays hidden until then, in `seconds`; the sheet is drawn sliding out of the printer to its
+   * own place. It prints once. Output: printed.
+   */
+  z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
   z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120) }),
   z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
   z.strictObject({ type: z.literal('tick-delay'), initial: flag(false) }),
@@ -426,6 +444,8 @@ export const ports: Record<MechanismType, Ports> = {
   'push-block': { interactive: true },
   'weight-plate': { output: 'boolean' },
   'facing-sensor': { output: 'boolean' },
+  'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
   selector: { output: 'number', interactive: true },
@@ -479,7 +499,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 28;
+export const ROOM_SCHEMA_VERSION = 29;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -664,8 +684,16 @@ function toV28(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 28 };
 }
 
+/**
+ * v28 → v29 adds the surveillance camera and the printer (docs/engine/29). Only new mechanism
+ * types: an older room is unchanged but for its version.
+ */
+function toV29(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 29 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -707,6 +735,7 @@ function upgrade(document: Record<string, unknown>) {
  * v25 → v26 adds backstage logic blocks (`entity.backstage`).
  * v26 → v27 adds hinged doors and the drawn duration of a door's motion (docs/engine/28).
  * v27 → v28 lets a hinged leaf turn about a horizontal hinge line (hatches, barriers, drawbridges).
+ * v28 → v29 adds the surveillance camera and the printer.
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1121,6 +1150,7 @@ export const roomDocumentSchema = z.strictObject({
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
+  const printed = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
     if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
@@ -1258,6 +1288,13 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
       }
       carryKeys.add(mechanism.carry.key);
+    }
+    if (mechanism?.type === 'printer') {
+      const sheet = entities.get(mechanism.sheet)?.mechanism;
+      if (sheet?.type !== 'decal' || sheet.reveal !== 'always' || printed.has(mechanism.sheet)) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible de la salle, imprimé par une seule imprimante.' });
+      }
+      printed.add(mechanism.sheet);
     }
     if (mechanism?.type !== 'socket') return;
     if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {

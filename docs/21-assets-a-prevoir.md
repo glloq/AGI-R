@@ -80,8 +80,8 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 | Terminal à questions | ✅ | terminal | P1 | |
 | Clavier mural / digicode | ✅ | terminal | P1 | Digicode à écran `digicode` (lot 22) |
 | Baie serveur, unité centrale, écran | ✅ | décor | P3 | Écrans allumés avec contenu (🟡) |
-| Imprimante (sort un document) | ✅ / ⬜ | sortie de document à créer | P2 | Modèle fait, mécanique à faire |
-| Caméra de surveillance (rouge) | ⬜ | capteur d’orientation | P2 | Le robot doit l’éviter ou la viser |
+| Imprimante (sort un document) | ✅ | `printer` (v29) | P2 | Lot 25 : imprimante basse `laser-printer`, feuille = marquage caché jusqu’à l’impression (docs/engine/29) |
+| Caméra de surveillance (rouge) | ✅ | `security-camera` (v29) | P2 | Lot 25 : tête orientable sur support, cône dessiné, balayage et suivi ; le robot l’évite ou la coupe (docs/engine/29) |
 | Haut-parleur | ⬜ | audio à créer | P3 | |
 
 ## 6. Documents, affichage et indices

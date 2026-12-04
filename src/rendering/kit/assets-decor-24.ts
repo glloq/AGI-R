@@ -1,6 +1,6 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type Mesher, type RGB } from './mesher';
-import { alarm, black, copper, darkSteel, fitted, hazard, shades, skin, steel, stroke, tri, white, rod, type Builder } from './parts';
+import { alarm, black, copper, darkSteel, fitted, hazard, shades, skin, steel, stroke, tri, white, rod, torus, type Builder } from './parts';
 
 /*
  * Lot 24 of the kit (docs/38): doors and controls, part 2 (docs/engine/28, ADR 0066). Leaves are
@@ -156,18 +156,21 @@ const tiltHatch: Builder = ({ body }, { size, color }) => {
   put(body, [-0.5, 0.5], [0.9, 1], [-0.2, 0.2], darkSteel);
 };
 
-/** Cartridge fuse: ceramic body, brass caps at both ends, a red indicator band. */
+/**
+ * Cartridge fuse, a small part (docs/38 lot 24, second round): hexagonal ceramic body, brass caps
+ * at both ends and a red indicator band, six sides each.
+ */
 const fuse: Builder = ({ body }, { size }) => {
   const [w, h, d] = size;
   const s = Math.min(h, d);
-  body.prism([0, 0, 0], 0, -0.36 * w, 0.36 * w, 0.4 * s, 12, ceramic);
-  for (const side of [-1, 1]) body.prism([0, 0, 0], 0, side < 0 ? -0.5 * w : 0.36 * w, side < 0 ? -0.36 * w : 0.5 * w, 0.48 * s, 12, brass);
-  body.prism([0, 0, 0], 0, -0.06 * w, 0.06 * w, 0.43 * s, 12, alarm);
+  body.prism([0, 0, 0], 0, -0.36 * w, 0.36 * w, 0.4 * s, 6, ceramic);
+  for (const side of [-1, 1]) body.prism([0, 0, 0], 0, side < 0 ? -0.5 * w : 0.36 * w, side < 0 ? -0.36 * w : 0.5 * w, 0.48 * s, 6, brass);
+  body.prism([0, 0, 0], 0, -0.06 * w, 0.06 * w, 0.44 * s, 6, alarm);
 };
 
 /**
- * Fuse box: grey wall case, open door hinged on the left, three fuse holders on the backplate:
- * two full, the middle one empty (brass clips, the socket), a lightning label over it.
+ * Fuse box: grey wall case, open door hinged on the left, one fuse holder on the backplate, empty
+ * (brass clips, the socket), a lightning label over it and the lamp that lights once it is full.
  */
 const fuseBox: Builder = ({ body, light: lamp }, { size, color }) => {
   const [w, h, d] = size;
@@ -178,52 +181,39 @@ const fuseBox: Builder = ({ body, light: lamp }, { size, color }) => {
   for (const x of [[-0.5, -0.44], [0.44, 0.5]] as const) put(body, x, [0.05, 0.95], [-0.3, 0.3], c.base);
   for (const y of [[0, 0.05], [0.95, 1]] as const) put(body, [-0.5, 0.5], y, [-0.3, 0.3], c.base);
   body.face([0, y0 + 0.5 * h, -0.3 * d + skin], [0.88 * w, 0.9 * h, 0], 2, 1, darkSteel);
-  const holder = (x: number, full: boolean) => {
-    put(body, [x - 0.1, x + 0.1], [0.2, 0.7], [-0.3, -0.1], black);
-    for (const y of [0.25, 0.65]) put(body, [x - 0.05, x + 0.05], [y - 0.03, y + 0.03], [-0.1, 0.05], brass);
-    if (full) {
-      body.prism([x * w, 0, 0.12 * d], 1, y0 + 0.28 * h, y0 + 0.62 * h, Math.min(0.04 * w, 0.18 * d), 10, ceramic);
-      body.prism([x * w, 0, 0.12 * d], 1, y0 + 0.43 * h, y0 + 0.47 * h, Math.min(0.045 * w, 0.2 * d), 10, alarm);
-    }
-  };
-  holder(-0.28, true);
-  holder(0, false);
-  holder(0.28, true);
-  // Lightning label over the empty holder, and the lamp that lights once the circuit is closed.
-  body.face([0, y0 + 0.82 * h, -0.3 * d + 2 * skin], [0.22 * w, 0.14 * h, 0], 2, 1, hazard);
+  // The holder, empty: a black base and the two brass clips the fuse snaps into.
+  put(body, [-0.12, 0.12], [0.15, 0.68], [-0.3, -0.1], black);
+  for (const y of [0.22, 0.61]) put(body, [-0.06, 0.06], [y - 0.03, y + 0.03], [-0.1, 0.06], brass);
+  body.face([0.3 * w, y0 + 0.82 * h, -0.3 * d + 2 * skin], [0.2 * w, 0.14 * h, 0], 2, 1, hazard);
   const z = -0.3 * d + 3 * skin;
-  tri(body, [0.02 * w, y0 + 0.88 * h, z], [-0.05 * w, y0 + 0.8 * h, z], [0.01 * w, y0 + 0.81 * h, z], black, [0, 0, 1]);
-  tri(body, [-0.01 * w, y0 + 0.83 * h, z], [0.05 * w, y0 + 0.84 * h, z], [-0.02 * w, y0 + 0.76 * h, z], black, [0, 0, 1]);
-  lamp.prism([0.32 * w, y0 + 0.82 * h, 0], 2, -0.3 * d, -0.1 * d, Math.min(0.05 * w, 0.04 * h), 10, rgb('#6fd08a'));
+  const lx = 0.3 * w;
+  tri(body, [lx + 0.02 * w, y0 + 0.88 * h, z], [lx - 0.05 * w, y0 + 0.8 * h, z], [lx + 0.01 * w, y0 + 0.81 * h, z], black, [0, 0, 1]);
+  tri(body, [lx - 0.01 * w, y0 + 0.83 * h, z], [lx + 0.05 * w, y0 + 0.84 * h, z], [lx - 0.02 * w, y0 + 0.76 * h, z], black, [0, 0, 1]);
+  lamp.prism([0, y0 + 0.82 * h, 0], 2, -0.3 * d, -0.1 * d, Math.min(0.05 * w, 0.04 * h), 8, rgb('#6fd08a'));
   // The door, open against the left side.
   put(body, [-0.5, -0.46], [0.04, 0.96], [0.3, 0.5], c.light);
 };
 
 /**
- * Valve handwheel on its wall flange, turned by R-01 (`crank` about z): red rim of twelve
- * segments, three spokes, hub, and a knob on the rim that shows how far it has turned.
+ * Valve handwheel on its wall flange, turned by R-01 (`crank` about z): a red torus rim (twelve
+ * mitred sections, docs/38 lot 24, second round), three spokes into it, the hub, and a knob on
+ * the rim that shows how far it has turned.
  */
 const handwheel: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const s = Math.min(w, h);
   const r = Math.min(0.02, 0.06 * s, 0.12 * d);
-  const R = 0.5 * s - 1.5 * r;
-  body.disc([0, 0, -0.5 * d + skin], 2, 0.3 * s, 16, darkSteel, 1);
-  body.prism([0, 0, 0], 2, -0.5 * d, -0.3 * d, 0.3 * s, 16, steel);
-  body.prism([0, 0, 0], 2, -0.3 * d, 0.2 * d, 0.1 * s, 12, darkSteel);
+  const R = 0.5 * s - 1.2 * r;
+  body.prism([0, 0, 0], 2, -0.5 * d, -0.3 * d, 0.3 * s, 12, steel);
+  body.prism([0, 0, 0], 2, -0.3 * d, 0.2 * d, 0.1 * s, 8, darkSteel);
   const z = 0.1 * d;
-  const n = 12;
-  for (let k = 0; k < n; k++) {
-    const a = 2 * Math.PI * k / n;
-    const b = 2 * Math.PI * (k + 1) / n;
-    rod(body, [R * Math.cos(a), R * Math.sin(a), z], [R * Math.cos(b), R * Math.sin(b), z], r, c.base);
-  }
+  torus(body, [0, 0, z], R, r, 12, 6, c.base);
   for (let k = 0; k < 3; k++) {
     const a = Math.PI / 2 + 2 * Math.PI * k / 3;
-    rod(body, [0.09 * s * Math.cos(a), 0.09 * s * Math.sin(a), z], [R * Math.cos(a), R * Math.sin(a), z], 0.7 * r, c.dark);
+    rod(body, [0.09 * s * Math.cos(a), 0.09 * s * Math.sin(a), z], [(R - 0.5 * r) * Math.cos(a), (R - 0.5 * r) * Math.sin(a), z], 0.6 * r, c.dark);
   }
-  body.prism([R, 0, 0], 2, z, 0.5 * d, 1.2 * r, 8, black);
+  body.prism([R, 0, 0], 2, z + 0.8 * r, 0.5 * d, 0.9 * r, 6, black);
 };
 
 export const decorLot24Builders = {

@@ -2,6 +2,7 @@ import { doorPrefabs } from './door-prefabs';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
 import { doorPrefabs2 } from './door-prefabs-2';
+import { surveillancePrefabs } from './surveillance-prefabs';
 import { roomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -58,6 +59,7 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...robotArmPrefabs,
   // Portes, deuxième série : sas, ascenseur, herse, barrière, pont-levis, trappes, commandes (door-prefabs-2.ts, lot 24).
   ...doorPrefabs2,
+  ...surveillancePrefabs,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [
@@ -282,6 +284,7 @@ export function insertPrefab(room: Room, prefabId: string, offset: Position, def
       copy.id = scoped(entity.id);
       copy.position = translate(entity.position, position);
       if (copy.mechanism?.type === 'socket') copy.mechanism.item = scoped(copy.mechanism.item);
+      if (copy.mechanism?.type === 'printer') copy.mechanism.sheet = scoped(copy.mechanism.sheet);
       if (copy.parent) copy.parent = scoped(copy.parent);
       if (copy.mount) copy.mount = scoped(copy.mount);
       if (copy.mechanism?.type === 'decal' && copy.mechanism.light) copy.mechanism.light = scoped(copy.mechanism.light);

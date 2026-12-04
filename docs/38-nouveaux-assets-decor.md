@@ -938,23 +938,25 @@ Limites du lot 23 :
 - Les portes, battantes ou non, ne coupent pas les rayons lumineux (règle inchangée de l’optique).
 - Le portillon, la porte étanche et la chambre froide n’ont pas de modèle de côté : tourner le modèle d’un demi-tour met la poignée de l’autre côté.
 
-## Lot 24 : portes et commandes, deuxième série ; charnières horizontales — en revue
+## Lot 24 : portes et commandes, deuxième série ; charnières horizontales, validé (fusible, boîte à fusibles et volant repris)
 
 Demandé le 2026-12-04 (« 2 et 3 » : autres portes et commandes, et pivot à axe horizontal). Le moteur fait maintenant tourner un vantail autour d’une charnière horizontale ([docs/engine/28](engine/28-portes-animees.md), [ADR 0066](adr/0066-charnieres-horizontales.md), schéma v28) : barrière levante, pont-levis, trappe murale basculante, trappe de sol. Neuf modèles nouveaux et douze prefabs. Page de revue : [Nouveaux modèles, lot 24](https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5) (verdicts dans la collection `verdicts-decor-24`, captures de la galerie 2 en tête de page).
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
 |---|---|---|---|---|---|
-| Herse (`portcullis`) | 1,20 × 2,20 × 0,10 | 314 | `door` (monte) | Grille de fers plats croisés, pointes en bas, traverse haute boulonnée | ⏳ |
-| Vantail de porte d’ascenseur (`elevator-leaf`) | 0,50 × 2,10 × 0,05 | 60 | `door` (coulisse) | Inox brossé, joint caoutchouc sur le bord de fermeture (+x), bande de danger au pied ; l’autre vantail est le même modèle tourné | ⏳ |
-| Lisse de barrière levante (`barrier-arm`) | 1,80 × 0,08 × 0,08 | 124 | `door` (charnière horizontale) | Lisse rayée rouge et blanc, moyeu à −x, catadioptre en bout | ⏳ |
-| Fût de barrière levante (`barrier-post`) | 0,30 × 0,50 × 0,30 | 82 | `lamp` | Fût jaune, moyeu de la lisse à 0,37 m, trappe de service, feu en dôme allumé quand la barrière est levée | ⏳ |
-| Pont-levis (`drawbridge`) | 1,20 × 1,60 × 0,08 | 250 | `door` (charnière horizontale, en bas) | Planches sur longerons, charnière en bas, anneaux des chaînes en haut | ⏳ |
-| Trappe murale basculante (`tilt-hatch`) | 0,60 × 0,50 × 0,04 | 124 | `door` (charnière horizontale, en haut) | Charnière en haut, barre de traction en bas, flèche vers le haut | ⏳ |
-| Fusible (`fuse`) | 0,12 × 0,04 × 0,04 | 156 | `item` | Cartouche en céramique, culots en laiton, bande de calibre | ⏳ |
-| Boîte à fusibles (`fuse-box`) | 0,30 × 0,36 × 0,12 | 322 | `socket`, `lamp` | Trois porte-fusibles, celui du milieu vide, porte ouverte, étiquette éclair, voyant vert | ⏳ |
-| Volant de manœuvre (`handwheel`) | 0,36 × 0,36 × 0,12 | 290 | `crank` | Jante à douze pans, trois rayons, poignée tournante, moyeu sur platine | ⏳ |
+| Herse (`portcullis`) | 1,20 × 2,20 × 0,10 | 314 | `door` (monte) | Grille de fers plats croisés, pointes en bas, traverse haute boulonnée | ✅ |
+| Vantail de porte d’ascenseur (`elevator-leaf`) | 0,50 × 2,10 × 0,05 | 60 | `door` (coulisse) | Inox brossé, joint caoutchouc sur le bord de fermeture (+x), bande de danger au pied ; l’autre vantail est le même modèle tourné | ✅ |
+| Lisse de barrière levante (`barrier-arm`) | 1,80 × 0,08 × 0,08 | 124 | `door` (charnière horizontale) | Lisse rayée rouge et blanc, moyeu à −x, catadioptre en bout | ✅ |
+| Fût de barrière levante (`barrier-post`) | 0,30 × 0,50 × 0,30 | 82 | `lamp` | Fût jaune, moyeu de la lisse à 0,37 m, trappe de service, feu en dôme allumé quand la barrière est levée | ✅ |
+| Pont-levis (`drawbridge`) | 1,20 × 1,60 × 0,08 | 250 | `door` (charnière horizontale, en bas) | Planches sur longerons, charnière en bas, anneaux des chaînes en haut | ✅ |
+| Trappe murale basculante (`tilt-hatch`) | 0,60 × 0,50 × 0,04 | 124 | `door` (charnière horizontale, en haut) | Charnière en haut, barre de traction en bas, flèche vers le haut | ✅ |
+| Fusible (`fuse`) | 0,12 × 0,04 × 0,04 | 72 | `item` | Cartouche en céramique à six pans, culots en laiton, bande de calibre (156 au premier passage) | 🔁 lot 25 |
+| Boîte à fusibles (`fuse-box`) | 0,30 × 0,36 × 0,12 | 112 | `socket`, `lamp` | Un seul porte-fusible, vide, porte ouverte, étiquette éclair, voyant vert (322 et trois emplacements au premier passage) | 🔁 lot 25 |
+| Volant de manœuvre (`handwheel`) | 0,36 × 0,36 × 0,12 | 258 | `crank` | Jante en tore (douze sections jointives), trois rayons, poignée, moyeu sur platine (jante de douze barres qui se chevauchaient au premier passage) | 🔁 lot 25 |
 
-Total du lot : 1 722 triangles pour neuf modèles (après faces cachées, 1 966 construits), 191 en moyenne ; aucune face superposée visible.
+Total du lot au premier passage : 1 722 triangles pour neuf modèles (après faces cachées, 1 966 construits), 191 en moyenne ; aucune face superposée visible.
+
+Verdicts du 2026-12-04 ([compte rendu](reviews/2026-12-04-lot-24-nouveaux-modeles.json)) : six « OK » ; à reprendre : le fusible (« petit composant, pas besoin d’autant de polygones »), la boîte à fusibles (« réduire le nombre de polygones, un seul emplacement pour le fusible ? »), le volant (« utiliser un tore pour la jante ? la partie ronde a des problèmes de maillage »). Second passage dans la page du lot 25 : fusible à six pans (72 triangles), boîte à un seul emplacement (112), jante du volant en tore, sections jointives sans recouvrement (258), nouvel outil `torus` du kit.
 
 Prefabs ajoutés (`src/content/door-prefabs-2.ts`), mêmes travées de 2 m que le lot 23 :
 
@@ -982,6 +984,36 @@ Limites du lot 24 :
 - La cellule photoélectrique voit aussi les lampes de la salle : le prefab la met sous un capot.
 - Le scanner détecte l’orientation de R-01, pas son image : pas de balayage de la caméra (option 1, à venir).
 
+## Lot 25 : caméra de surveillance et imprimante — en revue
+
+Demandé le 2026-12-03 (« système de caméra de surveillance + imprimante qui sort un document »), repris le 2026-12-04 (« suite »). Deux mécanismes nouveaux ([docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md), schéma v29) : la caméra voit R-01 dans son cône, balaie et le suit ; l’imprimante sort une feuille (un marquage de la salle, caché jusque-là). Trois modèles nouveaux et le second passage de trois modèles du lot 24. Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (verdicts dans la collection `verdicts-decor-25`, captures de la scène en tête de page).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
+|---|---|---|---|---|---|
+| Caméra de surveillance orientable (`security-camera`) | 0,14 × 0,12 × 0,30 | 90 | `security-camera`, `facing-sensor` | Tête seule, centrée sur son pivot : boîtier sous casquette, objectif et vitre sur +z, presse-étoupe arrière, bloc de pivot dessous, LED rouge allumée quand elle voit R-01 | ⏳ |
+| Support mural de caméra (`camera-bracket`) | 0,10 × 0,20 × 0,26 | 72 | décor | Platine murale et ses deux vis, bras et sa jambe de force, montant dont le haut porte le pivot de la tête | ⏳ |
+| Imprimante de bureau (`laser-printer`) | 0,44 × 0,30 × 0,40 | 88 | `printer`, `lamp` | Basse, à hauteur de R-01 : tiroir à papier, bac de sortie vide sous la fente (à mi-hauteur, d’où sort la feuille), capot, panneau de commande, LED verte une fois la page sortie | ⏳ |
+
+Total : 250 triangles pour trois modèles (après faces cachées) ; avec le second passage du lot 24, 692 pour six ; aucune face superposée visible.
+
+Prefabs ajoutés (`src/content/surveillance-prefabs.ts`), mêmes travées de 2 m que les portes :
+
+| Prefab | Caméra ou imprimante | Commande de la porte |
+|---|---|---|
+| `camera-corridor` | caméra qui balaie (±43°, aller-retour en 10 s), à gauche de l’entrée, et qui suit R-01 | bouton d’ouverture de chaque côté, sauf pendant l’alarme |
+| `camera-breaker` | caméra fixe qui regarde l’entrée le long du mur | détecteur de présence, sauf pendant l’alarme ; le disjoncteur, derrière la caméra, la coupe |
+| `printer-code` | imprimante basse, bouton « Imprimer » au-dessus | digicode dont le code est sur la feuille imprimée (posée au sol, lisible avec E) |
+
+Vue par une caméra, R-01 déclenche l’alarme : la sirène clignote et la porte reste fermée au moins cinq secondes et tant que la caméra le voit.
+
+Scène du Lab « Surveillance et impression » (`surveillance`, 10 × 8 m, quatre plafonniers) : les trois travées au nord du hall. `tests/surveillance-lab.test.ts` joue chaque porte : vu en approchant, R-01 reste dehors ; en passant quand la caméra regarde ailleurs, puis sous elle le long du mur, il n’est jamais vu ; le disjoncteur s’atteint hors de vue ; le code imprimé ouvre le digicode.
+
+Limites du lot 25 :
+
+- La caméra voit deux points de R-01 (centre et œil), pas sa silhouette.
+- Le cône dessiné n’est coupé que par la profondeur (murs, sol), pas par les objets non solides.
+- Une imprimante imprime une seule feuille, une seule fois.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -1003,7 +1035,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 
 | Asset | Mécanique | Notes | État |
 |---|---|---|---|
-| Caméra de surveillance qui suit le joueur | capteur d’orientation (à créer), animation de suivi | Tête orientable, voyant rouge ; docs/21 § 5 | ⬜ |
+| Caméra de surveillance qui suit le joueur | `security-camera` (v29) | Tête orientable, voyant rouge, cône dessiné ; docs/engine/29 | ✅ lot 25 |
 | Interphone ou haut-parleur mural | audio à créer | | ⬜ |
 | Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
 | Antenne relais, parabole | décor | Extérieur ou toit | 🔁 lot 20 |

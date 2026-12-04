@@ -73,6 +73,10 @@ export const worldSnapshotSchema = z.strictObject({
   })),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
   conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
+  /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
+  cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
+  /** Printers: last input, seconds printed (−1 before the first page), printed; absent without printers. */
+  printers: z.optional(z.record(id, z.strictObject({ last: z.boolean(), elapsed: finite, printed: z.boolean() }))),
 });
 
 export type WorldSnapshot = z.infer<typeof worldSnapshotSchema>;

@@ -35,10 +35,12 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
       return on ? 'insert' : undefined;
     case 'elevator':
       return 'lift';
-    case 'receiver': case 'light-sensor': case 'facing-sensor': case 'photo-reader':
+    case 'receiver': case 'light-sensor': case 'facing-sensor': case 'photo-reader': case 'security-camera':
       return on ? 'detect' : undefined;
     case 'light':
       return on ? 'lamp' : undefined;
+    case 'printer':
+      return on ? 'shutter' : undefined;
     default:
       return undefined;
   }

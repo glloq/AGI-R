@@ -135,6 +135,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
+  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'laser-printer': '#d9dde0',
  
 };
 
@@ -675,6 +676,10 @@ export const kitAssets = {
   fuse: { label: 'Fusible', size: [0.12, 0.04, 0.04], category: 'mécanisme', mechanisms: ['item'], decor: true },
   'fuse-box': { label: 'Boîte à fusibles', size: [0.3, 0.36, 0.12], category: 'mécanisme', mechanisms: ['socket', 'lamp'], decor: true },
   handwheel: { label: 'Volant de manœuvre', size: [0.36, 0.36, 0.12], category: 'mécanisme', mechanisms: ['crank'] },
+  // Lot 25 : caméra de surveillance et imprimante (docs/38, docs/engine/29).
+  'security-camera': { label: 'Caméra de surveillance orientable', size: [0.14, 0.12, 0.3], category: 'mécanisme', mechanisms: ['security-camera', 'facing-sensor'], decor: true },
+  'camera-bracket': { label: 'Support mural de caméra', size: [0.1, 0.2, 0.26], category: 'mécanisme', mechanisms: [], decor: true },
+  'laser-printer': { label: 'Imprimante de bureau', size: [0.44, 0.3, 0.4], category: 'mécanisme', mechanisms: ['printer', 'lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -874,6 +879,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
+  'security-camera': 'gloss', 'camera-bracket': 'paint', 'laser-printer': 'gloss',
  
 };
 

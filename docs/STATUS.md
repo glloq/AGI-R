@@ -1,5 +1,26 @@
 # État du prototype AGI-R
 
+## Lot 25 : caméra de surveillance et imprimante ; second passage du lot 24 (2026-12-04)
+
+Base `266f98a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (collection `verdicts-decor-25`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; lot 24 validé sauf trois modèles repris, en attente des verdicts du lot 25. Rien n’est qualifié sur matériel.**
+
+- **Verdicts du lot 24** ([compte rendu](reviews/2026-12-04-lot-24-nouveaux-modeles.json)) : six « OK » (herse, ascenseur, lisse et fût de barrière, pont-levis, trappe basculante). Repris : fusible à six pans (156 → 72 triangles), boîte à fusibles à un seul emplacement (322 → 112), volant à jante en tore sans recouvrement (outil `torus` du kit, 258).
+- **Moteur (schéma v29).**
+  - `security-camera` : cône (portée, demi-angle), ligne de vue sur le centre et l’œil de R-01, tête qui balaie autour de `yaw` à vitesse constante, suit R-01 (`track`), entrée d’alimentation ; état (lacet, tangage, sens) dans l’instantané. La vue tourne la tête et pose un cône rouge translucide qui fonce quand R-01 est vu.
+  - `printer` : au front montant, imprime en `seconds` un marquage de la salle caché jusque-là, une fois ; la vue le dessine qui sort de la fente puis se pose. Validation : un marquage toujours visible, une imprimante par feuille ; prefabs et suppression suivent la référence.
+  - Fichiers : `src/runtime/surveillance.ts`, `src/rendering/animation/view-cone.ts`, `src/rendering/print-motion.ts`, `world.ts`, `view.ts`, `room.ts`, champs d’éditeur, palette (pièce « Caméra de surveillance »), sons.
+- **Trois modèles** (`assets-decor-25.ts`) : tête de caméra orientable, support mural, imprimante basse. 250 triangles après faces cachées, aucune face superposée visible.
+- **Trois prefabs** (`surveillance-prefabs.ts`) : couloir sous caméra qui balaie, caméra fixe coupée au disjoncteur, code imprimé d’un digicode. Alarme : sirène et porte fermée au moins 5 s et tant que R-01 est vu.
+- **Scène du Lab « Surveillance et impression »** (`surveillance`), objectifs du bac à sable.
+- **Tests** : `tests/surveillance.test.ts` (9 : cône, caisse qui cache, portée, alimentation, balayage, suivi, sauvegarde, impression unique et feuille cachée, validation, trajet de la feuille, migration v29) ; `tests/surveillance-lab.test.ts` (6 : modèles adaptés, vu en approchant, passage jamais vu, disjoncteur hors de vue, code imprimé, chaque prefab seul et tourné).
+- **Vérifié dans le navigateur** (Lab, profil logiciel ; impression allongée à 30 s pour la capture, patch retiré) : cône qui balaie, tête sur son support, sirènes, feuille qui sort de la fente puis se pose au sol, lecture « CODE 2718 » avec E et carnet, R-01 dans le cône qui fonce.
+- **Mesure.** Deux caméras, ligne de vue comprise : 3,4 µs par tick de simulation (médiane de 7 séries de 20 000 ticks, Node 22, sans rendu). Coût de rendu du cône non mesuré sur matériel.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 135 fichiers, 2366 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` lancé, résultat dans le commit suivant.
+- **Limites** : la caméra voit deux points de R-01 ; le cône n’est coupé que par la profondeur ; la tête qui tourne ne remet pas les ombres à jour ; une imprimante imprime une seule feuille, une fois.
+- **Suite** : verdicts du lot 25 ; fusion dans `main` sur accord du concepteur.
+
 ## Lot 24 : portes et commandes (deuxième série), charnières horizontales (2026-12-04)
 
 Base `a838f18`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0066](adr/0066-charnieres-horizontales.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 24](https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5) (collection `verdicts-decor-24`).

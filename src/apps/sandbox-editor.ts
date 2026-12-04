@@ -1044,9 +1044,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const ids = new Set(members.map(item => item.id));
     const referenced = members.find(current => draft!.links.some(link => (link.from === current.id && !ids.has(link.to)) || (link.to === current.id && !ids.has(link.from))) ||
         draft!.entities.some(item => !ids.has(item.id) && ((item.mechanism?.type === 'socket' && item.mechanism.item === current.id) ||
-          (item.mechanism?.type === 'decal' && item.mechanism.light === current.id))));
+          (item.mechanism?.type === 'decal' && item.mechanism.light === current.id) ||
+          (item.mechanism?.type === 'printer' && item.mechanism.sheet === current.id))));
     if (referenced) {
-      message.textContent = `« ${referenced.label} » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.`;
+      message.textContent = `« ${referenced.label} » est encore référencé (signal, socle, marquage ou imprimante) : retirez d’abord la référence.`;
       return;
     }
     const watched = members.find(current => draft!.objectives?.steps.some(step => step.signal === current.id));

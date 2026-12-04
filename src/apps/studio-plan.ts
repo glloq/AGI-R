@@ -271,8 +271,9 @@ export function mountPlan(
     if (!latest) return;
     const id = selection.value;
     if (latest.links.some(link => link.from === id || link.to === id) ||
-        latest.entities.some(entity => entity.mechanism?.type === 'socket' && entity.mechanism.item === id)) {
-      report('Cet élément est encore référencé par un signal ou un socle.');
+        latest.entities.some(entity => (entity.mechanism?.type === 'socket' && entity.mechanism.item === id) ||
+          (entity.mechanism?.type === 'printer' && entity.mechanism.sheet === id))) {
+      report('Cet élément est encore référencé par un signal, un socle ou une imprimante.');
       return;
     }
     write({ ...latest, entities: latest.entities.filter(entity => entity.id !== id) });

@@ -94,6 +94,7 @@ function extract(spec: StationSpec, input: unknown) {
     if (copy.mount) copy.mount = strip(copy.mount);
     const mechanism = copy.mechanism;
     if (mechanism?.type === 'socket') mechanism.item = strip(mechanism.item);
+    if (mechanism?.type === 'printer') mechanism.sheet = strip(mechanism.sheet);
     if (mechanism?.type === 'decal' && mechanism.light) mechanism.light = strip(mechanism.light);
     if (mechanism?.type === 'ai-console') mechanism.accepts = mechanism.accepts.map(strip);
     return copy;
