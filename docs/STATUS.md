@@ -1,5 +1,19 @@
 # État du prototype AGI-R
 
+## Studio : critique de l'atelier « Automatiser » et pistes « Scratch + Node-RED » (2026-12-04)
+
+Base `df63a93`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
+
+**État : critique rédigée, à valider par le concepteur. Aucun code modifié, rien d'implémenté. Aucun auteur humain n'a essayé l'atelier ; rien n'est qualifié sur matériel.**
+
+- **Demande du concepteur.** Critiquer la logique par nœuds (ressources, clarté, facilité, cas de base, complexité) ; viser la logique de Scratch et le dessin de Node-RED ; lister toutes les actions possibles pour faciliter l'automatisation sans code.
+- **Document : [docs/44](44-critique-automatiser.md).** Verdict par critère, mesures, compte des gestes pour 14 cas de base, plafonds de complexité, comparaison avec Scratch et Node-RED, inventaire de ce que l'auteur a aujourd'hui, 56 actions d’amélioration classées, dont deux déconseillées (phrase, graphe, blocs, essai, branchement au jeu, apprentissage) avec taille et effet sur les données, ordre de lots proposé (AT-13 à AT-16, AT-12).
+- **Mesures (cette machine ; Node, et Chromium en rendu logiciel, scripts jetables non conservés).** Processeur en édition : 1,7 à 2,2 % d'un cœur atelier ouvert, 1,9 à 2,0 % dans « Construire ». Pendant le test, atelier ouvert / fermé : 2,3 / 2,0 % (scène « logique ») et 5,2 / 4,6 % (« showcase »). Mémoire : +0,7 à +1,7 Mo à l'ouverture. Dessin du graphe : médiane 0,4 à 0,5 ms, maximum 1,4 ms. **Salle synthétique à la limite du format** (140 nœuds, 126 fils) : dessin 0,5 ms (maximum 1,0), 2,1 % en édition, 3,3 % en test, 205 ms entre « Relier » et l'écran à jour. Disposition calculée : 1,65 ms à 140 nœuds. Fenêtre du graphe à 1024 × 600 : 197 px de haut en édition, 132 px en test.
+- **Constats principaux.** Ressources : bon. Clarté : moyenne — fenêtre trop petite, un nœud ne dit pas son réglage, une règle ne se relit qu'un fil à la fois. Facilité : la phrase ne sert que 5 des 14 cas de base ; « à chaque passage », « le levier au cran 3 », « compter » passent par la palette, l'inspecteur et des fils. Complexité : moyenne — portes à deux entrées, aucun montage réutilisable, plafond de 150 objets et 150 fils par salle, blocs compris.
+- **Recommandation du document.** Prendre de Scratch la façon d'écrire et de lire (une phrase plus longue, compilée en blocs), pas un second moteur de scripts ; garder la disposition calculée. D'abord AT-13 (réglage écrit sur le nœud, graphe en grand, verbes) et AT-14 (seuil, « à chaque fois », « N fois », plusieurs conditions et actions, « sinon » dans la phrase).
+- **Limites.** Jugements de qui a construit l'atelier ; gestes comptés, non chronométrés ; une seule machine ; Scratch et Node-RED décrits de mémoire ; tailles des lots estimées.
+- **Prochaines tâches** : décisions du § 11 de docs/44.
+
 ## Studio : blocs de temps, de mémoire et de nombres, état du jeu ; durée et valeur dans la phrase (lots AT-9, AT-10, AT-11) (2026-12-04)
 
 Base `829e4d6`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
