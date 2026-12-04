@@ -806,6 +806,47 @@ Limites du lot 20 :
 - Rien ne tourne ; le capot de l’exutoire est figé ouvert.
 - Dôme du lanterneau opaque, sans vitre ; pas de ciel ni de sol de toiture fournis.
 
+## Lot 21 : électromécanique, en revue
+
+Lancé le 2026-12-04 (« tst lot 21 », compris comme le lancement du lot) après la remarque du concepteur : le moteur actuel joue en pièce fermée sans fenêtre, on revient donc à l’intérieur. Les vingt premiers modèles proposés, en décor. Sans doublon de l’engrenage, de la manivelle, du levier, du servomoteur, du générateur, du transformateur, du compresseur, de la pompe, du convoyeur, du tableau de disjoncteurs, du sectionneur rotatif ni du standard à fiches. Aucune mécanique nouvelle et aucun branchement sur les mécaniques existantes (levier, manivelle, sélecteur, compteur) : rien ne tourne ni ne coulisse. Page de revue : [Nouveaux modèles, lot 21](https://claude.ai/artifact/WixcqJX723nxxXzc8BR9Ed) (verdicts dans la collection `verdicts-decor-21`).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
+|---|---|---|---|---|---|
+| Moteur électrique sur socle (`electric-motor`) | 0,60 × 0,45 × 0,40 | 384 | décor | Carcasse à ailettes, capot de ventilateur, arbre claveté, boîte à bornes, plaque signalétique « 1450 » | ⬜ |
+| Réducteur à engrenages ouvert (`gear-reducer`) | 0,60 × 0,50 × 0,45 | 424 | décor | Carter bas, flasque, grande roue en laiton engrenée sur un pignon, arbres et paliers, repère rouge sur la roue, voyant d’huile | ⬜ |
+| Transmission par courroie (`belt-drive`) | 0,90 × 0,70 × 0,35 | 470 | décor | Moteur, petite et grande poulies à joues, courroie noire, palier, carter grillagé jaune | ⬜ |
+| Volant d’inertie (`flywheel`) | 0,80 × 0,90 × 0,40 | 318 | décor | Jante à six rayons, moyeu, arbre sur deux paliers, repère rouge sur la jante | ⬜ |
+| Treuil électrique (`electric-winch`) | 0,70 × 0,50 × 0,50 | 304 | décor | Flasques, tambour et câble enroulé, réducteur et moteur, câble déroulé jusqu’au crochet posé au sol | ⬜ |
+| Palan à chaîne (`chain-hoist`) | 0,40 × 1,20 × 0,30 | 478 | décor | Pince de poutre, carter étiqueté, chaîne de charge et moufle à crochet, chaîne de manœuvre en boucle | ⬜ |
+| Groupe hydraulique (`hydraulic-unit`) | 0,80 × 0,90 × 0,50 | 386 | décor | Bâche à niveau visible, moteur vertical sur lanterne, électrovannes, manomètre, filtre, bouchon, flexibles | ⬜ |
+| Vérin hydraulique (`hydraulic-cylinder`) | 1,20 × 0,35 × 0,30 | 378 | décor | Fût à tirants, fonds, tige chromée sortie, chapes sur pieds, orifices et flexibles | ⬜ |
+| Vanne motorisée (`motorized-valve`) | 0,40 × 0,70 × 0,35 | 328 | voyant (`lamp`) | Conduite à brides sur supports, corps de vanne, servomoteur bleu à indicateur de position, volant rouge, voyant vert qui s’allume | ⬜ |
+| Ventilateur centrifuge (`centrifugal-fan`) | 0,80 × 0,80 × 0,50 | 258 | décor | Volute, refoulement à bride, ouïe grillagée, flèche de sens de rotation, moteur sur chaise, plots antivibratiles | ⬜ |
+| Armoire électrique ouverte (`electrical-cabinet`) | 0,80 × 1,80 × 0,70 | 422 | voyant (`lamp`) | Portes ouvertes, platine orange : disjoncteurs (un déclenché), contacteurs à voyants, borniers, goulottes ; trois voyants en façade ; schéma dans la porte | ⬜ |
+| Sectionneur à couteaux mural (`knife-switch`) | 0,40 × 0,50 × 0,15 | 274 | décor | Socle en ardoise, trois couteaux en cuivre ouverts sur une barre isolante à poignée, mâchoires, bornes, panneau de danger | ⬜ |
+| Baie de relais (`relay-rack`) | 0,60 × 1,80 × 0,50 | 472 | voyant (`lamp`) | Bâti ouvert, quatre rangées de cinq relais à voyant (un rouge, un orange), étiquettes, torons de câbles | ⬜ |
+| Programmateur à cames (`cam-timer`) | 0,70 × 0,50 × 0,40 | 354 | décor | Tambour à ergots rouges sur cinq pistes numérotées, leviers suiveurs et microcontacts, moteur d’entraînement | ⬜ |
+| Sélecteur pas à pas (`stepper-selector`) | 0,50 × 0,90 × 0,40 | 470 | décor | Banc de contacts en demi-cercle à dix niveaux, balai sur arbre à crémaillère, deux électro-aimants, fiche « 37 » | ⬜ |
+| Compteur mécanique mural (`mechanical-counter`) | 0,35 × 0,18 × 0,12 | 120 | décor | Boîtier, cinq rouleaux « 04718 », bouton de remise à zéro, arbre d’entraînement | ⬜ |
+| Fin de course à galet (`limit-switch`) | 0,30 × 0,35 × 0,25 | 178 | décor | Interrupteur étiqueté, levier à galet appuyé sur une came jaune posée sur un rail, câble | ⬜ |
+| Électro-aimant de levage (`lifting-magnet`) | 0,80 × 1,20 × 0,80 | 402 | décor | Disque à bande jaune et nervures tenant une tôle, trois chaînes, manille, câble d’alimentation | ⬜ |
+| Groupe convertisseur (`motor-generator-set`) | 1,40 × 0,70 × 0,50 | 282 | voyant (`lamp`) | Moteur et génératrice sur châssis, accouplement sous carter jaune, boîtes à bornes, poste à deux cadrans et deux voyants qui s’allument | ⬜ |
+| Bobineuse (`coil-winder`) | 0,70 × 0,60 × 0,50 | 402 | voyant (`lamp`) | Poupée à compteur « 250 » qui s’allume et manivelle, bobine de fil de cuivre, contre-poupée, bobine d’alimentation et guide-fil | ⬜ |
+
+Total du lot : 7 104 triangles pour vingt modèles, 355 en moyenne ; le plus lourd est le palan à chaîne (478, sous le budget de 600).
+
+Placement dans le Studio :
+
+- Au plafond : palan à chaîne et électro-aimant de levage (centre à 1,80 m).
+- Au mur : sectionneur à couteaux, compteur mécanique.
+
+Supports d’indices : plaque « 1450 » du moteur, compteur « 04718 », compteur de spires « 250 », fiche « 37 » du sélecteur, ergots des cinq pistes du programmateur, relais au voyant rouge, disjoncteur déclenché, repères rouges du volant et de la grande roue, aiguilles du manomètre et des cadrans, flèche du ventilateur.
+
+Limites du lot 21 :
+
+- Rien ne tourne ni ne coulisse : roues, courroie, tambours, cames, couteaux et vérin sont figés.
+- Le sectionneur, le treuil, le programmateur et le compteur restent du décor ; les relier au levier, à la manivelle, au sélecteur ou au compteur demandera un lot de mécanique à part.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -818,7 +859,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (✅ lot 20) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (✅ lot 20), électromécanique (lot 21) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer

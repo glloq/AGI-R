@@ -123,6 +123,11 @@ export const kitColors: Readonly<Record<string, string>> = {
   'skylight-dome': '#8f989f', 'water-tower': '#5d7f98', 'roof-walkway': '#a9b3b8', 'brick-chimney': '#9c4a32',
   'smoke-vent': '#8f989f', lifeline: '#a9b3b8', 'cooling-tower': '#8fa3ad', downpipe: '#6c7a83',
   'outdoor-cabinet': '#9aa86e',
+  'electric-motor': '#2a6fb8', 'gear-reducer': '#5f6b75', 'belt-drive': '#2a6fb8', flywheel: '#3f5560', 'electric-winch': '#e2b13c',
+  'chain-hoist': '#e2b13c', 'hydraulic-unit': '#2a6fb8', 'hydraulic-cylinder': '#2c343a', 'motorized-valve': '#2a6fb8',
+  'centrifugal-fan': '#7d8a8f', 'electrical-cabinet': '#c9cdc4', 'knife-switch': '#3d4448', 'relay-rack': '#5f6b75', 'cam-timer': '#5f6b75',
+  'stepper-selector': '#2c343a', 'mechanical-counter': '#2c343a', 'limit-switch': '#5f6b75', 'lifting-magnet': '#2c343a',
+  'motor-generator-set': '#3f6b4a', 'coil-winder': '#5f6b75',
 };
 
 const logic: MechanismType[] = [
@@ -620,6 +625,27 @@ export const kitAssets = {
   'cooling-tower': { label: 'Tour aéroréfrigérante', size: [1.3, 2, 1.3], category: 'décor', mechanisms: [], decor: true },
   downpipe: { label: 'Gouttière et descente d’eau', size: [0.35, 2.4, 0.3], category: 'décor', mechanisms: [], decor: true },
   'outdoor-cabinet': { label: 'Armoire technique extérieure', size: [0.8, 1.5, 0.45], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  // Lot 21 : électromécanique (docs/38).
+  'electric-motor': { label: 'Moteur électrique sur socle', size: [0.6, 0.45, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'gear-reducer': { label: 'Réducteur à engrenages ouvert', size: [0.6, 0.5, 0.45], category: 'décor', mechanisms: [], decor: true },
+  'belt-drive': { label: 'Transmission par courroie', size: [0.9, 0.7, 0.35], category: 'décor', mechanisms: [], decor: true },
+  flywheel: { label: 'Volant d’inertie', size: [0.8, 0.9, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'electric-winch': { label: 'Treuil électrique', size: [0.7, 0.5, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'chain-hoist': { label: 'Palan à chaîne', size: [0.4, 1.2, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'hydraulic-unit': { label: 'Groupe hydraulique', size: [0.8, 0.9, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'hydraulic-cylinder': { label: 'Vérin hydraulique', size: [1.2, 0.35, 0.3], category: 'décor', mechanisms: [], decor: true },
+  'motorized-valve': { label: 'Vanne motorisée', size: [0.4, 0.7, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'centrifugal-fan': { label: 'Ventilateur centrifuge', size: [0.8, 0.8, 0.5], category: 'décor', mechanisms: [], decor: true },
+  'electrical-cabinet': { label: 'Armoire électrique ouverte', size: [0.8, 1.8, 0.7], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'knife-switch': { label: 'Sectionneur à couteaux mural', size: [0.4, 0.5, 0.15], category: 'décor', mechanisms: [], decor: true },
+  'relay-rack': { label: 'Baie de relais', size: [0.6, 1.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'cam-timer': { label: 'Programmateur à cames', size: [0.7, 0.5, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'stepper-selector': { label: 'Sélecteur pas à pas', size: [0.5, 0.9, 0.4], category: 'décor', mechanisms: [], decor: true },
+  'mechanical-counter': { label: 'Compteur mécanique mural', size: [0.35, 0.18, 0.12], category: 'décor', mechanisms: [], decor: true },
+  'limit-switch': { label: 'Fin de course à galet', size: [0.3, 0.35, 0.25], category: 'décor', mechanisms: [], decor: true },
+  'lifting-magnet': { label: 'Électro-aimant de levage', size: [0.8, 1.2, 0.8], category: 'décor', mechanisms: [], decor: true },
+  'motor-generator-set': { label: 'Groupe convertisseur', size: [1.4, 0.7, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'coil-winder': { label: 'Bobineuse', size: [0.7, 0.6, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -810,6 +836,10 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'solar-inverter': 'paint', 'rooftop-ac-unit': 'paint', 'mushroom-vent': 'metal', 'skylight-dome': 'paint', 'water-tower': 'paint',
   'roof-walkway': 'metal', 'brick-chimney': 'matte', 'smoke-vent': 'paint', lifeline: 'metal', 'cooling-tower': 'paint',
   downpipe: 'paint', 'outdoor-cabinet': 'paint',
+  'electric-motor': 'paint', 'gear-reducer': 'metal', 'belt-drive': 'paint', flywheel: 'metal', 'electric-winch': 'paint', 'chain-hoist': 'paint',
+  'hydraulic-unit': 'paint', 'hydraulic-cylinder': 'metal', 'motorized-valve': 'paint', 'centrifugal-fan': 'paint', 'electrical-cabinet': 'paint',
+  'knife-switch': 'metal', 'relay-rack': 'metal', 'cam-timer': 'metal', 'stepper-selector': 'metal', 'mechanical-counter': 'gloss',
+  'limit-switch': 'metal', 'lifting-magnet': 'paint', 'motor-generator-set': 'paint', 'coil-winder': 'metal',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

@@ -1,12 +1,35 @@
 # État du prototype AGI-R
 
-## Lot 20 validé  trois modèles retirés (2026-12-04)
+## Lot 21 : électromécanique (2026-12-04)
 
-Base `c7277f5`  branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 20](reviews/2026-12-04-lot-20-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
+Base `fb5155e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 21](https://claude.ai/artifact/WixcqJX723nxxXzc8BR9Ed) (collection `verdicts-decor-21`).
+
+**État : lot 21 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 21 : vingt modèles procéduraux** d’électromécanique, pour une pièce fermée.
+  - Machines et transmission : moteur, réducteur ouvert, transmission par courroie, volant d’inertie, treuil, palan à chaîne, groupe hydraulique, vérin, vanne motorisée, ventilateur centrifuge.
+  - Commande et automatisme : armoire électrique ouverte, sectionneur à couteaux, baie de relais, programmateur à cames, sélecteur pas à pas, compteur mécanique, fin de course, électro-aimant de levage, groupe convertisseur, bobineuse.
+  - Kit à 488 modèles ; 7 104 triangles pour les vingt (après faces cachées), de 120 (compteur) à 478 (palan).
+  - Cinq voyants `lamp` (vanne, armoire, baie de relais, groupe convertisseur, bobineuse). Aucune mécanique nouvelle ni branchement sur le levier, la manivelle, le sélecteur ou le compteur existants.
+  - Fichier `src/rendering/kit/assets-decor-21.ts` ; aides locales `gearWheel` (roue dentée), `rim` (jante en segments), `chain` (maillons alternés), `number`.
+- **Studio.** Palan et électro-aimant au plafond (1,80 m) ; sectionneur et compteur au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 264 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai (le test du kit a rattrapé la poignée du sectionneur et le câble de la fin de course aux petites tailles).
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 21.
+  2. Pousser les lots 14 à 21 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 390 modèles dans « Décor »).
+
+## Lot 20 validé, trois modèles retirés (2026-12-04)
+
+Base `c7277f5`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 20](reviews/2026-12-04-lot-20-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
 
 **État : lot 20 validé. Rien n’est qualifié sur matériel.**
 
-- Dix-sept « OK » ; enseigne lumineuse  pigeons et manche à air « à retirer »  sans commentaire : retirés du builder  du kit  des couleurs et des finitions. Kit à 468 modèles ; lot 20 : 4 270 triangles pour dix-sept modèles.
+- Dix-sept « OK » ; enseigne lumineuse, pigeons et manche à air « à retirer », sans commentaire : retirés du builder, du kit, des couleurs et des finitions. Kit à 468 modèles ; lot 20 : 4 270 triangles pour dix-sept modèles.
 - Le concepteur garde les modèles validés mais rappelle que le moteur joue en pièce fermée sans fenêtre : prochain thème proposé, l’électromécanique (intérieur).
 - Vérification : `npm run typecheck`, `npm run lint`, `npm test` (2 204 réussis, 2 ignorés) et `npm run build` passent.
 
