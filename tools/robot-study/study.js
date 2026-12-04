@@ -4,7 +4,7 @@ import {
   Color, DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, SRGBColorSpace,
   Vector3, WebGLRenderer, PCFShadowMap,
 } from 'three';
-import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, PALETTE, STAGES } from './model.js';
+import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, MIXES, PALETTE, STAGES } from './model.js';
 
 const BACKGROUND = '#cfd5d8';
 const FOV = 22;
@@ -139,9 +139,9 @@ const SHEETS = {
   bras(design) {
     const near = { centre: 0.2, height: 0.62, z: -0.08 };
     const wide = { centre: 0.18, height: 0.95, z: -0.2 };
-    const hand = { centre: 0.15, height: 0.3, z: -0.27, x: -0.17 };
+    const hand = { centre: 0.16, height: 0.3, z: -0.27, x: -0.15 };
     const cells = (view, frame) => ARM_SEQUENCE.map((step, i) => ({ design, level: 5, pose: { arms: step.arms }, view, frame: typeof frame === 'function' ? frame(i) : frame, title: step.title }));
-    sheet(`${DESIGNS[design].name} — ouverture des bras`, 'Rangés sur les garde-boue, la main au coin avant bas. Le poignet télescopique recule pour dégager le pouce.', [
+    sheet(`${DESIGNS[design].name} — ouverture des bras`, 'Rangés le long du flanc, sans support dessous, le pouce accroché à un ergot au coin avant bas. Le poignet télescopique recule pour le dégager.', [
       { label: 'Plongée avant (image 5 à échelle réduite)', cells: cells(VIEWS.top34, i => (i === 4 ? wide : near)) },
       { label: 'Gros plan sur la main gauche', cells: cells({ az: 55, el: 14 }, i => (i === 4 ? { centre: 0.14, height: 0.42, z: -0.62, x: -0.17 } : hand)) },
     ], 300 * SCALE, 260 * SCALE);
@@ -152,19 +152,20 @@ const SHEETS = {
       { label: '3/4 avant', cells: LEG_SEQUENCE.map(step => ({ design, level: 7, pose: { legs: step.legs, arms: step.arms }, view: VIEWS.front34, frame: TALL, title: step.title })) },
     ], 280 * SCALE, 330 * SCALE);
   },
-  comparatif() {
+  comparatif(_design, set = 'base') {
     const keys = [STAGES[1], STAGES[4], STAGES[6], STAGES[7], STAGES[8]];
-    sheet('Comparatif des trois directions', 'Même rig, mêmes articulations, mêmes étapes : seul l’habillage change (jaune, noir, blanc).',
-      Object.keys(DESIGNS).map(design => ({
+    const list = set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C'];
+    sheet(set === 'mix' ? 'Mélanges A × B' : 'Comparatif des trois directions', set === 'mix' ? 'Trois façons de croiser A et B. Bras fins, rien sous les bras en mode char.' : 'Même rig, mêmes articulations, mêmes étapes : seul l’habillage change (jaune, noir, blanc).',
+      list.map(design => ({
         label: DESIGNS[design].name,
         cells: keys.map(stage => ({ ...stageCell(design, stage, VIEWS.front34, stage.level >= 6 ? TALL : { centre: 0.2, height: 0.98, z: -0.2 }), note: '' })),
       })), 280 * SCALE, 300 * SCALE);
   },
-  lisibilite() {
+  lisibilite(_design, set = 'base') {
     // Taille du jeu : le robot occupe quelques dizaines de pixels, en plongée, sur fond sombre.
     const keys = [STAGES[0], STAGES[4], STAGES[6], STAGES[7], STAGES[8]];
     const out = [];
-    for (const design of Object.keys(DESIGNS)) {
+    for (const design of set === 'mix' ? Object.keys(MIXES) : ['A', 'B', 'C']) {
       out.push({
         label: DESIGNS[design].name,
         cells: keys.map(stage => ({ ...stageCell(design, stage, VIEWS.game, { centre: 0.45, height: 2.6 }), note: '' })),
@@ -181,7 +182,7 @@ function sheetDark(title, subtitle, rows) {
 const params = new URLSearchParams(location.search);
 const name = params.get('sheet');
 if (name && SHEETS[name]) {
-  SHEETS[name](params.get('design') ?? 'A');
+  SHEETS[name](params.get('design') || 'A', params.get('set') ?? 'base');
 } else {
   // Visionneuse.
   const bar = document.getElementById('bar');

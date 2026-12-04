@@ -16,7 +16,7 @@ export const RIG = {
   axle: 0.068, trackX: 0.175, trackWidth: 0.07, trackHalf: 0.13, trackRadius: 0.06,
   legX: 0.12, thigh: 0.15, shinRest: 0.102, shinUp: 0.3,
   chassis: { front: -0.33, rear: 0.03, half: 0.1, top: 0.07, bottom: -0.07 },
-  shoulder: [0.175, 0.05, -0.29], upperArm: 0.2, forearm: 0.19, hand: 0.07,
+  shoulder: [0.152, 0.05, -0.29], upperArm: 0.2, forearm: 0.19, hand: 0.07,
   neck: [0, 0.02, -0.26], neckRest: 0.05,
 };
 
@@ -29,7 +29,7 @@ export const STAGES = [
   { id: 'camera', title: '2 · Caméra', note: 'objectif sur la joue droite', level: 2, pose: { yaw: -24 * deg } },
   { id: 'disquette', title: '3 · Disquette', note: 'lecteur à l’arrière de la tête', level: 3, pose: { yaw: 150 * deg / 6 } },
   { id: 'projecteur', title: '4 · Projecteur', note: 'tourelle escamotable au sommet', level: 4, pose: {} },
-  { id: 'bras-plies', title: '5a · Bras (pliés)', note: 'rangés sur les garde-boue', level: 5, pose: {} },
+  { id: 'bras-plies', title: '5a · Bras (pliés)', note: 'pliés le long du flanc, sans support', level: 5, pose: {} },
   { id: 'bras', title: '5b · Bras (déployés)', note: 'mains en avant', level: 5, pose: { arms: 'forward' } },
   { id: 'jambes', title: '6 · Jambes', note: 'châssis levé, cuisse horizontale', level: 6, pose: { legs: 'up', arms: 'forward' } },
   { id: 'humanoide', title: '7 · Humanoïde', note: 'jambes tendues, bras le long du corps', level: 7, pose: { legs: 'stand', arms: 'down' } },
@@ -64,6 +64,25 @@ const LEG_POSES = {
   stand: LEG_SEQUENCE[4].legs,
 };
 
+/** Mélanges A × B (décision du 2026-12-04) : `parts` choisit la forme de chaque pièce. */
+export const MIXES = {
+  AB1: {
+    name: 'AB1 · Atelier blindé', pitch: 'Coque jaune et tête à visière de A ; glacis et plastron rayés, chenilles triangulaires de B.',
+    parts: { chassis: 'A', head: 'A', track: 'B', limb: 'A', stripes: true },
+    hull: 'yellow', hullDark: 'yellowDark', trim: 'white', mech: 'black', limb: 'white', joint: 'black', head: 'yellow', pod: 'anthracite', hub: 'yellow',
+  },
+  AB2: {
+    name: 'AB2 · Chantier à visière', pitch: 'Châssis noir en coin et glacis rayé de B ; tête jaune à deux yeux et chenilles ovales de A.',
+    parts: { chassis: 'B', head: 'A', track: 'A', limb: 'B', stripes: true },
+    hull: 'anthracite', hullDark: 'black', trim: 'yellow', mech: 'black', limb: 'yellow', joint: 'black', head: 'yellow', pod: 'anthracite', hub: 'yellow',
+  },
+  AB3: {
+    name: 'AB3 · Cyclope jaune', pitch: 'Coque jaune de A ; tête blanche à œil unique et casquette, chenilles triangulaires de B.',
+    parts: { chassis: 'A', head: 'B', track: 'B', limb: 'A', stripes: true },
+    hull: 'yellow', hullDark: 'yellowDark', trim: 'white', mech: 'black', limb: 'white', joint: 'black', head: 'white', pod: 'yellow', hub: 'white',
+  },
+};
+
 export const DESIGNS = {
   A: {
     name: 'A · Jouet d’atelier', pitch: 'Héritier direct du R‑01 : coque jaune chanfreinée, accents blancs, mécanique noire.',
@@ -77,6 +96,7 @@ export const DESIGNS = {
     name: 'C · Sonde blanche', pitch: 'Coque blanche à pans coupés, ceintures jaunes, tête capsule à visière noire, chenilles carénées.',
     hull: 'white', hullDark: 'whiteDark', trim: 'yellow', mech: 'black', limb: 'white', joint: 'yellow', head: 'white', pod: 'white', hub: 'yellow',
   },
+  ...MIXES,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -237,7 +257,7 @@ function buildTrack(key, d, side) {
   return pod;
 }
 
-function buildChassis(key, d, level) {
+function buildChassis(key, d, level, stripes) {
   const g = new Group();
   const { front, rear, half, top, bottom } = RIG.chassis;
   const W = half * 2;
@@ -251,6 +271,12 @@ function buildChassis(key, d, level) {
     // Ventre = plastron en posture humanoïde.
     box(g, [W - 0.05, 0.01, 0.13], [0, bottom - 0.003, -0.2], 'white');
     box(g, [W - 0.1, 0.012, 0.03], [0, bottom - 0.005, -0.23], 'black');
+    if (stripes) {
+      // Emprunts à B : glacis rayé sur le chanfrein avant, bande rayée sur le plastron.
+      const glacis = box(g, [W - 0.03, 0.006, 0.07], [0, 0.047, front + 0.03], 'hazard');
+      glacis.rotation.x = -Math.atan2(0.05, 0.06);
+      box(g, [W - 0.05, 0.012, 0.03], [0, bottom - 0.004, -0.15], 'hazard');
+    }
   } else if (key === 'B') {
     profile(g, [[front - 0.01, -0.045], [front + 0.02, bottom], [rear, bottom], [rear, top], [front + 0.13, top], [front - 0.01, -0.01]], W, null, 'anthracite');
     // Glacis rayé, capot jaune, bloc arrière blanc.
@@ -272,14 +298,15 @@ function buildChassis(key, d, level) {
     prism(g, 0.045, 0.012, 8, 'y', [0, bottom - 0.004, -0.2], 'yellow');
     prism(g, 0.028, 0.014, 8, 'y', [0, bottom - 0.006, -0.2], 'black');
   }
-  // Garde-boue : supports des bras rangés.
+  // Pas de garde-boue : rien sous les bras, pour laisser l'épaule libre en posture humanoïde.
   for (const s of [-1, 1]) {
-    box(g, [0.075, 0.008, 0.3], [s * RIG.trackX, -0.027, -0.175], d.trim);
-    box(g, [0.05, 0.012, 0.04], [s * 0.125, -0.027, -0.22], d.mech);
+    // Ergot au coin avant bas du flanc : le pouce s'y accroche, bras rangé.
+    box(g, [0.05, 0.008, 0.012], [s * 0.125, RIG.shoulder[1] - 0.041, RIG.shoulder[2] - 0.012], d.mech);
     if (level < 5) {
-      // Bras verrouillés : un caisson scellé occupe leur place.
-      box(g, [0.05, 0.05, 0.2], [s * RIG.trackX, 0.004, -0.2], d.hullDark);
-      box(g, [0.054, 0.012, 0.204], [s * RIG.trackX, 0.012, -0.2], d.mech);
+      // Bras verrouillés : un carter fin, fixé au flanc par l'axe d'épaule, occupe leur place.
+      box(g, [0.026, 0.04, RIG.upperArm + 0.03], [s * RIG.shoulder[0], RIG.shoulder[1] - 0.012, RIG.shoulder[2] + RIG.upperArm / 2], d.hullDark);
+      box(g, [0.028, 0.008, RIG.upperArm + 0.034], [s * RIG.shoulder[0], RIG.shoulder[1] - 0.012, RIG.shoulder[2] + RIG.upperArm / 2], d.mech);
+      box(g, [0.06, 0.02, 0.026], [s * 0.125, RIG.shoulder[1], RIG.shoulder[2]], d.mech);
     }
   }
   return g;
@@ -342,37 +369,39 @@ function limb(parent, key, size, position, color) {
 }
 
 function buildArm(key, d, side, pose) {
+  // Bras fins (22 × 20 mm) : deux tubes, des rotules à peine plus grosses.
   const shoulder = new Group();
   shoulder.rotation.order = 'YXZ';
   shoulder.rotation.set(-pose.p * deg, side * pose.a * deg, 0);
-  prism(shoulder, 0.03, 0.05, 8, 'x', null, d.joint);
+  prism(shoulder, 0.018, 0.03, 8, 'x', null, d.joint);
   const U = RIG.upperArm;
   const F = RIG.forearm;
-  limb(shoulder, key, [0.045, 0.04, U - 0.02], [0, 0, U / 2], d.limb);
-  if (key === 'B') box(shoulder, [0.047, 0.042, 0.04], [0, 0, U / 2], 'hazard');
-  if (key === 'C') box(shoulder, [0.05, 0.044, 0.02], [0, 0, U * 0.35], 'yellow');
+  const fold = 0.014;
+  limb(shoulder, key, [0.022, 0.02, U - 0.02], [0, 0, U / 2], d.limb);
+  if (key === 'B') box(shoulder, [0.024, 0.022, 0.03], [0, 0, U / 2], 'hazard');
+  if (key === 'C') box(shoulder, [0.026, 0.024, 0.014], [0, 0, U * 0.35], 'yellow');
   const elbow = new Group();
-  elbow.position.set(0, -0.025, U);
+  elbow.position.set(0, -fold, U);
   elbow.rotation.x = pose.e * deg;
   shoulder.add(elbow);
-  prism(elbow, 0.027, 0.048, 8, 'x', null, d.joint);
+  prism(elbow, 0.016, 0.028, 8, 'x', null, d.joint);
   // Avant-bras : fourreau, puis tige télescopique du poignet (« recule »).
-  limb(elbow, key, [0.04, 0.036, F - 0.05], [0, 0.025, (F - 0.05) / 2 + 0.01], key === 'A' ? 'yellow' : d.limb);
+  limb(elbow, key, [0.02, 0.018, F - 0.05], [0, fold, (F - 0.05) / 2 + 0.01], key === 'A' ? 'yellow' : d.limb);
   const wrist = new Group();
-  wrist.position.set(0, 0.025, F - pose.slide);
+  wrist.position.set(0, fold, F - pose.slide);
   elbow.add(wrist);
-  box(wrist, [0.024, 0.022, 0.06], [0, 0, -0.03], d.mech);
-  box(wrist, [0.044, 0.04, 0.022], [0, 0, 0.008], d.mech);
-  // Main : une palette large (côté −Y) et un pouce opposé (côté +Y).
+  box(wrist, [0.012, 0.012, 0.06], [0, 0, -0.03], d.mech);
+  box(wrist, [0.026, 0.022, 0.014], [0, 0, 0.005], d.mech);
+  // Main : une palette large (côté −Y) et un pouce opposé plus étroit (côté +Y).
   const palm = new Group();
-  palm.position.set(0, -0.013, 0.018);
+  palm.position.set(0, -0.008, 0.012);
   palm.rotation.x = pose.g * deg * 0.6;
-  box(palm, [0.05, 0.012, RIG.hand], [0, 0, RIG.hand / 2], key === 'B' ? 'white' : d.limb === 'white' ? 'yellow' : 'white');
+  box(palm, [0.034, 0.006, RIG.hand], [0, 0, RIG.hand / 2], key === 'B' ? 'white' : d.limb === 'white' ? 'yellow' : 'white');
   wrist.add(palm);
   const thumb = new Group();
-  thumb.position.set(0, 0.013, 0.018);
+  thumb.position.set(0, 0.008, 0.012);
   thumb.rotation.x = -pose.g * deg;
-  box(thumb, [0.022, 0.012, RIG.hand * 0.75], [0, 0, RIG.hand * 0.375], d.mech);
+  box(thumb, [0.012, 0.006, RIG.hand * 0.75], [0, 0, RIG.hand * 0.375], d.mech);
   wrist.add(thumb);
   return shoulder;
 }
@@ -383,6 +412,7 @@ function buildArm(key, d, side, pose) {
  */
 export function buildRobot(key, level, pose = {}) {
   const d = DESIGNS[key];
+  const k = { chassis: key, head: key, track: key, limb: key, stripes: false, ...d.parts };
   const root = new Group();
   const legs = typeof pose.legs === 'object' ? pose.legs : LEG_POSES[pose.legs ?? 'rest'];
   const arms = typeof pose.arms === 'object' ? pose.arms : ARM_POSES[pose.arms ?? 'folded'];
@@ -393,37 +423,37 @@ export function buildRobot(key, level, pose = {}) {
   const kneeZ = 0;
 
   for (const side of [-1, 1]) {
-    const pod = buildTrack(key, d, side);
+    const pod = buildTrack(k.track, d, side);
     pod.position.set(side * RIG.trackX, RIG.axle, 0);
     root.add(pod);
     // Jambe : fourreau fixé à la chenille, tige télescopique, genou, cuisse jusqu'à la hanche.
     const x = side * RIG.legX;
     box(root, [0.036, 0.085, 0.056], [x, RIG.axle + 0.035, kneeZ], d.limb === 'white' ? 'whiteDark' : d.limb);
     if (legs.shin > 0.12) {
-      limb(root, key, [0.026, 0.038, legs.shin - 0.06], [x, RIG.axle + 0.05 + (legs.shin - 0.06) / 2, kneeZ], 'anthracite').rotation.x = Math.PI / 2;
-      if (key !== 'A') box(root, [0.03, 0.02, 0.044], [x, RIG.axle + legs.shin * 0.55, kneeZ], d.trim);
+      limb(root, k.limb, [0.026, 0.038, legs.shin - 0.06], [x, RIG.axle + 0.05 + (legs.shin - 0.06) / 2, kneeZ], 'anthracite').rotation.x = Math.PI / 2;
+      if (k.limb !== 'A') box(root, [0.03, 0.02, 0.044], [x, RIG.axle + legs.shin * 0.55, kneeZ], d.trim);
     }
     prism(root, 0.03, 0.04, 8, 'x', [x, kneeY, kneeZ], d.joint);
     const leg = new Group();
     leg.position.set(x, kneeY, kneeZ);
     leg.rotation.x = -thigh;
-    limb(leg, key, [0.032, 0.042, RIG.thigh - 0.02], [0, 0, RIG.thigh / 2], d.limb);
-    if (key === 'B') box(leg, [0.034, 0.044, 0.03], [0, 0, RIG.thigh / 2], 'hazard');
+    limb(leg, k.limb, [0.032, 0.042, RIG.thigh - 0.02], [0, 0, RIG.thigh / 2], d.limb);
+    if (k.limb === 'B') box(leg, [0.034, 0.044, 0.03], [0, 0, RIG.thigh / 2], 'hazard');
     root.add(leg);
     prism(root, 0.027, 0.045, 8, 'x', [side * (RIG.legX - 0.004), hip[1], hip[2]], d.joint);
   }
 
-  const chassis = buildChassis(key, d, level);
+  const chassis = buildChassis(k.chassis, d, level, k.stripes);
   chassis.position.set(...hip);
   chassis.rotation.x = legs.torso * deg;
   root.add(chassis);
 
   if (level >= 5) {
     for (const side of [-1, 1]) {
-      const arm = buildArm(key, d, side, arms);
+      const arm = buildArm(k.limb, d, side, arms);
       arm.position.set(side * RIG.shoulder[0], RIG.shoulder[1], RIG.shoulder[2]);
       chassis.add(arm);
-      box(chassis, [0.06, 0.024, 0.03], [side * 0.125, RIG.shoulder[1], RIG.shoulder[2]], d.mech);
+      box(chassis, [0.05, 0.016, 0.02], [side * 0.122, RIG.shoulder[1], RIG.shoulder[2]], d.mech);
     }
   }
 
@@ -440,7 +470,7 @@ export function buildRobot(key, level, pose = {}) {
   head.position.set(0, base + length + 0.008 + 0.0425, 0);
   head.rotation.y = level >= 1 ? pose.yaw ?? 0 : 0;
   neck.add(head);
-  const tilt = buildHead(key, d, level);
+  const tilt = buildHead(k.head, d, level);
   tilt.rotation.x = -(pose.pitch ?? 0);
   head.add(tilt);
   return root;

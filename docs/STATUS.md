@@ -7,9 +7,10 @@ Branche `claude/robot-design-evolution-t1yve7`. Document : [docs/41](41-etude-ev
 **État : étude seulement. Rien n’est implémenté dans le jeu, aucun lot n’avance.**
 
 - Outil hors runtime `tools/robot-study/` : un rig paramétrique (chenilles, jambes télescopiques, châssis-torse, bras pliés, cou) et trois habillages jaune / noir / blanc, huit étapes de déblocage du mini tank à l’humanoïde.
-- 14 planches de rendu dans `docs/assets/robot-study/` (comparatif, lisibilité, évolution, tous angles, ouverture des bras, passage en humanoïde).
-- Commandes : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/robot-study/render.mjs` (14 planches produites) ; `npm run lint` OK. Typecheck, tests et build non relancés : aucun fichier de `src/` ni de `tests/` n’est touché.
-- Limites : triangles bruts de 1 256 à 2 088 selon l’étape et la direction, au-dessus du budget de 600 ; collisions entre pièces non vérifiées ; rendu logiciel, aucune mesure de performance.
+- 28 planches de rendu dans `docs/assets/robot-study/` (comparatif, lisibilité, évolution, tous angles, ouverture des bras, passage en humanoïde).
+- Décision du concepteur : mélange A × B, bras fins, rien sous les bras en mode char. Trois mélanges proposés (AB1, AB2, AB3), choix ouvert.
+- Commandes : `AGI_R_CHROMIUM=/opt/pw-browsers/chromium node tools/robot-study/render.mjs` (28 planches produites) ; `npm run lint` OK. Typecheck, tests et build non relancés : aucun fichier de `src/` ni de `tests/` n’est touché.
+- Limites : triangles bruts d’environ 1 250 à 2 100 selon l’étape et la direction, au-dessus du budget de 600 ; collisions entre pièces non vérifiées ; rendu logiciel, aucune mesure de performance.
 - Suite : décisions du concepteur (docs/41 § 6), puis réécriture de `robot-lowpoly.ts` sur le rig retenu.
 
 ## Bras robotique intégré, modèles fournis avec le jeu (2026-12-04)

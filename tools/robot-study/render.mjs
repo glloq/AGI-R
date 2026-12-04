@@ -10,18 +10,22 @@ const out = `${root}docs/assets/robot-study/`;
 const jobs = [];
 for (const design of ['A', 'B', 'C']) for (const sheet of ['evolution', 'planche', 'bras', 'jambes']) jobs.push([sheet, design]);
 jobs.push(['comparatif', ''], ['lisibilite', '']);
+// Mélanges A × B (2026-12-04).
+for (const design of ['AB1', 'AB2', 'AB3']) for (const sheet of ['evolution', 'planche', 'bras', 'jambes']) jobs.push([sheet, design]);
+jobs.push(['comparatif', '', 'mix'], ['lisibilite', '', 'mix']);
 const only = process.argv.slice(2);
 
 const server = await createServer({ root, configFile: false, server: { port: 5199, strictPort: true }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.AGI_R_CHROMIUM ?? undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+page.on('console', message => { if (message.type() === 'error' && !message.text().includes('404')) console.error(message.text()); });
 page.on('pageerror', error => { console.error(String(error)); process.exitCode = 1; });
 await mkdir(out, { recursive: true });
-for (const [sheet, design] of jobs) {
-  const name = design ? `${sheet}-${design}` : sheet;
-  if (only.length && !only.some(o => name.startsWith(o))) continue;
-  await page.goto(`http://localhost:5199/tools/robot-study/index.html?sheet=${sheet}&design=${design}`);
+for (const [sheet, design, set] of jobs) {
+  const name = design ? `${sheet}-${design}` : set ? `${sheet}-${set}` : sheet;
+  if (only.length && !only.some(o => name.includes(o))) continue;
+  await page.goto(`http://localhost:5199/tools/robot-study/index.html?sheet=${sheet}&design=${design}${set ? `&set=${set}` : ''}`);
   await page.waitForFunction(() => document.title === 'prêt', null, { timeout: 180000 });
   const data = await page.evaluate(() => document.getElementById('out').toDataURL('image/png'));
   await writeFile(`${out}${name}.png`, Buffer.from(data.split(',')[1], 'base64'));
