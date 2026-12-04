@@ -1,0 +1,260 @@
+import { logicMechanisms } from './asset-kit';
+import { ports, signalOrder, type Entity, type Room, type SignalType } from './room';
+
+/**
+ * The wiring of a room as a graph read from left to right (docs/41 § 5): one node per entity that
+ * has a port, one wire per link. It is a *view* of `entities` and `links`: nothing here is stored,
+ * the places are computed, so a room needs no extra data to be shown — and every change made in
+ * the graph is an ordinary change of `links` or of a logic block.
+ */
+export type WiringRole = 'sensor' | 'logic' | 'actuator';
+export interface WiringInput { readonly name: string; readonly type: SignalType; readonly from?: string }
+export interface WiringNode {
+  readonly id: string;
+  readonly label: string;
+  readonly type: NonNullable<Entity['mechanism']>['type'];
+  readonly role: WiringRole;
+  readonly backstage: boolean;
+  readonly inputs: readonly WiringInput[];
+  readonly output?: SignalType;
+  /** Index in `groups`. */
+  readonly group: number;
+  readonly column: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+}
+export interface WiringEdge {
+  readonly from: string;
+  readonly to: string;
+  readonly input: string;
+  readonly type: SignalType;
+  /** A wire that goes back to an earlier column (into a memory, a timer): drawn around, not across. */
+  readonly back: boolean;
+}
+export interface WiringGroup {
+  /** Stable while the group keeps its first entity: `free` for what is linked to nothing. */
+  readonly id: string;
+  readonly label: string;
+  readonly nodes: readonly string[];
+  readonly y: number;
+  readonly h: number;
+}
+export interface WiringGraph {
+  readonly nodes: readonly WiringNode[];
+  readonly edges: readonly WiringEdge[];
+  readonly groups: readonly WiringGroup[];
+  readonly width: number;
+  readonly height: number;
+}
+
+/** Sizes of the drawing, in CSS pixels at scale 1. */
+export const WIRING = { node: 172, head: 24, row: 17, foot: 5, columnGap: 76, rowGap: 14, band: 26, margin: 16, groupGap: 18 } as const;
+
+/** Names of the input ports, as an author reads them. */
+const inputNames: Readonly<Record<string, string>> = {
+  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mettre à un', reset: 'remettre à zéro', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
+  start: 'démarrer', stop: 'arrêter', pause: 'pause', enable: 'autoriser', reverse: 'inverser', speed: 'vitesse', progress: 'avancement',
+};
+export const inputName = (name: string) => inputNames[name] ?? name;
+
+type RoomLike = Pick<Room, 'entities' | 'links'>;
+
+const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
+const nodeHeight = (inputs: number) => WIRING.head + Math.max(1, inputs) * WIRING.row + WIRING.foot;
+
+/**
+ * The graph of a room, laid out. `only`: a group id, to lay out that group alone from the top.
+ * Columns follow the signal: a node stands right of everything that feeds it (a wire into a
+ * delayed block may go back). Rows follow the nodes they are wired to, so wires cross little.
+ * Linked nodes form one group per puzzle (a set of nodes wired together); what is wired to
+ * nothing waits in the group `free`: sensors left, logic in the middle, actuators right.
+ */
+export function wiringGraph(room: RoomLike, only?: string): WiringGraph {
+  const members = room.entities.flatMap(entity => {
+    if (!entity.mechanism) return [];
+    const descriptor = ports[entity.mechanism.type];
+    const inputs = Object.entries(descriptor.inputs ?? {});
+    if (!descriptor.output && !inputs.length) return [];
+    const role: WiringRole = isLogic(entity.mechanism.type) ? 'logic' : inputs.length ? 'actuator' : 'sensor';
+    return [{ entity, role, output: descriptor.output, inputs: inputs.map(([name, type]) => ({ name, type, from: room.links.find(link => link.to === entity.id && link.input === name)?.from })) }];
+  });
+  const byId = new Map(members.map(member => [member.entity.id, member]));
+  const links = room.links.filter(link => byId.get(link.from)?.output && byId.get(link.to)?.inputs.some(input => input.name === link.input));
+
+  // Groups: connected parts, in document order of their first entity.
+  const parent = new Map<string, string>(members.map(member => [member.entity.id, member.entity.id]));
+  const root = (id: string): string => {
+    let at = id;
+    while (parent.get(at) !== at) at = parent.get(at)!;
+    parent.set(id, at);
+    return at;
+  };
+  for (const link of links) parent.set(root(link.to), root(link.from));
+  const linked = new Set(links.flatMap(link => [link.from, link.to]));
+  const parts = new Map<string, string[]>();
+  const free: string[] = [];
+  for (const { entity } of members) {
+    if (!linked.has(entity.id)) { free.push(entity.id); continue; }
+    const key = root(entity.id);
+    const list = parts.get(key);
+    if (list) list.push(entity.id); else parts.set(key, [entity.id]);
+  }
+
+  // Columns: longest way from a node nothing feeds. A wire into a delayed block (memory, timer)
+  // counts only when it closes no loop: the one that would is a wire going back.
+  const delayed = new Set(members.filter(member => ports[member.entity.mechanism!.type].delayed).map(member => member.entity.id));
+  const feeds = new Map<string, string[]>();
+  const feed = (from: string, to: string) => {
+    const list = feeds.get(to);
+    if (list) list.push(from); else feeds.set(to, [from]);
+  };
+  /** True when `to` is fed, directly or not, by `from`. */
+  const fedBy = (to: string, from: string, seen = new Set<string>()): boolean => {
+    if (to === from) return true;
+    if (seen.has(to)) return false;
+    seen.add(to);
+    return (feeds.get(to) ?? []).some(source => fedBy(source, from, seen));
+  };
+  const goesBack = new Set<(typeof links)[number]>();
+  for (const link of links) if (!delayed.has(link.to)) feed(link.from, link.to);
+  for (const link of links) {
+    if (!delayed.has(link.to)) continue;
+    if (fedBy(link.from, link.to)) goesBack.add(link); else feed(link.from, link.to);
+  }
+  const column = new Map<string, number>();
+  const walking = new Set<string>();
+  const rank = (id: string): number => {
+    const known = column.get(id);
+    if (known !== undefined) return known;
+    // An invalid room may hold a loop without delay: the walk still ends.
+    walking.add(id);
+    let value = 0;
+    for (const source of feeds.get(id) ?? []) if (!walking.has(source)) value = Math.max(value, rank(source) + 1);
+    walking.delete(id);
+    column.set(id, value);
+    return value;
+  };
+  for (const id of linked) rank(id);
+
+  const nodes: WiringNode[] = [];
+  const groups: WiringGroup[] = [];
+  let top = WIRING.margin;
+  let width = 0;
+  const place = (id: string, label: string, columns: readonly (readonly string[])[]) => {
+    if (only !== undefined && only !== id) return;
+    const index = groups.length;
+    let height = 0;
+    const ids: string[] = [];
+    columns.forEach((list, at) => {
+      let y = top + WIRING.band;
+      for (const node of list) {
+        const member = byId.get(node)!;
+        const h = nodeHeight(member.inputs.length);
+        nodes.push({
+          id: node, label: member.entity.label, type: member.entity.mechanism!.type, role: member.role, backstage: member.entity.backstage === true,
+          inputs: member.inputs, ...(member.output ? { output: member.output } : {}), group: index, column: at,
+          x: WIRING.margin + at * (WIRING.node + WIRING.columnGap), y, w: WIRING.node, h,
+        });
+        ids.push(node);
+        y += h + WIRING.rowGap;
+      }
+      height = Math.max(height, y - WIRING.rowGap - top);
+    });
+    width = Math.max(width, WIRING.margin * 2 + columns.length * WIRING.node + (columns.length - 1) * WIRING.columnGap);
+    groups.push({ id, label, nodes: ids, y: top, h: height });
+    top += height + WIRING.groupGap;
+  };
+
+  let number = 0;
+  for (const ids of parts.values()) {
+    const count = Math.max(...ids.map(id => column.get(id)!)) + 1;
+    const columns: string[][] = Array.from({ length: count }, () => []);
+    for (const id of ids) columns[column.get(id)!]!.push(id);
+    // Two sweeps: each column is ordered by the mean row of what it is wired to in the column before.
+    const row = new Map<string, number>();
+    const settle = () => columns.forEach(list => list.forEach((id, at) => row.set(id, at)));
+    settle();
+    const mean = (id: string, others: readonly string[]) => (others.length ? others.reduce((sum, other) => sum + (row.get(other) ?? 0), 0) / others.length : row.get(id)!);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let at = 1; at < count; at++) {
+        const weight = new Map(columns[at]!.map(id => [id, mean(id, (feeds.get(id) ?? []).filter(source => column.get(source)! < at))]));
+        columns[at]!.sort((a, b) => weight.get(a)! - weight.get(b)!);
+        settle();
+      }
+      for (let at = count - 2; at >= 0; at--) {
+        const weight = new Map(columns[at]!.map(id => [id, mean(id, links.filter(link => link.from === id && column.get(link.to)! > at).map(link => link.to))]));
+        columns[at]!.sort((a, b) => weight.get(a)! - weight.get(b)!);
+        settle();
+      }
+    }
+    // Named after what it commands: the nodes that feed nothing.
+    const ends = ids.filter(id => !links.some(link => link.from === id)).map(id => byId.get(id)!.entity.label);
+    const names = ends.length ? ends : [byId.get(ids[0]!)!.entity.label];
+    // Numbered: two puzzles often command objects of the same name.
+    place(ids[0]!, `${++number} · ${names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ')}`, columns);
+  }
+  if (free.length) {
+    const of = (role: WiringRole) => free.filter(id => byId.get(id)!.role === role);
+    place('free', 'Non reliés', [of('sensor'), of('logic'), of('actuator')]);
+  }
+
+  const shown = new Set(nodes.map(node => node.id));
+  const edges = links.filter(link => shown.has(link.from) && shown.has(link.to)).map(link => ({
+    from: link.from, to: link.to, input: link.input, type: byId.get(link.from)!.output!, back: goesBack.has(link) || column.get(link.from)! >= column.get(link.to)!,
+  }));
+  return { nodes, edges, groups, width: Math.max(width, WIRING.margin * 2 + WIRING.node), height: Math.max(top - WIRING.groupGap + WIRING.margin, WIRING.margin * 2) };
+}
+
+/** Where a wire leaves a node, and where it enters its input of that rank. */
+export const outputPoint = (node: Pick<WiringNode, 'x' | 'y' | 'w'>): [number, number] => [node.x + node.w, node.y + WIRING.head / 2];
+export const inputPoint = (node: Pick<WiringNode, 'x' | 'y'>, index: number): [number, number] => [node.x, node.y + WIRING.head + index * WIRING.row + WIRING.row / 2];
+
+/**
+ * Why `from` cannot drive the input `input` of `to` (undefined: it can). The same rules as the
+ * schema, said before the gesture ends: signal types, no loop without a delayed block.
+ */
+export function refusal(room: RoomLike, from: string, to: string, input: string): string | undefined {
+  const source = room.entities.find(entity => entity.id === from);
+  const target = room.entities.find(entity => entity.id === to);
+  const output = source?.mechanism ? ports[source.mechanism.type].output : undefined;
+  const wanted = target?.mechanism ? ports[target.mechanism.type].inputs?.[input] : undefined;
+  if (!source || !target || !output) return 'Cet objet n’émet pas de signal.';
+  if (!wanted) return 'Cet objet n’a pas cette entrée.';
+  if (from === to) return 'Un objet ne se commande pas lui-même.';
+  if (output !== wanted) return wanted === 'boolean' ? 'Cette entrée attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette entrée attend un nombre, la source émet un oui/non : passez par « Oui/non en nombre ».';
+  const links = [...room.links.filter(link => link.to !== to || link.input !== input), { from, to, input }];
+  if (!signalOrder(room.entities, links)) return 'Ce fil fermerait une boucle sans mémoire ni délai.';
+  return undefined;
+}
+
+/** `from` drives the input (it replaces what drove it: one wire per input). */
+export function connect<T extends RoomLike>(room: T, from: string, to: string, input: string): T {
+  return { ...room, links: [...room.links.filter(link => link.to !== to || link.input !== input), { from, to, input }] };
+}
+
+/** Nothing drives the input any more. */
+export function disconnect<T extends RoomLike>(room: T, to: string, input: string): T {
+  return { ...room, links: room.links.filter(link => link.to !== to || link.input !== input) };
+}
+
+/**
+ * `from` *and* (or *or*) what already drives the input: `gate`, a new AND or OR block not yet in
+ * the room, takes both and drives the input instead. Yes/no signals only.
+ */
+export function combine<T extends RoomLike>(room: T, from: string, to: string, input: string, gate: Entity): T {
+  const current = room.links.find(link => link.to === to && link.input === input);
+  if (!current) return connect(room, from, to, input);
+  return {
+    ...room,
+    entities: [...room.entities, gate],
+    links: [...room.links.filter(link => link !== current), { from: current.from, to: gate.id, input: 'a' }, { from, to: gate.id, input: 'b' }, { from: gate.id, to, input }],
+  };
+}
+
+/** The rule a wire states, in words: « Plaque → Porte », « Levier → Somme (a) ». */
+export function wireText(room: RoomLike, edge: Pick<WiringEdge, 'from' | 'to' | 'input'>) {
+  const name = (id: string) => room.entities.find(entity => entity.id === id)?.label ?? id;
+  return `${name(edge.from)} → ${name(edge.to)}${edge.input === 'in' ? '' : ` (${inputName(edge.input)})`}`;
+}

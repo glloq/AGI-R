@@ -27,7 +27,7 @@ Les touches sont lues par position : sur un clavier QWERTY, **WASD** conduit.
 L’en-tête contient, dans l’ordre ([étude des ateliers](docs/41-etude-ateliers-du-studio.md)) :
 - **AGI-R Lab** ;
 - le **bloc fichier** : nom de la scène, Annuler et Rétablir (en édition), puis en icônes **Charger** (scène, station, fichier JSON), **Exporter** (salle JSON, ou salle et ses images en un seul fichier) et **Nouvelle scène** (modèle en vignettes ou plan d’étage), puis **Éditer / Tester** ;
-- les **ateliers** (en édition seulement) : **Construire** (l’éditeur) et **Animer** (animations, convoyeurs, séquences et cinématiques, sans code — [guide](docs/40-guide-animations.md)) ;
+- les **ateliers** (en édition seulement) : **Construire** (l’éditeur), **Animer** (animations, convoyeurs, séquences et cinématiques, sans code — [guide](docs/40-guide-animations.md)) et **Automatiser** (le câblage de la salle en graphe : ce qui déclenche quoi — [guide](docs/42-guide-automatiser.md)) ;
 - en icônes : **Plan** (atelier « Construire »), **Réglages niveau** ; en jeu, **Pourquoi ?** ;
 - **Aide** (?) et **Réglages** (⚙).
 
@@ -168,6 +168,7 @@ La CI lance lint, typecheck, tests unitaires et build dans un job, et répartit 
   - [AGI-R Studio](docs/20-agir-studio.md) ;
   - [inspecteur, apparence et UV](docs/25-inspecteur-apparence.md) ;
   - [atelier d’animation](docs/39-atelier-animation.md) et [guide des animations](docs/40-guide-animations.md) ;
+  - [atelier « Automatiser »](docs/42-guide-automatiser.md) : le câblage en graphe ;
   - [plan d’étage et niveaux](docs/23-plan-etage-et-niveaux.md) ;
   - [outils du plan 2D](docs/24-outils-plan-2d.md) ;
   - [vue du robot, tête, saut chargé, projection](docs/26-vue-robot.md) ;

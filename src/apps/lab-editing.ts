@@ -8,6 +8,7 @@ import { inferParents } from '../content/hierarchy';
 import { mountLightingPanel, type LightPart } from './lighting-panel';
 import type { LevelDialog, LevelTab } from './level-dialog';
 import type { AnimationEditor } from './animation-editor';
+import type { AutomationEditor } from './automation-editor';
 import { buildTemplate, roomTemplates, type TemplateId } from '../content/room-templates';
 import { imagePicker } from './image-picker';
 import { describeError } from '../content/validation-messages';
@@ -105,6 +106,8 @@ export function mountLabEditing(lab: LabEditingHost) {
   let animation: AnimationEditor | undefined;
   let animationLoading: Promise<AnimationEditor> | undefined;
   host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => {
+    // One atelier at a time: opening this one closes « Automatiser ».
+    if (automation?.on) await automation.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       restart: () => lab.rebuild(lab.session().world.room, false),
@@ -116,6 +119,19 @@ export function mountLabEditing(lab: LabEditingHost) {
       return;
     }
     await animation.toggle();
+  };
+  // Atelier « Automatiser » (docs/41 § 5): the wiring as a graph, loaded on first use.
+  let automation: AutomationEditor | undefined;
+  let automationLoading: Promise<AutomationEditor> | undefined;
+  host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => {
+    if (animation?.on) await animation.setOn(false);
+    automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({ host, editor, session: lab.session }));
+    automation = await automationLoading;
+    if (disposed) {
+      automation.dispose();
+      return;
+    }
+    await automation.toggle();
   };
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
@@ -231,6 +247,7 @@ export function mountLabEditing(lab: LabEditingHost) {
       lightingPanel.dispose();
       levelDialog?.dispose();
       animation?.dispose();
+      automation?.dispose();
       settings.dispose();
       sceneTreePanel.dispose();
       catalog.dispose();

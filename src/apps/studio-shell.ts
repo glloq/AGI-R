@@ -38,6 +38,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
         <div class="studio-ateliers" role="group" aria-label="Ateliers" data-edit-only>
           <button class="has-icon" type="button" data-atelier-build aria-pressed="true" title="Construire : pièces, objets, matières, lumières et réglages des mécanismes">${icon('walls')}<span>Construire</span></button>
           <button class="has-icon" type="button" data-animate-mode aria-pressed="false" title="Animer : l’atelier d’animation de la salle (comportements, timeline, robot, séquences et cinématiques)">${icon('film')}<span>Animer</span></button>
+          <button class="has-icon" type="button" data-automate-mode aria-pressed="false" title="Automatiser : le câblage de la salle en graphe — ce qui déclenche quoi, de gauche à droite">${icon('chain')}<span>Automatiser</span></button>
         </div>
         <div class="studio-actions">
           <button class="icon-button has-icon" type="button" data-open-plan data-edit-only data-animate-hide aria-label="Plan" title="Plan d’étage : créer ou modifier les pièces, les murs et les portes de la salle">${icon('plan')}</button>
@@ -139,6 +140,7 @@ ${floorPlanMarkup}
           ${inspector}
         </aside>
         <section class="anim-dock" data-anim-dock aria-label="Animation" hidden></section>
+        <section class="auto-dock" data-auto-dock aria-label="Automatismes" hidden></section>
       </div>
     </section>`;
   host.querySelector('h1')!.textContent = title;
@@ -220,13 +222,14 @@ ${floorPlanMarkup}
   for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-new]', '[data-new-room]']] as const) {
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => host.querySelector<HTMLDialogElement>(dialog)!.showModal();
   }
-  // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the mode
-  // « Animer » when that one is open. Its pressed state mirrors the other button's.
+  // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
+  // that is open. Its pressed state mirrors the other segments'.
   const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
-  const animate = host.querySelector<HTMLButtonElement>('[data-animate-mode]')!;
-  build.onclick = () => { if (animate.getAttribute('aria-pressed') === 'true') animate.click(); };
-  new MutationObserver(() => build.setAttribute('aria-pressed', String(animate.getAttribute('aria-pressed') !== 'true')))
-    .observe(animate, { attributes: true, attributeFilter: ['aria-pressed'] });
+  const others = [...host.querySelectorAll<HTMLButtonElement>('[data-animate-mode], [data-automate-mode]')];
+  const pressed = () => others.find(other => other.getAttribute('aria-pressed') === 'true');
+  build.onclick = () => pressed()?.click();
+  const ateliers = new MutationObserver(() => build.setAttribute('aria-pressed', String(!pressed())));
+  for (const other of others) ateliers.observe(other, { attributes: true, attributeFilter: ['aria-pressed'] });
   wirePreferences(host);
   shell.dataset.mode = 'play';
   return host.querySelector<HTMLElement>('.stage')!;

@@ -174,6 +174,8 @@ Pour essayer sans jouer : le bouton à côté de chaque entrée **force** le sig
 
 Le contrôleur a une sortie (vrai tant que l'animation joue) : reliez-la à une lampe témoin si vous voulez.
 
+Pour voir **tout** le câblage de la salle d'un coup, ou pour combiner plusieurs déclencheurs (ET, OU), passez par l'atelier **Automatiser** ([guide](42-guide-automatiser.md)) : le contrôleur y est un nœud comme les autres, avec ses entrées « démarrer », « arrêter », « remettre à zéro ».
+
 ### Blocs logiques : en scène ou en coulisses
 
 Une porte ET, une mémoire, un contrôleur d'animation sont des objets de la salle, parce que c'est entre objets que passent les signaux. Par défaut un bloc posé depuis le catalogue est **en scène** : le joueur voit un petit module, dont le voyant s'allume pour les mémoires, les délais, les séquences et les blocs d'animation.

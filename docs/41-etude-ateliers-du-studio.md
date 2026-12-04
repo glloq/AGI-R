@@ -1,6 +1,6 @@
 # 41 — Étude : découper le Studio en ateliers (construire, animer, automatiser, mettre en scène)
 
-Date : 2026-12-04. Statut : **étude et proposition**. Seul le lot AT-1 (barre du haut) est réalisé ; le reste attend la validation du concepteur (§ 8). Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
+Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
 
 Nature de la comparaison du § 2 : elle vient de la connaissance de ces logiciels, pas d'essais refaits pour cette étude ni d'une recherche en ligne datée. Elle décrit des principes d'organisation stables, pas des versions.
 
@@ -66,14 +66,14 @@ Proposé :
 └─────────┴──────────────────────────────────┴──────────────────────────────────────────────┴───────────────┘
 ```
 
-Réalisé par le lot AT-1, avec les deux ateliers qui existent (fenêtre de 1 366 px, en édition puis en jeu) :
+Réalisé par le lot AT-1, puis complété du troisième atelier (fenêtre de 1 366 px, en édition puis en jeu) :
 
 ![Barre du haut en édition](assets/studio/entete-edition.png)
 
 ![Barre du haut en jeu](assets/studio/entete-jeu.png)
 
 - **Bloc fichier** : titre, annuler, rétablir, puis Charger, Exporter, Nouvelle scène en **icônes** (nom en info-bulle et pour les lecteurs d'écran), puis **Tester**, qui garde son mot et sa couleur : c'est le geste le plus fréquent, il ne doit pas se chercher. En jeu, ce bouton devient « Éditer » et les ateliers disparaissent.
-- **Ateliers** : un sélecteur à segments, icône et mot. Quatre notions abstraites ne se reconnaissent pas à une icône seule.
+- **Ateliers** : un sélecteur à segments, icône et mot. Quatre notions abstraites ne se reconnaissent pas à une icône seule. Sous 1 100 px de large, seul l'atelier ouvert garde son mot ; les autres se réduisent à leur icône (nom en info-bulle et pour les lecteurs d'écran), pour que la barre tienne sur une ligne.
 - **Outils de l'atelier** : en icônes, et seulement ceux de l'atelier ouvert (le plan d'étage n'apparaît que dans « Construire »). Puis Aide et Réglages, inchangés.
 
 ### 4.2 Les quatre ateliers
@@ -126,6 +126,25 @@ Frontières tranchées par cette table :
 
 **Risques.** Lisibilité au-delà d'une cinquantaine de nœuds (d'où les onglets par énigme et le repli) ; croisements de fils avec une disposition automatique ; les dépendances optiques (un laser qui atteint un capteur) sont des liens que l'auteur ne tire pas : à montrer en pointillé, en lecture seule.
 
+### 5.1 Ce qui est réalisé (lots AT-3 et AT-4)
+
+Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0065-atelier-automatiser.md).
+
+| Prévu ci-dessus | État |
+|---|---|
+| Vue en graphe du câblage existant, lecture de gauche à droite | Fait. Modèle pur `content/wiring-graph.ts`, dessin Canvas 2D |
+| Un onglet par énigme, calculé | Fait, sous la forme d'une bande par énigme et d'un menu « Énigme » qui n'en montre qu'une |
+| Palette à gauche | Remplacée par le menu « + Bloc logique… » : la colonne de gauche garde l'arborescence, qui sert à sélectionner |
+| Règle en phrase, bloc ET posé en coulisses | Fait : « Quand… alors… », avec ET, OU ou « à la place » quand l'entrée est déjà prise |
+| Tirer un fil ; entrées incompatibles grisées ; cycle refusé | Fait ; la raison du refus s'écrit dans la barre d'état pendant le geste |
+| Couper un fil | Fait (bouton ou Suppr) |
+| Disposition calculée, aucun changement de schéma | Fait (schéma v26 inchangé) |
+| En test : valeurs sur les fils, injection | Fait : fils allumés, valeur par nœud, capteur oui/non forcé d'un clic |
+| En test : nœuds qui viennent de changer marqués ; « Pourquoi ? » sur un nœud | **Non fait** |
+| Survoler un nœud surligne l'objet | **Non fait** : c'est le clic qui sélectionne (dans les deux sens) |
+| Dépendances optiques en pointillé | **Non fait** |
+| L'onglet « Logique » d'« Animer » devient un résumé | **Non fait**, laissé tel quel : à décider après essai |
+
 ## 6. Mettre en scène : le détail
 
 **Ce que c'est.** L'atelier « Animer » recentré sur ce que voit le joueur : cinématiques et animations du robot. Mêmes données (`animations.clips`, `animations.cameras`), même timeline, autre disposition.
@@ -144,14 +163,16 @@ Frontières tranchées par cette table :
 |---|---|---|---|---|
 | AT-1 | Barre du haut : icônes, « Tester » avec les fichiers, sélecteur d'ateliers (seuls ceux qui existent) | — | Petite | **Fait** (voir STATUS) |
 | AT-2 | « Mettre en scène » : disposition, bibliothèque des scènes et des caméras, bande des plans, vue par la caméra | AT-1 | Moyenne | À valider |
-| AT-3 | « Automatiser », lecture : graphe disposé automatiquement, sélection liée à la vue, valeurs en direct en test | AT-1 | Moyenne | À valider |
-| AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | À valider |
+| AT-3 | « Automatiser », lecture : graphe disposé automatiquement, sélection liée à la vue, valeurs en direct en test | AT-1 | Moyenne | **Fait** (§ 5.1, STATUS) |
+| AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | **Fait, sauf** l'onglet « Logique », inchangé (§ 5.1) |
 | AT-5 | Textes d'histoire (schéma v27) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
 | AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
 
-Ordre conseillé : AT-3 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
+Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 
 ## 8. Décisions à valider par le concepteur
+
+Le concepteur a demandé de continuer (« un système plus découpé, simple, intuitif, léger ») sans trancher ces points un par un. Les lots AT-3 et AT-4 ont donc été faits avec les réponses proposées aux points 1, 2, 4, 5 et 7. Aucune n'engage de donnée : revenir dessus ne demande ni migration ni conversion de salle. Les points 3 et 6 restent entiers (ils concernent AT-2 et AT-5).
 
 1. **Atelier plutôt qu'onglet ou modal** pour la cinématique et l'automatisme (§ 3, principe 2).
 2. **Noms des ateliers** : des verbes (« Construire, Animer, Automatiser, Mettre en scène », alignés sur le bouton « Animer » existant) ou des noms (« Construction, Animation, Automatisme, Cinématique », ceux de la demande). AT-1 garde « Animer » et ajoute « Construire » ; changer est une ligne.
@@ -164,6 +185,6 @@ Ordre conseillé : AT-3 avant AT-2. La vue d'ensemble du câblage est ce qui man
 ## 9. Limites de cette étude
 
 - Aucun essai avec un auteur ; la comparaison du § 2 n'a pas été revérifiée en ligne.
-- Aucune maquette interactive des ateliers « Automatiser » et « Mettre en scène » : seule la barre du haut existe.
+- Aucune maquette interactive de l'atelier « Mettre en scène ». « Automatiser » existe, mais aucun auteur ne l'a essayé.
 - Les tailles de lots sont des ordres de grandeur, pas des mesures.
-- La lisibilité d'un graphe de plus de cinquante nœuds et le coût de son dessin sur un ancien PC sont à mesurer dans AT-3.
+- La lisibilité d'un graphe de plus de cinquante nœuds n'est pas établie : la plus grande scène câblée du dépôt en compte 35. Le coût du dessin est mesuré en rendu logiciel (STATUS), pas sur un ancien PC.
