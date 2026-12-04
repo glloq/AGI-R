@@ -138,14 +138,21 @@ const mechanisms = z.discriminatedUnion('type', [
   }),
   z.strictObject({ type: z.literal('socket'), item: id }),
   z.strictObject({ type: z.literal('not') }),
+  /**
+   * Gates. v28 (docs/43, lot AT-12): up to four inputs, `a` to `d`. `a` and `b` always count
+   * (not linked: off, as before); `c` and `d` count once something is linked to them.
+   * `and`: all of them. `or`: at least `atLeast` of them (1 when absent). `xor`: exactly one.
+   */
   z.strictObject({ type: z.literal('and') }),
-  z.strictObject({ type: z.literal('or') }),
+  z.strictObject({ type: z.literal('or'), atLeast: z.optional(int(1, 4)) }),
   z.strictObject({ type: z.literal('xor') }),
   /** v16: `a` + `b` (numbers; `angle-sum` before). v27: or their difference, product, smaller or larger one. */
   z.strictObject({ type: z.literal('sum'), operation: z._default(z.enum(calculations), 'add') }),
   /**
    * v16: compares the number received (« Comparateur »), replacing the angle window and threshold:
    * equal to, at least, at most, between `value` and `max`, or one of `values`.
+   * v28 (lot AT-12): a number linked to its input `with` takes the place of `value` for « equal »,
+   * « at least » and « at most » — two numbers compared with each other.
    */
   z.strictObject({
     type: z.literal('compare'), mode: z.enum(['equal', 'at-least', 'at-most', 'between', 'one-of']),
@@ -390,6 +397,16 @@ type MechanismType = Mechanism['type'];
 export type SignalType = 'boolean' | 'number';
 type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean; delayed?: boolean };
 const booleanPair = { a: 'boolean', b: 'boolean' } as const;
+/** The inputs of a gate (v28): `c` and `d` count once linked. */
+const gateInputs = { ...booleanPair, c: 'boolean', d: 'boolean' } as const;
+/**
+ * Inputs a block works without (v28): a gate counts its `c` and `d` once they are linked, a
+ * comparator reads `with` in place of its value. An author is never asked to wire them.
+ */
+export const optionalInputs: Readonly<Partial<Record<Mechanism['type'], readonly string[]>>> = { and: ['c', 'd'], or: ['c', 'd'], xor: ['c', 'd'], compare: ['with'] };
+export const isOptionalInput = (type: Mechanism['type'], input: string) => optionalInputs[type]?.includes(input) === true;
+/** The inputs of a gate that count (v28): `a` and `b` always, `c` and `d` once linked. */
+export const gatePorts = (wired: (port: string) => boolean) => (['a', 'b', 'c', 'd'] as const).filter(port => port === 'a' || port === 'b' || wired(port));
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
   exit: { inputs: { in: 'boolean' }, interactive: true },
@@ -428,11 +445,11 @@ export const ports: Record<MechanismType, Ports> = {
   'optical-filter': { inputs: { in: 'boolean' } },
   receiver: { output: 'boolean' },
   not: { inputs: { in: 'boolean' }, output: 'boolean' },
-  and: { inputs: booleanPair, output: 'boolean' },
-  or: { inputs: booleanPair, output: 'boolean' },
-  xor: { inputs: booleanPair, output: 'boolean' },
+  and: { inputs: gateInputs, output: 'boolean' },
+  or: { inputs: gateInputs, output: 'boolean' },
+  xor: { inputs: gateInputs, output: 'boolean' },
   sum: { inputs: { a: 'number', b: 'number' }, output: 'number' },
-  compare: { inputs: { in: 'number' }, output: 'boolean' },
+  compare: { inputs: { in: 'number', with: 'number' }, output: 'boolean' },
   'signal-timer': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   latch: { inputs: { set: 'boolean', reset: 'boolean', toggle: 'boolean' }, output: 'boolean', delayed: true },
   'tick-delay': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
@@ -496,7 +513,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 27;
+export const ROOM_SCHEMA_VERSION = 28;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -673,7 +690,16 @@ function toV27(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 27 };
 }
 
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27] as const;
+/**
+ * v27 → v28 (docs/43, lot AT-12): gates take up to four inputs and « at least N », a comparator
+ * may compare two numbers. Only inputs and an optional field are added: an older room is unchanged
+ * but for its version.
+ */
+function toV28(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 28 };
+}
+
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -714,6 +740,7 @@ function upgrade(document: Record<string, unknown>) {
  * v24 → v25 adds animations: clips, virtual cameras, animation blocks and the conveyor (docs/39).
  * v25 → v26 adds backstage logic blocks (`entity.backstage`).
  * v26 → v27 adds timer modes, the toggle of memories, calculations, counters and the level state (docs/43).
+ * v27 → v28 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

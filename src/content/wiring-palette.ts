@@ -1,6 +1,6 @@
 import { logicMechanisms } from './asset-kit';
 import { createPiece } from './pieces';
-import { ports, type Entity, type Room, type SignalType } from './room';
+import { isOptionalInput, ports, type Entity, type Room, type SignalType } from './room';
 import { connect, refusal } from './wiring-graph';
 
 type RoomLike = Pick<Room, 'entities' | 'links'>;
@@ -40,8 +40,9 @@ const one = (kind: Kind, name: string, hint: string, advanced = false): PaletteE
  */
 export const palette: readonly PaletteFamily[] = [
   { id: 'conditions', label: 'Conditions', hint: 'Combiner des signaux oui/non', entries: [
-    { name: 'Combiner', hint: 'Actif quand ses deux entrées le sont, quand l’une au moins l’est, ou quand une seule l’est. Se change ensuite d’un clic.', blocks: [
-      { id: 'and', kind: 'and', name: 'Toutes (ET)', label: 'Toutes (ET)' }, { id: 'or', kind: 'or', name: 'Au moins une (OU)', label: 'Au moins une (OU)' }, { id: 'xor', kind: 'xor', name: 'Une seule', label: 'Une seule' },
+    { name: 'Combiner', hint: 'De deux à quatre entrées. Actif quand toutes le sont, quand l’une au moins l’est, quand deux au moins le sont, ou quand une seule l’est. Se change ensuite d’un clic.', blocks: [
+      { id: 'and', kind: 'and', name: 'Toutes (ET)', label: 'Toutes (ET)' }, { id: 'or', kind: 'or', name: 'Au moins une (OU)', label: 'Au moins une (OU)' },
+      { id: 'or-2', kind: 'or', name: 'Au moins 2', label: 'Au moins 2', preset: { atLeast: 2 } }, { id: 'xor', kind: 'xor', name: 'Une seule', label: 'Une seule' },
     ] },
     one('not', 'Inverser (NON)', 'Actif quand son entrée ne l’est pas.'),
   ] },
@@ -118,7 +119,7 @@ export interface PlacedBlock { readonly room: RoomLike; readonly block: Entity; 
 
 /** The inputs of a block still to wire, in words: « sa seconde entrée », « ses entrées ». */
 function remaining(block: Entity, taken?: string) {
-  const left = Object.keys(ports[block.mechanism!.type].inputs ?? {}).filter(name => name !== taken);
+  const left = Object.keys(ports[block.mechanism!.type].inputs ?? {}).filter(name => name !== taken && !isOptionalInput(block.mechanism!.type, name));
   return left.length === 0 ? '' : left.length === 1 ? ` Reliez son autre entrée (${left[0]}).` : ` Reliez ses autres entrées (${left.join(', ')}).`;
 }
 
@@ -149,8 +150,9 @@ export function placeBlock<T extends RoomLike>(room: T, choice: Kind | PaletteBl
 }
 
 const gateWords = { and: 'ET', or: 'OU', xor: 'OU exclusif' } as const;
-/** The name the palette gives each « Combiner » block. */
+/** The name the palette gives each « Combiner » block (« Au moins 2 » for an OR that asks for more than one). */
 const gateNames = { and: 'Toutes (ET)', or: 'Au moins une (OU)', xor: 'Une seule' } as const;
+const gateName = (kind: GateKind, atLeast = 1) => (kind === 'or' && atLeast > 1 ? `Au moins ${atLeast}` : gateNames[kind]);
 export type GateKind = keyof typeof gateWords;
 export const isGate = (type: string | undefined): type is GateKind => type !== undefined && type in gateWords;
 
@@ -158,14 +160,17 @@ export const isGate = (type: string | undefined): type is GateKind => type !== u
  * A « Combiner » block becomes another one: all, at least one, only one. Same inputs, same
  * wires; a name that said the old rule (« Toutes (ET) », « Porte ET », « A ET B ») says the new one.
  */
-export function switchGate<T extends RoomLike>(room: T, id: string, kind: GateKind): T {
+export function switchGate<T extends RoomLike>(room: T, id: string, kind: GateKind, atLeast = 1): T {
   return { ...room, entities: room.entities.map(entity => {
     const old = entity.mechanism?.type;
-    if (entity.id !== id || !isGate(old) || old === kind) return entity;
-    const label = entity.label === gateNames[old] ? gateNames[kind]
+    if (entity.id !== id || !isGate(old)) return entity;
+    const before = entity.mechanism?.type === 'or' ? entity.mechanism.atLeast ?? 1 : 1;
+    const asked = kind === 'or' ? Math.min(4, Math.max(1, Math.round(atLeast))) : 1;
+    if (old === kind && before === asked) return entity;
+    const label = entity.label === gateName(old, before) ? gateName(kind, asked)
       : entity.label.startsWith(`Porte ${gateWords[old]}`) ? `Porte ${gateWords[kind]}${entity.label.slice(`Porte ${gateWords[old]}`.length)}`
-        : entity.label.replace(` ${gateWords[old]} `, ` ${gateWords[kind]} `);
-    return { ...entity, label, mechanism: { type: kind } } as Entity;
+        : entity.label.replaceAll(` ${gateWords[old]} `, ` ${gateWords[kind]} `);
+    return { ...entity, label, mechanism: { type: kind, ...(asked > 1 ? { atLeast: asked } : {}) } } as Entity;
   }) };
 }
 

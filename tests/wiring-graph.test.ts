@@ -102,3 +102,20 @@ test('relier, couper, combiner : des changements ordinaires de `links`, validés
   expect(wiringGraph(both).groups.find(group => group.nodes.includes('lampe2'))!.nodes).toHaveLength(4);
   expect(combine(base, 'd', 'lampe3', 'in', gate).entities).toHaveLength(base.entities.length);
 });
+
+test('entrées repliées (v28) : une porte montre ce qui est relié, un « Ordre » ce que ses pas nomment ; « toutes les entrées » les déplie', () => {
+  const room = roomSchema.parse(animatedRoom({
+    entities: [toggle('a'), toggle('b', [3, 0.5, 2]), toggle('c', [3, 0.5, 1]), logic('porte', { type: 'and' }), logic('fois', { type: 'sequence', steps: ['a', 'a'] }), logic('seuil', { type: 'compare', mode: 'equal', value: 1 })],
+    links: [{ from: 'a', to: 'porte', input: 'a' }, { from: 'b', to: 'porte', input: 'b' }, { from: 'a', to: 'fois', input: 'a' }],
+  }));
+  const names = (graph: ReturnType<typeof wiringGraph>, id: string) => graph.nodes.find(node => node.id === id)!.inputs.map(input => input.name);
+  const graph = wiringGraph(room);
+  expect([names(graph, 'porte'), names(graph, 'fois'), names(graph, 'seuil')]).toEqual([['a', 'b'], ['a', 'reset'], ['in']]);
+  // The next input of the gate is not drawn, but a wire dropped on the node may take it.
+  expect(graph.nodes.find(node => node.id === 'porte')!.spare.map(input => input.name)).toEqual(['c', 'd']);
+  expect(graph.nodes.find(node => node.id === 'fois')!.spare).toEqual([]);
+  const third = wiringGraph(connect(room, 'c', 'porte', 'c'));
+  expect(names(third, 'porte')).toEqual(['a', 'b', 'c']);
+  expect(names(wiringGraph(room, undefined, true), 'porte')).toEqual(['a', 'b', 'c', 'd']);
+  expect(names(wiringGraph(room, undefined, true), 'fois')).toEqual(['a', 'b', 'c', 'reset']);
+});

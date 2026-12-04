@@ -16,7 +16,7 @@ export interface WhyLine {
   readonly state: 'ok' | 'blocking' | 'cause' | 'plain';
 }
 
-const portNames: Record<string, string> = { in: 'entrée', a: 'entrée a', b: 'entrée b', c: 'entrée c', select: 'choix', set: 'mise à un', reset: 'remise à zéro', tilt: 'inclinaison', angle: 'angle', value: 'valeur' };
+const portNames: Record<string, string> = { in: 'entrée', a: 'entrée a', b: 'entrée b', c: 'entrée c', d: 'entrée d', with: 'nombre comparé', select: 'choix', set: 'mise à un', reset: 'remise à zéro', tilt: 'inclinaison', angle: 'angle', value: 'valeur' };
 
 function comparison(entity: Entity | undefined) {
   const rule = entity?.mechanism;
@@ -137,7 +137,7 @@ export function whyLines(room: Pick<Room, 'entities'>, tree: ExplainNode, detail
     const wanted = !node.blocking || node.wanted === undefined ? ''
       : node.wanted === 'change' ? ' — une autre valeur est attendue'
         : ` — attendu : ${signalText(entity, node.wanted)}`;
-    const need = node.need === 'all' ? ' (toutes les entrées signalées sont nécessaires)' : node.need === 'any' ? ' (une seule des entrées signalées suffit)' : '';
+    const need = node.need === 'all' ? ' (toutes les entrées signalées sont nécessaires)' : node.need === 'any' ? ' (une seule des entrées signalées suffit)' : typeof node.need === 'number' ? ` (${node.need} des entrées signalées suffisent)` : '';
     const prefix = port ? `${portNames[port] ?? port} ← ` : '';
     const again = node.repeated ? ' (déjà montré plus haut)' : '';
     lines.push({

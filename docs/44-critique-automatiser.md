@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour, voir le § 13**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
 
 ## 1. La demande
 
@@ -329,7 +329,7 @@ Même règle de compte qu'au § 5. « + … » compte pour un geste (un choix da
 | 10 | Compter jusqu'à 3, avec remise à zéro | 9 environ | **5** si le total n'a pas à être lu ; sinon 9 | Cas 7, puis un fil sur « remettre à zéro » du bloc posé. Un total affiché ou comparé ailleurs reste un bloc « Compter » (palette, inchangé) |
 | 11 | Au début du niveau, lancer la cinématique | 5 | 5 | Palette puis phrase (inchangé) |
 | 12 | Code à trois molettes | 15 environ, 5 blocs à connaître | **13**, une phrase | Trois fois (source, « vaut », valeur), deux « + … et », action, Relier |
-| 13 | Au moins 2 parmi 3 | 20 et plus | 20 et plus | AT-12, non fait |
+| 13 | Au moins 2 parmi 3 | 20 et plus | 20 et plus | AT-12 : voir le § 14 |
 | 14 | Faire A, attendre 2 s, faire B | — | — | Dans « Animer » |
 
 **La phrase sert neuf cas sur quatorze** (1 à 5, 7, 8, 9, 12), contre cinq, et la moitié d'un dixième. Le § 10 annonçait dix : le cas 10 (compter avec remise à zéro) demande encore un fil tiré à la main, et la palette dès que le total doit être lu. Le gain en gestes est modeste (cas 3, 9, 12) ; le gain réel est qu'aucun de ces neuf cas ne demande plus de connaître un bloc, de le chercher dans la palette ni d'ouvrir l'inspecteur. Cela reste un compte de gestes fait par qui a construit l'outil, pas une mesure sur un auteur.
@@ -343,8 +343,34 @@ Même règle de compte qu'au § 5. « + … » compte pour un geste (un choix da
 
 ### 13.4 Ce qui reste, dans l'ordre du § 10
 
-1. **AT-12** (schéma v28) : « Combiner » à quatre entrées et « au moins N », comparer deux nombres. La phrase à plusieurs conditions pose aujourd'hui une chaîne de portes à deux entrées ; AT-12 la ramènerait à un bloc.
+1. **AT-12** (schéma v28) : « Combiner » à quatre entrées et « au moins N », comparer deux nombres. **Fait depuis : § 14.**
 2. **AT-16** : zoom, glisser un bloc, sélection multiple, amont/aval, recherche.
 3. **A8** (modifier une règle depuis sa phrase) : c'est la limite la plus visible de la vue « Règles ». Elle demande de reconnaître dans le câblage ce qu'une phrase aurait posé — faisable pour une durée ou un seuil, à étudier pour le reste.
 4. **Études** : A13 (pile d'actions), C4, C5, E1 à E4. Aucune n'est lancée.
 5. **Un essai par un auteur**, sur une vraie énigme : aucune des conclusions de ce document n'en a.
+
+## 14. Ce qui a été fait ensuite : AT-12 (2026-12-04)
+
+Lancé par le concepteur (« continuer les améliorations et capacités des nœuds »). Le format des salles passe en **v28**, sans changement de contenu pour une salle existante. Décision : [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md) (D47). Détail des données : [docs/43 § 11](43-etude-blocs-et-palette.md). Essais et mesures : [STATUS](STATUS.md).
+
+| # | Action | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|---|
+| C1 | « Combiner » de 2 à 4 entrées, « au moins N » | **Fait** | Entrées `c` et `d`, comptées une fois reliées ; `or.atLeast` de 1 à 4 ; « une seule » sur trois ou quatre entrées. Variante « Au moins 2 » dans la palette ; « Au moins 2 », « Au moins 3 » dans la liste de la barre |
+| C2 | Comparer deux nombres | **Fait** | Entrée `with` du comparateur, pour « égal », « au moins », « au plus ». Pas pour « entre » ni « l'un de » |
+| A3 | Plusieurs conditions | **Complété** | Une seule porte par phrase ; « ou — N au moins » à partir de trois conditions ; « vaut (au moins, au plus) autant que… » un autre nombre |
+| A9 | Entrées internes repliées | **Fait** | Entrées libres au-delà de `b` d'une porte, entrée « comparé à », entrées d'un bloc « Ordre » que ses pas ne nomment pas. Un fil lâché sur le nœud prend la suivante |
+| D2 | Vérifications | **Complété** | « X demande N entrées actives et n'en a que M de reliées » |
+
+**Les cas 12 et 13 du § 5, recomptés** (même règle de compte) :
+
+| # | L'auteur veut | Avant AT-12 | Après | Par où |
+|---|---|---|---|---|
+| 12 | Code à trois molettes | 13 gestes, 5 blocs posés | 13 gestes, **4 blocs** | Même phrase ; une porte à trois entrées au lieu de deux portes en chaîne |
+| 13 | Au moins 2 parmi 3 | 20 et plus, 6 blocs | **8 gestes, 1 bloc** | Trois sources, deux « + … ou une condition », « ou — 2 au moins », l'action, Relier |
+
+**La phrase sert dix cas sur quatorze** (1 à 5, 7, 8, 9, 12, 13). Restent hors d'elle : le clignotement (6) et le début du niveau (11), qui passent par la palette ; le compte lu comme un nombre (10) ; la pile d'actions (14), qui s'écrit dans « Animer ». Comme au § 13, c'est un compte de gestes fait par qui a construit l'outil.
+
+**Coût.** En jeu : une porte de plus de deux entrées lit au plus quatre valeurs par pas au lieu de deux ; une phrase à quatre conditions pose **une** porte au lieu de trois, donc deux objets et deux fils de moins dans le plafond de la salle. Dans le Studio : voir STATUS.
+
+**Reste**, dans l'ordre : AT-16 (gestes du graphe), A8 (modifier une règle depuis sa phrase), les études (A13, C4, C5, E1 à E4), et un essai par un auteur.
+

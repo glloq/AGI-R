@@ -1,6 +1,6 @@
 import { logicMechanisms } from './asset-kit';
-import { mechanismSummary } from './mechanism-summary';
-import { ports, signalOrder, type Entity, type Room, type SignalType } from './room';
+import { comparisonSummary, mechanismSummary } from './mechanism-summary';
+import { isOptionalInput, ports, signalOrder, type Entity, type Room, type SignalType } from './room';
 
 /**
  * The wiring of a room as a graph read from left to right (docs/41 § 5): one node per entity that
@@ -21,6 +21,8 @@ export interface WiringNode {
   readonly inputs: readonly WiringInput[];
   /** Inputs left out of the drawing: secondary commands nothing drives (shown by `all`). */
   readonly folded: number;
+  /** Free inputs not drawn that a wire dropped on the node may still take: the next input of a gate. */
+  readonly spare: readonly WiringInput[];
   readonly output?: SignalType;
   /** Index in `groups`. */
   readonly group: number;
@@ -59,7 +61,7 @@ export const WIRING = { node: 172, head: 24, row: 17, foot: 5, columnGap: 76, ro
 
 /** Names of the input ports, as an author reads them. */
 const inputNames: Readonly<Record<string, string>> = {
-  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mémoriser', reset: 'remettre à zéro', toggle: 'inverser', up: 'compter +1', down: 'compter −1', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
+  in: 'entrée', a: 'a', b: 'b', c: 'c', d: 'd', with: 'comparé à', select: 'choix', set: 'mémoriser', reset: 'remettre à zéro', toggle: 'inverser', up: 'compter +1', down: 'compter −1', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
   start: 'démarrer', stop: 'arrêter', pause: 'pause', enable: 'autoriser', reverse: 'inverser', speed: 'vitesse', progress: 'avancement',
 };
 export const inputName = (name: string) => inputNames[name] ?? name;
@@ -74,6 +76,17 @@ const nodeHeight = (rows: number) => WIRING.head + Math.max(1, rows) * WIRING.ro
  * « toutes les entrées » still reach them.
  */
 const secondary: Readonly<Record<string, readonly string[]>> = { animation: ['reset', 'pause', 'enable', 'reverse', 'speed', 'progress'] };
+
+/**
+ * Inputs a node does not show while nothing drives them (docs/44, A9): the third and fourth
+ * inputs of a gate, the second number of a comparator, the inputs of an « Ordre » block its steps
+ * do not name. A wire dropped on the node still takes the next free one (`spare`), and « toutes
+ * les entrées » shows them all: the node simply grows as it is wired.
+ */
+function unused(mechanism: NonNullable<Entity['mechanism']>, input: string) {
+  if (mechanism.type === 'sequence') return input !== 'reset' && !(mechanism.steps as readonly string[]).includes(input);
+  return isOptionalInput(mechanism.type, input);
+}
 
 /**
  * The graph of a room, laid out. `only`: a group id, to lay out that group alone from the top.
@@ -92,8 +105,10 @@ export function wiringGraph(room: RoomLike, only?: string, all = false): WiringG
     const role: WiringRole = isLogic(entity.mechanism.type) ? 'logic' : inputs.length ? 'actuator' : 'sensor';
     const every = inputs.map(([name, type]) => ({ name, type, from: room.links.find(link => link.to === entity.id && link.input === name)?.from }));
     const rare = all ? undefined : secondary[entity.mechanism.type];
-    const shown = rare ? every.filter(input => input.from !== undefined || !rare.includes(input.name)) : every;
-    return [{ entity, role, output: descriptor.output, inputs: shown, folded: every.length - shown.length }];
+    const kept = rare ? every.filter(input => input.from !== undefined || !rare.includes(input.name)) : every;
+    const shown = all ? kept : kept.filter(input => input.from !== undefined || !unused(entity.mechanism!, input.name));
+    const spare = kept.filter(input => !shown.includes(input) && isOptionalInput(entity.mechanism!.type, input.name));
+    return [{ entity, role, output: descriptor.output, inputs: shown, folded: every.length - kept.length, spare }];
   });
   const byId = new Map(members.map(member => [member.entity.id, member]));
   const links = room.links.filter(link => byId.get(link.from)?.output && byId.get(link.to)?.inputs.some(input => input.name === link.input));
@@ -167,10 +182,12 @@ export function wiringGraph(room: RoomLike, only?: string, all = false): WiringG
       for (const node of list) {
         const member = byId.get(node)!;
         const h = nodeHeight(member.inputs.length + (member.folded ? 1 : 0));
-        const detail = mechanismSummary(member.entity.mechanism);
+        // A comparator fed a second number says its name in place of its value.
+        const other = member.entity.mechanism!.type === 'compare' ? member.inputs.find(input => input.name === 'with')?.from : undefined;
+        const detail = other !== undefined && member.entity.mechanism!.type === 'compare' ? comparisonSummary(member.entity.mechanism, byId.get(other)?.entity.label ?? other) : mechanismSummary(member.entity.mechanism);
         nodes.push({
           id: node, label: member.entity.label, type: member.entity.mechanism!.type, role: member.role, backstage: member.entity.backstage === true, ...(detail ? { detail } : {}),
-          inputs: member.inputs, folded: member.folded, ...(member.output ? { output: member.output } : {}), group: index, column: at,
+          inputs: member.inputs, folded: member.folded, spare: member.spare, ...(member.output ? { output: member.output } : {}), group: index, column: at,
           x: WIRING.margin + at * (WIRING.node + WIRING.columnGap), y, w: WIRING.node, h,
         });
         ids.push(node);

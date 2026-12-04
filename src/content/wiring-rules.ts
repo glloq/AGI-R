@@ -57,7 +57,13 @@ export interface RuleAction {
 }
 export type RuleMode = 'replace' | 'and' | 'or';
 /** A number read as a yes/no: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
-export interface Comparison { readonly mode: 'equal' | 'at-least' | 'at-most' | 'between'; readonly value: number; readonly max?: number }
+export interface Comparison {
+  readonly mode: 'equal' | 'at-least' | 'at-most' | 'between';
+  readonly value: number;
+  readonly max?: number;
+  /** The entity whose number is compared with, in place of `value` (not for « entre »). */
+  readonly with?: string;
+}
 /** One condition of a rule: a source, and what is asked of it. */
 export interface RuleCondition {
   readonly source: RuleSource;
@@ -85,9 +91,11 @@ export interface RuleStep {
   readonly mode?: RuleMode;
 }
 export interface Rule {
-  /** One to four conditions. Several: yes/no only, joined by `join`. */
+  /** One to four conditions. Several: yes/no only, joined by `join` in one gate. */
   readonly conditions: readonly RuleCondition[];
   readonly join?: 'and' | 'or';
+  /** « Au moins N de ces conditions » (2 or more, fewer than the conditions): it takes the place of `join`. */
+  readonly atLeast?: number;
   readonly steps: readonly RuleStep[];
   /** « sinon »: what is done while the conditions do not hold. */
   readonly otherwise?: readonly RuleStep[];
@@ -266,10 +274,25 @@ export function writeRule<T extends RoomLike>(room: T, rule: Rule): RuleResult<T
       if (type !== 'number') refuse('« vaut », « au moins », « au plus » et « entre » ne valent que pour un nombre.');
       const { mode, value, max } = condition.compare;
       if (mode === 'between' && !(max !== undefined && max >= value)) refuse('« Entre » : la seconde valeur doit être au moins égale à la première.');
-      const mechanism = { type: 'compare', mode, value, ...(mode === 'between' ? { max } : {}) } as Extract<Mechanism, { type: 'compare' }>;
-      // The same question asked of the same number is one block.
-      const same = (other: Mechanism) => other.type === 'compare' && other.mode === mode && other.value === value && (mode !== 'between' || other.max === max) && !other.tolerance;
-      from = readerOf(next, from, 'compare', same) ?? through(from, 'compare', `${origin.label} ${comparisonSummary(mechanism)}`, mechanism);
+      const other = condition.compare.with === undefined ? undefined : next.entities.find(entity => entity.id === condition.compare!.with);
+      if (condition.compare.with !== undefined) {
+        // Two numbers compared with each other: the second one enters the comparator by `with`.
+        if (mode === 'between') refuse('« Entre » compare à deux valeurs écrites, pas à un autre nombre.');
+        if (!other?.mechanism || ports[other.mechanism.type].output !== 'number') refuse('Choisissez le nombre auquel comparer : un objet qui émet un nombre.');
+        if (other!.id === from) refuse('Un nombre ne se compare pas à lui-même.');
+        const mechanism = { type: 'compare', mode, value: 0 } as Extract<Mechanism, { type: 'compare' }>;
+        from = through(from, 'compare', `${origin.label} ${comparisonSummary(mechanism, other!.label)}`, mechanism);
+        const why = refusal(next, other!.id, from, 'with');
+        if (why) refuse(why);
+        next = connect(next, other!.id, from, 'with');
+      } else {
+        const mechanism = { type: 'compare', mode, value, ...(mode === 'between' ? { max } : {}) } as Extract<Mechanism, { type: 'compare' }>;
+        // The same question asked of the same number is one block.
+        const same = (item: Mechanism) => item.type === 'compare' && item.mode === mode && item.value === value && (mode !== 'between' || item.max === max) && !item.tolerance;
+        const free = (id: string) => !next.links.some(link => link.to === id && link.input === 'with');
+        const known = readerOf(next, from, 'compare', same);
+        from = known !== undefined && free(known) ? known : through(from, 'compare', `${origin.label} ${comparisonSummary(mechanism)}`, mechanism);
+      }
       type = 'boolean';
     }
     const asked = condition.negate === true || condition.times !== undefined || Boolean(condition.since);
@@ -339,14 +362,20 @@ export function writeRule<T extends RoomLike>(room: T, rule: Rule): RuleResult<T
     if (!rule.conditions.length || !rule.steps.length) return { refusal: 'Choisissez la source (« Quand »), puis l’action (« alors »).' };
     const signals = rule.conditions.map(signalOf);
     if (signals.length > 1 && signals.some(signal => signal.type !== 'boolean')) refuse('Plusieurs conditions : chacune doit être un oui/non (donnez une valeur à atteindre aux nombres).');
-    // Several conditions: a chain of gates, « toutes » or « au moins une ».
-    const word = rule.join === 'or' ? 'OU' : 'ET';
+    // Several conditions: one gate that takes them all (v28) — « toutes », « au moins une », « au moins N ».
     let from = signals[0]!.id;
     const type = signals[0]!.type;
     let subject = signals[0]!.subject;
-    for (const other of signals.slice(1)) {
-      const gate = add(block(next, rule.join === 'or' ? 'or' : 'and', entityOf(other.id).position, `${name(from)} ${word} ${name(other.id)}`));
-      next = connect(connect(next, from, gate, 'a'), other.id, gate, 'b');
+    if (signals.length > 4) refuse('Une règle prend au plus quatre conditions.');
+    if (rule.atLeast !== undefined && !(Number.isInteger(rule.atLeast) && rule.atLeast >= 2 && rule.atLeast < signals.length)) refuse('« Au moins N » : de 2 à une de moins que le nombre de conditions.');
+    if (signals.length > 1) {
+      if (new Set(signals.map(signal => signal.id)).size < signals.length) refuse('La même condition est écrite deux fois.');
+      const any = rule.atLeast !== undefined || rule.join === 'or';
+      const names = signals.map(signal => name(signal.id));
+      const label = rule.atLeast !== undefined ? `Au moins ${rule.atLeast} de ${signals.length} · ${names[0]}…` : names.join(any ? ' OU ' : ' ET ');
+      const gate = add(block(next, any ? 'or' : 'and', entityOf(signals.at(-1)!.id).position, label.length > 60 ? `${label.slice(0, 59)}…` : label,
+        rule.atLeast !== undefined ? ({ mechanism: { type: 'or', atLeast: rule.atLeast } } as Partial<Entity>) : {}));
+      signals.forEach((signal, index) => { next = connect(next, signal.id, gate, 'abcd'[index]!); });
       from = gate;
       subject = name(gate);
     }

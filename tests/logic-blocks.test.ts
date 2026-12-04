@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { migrateRoom, roomSchema, ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { automationBlocksRoom } from '../src/content/automation-blocks-lab';
+import { combinationsRoom } from '../src/content/combination-lab';
 import { withLabObjectives } from '../src/content/sandbox-objectives';
 import { World } from '../src/runtime/world';
 import { animatedRoom, light, logic, ticks, toggle } from './animation-helpers';
@@ -131,7 +132,7 @@ test('état du jeu : le niveau a commencé, une étape des objectifs est atteint
 });
 
 test('schéma v27 : une salle d’avant se relit à l’identique ; les réglages impossibles sont refusés en mots', () => {
-  expect(ROOM_SCHEMA_VERSION).toBe(27);
+  expect(ROOM_SCHEMA_VERSION).toBeGreaterThanOrEqual(27);
   const old = { ...parse([toggle('a'), logic('s', { type: 'sum' }), logic('n', { type: 'to-number' }), logic('t', { type: 'signal-timer', seconds: 2 }), logic('m', { type: 'latch', initial: true })],
     [{ from: 'a', to: 'm', input: 'set' }]), schemaVersion: 26 } as Record<string, unknown>;
   // As a v26 document was written: without the fields of v27.
@@ -141,7 +142,7 @@ test('schéma v27 : une salle d’avant se relit à l’identique ; les réglage
     return { ...entity, mechanism };
   });
   const room = roomSchema.parse(migrateRoom(old));
-  expect(room.schemaVersion).toBe(27);
+  expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   const kinds = Object.fromEntries(room.entities.flatMap(entity => (entity.mechanism ? [[entity.id, entity.mechanism]] : [])));
   expect(kinds.s).toEqual({ type: 'sum', operation: 'add' });
   expect(kinds.n).toEqual({ type: 'to-number', low: 0, high: 1 });
@@ -181,4 +182,86 @@ test('scène « automates » : chaque bloc fait ce que sa cellule annonce, et le
   expect([world.signalValue('speed'), world.signalValue('product'), on('product-lamp')]).toEqual([3, 6, true]);
   ticks(world, 2);
   expect([world.objectiveProgress?.complete, on('all-done'), on('done-lamp')]).toEqual([true, true, true]);
+});
+
+test('portes à quatre entrées (v28) : « c » et « d » comptent dès qu’elles sont reliées ; « au moins N » ; « une seule »', () => {
+  const sources = ['a', 'b', 'c', 'd'].map(id => toggle(id));
+  const wire = (to: string, inputs: string) => [...inputs].map(input => ({ from: input, to, input }));
+  const world = make(
+    [...sources, logic('all2', { type: 'and' }), logic('all3', { type: 'and' }), logic('all4', { type: 'and' }), logic('any4', { type: 'or' }),
+      logic('two3', { type: 'or', atLeast: 2 }), logic('three4', { type: 'or', atLeast: 3 }), logic('one3', { type: 'xor' }), logic('half', { type: 'and' })],
+    [...wire('all2', 'ab'), ...wire('all3', 'abc'), ...wire('all4', 'abcd'), ...wire('any4', 'abcd'), ...wire('two3', 'abc'), ...wire('three4', 'abcd'), ...wire('one3', 'abc'),
+      // `a` and `b` always count: with `b` left free the gate stays off, as before v28.
+      { from: 'a', to: 'half', input: 'a' }, { from: 'c', to: 'half', input: 'c' }],
+  );
+  const read = (on: string) => {
+    for (const id of 'abcd') world.force(id, on.includes(id));
+    ticks(world, 2);
+    return Object.fromEntries(['all2', 'all3', 'all4', 'any4', 'two3', 'three4', 'one3', 'half'].map(id => [id, world.signalValue(id) === true]));
+  };
+  expect(read('')).toEqual({ all2: false, all3: false, all4: false, any4: false, two3: false, three4: false, one3: false, half: false });
+  expect(read('a')).toEqual({ all2: false, all3: false, all4: false, any4: true, two3: false, three4: false, one3: true, half: false });
+  expect(read('ab')).toEqual({ all2: true, all3: false, all4: false, any4: true, two3: true, three4: false, one3: false, half: false });
+  expect(read('ac')).toEqual({ all2: false, all3: false, all4: false, any4: true, two3: true, three4: false, one3: false, half: false });
+  expect(read('abc')).toEqual({ all2: true, all3: true, all4: false, any4: true, two3: true, three4: true, one3: false, half: false });
+  expect(read('d')).toEqual({ all2: false, all3: false, all4: false, any4: true, two3: false, three4: false, one3: false, half: false });
+  expect(read('abcd')).toEqual({ all2: true, all3: true, all4: true, any4: true, two3: true, three4: true, one3: false, half: false });
+});
+
+test('comparateur à deux nombres (v28) : un nombre relié à « with » prend la place de la valeur écrite', () => {
+  const world = make(
+    [toggle('more'), logic('left', { type: 'to-number', low: 2, high: 5 }), logic('right', { type: 'to-number', low: 3, high: 3 }),
+      logic('ge', { type: 'compare', mode: 'at-least', value: 100 }), logic('le', { type: 'compare', mode: 'at-most', value: -100 }),
+      logic('eq', { type: 'compare', mode: 'equal', value: 100, tolerance: 1 }), logic('range', { type: 'compare', mode: 'between', value: 4, max: 6 }), logic('alone', { type: 'compare', mode: 'at-least', value: 5 })],
+    [{ from: 'more', to: 'left', input: 'in' },
+      ...['ge', 'le', 'eq', 'range'].flatMap(to => [{ from: 'left', to, input: 'in' }, { from: 'right', to, input: 'with' }]), { from: 'left', to: 'alone', input: 'in' }],
+  );
+  const read = () => Object.fromEntries(['ge', 'le', 'eq', 'range', 'alone'].map(id => [id, world.signalValue(id)]));
+  ticks(world, 2);
+  // 2 against 3: not at least, at most, equal within 1; « entre » keeps its own values; without `with`, the written value.
+  expect(read()).toEqual({ ge: false, le: true, eq: true, range: false, alone: false });
+  world.force('more', true);
+  ticks(world, 2);
+  // 5 against 3.
+  expect(read()).toEqual({ ge: true, le: false, eq: false, range: true, alone: true });
+});
+
+test('schéma v28 : une salle v27 se relit à l’identique ; « au moins N » est borné de 1 à 4', () => {
+  expect(ROOM_SCHEMA_VERSION).toBe(28);
+  const current = parse([toggle('a'), toggle('b'), logic('g', { type: 'or' }), logic('c', { type: 'compare', mode: 'equal', value: 2 })], [{ from: 'a', to: 'g', input: 'a' }, { from: 'b', to: 'g', input: 'b' }]);
+  const old = { ...current, schemaVersion: 27 };
+  expect(roomSchema.parse(migrateRoom(old))).toEqual(current);
+  const accepts = (mechanism: Record<string, unknown>) => roomSchema.safeParse(animatedRoom({ entities: [logic('x', mechanism)], links: [], animations: { clips: [], cameras: [] } })).success;
+  expect(accepts({ type: 'or', atLeast: 4 })).toBe(true);
+  expect(accepts({ type: 'or', atLeast: 5 })).toBe(false);
+  expect(accepts({ type: 'and', atLeast: 2 })).toBe(false);
+  // A v27 reader would refuse the new inputs: they exist from v28 on.
+  expect(roomSchema.safeParse({ ...current, links: [...current.links, { from: 'a', to: 'g', input: 'd' }] }).success).toBe(true);
+  expect(roomSchema.safeParse({ ...current, links: [...current.links, { from: 'a', to: 'g', input: 'e' }] }).success).toBe(false);
+});
+
+test('scène « combinaisons » : une seule, deux sur trois, les trois ; un nombre contre un autre', () => {
+  const world = new World(roomSchema.parse(withLabObjectives('combinaisons', combinationsRoom())));
+  const on = (id: string) => world.signalValue(id) === true;
+  const flip = (...ids: string[]) => {
+    for (const id of ['switch-a', 'switch-b', 'switch-c']) world.force(id, ids.includes(id));
+    ticks(world, 2);
+    return [on('single-lamp'), on('two-lamp'), on('all-door')];
+  };
+  expect(flip()).toEqual([false, false, false]);
+  expect(flip('switch-b')).toEqual([true, false, false]);
+  expect(flip('switch-a', 'switch-c')).toEqual([false, true, false]);
+  expect(flip('switch-a', 'switch-b', 'switch-c')).toEqual([false, true, true]);
+
+  // East: the button against a threshold of 2, then of 3.
+  const level = (value: number, high: boolean) => {
+    world.force('level-button', value); world.force('high-switch', high); ticks(world, 2);
+    return [world.signalValue('threshold'), on('enough-lamp')];
+  };
+  expect(level(1, false)).toEqual([2, false]);
+  expect(level(2, false)).toEqual([2, true]);
+  expect(level(2, true)).toEqual([3, false]);
+  expect(level(3, true)).toEqual([3, true]);
+  ticks(world, 2);
+  expect(world.objectiveProgress?.complete).toBe(true);
 });

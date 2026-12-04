@@ -105,3 +105,28 @@ test('ce qui semble inachevé est signalé avant l’essai, sans être une erreu
   // A room with nothing open says nothing.
   expect(wiringWarnings(room([], [{ from: 'a', to: 'lampe' }]))).toEqual([]);
 });
+
+test('portes larges et comparaison de deux nombres (v28) : trois conditions, « au moins N », « une seule », « autant que »', () => {
+  const wire = (to: string, inputs: string) => [...inputs].map(input => ({ from: input, to, input }));
+  const current = room([
+    block('tous', 'Tous', { type: 'and' }), block('deux', 'Deux', { type: 'or', atLeast: 2 }), block('seul', 'Seul', { type: 'xor' }), block('plein', 'Plein', { type: 'or', atLeast: 3 }),
+    block('jamais', 'Jamais', { type: 'or', atLeast: 3 }), block('fixe', 'Seuil', { type: 'to-number', low: 2, high: 2 }), block('plus', 'Plus', { type: 'compare', mode: 'at-least', value: 0 }),
+    block('dans', 'Dans', { type: 'and' }),
+  ], [
+    ...wire('tous', 'abc'), ...wire('deux', 'abc'), ...wire('seul', 'abc'), ...wire('plein', 'abc'), ...wire('jamais', 'ab'),
+    { from: 'cran', to: 'plus', input: 'in' }, { from: 'fixe', to: 'plus', input: 'with' }, { from: 'deux', to: 'dans', input: 'a' }, { from: 'plus', to: 'dans', input: 'b' },
+  ]);
+  const read = (id: string, negate = false) => conditionText(current, entity(current, id), negate);
+  expect(read('tous')).toBe('« Plaque » est actif et « Levier » est actif et « Bouton » est actif');
+  expect(read('tous', true)).toBe('« Plaque » est inactif ou « Levier » est inactif ou « Bouton » est inactif');
+  expect(read('deux')).toBe('au moins 2 de ces 3 conditions sont vraies : « Plaque » est actif, « Levier » est actif, « Bouton » est actif');
+  expect(read('deux', true)).toBe('moins de 2 de ces 3 conditions sont vraies : « Plaque » est actif, « Levier » est actif, « Bouton » est actif');
+  expect(read('seul')).toBe('une seule de ces 3 conditions est vraie : « Plaque » est actif, « Levier » est actif, « Bouton » est actif');
+  // « Au moins 3 » of three inputs is « toutes ».
+  expect(read('plein')).toBe('« Plaque » est actif et « Levier » est actif et « Bouton » est actif');
+  expect(read('plus')).toBe('« Manette » vaut au moins autant que « Seuil »');
+  expect(read('plus', true)).toBe('« Manette » vaut moins que « Seuil »');
+  // Inside another gate, the list keeps its brackets.
+  expect(read('dans')).toBe('(au moins 2 de ces 3 conditions sont vraies : « Plaque » est actif, « Levier » est actif, « Bouton » est actif) et « Manette » vaut au moins autant que « Seuil »');
+  expect(wiringWarnings(current).map(item => item.text)).toContain('« Jamais » demande 3 entrées actives et n’en a que 2 de reliées : il ne sera jamais actif.');
+});

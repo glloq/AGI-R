@@ -145,7 +145,8 @@ export class GraphView {
     const node = this.nodeAt(point);
     if (!node || node.id === from || !node.inputs.length) return undefined;
     const accepts = node.inputs.filter(input => !this.hooks.refusal(from, node.id, input.name));
-    const input = accepts.find(item => !item.from) ?? accepts[0] ?? node.inputs[0]!;
+    // A free input first, drawn or not (the next input of a gate), before replacing a wire.
+    const input = accepts.find(item => !item.from) ?? node.spare.find(item => !this.hooks.refusal(from, node.id, item.name)) ?? accepts[0] ?? node.inputs[0]!;
     return { id: node.id, input: input.name };
   }
   private curve(edge: WiringEdge): [number, number, number, number, number, number, number, number] | undefined {

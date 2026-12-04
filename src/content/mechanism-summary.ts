@@ -1,12 +1,16 @@
 import type { Entity, Mechanism } from './room';
+import { comparesWith } from './signal-migration';
 
 /** A number as an author writes it: at most three decimals, a French comma. */
 export const plainNumber = (value: number) => String(Number(value.toFixed(3))).replace('.', ',').replace('-', '−');
 export const plainSeconds = (value: number) => `${plainNumber(value)} s`;
 
-/** What a comparator asks of its number: « = 3 », « ≥ 3 », « 2 … 4 », « 1, 3 ou 5 ». */
-export function comparisonSummary(mechanism: Extract<Mechanism, { type: 'compare' }>): string {
-  const value = plainNumber(mechanism.value ?? 0);
+/**
+ * What a comparator asks of its number: « = 3 », « ≥ 3 », « 2 … 4 », « 1, 3 ou 5 ». `other`: the
+ * name of the number linked to its input `with`, which then stands for the value (« ≥ Total »).
+ */
+export function comparisonSummary(mechanism: Extract<Mechanism, { type: 'compare' }>, other?: string): string {
+  const value = other !== undefined && comparesWith(mechanism.mode) ? other : plainNumber(mechanism.value ?? 0);
   switch (mechanism.mode) {
     case 'equal': return `= ${value}${mechanism.tolerance ? ` ± ${plainNumber(mechanism.tolerance)}` : ''}`;
     case 'at-least': return `≥ ${value}`;
@@ -30,7 +34,7 @@ export function mechanismSummary(mechanism: Mechanism | undefined): string | und
   if (!mechanism) return undefined;
   switch (mechanism.type) {
     case 'and': return 'toutes';
-    case 'or': return 'au moins une';
+    case 'or': return (mechanism.atLeast ?? 1) > 1 ? `au moins ${mechanism.atLeast}` : 'au moins une';
     case 'xor': return 'une seule';
     case 'not': return 'le contraire';
     case 'compare': return comparisonSummary(mechanism);

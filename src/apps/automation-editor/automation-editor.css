@@ -141,3 +141,4 @@
 .auto-rule select { field-sizing: content; }
 .auto-rule select[data-auto-add] { max-width: 4.6em; color: var(--muted); }
 .auto-rule select[data-auto-join] { max-width: 4.6em; }
+.auto-rule select[data-auto-join][data-wide] { max-width: 11em; }

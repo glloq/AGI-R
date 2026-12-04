@@ -1,14 +1,17 @@
-import { signalOrder, type Mechanism, type Room } from '../content/room';
+import { gatePorts, signalOrder, type Mechanism, type Room } from '../content/room';
 import { defaultPositions, positionAt, type Positions } from '../content/positions';
-import { compareNumber, type Comparison } from '../content/signal-migration';
+import { compareNumber, comparesWith, type Comparison } from '../content/signal-migration';
 
 export type Signal = boolean | number;
 type ReadInput = (port: string) => Signal | undefined;
+/** True when something is linked to the input. */
+type WiredInput = (port: string) => boolean;
 type OperatorTable = {
-  [Kind in Mechanism['type']]?: (config: Extract<Mechanism, { type: Kind }>, read: ReadInput) => Signal | undefined;
+  [Kind in Mechanism['type']]?: (config: Extract<Mechanism, { type: Kind }>, read: ReadInput, wired: WiredInput) => Signal | undefined;
 };
 
 const number = (value: Signal | undefined) => Number(value ?? 0);
+
 /** Orientation (radians) of a turning part for the number it receives, by its positions (degrees). */
 const turn = (positions: Positions | undefined, value: Signal | undefined) =>
   typeof value === 'number' ? positionAt(positions ?? defaultPositions.turn, value) * Math.PI / 180
@@ -23,22 +26,34 @@ const share = (positions: Positions | undefined, fallback: Positions, value: Sig
  * is internal: the orientation of a mirror, lens, splitter or prism (radians), the share of a
  * slider's travel or of a diaphragm's opening (0–1), from the positions it declares.
  */
+/** How many inputs of a gate are on, of how many that count. */
+function gate(read: ReadInput, wired: WiredInput) {
+  const counted = gatePorts(wired);
+  return { on: counted.filter(port => read(port) === true).length, of: counted.length };
+}
+
 const operators: OperatorTable = {
   'boolean-select': (_, read) => read(read('select') === true ? 'b' : 'a') === true,
   'number-select': (_, read) => number(read(read('select') === true ? 'b' : 'a')),
   'to-number': ({ low, high }, read) => read('in') === true ? high : low,
   gear: ({ ratio, offset }, read) => number(read('in')) * ratio + offset,
   not: (_, read) => read('in') === false,
-  and: (_, read) => read('a') === true && read('b') === true,
-  or: (_, read) => read('a') === true || read('b') === true,
-  xor: (_, read) => (read('a') === true) !== (read('b') === true),
+  and: (_, read, wired) => { const { on, of } = gate(read, wired); return on === of; },
+  or: ({ atLeast }, read, wired) => gate(read, wired).on >= (atLeast ?? 1),
+  xor: (_, read, wired) => gate(read, wired).on === 1,
   sum: ({ operation }, read) => {
     const a = number(read('a')), b = number(read('b'));
     return operation === 'subtract' ? a - b : operation === 'multiply' ? a * b : operation === 'min' ? Math.min(a, b) : operation === 'max' ? Math.max(a, b) : a + b;
   },
-  compare: (comparison, read) => {
+  compare: (comparison, read, wired) => {
     const value = read('in');
-    return typeof value === 'number' && compareNumber(comparison as Comparison, value);
+    if (typeof value !== 'number') return false;
+    // A second number linked: it takes the place of the value written in the block (v28).
+    if (wired('with') && comparesWith(comparison.mode)) {
+      const other = read('with');
+      return typeof other === 'number' && compareNumber({ ...comparison, value: other } as Comparison, value);
+    }
+    return compareNumber(comparison as Comparison, value);
   },
   mirror: ({ positions }, read) => turn(positions, read('in')),
   lens: ({ positions }, read) => turn(positions, read('in')),
@@ -54,10 +69,10 @@ export function mirrorTilt(mechanism: Extract<Mechanism, { type: 'mirror' }>, va
 }
 
 function evaluateOperator<K extends Mechanism['type']>(
-  type: K, config: Extract<Mechanism, { type: K }>, read: ReadInput,
+  type: K, config: Extract<Mechanism, { type: K }>, read: ReadInput, wired: WiredInput,
 ) {
   const evaluate = operators[type];
-  return evaluate ? evaluate(config, read) : read('in');
+  return evaluate ? evaluate(config, read, wired) : read('in');
 }
 
 export class SignalGraph {
@@ -88,9 +103,10 @@ export class SignalGraph {
         const upstream = values.get(link.from);
         return upstream;
       };
+      const wired: WiredInput = port => links.some(link => link.input === port);
       const value = mechanism.type === 'receiver'
         ? receivers.has(id)
-        : outputs.get(id) ?? evaluateOperator(mechanism.type, mechanism, read);
+        : outputs.get(id) ?? evaluateOperator(mechanism.type, mechanism, read, wired);
       if (value !== undefined) values.set(id, value);
     }
     return values;

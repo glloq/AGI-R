@@ -2,7 +2,8 @@ import { logicMechanisms } from './asset-kit';
 import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { plainNumber, plainSeconds } from './mechanism-summary';
-import { ports, type Entity, type Mechanism, type Room } from './room';
+import { gatePorts, ports, type Entity, type Mechanism, type Room } from './room';
+import { comparesWith } from './signal-migration';
 import { inputName, wiringGraph } from './wiring-graph';
 
 /**
@@ -72,7 +73,14 @@ export function actionText(room: ReadRoom, entity: Pick<Entity, 'label' | 'mecha
 }
 
 /** What a comparator asks, in words: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
-export function comparisonWords(mechanism: Extract<Mechanism, { type: 'compare' }>, negate = false): string {
+export function comparisonWords(mechanism: Extract<Mechanism, { type: 'compare' }>, negate = false, other?: string): string {
+  // Two numbers compared with each other (v28): « vaut au moins autant que « Total » ».
+  if (other !== undefined && comparesWith(mechanism.mode)) {
+    const margin = mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : '';
+    if (mechanism.mode === 'equal') return `${negate ? 'ne vaut pas' : 'vaut'} autant que ${other}${margin}`;
+    if (mechanism.mode === 'at-least') return negate ? `vaut moins que ${other}` : `vaut au moins autant que ${other}`;
+    return negate ? `vaut plus que ${other}` : `vaut au plus autant que ${other}`;
+  }
   const value = plainNumber(mechanism.value ?? 0);
   const list = (mechanism.values ?? []).map(plainNumber);
   switch (mechanism.mode) {
@@ -116,17 +124,26 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
     return origin && emits(origin) === 'boolean' ? readCondition(room, origin, !negate, deeper) : plain;
   }
   if (mechanism.type === 'and' || mechanism.type === 'or' || mechanism.type === 'xor') {
-    const a = through('a');
-    const b = through('b');
-    if (!a || !b || (negate && mechanism.type === 'xor')) return plain;
+    // `a` and `b` always count; `c` and `d` once linked (v28).
+    const sources = gatePorts(port => through(port) !== undefined).map(through);
+    if (sources.some(item => !item) || (negate && mechanism.type === 'xor')) return plain;
+    const items = sources as Entity[];
+    const atLeast = mechanism.type === 'or' ? Math.min(mechanism.atLeast ?? 1, items.length) : mechanism.type === 'and' ? items.length : 0;
+    // « Au moins 2 parmi 3 » has no word between its parts: they are listed, never negated one by one.
+    if (mechanism.type === 'or' && atLeast > 1 && atLeast < items.length) {
+      const list = items.map(item => bracketed(readCondition(room, item, false, deeper))).join(', ');
+      return { text: `${negate ? `moins de ${atLeast}` : `au moins ${atLeast}`} de ces ${items.length} conditions sont vraies : ${list}`, joined: 'soit' };
+    }
     // « Not (A and B) » reads as « not A, or not B »: each side is negated and the word changes.
-    const word = mechanism.type === 'xor' ? 'soit' : (mechanism.type === 'and') !== negate ? 'et' : 'ou';
+    const all = mechanism.type === 'and' || (mechanism.type === 'or' && atLeast === items.length && atLeast > 1);
+    const word = mechanism.type === 'xor' ? 'soit' : all !== negate ? 'et' : 'ou';
     const side = (item: Entity) => {
       const said = readCondition(room, item, negate && mechanism.type !== 'xor', deeper);
       // Conditions joined by another word keep their brackets: « (A ou B) et C ».
       return said.joined && (said.joined !== word || word === 'soit') ? `(${said.text})` : said.text;
     };
-    return { text: word === 'soit' ? `soit ${side(a)}, soit ${side(b)} (pas les deux)` : `${side(a)} ${word} ${side(b)}`, joined: word };
+    if (word === 'soit') return { text: items.length > 2 ? `une seule de ces ${items.length} conditions est vraie : ${items.map(side).join(', ')}` : `soit ${side(items[0]!)}, soit ${side(items[1]!)} (pas les deux)`, joined: word };
+    return { text: items.map(side).join(` ${word} `), joined: word };
   }
   if (mechanism.type === 'signal-timer' && mechanism.mode !== 'repeat') {
     // A timer of a rule is read through: « depuis 3 s » for one that waits, « pendant 5 s » for one that lasts.
@@ -138,7 +155,8 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
   }
   if (mechanism.type === 'compare') {
     const origin = through('in');
-    if (origin && emits(origin) === 'number') return { text: `${quoted(origin.label)} ${comparisonWords(mechanism, negate)}` };
+    const other = through('with');
+    if (origin && emits(origin) === 'number') return { text: `${quoted(origin.label)} ${comparisonWords(mechanism, negate, other && emits(other) === 'number' ? quoted(other.label) : undefined)}` };
   }
   if (mechanism.type === 'sequence') {
     // The same input every time: « trois fois ».
@@ -272,6 +290,11 @@ export function wiringWarnings(room: ReadRoom): WiringWarning[] {
     for (const group of needed[mechanism.type] ?? []) {
       if (group.some(input => driven(entity.id, input))) continue;
       out.push({ id: entity.id, text: `${name} : ${group.length > 1 ? `aucune de ses entrées « ${group.map(inputName).join(' », « ')} » n’est reliée` : `son entrée « ${inputName(group[0]!)} » n’est pas reliée`}.` });
+    }
+    if (mechanism.type === 'or' && (mechanism.atLeast ?? 1) > 1) {
+      // « Au moins 3 » of two inputs can never hold.
+      const linked = gatePorts(port => driven(entity.id, port)).filter(port => driven(entity.id, port)).length;
+      if (linked >= 2 && linked < mechanism.atLeast!) out.push({ id: entity.id, text: `${name} demande ${mechanism.atLeast} entrées actives et n’en a que ${linked} de reliées : il ne sera jamais actif.` });
     }
     if (mechanism.type === 'sequence') {
       const open = [...new Set(mechanism.steps)].filter(step => !driven(entity.id, step));

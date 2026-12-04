@@ -1,6 +1,6 @@
 # 42. Guide de l'auteur : câbler une salle dans l'atelier « Automatiser »
 
-Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0065](adr/0065-atelier-automatiser.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
+Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0065](adr/0065-atelier-automatiser.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
@@ -17,6 +17,7 @@ En édition, dans la barre du haut : **Automatiser** (à côté de « Construire
 - **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Turquoise : signal oui/non. Ambre : nombre ou cran. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
 - **Une bande** = une **énigme** : un groupe d'objets reliés entre eux, nommé d'après ce qu'il commande. La bande « Non reliés » range les objets qui ont un port mais aucun fil. Le menu **Énigme** n'affiche qu'une bande.
 - **Un contrôleur d'animation** ne montre que « démarrer » et « arrêter », plus ce qui est relié ; la ligne « + 6 autres commandes » rappelle le reste (remettre à zéro, pause, autoriser, inverser, vitesse, avancement). Le bouton **Toutes les entrées**, à droite de la barre, les déplie pour y tirer un fil ; la phrase « Quand… alors… » les propose toujours.
+- **Une porte « Combiner »** a jusqu'à quatre entrées (a, b, c, d) ; elle ne montre que **a**, **b** et celles qui ont un fil. Un fil relâché sur le corps de la porte ouvre l'entrée suivante. De même, un **comparateur** ne montre son entrée « comparé à » que si un nombre y est relié — et il écrit alors le nom de ce nombre à la place d'une valeur (« ≥ Seuil »). Un bloc **Ordre** ne montre que les entrées que ses pas nomment, et « remettre à zéro ». **Toutes les entrées** les déplie toutes.
 - **Un clic sur un nœud** sélectionne l'objet dans la vue et dans l'arborescence, et ouvre ses réglages à droite. Dans l'autre sens, sélectionner un objet dans la vue ou l'arborescence amène le graphe sur son nœud.
 
 Vous ne placez pas les nœuds : la disposition est calculée, et se refait quand le câblage change.
@@ -48,9 +49,10 @@ La barre au-dessus du graphe se lit comme une phrase :
 | Un **nombre** (levier, sélecteur, compteur, calcul) | **par sa valeur** | — : le nombre commande une entrée nombre telle quelle |
 | | **vaut** · **vaut au moins** · **vaut au plus** | la valeur à atteindre (« quand le levier vaut 3 ») |
 | | **est entre** | les deux valeurs |
+| | **vaut autant que…** · **vaut au moins autant que…** · **vaut au plus autant que…** | **l'autre nombre**, choisi dans une liste (« quand le levier vaut au moins autant que le seuil ») |
 | Une **animation** | **est terminée** · **n'est pas terminée** · **est en cours** · **n'est pas en cours** | — |
 
-Un nombre comparé à une valeur devient un oui/non : il peut alors ouvrir une porte, allumer une lampe, entrer dans une phrase à plusieurs conditions.
+Un nombre comparé à une valeur — ou à un autre nombre — devient un oui/non : il peut alors ouvrir une porte, allumer une lampe, entrer dans une phrase à plusieurs conditions.
 
 ### Allonger la phrase : le menu « + … »
 
@@ -60,7 +62,7 @@ Un nombre comparé à une valeur devient un oui/non : il peut alors ouvrir une p
 
 | Dans « + … » | Ce que cela ajoute | Limites |
 |---|---|---|
-| **et une condition** · **ou une condition** | une source de plus, avec son état. Le mot (« et », « ou ») vaut pour toute la phrase : le changer sur une condition le change sur toutes | quatre conditions ; chacune doit être un oui/non (donnez une valeur à atteindre aux nombres) |
+| **et une condition** · **ou une condition** | une source de plus, avec son état. Le mot (« et », « ou ») vaut pour toute la phrase : le changer sur une condition le change sur toutes. À partir de **trois** conditions, la liste du mot propose aussi **ou — 2 au moins** (et **3 au moins** avec quatre conditions) : « deux de ces trois plaques suffisent » | quatre conditions, toutes différentes ; chacune doit être un oui/non (donnez une valeur à atteindre aux nombres) |
 | **pendant… (une durée)** | l'action dure ce temps à chaque déclenchement, même si la condition retombe (« ouvrir la porte pendant 5 s ») | action oui/non |
 | **et le garder (pour de bon)** | une fois déclenchée, l'action reste (« allumer et le garder ») | action oui/non |
 | **en l'inversant à chaque fois** | chaque déclenchement change l'état : allumé au premier passage, éteint au second | action oui/non |
@@ -85,9 +87,11 @@ La phrase n'est pas un second langage : elle écrit des **blocs** et des **fils*
 | Quand une animation **est terminée** | un **lecteur d'état** (« Fin · nom ») ; « est en cours » se lit sur le contrôleur s'il existe |
 | Quand … **est inactif**, **n'est pas** … | un **inverseur** (« Inverse · nom »), une fois par source |
 | Quand … **vaut**, **vaut au moins**, **vaut au plus**, **est entre** | un **comparateur**, nommé par ce qu'il demande (« Levier = 3 », « Total ≥ 3 ») ; la même question posée au même nombre reprend le même bloc |
+| Quand … **vaut (au moins, au plus) autant que** un autre nombre | un **comparateur** dont l'entrée « comparé à » reçoit l'autre nombre (« Levier ≥ Seuil ») |
 | Quand … **a été déclenché N fois** | un bloc **Ordre** réglé sur N fois le même pas (« 3 fois · nom ») |
 | … **depuis** N s | un bloc **Temps** réglé « après la durée » (« Depuis 3 s · nom ») |
-| A **et** B, A **ou** B (plusieurs conditions) | une porte par condition ajoutée (« A ET B », « A OU B ») |
+| A **et** B **et** C, A **ou** B **ou** C (plusieurs conditions) | **une seule porte**, quel que soit le nombre de conditions, une entrée par condition (« A ET B ET C », « A OU B ») |
+| **ou — N au moins** | la même porte, réglée sur le nombre d'entrées qu'il faut (« Au moins 2 de 3 · A… ») |
 | … **pendant** N s | un bloc **Temps** réglé « pendant la durée » (« Pendant 5 s · nom ») |
 | … **et le garder** | un bloc **Retenir**, la condition sur son entrée « mémoriser » (« Garde · cible ») |
 | … **en l'inversant à chaque fois** | un bloc **Retenir**, la condition sur son entrée « inverser » (« Bascule · cible ») |
@@ -114,11 +118,16 @@ Trois choses à savoir sur les animations :
 | « Sinon » ne vaut que pour une condition oui/non | Même remède |
 | « pendant », « et le garder » et « en inversant » ne valent que pour une action oui/non | Une entrée nombre se règle par « à X sinon Y » |
 | « N fois » : de 2 à 16 fois | — |
+| Une règle prend au plus quatre conditions | Écrivez-en une partie vers un bloc, puis reprenez ce bloc comme source |
+| La même condition est écrite deux fois | Retirez l'une des deux (le **×**) |
+| « Au moins N » : de 2 à une de moins que le nombre de conditions | « au moins 1 » est « ou », « toutes » est « et » : choisissez ce mot-là |
+| Choisissez le nombre auquel comparer | La liste à côté de « autant que… » est restée vide |
+| Un nombre ne se compare pas à lui-même · « Entre » compare à deux valeurs écrites, pas à un autre nombre | — |
 | Cette règle existe déjà | Rien à faire : le fil est déjà là |
 
 ## Relier : le fil
 
-Appuyez sur le point de sortie d'un nœud, tirez, relâchez sur une entrée. Pendant le geste, les entrées qui ne conviennent pas s'estompent ; survolez-en une et la barre d'état dit pourquoi. Relâcher sur le corps d'un nœud prend sa première entrée libre qui convient.
+Appuyez sur le point de sortie d'un nœud, tirez, relâchez sur une entrée. Pendant le geste, les entrées qui ne conviennent pas s'estompent ; survolez-en une et la barre d'état dit pourquoi. Relâcher sur le corps d'un nœud prend sa première entrée libre qui convient ; sur une porte « Combiner » dont les entrées montrées sont prises, c'est l'entrée suivante (c, puis d) qui s'ouvre.
 
 Ce qui est refusé, et quoi faire :
 
@@ -135,13 +144,13 @@ Entre une action et une réaction, on met des **blocs**. La barre les range en c
 
 | Famille | Bloc | Pour dire | Variantes, réglages |
 |---|---|---|---|
-| **Conditions** | **Combiner** | « il faut les deux », « l'un suffit », « un seul des deux » | Toutes (ET) · Au moins une (OU) · Une seule |
+| **Conditions** | **Combiner** | « il faut les trois », « l'un suffit », « deux sur trois suffisent », « un seul » | Toutes (ET) · Au moins une (OU) · Au moins 2 · Une seule. De deux à quatre entrées |
 | | **Inverser (NON)** | « quand ce n'est pas… » | — |
 | **Mémoire** | **Retenir** | « une fois déclenché, ça reste » ; « à chaque appui, ça change » | Entrées : *mémoriser*, *remettre à zéro*, *inverser* |
 | | **Ordre** | « A puis B puis C » ; « trois fois » | Dans l'ordre · Trois fois (les pas se règlent à droite) |
 | | **Compter** | « 3 fusibles posés sur 5 », un score | Entrées : *compter +1*, *compter −1*, *remettre à zéro*. Réglages : minimum, maximum, « reboucle » |
 | **Temps** | **Temps** | « rester 3 s sur la plaque » ; « ouvert pendant 5 s » ; « clignote toutes les 2 s » | Après N s · Pendant N s · Toutes les N s |
-| **Nombres** | **Comparer** | « le levier est au cran 3 », « le total vaut au moins 3 » | Égal, au moins, au plus, entre, l'un de |
+| **Nombres** | **Comparer** | « le levier est au cran 3 », « le total vaut au moins 3 », « le levier vaut autant que le seuil » | Égal, au moins, au plus, entre, l'un de. Entrée *comparé à* : un autre nombre à la place de la valeur écrite |
 | | **Calculer** | « la somme vaut 7 », « l'écart », « le plus grand des deux » | A + B · A − B · A × B · le plus petit · le plus grand |
 | | **Valeur** | « la vitesse vaut 0,8 si…, sinon 0,2 » ; un nombre fixe | Valeur si actif, valeur sinon |
 | | **Choisir** | « l'une ou l'autre, selon un oui/non » | Entre deux nombres · Entre deux oui/non |
@@ -163,7 +172,15 @@ Un bloc ne s'insère que s'il convient au fil : un comparateur lit un nombre, il
 
 Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné, ses réglages à droite. Pour qu'il soit visible du joueur, décochez « En coulisses » dans l'inspecteur ([guide des animations § 7](40-guide-animations.md#blocs-logiques--en-scène-ou-en-coulisses)).
 
-**Changer un « Combiner » sur place.** Sélectionnez une porte ET, OU ou « une seule » : une liste apparaît dans la barre (« Toutes », « Au moins une », « Une seule »). Le bloc change de règle, ses fils restent ; un nom comme « Porte ET » ou « A ET B » suit.
+**Changer un « Combiner » sur place.** Sélectionnez une porte ET, OU ou « une seule » : une liste apparaît dans la barre (« Toutes », « Au moins une », « Au moins 2 », « Au moins 3 », « Une seule »). Le bloc change de règle, ses fils restent ; un nom comme « Porte ET » ou « A ET B » suit. Le nombre d'entrées qu'il faut se règle aussi à droite, dans l'inspecteur (« Entrées actives qu'il faut », de 1 à 4).
+
+**Combiner, de deux à quatre entrées.** Les entrées **a** et **b** comptent toujours : une porte « Toutes » dont **b** n'a pas de fil n'est jamais active. Les entrées **c** et **d** ne comptent qu'une fois reliées. « Toutes » demande toutes celles qui comptent ; « Au moins N », N d'entre elles ; « Une seule », exactement une. La scène **« Combiner et comparer »** du Lab (`?scene=combinaisons`) montre les trois lectures de trois interrupteurs, et un bouton à crans comparé à un seuil qui bouge.
+
+![La scène « Combiner et comparer » relue en phrases](assets/automatiser/12-combiner.jpg)
+
+**Comparer deux nombres.** Un fil sur l'entrée **comparé à** d'un comparateur réglé « égal », « au moins » ou « au plus » remplace la valeur écrite : le bloc compare ses deux entrées. La tolérance d'« égal » reste celle du bloc. « Entre » et « l'un de » gardent leurs valeurs écrites. L'entrée est repliée tant qu'elle est libre : pour y tirer un fil, relâchez le second nombre sur le corps du comparateur (sa première entrée étant prise), dépliez **Toutes les entrées**, ou écrivez « vaut autant que… » dans la phrase.
+
+![« vaut au plus autant que… » dans la phrase](assets/automatiser/13-autant-que.jpg)
 
 Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »).
 
@@ -198,6 +215,8 @@ Le bouton **Règles**, à droite de la barre, remplace le graphe par la liste de
 ![La vue « Règles »](assets/automatiser/09-regles.jpg)
 
 > Quand (« Plaque » est actif et « Levier » est inactif) depuis 2 s : Allumer « Lampe » pendant 5 s
+>
+> Quand au moins 2 de ces 3 conditions sont vraies : « Plaque A » est actif, « Plaque B » est actif, « Plaque C » est actif : Ouvrir « Porte »
 
 - **Cliquez une phrase** : le graphe revient, son fil est sélectionné — prêt à être coupé, ou à recevoir un bloc.
 - **À vérifier**, en tête, liste ce qui semble inachevé ; le nombre est rappelé en pastille sur le bouton. Cliquez une ligne : le bloc est montré dans le graphe.
@@ -211,6 +230,7 @@ Ce que « À vérifier » signale :
 | « X » attend l'entrée « … », que rien ne commande : l'ordre ne peut pas être fait | Un bloc « Ordre » dont un pas n'a pas de fil |
 | « X » : son entrée n'est pas reliée, il ne se déclenchera jamais | Un bloc « Temps » (après, pendant) sans source |
 | « X » ne commande rien : son résultat ne sert à aucune règle | Un bloc dont la sortie n'est lue ni par un fil ni par un objectif |
+| « X » demande N entrées actives et n'en a que M de reliées : il ne sera jamais actif | Une porte « Au moins 3 » qui n'a que deux fils |
 
 Ce sont des **remarques**, pas des erreurs : la salle se joue quand même. Un bloc « Temps » réglé « toutes les N s » sans entrée n'est pas signalé (il tourne dès le début du niveau, c'est voulu), ni le contrôleur d'une animation dont personne ne lit la sortie.
 
@@ -274,7 +294,9 @@ La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Aju
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
 - **Modifier une règle depuis sa phrase** : la vue « Règles » se lit, elle ne s'édite pas. Le Studio ne retient pas qu'une phrase a posé tel bloc ; il relit le câblage tel qu'il est.
 - **Mélanger « et » et « ou » dans une même phrase** (« A et (B ou C) ») : écrivez d'abord « B ou C » vers un bloc, ou posez la porte par la palette, puis reprenez-la comme source. La vue « Règles » sait relire ces montages, avec des parenthèses.
-- Dire « au moins 2 parmi 3 » : il faut additionner des « Valeur » et comparer. Étudié dans [docs/43](43-etude-blocs-et-palette.md) (lot AT-12, non fait). Une phrase à quatre conditions pose trois portes à deux entrées, pas une porte à quatre entrées.
+- Plus de quatre conditions dans une phrase, ou plus de quatre entrées sur une porte : enchaînez deux portes.
+- Comparer un nombre à un autre avec « entre » ou « l'un de » : ces deux modes gardent leurs valeurs écrites.
+- Compter les entrées actives comme un **nombre** (« combien de plaques sont pressées ? ») : « Au moins N » répond par oui ou non. Pour un total, additionnez des blocs « Valeur ».
 - Plus d'une action après « sinon », ou une durée différente par action demandée d'un seul geste : « + … » règle la dernière action ; les autres se changent ensuite, chacune par son menu.
 - Remettre à zéro un « N fois » depuis la phrase : le bloc « Ordre » qu'elle pose a une entrée « remettre à zéro », mais c'est à vous d'y tirer un fil. Pour un total qui se lit comme un nombre, ou qui redescend, posez un bloc « Compter ».
 - Réutiliser un bloc de temps, un compte ou une mémoire : chaque règle pose les siens. Sont partagés : l'inverseur d'une source, le comparateur qui pose la même question au même nombre, le contrôleur et le lecteur d'état d'une animation.

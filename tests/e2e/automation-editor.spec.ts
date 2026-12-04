@@ -80,7 +80,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   const menu = page.locator('[data-auto-menu]');
   await expect(page.locator('[data-auto-palette] button:visible')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres', 'Jeu']);
   await page.locator('[data-auto-family="conditions"]').click();
-  await expect(menu.getByRole('menuitem')).toHaveText([/^Toutes \(ET\)/, /^Au moins une \(OU\)/, /^Une seule/, /^Inverser \(NON\)/]);
+  await expect(menu.getByRole('menuitem')).toHaveText([/^Toutes \(ET\)/, /^Au moins une \(OU\)/, /^Au moins 2/, /^Une seule/, /^Inverser \(NON\)/]);
   await expect(menu.locator('[data-auto-where]')).toHaveText('« Interrupteur de la lampe » sélectionné : le bloc se branche à sa sortie s’il convient.');
   await expect(menu.locator('[data-auto-block="not"]')).toHaveAttribute('data-how', 'append');
   await page.keyboard.press('Escape');
@@ -520,7 +520,7 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   await expect(page.locator('[data-auto-palette] button:visible')).toHaveCount(1);
   await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
   await expect(menu.locator('.auto-menu-family')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres', 'Jeu']);
-  await expect(menu.getByRole('menuitem')).toHaveCount(19);
+  await expect(menu.getByRole('menuitem')).toHaveCount(20);
   expect((await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(72);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   await page.keyboard.press('ArrowDown');
@@ -647,7 +647,7 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   const second = page.locator('[data-auto-term="when"][data-index="1"]');
   await second.locator('[data-auto-from]').selectOption('total');
   // A number: it commands by its value, or becomes a yes/no by a value to reach.
-  await expect(second.locator('[data-auto-when] option')).toHaveText(['par sa valeur', 'vaut', 'vaut au moins', 'vaut au plus', 'est entre']);
+  await expect(second.locator('[data-auto-when] option')).toHaveText(['par sa valeur', 'vaut', 'vaut au moins', 'vaut au plus', 'est entre', 'vaut autant que…', 'vaut au moins autant que…', 'vaut au plus autant que…']);
   await expect(second.locator('[data-auto-compared]')).toBeHidden();
   await second.locator('[data-auto-when]').selectOption('at-least');
   await second.locator('[data-auto-value]').fill('5');
@@ -777,4 +777,140 @@ test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fo
   await expect(why).toBeHidden();
   await page.locator('[data-auto-big]').click();
   await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-auto-large', '');
+});
+
+test('atelier « Automatiser » : portes à plus de deux entrées, « au moins 2 », un nombre comparé à un autre, fil lâché sur une porte', async ({ page }, testInfo) => {
+  await openAtelier(page, 'combinaisons');
+  const { graph, ports, values, press } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const undo = page.locator('[data-edit-undo]');
+  const rules = page.locator('[data-auto-rules]');
+  const read = page.locator('[data-auto-read]');
+  const details = async () => {
+    await graph.dispatchEvent('diagnostic');
+    return JSON.parse((await graph.getAttribute('data-details'))!) as Record<string, string>;
+  };
+  await expect(graph).toHaveAttribute('data-nodes', '14');
+  await expect(graph).toHaveAttribute('data-edges', '16');
+  await expect(graph).toHaveAttribute('data-groups', '2');
+  // 0. A gate says its rule, a comparator the number it is compared with; a free fourth input is folded.
+  expect(await details()).toMatchObject({ two: 'au moins 2', single: 'une seule', all: 'toutes', enough: '≥ Seuil : 2 ou 3' });
+  expect(Object.keys((await ports()).two!.in)).toEqual(['a', 'b', 'c']);
+  expect(Object.keys((await ports()).enough!.in)).toEqual(['in', 'with']);
+  await read.click();
+  await expect(rules.locator('[data-auto-sentence]')).toHaveText([
+    'Quand au moins 2 de ces 3 conditions sont vraies : « Interrupteur A » est actif, « Interrupteur B » est actif, « Interrupteur C » est actif : Allumer « Voyant « deux sur trois » »',
+    'Quand une seule de ces 3 conditions est vraie : « Interrupteur A » est actif, « Interrupteur B » est actif, « Interrupteur C » est actif : Allumer « Voyant « une seule » »',
+    'Quand « Interrupteur A » est actif et « Interrupteur B » est actif et « Interrupteur C » est actif : Ouvrir « Porte « les trois » »',
+    'Quand « Bouton à trois crans » vaut au moins autant que « Seuil : 2 ou 3 » : Allumer « Voyant « assez haut » »',
+  ]);
+  await shot(page, testInfo, '12-combiner');
+  await read.click();
+  await expect(rules).toBeHidden();
+
+  // 1. A wire dropped on a gate whose shown inputs are taken: it opens the next one.
+  const at = async ([x, y]: readonly number[]) => {
+    const box = (await graph.boundingBox())!;
+    return [box.x + x!, box.y + y!] as const;
+  };
+  let places = await ports();
+  // (The gate « une seule » is the source: it stands in sight, where the second puzzle is below the fold.)
+  const [x1, y1] = await at(places.single!.out!);
+  const [x2, y2] = await at([places.two!.out![0] - 60, places.two!.out![1]]);
+  await page.mouse.move(x1, y1);
+  await page.mouse.down();
+  await page.mouse.move((x1 + x2) / 2, (y1 + y2) / 2, { steps: 4 });
+  await page.mouse.move(x2, y2, { steps: 4 });
+  await page.mouse.up();
+  await expect(graph).toHaveAttribute('data-edges', '17');
+  await expect(status).toContainText('(d)');
+  places = await ports();
+  expect(Object.keys(places.two!.in)).toEqual(['a', 'b', 'c', 'd']);
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-edges', '16');
+
+  // 2. « Combiner » on the node: how many inputs it takes, without touching a wire.
+  const combine = page.locator('[data-auto-combine]');
+  await selectEntity(page, 'two');
+  await expect(combine).toHaveValue('or:2');
+  await expect(combine.locator('option')).toHaveCount(5);
+  await combine.selectOption('or:3');
+  await expect(status).toContainText('Ses fils n’ont pas changé.');
+  expect((await details()).two).toBe('au moins 3');
+  let room = await exportRoom(page) as unknown as { entities: { id: string; backstage?: boolean; mechanism?: { type: string; atLeast?: number; mode?: string } }[]; links: { from: string; to: string; input: string }[] };
+  expect(room.entities.find(entity => entity.id === 'two')!.mechanism).toEqual({ type: 'or', atLeast: 3 });
+  await undo.click();
+  expect((await details()).two).toBe('au moins 2');
+
+  // 3. The sentence: three conditions, two of which are enough — one gate, not a chain.
+  const first = page.locator('[data-auto-term="when"]').first();
+  const step = page.locator('[data-auto-term="do"]').first();
+  await first.locator('[data-auto-from]').selectOption('switch-a');
+  await page.locator('[data-auto-add]').selectOption('or');
+  const second = page.locator('[data-auto-term="when"][data-index="1"]');
+  await second.locator('[data-auto-from]').selectOption('switch-b');
+  // « Au moins N » needs a third condition to mean something.
+  await expect(second.locator('[data-auto-join] option')).toHaveText(['et', 'ou']);
+  await page.locator('[data-auto-add]').selectOption('or');
+  const third = page.locator('[data-auto-term="when"][data-index="2"]');
+  await third.locator('[data-auto-from]').selectOption('high-switch');
+  await expect(second.locator('[data-auto-join] option')).toHaveText(['et', 'ou', 'ou — 2 au moins']);
+  await second.locator('[data-auto-join]').selectOption('least-2');
+  await expect(third.locator('[data-auto-join]')).toHaveValue('least-2');
+  await step.locator('[data-auto-to]').selectOption('single-lamp/in');
+  await step.locator('[data-auto-gate]').selectOption('replace');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand au moins 2 de ces 3 conditions sont vraies : « Interrupteur A » est actif, « Interrupteur B » est actif, « Interrupteur « seuil haut » » est actif : Allumer « Voyant « une seule » », à la place de « Une seule » (bloc ajouté en coulisses : « Au moins 2 de 3 · Interrupteur A… »). Ctrl+Z pour revenir.');
+  await expect(graph).toHaveAttribute('data-nodes', '15');
+  room = await exportRoom(page) as unknown as typeof room;
+  const made = room.entities.filter(entity => entity.backstage && !['two', 'single', 'all', 'threshold', 'enough'].includes(entity.id));
+  expect(made.map(entity => entity.mechanism)).toEqual([{ type: 'or', atLeast: 2 }]);
+  expect(room.links.filter(link => link.to === made[0]!.id)).toEqual([
+    { from: 'switch-a', to: made[0]!.id, input: 'a' }, { from: 'switch-b', to: made[0]!.id, input: 'b' }, { from: 'high-switch', to: made[0]!.id, input: 'c' },
+  ]);
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '14');
+
+  // 4. The sentence: a number against another number.
+  await first.locator('[data-auto-from]').selectOption('level-button');
+  await expect(first.locator('[data-auto-other]')).toBeHidden();
+  await first.locator('[data-auto-when]').selectOption('at-most-as');
+  await expect(first.locator('[data-auto-other]')).toBeVisible();
+  await expect(first.locator('[data-auto-compared]')).toBeHidden();
+  await expect(first.locator('[data-auto-other] option')).toHaveText(['Choisir un nombre…', 'Seuil : 2 ou 3']);
+  await first.locator('[data-auto-other]').selectOption('threshold');
+  await step.locator('[data-auto-to]').selectOption('single-lamp/in');
+  await step.locator('[data-auto-gate]').selectOption('replace');
+  await shot(page, testInfo, '13-autant-que');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Bouton à trois crans » vaut au plus autant que « Seuil : 2 ou 3 » : Allumer « Voyant « une seule » »');
+  room = await exportRoom(page) as unknown as typeof room;
+  const compared = room.entities.filter(entity => entity.backstage && entity.mechanism?.type === 'compare' && entity.id !== 'enough');
+  expect(compared.map(entity => entity.mechanism!.mode)).toEqual(['at-most']);
+  expect(room.links.filter(link => link.to === compared[0]!.id)).toEqual(expect.arrayContaining([
+    { from: 'level-button', to: compared[0]!.id, input: 'in' }, { from: 'threshold', to: compared[0]!.id, input: 'with' },
+  ]));
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '14');
+
+  // 5. In play: one switch, then two, then three; the button against the threshold that moves.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  const lit = async () => { const now = await values(); return [now['single-lamp'], now['two-lamp'], now['all-door']]; };
+  await press('switch-a');
+  await expect.poll(lit).toEqual(['actif', 'inactif', 'inactif']);
+  await press('switch-c');
+  await expect.poll(lit).toEqual(['inactif', 'actif', 'inactif']);
+  await press('switch-b');
+  await expect.poll(lit).toEqual(['inactif', 'actif', 'actif']);
+  await expect.poll(async () => (await values())['enough-lamp']).toBe('inactif');
+  // The button emits a number: it is held at cran 2, the threshold while its switch is down.
+  await press('level-button');
+  const strip = page.locator('[data-auto-node]');
+  await strip.locator('[data-auto-number]').fill('2');
+  await strip.getByRole('button', { name: 'Tenir' }).click();
+  await expect.poll(async () => (await values())['enough-lamp']).toBe('actif');
+  // The threshold rises to 3: cran 2 is no longer enough.
+  await press('high-switch');
+  await expect.poll(async () => (await values())['enough-lamp']).toBe('inactif');
 });

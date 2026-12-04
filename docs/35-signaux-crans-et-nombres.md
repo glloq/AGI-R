@@ -169,3 +169,5 @@ Toutes les propositions sont acceptées.
 - **Oui/non en nombre** devient **Valeur** (`to-number.low`, `high`) : 0 et 1 par défaut ; sans fil sur son entrée, un nombre fixe.
 - **Compteur de signaux** (`count`), nouveau : +1 ou −1 à chaque déclenchement, remise au minimum, bornes ou rebouclage. La seule mémoire de nombre.
 - Référence des champs : [docs/10](10-mecanismes.md). Scène : « Temps, mémoire et nombres » (`?scene=automates`).
+
+**Schéma v28 (2026-12-04, lot AT-12, [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md)).** Le comparateur reçoit une seconde entrée facultative, `with` : un nombre qui y est relié remplace la valeur écrite pour « égal », « au moins » et « au plus » (« le levier vaut au moins autant que le seuil »). Les portes `and`, `or`, `xor` prennent jusqu'à quatre entrées, et `or` un réglage `atLeast` (« au moins N »). Les salles existantes se lisent à l'identique. Scène : « Combiner et comparer » (`?scene=combinaisons`).

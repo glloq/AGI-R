@@ -43,8 +43,8 @@ const markup = `
       <button type="button" class="has-icon" data-auto-family="" aria-haspopup="menu" aria-expanded="false" aria-label="Ajouter un bloc" title="Ajouter un bloc logique : conditions, mémoire, temps, nombres">${icon('plus')}<span>Bloc</span></button>
     </span>
     <div class="auto-menu" data-auto-menu role="menu" aria-label="Blocs" hidden></div>
-    <select data-auto-combine aria-label="Ce bloc est actif quand" title="Ce bloc « Combiner » est actif quand : toutes ses entrées, au moins une, ou une seule" hidden>
-      <option value="and">Toutes (ET)</option><option value="or">Au moins une (OU)</option><option value="xor">Une seule</option>
+    <select data-auto-combine aria-label="Ce bloc est actif quand" title="Ce bloc « Combiner » est actif quand : toutes ses entrées, au moins une, au moins deux ou trois, ou une seule" hidden>
+      <option value="and">Toutes (ET)</option><option value="or">Au moins une (OU)</option><option value="or:2">Au moins 2</option><option value="or:3">Au moins 3</option><option value="xor">Une seule</option>
     </select>
     <button type="button" class="has-icon" data-auto-cut disabled title="Couper le fil sélectionné (Suppr)">${icon('chainOff')}<span>Couper le fil</span></button>
     <span class="auto-spring"></span>
@@ -173,7 +173,9 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   /** A wire pulled in the graph: the same rule, from an output to the input it was dropped on. */
   function wire(from: string, to: string, input: string) {
     const source = bar.sources.find(item => item.entity === from);
-    const type = full.nodes.find(node => node.id === to)?.inputs.find(item => item.name === input)?.type;
+    const target = full.nodes.find(node => node.id === to);
+    // The folded inputs count too: a wire dropped on a gate opens its next one.
+    const type = [...target?.inputs ?? [], ...target?.spare ?? []].find(item => item.name === input)?.type;
     if (!source || !type) return report(type ? 'Cet objet n’émet pas de signal.' : 'Cet objet n’a pas cette entrée.');
     write({ conditions: [{ source }], steps: [{ action: { key: `${to}/${input}`, label: '', group: 'object', type, entity: to, input } }] });
   }
@@ -469,7 +471,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     if (editing) closeWhy();
     const gate = editing ? editor.selection?.mechanism?.type : undefined;
     combineSelect.hidden = !isGate(gate);
-    if (isGate(gate)) combineSelect.value = gate;
+    if (isGate(gate)) {
+      const least = editor.selection?.mechanism?.type === 'or' ? editor.selection.mechanism.atLeast ?? 1 : 1;
+      combineSelect.value = gate === 'or' && least > 1 ? `or:${Math.min(3, least)}` : gate;
+    }
     bar.sync();
     syncCut();
     const chosen = editing ? editor.selection?.id : undefined;
@@ -561,8 +566,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     const current = room();
     const picked = editor.selection;
     if (!current || !picked || !editor.editing || !isGate(picked.mechanism?.type)) return;
-    const kind = combineSelect.value as GateKind;
-    if (commit(switchGate(current, picked.id, kind), picked.id)) report(`« ${label(picked.id)} » est maintenant actif quand ${kind === 'and' ? 'toutes ses entrées le sont' : kind === 'or' ? 'au moins une de ses entrées l’est' : 'une seule de ses entrées l’est'}. Ses fils n’ont pas changé.`);
+    const [kind, count] = combineSelect.value.split(':') as [GateKind, string | undefined];
+    const least = Number(count ?? 1);
+    const says = kind === 'and' ? 'toutes ses entrées le sont' : kind === 'xor' ? 'une seule de ses entrées l’est' : least > 1 ? `au moins ${least} de ses entrées le sont` : 'au moins une de ses entrées l’est';
+    if (commit(switchGate(current, picked.id, kind, least), picked.id)) report(`« ${label(picked.id)} » est maintenant actif quand ${says}. Ses fils n’ont pas changé.`);
   };
   for (const button of paletteBar.querySelectorAll<HTMLButtonElement>('button')) button.onclick = () => openMenu(button);
   menu.onkeydown = event => {

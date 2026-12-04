@@ -251,14 +251,17 @@ const wide = () => roomSchema.parse(animatedRoom({
 }));
 const pick = (current: ReturnType<typeof wide>, key: string) => ruleActions(current, source(current, 'a'), { indirect: true }).find(item => item.key === key)!;
 
-test('plusieurs conditions, plusieurs actions : une chaîne de portes, la condition dite une fois', () => {
+test('plusieurs conditions, plusieurs actions : une seule porte les prend toutes, la condition dite une fois', () => {
   const current = wide();
   const result = done(writeRule(current, {
     conditions: [{ source: source(current, 'a') }, { source: source(current, 'b'), negate: true }, { source: source(current, 'c') }], join: 'and',
     steps: [{ action: pick(current, 'lampe/in') }, { action: pick(current, 'spot/in'), during: 2 }],
   }));
-  expect(result.text).toBe('Quand « Plaque » est actif et « Bouton » est inactif et « Clé » est actif : Allumer « Lampe » ; Allumer « Spot » pendant 2 s (4 blocs ajoutés en coulisses). Ctrl+Z pour revenir.');
-  expect(result.made.map(entity => entity.mechanism?.type)).toEqual(['not', 'and', 'and', 'signal-timer']);
+  expect(result.text).toBe('Quand « Plaque » est actif et « Bouton » est inactif et « Clé » est actif : Allumer « Lampe » ; Allumer « Spot » pendant 2 s (blocs ajoutés en coulisses : « Inverse · Bouton », « Plaque ET Inverse · Bouton ET Clé », « Pendant 2 s · Plaque ET Inverse · Bouton ET Clé »). Ctrl+Z pour revenir.');
+  expect(result.made.map(entity => entity.mechanism?.type)).toEqual(['not', 'and', 'signal-timer']);
+  // One gate, its three inputs taken in the order of the sentence.
+  const gate = result.made[1]!.id;
+  expect(result.room.links.filter(link => link.to === gate).map(link => link.input)).toEqual(['a', 'b', 'c']);
   expect(result.made.every(entity => entity.backstage)).toBe(true);
   expect(result.focus).toBe('lampe');
   const world = new World(roomSchema.parse(result.room));
@@ -340,4 +343,46 @@ test('ce que la source commande déjà n’est plus proposé, sauf quand des blo
   const lever = source(current, 'cran');
   expect(ruleActions(current, lever).map(item => item.key)).not.toContain('lampe/in');
   expect(ruleActions(current, lever, { yesNo: true }).map(item => item.key)).toEqual(expect.arrayContaining(['lampe/in', 'spot/in', 'tapis/in', 'tapis/speed']));
+});
+
+test('« au moins N » de ces conditions : une porte OU réglée, relue en une phrase ; refus hors bornes', () => {
+  const current = wide();
+  const conditions = ['a', 'b', 'c'].map(key => ({ source: source(current, key) }));
+  const result = done(writeRule(current, { conditions, atLeast: 2, steps: [{ action: pick(current, 'lampe/in') }] }));
+  expect(result.made.map(entity => entity.mechanism)).toEqual([{ type: 'or', atLeast: 2 }]);
+  expect(result.text).toBe('Quand au moins 2 de ces 3 conditions sont vraies : « Plaque » est actif, « Bouton » est actif, « Clé » est actif : Allumer « Lampe » (bloc ajouté en coulisses : « Au moins 2 de 3 · Plaque… »). Ctrl+Z pour revenir.');
+  const world = new World(roomSchema.parse(result.room));
+  world.force('a', true); ticks(world, 3);
+  expect(world.active('lampe')).toBe(false);
+  world.force('c', true); ticks(world, 3);
+  expect(world.active('lampe')).toBe(true);
+  world.force('a', false); ticks(world, 3);
+  expect(world.active('lampe')).toBe(false);
+
+  expect(writeRule(current, { conditions, atLeast: 3, steps: [{ action: pick(current, 'lampe/in') }] })).toEqual({ refusal: '« Au moins N » : de 2 à une de moins que le nombre de conditions.' });
+  expect(writeRule(current, { conditions: [conditions[0]!, conditions[0]!], join: 'and', steps: [{ action: pick(current, 'lampe/in') }] })).toEqual({ refusal: 'La même condition est écrite deux fois.' });
+});
+
+test('comparer un nombre à un autre : le second entre dans le comparateur par « with »', () => {
+  const base = wide();
+  const current = roomSchema.parse({ ...base, entities: [...base.entities, { ...logic('seuil', { type: 'to-number', low: 2, high: 2 }, [2, 0.1, -2]), label: 'Seuil' }] });
+  const lever = source(current, 'cran');
+  const result = done(writeRule(current, { conditions: [{ source: lever, compare: { mode: 'at-least', value: 0, with: 'seuil' } }], steps: [{ action: pick(current, 'lampe/in') }] }));
+  expect(result.text).toBe('Quand « Manette » vaut au moins autant que « Seuil » : Allumer « Lampe » (bloc ajouté en coulisses : « Manette ≥ Seuil »). Ctrl+Z pour revenir.');
+  const block = result.made[0]!.id;
+  expect(result.room.links.filter(link => link.to === block).map(link => [link.from, link.input])).toEqual([['cran', 'in'], ['seuil', 'with']]);
+  // Its node says what it compares with, and shows the second input once it is linked.
+  const node = wiringGraph(result.room).nodes.find(item => item.id === block)!;
+  expect([node.detail, node.inputs.map(input => input.name)]).toEqual(['≥ Seuil', ['in', 'with']]);
+  const world = new World(roomSchema.parse(result.room));
+  ticks(world, 3);
+  expect(world.active('lampe')).toBe(false);
+  world.force('cran', 2); ticks(world, 3);
+  expect(world.active('lampe')).toBe(true);
+
+  const refused = (compare: { mode: 'at-least' | 'between'; value: number; max?: number; with: string }) =>
+    writeRule(current, { conditions: [{ source: lever, compare }], steps: [{ action: pick(current, 'lampe/in') }] });
+  expect(refused({ mode: 'at-least', value: 0, with: 'cran' })).toEqual({ refusal: 'Un nombre ne se compare pas à lui-même.' });
+  expect(refused({ mode: 'at-least', value: 0, with: 'a' })).toEqual({ refusal: 'Choisissez le nombre auquel comparer : un objet qui émet un nombre.' });
+  expect(refused({ mode: 'between', value: 1, max: 2, with: 'seuil' })).toEqual({ refusal: '« Entre » compare à deux valeurs écrites, pas à un autre nombre.' });
 });

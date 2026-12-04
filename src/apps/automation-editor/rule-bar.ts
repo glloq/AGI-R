@@ -16,7 +16,7 @@ export interface RuleBarHost {
 export type RuleBar = ReturnType<typeof mountRuleBar>;
 
 /** What a state asks the author to type after it. */
-type Ask = 'since' | 'times' | 'value' | 'between';
+type Ask = 'since' | 'times' | 'value' | 'between' | 'other';
 /** One thing that can be said of a subject: « est actif », « vaut au moins… », « est terminée ». */
 interface State { readonly value: string; readonly text: string; readonly source: RuleSource; readonly negate?: boolean; readonly ask?: Ask; readonly mode?: Comparison['mode'] }
 /** What stands after « Quand »: an object or an animation, then the states it can be in. */
@@ -28,6 +28,7 @@ const MISSING = 'Choisissez la source (« Quand »), puis l’action (« alors �
 const amounts = `
   <label class="auto-field auto-amount" data-auto-timed hidden>depuis <input type="number" data-auto-since min="0" max="120" step="0.5" placeholder="0" title="La condition doit avoir duré ce temps (vide ou 0 : tout de suite). Une minuterie est créée en coulisses"> s</label>
   <label class="auto-field auto-amount" data-auto-counted hidden><input type="number" data-auto-times min="2" max="16" step="1" value="3" title="Vrai à partir de la Nᵉ fois (de 2 à 16). Un bloc « Ordre » est créé en coulisses"> fois</label>
+  <select data-auto-other aria-label="Nombre auquel comparer" title="L’autre nombre : il entre dans le comparateur à la place d’une valeur écrite" hidden></select>
   <label class="auto-field auto-amount" data-auto-compared hidden><input type="number" data-auto-value step="any" value="1" aria-label="Valeur à atteindre" title="La valeur à atteindre. Un comparateur est créé en coulisses"><span data-auto-upto hidden> et <input type="number" data-auto-max step="any" value="2" aria-label="Valeur haute"></span></label>`;
 const firstCondition = `
   <span class="auto-term" data-auto-term="when">
@@ -35,7 +36,7 @@ const firstCondition = `
     <select data-auto-when aria-label="Condition" title="Ce qui est demandé à la source. Les blocs qu’il faut (inverseur, comparateur, minuterie, compte) sont créés en coulisses" hidden></select>${amounts}
   </span>`;
 const moreCondition = `
-  <select data-auto-join aria-label="Avec la condition précédente" title="Toutes les conditions (et), ou au moins une (ou) : le même mot pour toute la phrase"><option value="and">et</option><option value="or">ou</option></select>
+  <select data-auto-join aria-label="Avec la condition précédente" title="Toutes les conditions (et), au moins une (ou), ou au moins deux ou trois d’entre elles : le même choix pour toute la phrase, une seule porte en coulisses"></select>
   <select data-auto-from aria-label="Autre source"></select>
   <select data-auto-when aria-label="Condition" hidden></select>${amounts}
   <button type="button" class="auto-drop" data-auto-drop aria-label="Retirer cette condition" title="Retirer cette condition">×</button>`;
@@ -75,6 +76,7 @@ interface ConditionTerm {
   readonly times: HTMLInputElement;
   readonly value: HTMLInputElement;
   readonly max: HTMLInputElement;
+  readonly other: HTMLSelectElement;
   readonly join?: HTMLSelectElement;
 }
 interface StepTerm {
@@ -125,6 +127,9 @@ function subjectsOf(sources: readonly RuleSource[]): Subject[] {
         { value: 'value', text: 'par sa valeur', source }, { value: 'equal', text: 'vaut', source, ask: 'value', mode: 'equal' },
         { value: 'at-least', text: 'vaut au moins', source, ask: 'value', mode: 'at-least' }, { value: 'at-most', text: 'vaut au plus', source, ask: 'value', mode: 'at-most' },
         { value: 'between', text: 'est entre', source, ask: 'between', mode: 'between' },
+        // Against another number of the room, in place of a written value.
+        { value: 'equal-to', text: 'vaut autant que…', source, ask: 'other', mode: 'equal' }, { value: 'at-least-as', text: 'vaut au moins autant que…', source, ask: 'other', mode: 'at-least' },
+        { value: 'at-most-as', text: 'vaut au plus autant que…', source, ask: 'other', mode: 'at-most' },
       );
     }
   }
@@ -145,7 +150,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   const linkButton = q<HTMLButtonElement>(root, '[data-auto-link]');
   const conditionOf = (element: HTMLElement): ConditionTerm => ({
     root: element, from: q(element, '[data-auto-from]'), when: q(element, '[data-auto-when]'), since: q(element, '[data-auto-since]'),
-    times: q(element, '[data-auto-times]'), value: q(element, '[data-auto-value]'), max: q(element, '[data-auto-max]'),
+    times: q(element, '[data-auto-times]'), value: q(element, '[data-auto-value]'), max: q(element, '[data-auto-max]'), other: q(element, '[data-auto-other]'),
     ...(element.querySelector('[data-auto-join]') ? { join: q<HTMLSelectElement>(element, '[data-auto-join]') } : {}),
   });
   const stepOf = (element: HTMLElement, kind: 'do' | 'else'): StepTerm => ({
@@ -162,6 +167,8 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   let others: RuleAction[] = [];
   let listed = '';
   let join: 'and' | 'or' = 'and';
+  /** « Au moins N de ces conditions »: it takes the place of the word, from three conditions on. */
+  let atLeast: number | undefined;
   /** How long the action holds was asked (« + … »): the choice then stands after each action. */
   let held = false;
 
@@ -219,14 +226,34 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   function show() {
     const editing = host.editing();
     const boolean = yesNo();
+    // « Au moins N » needs more conditions than N.
+    if (atLeast !== undefined && atLeast >= conditions.length) atLeast = undefined;
     for (const term of conditions) {
       const state = stateOf(term);
       q(term.root, '[data-auto-timed]').hidden = state?.ask !== 'since';
       q(term.root, '[data-auto-counted]').hidden = state?.ask !== 'times';
       q(term.root, '[data-auto-compared]').hidden = state?.ask !== 'value' && state?.ask !== 'between';
       q(term.root, '[data-auto-upto]').hidden = state?.ask !== 'between';
+      // The other number: every source that emits one, but the one compared.
+      term.other.hidden = state?.ask !== 'other';
+      if (!term.other.hidden) {
+        const kept = term.other.value;
+        const numbers = sources.filter(source => source.type === 'number' && source.entity !== undefined && source.entity !== state?.source.entity);
+        // Rebuilt only when the list changed: an open list is left alone.
+        const listed = numbers.map(source => `${source.entity}=${source.subject}`).join('|');
+        if (term.other.dataset.listed !== listed) {
+          term.other.dataset.listed = listed;
+          term.other.replaceChildren(option(numbers.length ? 'Choisir un nombre…' : 'Aucun autre nombre', ''), ...numbers.map(source => option(source.subject, source.entity!)));
+          if (numbers.some(source => source.entity === kept)) term.other.value = kept;
+        }
+      }
       term.from.disabled = !editing;
-      if (term.join) term.join.value = join;
+      if (term.join) {
+        const words: [string, string][] = [['and', 'et'], ['or', 'ou'], ...Array.from({ length: Math.max(0, conditions.length - 2) }, (_, index): [string, string] => [`least-${index + 2}`, `ou — ${index + 2} au moins`])];
+        if (term.join.options.length !== words.length) term.join.replaceChildren(...words.map(([value, text]) => option(text, value)));
+        term.join.value = atLeast !== undefined ? `least-${atLeast}` : join;
+        term.join.toggleAttribute('data-wide', atLeast !== undefined);
+      }
     }
     for (const term of steps) {
       const action = actionOf(term);
@@ -270,8 +297,13 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     if (state.mode) {
       const value = number(term.value);
       const max = state.mode === 'between' ? number(term.max) : undefined;
-      if (value === undefined || (state.mode === 'between' && max === undefined)) return state.mode === 'between' ? 'Donnez les deux valeurs entre lesquelles le nombre doit être.' : 'Donnez la valeur à atteindre.';
-      compare = { mode: state.mode, value, ...(max !== undefined ? { max } : {}) };
+      if (state.ask === 'other') {
+        if (!term.other.value) return 'Choisissez le nombre auquel comparer.';
+        compare = { mode: state.mode, value: 0, with: term.other.value };
+      } else {
+        if (value === undefined || (state.mode === 'between' && max === undefined)) return state.mode === 'between' ? 'Donnez les deux valeurs entre lesquelles le nombre doit être.' : 'Donnez la valeur à atteindre.';
+        compare = { mode: state.mode, value, ...(max !== undefined ? { max } : {}) };
+      }
     }
     return {
       source: state.source, ...(state.negate ? { negate: true } : {}), ...(since ? { since } : {}), ...(compare ? { compare } : {}),
@@ -314,7 +346,12 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     const term = conditionOf(element);
     conditions.push(term);
     fillSubjects(term);
-    term.join!.onchange = () => { join = term.join!.value === 'or' ? 'or' : 'and'; sync(); };
+    term.join!.onchange = () => {
+      const chosen = term.join!.value;
+      atLeast = chosen.startsWith('least-') ? Number(chosen.slice(6)) : undefined;
+      if (atLeast === undefined) join = chosen === 'or' ? 'or' : 'and';
+      sync();
+    };
     wireCondition(term);
     q<HTMLButtonElement>(element, '[data-auto-drop]').onclick = () => drop(term);
     sync();
@@ -339,6 +376,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   function wireCondition(term: ConditionTerm) {
     term.from.onchange = () => { fillStates(term); sync(); };
     term.when.onchange = sync;
+    term.other.onchange = sync;
   }
   function wireStep(term: StepTerm) {
     term.to.onchange = () => {
@@ -355,6 +393,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     conditions.length = 1;
     steps.length = 1;
     join = 'and';
+    atLeast = undefined;
     held = false;
     steps[0]!.hold.value = 'while';
   }
@@ -383,7 +422,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     const all = then as RuleStep[];
     const otherwise = all.filter((_, index) => steps[index]!.kind === 'else');
     const rule: Rule = {
-      conditions: when as RuleCondition[], ...(conditions.length > 1 ? { join } : {}),
+      conditions: when as RuleCondition[], ...(conditions.length > 1 ? (atLeast !== undefined ? { atLeast } : { join }) : {}),
       steps: all.filter((_, index) => steps[index]!.kind === 'do'), ...(otherwise.length ? { otherwise } : {}),
     };
     if (host.write(rule)) { reset(); sync(); }

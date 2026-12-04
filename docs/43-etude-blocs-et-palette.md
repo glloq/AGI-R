@@ -1,6 +1,6 @@
 # 43. Étude : de quels blocs l'automatisme a-t-il besoin, et comment les présenter
 
-Date : 2026-12-04. Statut : **étude validée par le concepteur le 2026-12-04** (points 1 à 5 du § 8). Faits : les lots AT-8, AT-9, AT-10 et AT-11 (§ 10, schéma v27). Non fait, à la demande : AT-12. Les § 1 à 9 gardent le texte de l'étude ; les écarts de l'implémentation sont au § 10. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
+Date : 2026-12-04. Statut : **étude validée par le concepteur le 2026-12-04** (points 1 à 5 du § 8). Faits : les lots AT-8, AT-9, AT-10 et AT-11 (§ 10, schéma v27), puis AT-12 (§ 11, schéma v28), lancé par le concepteur après les lots AT-13 à AT-15. Les § 1 à 9 gardent le texte de l'étude ; les écarts de l'implémentation sont au § 10. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
 
 ## 1. La demande
 
@@ -192,7 +192,7 @@ Conséquence pour la palette : **du côté des réactions, aucun bloc n'est à a
 | **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase. **Fait** (§ 10) | v27, compatible | Moyenne |
 | **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] ». **Fait** (§ 10) | v27 | Moyenne |
 | **AT-11** | **État du jeu** : début, objectif atteint. **Fait** (§ 10) | v27 ; recoupe AT-5 | Petite |
-| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N ». **Non fait** : attend un retour d'usage (décision 4) | à décider | Moyenne |
+| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N », comparer deux nombres. **Fait** (§ 11) | v28, compatible | Moyenne |
 
 Chaque lot avec moteur livre sa scène de qualification (une salle par bloc nouveau, dans le catalogue du Lab), ses tests et sa page du guide.
 
@@ -239,7 +239,7 @@ Onze entrées en cinq familles et une à part, dix-neuf choix en tout. La phrase
 
 ### 10.2 Les besoins du § 3, recomptés
 
-Les lignes 11, 12, 13, 16, 17, 18, 19 et 20 se font en un bloc, joué dans le moteur (`tests/logic-blocks.test.ts`) : 18 besoins sur 20 à 0 ou 1 bloc, comme annoncé au § 4.3. Restent à plus d'un bloc les lignes 14 et 15 (AT-12, non fait).
+Les lignes 11, 12, 13, 16, 17, 18, 19 et 20 se font en un bloc, joué dans le moteur (`tests/logic-blocks.test.ts`) : 18 besoins sur 20 à 0 ou 1 bloc, comme annoncé au § 4.3. Restaient à plus d'un bloc les lignes 14 et 15 : voir le § 11.
 
 ### 10.3 Écarts et corrections
 
@@ -251,4 +251,32 @@ Les lignes 11, 12, 13, 16, 17, 18, 19 et 20 se font en un bloc, joué dans le mo
 - **La phrase crée un bloc par règle** : deux règles « depuis 3 s » sur la même source posent deux blocs « Temps ».
 - **« Régler à » ne dit pas l'unité** : la valeur est le nombre brut attendu par l'entrée (un cran, une vitesse).
 - **Coût mesuré** (Node, cette machine, test jetable non conservé) : un pas de simulation de la scène de qualification coûte 2,4 µs avec ses dix blocs logiques, 0,9 à 1,4 µs sans eux — de l'ordre de 0,1 µs par bloc et par pas, pour un pas de 33 ms. Dans l'atelier, la scène (23 nœuds, 16 fils) se dessine en 0,5 à 0,6 ms. Rien n'est mesuré sur un ancien PC.
+
+## 11. AT-12 : portes de deux à quatre entrées, « au moins N », comparer deux nombres
+
+Fait le 2026-12-04, schéma **v28**, à la demande du concepteur (« continuer les améliorations et capacités des nœuds »), sans le retour d'usage que la décision 4 du § 8 attendait : aucun auteur n'a encore essayé l'atelier. Décision : [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md). Scène de qualification : « Combiner et comparer » (`?scene=combinaisons`). Essais et mesures : [STATUS](STATUS.md).
+
+| Ce qui change | Données | Ce qui ne change pas |
+|---|---|---|
+| « Combiner » prend les entrées `a` à `d` | `and`, `or`, `xor` : ports `c` et `d`, comptés une fois reliés | `a` et `b` comptent toujours : une salle v27 se joue à l'identique |
+| « Au moins N » | `or.atLeast`, entier de 1 à 4, facultatif | Absent : 1, soit le « ou » d'avant |
+| « Une seule » sur trois ou quatre entrées | `xor` : exactement une entrée active | À deux entrées : le « ou exclusif » d'avant |
+| Comparer deux nombres | `compare` : port `with`, facultatif | Sans fil sur `with` : la valeur écrite. « Entre » et « l'un de » l'ignorent |
+
+Aucun type de bloc n'est ajouté. La palette gagne une variante (« Au moins 2 » sous « Combiner ») : onze entrées, **vingt** choix.
+
+**Les deux besoins qui restaient chers (§ 3, lignes 14 et 15).**
+
+| # | Besoin | Avant | Après |
+|---|---|---|---|
+| 14 | Au moins 2 parmi 3 | 3 « Valeur » + 2 « Calculer » + 1 « Comparer » : 6 blocs | **1 bloc** (« Combiner », au moins 2) |
+| 15 | Code à trois molettes | 3 comparateurs + 2 ET : 5 blocs | 3 comparateurs + 1 ET à trois entrées : **4 blocs** |
+
+Les vingt besoins du § 3 tiennent donc en 0 ou 1 bloc, sauf le code à trois molettes, qui garde un comparateur par molette.
+
+**Écarts.**
+
+- **Le nœud ne montre pas ses entrées libres au-delà de `b`** : une porte posée a deux lignes, comme avant ; elle grandit quand on y relie un troisième fil (lâché sur le corps du nœud, ou par « Toutes les entrées »). Sans cela, chaque porte des salles existantes aurait pris deux lignes vides.
+- **« Au moins N » est un réglage de `or`, pas un type** : il se choisit dans la palette, dans la liste « Combiner » de la barre, ou dans l'inspecteur. Un `or` qui demande plus d'entrées qu'il n'en a de reliées est signalé dans « À vérifier ».
+- **La phrase pose une seule porte** pour deux à quatre conditions (une chaîne de portes à deux entrées avant).
 

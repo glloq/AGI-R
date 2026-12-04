@@ -175,5 +175,21 @@ describe('diagnostic « pourquoi » du graphe de signaux (ADR 0050)', () => {
     const lit = explain(scene, reader({ door: true, eye: true }), 'door')!;
     expect(whyLines(scene, lit, () => { throw new Error('non demandé'); })).toHaveLength(2);
   });
+  it('« au moins N » : dit combien d’entrées doivent encore changer, et ne compte pas « c » et « d » tant qu’elles sont libres', () => {
+    const wide = {
+      entities: [entity('lamp', { type: 'lamp' }), entity('two', { type: 'or', atLeast: 2 }), entity('p', { type: 'switch' }), entity('q', { type: 'switch' }), entity('r', { type: 'switch' }), entity('s', { type: 'switch' })],
+      links: [link('two', 'lamp'), link('p', 'two', 'a'), link('q', 'two', 'b'), link('r', 'two', 'c')],
+    };
+    const off = explain(wide, reader({ lamp: false, two: false, p: false, q: false, r: false }), 'lamp')!.inputs[0]!.node!;
+    // Three inputs count, none is on: two of the three must change.
+    expect(off.inputs.map(input => input.port)).toEqual(['a', 'b', 'c']);
+    expect(off.need).toBe(2);
+    expect(whyLines(wide as unknown as Room, explain(wide, reader({ lamp: false, two: false, p: false, q: false, r: false }), 'lamp')!).map(line => line.text).join('\n')).toContain('(2 des entrées signalées suffisent)');
+    const one = explain(wide, reader({ lamp: false, two: false, p: true, q: false, r: false }), 'lamp')!.inputs[0]!.node!;
+    expect(one.need).toBe('any');
+    // To turn it off while all three are on: two of them must drop.
+    const on = explain(wide, reader({ lamp: true, two: true, p: true, q: true, r: true }), 'lamp', false)!.inputs[0]!.node!;
+    expect(on.need).toBe(2);
+  });
 });
 
