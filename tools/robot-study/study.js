@@ -213,15 +213,17 @@ window.exportGlb = async (design, pose) => {
  * est une hypothèse (docs/41).
  */
 const AGIR_R1 = {
-  chassis: ['Cube001', 'Cube006'], tube: 'Cylinder002', rod: 'Cylinder003', head: ['Cylinder'],
+  // Noms du fichier AGIR_R1v3.glb (4e envoi). `upper` = [barre du bras, bloc d'épaule],
+  // `fore` = [barre de l'avant-bras, main, poignet].
+  chassis: ['Cube001'], tube: 'Cylinder002', rod: 'Cylinder003', head: ['Cylinder'],
   sides: [
-    { sign: 1, thigh: 'Cube002', shinUp: 'Cube018', upper: ['Cube011', 'Cube012'], fore: ['Cube010', 'Cube004'] },
-    { sign: -1, thigh: 'Cube005', shinUp: 'Cube008', upper: ['Cube014', 'Cube016'], fore: ['Cube015', 'Cube013'] },
+    { sign: 1, thigh: 'Cube002', shinUp: 'Cube018', upper: ['Cube012', 'Cube020'], fore: ['Cube013', 'Cube011', 'Cube014'] },
+    { sign: -1, thigh: 'Cube005', shinUp: 'Cube008', upper: ['Cube010', 'Cube016'], fore: ['Cube009', 'Cube006', 'Cube015'] },
   ],
 };
 async function poseHumanoid(model, options = {}) {
   const { Box3, Matrix4 } = await import('three');
-  const { knee = 3, neck = 4.3, spread = 7 } = options;
+  const { knee = 3, neck = 4.3, spread = 12 } = options;
   model.updateMatrixWorld(true);
   const get = name => model.getObjectByName(name);
   const verts = name => {
