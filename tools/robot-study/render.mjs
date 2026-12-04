@@ -15,6 +15,7 @@ for (const design of ['AB1', 'AB2', 'AB3']) for (const sheet of ['evolution', 'p
 jobs.push(['comparatif', '', 'mix'], ['lisibilite', '', 'mix']);
 // Rig R2 (2e retour du 2026-12-04).
 for (const design of ['R2', 'R2o']) for (const sheet of ['evolution', 'planche', 'bras', 'jambes']) jobs.push([sheet, design]);
+jobs.push(['epaule', 'R2']);
 jobs.push(['comparatif', '', 'r2'], ['lisibilite', '', 'r2']);
 const only = process.argv.slice(2);
 
@@ -29,7 +30,7 @@ for (const [sheet, design, set] of jobs) {
   const name = design ? `${sheet}-${design}` : set ? `${sheet}-${set}` : sheet;
   if (only.length && !only.some(o => name.includes(o))) continue;
   await page.goto(`http://localhost:5199/tools/robot-study/index.html?sheet=${sheet}&design=${design}${set ? `&set=${set}` : ''}`);
-  await page.waitForFunction(() => document.title === 'prêt', null, { timeout: 180000 });
+  await page.waitForFunction(() => document.title === 'prêt', null, { timeout: Number(process.env.SHEET_TIMEOUT ?? 180000) });
   const data = await page.evaluate(() => document.getElementById('out').toDataURL('image/png'));
   await writeFile(`${out}${name}.png`, Buffer.from(data.split(',')[1], 'base64'));
   console.log(name);

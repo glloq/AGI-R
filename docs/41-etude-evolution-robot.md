@@ -58,8 +58,8 @@ Axes du rig R2 et étape qui les libère (courses du modèle d’étude, à rég
 | Tangage de la tête | `PIVOT_Tete_Tangage` | rotation X | ±45° (réduit tête rentrée) | 0 |
 | Sortie de la tête | `SLIDE_Tete_Lacet` | glissière Y | 0 à 12 cm | 1 |
 | Lacet de la tête | `SLIDE_Tete_Lacet` | rotation Y | ±90°, seulement tête sortie | 1 |
-| Épaule, écart | `PIVOT_Epaule_L/R` | rotation Y | −5° à 20° | 5 |
-| Épaule, lever | `PIVOT_Epaule_L/R` | rotation X | 0 à 200°, par le haut | 5 |
+| Épaule, moyeu | `PIVOT_Epaule_L/R` | rotation X | char : 0 à 192° par le haut ; debout : +30° (arrière) à −170° (levé devant) | 5 |
+| Épaule, écartement | `PIVOT_Ecart_L/R` (porté par le moyeu) | rotation Y | −5° à 20° | 5 |
 | Coude | `PIVOT_Coude_L/R` | rotation X | 0 à 180° | 5 |
 | Poignet | `SLIDE_Poignet_L/R` | glissière Z | 0 à 3,5 cm | 5 |
 | Palette, pouce | `PIVOT_Palette_L/R`, `PIVOT_Pouce_L/R` | rotation X | 0 à 25°, 0 à 40° | 5 |
@@ -69,6 +69,14 @@ Axes du rig R2 et étape qui les libère (courses du modèle d’étude, à rég
 | Cou | `PIVOT_Cou` | rotation X | 0 à 90°, suit le torse | 7 |
 
 Règles d’enchaînement (à la place des collisions) : lacet de la tête seulement tête sortie ; épaule levée seulement coudes écartés et pouce dégagé ; cuisse et torse seulement genou en haut.
+
+### Épaule en moyeu (retenue le 2026-12-04)
+
+Un **moyeu à six pans sur le flanc**, au coin avant haut et hors de la largeur du châssis, tourne autour de l’axe gauche-droite. Il porte une **charnière d’écartement** (0 à 20°) qui porte le bras. L’ordre compte : moyeu fixé au châssis, écartement porté par le moyeu.
+
+Le même axe fait deux gestes parce que c’est le châssis qui tourne de 90° entre les postures : en char il fait passer le bras par le haut, de rangé à mains en avant ; debout il balance le bras, le tend et le lève. Le moyeu tourne dans un sens en char et dans l’autre debout : au total presque un tour.
+
+![Épaule en moyeu](assets/robot-study/epaule-R2.png)
 
 ### Modéliser dans Blender
 

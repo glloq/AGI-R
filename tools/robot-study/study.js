@@ -4,7 +4,7 @@ import {
   Color, DirectionalLight, HemisphereLight, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShadowMaterial, SRGBColorSpace,
   Vector3, WebGLRenderer, PCFShadowMap,
 } from 'three';
-import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, MIXES, PALETTE, R2_DESIGNS, STAGES, stagesOf } from './model.js';
+import { ARM_SEQUENCE, buildRobot, countTriangles, DESIGNS, LEG_SEQUENCE, MIXES, PALETTE, R2_DESIGNS, SHOULDER_SEQUENCES, STAGES, stagesOf } from './model.js';
 
 const BACKGROUND = '#cfd5d8';
 const FOV = 22;
@@ -146,6 +146,17 @@ const SHEETS = {
       { label: 'Plongée avant (image 5 à échelle réduite)', cells: cells(VIEWS.top34, i => (i === 4 ? wide : near)) },
       { label: 'Gros plan sur la main gauche', cells: cells({ az: 55, el: 14 }, i => (i === 4 ? { centre: 0.14, height: 0.42, z: -0.62, x: -0.17 } : hand)) },
     ], 300 * SCALE, 260 * SCALE);
+  },
+  epaule(design) {
+    const char = SHOULDER_SEQUENCES.char;
+    const man = SHOULDER_SEQUENCES.humanoide;
+    const wide = { centre: 0.24, height: 0.98, z: -0.2 };
+    sheet(`${DESIGNS[design].name} — épaule en moyeu`, 'Un moyeu à six pans sur le flanc (axe gauche-droite), puis une charnière d’écartement. Le même axe sert les deux postures.', [
+      { label: 'Char : le bras passe par le haut', cells: char.map(step => ({ design, level: 5, pose: { arms: step.arms }, view: VIEWS.front34, frame: wide, title: step.title })) },
+      { label: 'Char, profil', cells: char.map(step => ({ design, level: 5, pose: { arms: step.arms }, view: VIEWS.side, frame: wide, title: step.title })) },
+      { label: 'Humanoïde : balancer, tendre, lever', cells: man.map(step => ({ design, level: 7, pose: { legs: 'stand', arms: step.arms, armsLeft: step.other }, view: VIEWS.front34, frame: { centre: 0.56, height: 1.35 }, title: step.title })) },
+      { label: 'Humanoïde, profil', cells: man.map(step => ({ design, level: 7, pose: { legs: 'stand', arms: step.arms, armsLeft: step.other }, view: VIEWS.side, frame: { centre: 0.56, height: 1.35, z: -0.1 }, title: step.title })) },
+    ], 280 * SCALE, 300 * SCALE);
   },
   jambes(design) {
     sheet(`${DESIGNS[design].name} — du char à l’humanoïde`, 'Pied au centre de la chenille, genou qui monte droit (tige télescopique), cuisse horizontale reliée à l’arrière du châssis, puis bascule.', [

@@ -45,6 +45,24 @@ export const ARM_SEQUENCE = [
 ];
 
 /** Du char au bipède (5 images). */
+/** Épaule en moyeu (docs/41) : un même axe, deux gestes selon la posture. */
+export const SHOULDER_SEQUENCES = {
+  char: [
+    { title: '1 · Rangé', arms: { a: 0, p: 0, e: 180, g: 0, slide: 0 } },
+    { title: '2 · Écarte (charnière 20°)', arms: { a: 20, p: 0, e: 180, g: 30, slide: 0.035 } },
+    { title: '3 · Moyeu à 90°', arms: { a: 12, p: 90, e: 150, g: 20, slide: 0 } },
+    { title: '4 · Moyeu à 150°', arms: { a: 4, p: 150, e: 80, g: 20, slide: 0 } },
+    { title: '5 · Mains en avant (192°)', arms: { a: -3, p: 192, e: 34, g: 26, slide: 0 } },
+  ],
+  humanoide: [
+    { title: '1 · Repos', arms: { a: 3, p: 0, e: 8, g: 10, slide: 0 } },
+    { title: '2 · Écarte (charnière 20°)', arms: { a: 20, p: 0, e: 8, g: 10, slide: 0 } },
+    { title: '3 · Balance (moyeu ±30°)', arms: { a: 4, p: -30, e: 25, g: 10, slide: 0 }, other: { a: 4, p: 30, e: 15, g: 10, slide: 0 } },
+    { title: '4 · Tend devant (moyeu −90°)', arms: { a: 2, p: -90, e: 10, g: 25, slide: 0 } },
+    { title: '5 · Lève (moyeu −170°)', arms: { a: 6, p: -170, e: 10, g: 25, slide: 0 } },
+  ],
+};
+
 export const LEG_SEQUENCE = [
   { title: '1 · Char', legs: { shin: RIG.shinRest, thigh: 0, torso: 0 }, arms: 'forward' },
   { title: '2 · Le genou monte droit', legs: { shin: 0.2, thigh: 0, torso: 0 }, arms: 'forward' },
@@ -578,7 +596,7 @@ function buildHeadR2(level) {
 function buildRobotR2(d, level, pose) {
   const root = new Group();
   const legs = typeof pose.legs === 'object' ? pose.legs : LEG_POSES[pose.legs ?? 'rest'];
-  const arms = typeof pose.arms === 'object' ? pose.arms : ARM_POSES[pose.arms ?? 'folded'];
+  const bothArms = typeof pose.arms === 'object' ? pose.arms : ARM_POSES[pose.arms ?? 'folded'];
   const thigh = legs.thigh * deg;
   const kneeY = RIG.axle + legs.shin;
   const hip = [0, kneeY + RIG.thigh * Math.sin(thigh), RIG.thigh * Math.cos(thigh)];
@@ -625,21 +643,34 @@ function buildRobotR2(d, level, pose) {
   if (level >= 5) {
     for (const side of [-1, 1]) {
       const tag = side < 0 ? 'L' : 'R';
+      const arms = side < 0 && pose.armsLeft ? pose.armsLeft : bothArms;
       const arm = buildArm('A', d, side, arms);
       // Noms de la chaîne du bras (épaule › coude › poignet › palette, pouce).
       const group = node => node.children.filter(child => child.isGroup);
       const elbow = group(arm)[0];
       const wrist = group(elbow)[0];
       const [palm, thumb] = group(wrist);
-      arm.name = `PIVOT_Epaule_${tag}`;
+      // Épaule en moyeu : le moyeu à six pans tourne autour de l'axe gauche-droite (fixé au
+      // flanc) ; la charnière d'écartement est portée par le moyeu.
+      const hub = new Group();
+      hub.name = `PIVOT_Epaule_${tag}`;
+      hub.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 190 };
+      hub.rotation.x = -arms.p * deg;
+      prism(hub, 0.03, 0.02, 6, 'x', [-side * 0.006, 0, 0], 'black');
+      prism(hub, 0.014, 0.008, 6, 'x', [side * 0.006, 0, 0], 'yellow');
+      arm.name = `PIVOT_Ecart_${tag}`;
+      arm.userData = { agirRole: 'pivot', agirAxis: 'y', agirTravel: 20 };
+      arm.rotation.set(0, side * arms.a * deg, 0);
+      arm.position.set(side * 0.012, 0, 0);
+      hub.add(arm);
       elbow.name = `PIVOT_Coude_${tag}`;
       wrist.name = `SLIDE_Poignet_${tag}`;
       palm.name = `PIVOT_Palette_${tag}`;
       thumb.name = `PIVOT_Pouce_${tag}`;
       elbow.userData = { agirRole: 'pivot', agirAxis: 'x', agirTravel: 180 };
       wrist.userData = { agirRole: 'slide', agirAxis: 'z', agirTravel: 0.035 };
-      arm.position.set(side * R2.shoulder[0], R2.shoulder[1], R2.shoulder[2]);
-      chassis.add(arm);
+      hub.position.set(side * R2.shoulder[0], R2.shoulder[1], R2.shoulder[2]);
+      chassis.add(hub);
     }
   }
   // Tête : mât télescopique articulé au fond du puits ; il bascule vers l'avant quand le torse se lève.
