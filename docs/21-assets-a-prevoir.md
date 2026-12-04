@@ -30,8 +30,8 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 | Cloison, pilier, poutrelle, conduites | ✅ | solides | P1 | |
 | Porte industrielle, obturateur | ✅ | porte | P1 | |
 | Porte battante de bureau (avec poignée basse pour R‑01) | ⬜ | porte (pivot) à créer | P1 | Aujourd’hui les portes coulissent |
-| Trappe au sol / chatière pour robot | ⬜ | porte + passage bas | P1 | Entrée dédiée au petit robot |
-| Grille de ventilation praticable (conduit à 35 cm) | 🟡 | passage bas existant | P1 | Version ouvrable (vis) |
+| Trappe au sol / chatière pour robot | ✅ | porte + passage bas | P1 | Chatière `robot-flap` et prefab `robot-flap` (lot 22, docs/38) |
+| Grille de ventilation praticable (conduit à 35 cm) | ✅ | passage bas existant | P1 | Grille vissée `vent-cover` et vis `screw-socket`, prefab `vent-passage` (lot 22) |
 | Rampe, marche, plateforme, échelle murale | ✅ | terrain | P1 | |
 | Ascenseur / monte-charge | ✅ | ascenseur | P1 | Cabine et garde-corps à détailler (🟡) |
 | Escalier humain (infranchissable sans rampe) | ⬜ | terrain | P2 | Obstacle d’échelle |
@@ -43,13 +43,13 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 
 | Asset | État | Mécanique | Priorité | Notes |
 |---|---|---|---|---|
-| Interrupteur mural, bouton champignon, bouton temporisé | ✅ | signal | P1 | Version « à hauteur robot » à prévoir |
+| Interrupteur mural, bouton champignon, bouton temporisé | ✅ | signal | P1 | Versions murales à hauteur du robot : `wall-switch`, `wall-button` (lot 22) |
 | Levier, manivelle, engrenage, coulisse | ✅ | angles | P1 | |
 | Plaque au sol, plaque de poids, bloc poussable | ✅ | masse | P1 | |
 | Socle de module, module, clé, serrure | ✅ | socle/objet | P1 | |
-| Coffre à code (prefab) | ✅ | terminal + porte | P1 | Modèle dédié de coffre à faire (🟡) |
+| Coffre à code (prefab) | ✅ | terminal + porte | P1 | Modèles dédiés `safe-body` et `safe-door`, prefab `model-safe` (lot 22) |
 | Tiroir / armoire qui s’ouvre et révèle un objet | ⬜ | conteneur à créer | P1 | Très demandé en escape game |
-| Cadenas à molettes (code 3–4 chiffres) | ⬜ | molettes = manivelles à crans + seuil | P1 | Faisable avec l’existant |
+| Cadenas à molettes (code 3–4 chiffres) | ✅ | molettes = manivelles à crans + comparateurs | P1 | `padlock-body`, `padlock-dial`, prefab `combination-padlock` (lot 22) ; sans anse mobile |
 | Disques concentriques (cryptex mural) | ⬜ | angles + fenêtre angulaire | P2 | |
 | Balance à deux plateaux | ⬜ | plaques de poids | P2 | |
 | Pupitre de fusibles (insérer/retirer) | ⬜ | socles multiples + logique | P2 | |
@@ -66,7 +66,7 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 | Lentille convergente / prisme | ⬜ | réfraction à créer | P2 | |
 | Écran de projection enroulable | ⬜ | surface de projection | P2 | |
 | Silhouette à ombre, lampes de pièce (6 styles) | ✅ | ombres, capteurs | P1 | |
-| Lampe UV murale | ⬜ | révélation « sous une lampe » | P1 | Couleur dédiée, aucun nouveau code |
+| Lampe UV murale | ✅ | révélation « sous une lampe » | P1 | `uv-lamp`, prefab `uv-clue` (lot 22) |
 | Plaque à moiré, trames de chiffre | ✅ | photo | P1 | |
 | Anamorphose (dessin éclaté lisible d’un point) | ⬜ | marquages répartis + point de vue | P2 | Faisable avec plusieurs marquages |
 | Polariseur (deux plaques tournantes) | ⬜ | filtres + angle | P3 | |
@@ -78,7 +78,7 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 | Console AGI‑R (visages, disquettes, image) | ✅ | console | P1 | Galerie, scan et audio à faire |
 | Disquettes (accès, mémoire, image, corrompue) | ✅ | objet + console | P1 | Étiquettes illustrées (🟡) |
 | Terminal à questions | ✅ | terminal | P1 | |
-| Clavier mural / digicode | 🟡 | terminal | P1 | Modèle de digicode avec écran |
+| Clavier mural / digicode | ✅ | terminal | P1 | Digicode à écran `digicode` (lot 22) |
 | Baie serveur, unité centrale, écran | ✅ | décor | P3 | Écrans allumés avec contenu (🟡) |
 | Imprimante (sort un document) | ✅ / ⬜ | sortie de document à créer | P2 | Modèle fait, mécanique à faire |
 | Caméra de surveillance (rouge) | ⬜ | capteur d’orientation | P2 | Le robot doit l’éviter ou la viser |
@@ -90,7 +90,7 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 |---|---|---|---|---|
 | Affiches, tableaux, photos, plans, documents | ✅ | marquages | P1 | 12 œuvres procédurales |
 | Tableau blanc, tableau de liège, horloge | ✅ | décor | P1 | Contenu du tableau blanc éditable (🟡) |
-| Post-it, ticket, carte d’accès (objets saisissables) | ⬜ | objet | P1 | Petits objets lisibles en vue embarquée |
+| Post-it, ticket, carte d’accès (objets saisissables) | 🟡 | objet | P1 | Carte d’accès `access-card` (lot 22) ; post-it et ticket saisissables à faire |
 | Livre / classeur ouvrable (pages) | ⬜ | document paginé à créer | P2 | |
 | Carte du complexe (plan d’évacuation) | 🟡 | œuvre « carte » | P2 | Version générée depuis la campagne |
 | Écran d’information mural | ⬜ | console sans visage | P2 | |
