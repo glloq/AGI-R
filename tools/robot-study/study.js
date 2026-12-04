@@ -213,7 +213,7 @@ window.exportGlb = async (design, pose) => {
  * est une hypothèse (docs/41).
  */
 const AGIR_R1 = {
-  chassis: ['Cube001', 'Cube006'], neck: ['Cylinder002', 'Cylinder003'], head: ['Cylinder'],
+  chassis: ['Cube001', 'Cube006'], tube: 'Cylinder002', rod: 'Cylinder003', head: ['Cylinder'],
   sides: [
     { sign: 1, thigh: 'Cube002', shinUp: 'Cube018', upper: ['Cube011', 'Cube012'], fore: ['Cube010', 'Cube004'] },
     { sign: -1, thigh: 'Cube005', shinUp: 'Cube008', upper: ['Cube014', 'Cube016'], fore: ['Cube015', 'Cube013'] },
@@ -221,7 +221,7 @@ const AGIR_R1 = {
 };
 async function poseHumanoid(model, options = {}) {
   const { Box3, Matrix4 } = await import('three');
-  const { knee = 3, neck = 3.3, spread = 7 } = options;
+  const { knee = 3, neck = 4.3, spread = 7 } = options;
   model.updateMatrixWorld(true);
   const get = name => model.getObjectByName(name);
   const verts = name => {
@@ -272,9 +272,28 @@ async function poseHumanoid(model, options = {}) {
   }
   const headPivot = new Box3().setFromObject(get('Cylinder003')).getCenter(new Vector3());
   headPivot.z = new Box3().setFromObject(get('Cylinder')).min.z + 0.6;
+  // Cou télescopique : le fourreau reste dans le châssis (sa charnière de base ne bouge pas ici),
+  // la tige et la tête sortent de `neck`. La tige seule quitterait le fourreau : un étage
+  // intermédiaire est ajouté (pièce qui n'est pas dans le fichier du concepteur).
   const out = T(new Vector3(0, 0, neck));
+  const tube = new Box3().setFromObject(get(AGIR_R1.tube));
+  const rod = new Box3().setFromObject(get(AGIR_R1.rod));
+  const from = tube.max.z - 0.3;
+  const to = rod.min.z + neck + 0.4;
+  report.rodFreeTravel = +(tube.max.z - rod.min.z - 0.4).toFixed(2);
+  if (to > from) {
+    const { CylinderGeometry, MeshStandardMaterial } = await import('three');
+    const stage = new Mesh(new CylinderGeometry(0.55, 0.55, to - from, 8).rotateX(Math.PI / 2), new MeshStandardMaterial({ color: 0x9aa3a8, flatShading: true }));
+    stage.name = 'Cou_etage_2_ajoute';
+    stage.position.set((tube.min.x + tube.max.x) / 2, (tube.min.y + tube.max.y) / 2, (from + to) / 2);
+    stage.castShadow = true;
+    model.add(stage);
+    stage.updateMatrix();
+    stage.applyMatrix4(chassisMatrix);
+  }
   apply(AGIR_R1.head, chassisMatrix.clone().multiply(out).multiply(about(Rx(90), headPivot)));
-  apply(AGIR_R1.neck, chassisMatrix.clone().multiply(out));
+  apply([AGIR_R1.rod], chassisMatrix.clone().multiply(out));
+  apply([AGIR_R1.tube], chassisMatrix);
   apply(AGIR_R1.chassis, chassisMatrix);
   report.headPivot = headPivot.toArray();
   model.updateMatrixWorld(true);
