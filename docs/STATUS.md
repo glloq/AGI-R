@@ -1,5 +1,14 @@
 # État du prototype AGI-R
 
+## Démos cibles : inventaire et proposition (2026-12-04)
+
+Base `6941117`, branche `claude/vigilant-franklin-6pff6q`. Document : [docs/41](41-demos-cibles.md). **Proposition à valider, rien n’est construit.**
+
+- Inventaire de ce qu’une démo doit couvrir : 59 types de mécanismes (schéma v30), pistes et événements d’animation, capacités du robot, réglages de niveau, campagne.
+- Proposition : une campagne de démonstration de 7 salles construites au Studio, avec une matrice qui place chacun des 59 types (vérifiée contre `room.ts`).
+- Rôles séparés : fixtures figées (stations SB, salles JSON v1), démos, une seule galerie de modèles.
+- Aucun code modifié, aucun test lancé.
+
 ## Catalogue compact : rangement par pièce, modèles fonctionnels, choix du modèle (2026-12-04)
 
 Branche `claude/eloquent-volta-838q3s`. Demande du concepteur après le lot 26 : arrêter les ajouts, structurer tous les assets et rendre le catalogue compact. Il a choisi :
