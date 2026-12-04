@@ -1,0 +1,89 @@
+{
+  "batch": "decor-21",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "e8a42d1",
+  "source": "https://claude.ai/artifact/WixcqJX723nxxXzc8BR9Ed (collection verdicts-decor-21)",
+  "models": {
+    "kit-belt-drive": {
+      "status": null,
+      "note": "Pas de verdict sur la page ; gardé dans le kit en attendant."
+    },
+    "kit-cam-timer": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-centrifugal-fan": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-chain-hoist": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-coil-winder": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-electric-motor": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-electric-winch": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-electrical-cabinet": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-flywheel": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-gear-reducer": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-hydraulic-cylinder": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-hydraulic-unit": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-knife-switch": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-lifting-magnet": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-limit-switch": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-mechanical-counter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-motor-generator-set": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-motorized-valve": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-relay-rack": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-stepper-selector": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    }
+  }
+}

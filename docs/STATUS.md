@@ -1,5 +1,16 @@
 # État du prototype AGI-R
 
+## Lot 21 revu : six gardés, treize retirés (2026-12-04)
+
+Base `e8a42d1`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 21](reviews/2026-12-04-lot-21-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 21 revu. Rien n’est qualifié sur matériel.**
+
+- Six « OK » : treuil, palan à chaîne, vanne motorisée, ventilateur centrifuge, programmateur à cames, compteur mécanique. Treize « à retirer », sans commentaire : moteur, réducteur, volant d’inertie, groupe hydraulique, vérin, armoire électrique, sectionneur, baie de relais, sélecteur pas à pas, fin de course, électro-aimant, groupe convertisseur, bobineuse ; retirés du builder, du kit, des couleurs, des finitions et des listes de placement. La transmission par courroie n’a pas de verdict : gardée en attendant.
+- Kit à 475 modèles.
+- Le concepteur demande s’il reste des assets plus basiques et nécessaires : comparaison avec les priorités P1 de [docs/21](21-assets-a-prevoir.md) proposée en réponse.
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (2 225 réussis, 2 ignorés) et `npm run build` passent.
+
 ## Lot 21 : électromécanique (2026-12-04)
 
 Base `fb5155e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 21](https://claude.ai/artifact/WixcqJX723nxxXzc8BR9Ed) (collection `verdicts-decor-21`).
