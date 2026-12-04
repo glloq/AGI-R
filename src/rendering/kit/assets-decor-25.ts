@@ -1,18 +1,17 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { rgb } from './mesher';
-import { black, darkSteel, fitted, rod, shades, skin, steel, white, type Builder } from './parts';
+import { black, darkSteel, fitted, rod, shades, skin, steel, type Builder } from './parts';
 
 /*
- * Lot 25 of the kit (docs/38): surveillance camera and printer (docs/engine/29). The camera head
+ * Lot 25 of the kit (docs/38): surveillance camera (docs/engine/29). The camera head
  * turns about its own centre (yaw of the sweep, then pitch), so it is modelled alone, centred,
  * lens on +z; its wall bracket is a separate model whose post ends right under that centre. The
- * printer's slot is at the height of its centre: the printed sheet comes out there. Same rules
- * as the rest of the kit (ADR 0045): front is +z, the entity box is centred, flat details sit
+ * printer is the office printer already in the kit (its slot is declared in content/asset-kit).
+ * Same rules as the rest of the kit (ADR 0045): front is +z, the entity box is centred, flat details sit
  * `skin` proud.
  */
 
 const ledRed = rgb('#ff3b30');
-const ledGreen = rgb('#5bd16b');
 const lensBlue = rgb('#2a3a5a');
 
 /**
@@ -51,32 +50,6 @@ const cameraBracket: Builder = ({ body }, { size, color }) => {
   for (const y of [0.15, 0.85]) body.prism([0, y0 + y * h, 0], 2, -0.42 * d, -0.4 * d, Math.min(0.008, 0.1 * w, 0.05 * h), 6, steel);
 };
 
-/**
- * Office laser printer, low enough for R-01: base with its paper drawer, the output tray in front
- * of the slot (at the height of the centre, where the sheet comes out), the top cover, a control
- * panel and a green LED that lights once the page is printed.
- */
-const laserPrinter: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  put(body, [-0.5, 0.5], [0, 0.42], [-0.5, 0.42], c.base);
-  put(body, [-0.5, 0.5], [0.46, 0.9], [-0.5, 0.3], c.base);
-  put(body, [-0.5, 0.5], [0.42, 0.46], [-0.5, 0.3], darkSteel);
-  put(body, [-0.46, 0.46], [0.9, 1], [-0.46, 0.2], c.light);
-  // The output tray under the slot, and the slot itself (black, at mid-height).
-  put(body, [-0.38, 0.38], [0.42, 0.46], [0.3, 0.5], darkSteel);
-  body.face([0, y0 + 0.5 * h, 0.3 * d + skin], [0.74 * w, 0.06 * h, 0], 2, 1, black);
-  // Paper drawer: a seam and its handle on the front of the base.
-  body.face([0, y0 + 0.22 * h, 0.42 * d + skin], [0.8 * w, 0.26 * h, 0], 2, 1, c.light);
-  put(body, [-0.12, 0.12], [0.3, 0.34], [0.42, 0.46], c.dark);
-  // Control panel on the top front, and the status LED.
-  body.face([0.25 * w, y0 + 0.7 * h, 0.3 * d + skin], [0.34 * w, 0.24 * h, 0], 2, 1, darkSteel);
-  for (const x of [0.16, 0.26]) put(body, [x - 0.03, x + 0.03], [0.6, 0.66], [0.3, 0.33], white);
-  lamp.face([0.36 * w, y0 + 0.78 * h, 0.3 * d + 2 * skin], [0.04 * w, 0.06 * h, 0], 2, 1, ledGreen);
-};
-
 export const decorLot25Builders = {
-  'security-camera': securityCamera, 'camera-bracket': cameraBracket, 'laser-printer': laserPrinter,
+  'security-camera': securityCamera, 'camera-bracket': cameraBracket,
 } satisfies Partial<Record<KitAssetId, Builder>>;

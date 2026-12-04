@@ -61,6 +61,7 @@ import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-scree
 import { ConsoleScreen } from './console/screen';
 import { RoomLightMask } from './room-mask';
 import { DoorMotion, doorPose, doorSeconds } from './door-motion';
+import { kitAssets, type KitAssetInfo } from '../content/asset-kit';
 import { sheetPosition } from './print-motion';
 
 export interface RobotLook extends PhotoAim {
@@ -564,7 +565,8 @@ export class View {
         const progress = printer ? world.printProgress(printer.id) : 0;
         if (printer && progress > 0 && progress < 1) {
           object.visible = item.shown !== false;
-          [x, y, z] = sheetPosition(printer, world.position(printer), entity, [x, y, z], progress);
+          const slot = printer.model ? (kitAssets[printer.model] as KitAssetInfo).slot : undefined;
+          [x, y, z] = sheetPosition(printer, world.position(printer), entity, [x, y, z], progress, slot);
           this.changes++;
         }
       }

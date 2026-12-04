@@ -1,0 +1,34 @@
+{
+  "batch": "decor-25",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "0db9933",
+  "source": "https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc (collection verdicts-decor-25)",
+  "models": {
+    "kit-camera-bracket": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fuse": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fuse-box": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-handwheel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-laser-printer": {
+      "status": "remove",
+      "note": ""
+    },
+    "kit-security-camera": {
+      "status": "ok",
+      "note": ""
+    }
+  },
+  "summary": "Cinq « OK » (caméra, support, et le second passage du fusible, de la boîte à fusibles et du volant) ; l’imprimante basse laser-printer retirée : le mécanisme printer passe sur l’imprimante de bureau déjà validée du kit (printer), dont la fente est déclarée dans le kit (slot)."
+}

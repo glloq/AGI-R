@@ -91,7 +91,7 @@ function printerRoom(initial: boolean, sheet: Record<string, unknown> = {}, more
   return {
     ...shell, spawn: [0, 0, 1],
     entities: [...shell.entities,
-      part({ id: 'printer', label: 'Imprimante', position: [0, 0.15, -2], size: [0.44, 0.3, 0.4], color: '#d9dde0', solid: true, model: 'laser-printer', mechanism: { type: 'printer', sheet: 'sheet', seconds: 3 } }),
+      part({ id: 'printer', label: 'Imprimante', position: [0, 0.15, -2], size: [0.5, 0.35, 0.45], color: '#d9dde0', solid: true, model: 'printer', mechanism: { type: 'printer', sheet: 'sheet', seconds: 3 } }),
       part({ id: 'sheet', label: 'Feuille imprimée', position: [0, 0.003, -1.45], size: [0.3, 0.006, 0.42], color: '#1b1f23', solid: false,
         mechanism: { type: 'decal', facing: '+y', content: 'text', text: 'CODE\n4 7 1', reveal: 'always', ...sheet } }),
       part({ id: 'go', label: 'Imprimer', position: [1, 0.4, -2.95], size: [0.1, 0.1, 0.04], color: '#3a8fd8', solid: false, mechanism: { type: 'switch', initial } }),
@@ -142,6 +142,10 @@ it('la feuille est dessinée qui sort de la fente puis gagne sa place', () => {
   expect(out[1]).toBeCloseTo(0.15);
   expect(out[2]).toBeCloseTo(0);
   sheetPosition(printer, centre, sheet, rest, 1).forEach((value, k) => expect(value).toBeCloseTo(rest[k]!));
+  // The kit printer's slot is low and set back above its tray: the sheet comes out there.
+  const low = sheetPosition(printer, centre, sheet, rest, SLOT_SHARE, { y: 0.3, z: 0.26 });
+  expect(low[0]).toBeCloseTo(0.26 * 0.44 + 0.21);
+  expect(low[1]).toBeCloseTo(0.15 - 0.2 * 0.3);
 });
 
 it('direction de la tête et cône de vision', () => {

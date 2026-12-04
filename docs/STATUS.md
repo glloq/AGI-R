@@ -1,5 +1,12 @@
 # État du prototype AGI-R
 
+## Lot 25 validé ; l’imprimante passe sur le modèle du kit (2026-12-04)
+
+Base `0db9933`. Verdicts de [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) ([compte rendu](reviews/2026-12-04-lot-25-nouveaux-modeles.json)) : caméra, support, fusible, boîte à fusibles et volant « OK » ; l’imprimante basse `laser-printer` retirée (jamais livrée sur `main`, aucune migration).
+
+- Le mécanisme `printer` est posé sur l’imprimante de bureau déjà validée (`printer`, 0,50 × 0,35 × 0,45). Le kit déclare sa fente (`slot` : 30 % de la hauteur, face à 0,26 de la profondeur) ; `sheetPosition` fait sortir la feuille là, au-dessus du bac (centre de la face avant sans `slot`). Prefab `printer-code`, scène et tests suivent.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 135 fichiers, 2363 réussis, 2 ignorés (trois tests du modèle retiré en moins) ; `npm run build` OK.
+
 ## Lot 25 : caméra de surveillance et imprimante ; second passage du lot 24 (2026-12-04)
 
 Base `266f98a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (collection `verdicts-decor-25`).

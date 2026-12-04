@@ -984,15 +984,15 @@ Limites du lot 24 :
 - La cellule photoélectrique voit aussi les lampes de la salle : le prefab la met sous un capot.
 - Le scanner détecte l’orientation de R-01, pas son image : pas de balayage de la caméra (option 1, à venir).
 
-## Lot 25 : caméra de surveillance et imprimante — en revue
+## Lot 25 : caméra de surveillance et imprimante, validé (imprimante basse retirée)
 
-Demandé le 2026-12-03 (« système de caméra de surveillance + imprimante qui sort un document »), repris le 2026-12-04 (« suite »). Deux mécanismes nouveaux ([docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md), schéma v29) : la caméra voit R-01 dans son cône, balaie et le suit ; l’imprimante sort une feuille (un marquage de la salle, caché jusque-là). Trois modèles nouveaux et le second passage de trois modèles du lot 24. Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (verdicts dans la collection `verdicts-decor-25`, captures de la scène en tête de page).
+Demandé le 2026-12-03 (« système de caméra de surveillance + imprimante qui sort un document »), repris le 2026-12-04 (« suite »). Deux mécanismes nouveaux ([docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md), schéma v29) : la caméra voit R-01 dans son cône, balaie et le suit ; l’imprimante sort une feuille (un marquage de la salle, caché jusque-là). Trois modèles nouveaux et le second passage de trois modèles du lot 24. Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (verdicts dans la collection `verdicts-decor-25`, captures de la scène en tête de page). Cinq « OK » : caméra, support, et fusible, boîte à fusibles et volant du lot 24 repris ; l’imprimante basse (`laser-printer`) est retirée ([compte rendu](reviews/2026-12-04-lot-25-nouveaux-modeles.json)). Le mécanisme `printer` passe sur l’imprimante de bureau déjà validée (`printer`, lot 1), dont la fente est déclarée dans le kit (`slot`) : la feuille sort au-dessus de son bac. Jamais livrée sur `main` : aucune migration.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
 |---|---|---|---|---|---|
-| Caméra de surveillance orientable (`security-camera`) | 0,14 × 0,12 × 0,30 | 90 | `security-camera`, `facing-sensor` | Tête seule, centrée sur son pivot : boîtier sous casquette, objectif et vitre sur +z, presse-étoupe arrière, bloc de pivot dessous, LED rouge allumée quand elle voit R-01 | ⏳ |
-| Support mural de caméra (`camera-bracket`) | 0,10 × 0,20 × 0,26 | 72 | décor | Platine murale et ses deux vis, bras et sa jambe de force, montant dont le haut porte le pivot de la tête | ⏳ |
-| Imprimante de bureau (`laser-printer`) | 0,44 × 0,30 × 0,40 | 88 | `printer`, `lamp` | Basse, à hauteur de R-01 : tiroir à papier, bac de sortie vide sous la fente (à mi-hauteur, d’où sort la feuille), capot, panneau de commande, LED verte une fois la page sortie | ⏳ |
+| Caméra de surveillance orientable (`security-camera`) | 0,14 × 0,12 × 0,30 | 90 | `security-camera`, `facing-sensor` | Tête seule, centrée sur son pivot : boîtier sous casquette, objectif et vitre sur +z, presse-étoupe arrière, bloc de pivot dessous, LED rouge allumée quand elle voit R-01 | ✅ |
+| Support mural de caméra (`camera-bracket`) | 0,10 × 0,20 × 0,26 | 72 | décor | Platine murale et ses deux vis, bras et sa jambe de force, montant dont le haut porte le pivot de la tête | ✅ |
+| Imprimante de bureau (`laser-printer`) | 0,44 × 0,30 × 0,40 | 88 | `printer`, `lamp` | Basse, à hauteur de R-01 : tiroir à papier, bac de sortie vide sous la fente (à mi-hauteur, d’où sort la feuille), capot, panneau de commande, LED verte une fois la page sortie | ❌ retiré |
 
 Total : 250 triangles pour trois modèles (après faces cachées) ; avec le second passage du lot 24, 692 pour six ; aucune face superposée visible.
 
@@ -1002,7 +1002,7 @@ Prefabs ajoutés (`src/content/surveillance-prefabs.ts`), mêmes travées de 2 m
 |---|---|---|
 | `camera-corridor` | caméra qui balaie (±43°, aller-retour en 10 s), à gauche de l’entrée, et qui suit R-01 | bouton d’ouverture de chaque côté, sauf pendant l’alarme |
 | `camera-breaker` | caméra fixe qui regarde l’entrée le long du mur | détecteur de présence, sauf pendant l’alarme ; le disjoncteur, derrière la caméra, la coupe |
-| `printer-code` | imprimante basse, bouton « Imprimer » au-dessus | digicode dont le code est sur la feuille imprimée (posée au sol, lisible avec E) |
+| `printer-code` | imprimante de bureau du kit, bouton « Imprimer » au-dessus | digicode dont le code est sur la feuille imprimée (posée au sol, lisible avec E) |
 
 Vue par une caméra, R-01 déclenche l’alarme : la sirène clignote et la porte reste fermée au moins cinq secondes et tant que la caméra le voit.
 

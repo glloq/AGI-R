@@ -17,6 +17,12 @@ export interface KitAssetInfo {
   readonly category: 'mécanisme' | 'optique' | 'structure' | 'décor' | 'éclairage';
   readonly mechanisms: readonly MechanismType[];
   readonly decor?: true;
+  /**
+   * Printers: where the printed sheet comes out (docs/engine/29), in box fractions: `y` the slot's
+   * height from the bottom (0 to 1), `z` its front face from the centre (−0.5 to 0.5). Default: the
+   * centre of the front face.
+   */
+  readonly slot?: { readonly y: number; readonly z: number };
 }
 
 /**
@@ -135,7 +141,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
-  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'laser-printer': '#d9dde0',
+  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e',
  
 };
 
@@ -242,7 +248,7 @@ export const kitAssets = {
   'lens-mount': { label: 'Support de lentille', size: [0.14, 0.3, 0.12], category: 'optique', mechanisms: ['optical-filter'], decor: true },
   desk: { label: 'Bureau à caisson', size: [1.4, 0.75, 0.7], category: 'décor', mechanisms: [], decor: true },
   'office-chair': { label: 'Fauteuil de bureau', size: [0.6, 1, 0.6], category: 'décor', mechanisms: ['push-block'], decor: true },
-  printer: { label: 'Imprimante', size: [0.5, 0.35, 0.45], category: 'décor', mechanisms: [], decor: true },
+  printer: { label: 'Imprimante', size: [0.5, 0.35, 0.45], category: 'mécanisme', mechanisms: ['printer'], decor: true, slot: { y: 0.3, z: 0.26 } },
   'water-cooler': { label: 'Fontaine à eau', size: [0.32, 1.3, 0.32], category: 'décor', mechanisms: [], decor: true },
   'coat-rack': { label: 'Portemanteau', size: [0.5, 1.75, 0.5], category: 'décor', mechanisms: [], decor: true },
   corkboard: { label: 'Tableau de liège', size: [1, 0.7, 0.03], category: 'décor', mechanisms: [], decor: true },
@@ -676,10 +682,9 @@ export const kitAssets = {
   fuse: { label: 'Fusible', size: [0.12, 0.04, 0.04], category: 'mécanisme', mechanisms: ['item'], decor: true },
   'fuse-box': { label: 'Boîte à fusibles', size: [0.3, 0.36, 0.12], category: 'mécanisme', mechanisms: ['socket', 'lamp'], decor: true },
   handwheel: { label: 'Volant de manœuvre', size: [0.36, 0.36, 0.12], category: 'mécanisme', mechanisms: ['crank'] },
-  // Lot 25 : caméra de surveillance et imprimante (docs/38, docs/engine/29).
+  // Lot 25 : caméra de surveillance (docs/38, docs/engine/29) ; l’imprimante du kit sort la feuille.
   'security-camera': { label: 'Caméra de surveillance orientable', size: [0.14, 0.12, 0.3], category: 'mécanisme', mechanisms: ['security-camera', 'facing-sensor'], decor: true },
   'camera-bracket': { label: 'Support mural de caméra', size: [0.1, 0.2, 0.26], category: 'mécanisme', mechanisms: [], decor: true },
-  'laser-printer': { label: 'Imprimante de bureau', size: [0.44, 0.3, 0.4], category: 'mécanisme', mechanisms: ['printer', 'lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -879,7 +884,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
-  'security-camera': 'gloss', 'camera-bracket': 'paint', 'laser-printer': 'gloss',
+  'security-camera': 'gloss', 'camera-bracket': 'paint',
  
 };
 

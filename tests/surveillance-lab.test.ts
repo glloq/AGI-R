@@ -100,7 +100,7 @@ it('imprimante : le bouton imprime le code, qui ouvre la porte au digicode', () 
   const sheet = entity('printer-code-1-sheet');
   expect(world.visible(sheet)).toBe(false);
   expect(world.apply({ type: 'answer', entity: 'printer-code-1-keypad', text: '0000' })).not.toBe('accepted');
-  expect(press(world, 'printer-code-1-print')).toBe(true);
+  expect(press(world, 'printer-code-1-print', 0.7)).toBe(true);
   settle(world, 1.5);
   expect(world.visible(sheet)).toBe(false);
   expect(world.printProgress('printer-code-1-printer')).toBeGreaterThan(0.4);

@@ -38,13 +38,13 @@ Entrée `in` : au front montant, la page démarre ; une imprimante n’imprime q
 2. **La tête tourne à vitesse constante**, sur le temps de la simulation : quatre balayages par période (du milieu à un bout, retour, à l’autre bout, retour). Avec `track`, une caméra qui voyait R-01 au tick précédent tourne vers lui (lacet et tangage, 1,2 rad/s au plus), sans sortir de ses bornes ; quand elle le perd, elle reprend son balayage d’où elle est et revient à son inclinaison.
 3. **Trois nombres d’état par caméra** (lacet relatif, tangage, sens du balayage), trois par imprimante (dernière entrée, secondes imprimées, imprimée) : sauvegardés et restaurés avec le monde, rejouables.
 4. **La vue tourne la tête autour de son centre** (lacet puis tangage) et pose le cône sur elle. Le cône est un maillage ouvert de 16 segments, sans écriture de profondeur ni ombre : murs et sol le coupent là où ils sont. Il fonce quand la caméra voit R-01, disparaît quand elle est éteinte.
-5. **La feuille est dessinée qui sort** pendant l’impression : de l’intérieur de l’imprimante, à la hauteur de son centre, par sa face avant jusqu’à être entièrement dehors (les trois quarts du temps), puis jusqu’à sa place. Seule la vue la montre en route ; pour la logique elle n’existe qu’une fois sortie.
+5. **La feuille est dessinée qui sort** pendant l’impression : de l’intérieur de l’imprimante, à la hauteur de sa fente, par la face de la fente jusqu’à être entièrement dehors (les trois quarts du temps), puis jusqu’à sa place. Seule la vue la montre en route ; pour la logique elle n’existe qu’une fois sortie.
 6. **Une seule imprimante par feuille**, et la feuille doit être un marquage toujours visible : la validation refuse le reste. Insérer un prefab ou retirer un élément suit la référence `sheet` comme celle d’un socle.
 
 ## 3. Modèle et convention d’auteur
 
 - La tête de caméra (`security-camera`) est modélisée seule, centrée, lentille sur +z ; son support (`camera-bracket`) est un modèle à part dont le montant s’arrête juste sous ce centre. Une caméra tourne par quarts de tour comme tout mécanisme ; `yaw` donne l’angle fin.
-- La fente de l’imprimante (`laser-printer`) est à la hauteur du centre du modèle, sur sa face avant.
+- L’imprimante du kit (`printer`) déclare sa fente (`slot` dans `content/asset-kit.ts` : hauteur et face avant en fractions de la boîte) ; la feuille sort là, au-dessus du bac. Sans `slot` (autre modèle ou pas de modèle), elle sort au centre de la face avant.
 - Prefabs : `camera-corridor` (caméra qui balaie, alarme), `camera-breaker` (caméra fixe coupée au disjoncteur), `printer-code` (code imprimé d’un digicode). L’alarme reste au moins cinq secondes et jusqu’à ce que la caméra ne voie plus R-01 : aucun tick où la porte s’ouvre sous son regard.
 
 ## 4. Mesures
