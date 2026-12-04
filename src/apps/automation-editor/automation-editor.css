@@ -97,11 +97,27 @@
 .auto-rules section { margin: 0 0 8px; }
 .auto-rules h4, .auto-why h4 { margin: 4px 0 2px; color: #e8c58a; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .auto-rules ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.auto-rules li button { display: block; width: 100%; padding: 3px 8px; border: 0; border-left: 3px solid transparent; border-radius: 0 5px 5px 0; background: none; text-align: left; white-space: normal; line-height: 1.35; font-size: .82rem; }
-.auto-rules li button:hover, .auto-rules li button:focus-visible { background: #1d3040; outline: none; }
-.auto-rules li button b { color: #bcd0de; font-weight: 600; }
-.auto-rules li button[data-active="true"] { border-left-color: #7fd6c8; background: #17303a; }
-.auto-rules .auto-warnings li button { border-left-color: #d7a464; color: #f0d6ab; }
+.auto-rules li { display: flex; align-items: flex-start; gap: 2px; }
+.auto-rules li > button { padding: 3px 8px; border: 0; border-left: 3px solid transparent; border-radius: 0 5px 5px 0; background: none; text-align: left; white-space: normal; line-height: 1.35; font-size: .82rem; }
+.auto-rules li > button:not(.auto-rule-edit) { flex: 0 1 auto; min-width: 0; }
+.auto-rules li > button:hover, .auto-rules li > button:focus-visible { background: #1d3040; outline: none; }
+.auto-rules li > button b { color: #bcd0de; font-weight: 600; }
+.auto-rules li > button[data-active="true"] { border-left-color: #7fd6c8; background: #17303a; }
+.auto-rules .auto-warnings li > button { border-left-color: #d7a464; color: #f0d6ab; }
+/* A rule retouched where it is said (A8): the pencil opens the sentence into its own form. */
+.auto-rules li > .auto-rule-edit { flex: none; padding: 3px 6px; border-radius: 5px; color: var(--muted); line-height: 1; }
+.auto-rules li > .auto-rule-edit svg { width: 14px; height: 14px; }
+.auto-rules li > .auto-rule-edit:hover, .auto-rules li > .auto-rule-edit:focus-visible { color: #e8c58a; }
+.auto-rule-form { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 5px; padding: 5px 8px; border-left: 3px solid #e8c58a; border-radius: 0 5px 5px 0; background: #1a2a37; font-size: .82rem; line-height: 1.35; }
+.auto-rule-form b { display: contents; color: #bcd0de; font-weight: 600; }
+.auto-rule-form input, .auto-rule-form select { height: 24px; padding: 1px 4px; box-sizing: border-box; font-size: .8rem; field-sizing: content; }
+.auto-rule-form input { min-width: 3.2em; text-align: right; }
+.auto-rule-form select { max-width: min(100%, 24rem); }
+.auto-rule-form [data-shared] { border-bottom: 2px dotted #e8c58a; }
+.auto-rule-tools { display: inline-flex; gap: 5px; margin-left: auto; }
+.auto-rule-tools button { height: 24px; padding: 0 8px; font-size: .78rem; }
+.auto-rule-tools .danger { color: #ffb4a8; }
+.auto-rule-form small { flex: 1 1 100%; color: var(--muted); font-size: .74rem; }
 .auto-rules-empty { margin: 18px auto; max-width: 34rem; text-align: center; color: var(--muted); }
 /* Beside the graph, never over it: the node asked about stays in sight and can be clicked. */
 .auto-why { flex: none; width: min(360px, 45%); overflow-y: auto; padding: 4px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }

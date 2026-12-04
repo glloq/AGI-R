@@ -1,7 +1,7 @@
 import { logicMechanisms } from './asset-kit';
 import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
-import { plainNumber, plainSeconds } from './mechanism-summary';
+import { plainNumber } from './mechanism-summary';
 import { gatePorts, ports, type Entity, type Mechanism, type Room } from './room';
 import { comparesWith } from './signal-migration';
 import { inputName, wiringGraph } from './wiring-graph';
@@ -72,24 +72,60 @@ export function actionText(room: ReadRoom, entity: Pick<Entity, 'label' | 'mecha
   return `${kind === 'number' ? 'Régler' : 'Activer'} ${quoted(entity.label)}${port}`;
 }
 
-/** What a comparator asks, in words: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
-export function comparisonWords(mechanism: Extract<Mechanism, { type: 'compare' }>, negate = false, other?: string): string {
+/**
+ * A setting met while a sentence is read (docs/44, A8): the number or the word a block holds,
+ * where the sentence says it. Changing it there is changing the block — `wiring-edit.ts`.
+ */
+export type FieldKind = 'seconds' | 'value' | 'max' | 'mode' | 'times' | 'at-least' | 'high' | 'low';
+export interface SentenceField {
+  /** The block whose setting is read. */
+  readonly block: string;
+  readonly kind: FieldKind;
+  readonly value: number | string;
+  /** As the sentence writes it: « 3 », « 0,5 », « vaut au moins ». */
+  readonly text: string;
+}
+/** A sentence in pieces: plain words, and the settings that can be changed in place. */
+export type Piece = string | SentenceField;
+export const piecesText = (pieces: readonly Piece[]) => pieces.map(piece => (typeof piece === 'string' ? piece : piece.text)).join('');
+/** Pieces put end to end; words that touch are one piece. */
+function cat(...parts: readonly (Piece | readonly Piece[])[]): Piece[] {
+  const out: Piece[] = [];
+  for (const piece of parts.flat()) {
+    const last = out.at(-1);
+    if (typeof piece === 'string' && typeof last === 'string') out[out.length - 1] = last + piece;
+    else if (piece !== '') out.push(piece);
+  }
+  return out;
+}
+const amount = (block: string, kind: FieldKind, value: number): SentenceField => ({ block, kind, value, text: plainNumber(value) });
+
+/** The words of a comparison an author may swap in place, by mode. */
+export const comparisonModes = { equal: 'vaut', 'at-least': 'vaut au moins', 'at-most': 'vaut au plus' } as const;
+const asMuch = (words: string) => `${words} autant que`;
+
+/** What a comparator asks, in pieces: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
+function comparisonPieces(block: string, mechanism: Extract<Mechanism, { type: 'compare' }>, negate: boolean, other?: string): Piece[] {
+  const margin = mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : '';
+  const mode = (text: string): SentenceField => ({ block, kind: 'mode', value: mechanism.mode, text });
   // Two numbers compared with each other (v28): « vaut au moins autant que « Total » ».
   if (other !== undefined && comparesWith(mechanism.mode)) {
-    const margin = mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : '';
-    if (mechanism.mode === 'equal') return `${negate ? 'ne vaut pas' : 'vaut'} autant que ${other}${margin}`;
-    if (mechanism.mode === 'at-least') return negate ? `vaut moins que ${other}` : `vaut au moins autant que ${other}`;
-    return negate ? `vaut plus que ${other}` : `vaut au plus autant que ${other}`;
+    if (!negate) return cat(mode(asMuch(comparisonModes[mechanism.mode])), ` ${other}`, mechanism.mode === 'equal' ? margin : '');
+    return [mechanism.mode === 'equal' ? `ne vaut pas autant que ${other}${margin}` : mechanism.mode === 'at-least' ? `vaut moins que ${other}` : `vaut plus que ${other}`];
   }
-  const value = plainNumber(mechanism.value ?? 0);
+  const value = amount(block, 'value', mechanism.value ?? 0);
   const list = (mechanism.values ?? []).map(plainNumber);
   switch (mechanism.mode) {
-    case 'equal': return `${negate ? 'ne vaut pas' : 'vaut'} ${value}${mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : ''}`;
-    case 'at-least': return negate ? `vaut moins de ${value}` : `vaut au moins ${value}`;
-    case 'at-most': return negate ? `vaut plus de ${value}` : `vaut au plus ${value}`;
-    case 'between': return `${negate ? 'n’est pas' : 'est'} entre ${value} et ${plainNumber(mechanism.max ?? mechanism.value ?? 0)}`;
-    case 'one-of': return negate ? `ne vaut ni ${list.join(', ni ')}` : `vaut ${list.length > 1 ? `${list.slice(0, -1).join(', ')} ou ${list.at(-1)}` : list[0] ?? '?'}`;
+    case 'equal': return negate ? cat('ne vaut pas ', value, margin) : cat(mode(comparisonModes.equal), ' ', value, margin);
+    case 'at-least': return negate ? cat('vaut moins de ', value) : cat(mode(comparisonModes['at-least']), ' ', value);
+    case 'at-most': return negate ? cat('vaut plus de ', value) : cat(mode(comparisonModes['at-most']), ' ', value);
+    case 'between': return cat(`${negate ? 'n’est pas' : 'est'} entre `, value, ' et ', amount(block, 'max', mechanism.max ?? mechanism.value ?? 0));
+    case 'one-of': return [negate ? `ne vaut ni ${list.join(', ni ')}` : `vaut ${list.length > 1 ? `${list.slice(0, -1).join(', ')} ou ${list.at(-1)}` : list[0] ?? '?'}`];
   }
+}
+/** What a comparator asks, in words. */
+export function comparisonWords(mechanism: Extract<Mechanism, { type: 'compare' }>, negate = false, other?: string): string {
+  return piecesText(comparisonPieces('', mechanism, negate, other));
 }
 
 const sourceOf = (room: ReadRoom, id: string, input: string) => {
@@ -104,17 +140,19 @@ const emits = (entity: Pick<Entity, 'mechanism'> | undefined) => (entity?.mechan
  * through; a block that cannot be said in a few words keeps its name (« « Retenir » est actif »).
  */
 export function conditionText(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism'>, negate = false, seen: ReadonlySet<string> = new Set()): string {
-  return readCondition(room, entity, negate, seen).text;
+  return piecesText(readCondition(room, entity, negate, seen).pieces);
 }
 
-/** A condition in words, and the word that joins its parts when it has several (« et », « ou », « soit »). */
-interface Said { readonly text: string; readonly joined?: 'et' | 'ou' | 'soit' }
+/** A condition in pieces, and the word that joins its parts when it has several (« et », « ou », « soit »). */
+interface Said { readonly pieces: readonly Piece[]; readonly joined?: 'et' | 'ou' | 'soit' }
 /** Several conditions said as one take brackets inside a longer sentence. */
-const bracketed = (said: Said) => (said.joined ? `(${said.text})` : said.text);
+const bracketed = (said: Said) => (said.joined ? cat('(', said.pieces, ')') : said.pieces);
+/** Pieces listed with `word` between them. */
+const listed = (items: readonly (readonly Piece[])[], word: string) => cat(...items.flatMap((item, index) => (index ? [word, item] : [item])));
 
 function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'mechanism'>, negate: boolean, seen: ReadonlySet<string>): Said {
   const mechanism = entity.mechanism;
-  const plain: Said = { text: `${quoted(entity.label)} est ${negate ? 'inactif' : 'actif'}` };
+  const plain: Said = { pieces: [`${quoted(entity.label)} est ${negate ? 'inactif' : 'actif'}`] };
   // A loop through a memory, or a chain too long to read: the block is named.
   if (!mechanism || seen.has(entity.id) || seen.size >= 6) return plain;
   const deeper = new Set(seen).add(entity.id);
@@ -131,8 +169,8 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
     const atLeast = mechanism.type === 'or' ? Math.min(mechanism.atLeast ?? 1, items.length) : mechanism.type === 'and' ? items.length : 0;
     // « Au moins 2 parmi 3 » has no word between its parts: they are listed, never negated one by one.
     if (mechanism.type === 'or' && atLeast > 1 && atLeast < items.length) {
-      const list = items.map(item => bracketed(readCondition(room, item, false, deeper))).join(', ');
-      return { text: `${negate ? `moins de ${atLeast}` : `au moins ${atLeast}`} de ces ${items.length} conditions sont vraies : ${list}`, joined: 'soit' };
+      const list = listed(items.map(item => bracketed(readCondition(room, item, false, deeper))), ', ');
+      return { pieces: cat(negate ? 'moins de ' : 'au moins ', amount(entity.id, 'at-least', atLeast), ` de ces ${items.length} conditions sont vraies : `, list), joined: 'soit' };
     }
     // « Not (A and B) » reads as « not A, or not B »: each side is negated and the word changes.
     const all = mechanism.type === 'and' || (mechanism.type === 'or' && atLeast === items.length && atLeast > 1);
@@ -140,37 +178,40 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
     const side = (item: Entity) => {
       const said = readCondition(room, item, negate && mechanism.type !== 'xor', deeper);
       // Conditions joined by another word keep their brackets: « (A ou B) et C ».
-      return said.joined && (said.joined !== word || word === 'soit') ? `(${said.text})` : said.text;
+      return said.joined && (said.joined !== word || word === 'soit') ? cat('(', said.pieces, ')') : said.pieces;
     };
-    if (word === 'soit') return { text: items.length > 2 ? `une seule de ces ${items.length} conditions est vraie : ${items.map(side).join(', ')}` : `soit ${side(items[0]!)}, soit ${side(items[1]!)} (pas les deux)`, joined: word };
-    return { text: items.map(side).join(` ${word} `), joined: word };
+    if (word === 'soit') {
+      return { pieces: items.length > 2 ? cat(`une seule de ces ${items.length} conditions est vraie : `, listed(items.map(side), ', ')) : cat('soit ', side(items[0]!), ', soit ', side(items[1]!), ' (pas les deux)'), joined: word };
+    }
+    return { pieces: listed(items.map(side), ` ${word} `), joined: word };
   }
   if (mechanism.type === 'signal-timer' && mechanism.mode !== 'repeat') {
     // A timer of a rule is read through: « depuis 3 s » for one that waits, « pendant 5 s » for one that lasts.
     const origin = through('in');
     if (origin && emits(origin) === 'boolean' && !negate) {
       const said = bracketed(readCondition(room, origin, false, deeper));
-      return { text: `${said}${mechanism.mode === 'hold' ? ` depuis ${plainSeconds(mechanism.seconds)}` : ` (pendant ${plainSeconds(mechanism.seconds)})`}` };
+      const seconds = amount(entity.id, 'seconds', mechanism.seconds);
+      return { pieces: mechanism.mode === 'hold' ? cat(said, ' depuis ', seconds, ' s') : cat(said, ' (pendant ', seconds, ' s)') };
     }
   }
   if (mechanism.type === 'compare') {
     const origin = through('in');
     const other = through('with');
-    if (origin && emits(origin) === 'number') return { text: `${quoted(origin.label)} ${comparisonWords(mechanism, negate, other && emits(other) === 'number' ? quoted(other.label) : undefined)}` };
+    if (origin && emits(origin) === 'number') return { pieces: cat(`${quoted(origin.label)} `, comparisonPieces(entity.id, mechanism, negate, other && emits(other) === 'number' ? quoted(other.label) : undefined)) };
   }
   if (mechanism.type === 'sequence') {
     // The same input every time: « trois fois ».
     const first = mechanism.steps[0]!;
     const origin = mechanism.steps.every(step => step === first) ? through(first) : undefined;
-    if (origin) return { text: `${quoted(origin.label)} ${negate ? 'n’a pas été' : 'a été'} déclenché ${mechanism.steps.length} fois` };
+    if (origin) return { pieces: cat(`${quoted(origin.label)} ${negate ? 'n’a pas été' : 'a été'} déclenché `, { block: entity.id, kind: 'times', value: mechanism.steps.length, text: String(mechanism.steps.length) }, ' fois') };
   }
   const read = mechanism.type === 'animation' ? 'running' : mechanism.type === 'animation-state' && (mechanism.read === 'done' || mechanism.read === 'running') ? mechanism.read : undefined;
   if (read && (mechanism.type === 'animation' || mechanism.type === 'animation-state')) {
     const clip = clipOf(room, mechanism.clip);
-    if (clip) return { text: `${clipName(room, clip)} ${negate ? 'n’est pas' : 'est'} ${readNames[read]}` };
+    if (clip) return { pieces: [`${clipName(room, clip)} ${negate ? 'n’est pas' : 'est'} ${readNames[read]}`] };
   }
   if (mechanism.type === 'game-state' && mechanism.read !== 'objective') {
-    return { text: mechanism.read === 'started' ? (negate ? 'le niveau n’a pas commencé' : 'le niveau a commencé') : negate ? 'les objectifs ne sont pas atteints' : 'les objectifs sont atteints' };
+    return { pieces: [mechanism.read === 'started' ? (negate ? 'le niveau n’a pas commencé' : 'le niveau a commencé') : negate ? 'les objectifs ne sont pas atteints' : 'les objectifs sont atteints'] };
   }
   return plain;
 }
@@ -187,7 +228,11 @@ export interface Sentence {
   readonly does: string;
   /** The two, as one sentence. */
   readonly text: string;
+  /** The same words in pieces, with the settings that can be changed in place: `when`, then `action` and `tail` (`does`). */
+  readonly pieces: { readonly when: readonly Piece[]; readonly action: string; readonly tail: readonly Piece[] };
 }
+/** Every setting a sentence says, in reading order. */
+export const sentenceFields = (sentence: Sentence) => [...sentence.pieces.when, ...sentence.pieces.tail].filter((piece): piece is SentenceField => typeof piece !== 'string');
 
 /**
  * The wire `edge` read as the whole rule that ends there: the condition behind it, the action,
@@ -197,10 +242,12 @@ export function sentenceOf(room: ReadRoom, edge: Link): Sentence | undefined {
   const target = room.entities.find(entity => entity.id === edge.to);
   let current = room.entities.find(entity => entity.id === edge.from);
   if (!target || !current?.mechanism) return undefined;
-  let does = actionText(room, target, edge.input);
-  const tails: string[] = [];
+  const action = actionText(room, target, edge.input);
+  let valued: Piece[] = [];
+  const tails: Piece[][] = [];
   let always = false;
   const seen = new Set<string>();
+  const condition = (entity: Entity) => readCondition(room, entity, false, new Set()).pieces;
   // Blocks that shape the action rather than the condition, walked back from the object.
   while (current?.mechanism && !seen.has(current.id)) {
     seen.add(current.id);
@@ -209,33 +256,37 @@ export function sentenceOf(room: ReadRoom, edge: Link): Sentence | undefined {
     const into = (input: string) => sourceOf(room, id, input);
     if (mechanism.type === 'to-number') {
       const origin = into('in');
-      if (!origin) { does += ` à ${plainNumber(mechanism.low)}`; always = true; break; }
-      does += ` à ${plainNumber(mechanism.high)} (sinon ${plainNumber(mechanism.low)})`;
+      if (!origin) { valued = cat(valued, ' à ', amount(id, 'low', mechanism.low)); always = true; break; }
+      valued = cat(valued, ' à ', amount(id, 'high', mechanism.high), ' (sinon ', amount(id, 'low', mechanism.low), ')');
       current = origin;
     } else if (mechanism.type === 'signal-timer' && mechanism.mode === 'pulse' && into('in')) {
-      tails.push(`pendant ${plainSeconds(mechanism.seconds)}`);
+      tails.push(cat('pendant ', amount(id, 'seconds', mechanism.seconds), ' s'));
       current = into('in');
     } else if (mechanism.type === 'latch') {
       const set = into('set');
       const flip = into('toggle');
       const reset = into('reset');
       if (set && !flip) {
-        tails.push(reset ? `et le garder (effacé quand ${conditionText(room, reset)})` : 'et le garder');
+        tails.push(reset ? cat('et le garder (effacé quand ', condition(reset), ')') : ['et le garder']);
         current = set;
       } else if (flip && !set) {
-        tails.push(reset ? `en l’inversant à chaque fois (remis à zéro quand ${conditionText(room, reset)})` : 'en l’inversant à chaque fois');
+        tails.push(reset ? cat('en l’inversant à chaque fois (remis à zéro quand ', condition(reset), ')') : ['en l’inversant à chaque fois']);
         current = flip;
       } else break;
     } else break;
   }
   if (!current?.mechanism) return undefined;
-  const done = `${does}${tails.length ? ` ${tails.join(' ')}` : ''}`;
-  const said = (when: string): Sentence => ({ edge, source: current!.id, when, does: done, text: `${when} : ${done}` });
-  if (always) return said('Toujours');
-  if (emits(current) === 'number') return said(quoted(current.label));
+  const tail = cat(valued, ...tails.flatMap(item => [' ', item]));
+  const done = `${action}${piecesText(tail)}`;
+  const said = (pieces: readonly Piece[]): Sentence => {
+    const when = piecesText(pieces);
+    return { edge, source: current!.id, when, does: done, text: `${when} : ${done}`, pieces: { when: pieces, action, tail } };
+  };
+  if (always) return said(['Toujours']);
+  if (emits(current) === 'number') return said([quoted(current.label)]);
   // A repeating timer nothing drives runs by itself.
-  if (current.mechanism.type === 'signal-timer' && current.mechanism.mode === 'repeat' && !sourceOf(room, current.id, 'in')) return said(`Toutes les ${plainSeconds(current.mechanism.seconds)}`);
-  return said(`Quand ${conditionText(room, current)}`);
+  if (current.mechanism.type === 'signal-timer' && current.mechanism.mode === 'repeat' && !sourceOf(room, current.id, 'in')) return said(cat('Toutes les ', amount(current.id, 'seconds', current.mechanism.seconds), ' s'));
+  return said(cat('Quand ', condition(current)));
 }
 
 /** A wire read as the rule it states: « Quand « Plaque » est actif : Ouvrir « Porte » ». */

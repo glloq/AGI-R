@@ -198,6 +198,7 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-14 | « Automatiser », la phrase : seuil (« vaut », « au moins »…), « N fois », « et le garder », « en l'inversant », jusqu'à quatre conditions, plusieurs actions, « sinon » ([ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md)) | AT-13 | Moyenne | **Fait** (STATUS) |
 | AT-15 | « Automatiser », relire et comprendre : vue « Règles » en phrases, points « À vérifier », « Pourquoi ce nœud ? » pendant le test | AT-14 | Moyenne | **Fait** (STATUS) |
 | AT-16 | « Automatiser », gestes du graphe : zoom, glisser un bloc de la palette, amont/aval surlignés, recherche ([docs/44 § 15](44-critique-automatiser.md)) | AT-13 | Moyenne | **Fait** (STATUS) ; sélection multiple et copie non faites |
+| AT-17 | « Automatiser », retoucher une règle depuis sa phrase (A8) : durées, seuils, valeurs et cible modifiés dans « Règles », règle supprimée avec ses blocs ([ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [docs/44 § 16](44-critique-automatiser.md)) | AT-15 | Moyenne | **Fait** (STATUS) ; la structure d'une règle (source, « et »/« ou », conditions) ne se retouche pas |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
 

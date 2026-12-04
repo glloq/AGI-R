@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14) et AT-16 (§ 15)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15) et AT-17 (§ 16)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
 
 ## 1. La demande
 
@@ -178,7 +178,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 | A5 | **« Sinon »** : l'action quand la condition est fausse | Si / sinon de Scratch | P | Non |
 | A6 | **« N fois »** : « Quand [bouton] est déclenché [3] fois » | Lignes 7 et 10 | P | Non |
 | A7 | **Vue « Règles »** : chaque énigme relue en phrases entières, à travers portes, durées et seuils (« Quand (A et B) depuis 3 s : ouvrir « Porte » pendant 5 s ») ; cliquer une phrase montre ses fils | Répond au § 4.2 points 1 et 3 ; lisible sur petit écran et au clavier | M | Non |
-| A8 | **Modifier une règle depuis sa phrase** (durée, seuil, cible) au lieu de couper et réécrire | Retouches | M | Non |
+| A8 | **Modifier une règle depuis sa phrase** (durée, seuil, cible) au lieu de couper et réécrire | Retouches | M | Non (fait depuis : § 16) |
 | A9 | **Verbes propres** pour les blocs de temps, de valeur, de comparaison ; entrées des blocs internes repliées par défaut | § 4.2 points 5 et 6 | P | Non |
 | A10 | **Recherche dans « Quand » et « alors »**, et **pipette** : choisir la source ou la cible en cliquant dans la vue 3D ou le graphe | § 4.2 point 6 | M | Non |
 | A11 | **Unité et plage** dans « à X » (cran 1 à 3, vitesse 0 à 1) | Limite connue d'AT-10 | P | Non |
@@ -392,3 +392,23 @@ Même demande que le § 14. Rien n'est écrit dans la salle : le zoom est une pr
 
 Non commencés après ce lot : A8, A10, A13, B5, B6, B8 à B11, B13, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.
 
+## 16. Ce qui a été fait ensuite : AT-17, retoucher une règle depuis sa phrase (2026-12-04)
+
+Demande : « continuer », après le compte rendu des lots AT-12 et AT-16 qui plaçait A8 en tête de ce qui restait. Décision écrite : [ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md). Mode d'emploi : [guide](42-guide-automatiser.md#modifier-une-règle-depuis-sa-phrase). Essais et mesures : [STATUS](STATUS.md).
+
+Le § 12 notait qu'A8 « demande de reconnaître dans le câblage ce qu'une phrase aurait posé ». Ce n'est pas la voie prise : la relecture sait déjà **de quel bloc** vient chaque nombre qu'elle dit. La phrase est maintenant rendue en pièces, et une retouche est une retouche de ce bloc. Rien n'est stocké, rien n'est « reconnu ».
+
+| Retouche | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|
+| Durée (« depuis », « pendant », « toutes les ») | **Fait** | Case à la place du nombre, de 0,1 à 120 s |
+| Seuil | **Fait** | La comparaison (vaut, au moins, au plus) et sa valeur ; les deux valeurs d'« entre ». La tolérance et « l'un de » restent dans l'inspecteur |
+| « N fois », « au moins N de… », « à X (sinon Y) » | **Fait** | — |
+| Cible | **Fait, bornée** | Vers une entrée **libre** d'un objet ou d'une animation ; jamais « à la place » d'une autre règle, jamais vers un bloc logique |
+| Supprimer la règle | **Fait** (non demandé par A8, découle du même besoin) | Le fil et les blocs en coulisses qui ne servaient qu'à lui, en remontant ; « Couper le fil » ne retirait que le fil |
+| Source, « est inactif », « et » / « ou », une condition de plus ou de moins, « et le garder » | **Non fait** | Chacune ajoute ou retire des blocs : c'est récrire la règle |
+
+**Le point délicat : un réglage partagé.** « Quand le levier vaut au moins 2 : allumer la lampe » et « …: allumer le spot », écrites l'une après l'autre, partagent un comparateur (la même question posée au même nombre reprend le même bloc, ADR 0067). C'est exactement le câblage d'**une** règle à deux actions : rien ne les distingue. La retouche change donc le bloc, et les deux phrases ; l'atelier le dit avant (case soulignée, note dans le formulaire) et après (barre d'état). Une copie du bloc « pour cette règle seulement » n'est pas proposée.
+
+**Ce que cela change pour une retouche.** Passer « ouvrir pendant 4 s » à 6 s : par l'inspecteur, quatre gestes, à condition de savoir **quel bloc** porte la durée et de le trouver dans le graphe ; en coupant et en récrivant, six gestes et un bloc orphelin en reste. Depuis la phrase : quatre gestes aussi (« Règles », le crayon, la valeur, Entrée), trois si la vue est ouverte — le gain n'est pas dans le nombre de gestes, il est de ne pas avoir à chercher le bloc, et de lire le résultat dans la phrase elle-même. Compte fait par qui a construit l'outil, pas une mesure sur un auteur.
+
+Non commencés après ce lot : A10, A13, B5, B6, B8 à B11, B13, B16 à B18, C3 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.

@@ -46,7 +46,7 @@ La première voie coûte un format (migration), un second évaluateur à garder 
 
 ## Limites
 
-- **Une règle ne se modifie pas depuis sa phrase** (A8 de docs/44, non fait) : c'est la contrepartie du point 3. On coupe le fil, on règle le bloc, ou on récrit la règle.
+- **Une règle ne se modifie pas depuis sa phrase** (A8 de docs/44, non fait) : c'est la contrepartie du point 3. On coupe le fil, on règle le bloc, ou on récrit la règle. *Levé depuis pour les réglages, la cible et la suppression par l'[ADR 0069](0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md) : la relecture nomme le bloc de chaque réglage, et c'est lui qui est modifié.*
 - Un seul mot de liaison par phrase : « A et (B ou C) » s'écrit en deux temps. La relecture, elle, sait le dire.
 - Quatre conditions posent trois portes à deux entrées ; « au moins 2 parmi 3 » reste hors de portée de la phrase (lot AT-12, schéma v28, non fait). *Levé depuis par l'[ADR 0068](0068-portes-larges-et-comparaison-de-deux-nombres.md) : une seule porte, « ou — N au moins ».*
 - « a été déclenché N fois » et « et le garder » posent un bloc dont l'entrée de remise à zéro reste libre : la phrase ne sait pas la dire, l'auteur y tire un fil. Un total lu comme un nombre reste un bloc « Compter » posé par la palette.

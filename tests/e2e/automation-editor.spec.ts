@@ -1081,3 +1081,129 @@ test('atelier « Automatiser » : zoom du graphe, amont et aval au survol, reche
   await menu.locator('[data-auto-block="not"]').click();
   await expect(graph).toHaveAttribute('data-nodes', '24');
 });
+
+test('atelier « Automatiser » : une règle se modifie depuis sa phrase — durée, seuil, comparaison, cible — et se supprime avec ses blocs', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const rules = page.locator('[data-auto-rules]');
+  const read = page.locator('[data-auto-read]');
+  const form = rules.locator('[data-auto-form]');
+  const sentence = (key: string) => rules.locator(`[data-auto-sentence="${key}"]`);
+  const pencil = (key: string) => rules.locator(`[data-auto-edit="${key}"]`);
+  const focused = (attribute: string) => page.evaluate(name => document.activeElement?.getAttribute(name) ?? null, attribute);
+  const details = async () => {
+    await graph.dispatchEvent('diagnostic');
+    return JSON.parse((await graph.getAttribute('data-details'))!) as Record<string, string>;
+  };
+
+  // 1. Each sentence has its pencil; it opens the sentence into its own form, the keyboard on its first setting.
+  await read.click();
+  await expect(rules.locator('[data-auto-sentence]')).toHaveCount(7);
+  await expect(rules.locator('[data-auto-edit]')).toHaveCount(7);
+  await pencil('pulse-door/in').click();
+  await expect(form).toHaveAttribute('data-auto-form', 'pulse-door/in');
+  await expect(form).toContainText('Quand « Plaque de la porte » est actif :');
+  await expect(rules.locator('[data-auto-sentence]')).toHaveCount(6);
+  const seconds = form.locator('[data-auto-field="seconds"]');
+  await expect(seconds).toHaveValue('4');
+  await expect(seconds).toBeFocused();
+  // Every lamp of this room is commanded already: nothing else for this rule to command.
+  await expect(form.locator('[data-auto-target]')).toBeDisabled();
+
+  // 2. A duration changed where it is said: the block changes, the form stays, the keyboard too.
+  await seconds.fill('6');
+  await seconds.press('Enter');
+  await expect(status).toHaveText('Règle modifiée — Quand « Plaque de la porte » est actif : Ouvrir « Porte temporisée » pendant 6 s. Ctrl+Z pour revenir.');
+  await expect(seconds).toHaveValue('6');
+  expect(await focused('data-auto-field')).toBe('seconds');
+  // What the room refuses is said, and the form says the room again.
+  await seconds.fill('500');
+  await seconds.press('Enter');
+  await expect(status).toHaveText('Une durée va de 0,1 à 120 s.');
+  await expect(seconds).toHaveValue('6');
+  // Échap closes the form; the keyboard goes back to the pencil.
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  expect(await focused('data-auto-edit')).toBe('pulse-door/in');
+  await expect(sentence('pulse-door/in')).toHaveText('Quand « Plaque de la porte » est actif : Ouvrir « Porte temporisée » pendant 6 s');
+
+  // 3. A comparator: its question and its value.
+  await pencil('product-lamp/in').click();
+  await expect(form.locator('[data-auto-field="mode"] option')).toHaveText(['vaut', 'vaut au moins', 'vaut au plus']);
+  await form.locator('[data-auto-field="mode"]').selectOption('at-most');
+  await expect(status).toHaveText('Règle modifiée — Quand « Valeur × cran » vaut au plus 6 : Allumer « Voyant « 6 ou plus » ». Ctrl+Z pour revenir.');
+  await form.locator('[data-auto-field="value"]').fill('2.5');
+  await form.locator('[data-auto-field="value"]').press('Enter');
+  await expect(status).toHaveText('Règle modifiée — Quand « Valeur × cran » vaut au plus 2,5 : Allumer « Voyant « 6 ou plus » ». Ctrl+Z pour revenir.');
+  await shot(page, testInfo, '17-modifier');
+  await form.locator('[data-auto-done]').click();
+  await expect(form).toHaveCount(0);
+
+  // 4. A rule deleted: its wire, and the backstage blocks that only served it. One undo step.
+  await pencil('three-lamp/in').click();
+  await form.locator('[data-auto-delete]').click();
+  await expect(status).toHaveText('Règle supprimée — Quand « Total des appuis » vaut 3 : Allumer « Voyant « trois » » (2 blocs en coulisses retirés : « Total égal à 3 », « Total des appuis »). Ctrl+Z pour revenir.');
+  await expect(form).toHaveCount(0);
+  await expect(rules.locator('[data-auto-sentence]')).toHaveCount(6);
+  await expect(page.locator('[data-auto-count]')).toHaveText('21 nœuds · 12 fils · salle 27/150 objets, 12/150 fils');
+  await expect(page.locator('[data-auto-warnings]')).toBeHidden();
+
+  // 5. The lamp is free: another rule is moved to it. The form follows the rule.
+  await pencil('pulse-door/in').click();
+  await expect(form.locator('[data-auto-target] option')).toHaveText(['Ouvrir « Porte temporisée »', 'Allumer « Voyant « trois » »']);
+  await form.locator('[data-auto-target]').selectOption('three-lamp/in');
+  await expect(status).toHaveText('Règle déplacée — Quand « Plaque de la porte » est actif : Allumer « Voyant « trois » » pendant 6 s (au lieu de : Ouvrir « Porte temporisée »). Ctrl+Z pour revenir.');
+  await expect(form).toHaveAttribute('data-auto-form', 'three-lamp/in');
+  await expect(form.locator('[data-auto-target]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  let room = await exportRoom(page);
+  expect(room.links).toEqual(expect.arrayContaining([{ from: 'pulse', to: 'three-lamp', input: 'in' }]));
+  expect(room.links.some(link => link.to === 'pulse-door')).toBe(false);
+  expect(room.entities.some(entity => entity.id === 'total' || entity.id === 'three')).toBe(false);
+
+  // 6. A setting two rules read: the form says so before the change, the status line after it.
+  await read.click();
+  const first = page.locator('[data-auto-term="when"]').first();
+  const step = page.locator('[data-auto-term="do"]').first();
+  await first.locator('[data-auto-from]').selectOption('product');
+  await first.locator('[data-auto-when]').selectOption('at-most');
+  await first.locator('[data-auto-value]').fill('2.5');
+  await step.locator('[data-auto-to]').selectOption('pulse-door/in');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toContainText('Quand « Valeur × cran » vaut au plus 2,5 : Ouvrir « Porte temporisée »');
+  // The same question asked of the same number: one comparator, read by two rules.
+  room = await exportRoom(page);
+  expect(room.entities.filter(entity => entity.mechanism?.type === 'compare')).toHaveLength(1);
+  await read.click();
+  await pencil('pulse-door/in').click();
+  const value = form.locator('[data-auto-field="value"]');
+  await expect(value).toHaveAttribute('data-shared', '1');
+  await expect(form.locator('small')).toHaveText('Un réglage souligné sert aussi à d’autres règles : elles changent avec lui.');
+  await value.fill('3');
+  await value.press('Enter');
+  await expect(status).toHaveText('Règle modifiée, et une autre avec elle (même bloc « Produit d’au moins 6 ») — Quand « Valeur × cran » vaut au plus 3 : Ouvrir « Porte temporisée ». Ctrl+Z pour revenir.');
+  await expect(sentence('product-lamp/in')).toHaveText('Quand « Valeur × cran » vaut au plus 3 : Allumer « Voyant « 6 ou plus » »');
+  await shot(page, testInfo, '18-partage');
+
+  // 7. From the graph: « Montrer » picks the wire of the rule, Entrée on it opens the rule again.
+  await form.locator('[data-auto-show]').click();
+  await expect(rules).toBeHidden();
+  await expect(status).toContainText('Son fil est sélectionné dans le graphe.');
+  expect((await details()).six).toBe('≤ 3');
+  await graph.focus();
+  await page.keyboard.press('Enter');
+  await expect(rules).toBeVisible();
+  await expect(form).toHaveAttribute('data-auto-form', 'pulse-door/in');
+  await expect(status).toHaveText('Règle ouverte : changez ses réglages ou ce qu’elle commande, ou supprimez-la. Échap ou « Terminé » referme.');
+
+  // 8. Every retouch was one step of the history; while the level plays the rules are read, not changed.
+  const undo = page.locator('[data-edit-undo]');
+  await undo.click();
+  await expect(sentence('product-lamp/in')).toHaveText('Quand « Valeur × cran » vaut au plus 2,5 : Allumer « Voyant « 6 ou plus » »');
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  await expect(rules.locator('[data-auto-sentence]')).toHaveCount(7);
+  await expect(rules.locator('[data-auto-edit]')).toHaveCount(0);
+  await expect(form).toHaveCount(0);
+});

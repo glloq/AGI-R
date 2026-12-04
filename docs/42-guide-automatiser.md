@@ -212,7 +212,7 @@ Ces blocs comptent des **déclenchements** : le passage d'inactif à actif. Une 
 
 ## Couper un fil, retirer un bloc
 
-Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle (« Quand « Plaque » est actif : Ouvrir « Porte » »). Puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés ».
+Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle (« Quand « Plaque » est actif : Ouvrir « Porte » »). Puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés ». Pour retirer la règle **avec** les blocs qui ne servaient qu'à elle, passez par [« Supprimer la règle »](#modifier-une-règle-depuis-sa-phrase) ; la touche **Entrée**, sur un fil qui commande un objet, y mène.
 
 Sélectionnez un **bloc logique** : le même bouton devient **Retirer le bloc** (la touche **Suppr** aussi, quand le graphe a le clavier). Le bloc est supprimé avec ses fils, et **le fil qu'il coupait est recousu** quand c'est possible : retirer un bloc « Temps » posé entre une plaque et une porte relie de nouveau la plaque à la porte, et la barre d'état le dit (« « Plaque » commande de nouveau « Porte » directement »). Rien n'est recousu quand le bloc avait plusieurs entrées reliées (une porte ET), ni quand sa source ne convient pas à ce qu'il commandait (un comparateur entre un nombre et un oui/non) : il est alors retiré avec ses fils, et la barre d'état en donne le nombre. **Ctrl+Z** rend le bloc et ses fils.
 
@@ -229,6 +229,7 @@ Le bouton **Règles**, à droite de la barre, remplace le graphe par la liste de
 > Quand au moins 2 de ces 3 conditions sont vraies : « Plaque A » est actif, « Plaque B » est actif, « Plaque C » est actif : Ouvrir « Porte »
 
 - **Cliquez une phrase** : le graphe revient, son fil est sélectionné — prêt à être coupé, ou à recevoir un bloc.
+- **Le crayon**, à droite de chaque phrase, l'ouvre pour la [modifier](#modifier-une-règle-depuis-sa-phrase) (en édition seulement).
 - **À vérifier**, en tête, liste ce qui semble inachevé ; le nombre est rappelé en pastille sur le bouton. Cliquez une ligne : le bloc est montré dans le graphe.
 - **Pendant le test**, les phrases dont la condition est vraie sont marquées d'un trait turquoise.
 
@@ -244,7 +245,35 @@ Ce que « À vérifier » signale :
 
 Ce sont des **remarques**, pas des erreurs : la salle se joue quand même. Un bloc « Temps » réglé « toutes les N s » sans entrée n'est pas signalé (il tourne dès le début du niveau, c'est voulu), ni le contrôleur d'une animation dont personne ne lit la sortie.
 
-La liste n'est pas modifiable sur place : pour changer une règle, cliquez-la, coupez son fil ou réglez son bloc, ou récrivez-la par la phrase.
+### Modifier une règle depuis sa phrase
+
+Cliquez le **crayon** d'une phrase : elle devient son propre formulaire, avec les mêmes mots. Ce qui se règle y est une case, à l'endroit où la phrase le dit.
+
+![Une règle ouverte dans « Règles »](assets/automatiser/17-modifier.jpg)
+
+| Dans la phrase | Ce qui se change | Bornes |
+|---|---|---|
+| « depuis **3** s », « pendant **5** s », « toutes les **2** s » | la durée du bloc « Temps » | de 0,1 à 120 s |
+| « **vaut au moins** **3** » | la question du comparateur (vaut, vaut au moins, vaut au plus) et sa valeur | — |
+| « est entre **2** et **4** » | les deux valeurs ; la première reste au plus égale à la seconde | — |
+| « a été déclenché **3** fois » | le nombre de fois | de 2 à 16 |
+| « au moins **2** de ces 3 conditions » | le nombre de conditions demandées. À 1, la phrase se relit « ou » ; au nombre de conditions, « et » — la case n'y est plus : Ctrl+Z, ou le choix du bloc « Combiner » dans le graphe, y ramène | de 1 au nombre de conditions |
+| « à **0,8** (sinon **0,2**) » | les deux valeurs du bloc « Valeur » | de −9999 à 9999 |
+| l'action (« Ouvrir « Porte » ») | ce que la règle commande : une liste des **entrées libres** qui conviennent à son signal | — |
+
+- **Chaque changement est appliqué tout de suite** (Entrée, ou en quittant la case) et compte pour **une** étape d'annulation. La barre d'état relit la règle telle qu'elle est devenue. Une valeur hors bornes est refusée, la barre d'état dit pourquoi, et la case reprend la valeur de la salle.
+- **Le nom du bloc suit** quand c'est le Studio qui l'avait donné (« Manette ≥ 2 » devient « Manette ≥ 3 ») ; un nom que vous avez choisi est gardé.
+- **Changer ce que la règle commande** déplace le bout de son fil : la condition, la durée, la mémoire ne bougent pas. Seules les entrées **libres** d'objets et d'animations sont proposées : déplacer une règle ne coupe jamais celle d'une autre. Si la liste est grisée, rien d'autre n'est libre — supprimez d'abord la règle qui tient l'entrée voulue.
+- **Supprimer la règle** coupe son fil **et retire les blocs en coulisses qui ne servaient qu'à elle**, en remontant : la minuterie, la mémoire, la porte, le comparateur, et jusqu'à un compteur si plus rien d'autre ne le lit. La barre d'état les nomme. Un bloc qu'une autre règle ou un objectif lit encore est gardé, comme un bloc logique posé dans la salle (visible en 3D). **Ctrl+Z** rend tout. « Couper le fil », dans le graphe, ne retire que le fil.
+- **Montrer** revient au graphe, le fil de la règle sélectionné. **Terminé** ou **Échap** referme le formulaire. Dans le graphe, **Entrée** sur un fil sélectionné qui commande un objet rouvre sa règle ici.
+
+**Un réglage partagé.** Le Studio ne retient pas quelle phrase a posé quel bloc : la case que vous changez **est** le réglage du bloc. Quand deux règles lisent le même bloc — le même seuil posé au même nombre, une règle à deux actions — elles changent **ensemble**. La case est alors soulignée de pointillés, le formulaire le dit avant, la barre d'état après (« Règle modifiée, et une autre avec elle (même bloc « … ») »).
+
+![Un réglage lu par deux règles](assets/automatiser/18-partage.jpg)
+
+Pour donner à une seule des deux règles un seuil à elle : supprimez-la et récrivez-la par la phrase avec la nouvelle valeur — une question différente pose un comparateur différent.
+
+Ce qui ne se change pas d'ici : la **source** d'une condition, « est actif » en « est inactif », « et » en « ou », l'ajout ou le retrait d'une condition, « et le garder » en « pendant… ». Pour cela, récrivez la règle par la phrase, ou retouchez le montage dans le graphe.
 
 ## Essayer et commander le jeu
 
@@ -322,7 +351,8 @@ Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la ma
 - Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.
 - Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
-- **Modifier une règle depuis sa phrase** : la vue « Règles » se lit, elle ne s'édite pas. Le Studio ne retient pas qu'une phrase a posé tel bloc ; il relit le câblage tel qu'il est.
+- **Changer la structure d'une règle depuis sa phrase** : ses durées, ses seuils, ses valeurs et ce qu'elle commande [se modifient dans « Règles »](#modifier-une-règle-depuis-sa-phrase) ; sa source, ses mots (« est inactif », « et », « ou ») et le nombre de ses conditions, non. Le Studio ne retient pas qu'une phrase a posé tel bloc : il relit le câblage tel qu'il est.
+- **Donner à une seule règle un réglage que deux règles partagent** : la case modifie le bloc, donc les deux. Supprimez l'une et récrivez-la.
 - **Mélanger « et » et « ou » dans une même phrase** (« A et (B ou C) ») : écrivez d'abord « B ou C » vers un bloc, ou posez la porte par la palette, puis reprenez-la comme source. La vue « Règles » sait relire ces montages, avec des parenthèses.
 - Plus de quatre conditions dans une phrase, ou plus de quatre entrées sur une porte : enchaînez deux portes.
 - Comparer un nombre à un autre avec « entre » ou « l'un de » : ces deux modes gardent leurs valeurs écrites.

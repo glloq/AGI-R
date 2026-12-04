@@ -148,7 +148,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       if (edge && current) {
         // Nothing selected in the room: « Suppr » then cuts the wire, not an object.
         editor.select(undefined);
-        report(`Fil sélectionné — ${ruleText(current, edge)}. « Couper le fil » ou Suppr le retire.`);
+        report(`Fil sélectionné — ${ruleText(current, edge)}. Suppr le coupe${rules.sentence(edge) ? ' ; Entrée ouvre sa règle pour la modifier' : ''}.`);
       }
       syncCut();
     },
@@ -486,7 +486,25 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       if (editor.editing) editor.select(id);
       report(`« ${label(id)} » : ${rules.warnings.filter(item => item.id === id).map(item => item.text.replace(/^« [^»]* » :? ?/, '')).join(' ')}`);
     },
+    editing: () => editor.editing,
+    // A rule retouched from its sentence (docs/44, A8): an ordinary change of the room, one undo step.
+    commit(result) {
+      if ('refusal' in result) { report(result.refusal); return false; }
+      if (!editor.editing || !commit(result.room)) return false;
+      view.selectWire(undefined);
+      // A controller made for an animation is a backstage block like the others: out of the 3D view.
+      if (result.made?.length) editor.setHidden(result.made.map(item => item.id), true);
+      report(result.text);
+      return true;
+    },
   });
+  /** The rule that ends at a wire, opened in « Règles » to be changed there. */
+  function openRule(edge: { readonly to: string; readonly input: string }) {
+    if (!rules.sentence(edge)) return report('Ce fil relie deux blocs à l’intérieur d’une règle : ouvrez « Règles » pour modifier la règle qu’il sert.');
+    setRead(true);
+    rules.edit(edge);
+    report('Règle ouverte : changez ses réglages ou ce qu’elle commande, ou supprimez-la. Échap ou « Terminé » referme.');
+  }
   /** « Pourquoi ce nœud ? » is a way of clicking: while it is on, a click explains a node and forces nothing. */
   let whyOn = false;
   let whyFor: string | undefined;
@@ -732,7 +750,10 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     key(event) {
       // A block being dragged from the palette: Échap drops the gesture, not the selection.
       if (event.key === 'Escape' && cancelDrag) { cancelDrag(); return true; }
-      if (document.activeElement !== canvas || (event.key !== 'Delete' && event.key !== 'Backspace')) return false;
+      if (document.activeElement !== canvas) return false;
+      // Entrée on the wire picked opens its rule, to change it where it is said.
+      if (event.key === 'Enter' && view.wire) { openRule(view.wire); return true; }
+      if (event.key !== 'Delete' && event.key !== 'Backspace') return false;
       // The wire picked, else the logic block picked; a room object is left to the editor.
       return cut() || removeChosen();
     },
