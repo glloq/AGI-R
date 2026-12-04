@@ -212,7 +212,7 @@ export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOpt
 
 const round = (value: number) => Number(value.toFixed(2));
 /** A backstage logic block next to `near`: it only exists for the signal graph. */
-function block(room: RoomLike, kind: Kind, near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
+export function block(room: RoomLike, kind: Kind, near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
   const piece = createPiece(room, kind, round((near[0] ?? 0) + 0.3), round((near[2] ?? 0) + 0.3));
   return { ...piece, label: label.slice(0, 80), ...more, backstage: true } as Entity;
 }

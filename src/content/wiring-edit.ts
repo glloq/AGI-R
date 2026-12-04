@@ -6,6 +6,8 @@ import { disconnect } from './wiring-graph';
 import { switchGate } from './wiring-palette';
 import { comparisonModes, isLogic, quoted, ruleSentences, sentenceFields, sentenceOf, type FieldKind, type ReadRoom, type Sentence, type SentenceField } from './wiring-reading';
 import { ruleActions, ruleSources, writeRule, type RuleAction } from './wiring-rules';
+import { readStack, stackInputKind } from './wiring-stack';
+import { settleStacks } from './wiring-stack-write';
 
 /**
  * A rule retouched from its sentence (docs/44, A8). Nothing remembers that a sentence wrote a
@@ -139,7 +141,15 @@ export function retargets(room: RoomLike, edge: Edge): RuleAction[] {
   const without = disconnect(room, wire.to, wire.input);
   const source = sourceOf(without, wire.from);
   if (!source) return [];
-  return ruleActions(without, source).filter(action => action.group !== 'logic' && !action.taken && !action.convert && !(action.entity === wire.to && action.input === wire.input));
+  const free = ruleActions(without, source).filter(action => action.group !== 'logic' && !action.taken && !action.convert && !(action.entity === wire.to && action.input === wire.input));
+  // One command of a stack of actions (docs/44, A13) moves to an input held the same way: its steps keep their meaning.
+  const origin = room.entities.find(entity => entity.id === wire.from)?.mechanism;
+  const binding = origin?.type === 'animation-state' && origin.read === 'channel' ? readStack(room, origin.clip)?.bindings.find(item => item.reader === wire.from) : undefined;
+  if (!binding) return free;
+  return free.filter(action => {
+    const mechanism = room.entities.find(entity => entity.id === action.entity)?.mechanism;
+    return mechanism !== undefined && stackInputKind(mechanism.type, action.input) === binding.kind;
+  });
 }
 
 /** The room once the rule that ended at `edge` commands `key` instead (one of `retargets`). */
@@ -187,7 +197,12 @@ export function deleteRule<T extends ReadRoom>(room: T, edge: Edge): (Retouch<T>
     removed.push(block);
   }
   const note = removed.length ? ` (${removed.length > 1 ? `${removed.length} blocs en coulisses retirés` : 'bloc en coulisses retiré'} : ${removed.slice(0, 3).map(block => quoted(block.label)).join(', ')}${removed.length > 3 ? '…' : ''})` : '';
-  return { room: { ...room, entities, links }, removed, text: `Règle supprimée${text ? ` — ${text}` : ''}${note}. Ctrl+Z pour revenir.` };
+  const cut = { ...room, entities, links };
+  // A stack of actions (docs/44, A13) follows the rule that started it, or loses the command the rule carried.
+  if (!('spawn' in room)) return { room: cut, removed, text: `Règle supprimée${text ? ` — ${text}` : ''}${note}. Ctrl+Z pour revenir.` };
+  const settled = settleStacks(room as T & RoomLike, cut as T & RoomLike, wire, removed);
+  if ('refusal' in settled) return settled;
+  return { room: settled.room, removed: [...removed, ...settled.removed], text: `Règle supprimée${text ? ` — ${text}` : ''}${note}${settled.note}. Ctrl+Z pour revenir.` };
 }
 
 /** The sentence of the rule that ends at `edge`, if the wire still stands. */

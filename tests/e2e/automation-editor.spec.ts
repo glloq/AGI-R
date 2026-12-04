@@ -1636,7 +1636,7 @@ test('pont entre « Automatiser » et « Animer » : d’un contrôleur à son a
   // 4. A sequence is not a block: the palette says where it is written, and leads to the animation selected.
   await page.locator('[data-auto-family="time"]').click();
   const foot = page.locator('[data-auto-menu] .auto-menu-foot');
-  await expect(foot).toContainText('Un enchaînement — faire, attendre, faire — s’écrit dans « Animer »');
+  await expect(foot).toContainText('Un enchaînement — faire, attendre, faire — n’est pas un bloc : dans la phrase, choisissez « alors une suite d’actions… »');
   await expect(foot.locator('[data-auto-to-animate]')).toHaveText('Ouvrir « Séquence d’allumage » dans « Animer »');
   await shot(page, testInfo, '25-palette-vers-animer');
   await foot.locator('[data-auto-to-animate]').click();
@@ -1680,4 +1680,149 @@ test('pont entre « Automatiser » et « Animer » : d’un contrôleur à son a
   expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['why', 'force']);
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-auto-node-value]')).toHaveText('en attente');
+});
+
+test('suite d’actions (A13) : « alors une suite d’actions… » écrit une séquence et la règle qui la lance ; relue en phrases, rouverte, modifiée, jouée, supprimée', async ({ page }, testInfo) => {
+  await openAtelier(page, 'suites');
+  const shell = page.locator('.studio-shell');
+  const view = page.locator('canvas[data-robot-model]');
+  const status = page.locator('[data-auto-message]');
+  const bar = page.locator('[data-auto-rule]');
+  const to = bar.locator('[data-auto-to]').first();
+  const panel = page.locator('[data-auto-stack]');
+  const step = (index: number) => panel.locator(`[data-auto-stack-step="${index}"]`);
+  const what = (index: number) => step(index).locator('[data-auto-stack-what]');
+  const sentences = page.locator('[data-auto-rules] [data-auto-sentence]');
+  const { graph, values, press } = graphOf(page);
+  const nodes = Number(await graph.getAttribute('data-nodes'));
+  const count = await page.locator('[data-auto-count]').innerText();
+
+  // 1. The scene is written by the same code: its two stacks read as one sentence each, with their steps.
+  await page.locator('[data-auto-read]').click();
+  await expect(sentences.filter({ hasText: 'Lancer la suite' })).toHaveText([
+    'Quand « Interrupteur du sas » est actif : Lancer la suite « Sas » — allumer « Voyant du sas », attendre 1 s, ouvrir « Porte du sas », attendre 3 s, fermer « Porte du sas », attendre 0,5 s, éteindre « Voyant du sas »',
+    'Quand « Interrupteur du clignotant » est actif : Lancer la suite « Clignotant » — allumer « Balise », attendre 0,4 s, éteindre « Balise », compter +1 dans « Tours », attendre 0,4 s (3 fois)',
+  ]);
+  await expect(sentences.filter({ hasText: 'Quand la suite « Sas » le demande' })).toHaveText(['Quand la suite « Sas » le demande : Allumer « Voyant du sas »', 'Quand la suite « Sas » le demande : Ouvrir « Porte du sas »']);
+  await page.locator('[data-auto-read]').click();
+
+  // 2. After « alors », first of the list: a stack. Its steps are typed in a panel beside the graph.
+  await bar.locator('[data-auto-from]').first().selectOption('free-switch');
+  await expect(to.locator('option').nth(1)).toHaveText('une suite d’actions…');
+  await expect(panel).toBeHidden();
+  await to.selectOption('@stack');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-auto-stack-title]')).toHaveText('Nouvelle suite d’actions');
+  await expect(panel.locator('[data-auto-stack-name]')).toHaveValue('Suite 1');
+  await expect(panel.locator('[data-auto-stack-save]')).toBeHidden();
+  expect(await what(0).locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Attendre', 'Objets de la salle', 'Mémoires et compteurs', 'Animations', 'Sons']);
+  // An input something commands already says so; a held input gives « allumer » and « éteindre ».
+  await expect(what(0).locator('option[value="set:hall-door/in:0"]')).toHaveText('Fermer « Porte du sas » — déjà : Sas · sortie 2');
+  await expect(what(0).locator('option[value="wait-clip:sas"]')).toHaveText('Attendre la fin de « Sas » (séquence)');
+  // An empty step is said, nothing is written.
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toHaveText('Choisissez ce que fait chaque étape, ou retirez celle qui est vide (×).');
+  await what(0).selectOption('set:free-door/in:1');
+  await panel.locator('[data-auto-stack-add]').click();
+  await expect(what(1)).toBeFocused();
+  await what(1).selectOption('set:free-lamp/in:1');
+  await panel.locator('[data-auto-stack-add]').click();
+  await what(2).selectOption('wait');
+  await step(2).locator('[data-auto-stack-seconds]').fill('0.5');
+  await panel.locator('[data-auto-stack-add]').click();
+  await what(3).selectOption('sound:success');
+  await panel.locator('[data-auto-stack-add]').click();
+  await what(4).selectOption('wait-signal');
+  await expect(step(4).locator('[data-auto-stack-signal] option').first()).toHaveText('Interrupteur du sas');
+  await step(4).locator('[data-auto-stack-signal]').selectOption('free-switch');
+  await step(4).locator('[data-auto-stack-value]').selectOption('0');
+  await panel.locator('[data-auto-stack-add]').click();
+  await what(5).selectOption('set:free-door/in:0');
+  // The lamp first, then the door: a step goes up.
+  await step(1).locator('[data-auto-stack-act="up"]').click();
+  await expect(what(0)).toHaveValue('set:free-lamp/in:1');
+  await expect(what(0)).toBeFocused();
+  await panel.locator('[data-auto-stack-name]').fill('Ouverture');
+  await shot(page, testInfo, '26-suite-d-actions');
+  await page.locator('[data-auto-link]').click();
+  const said = 'allumer « Voyant libre », ouvrir « Porte libre », attendre 0,5 s, jouer le son « réussite », attendre que « Interrupteur libre » soit inactif, fermer « Porte libre »';
+  await expect(status).toHaveText(`Quand « Interrupteur libre » est actif : Lancer la suite « Ouverture » — ${said} (bloc ajouté en coulisses : « Contrôle · Ouverture »). La suite est une séquence d’« Animer », portée par 2 autres blocs en coulisses. Ctrl+Z pour revenir.`);
+  await expect(panel).toBeHidden();
+  await expect(to).toHaveValue('');
+  // One controller and one reading block per input commanded, all backstage.
+  await expect(graph).toHaveAttribute('data-nodes', String(nodes + 3));
+  type Clip = { id: string; label: string; loop: string; repeat?: number; duration: number; tracks: { type: string; events?: unknown[] }[] };
+  const exported = async () => await exportRoom(page) as unknown as { entities: { id: string; label: string; backstage?: boolean }[]; animations: { clips: Clip[] } };
+  const room = await exported();
+  const clip = room.animations.clips.find(item => item.id === 'ouverture')!;
+  expect(clip).toMatchObject({ label: 'Ouverture', duration: 0.55, loop: 'none' });
+  expect(clip.tracks.map(track => track.type)).toEqual(['signal', 'signal', 'events']);
+  expect(room.entities.filter(entity => entity.backstage && entity.label.includes('Ouverture')).map(entity => entity.label).sort()).toEqual(['Contrôle · Ouverture', 'Ouverture · sortie 1', 'Ouverture · sortie 2']);
+
+  // 3. « Règles » reads it back, and the pencil of its sentence opens its steps again.
+  await page.locator('[data-auto-read]').click();
+  const line = page.locator('[data-auto-rules] li').filter({ hasText: 'Lancer la suite « Ouverture »' });
+  await expect(line.locator('[data-auto-sentence]')).toHaveText(`Quand « Interrupteur libre » est actif : Lancer la suite « Ouverture » — ${said}`);
+  await shot(page, testInfo, '27-suite-en-phrases');
+  await line.locator('[data-auto-edit]').click();
+  await page.locator('[data-auto-form] [data-auto-stack-edit]').click();
+  await expect(panel).toBeVisible();
+  await expect(page.locator('[data-auto-rules]')).toBeHidden();
+  await expect(panel.locator('[data-auto-stack-title]')).toHaveText('Suite d’actions');
+  await expect(panel.locator('[data-auto-stack-step]')).toHaveCount(6);
+  await expect(what(3)).toHaveValue('sound:success');
+  await expect(step(4).locator('[data-auto-stack-signal]')).toHaveValue('free-switch');
+  await expect(step(4).locator('[data-auto-stack-value]')).toHaveValue('0');
+  // What the stack commands itself is not « already commanded ».
+  await expect(what(0).locator('option[value="set:free-lamp/in:1"]')).toHaveText('Allumer « Voyant libre »');
+  // The sound goes, the stack runs twice.
+  await step(3).locator('[data-auto-stack-act="drop"]').click();
+  await panel.locator('[data-auto-stack-repeat]').selectOption('times');
+  await panel.locator('[data-auto-stack-count]').fill('2');
+  await shot(page, testInfo, '28-suite-rouverte');
+  await panel.locator('[data-auto-stack-save]').click();
+  await expect(status).toHaveText('Suite « Ouverture » modifiée — allumer « Voyant libre », ouvrir « Porte libre », attendre 0,5 s, attendre que « Interrupteur libre » soit inactif, fermer « Porte libre » (2 fois). Ctrl+Z pour revenir.');
+  await expect(panel).toBeHidden();
+  await expect(graph).toHaveAttribute('data-nodes', String(nodes + 3));
+  // One undo step each: the sound is back, then the stack is gone, then both again.
+  await page.locator('[data-edit-undo]').click();
+  expect((await exported()).animations.clips.find(item => item.id === 'ouverture')!.tracks.at(-1)!.events).toHaveLength(2);
+  await page.locator('[data-edit-redo]').click();
+  expect((await exported()).animations.clips.find(item => item.id === 'ouverture')).toMatchObject({ loop: 'loop', repeat: 2 });
+
+  // 4. The menu of its controller opens the stack too; Escape closes the panel and changes nothing.
+  const controller = (await exported()).entities.find(entity => entity.label === 'Contrôle · Ouverture')!.id;
+  await press(controller);
+  await page.keyboard.press('Shift+F10');
+  await page.locator('[data-auto-context] [data-auto-do="stack"]').click();
+  await expect(panel).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+
+  // 5. In play: the lamp and the door at once, the door shut once the switch is released, then a second turn.
+  await page.locator('[data-edit-mode]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'test');
+  await press('free-switch');
+  await expect.poll(async () => (await values())['free-door']).toBe('actif');
+  expect(await values()).toMatchObject({ 'free-lamp': 'actif', [controller]: 'actif' });
+  await expect(view).toHaveAttribute('data-animation-clips', /ouverture:playing/);
+  // Held at « attendre que l’interrupteur soit inactif »: the door stays open as long as the switch is on.
+  await page.waitForTimeout(900);
+  expect(await values()).toMatchObject({ 'free-door': 'actif' });
+  // Released: the first turn ends, the second meets a switch already off and runs to its end.
+  await press('free-switch');
+  await expect(view).toHaveAttribute('data-animation-clips', /ouverture:done/);
+  expect((await values())['free-door']).not.toBe('actif');
+
+  // 6. Back in the atelier: deleting the rule that starts the stack takes the stack with it.
+  await page.locator('[data-edit-mode]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit');
+  await page.locator('[data-auto-read]').click();
+  await line.locator('[data-auto-edit]').click();
+  await page.locator('[data-auto-form] [data-auto-delete]').click();
+  await expect(status).toContainText('la suite « Ouverture » est retirée avec ses 3 blocs en coulisses');
+  await page.locator('[data-auto-read]').click();
+  await expect(graph).toHaveAttribute('data-nodes', String(nodes));
+  await expect(page.locator('[data-auto-count]')).toHaveText(count);
+  expect((await exported()).animations.clips.map(item => item.id)).toEqual(['sas', 'clignotant']);
 });

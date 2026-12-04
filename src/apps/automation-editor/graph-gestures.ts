@@ -42,6 +42,9 @@ export interface GesturesHost {
   clipOf(id: string): string | undefined;
   /** Leaves for « Animer », on the animation of that node. */
   animate(id: string): void;
+  /** The node carries a stack of actions: its controller, or one of its reading blocks. */
+  isStack(id: string): boolean;
+  editStack(id: string): void;
   find(): void;
   /** While the level plays. */
   why(id: string): void;
@@ -169,6 +172,8 @@ export function mountGraphGestures(host: GesturesHost, signal: AbortSignal) {
       // Not while the level plays: opening an atelier goes back to the editor, and would end the try.
       const clip = host.clipOf(item.id);
       const animate: MenuItem[] = clip !== undefined ? [{ id: 'animate', text: `Ouvrir « ${clip} » dans « Animer »`, run: () => host.animate(item.id) }] : [];
+      // The controller and the reading blocks of a stack of actions (docs/44, A13) open its steps.
+      if (host.isStack(item.id)) animate.unshift({ id: 'stack', text: 'Modifier la suite…', run: () => host.editStack(item.id) });
       const several = host.selected().length > 1 && host.selected().includes(item.id);
       return { title: several ? `${host.selected().length} nœuds sélectionnés` : `« ${item.label} »`, items: [
         { id: 'rename', text: 'Renommer', key: 'F2', run: () => rename(item.id) },

@@ -183,7 +183,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 | A10 | **Recherche dans « Quand » et « alors »**, et **pipette** : choisir la source ou la cible en cliquant dans la vue 3D ou le graphe | § 4.2 point 6 | M | Non |
 | A11 | **Unité et plage** dans « à X » (cran 1 à 3, vitesse 0 à 1) | Limite connue d'AT-10 | P | Non |
 | A12 | **Dire « tant que » ou « au moment où »** dans l'état (« est actif » / « devient actif ») | § 4.2 point 7 ; choisit le bon bloc à la place de l'auteur | P | Non |
-| A13 | **Pile d'actions** : « alors A, attendre 2 s, B, répéter 3 fois », compilée en séquence d'« Animer » posée en coulisses | La logique Scratch complète ; ligne 14 | **G**, étude | À voir |
+| A13 | **Pile d'actions** : « alors A, attendre 2 s, B, répéter 3 fois », compilée en séquence d'« Animer » posée en coulisses | La logique Scratch complète ; ligne 14 | **G**, étude | Non (fait depuis : § 20) |
 
 ### B. Le graphe — dessiner comme dans Node-RED
 
@@ -272,7 +272,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 2. **La disposition reste calculée** (B19 écarté). *Recommandé.*
 3. **Ordre des lots** du § 10. *Recommandé : AT-13, AT-14, AT-15.*
 4. **AT-12** (v32) : avant ou après AT-14 ? *Recommandé : après, la phrase à plusieurs conditions (A3) dira ce qu'il faut.*
-5. **Pile d'actions (A13)** : lancer l'étude ? Elle décide si « Automatiser » et « Animer » gardent chacun leur écriture.
+5. **Pile d'actions (A13)** : lancer l'étude ? Elle décide si « Automatiser » et « Animer » gardent chacun leur écriture. *Lancée et faite depuis (§ 20) : chacun garde son écriture, la suite d'actions est le pont.*
 
 ## 12. Limites de cette critique
 
@@ -485,3 +485,29 @@ Troisième et dernier lot de la finalisation annoncée au § 18. Les deux atelie
 **Ce que cela change.** Trouver pourquoi une séquence ne part pas : depuis le diagnostic d'« Animer », « Relier « Démarrer » » puis « Voir dans « Automatiser » » — le graphe s'ouvre sur son contrôleur. Avant : changer d'atelier, puis chercher le bloc par son nom. Comptes de gestes, non chronométrés ; aucun auteur ne l'a essayé.
 
 Non commencés après ce lot : A10, A13, B5, B8 à B10, C3 à C7, C9, D3 à D6, E1, E2, E4, F1, F3.
+
+## 20. Ce qui a été fait ensuite : AT-21, la suite d'actions (A13)
+
+Demande : « implémenter A13 ». C'était l'étude laissée ouverte au § 11, point 5, et le seul des quatorze cas du § 5 que l'atelier renvoyait ailleurs (ligne 14 : « Faire A, attendre 2 s, faire B »). Décision écrite : [ADR 0077](adr/0077-une-suite-d-actions-est-une-sequence.md). Mode d'emploi : [guide](42-guide-automatiser.md#enchaîner-des-actions--une-suite-dactions). Essais et mesures : [STATUS](STATUS.md). Le format des salles n'a pas changé (schéma v32) ; le moteur de jeu n'est pas touché.
+
+**Réponse à la question du § 11.** Les deux ateliers gardent chacun leur écriture. « Animer » écrit ce qui bouge (poses, courbes, caméras) ; « Automatiser » écrit les conditions et, depuis ce lot, les enchaînements d'actions sur des objets. La suite d'actions n'est ni un troisième langage ni un second moteur : c'est une **séquence d'« Animer »** que la phrase écrit et que l'atelier sait relire en étapes. Le principe du § 7.1 — Scratch comme façon d'écrire, pas comme moteur — vaut maintenant pour le temps.
+
+| Ce que demandait A13 | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|
+| « alors A, attendre 2 s, B » | **Fait** | « alors **une suite d'actions…** » ouvre un panneau d'étapes à côté du graphe : actions sur les objets (allumer, éteindre, ouvrir, fermer…), impulsions vers les mémoires et les compteurs, attentes (une durée, un signal, la fin d'une animation), lancer ou arrêter une animation, jouer un son. « Relier » écrit tout en une étape d'annulation |
+| « répéter 3 fois » | **Fait, pour la suite entière** | « Répéter » : une fois, 2 à 99 fois, sans fin. C'est la boucle de la séquence : rien n'est déroulé. Répéter une partie seulement : non |
+| « compilée en séquence d'« Animer » posée en coulisses » | **Fait** | Une piste de signal par entrée commandée, une piste d'événements, un bloc de lecture par piste, le contrôleur que la règle démarre |
+| Relire | **Fait** | « Règles » redit la suite dans la phrase qui la lance (« Lancer la suite « Sas » — allumer…, attendre 1 s, ouvrir… ») et nomme chaque entrée qu'elle commande (« Quand la suite « Sas » le demande : Ouvrir « Porte du sas » ») |
+| Modifier | **Fait** | « Modifier la suite… » (crayon de la phrase, menu du contrôleur) rouvre les étapes ; « Enregistrer la suite » réécrit la séquence et ses blocs, la règle qui la lance n'est pas touchée |
+| Supprimer | **Fait** | « Supprimer la règle » emporte la suite et ses blocs quand rien d'autre ne la lance ni ne la lit |
+| Régler un nombre dans une étape, brancher au milieu d'une suite | **Non fait** | Une étape commande un oui/non. Limites à l'ADR 0077 |
+
+**Comment la suite est reconnue.** Rien n'est stocké : `readStack` relit les étapes depuis la séquence, les recompile et compare. Une séquence retouchée à la main dans « Animer » — une clé déplacée, une piste de mouvement — redevient une séquence ordinaire, qui se règle là-bas. C'est la contrepartie du choix : pas de migration, pas de second modèle à garder d'accord avec le premier ; en échange, une suite ne se retouche que d'un côté à la fois.
+
+**Le cas 14 du § 5, recompté.** Avant : hors de l'atelier (créer la séquence dans « Animer », deux pistes de signal, deux blocs de lecture, deux fils, puis la règle — une quinzaine de gestes dans deux ateliers, à condition de connaître le bloc de lecture d'un canal). Après : **8 gestes dans la phrase** — la source, « une suite d'actions… », l'action A, « + Étape », « Attendre… » (2 s par défaut), « + Étape », l'action B, « Relier ». Compte de gestes sur l'interface, non chronométré ; aucun auteur ne l'a essayé. **La phrase sert maintenant les quatorze cas**, le cas 10 gardant sa réserve (§ 13.2).
+
+**Ce que cela coûte dans une salle.** Une animation, un contrôleur, et un bloc de lecture et un fil par entrée commandée — une porte « OU » de plus quand l'entrée était déjà commandée. La scène de référence (`?scene=suites`) : deux suites, 6 blocs et 6 fils en coulisses. C'est le coût qu'aurait la même séquence écrite à la main dans « Animer ».
+
+**F4, revu.** La ligne sous les blocs de « Temps » disait qu'un enchaînement s'écrit dans « Animer ». Elle dit maintenant : dans la phrase, « alors une suite d'actions… » ; un mouvement s'écrit dans « Animer ».
+
+Non commencés après ce lot : A10, B5, B8 à B10, C3 à C7, C9, D3 à D6, E1, E2, E4, F1, F3.

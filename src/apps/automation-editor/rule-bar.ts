@@ -1,6 +1,7 @@
 import { inputRange } from '../../content/mechanism-summary';
 import type { Room } from '../../content/room';
 import { ruleActions, ruleGroupLabels, ruleSources, type Comparison, type Rule, type RuleAction, type RuleCondition, type RuleGroup, type RuleHold, type RuleMode, type RuleSource, type RuleStep } from '../../content/wiring-rules';
+import { STACK_KEY, stackAction } from '../../content/wiring-stack-write';
 
 /** What the atelier gives the sentence « Quand… alors… ». */
 export interface RuleBarHost {
@@ -12,6 +13,8 @@ export interface RuleBarHost {
   report(text: string): void;
   /** Writes the rule as one undo step; true once it is in the room. */
   write(rule: Rule): boolean;
+  /** The first action is « une suite d’actions… » (or no longer is): the panel of its steps follows. */
+  stack(wanted: boolean): void;
 }
 export type RuleBar = ReturnType<typeof mountRuleBar>;
 
@@ -175,7 +178,9 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   const subjectOf = (term: ConditionTerm) => subjects.find(item => item.key === term.from.value);
   const stateOf = (term: ConditionTerm) => { const subject = subjectOf(term); return subject?.states.find(item => item.value === term.when.value) ?? subject?.states[0]; };
   const list = (term: StepTerm) => (term.kind === 'else' ? others : actions);
-  const actionOf = (term: StepTerm) => list(term).find(item => item.key === term.to.value);
+  /** A stack of actions (docs/44, A13) stands in the first place after « alors »: its steps are written in their own panel. */
+  const stacked = (term: StepTerm) => term === steps[0] && term.to.value === STACK_KEY;
+  const actionOf = (term: StepTerm) => (stacked(term) ? stackAction : list(term).find(item => item.key === term.to.value));
   /** The conditions make one yes/no: several of them, a value to reach, or a source that emits one. */
   const yesNo = () => { const state = stateOf(conditions[0]!); return conditions.length > 1 || state?.mode !== undefined || state?.source.type === 'boolean'; };
 
@@ -211,8 +216,11 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
       const kept = term.to.value;
       fill(term.to, !first ? '…' : items.length ? 'Choisir l’action…' : 'Aucune action compatible', items,
         index => `${items[index]!.label}${items[index]!.taken ? ` — déjà : ${host.label(items[index]!.taken!)}` : ''}`, 1);
-      term.to.disabled = !items.length;
-      if (items.some(item => item.key === kept)) term.to.value = kept;
+      // A yes/no starts a stack of actions: offered first, where an author looks for « do several things ».
+      const stack = term === steps[0] && first !== undefined && boolean;
+      if (stack) term.to.options[0]!.after(option(stackAction.label, STACK_KEY));
+      term.to.disabled = !items.length && !stack;
+      if (items.some(item => item.key === kept) || (stack && kept === STACK_KEY)) term.to.value = kept;
     }
     return true;
   }
@@ -222,6 +230,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     show();
     // Showing or hiding « pendant… » may change what can be commanded: once more, with the lists that follow.
     if (fillTargets()) show();
+    host.stack(host.editing() && stacked(steps[0]!));
   }
   function show() {
     const editing = host.editing();
@@ -259,7 +268,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
       const action = actionOf(term);
       const convert = action?.convert === true;
       // How long the action holds is a question for a yes/no action; a number takes its two values.
-      const holds = term.kind === 'do' && boolean && !convert && (action ? action.type === 'boolean' : true);
+      const holds = term.kind === 'do' && boolean && !convert && !stacked(term) && (action ? action.type === 'boolean' : true);
       term.hold.hidden = !(held && holds);
       q(term.root, '[data-auto-lasting]').hidden = term.hold.hidden || term.hold.value !== 'during';
       q(term.root, '[data-auto-valued]').hidden = !convert;
@@ -277,7 +286,7 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
         : item.value === 'do' ? full(steps.filter(term => term.kind === 'do').length, LIMITS.steps)
           : item.value === 'else' ? !boolean || full(steps.filter(term => term.kind === 'else').length, LIMITS.otherwise)
             // A duration or a memory: for a yes/no rule and a yes/no action.
-            : item.value !== '' && (!boolean || lastAction?.convert === true || (lastAction !== undefined && lastAction.type !== 'boolean'));
+            : item.value !== '' && (!boolean || lastAction?.convert === true || stacked(last) || (lastAction !== undefined && lastAction.type !== 'boolean'));
     }
     addSelect.disabled = !editing;
     linkButton.disabled = !first || !editing;
@@ -396,6 +405,8 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
     atLeast = undefined;
     held = false;
     steps[0]!.hold.value = 'while';
+    // The stack is written: the sentence starts again from an ordinary action.
+    if (stacked(steps[0]!)) steps[0]!.to.value = '';
   }
 
   wireCondition(conditions[0]!);
@@ -431,6 +442,12 @@ export function mountRuleBar(root: HTMLElement, host: RuleBarHost, signal: Abort
   return {
     /** Everything that emits a signal in the room shown, for a wire pulled in the graph. */
     get sources(): readonly RuleSource[] { return sources; },
+    /** The panel of the stack was closed without writing it: the sentence has no action again. */
+    unstack() {
+      if (!stacked(steps[0]!)) return;
+      steps[0]!.to.value = '';
+      sync();
+    },
     /** The room changed: the lists follow, the choices that still stand are kept. */
     fill(room: Room) {
       sources = ruleSources(room);

@@ -17,6 +17,8 @@ export interface RulesViewHost {
   editing(): boolean;
   /** Commits a retouch as one undo step (or says why it is refused); true once it is in the room. */
   commit(result: RetouchResult): boolean;
+  /** Opens the stack of actions carried by this clip, to change its steps. */
+  stack(clip: string): void;
 }
 export type RulesView = ReturnType<typeof mountRulesView>;
 
@@ -156,6 +158,15 @@ export function mountRulesView(root: HTMLElement, host: RulesViewHost) {
     done.type = 'button';
     done.dataset.autoDone = '';
     done.onclick = () => close(true);
+    if (sentence.stack !== undefined) {
+      // The steps of a stack of actions (docs/44, A13) are changed in their own panel.
+      const stack = element('button', 'Modifier la suite…');
+      stack.type = 'button';
+      stack.dataset.autoStackEdit = sentence.stack;
+      stack.title = 'Changer les étapes de la suite, leur ordre, ses attentes, le nombre de tours';
+      stack.onclick = () => host.stack(sentence.stack!);
+      tools.append(stack);
+    }
     tools.append(show, remove, done);
     form.append(when, ' : ', target, ...pieces(sentence.pieces.tail, sentence, shared), tools);
     const fields = sentenceFields(sentence);

@@ -1,6 +1,6 @@
 # 42. Guide de l'auteur : câbler une salle dans l'atelier « Automatiser »
 
-Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
+Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [ADR 0077](adr/0077-une-suite-d-actions-est-une-sequence.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
@@ -100,6 +100,7 @@ La phrase n'est pas un second langage : elle écrit des **blocs** et des **fils*
 | … **à** X (sinon Y) | un bloc **Valeur** (« Valeur · cible ») |
 | … **sinon** … | un **inverseur** de la condition, qui commande l'action « sinon » |
 | … **ET** / **OU** ce qui la commande déjà | une porte **ET** ou **OU** |
+| … alors **une suite d'actions…** | une **séquence** d'« Animer » au nom de la suite, son **contrôleur**, et un **bloc de lecture** par entrée commandée (« Sas · sortie 1 ») — voir [Enchaîner des actions](#enchaîner-des-actions--une-suite-dactions) |
 
 Un bloc **Retenir** posé par « et le garder », un bloc **Ordre** posé par « N fois », n'ont rien sur leur entrée « remettre à zéro » : tirez-y un fil si l'état doit pouvoir s'effacer.
 
@@ -126,6 +127,76 @@ Trois choses à savoir sur les animations :
 | Choisissez le nombre auquel comparer | La liste à côté de « autant que… » est restée vide |
 | Un nombre ne se compare pas à lui-même · « Entre » compare à deux valeurs écrites, pas à un autre nombre | — |
 | Cette règle existe déjà | Rien à faire : le fil est déjà là |
+
+## Enchaîner des actions : une suite d'actions
+
+Une règle ordinaire fait **une** chose tant que sa condition est vraie. Pour faire **plusieurs choses l'une après l'autre** — allumer, attendre une seconde, ouvrir, attendre trois secondes, refermer — choisissez, après **alors**, le premier choix de la liste : **une suite d'actions…**. Il est proposé quand la condition est un oui/non.
+
+Un panneau s'ouvre à droite du graphe : **Nouvelle suite d'actions**.
+
+![La phrase « alors une suite d'actions… » et son panneau d'étapes](assets/automatiser/26-suite-d-actions.jpg)
+
+1. **Nom** : « Suite 1 » par défaut. Donnez-lui celui de ce qu'elle fait (« Sas », « Alarme ») : c'est lui que les phrases et le graphe rediront.
+2. **Les étapes**, de haut en bas. Chaque ligne est une liste, rangée par groupes :
+
+   | Groupe | Ce qu'une étape peut être |
+   |---|---|
+   | **Attendre** | **Attendre… (secondes)** : une durée, de 0,05 à 300 s · **Attendre que…** : un objet ou un bloc de la salle, « soit actif » ou « soit inactif » · **Attendre la fin de** « une animation » |
+   | **Objets de la salle** | Les mêmes verbes que la phrase, par paires : **Allumer** / **Éteindre** « Lampe », **Ouvrir** / **Fermer** « Porte »… Une entrée déjà commandée le dit (« — déjà : … ») |
+   | **Mémoires et compteurs** | Une **impulsion** : « Compter +1 dans « Total » », « Mémoriser dans « Garde » », « Effacer « Garde » »… |
+   | **Animations** | **Lancer** ou **Arrêter** une autre animation de la salle |
+   | **Sons** | **Jouer le son** « clic », « réussite », « erreur »… |
+
+3. **↑ ↓ ×** à droite d'une ligne la montent, la descendent, la retirent. **+ Étape** en ajoute une à la fin (24 au plus).
+4. **Répéter** : *une fois*, *plusieurs fois…* (de 2 à 99), ou *sans fin*.
+5. **Relier**, dans la barre, écrit la suite **et** la règle qui la lance, en une seule étape d'annulation. **×** ou **Échap** referme le panneau sans rien écrire.
+
+**Ce qu'il faut savoir du temps.**
+
+- **Une action ne prend pas de temps** : deux actions qui se suivent sans attente se font au même instant. Seule une étape « Attendre » fait passer du temps.
+- **Ce qui est allumé le reste** jusqu'à l'étape qui l'éteint — ou jusqu'à la fin si aucune ne le fait : une suite « allumer, attendre 2 s, ouvrir » laisse la lampe allumée et la porte ouverte.
+- **Une impulsion dure 0,2 s** (compter, mémoriser). Deux impulsions de suite sur la même entrée sont espacées d'elles-mêmes : le compteur les voit toutes les deux.
+- **La condition lance la suite, elle ne la tient pas** : la suite part quand la condition devient vraie et va jusqu'au bout, même si la condition retombe. Si la condition redevient vraie pendant qu'elle joue, la suite **repart de sa première étape**.
+- **Répéter rejoue la suite entière.** Chaque tour repart du début : ce que la première étape ne commande pas est relâché entre deux tours. Quand c'est le cas, la barre d'état le dit en écrivant la suite.
+- « pendant… », « et le garder » et « en l'inversant » ne s'appliquent pas à une suite : c'est elle qui dit combien de temps les choses durent. « et une autre action » et « sinon » restent possibles à côté d'elle.
+
+**Relire et modifier.** Dans **Règles**, la phrase qui lance la suite la redit en entier, et chaque objet commandé a sa ligne :
+
+> Quand « Interrupteur du sas » est actif : Lancer la suite « Sas » — allumer « Voyant du sas », attendre 1 s, ouvrir « Porte du sas », attendre 3 s, fermer « Porte du sas », attendre 0,5 s, éteindre « Voyant du sas »
+>
+> Quand la suite « Sas » le demande : Ouvrir « Porte du sas »
+
+![Les suites relues dans « Règles »](assets/automatiser/27-suite-en-phrases.jpg)
+
+Le crayon de la phrase qui lance la suite montre **Modifier la suite…** ; le clic droit sur son contrôleur, dans le graphe, aussi. Le panneau se rouvre avec ses étapes : changez-les, changez leur ordre, le nombre de tours ou le nom, puis **Enregistrer la suite**. La règle qui la lance n'est pas touchée ; les blocs de lecture devenus inutiles sont retirés, ceux qui manquent sont posés.
+
+![Une suite rouverte](assets/automatiser/28-suite-rouverte.jpg)
+
+**Supprimer.** « Supprimer la règle » sur la phrase qui lance la suite retire aussi la suite et ses blocs en coulisses, si rien d'autre ne la lance ni ne la lit ; la barre d'état les compte, Ctrl+Z les rend. Supprimer la ligne d'un objet (« Quand la suite « Sas » le demande : Ouvrir… ») retire de la suite les étapes qui commandaient cet objet.
+
+**Ce que le Studio a posé.** Une suite est une **séquence d'« Animer »** : vous la trouvez là-bas sous son nom, avec une piste de signal par entrée commandée et une piste d'événements pour les attentes, les sons et les autres animations. Dans le graphe, chaque entrée commandée reçoit un bloc de lecture (« Sas · sortie 1 »). Le Studio ne retient pas qu'il s'agit d'une suite : il la **reconnaît à sa forme**. Si vous changez la séquence à la main dans « Animer » — une clé déplacée, une piste de mouvement ajoutée, une vitesse — elle reste jouable, mais ce n'est plus une suite : elle se règle désormais là-bas, et « Modifier la suite… » disparaît.
+
+**Limites.**
+
+- Une étape commande un **oui/non** : pas de « régler la vitesse à 0,8 » dans une suite.
+- Pas de « si… sinon » au milieu d'une suite, pas de répétition d'une partie seulement. Pour une branche, écrivez deux suites et deux règles.
+- Deux actions **au même instant** sont relues dans l'ordre des objets, pas forcément celui que vous avez écrit ; le jeu est le même. Pour garder un ordre visible, séparez-les d'une courte attente.
+- Arrêter une suite (« Arrêter la suite « Sas » », dans une autre règle ou dans une autre suite) **relâche tout ce qu'elle tenait**.
+- Une suite coûte à la salle une animation, un contrôleur, et un bloc et un fil par entrée commandée, sur les 150 objets et 150 fils d'une salle.
+- Dans une petite fenêtre (1024 × 600), le panneau montre environ cinq lignes et défile ; **Graphe en grand** lui rend de la hauteur.
+
+| Message | Quoi faire |
+|---|---|
+| Choisissez ce que fait chaque étape, ou retirez celle qui est vide (×) | Une ligne est restée sur « Choisir… » |
+| Une suite fait au moins une chose : ajoutez une action | Elle ne contient que des attentes |
+| « Attendre » : de 0,05 à 300 secondes | — |
+| « Répéter » : de 2 à 99 fois, ou sans fin | — |
+| « … » tourne sans fin : la suite l'attendrait pour toujours | « Attendre la fin de » ne vaut que pour une animation qui finit |
+| Une suite ne se lance ni ne s'attend elle-même : pour recommencer, utilisez « Répéter » | — |
+| Une suite compte au plus 24 étapes | Lancez une seconde suite depuis la première, ou écrivez la séquence dans « Animer » |
+| Cette suite a été changée dans « Animer » : c'est désormais une séquence, qui se règle là-bas | Elle a été retouchée à la main pendant que le panneau était ouvert |
+
+Scène d'essai : `?scene=suites` (« Suites d'actions » dans le catalogue du Lab) — un sas, un clignotant compté, et un interrupteur, un voyant et une porte libres pour écrire la vôtre.
 
 ## Relier : le fil
 
@@ -196,7 +267,7 @@ Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné
 
 Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »).
 
-Sous les blocs de **Temps** (et tout en bas de **+ Bloc**), une ligne rappelle qu'un **enchaînement** — faire, attendre, faire — n'est pas un bloc : il s'écrit dans « Animer », et une règle « Quand … alors lancer … » le déclenche d'ici. Son bouton y mène ([Passer à « Animer » et en revenir](#passer-à--animer--et-en-revenir)).
+Sous les blocs de **Temps** (et tout en bas de **+ Bloc**), une ligne rappelle qu'un **enchaînement** — faire, attendre, faire — n'est pas un bloc : dans la phrase, c'est « alors **une suite d'actions…** » ([Enchaîner des actions](#enchaîner-des-actions--une-suite-dactions)) ; un mouvement s'écrit dans « Animer », où mène son bouton ([Passer à « Animer » et en revenir](#passer-à--animer--et-en-revenir)).
 
 ### Les blocs de temps, de mémoire et de nombres, en détail
 
@@ -441,7 +512,8 @@ Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le pr
 - Dupliquer un montage **avec son animation** : le contrôleur et les pistes ne se copient pas d'ici ; dupliquez l'animation dans « Animer », puis reliez-la.
 - Coller un montage dans **une autre salle** : le presse-papiers ne quitte pas la salle ouverte.
 - Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.
-- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase ; le menu d'un contrôleur et la palette y mènent.
+- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement d'actions sur des objets (« faire A, attendre 2 s, faire B ») s'écrit d'ici, par [une suite d'actions](#enchaîner-des-actions--une-suite-dactions) ; un **mouvement**, une caméra, une courbe s'écrivent dans « Animer », où mènent le menu d'un contrôleur et la palette.
+- Dans une suite d'actions : régler un nombre, brancher (« si… sinon »), répéter une partie seulement.
 - Passer à « Animer » **pendant l'essai** sans arrêter le niveau : ouvrir un atelier ramène à l'édition.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
 - **Changer la structure d'une règle depuis sa phrase** : ses durées, ses seuils, ses valeurs et ce qu'elle commande [se modifient dans « Règles »](#modifier-une-règle-depuis-sa-phrase) ; sa source, ses mots (« est inactif », « et », « ou ») et le nombre de ses conditions, non. Le Studio ne retient pas qu'une phrase a posé tel bloc : il relit le câblage tel qu'il est.

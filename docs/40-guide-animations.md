@@ -161,6 +161,8 @@ Trois moyens, du plus simple au plus souple.
 
 La scène **ANIM-04** enchaîne les trois : attente d'un interrupteur de sécurité, lancement du tapis et de la signalisation, attente de la fin du tapis, presse, porte.
 
+**Écrite depuis « Automatiser ».** Quand la séquence ne fait que commander des objets — allumer, attendre, ouvrir, compter —, l'atelier « Automatiser » l'écrit à votre place : « Quand… alors **une suite d'actions…** » pose la séquence, une piste de signal par entrée commandée, les blocs **État d'animation** qui les lisent et la règle qui la lance ([guide](42-guide-automatiser.md#enchaîner-des-actions--une-suite-dactions)). Vous la retrouvez ici parmi les séquences, sous le nom de la suite, avec une piste de signal par entrée commandée (elle porte le nom de l'objet) et, s'il y a des attentes de signal, des sons ou d'autres animations, une piste « Étapes ». Vous pouvez la retoucher ici — lui ajouter un mouvement, déplacer une clé — : elle joue ce que vous écrivez, mais « Automatiser » ne la reconnaît alors plus comme une suite et ne propose plus de la modifier en étapes. Scène d'essai : `?scene=suites`.
+
 ## 7. Déclencher une animation par un signal
 
 1. Ouvrez l'animation.

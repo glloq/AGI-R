@@ -130,6 +130,26 @@
 /* Beside the graph, never over it: the node asked about stays in sight and can be clicked. */
 .auto-why { flex: none; width: min(360px, 45%); overflow-y: auto; padding: 4px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }
 .auto-why .auto-drop { float: right; }
+/* The steps of a stack of actions (docs/44, A13): beside the graph too, so the nodes it names stay in sight. */
+.auto-stack { flex: none; width: min(460px, 62%); display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 6px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }
+.auto-stack[hidden] { display: none; }
+.auto-stack-head { display: flex; align-items: center; gap: 8px; }
+.auto-stack-head b { flex: none; color: #e8c58a; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.auto-stack-head .auto-field { flex: 1 1 0; }
+.auto-stack-head input { flex: 1 1 0; min-width: 4em; height: 24px; padding: 1px 5px; box-sizing: border-box; font-size: .8rem; }
+.auto-stack-steps { margin: 0; padding: 0 0 0 1.7em; display: grid; gap: 3px; color: var(--muted); font-size: .8rem; }
+.auto-stack-steps li { padding-left: 2px; }
+.auto-stack-steps li > * { vertical-align: middle; }
+.auto-stack-steps select, .auto-stack-foot select { height: 24px; max-width: 100%; padding: 1px 4px; box-sizing: border-box; font-size: .8rem; }
+.auto-stack-steps [data-auto-stack-what] { width: min(100%, 17rem); }
+.auto-stack-steps [data-auto-stack-signal] { max-width: 9rem; margin-left: 4px; }
+.auto-stack-steps [data-auto-stack-value] { margin-left: 4px; }
+.auto-stack-steps .auto-amount { margin-left: 4px; }
+.auto-stack-tools { white-space: nowrap; margin-left: 2px; }
+.auto-stack-tools .auto-drop:disabled { opacity: .3; }
+.auto-stack-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.auto-stack-foot button { padding: 2px 9px; }
+.auto-stack small { color: var(--muted); font-size: .74rem; line-height: 1.35; }
 .auto-status { flex: none; display: flex; align-items: center; gap: 12px; height: 22px; margin: 0; padding: 0 10px; border-top: 1px solid var(--line); background: #111c24; }
 .auto-status [data-auto-message] { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8c58a; }
 .auto-count { flex: none; color: var(--muted); }

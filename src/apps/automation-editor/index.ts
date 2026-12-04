@@ -7,6 +7,8 @@ import { isGate, isLogicBlock, palette, paletteBlocks, placeBlock, placement, re
 import { nodeHelp } from '../../content/wiring-walk';
 import type { Sentence } from '../../content/wiring-reading';
 import { ruleText, writeRule, type Rule } from '../../content/wiring-rules';
+import { readStack } from '../../content/wiring-stack';
+import { rewriteStack, STACK_KEY, writeStack } from '../../content/wiring-stack-write';
 import type { PoseHooks, mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import { signalText } from '../signal-text';
@@ -15,6 +17,7 @@ import { markSvg } from './family-marks';
 import { mountGraphGestures } from './graph-gestures';
 import { GraphView, ZOOM, type DropTarget, type LiveValues } from './graph-view';
 import { mountRuleBar } from './rule-bar';
+import { mountStackEditor } from './stack-editor';
 import { mountRulesView } from './rules-view';
 import { mountTestTools } from './test-tools';
 
@@ -66,6 +69,7 @@ const markup = `
   <div class="auto-body"><canvas class="auto-graph" data-auto-graph tabindex="0" aria-label="Graphe du câblage : capteurs à gauche, logique au milieu, actionneurs à droite. La barre « Quand… alors… » relie au clavier. Au clavier : les flèches vont de nœud en nœud (avec Maj, elles ajoutent à la sélection), Entrée parcourt les fils du nœud, L tire un fil vers une entrée choisie aux flèches, F2 renomme, la touche Menu ou Maj+F10 liste ce qui peut se faire. Touches + et − pour zoomer, 0 pour revenir à 100 %. Ctrl+D duplique la sélection avec ses fils."></canvas>
     <p class="auto-empty" data-auto-empty hidden></p>
     <div class="auto-rules" data-auto-rules aria-label="Règles de la salle, en phrases" hidden></div>
+    <div class="auto-stack" data-auto-stack role="region" aria-label="Suite d’actions" hidden></div>
     <div class="auto-why" data-auto-why-box role="region" aria-label="Pourquoi ?" hidden><button type="button" class="auto-drop" data-auto-why-close aria-label="Fermer">×</button><div data-auto-why-body></div></div></div>
   <p class="auto-status"><span data-auto-message role="status"></span>
     <span class="auto-tools" data-auto-tools role="group" aria-label="Chercher un nœud et zoomer"> <input type="search" data-auto-find placeholder="Chercher…" aria-label="Chercher un nœud (Ctrl+F)" title="Chercher un nœud par son nom, son réglage ou son type (Ctrl+F). Entrée : le suivant ; Maj+Entrée : le précédent ; Échap : effacer"> <span data-auto-found role="status"></span> <button type="button" data-auto-zoom="out" aria-label="Dézoomer" title="Dézoomer (Ctrl + molette, ou touche − sur le graphe)">−</button> <button type="button" data-auto-zoom="reset" title="Taille du dessin. Un clic revient à 100 % (touche 0 sur le graphe)">100 %</button> <button type="button" data-auto-zoom="in" aria-label="Zoomer" title="Zoomer (Ctrl + molette, ou touche + sur le graphe)">+</button> </span>
@@ -228,9 +232,14 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   function write(rule: Rule) {
     const current = room();
     if (!current || !editor.editing) return false;
-    const result = writeRule(current, rule);
+    // « alors une suite d’actions… » (docs/44, A13): the steps typed in the panel are written with the rule.
+    const stacked = [...rule.steps, ...(rule.otherwise ?? [])].some(step => step.action.key === STACK_KEY);
+    const stack = stacked ? stackPanel.read() : undefined;
+    if (typeof stack === 'string') { report(stack); return false; }
+    const result = stack ? writeStack(current, rule, stack) : writeRule(current, rule);
     if ('refusal' in result) { report(result.refusal); return false; }
     if (!commit(result.room, result.focus)) return false;
+    if (stack) stackPanel.close();
     // Backstage blocks stay out of the 3D view: the graph is where they are seen.
     if (result.made.length) {
       editor.setHidden(result.made.map(item => item.id), true);
@@ -463,11 +472,12 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         }
       }
     }
-    // A sequence — do, wait, do — is not a block (docs/44, F4): it is written in « Animer », and started from here.
+    // A sequence — do, wait, do — is not a block (docs/44, F4): the sentence writes it as a stack of actions (A13),
+    // « Animer » writes the rest.
     if (families.some(family => family.id === 'time')) {
       const foot = document.createElement('p');
       foot.className = 'auto-menu-foot';
-      foot.textContent = 'Un enchaînement — faire, attendre, faire — s’écrit dans « Animer » ; une règle « Quand … alors lancer … » le déclenche d’ici. ';
+      foot.textContent = 'Un enchaînement — faire, attendre, faire — n’est pas un bloc : dans la phrase, choisissez « alors une suite d’actions… ». Un mouvement s’écrit dans « Animer ». ';
       const go = document.createElement('button');
       go.type = 'button';
       go.setAttribute('role', 'menuitem');
@@ -563,6 +573,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   }
 
   // ---- Reading back: the rules in sentences, and why a node is as it is -------------------------
+  /** The steps of a stack of actions: a new one written with the sentence, or one of the room opened again. */
+  const stackPanel = mountStackEditor(q('[data-auto-stack]'), {
+    room,
+    editing: () => editor.editing,
+    report,
+    save(clip, stack) {
+      const current = room();
+      if (!current || !editor.editing) return false;
+      const result = rewriteStack(current, clip, stack);
+      if ('refusal' in result) { report(result.refusal); return false; }
+      if (!commit(result.room)) return false;
+      if (result.made.length) editor.setHidden(result.made.map(item => item.id), true);
+      report(result.text);
+      return true;
+    },
+    dropped: () => bar.unstack(),
+  });
   const bar = mountRuleBar(q('[data-auto-rule]'), {
     room,
     editing: () => editor.editing,
@@ -570,7 +597,19 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     label,
     report,
     write,
+    stack(wanted) {
+      if (wanted) { if (!stackPanel.open) stackPanel.create(); } else if (stackPanel.open && stackPanel.clip === undefined) stackPanel.close();
+    },
   }, signal);
+  /** Opens the stack carried by a clip in its panel, over the graph. */
+  function editStack(clip: string | undefined) {
+    if (!editor.editing) return report('Le niveau joue : « Éditer » revient à l’atelier, où la suite se modifie.');
+    setRead(false);
+    // A new stack half written in the sentence leaves its place.
+    bar.unstack();
+    if (clip === undefined || !stackPanel.edit(clip)) return report('Cette animation n’est pas (ou plus) une suite d’actions : elle se règle dans « Animer ».');
+    report('Suite ouverte : changez ses étapes, leur ordre, ses attentes ou le nombre de tours, puis « Enregistrer la suite ». Échap referme sans rien changer.');
+  }
   /** Shows a node of the graph, whatever puzzle is listed. */
   function reveal(id: string) {
     if (choice !== 'all' && !full.groups.find(group => group.id === choice)?.nodes.includes(id)) { choice = 'all'; render(); }
@@ -613,6 +652,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       report(result.text);
       return true;
     },
+    stack: editStack,
   });
   /** The rule that ends at a wire, opened in « Règles » to be changed there. */
   function openRule(edge: { readonly to: string; readonly input: string }) {
@@ -690,6 +730,8 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       return clip === undefined ? undefined : room()?.animations?.clips.find(item => item.id === clip)?.label ?? clip;
     },
     animate: id => lab.animate(clipId(id)),
+    isStack: id => { const current = room(); return current !== undefined && readStack(current, clipId(id)) !== undefined; },
+    editStack: id => editStack(clipId(id)),
     find() { findInput.focus(); findInput.select(); },
     why: id => void why(id),
     forced: id => live.forced(id),
@@ -715,6 +757,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       if (findInput.value.trim()) search(0, false);
       bar.fill(current);
       rules.set(current);
+      stackPanel.fill(current);
       const pending = rules.warnings.length;
       const badge = q('[data-auto-warnings]');
       badge.hidden = !pending;
@@ -741,6 +784,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     // An object picked in the view or in the tree takes the place of the wire picked.
     if (editing && editor.selection && view.wire) view.selectWire(undefined);
     if (editing) closeWhy();
+    else if (stackPanel.open) stackPanel.close();
     const gate = editing ? editor.selection?.mechanism?.type : undefined;
     combineSelect.hidden = !isGate(gate);
     // The list takes the place of the families of the palette: the bar must not grow under the pointer.
@@ -1015,6 +1059,7 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
     delete shell.dataset.automate;
     shell.removeAttribute('data-auto-large');
     closeWhy();
+    stackPanel.close();
     for (const name of ['--auto-dock', '--auto-view', '--auto-all']) shell.style.removeProperty(name);
     if (leftBefore?.isConnected && leftBefore.dataset.leftTab !== 'animations') leftBefore.click();
     leftBefore = null;

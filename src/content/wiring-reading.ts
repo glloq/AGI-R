@@ -2,10 +2,12 @@ import { logicMechanisms } from './asset-kit';
 import { animationAdvice } from './animation/advice';
 import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
-import { plainNumber } from './mechanism-summary';
+import { cueLabels } from './animation/words';
+import { plainNumber, plainSeconds } from './mechanism-summary';
 import { gatePorts, ports, type Entity, type Mechanism, type Room } from './room';
 import { comparesWith } from './signal-migration';
 import { inputName, wiringGraph } from './wiring-graph';
+import { readStack, type Stack, type StackStep } from './wiring-stack';
 
 /**
  * A wiring read back as sentences (docs/44, A7): what an author wrote with the rule bar, with
@@ -46,6 +48,19 @@ const verbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>> = 
   'number-select': { select: 'Faire choisir %' },
   'boolean-select': { select: 'Faire choisir %' },
 };
+/** What a no on a held input does, where a stack of actions says it (« éteindre », « fermer »). */
+const offVerbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>> = {
+  door: { in: 'Fermer %' },
+  exit: { in: 'Verrouiller %' },
+  lamp: { in: 'Éteindre %' },
+  light: { in: 'Éteindre %' },
+  projector: { in: 'Éteindre %' },
+  'photo-projector': { in: 'Éteindre %' },
+  'optical-filter': { in: 'Désactiver %' },
+  elevator: { in: 'Relâcher %' },
+  articulated: { in: 'Relâcher %' },
+  conveyor: { in: 'Arrêter %', reverse: 'Remettre % dans son sens' },
+};
 export const clipVerbs: Readonly<Record<string, string>> = {
   start: 'Lancer %', stop: 'Arrêter %', reset: 'Remettre au début %', pause: 'Mettre en pause %', enable: 'Autoriser %',
   reverse: 'Jouer à l’envers %', speed: 'Régler la vitesse de %', progress: 'Régler l’avancement de %',
@@ -61,7 +76,8 @@ export function actionText(room: ReadRoom, entity: Pick<Entity, 'label' | 'mecha
   if (!mechanism) return quoted(entity.label);
   if (mechanism.type === 'animation') {
     const clip = clipOf(room, mechanism.clip);
-    const name = clip ? clipName(room, clip) : quoted(entity.label);
+    // A stack of actions is named as what the author wrote, not as the sequence that carries it.
+    const name = clip ? (readStack(room, clip.id) ? `la suite ${quoted(clip.label)}` : clipName(room, clip)) : quoted(entity.label);
     // « Suit le signal »: the clip plays forward while the signal is true and comes back otherwise.
     if (input === 'start' && mechanism.mode === 'follow') return `Jouer ${name} tant que le signal dure`;
     return (clipVerbs[input] ?? `${inputName(input)} de %`).replace('%', name);
@@ -71,6 +87,39 @@ export function actionText(room: ReadRoom, entity: Pick<Entity, 'label' | 'mecha
   const kind = ports[mechanism.type].inputs?.[input];
   const port = input === 'in' ? '' : ` (${inputName(input)})`;
   return `${kind === 'number' ? 'Régler' : 'Activer'} ${quoted(entity.label)}${port}`;
+}
+
+/** What a no on a held input does: « Éteindre « Lampe » », « Fermer « Porte » ». */
+export function releaseText(entity: Pick<Entity, 'label' | 'mechanism'>, input: string): string {
+  const verb = entity.mechanism ? offVerbs[entity.mechanism.type]?.[input] : undefined;
+  return verb ? verb.replace('%', quoted(entity.label)) : `Désactiver ${quoted(entity.label)}${input === 'in' ? '' : ` (${inputName(input)})`}`;
+}
+
+/** One step of a stack of actions, as the author reads it: « Allumer « Lampe » », « Attendre 2 s ». */
+export function stepText(room: ReadRoom, step: StackStep): string {
+  const entity = (id: string) => room.entities.find(item => item.id === id);
+  const clip = (id: string) => { const found = clipOf(room, id); return found ? clipName(room, found) : '(animation supprimée)'; };
+  switch (step.do) {
+    case 'set': case 'pulse': {
+      const target = entity(step.entity);
+      if (!target) return '(objet supprimé)';
+      return step.do === 'set' && !step.on ? releaseText(target, step.input) : actionText(room, target, step.input);
+    }
+    case 'wait': return `Attendre ${plainSeconds(step.seconds)}`;
+    case 'wait-signal': return `Attendre que ${quoted(entity(step.entity)?.label ?? '(objet supprimé)')} soit ${step.value ? 'actif' : 'inactif'}`;
+    case 'play': return `Lancer ${clip(step.clip)}`;
+    case 'stop': return `Arrêter ${clip(step.clip)}`;
+    case 'wait-clip': return `Attendre la fin de ${clip(step.clip)}`;
+    case 'sound': return `Jouer le son ${quoted(cueLabels[step.cue])}`;
+  }
+}
+const lower = (text: string) => text.charAt(0).toLocaleLowerCase('fr') + text.slice(1);
+/** A stack in one line: « allumer « Lampe », attendre 2 s, ouvrir « Porte » (3 fois) ». */
+export function stackText(room: ReadRoom, stack: Pick<Stack, 'steps' | 'repeat'>, most = 8): string {
+  const said = stack.steps.slice(0, most).map(step => lower(stepText(room, step)));
+  if (stack.steps.length > most) said.push(`… (${stack.steps.length} étapes)`);
+  const repeat = stack.repeat === 'forever' ? ' (sans fin)' : stack.repeat !== undefined && stack.repeat > 1 ? ` (${stack.repeat} fois)` : '';
+  return `${said.join(', ')}${repeat}`;
 }
 
 /**
@@ -211,6 +260,11 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
     const clip = clipOf(room, mechanism.clip);
     if (clip) return { pieces: [`${clipName(room, clip)} ${negate ? 'n’est pas' : 'est'} ${readNames[read]}`] };
   }
+  if (mechanism.type === 'animation-state' && mechanism.read === 'channel') {
+    // The block that carries one input of a stack of actions: the stack is what decides.
+    const stack = readStack(room, mechanism.clip);
+    if (stack?.bindings.some(binding => binding.reader === entity.id)) return { pieces: [`la suite ${quoted(stack.clip.label)} ${negate ? 'ne le demande pas' : 'le demande'}`] };
+  }
   if (mechanism.type === 'game-state' && mechanism.read !== 'objective') {
     return { pieces: [mechanism.read === 'started' ? (negate ? 'le niveau n’a pas commencé' : 'le niveau a commencé') : negate ? 'les objectifs ne sont pas atteints' : 'les objectifs sont atteints'] };
   }
@@ -231,6 +285,8 @@ export interface Sentence {
   readonly text: string;
   /** The same words in pieces, with the settings that can be changed in place: `when`, then `action` and `tail` (`does`). */
   readonly pieces: { readonly when: readonly Piece[]; readonly action: string; readonly tail: readonly Piece[] };
+  /** The stack of actions this rule starts, or takes one command from: its clip. */
+  readonly stack?: string;
 }
 /** Every setting a sentence says, in reading order. */
 export const sentenceFields = (sentence: Sentence) => [...sentence.pieces.when, ...sentence.pieces.tail].filter((piece): piece is SentenceField => typeof piece !== 'string');
@@ -244,6 +300,10 @@ export function sentenceOf(room: ReadRoom, edge: Link): Sentence | undefined {
   let current = room.entities.find(entity => entity.id === edge.from);
   if (!target || !current?.mechanism) return undefined;
   const action = actionText(room, target, edge.input);
+  // A rule that starts a stack says its steps; a wire that leaves a stack belongs to it.
+  const started = target.mechanism?.type === 'animation' && edge.input === 'start' ? readStack(room, target.mechanism.clip) : undefined;
+  const fed = current.mechanism.type === 'animation-state' && current.mechanism.read === 'channel' ? readStack(room, current.mechanism.clip) : undefined;
+  const stack = started?.clip.id ?? (fed?.bindings.some(binding => binding.reader === edge.from) ? fed.clip.id : undefined);
   let valued: Piece[] = [];
   const tails: Piece[][] = [];
   let always = false;
@@ -277,11 +337,11 @@ export function sentenceOf(room: ReadRoom, edge: Link): Sentence | undefined {
     } else break;
   }
   if (!current?.mechanism) return undefined;
-  const tail = cat(valued, ...tails.flatMap(item => [' ', item]));
+  const tail = cat(valued, ...tails.flatMap(item => [' ', item]), ...(started ? [` — ${stackText(room, started.stack)}`] : []));
   const done = `${action}${piecesText(tail)}`;
   const said = (pieces: readonly Piece[]): Sentence => {
     const when = piecesText(pieces);
-    return { edge, source: current!.id, when, does: done, text: `${when} : ${done}`, pieces: { when: pieces, action, tail } };
+    return { edge, source: current!.id, when, does: done, text: `${when} : ${done}`, pieces: { when: pieces, action, tail }, ...(stack !== undefined ? { stack } : {}) };
   };
   if (always) return said(['Toujours']);
   if (emits(current) === 'number') return said([quoted(current.label)]);
