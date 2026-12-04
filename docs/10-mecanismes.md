@@ -52,7 +52,7 @@
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
 | `slider` | `in` nombre | Translation linéaire de zéro à `travel`, selon ses `positions` en pourcentage de la course (bornées à 0–100 %). Une coulisse solide avec `blocksLight: true` occulte le rayon |
 | `boolean-select`, `number-select` | `a`, `b`, `select` booléen | Sélection de A si le signal est faux ou absent, B sinon |
-| `door`, `lamp` | `in` booléen | Translation `travel` (ou quart de tour sur gonds, `swing`, v27) dessinée sur `seconds`, ou indicateur visuel |
+| `door`, `lamp` | `in` booléen | Translation `travel` (ou quart de tour sur gonds, `swing`, v27 ; charnière horizontale ±y, v28) dessinée sur `seconds`, ou indicateur visuel |
 
 Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une entrée numérique absente vaut zéro pour la somme et le sélecteur. Le comparateur reste inactif sans nombre. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
 

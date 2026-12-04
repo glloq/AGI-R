@@ -76,7 +76,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [25-reflets-cibles.md](25-reflets-cibles.md) | Reflets de l'environnement sur les seuls matériaux lisses ou métalliques (E2) : règle, mesures de cadence et d'image, limites |
 | [26-tri-des-propositions-d-eclairage.md](26-tri-des-propositions-d-eclairage.md) | Tri mesuré des propositions d'éclairage restantes : bornes hautes, verdicts, reflet sans lumière diffuse, reflet peint du miroir |
 | [27-etude-assemblages-et-animations.md](27-etude-assemblages-et-animations.md) | Étude L13 : ce que l'importateur de modèles couvre déjà, mesures, écarts, options, tranches proposées |
-| [28-portes-animees.md](28-portes-animees.md) | Portes animées (schéma v27) : mouvement dessiné sur le temps de la simulation, vantaux battants en deux boîtes de collision, mesures, limites |
+| [28-portes-animees.md](28-portes-animees.md) | Portes animées (schéma v27, charnières horizontales v28) : mouvement dessiné sur le temps de la simulation, vantaux battants (gonds verticaux ou charnière horizontale) en deux boîtes de collision, mesures, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.

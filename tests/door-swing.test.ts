@@ -2,7 +2,7 @@ import * as T from 'three';
 import { expect, it } from 'vitest';
 import { swingBodies, swingGeometry } from '../src/content/door-swing';
 import { createClosedRoom } from '../src/content/room-builder';
-import { roomSchema, type Entity, type Room } from '../src/content/room';
+import { ROOM_SCHEMA_VERSION, roomSchema, type Entity, type Room } from '../src/content/room';
 import { DoorMotion, doorPose } from '../src/rendering/door-motion';
 import { World } from '../src/runtime/world';
 
@@ -45,6 +45,79 @@ it('un vantail tourne de 90° autour de ses gonds, vers le côté demandé', () 
   expect(sign).toBe(swingGeometry([0, 0.45, 0], [0.8, 0.9, 0.05], { hinge: '-x', toward: '+z' }).sign);
 });
 
+it('sur les trois axes, le vantail dessiné ouvert occupe exactement sa boîte de collision ouverte', () => {
+  const sides = ['+x', '-x', '+y', '-y', '+z', '-z'] as const;
+  let pairs = 0;
+  for (const hinge of sides) {
+    for (const toward of sides) {
+      if (hinge[1] === toward[1]) continue;
+      // A leaf long along the hinge axis, thin along the opening one, medium across.
+      const size = [0.3, 0.3, 0.3];
+      size['xyz'.indexOf(hinge[1]!)] = 1.2;
+      size['xyz'.indexOf(toward[1]!)] = 0.06;
+      const centre: [number, number, number] = [0.5, 1.5, -0.4];
+      const entity = part({ ...door(), position: centre, size, mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge, toward } } });
+      const geometry = swingGeometry(centre, size, { hinge, toward });
+      const pose = doorPose(entity, centre, 1);
+      // The leaf turned by the drawn rotation about its hinge line covers the open box.
+      const axis = new T.Vector3(...([0, 1, 2].map(k => (k === pose.axis ? 1 : 0)) as [number, number, number]));
+      const box = new T.Box3();
+      for (const corner of [0, 1, 2, 3, 4, 5, 6, 7]) {
+        const local = new T.Vector3(...([0, 1, 2].map(k => ((corner >> k) & 1 ? 0.5 : -0.5) * size[k]!) as [number, number, number]));
+        box.expandByPoint(local.applyAxisAngle(axis, pose.turn).add(new T.Vector3(...pose.position)));
+      }
+      const label = `${hinge} → ${toward}`;
+      [0, 1, 2].forEach(k => {
+        expect(box.min.getComponent(k), label).toBeCloseTo(geometry.open[k]! - geometry.openSize[k]! / 2);
+        expect(box.max.getComponent(k), label).toBeCloseTo(geometry.open[k]! + geometry.openSize[k]! / 2);
+      });
+      // Halfway, the leaf is turned by 45° and its centre is on the arc around the hinge line.
+      const half = doorPose(entity, centre, 0.5);
+      expect(Math.abs(half.turn)).toBeCloseTo(Math.PI / 4);
+      expect(new T.Vector3(...half.position).distanceTo(new T.Vector3(...geometry.hinge))).toBeCloseTo(0.6);
+      pairs++;
+    }
+  }
+  expect(pairs).toBe(24);
+});
+
+it('charnière horizontale : barrière qui se lève, pont-levis qui s’abaisse, trappe qui bascule', () => {
+  const play = (entity: Entity, from: [number, number, number], way: [number, number]) => {
+    const world = new World(room(entity));
+    const drive = () => {
+      world.player.splice(0, 3, ...from);
+      for (let i = 0; i < 90; i++) world.step(way[0], way[1], 1 / 30);
+      return world.player[2];
+    };
+    const closed = drive();
+    world.player.splice(0, 3, 1, 0, 1.4);
+    world.heading = 0;
+    expect(world.interact('switch')).toBe(true);
+    return { closed, open: drive(), world };
+  };
+  // A barrier across the room, 35 cm high, lifted about its west end.
+  const barrier = part({ id: 'door', label: 'Barrière', position: [0, 0.35, 0], size: [3.9, 0.08, 0.08], color: '#e0c020', solid: true,
+    mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge: '-x', toward: '+y' } } });
+  const lifted = play(barrier, [0.6, 0, -1.4], [0, 1]);
+  expect(lifted.closed).toBeLessThan(0);
+  expect(lifted.open).toBeGreaterThan(1);
+  // Open, the bar stands upright at the west end of the room.
+  const [upright] = swingBodies(lifted.world.room.entities.find(entity => entity.id === 'door')!).slice(1);
+  expect(upright!.size.map(value => Number(value.toFixed(2)))).toEqual([0.08, 3.9, 0.08]);
+  // A drawbridge wall across the room, 1.2 m high: lowered towards +z, it lies on the floor.
+  const bridge = part({ id: 'door', label: 'Pont-levis', position: [0, 0.6, 0], size: [3.9, 1.2, 0.06], color: '#8a5a3a', solid: true,
+    mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge: '-y', toward: '+z' } } });
+  const lowered = play(bridge, [0.6, 0, -1.4], [0, 1]);
+  expect(lowered.closed).toBeLessThan(0);
+  expect(lowered.open).toBeGreaterThan(1);
+  // A top-hung flap, 50 cm high: swung up towards −z, R-01 (38 cm) drives under it.
+  const flap = part({ id: 'door', label: 'Trappe basculante', position: [0, 0.25, 0], size: [3.9, 0.5, 0.04], color: '#7d8790', solid: true,
+    mechanism: { type: 'door', travel: [0, 0, 0], swing: { hinge: '+y', toward: '-z' } } });
+  const swung = play(flap, [0.6, 0, 1.4], [0, -1]);
+  expect(swung.closed).toBeGreaterThan(0);
+  expect(swung.open).toBeLessThan(-1);
+});
+
 it('une porte battante a deux états de collision : le vantail fermé, puis le vantail ouvert', () => {
   expect(swingBodies(door())).toHaveLength(1);
   expect(swingBodies(door({ hinge: '-x', toward: '+z' }))).toHaveLength(2);
@@ -84,7 +157,7 @@ it('le mouvement dessiné suit le temps de simulation et repart d’où il est',
   expect(motion.update(false, 0, 0.8)).toEqual({ progress: 0, moving: false });
 });
 
-it('le schéma v27 vérifie les gonds, et une salle v26 migre sans changement', () => {
+it('le schéma vérifie les gonds, et une salle v26 migre sans changement', () => {
   const issues = (entity: Entity) => {
     const result = roomSchema.safeParse({ ...room(door()), entities: room(door()).entities.map(item => (item.id === 'door' ? entity : item)) });
     return result.success ? [] : result.error.issues.map(issue => issue.message);
@@ -92,8 +165,14 @@ it('le schéma v27 vérifie les gonds, et une salle v26 migre sans changement', 
   expect(issues(door({ hinge: '-x', toward: '+z' }))).toEqual([]);
   expect(issues(door({ hinge: '-x', toward: '+x' })).join()).toMatch(/Porte battante/);
   expect(issues(door({ hinge: '+z', toward: '+x' })).join()).toMatch(/Porte battante/);
+  // v28: a horizontal hinge line, at the bottom (drawbridge) or the top (flap) of the leaf.
+  expect(issues(door({ hinge: '-y', toward: '+z' }))).toEqual([]);
+  expect(issues(door({ hinge: '+y', toward: '-z' }))).toEqual([]);
+  expect(issues(door({ hinge: '-y', toward: '+y' })).join()).toMatch(/Porte battante/);
+  const v27 = { ...room(door({ hinge: '-y', toward: '+z' })), schemaVersion: 27 };
+  expect(roomSchema.parse(v27).schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   const old = { ...room(door()), schemaVersion: 26 };
   const migrated = roomSchema.parse(old);
-  expect(migrated.schemaVersion).toBe(27);
+  expect(migrated.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(migrated.entities).toEqual(room(door()).entities);
 });

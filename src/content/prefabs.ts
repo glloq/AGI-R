@@ -1,6 +1,7 @@
 import { doorPrefabs } from './door-prefabs';
 import { filterAssembly } from './filter-assembly';
 import { robotArmPrefabs } from './robot-arm-prefabs';
+import { doorPrefabs2 } from './door-prefabs-2';
 import { roomSchema, type Entity, type Room } from './room';
 import { degreesOf, describePositions } from './positions';
 
@@ -55,6 +56,8 @@ export const prefabLibrary: Readonly<Record<string, Prefab>> = {
   ...doorPrefabs,
   // Cellule du bras robotique fourni avec le jeu (robot-arm-prefabs.ts, ADR 0065).
   ...robotArmPrefabs,
+  // Portes, deuxième série : sas, ascenseur, herse, barrière, pont-levis, trappes, commandes (door-prefabs-2.ts, lot 24).
+  ...doorPrefabs2,
   console: {
     label: 'Console avec interrupteur et voyant',
     entities: [

@@ -50,19 +50,25 @@ export const doorSeconds = (entity: Entity) =>
 
 /**
  * Where a door is drawn at `progress` of its opening, from its closed place: a sliding leaf
- * along its travel, a hinged leaf turned about its hinge (`turn`: added to its rotation about y).
+ * along its travel, a hinged leaf turned about its hinge line (`turn` radians about world axis
+ * `axis`, right hand: 1 is y, three.js `rotation.y`).
  */
-export function doorPose(entity: Entity, closed: Vec3, progress: number): { position: Vec3; turn: number } {
+export function doorPose(entity: Entity, closed: Vec3, progress: number): { position: Vec3; turn: number; axis: 0 | 1 | 2 } {
   const mechanism = entity.mechanism;
-  if (mechanism?.type !== 'door') return { position: closed, turn: 0 };
+  if (mechanism?.type !== 'door') return { position: closed, turn: 0, axis: 1 };
   if (!mechanism.swing) {
     const [tx, ty, tz] = mechanism.travel;
-    return { position: [closed[0] + progress * tx, closed[1] + progress * ty, closed[2] + progress * tz], turn: 0 };
+    return { position: [closed[0] + progress * tx, closed[1] + progress * ty, closed[2] + progress * tz], turn: 0, axis: 1 };
   }
-  const { hinge, sign } = swingGeometry(closed, entity.size, mechanism.swing);
+  const { hinge, axis, sign } = swingGeometry(closed, entity.size, mechanism.swing);
   const turn = sign * progress * Math.PI / 2;
-  const [x, z] = [closed[0] - hinge[0], closed[2] - hinge[2]];
+  // The two other axes, in right-hand order: a turn of θ about `axis` takes (a, b) to (a cos − b sin, a sin + b cos).
+  const a = (axis + 1) % 3;
+  const b = (axis + 2) % 3;
+  const [da, db] = [closed[a]! - hinge[a]!, closed[b]! - hinge[b]!];
   const [c, s] = [Math.cos(turn), Math.sin(turn)];
-  // three.js rotation.y: (x, z) → (x cos + z sin, −x sin + z cos).
-  return { position: [hinge[0] + x * c + z * s, closed[1], hinge[2] - x * s + z * c], turn };
+  const position = [...closed] as Vec3;
+  position[a] = hinge[a]! + da * c - db * s;
+  position[b] = hinge[b]! + da * s + db * c;
+  return { position, turn, axis };
 }

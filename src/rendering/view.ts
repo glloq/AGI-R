@@ -47,6 +47,8 @@ import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
 const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
+/** World x, y and z: the axes a hinged leaf turns about (docs/engine/28). */
+const WORLD_AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)] as const;
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
@@ -111,7 +113,7 @@ export class View {
     /** Scrolling surface of a functional conveyor (animation/belt.ts). */
     belt?: BeltVisual;
     /** Drawn motion of a door, and its rotation about y when closed (door-motion.ts). */
-    door?: { motion: DoorMotion; yaw: number };
+    door?: { motion: DoorMotion; rest: T.Quaternion; turn: number };
   }[] = [];
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
   private readonly animated: ReadonlySet<string>;
@@ -538,15 +540,16 @@ export class View {
       if (!this.editable && !item.place && mechanism?.type === 'door') {
         // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
         const open = world.active(entity.id);
-        item.door ??= { motion: new DoorMotion(open, world.seconds), yaw: object.rotation.y };
+        item.door ??= { motion: new DoorMotion(open, world.seconds), rest: object.quaternion.clone(), turn: 0 };
         const { progress, moving } = item.door.motion.update(open, world.seconds, doorSeconds(entity));
         const closed: [number, number, number] = open && !mechanism.swing
           ? [x - mechanism.travel[0], y - mechanism.travel[1], z - mechanism.travel[2]] : [x, y, z];
         const pose = doorPose(entity, closed, progress);
         [x, y, z] = pose.position;
-        const yaw = item.door.yaw + pose.turn;
-        if (object.rotation.y !== yaw) {
-          object.rotation.y = yaw;
+        if (item.door.turn !== pose.turn) {
+          // About the world axis of its hinge line, after its own orientation (yaw of the model).
+          item.door.turn = pose.turn;
+          object.quaternion.setFromAxisAngle(WORLD_AXES[pose.axis], pose.turn).multiply(item.door.rest);
           this.shadowsDirty ||= castsShadow(entity);
         }
         if (moving) this.changes++;

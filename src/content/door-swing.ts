@@ -1,35 +1,44 @@
 import type { Entity } from './room';
 
 type Vec3 = [number, number, number];
-export type Side = '+x' | '-x' | '+z' | '-z';
+export type Side = '+x' | '-x' | '+y' | '-y' | '+z' | '-z';
 export type Swing = { readonly hinge: Side; readonly toward: Side };
 
 /** Duration of a door's motion as drawn when the room does not say (s). */
 export const DOOR_SECONDS = 0.8;
 
-const unit = (side: Side): [number, number] => {
-  const sign = side[0] === '+' ? 1 : -1;
-  return side[1] === 'x' ? [sign, 0] : [0, sign];
-};
+const AXES = { x: 0, y: 1, z: 2 } as const;
+/** Index of the axis of a side (0 x, 1 y, 2 z) and its sign. */
+export const sideAxis = (side: Side) => ({ axis: AXES[side[1] as 'x' | 'y' | 'z'], sign: side[0] === '+' ? 1 : -1 });
 
 /**
  * Where a hinged leaf turns and where it stands open (docs/engine/28). The leaf of size `size`
- * centred on `position` turns by 90° about the vertical through its hinge edge, towards `toward`:
- * open, it is again an axis-aligned box (its width and depth swapped), so collisions, sight and
- * terrain keep their boxes. `sign` is the three.js `rotation.y` direction of the opening.
+ * centred on `position` turns by 90° about its hinge line, towards `toward`: the hinge line is the
+ * edge of its `hinge` face across the third axis (vertical for a door hinged at ±x or ±z, horizontal
+ * for one hinged at ±y, and for a hatch, barrier or drawbridge turning up or down). Open, it is
+ * again an axis-aligned box (its sizes along the hinge and opening axes swapped), so collisions,
+ * sight and terrain keep their boxes. The turn is `sign` × 90° about world axis `axis` (right hand).
  */
 export function swingGeometry(position: readonly number[], size: readonly number[], swing: Swing) {
-  const [hx, hz] = unit(swing.hinge);
-  const [tx, tz] = unit(swing.toward);
-  const length = hx !== 0 ? size[0]! : size[2]!;
-  const thickness = hx !== 0 ? size[2]! : size[0]!;
-  const hinge: Vec3 = [position[0]! + hx * length / 2, position[1]!, position[2]! + hz * length / 2];
-  const open: Vec3 = [hinge[0] + tx * length / 2, position[1]!, hinge[2] + tz * length / 2];
-  const openSize: Vec3 = hx !== 0 ? [thickness, size[1]!, length] : [length, size[1]!, thickness];
-  // rotation.y = +90° takes +x to −z and +z to +x: the leaf (hinge → centre, −h) must end on t.
-  const [ux, uz] = [-hx, -hz];
-  const sign: 1 | -1 = uz * tx - ux * tz > 0 ? 1 : -1;
-  return { hinge, open, openSize, sign };
+  const h = sideAxis(swing.hinge);
+  const t = sideAxis(swing.toward);
+  const axis = (3 - h.axis - t.axis) as 0 | 1 | 2;
+  const length = size[h.axis]!;
+  const hinge = [...position] as Vec3;
+  hinge[h.axis] += h.sign * length / 2;
+  const open = [...hinge] as Vec3;
+  open[t.axis] += t.sign * length / 2;
+  const openSize = [...size] as Vec3;
+  openSize[h.axis] = size[t.axis]!;
+  openSize[t.axis] = length;
+  // A turn of +90° about axis r takes u to r × u: the leaf (hinge → centre, −h) must end on t.
+  const u: Vec3 = [0, 0, 0];
+  u[h.axis] = -h.sign;
+  const r: Vec3 = [0, 0, 0];
+  r[axis] = 1;
+  const turned = [r[1] * u[2] - r[2] * u[1], r[2] * u[0] - r[0] * u[2], r[0] * u[1] - r[1] * u[0]];
+  const sign: 1 | -1 = turned[t.axis]! * t.sign > 0 ? 1 : -1;
+  return { hinge, open, openSize, axis, sign };
 }
 
 /** Far below the floor: where a collision state of a hinged door waits while the other holds. */

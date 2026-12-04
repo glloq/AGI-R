@@ -190,7 +190,8 @@ export const doorPrefabs: Readonly<Record<string, Prefab>> = {
   },
 };
 
-const flip = (side: string) => `${side[0] === '+' ? '-' : '+'}${side[1]}`;
+/** A side after a half turn about the vertical: x and z change sign, up and down stay. */
+const flip = (side: string) => (side[1] === 'y' ? side : `${side[0] === '+' ? '-' : '+'}${side[1]}`);
 
 /**
  * The same prefab turned by a half turn about the vertical through its origin: for a wall whose
@@ -214,3 +215,6 @@ export function turnedPrefab(prefab: Prefab): Prefab {
     children: prefab.children?.map(child => ({ ...child, offset: [-child.offset[0], child.offset[1], -child.offset[2]] })),
   };
 }
+
+/** Building blocks of the door bays, shared with the second series (door-prefabs-2.ts). */
+export { bay, control, gate, leaf, onFace, opener, part, timed, wall, WALL };

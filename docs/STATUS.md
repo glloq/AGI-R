@@ -1,5 +1,25 @@
 # État du prototype AGI-R
 
+## Lot 24 : portes et commandes (deuxième série), charnières horizontales (2026-12-04)
+
+Base `a838f18`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0066](adr/0066-charnieres-horizontales.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 24](https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5) (collection `verdicts-decor-24`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; en attente des verdicts du concepteur. Rien n’est qualifié sur matériel. Aucune mesure FPS nouvelle.**
+
+- **Moteur (schéma v28).**
+  - `swing` accepte aussi `+y`/`-y` : un vantail tourne autour d’une charnière horizontale (barrière qui se dresse, pont-levis qui se couche, trappe qui bascule, couvercle de trappe de sol). Axe de rotation = le troisième axe ; sens par la règle de la main droite ; la boîte ouverte échange les tailles le long de la charnière et de l’ouverture.
+  - Validation : charnière et ouverture sur deux axes différents, vantail au moins aussi long le long de la charnière que dans le sens de l’ouverture. Migration v27 → v28 sans changement de contenu.
+  - `turnedPrefab` garde les côtés ±y. La vue tourne l’objet autour de l’axe du monde voulu (`doorPose` renvoie l’axe).
+  - Fichiers : `src/content/door-swing.ts`, `src/content/room.ts`, `src/rendering/door-motion.ts`, `src/rendering/view.ts`, `src/content/door-prefabs.ts`.
+- **Neuf modèles** (`assets-decor-24.ts`) : herse, vantail d’ascenseur, lisse et fût de barrière, pont-levis, trappe basculante, fusible, boîte à fusibles, volant de manœuvre. 1 722 triangles après faces cachées (1 966 construits), aucune face superposée visible. La caméra `cctv-camera` sert aussi de `facing-sensor`.
+- **Douze prefabs** (`door-prefabs-2.ts`) : sas à verrouillage, ascenseur, herse au volant, barrière levante, pont-levis, cellule photoélectrique, trappe basculante, fusible, clé sous trappe de sol, ordre de boutons, caisse sur plaque de pesée, scanner frontal.
+- **Scène du Lab « Galerie des portes 2 »** (`galerie-portes-2`) : douze portes sur deux rangées, objectifs du bac à sable.
+- **Tests** : `tests/door-swing.test.ts` (7 : les 24 couples charnière/ouverture, dessin à mi-course, barrière, pont-levis franchi, trappe haute, validation v28) ; `tests/door-gallery-2.test.ts` (5 : modèles adaptés, verrouillage du sas, rangées nord et sud jouées de bout en bout, chaque prefab seul et tourné).
+- **Vérifié dans le navigateur** (Lab, profil logiciel, portes forcées ouvertes pour la capture puis patch retiré) : lisse dressée sur le moyeu du fût, herse relevée, pont-levis couché dans le hall, couvercle de trappe de sol dressé, vantaux d’ascenseur rentrés. La trappe basculante n’est pas visible sur les captures (cachée par R-01 et le mur) ; sa géométrie est couverte par les tests.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 133 fichiers, 2 342 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` : en cours au moment du commit (résultat dans le commit suivant).
+- **Limites** : la logique reste instantanée (R-01 peut traverser un vantail en mouvement) ; quart de tour exactement ; pas de chaînes animées sur le pont-levis ; la cellule photoélectrique voit les lampes de la salle (d’où le capot) ; le scanner lit l’orientation de R-01, sans balayage.
+- **Suite** : verdicts du lot 24 ; caméra de surveillance qui balaie et détecte R-01, imprimante qui sort un document (option 1).
+
 ## Bras robotique intégré, modèles fournis avec le jeu (2026-12-04)
 
 Branche `claude/eloquent-volta-838q3s`, après fusion de `main` (schéma v26 « blocs en coulisses ») et de la branche du bras. Décision : [ADR 0065](adr/0065-modeles-fournis.md). Asset : [docs/asset-bras-robotique.md](asset-bras-robotique.md). Modèles importés : [docs/37](37-modeles-importes.md).

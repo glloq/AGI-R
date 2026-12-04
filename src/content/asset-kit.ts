@@ -133,6 +133,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'robot-flap': '#d8822e', 'vent-cover': '#b9c2c7', 'screw-socket': '#e2b13c',
   'swing-door': '#6f8aa3', 'porthole-door': '#d9d4c7', 'low-gate': '#2f6b4a',
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
+  portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
+  'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
  
 };
 
@@ -605,7 +607,7 @@ export const kitAssets = {
   'radio-rack': { label: 'Baie radio', size: [0.6, 1.6, 0.6], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   headset: { label: 'Casque-micro d’opérateur', size: [0.2, 0.22, 0.1], category: 'décor', mechanisms: ['item'], decor: true },
   'patrol-clipboard': { label: 'Registre de ronde', size: [0.35, 0.45, 0.04], category: 'décor', mechanisms: [], decor: true },
-  'cctv-camera': { label: 'Caméra de surveillance murale', size: [0.15, 0.15, 0.35], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  'cctv-camera': { label: 'Caméra de surveillance murale', size: [0.15, 0.15, 0.35], category: 'mécanisme', mechanisms: ['lamp', 'facing-sensor'], decor: true },
   'dome-camera': { label: 'Caméra dôme au plafond', size: [0.2, 0.12, 0.2], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'hotline-phone': { label: 'Téléphone d’urgence mural', size: [0.25, 0.35, 0.12], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'fire-alarm-panel': { label: 'Centrale d’alarme incendie', size: [0.5, 0.6, 0.15], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
@@ -663,6 +665,16 @@ export const kitAssets = {
   'barn-door': { label: 'Porte de grange coulissante', size: [1.1, 2.2, 0.1], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
   'door-rail': { label: 'Rail de porte coulissante', size: [2.4, 0.06, 0.05], category: 'structure', mechanisms: [], decor: true },
   'door-opener': { label: 'Bouton d’ouverture de porte', size: [0.15, 0.15, 0.04], category: 'mécanisme', mechanisms: ['switch', 'timed-button', 'lamp'], decor: true },
+  // Lot 24 : portes et commandes, deuxième série ; charnières horizontales (docs/38, ADR 0066).
+  portcullis: { label: 'Herse', size: [1.2, 2.2, 0.1], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'elevator-leaf': { label: 'Vantail de porte d’ascenseur', size: [0.5, 2.1, 0.05], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'barrier-arm': { label: 'Lisse de barrière levante', size: [1.8, 0.08, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'barrier-post': { label: 'Fût de barrière levante', size: [0.3, 0.5, 0.3], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
+  drawbridge: { label: 'Pont-levis', size: [1.2, 1.6, 0.08], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  'tilt-hatch': { label: 'Trappe murale basculante', size: [0.6, 0.5, 0.04], category: 'structure', mechanisms: ['door', 'slider'], decor: true },
+  fuse: { label: 'Fusible', size: [0.12, 0.04, 0.04], category: 'mécanisme', mechanisms: ['item'], decor: true },
+  'fuse-box': { label: 'Boîte à fusibles', size: [0.3, 0.36, 0.12], category: 'mécanisme', mechanisms: ['socket', 'lamp'], decor: true },
+  handwheel: { label: 'Volant de manœuvre', size: [0.36, 0.36, 0.12], category: 'mécanisme', mechanisms: ['crank'] },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -860,6 +872,8 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   digicode: 'gloss', 'safe-body': 'paint', 'safe-door': 'paint', 'access-card': 'gloss',
   'robot-flap': 'paint', 'vent-cover': 'metal', 'screw-socket': 'paint',
   'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
+  portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
+  'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
  
 };
 

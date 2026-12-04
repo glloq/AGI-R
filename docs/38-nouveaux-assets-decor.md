@@ -938,6 +938,50 @@ Limites du lot 23 :
 - Les portes, battantes ou non, ne coupent pas les rayons lumineux (règle inchangée de l’optique).
 - Le portillon, la porte étanche et la chambre froide n’ont pas de modèle de côté : tourner le modèle d’un demi-tour met la poignée de l’autre côté.
 
+## Lot 24 : portes et commandes, deuxième série ; charnières horizontales — en revue
+
+Demandé le 2026-12-04 (« 2 et 3 » : autres portes et commandes, et pivot à axe horizontal). Le moteur fait maintenant tourner un vantail autour d’une charnière horizontale ([docs/engine/28](engine/28-portes-animees.md), [ADR 0066](adr/0066-charnieres-horizontales.md), schéma v28) : barrière levante, pont-levis, trappe murale basculante, trappe de sol. Neuf modèles nouveaux et douze prefabs. Page de revue : [Nouveaux modèles, lot 24](https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5) (verdicts dans la collection `verdicts-decor-24`, captures de la galerie 2 en tête de page).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
+|---|---|---|---|---|---|
+| Herse (`portcullis`) | 1,20 × 2,20 × 0,10 | 314 | `door` (monte) | Grille de fers plats croisés, pointes en bas, traverse haute boulonnée | ⏳ |
+| Vantail de porte d’ascenseur (`elevator-leaf`) | 0,50 × 2,10 × 0,05 | 60 | `door` (coulisse) | Inox brossé, joint caoutchouc sur le bord de fermeture (+x), bande de danger au pied ; l’autre vantail est le même modèle tourné | ⏳ |
+| Lisse de barrière levante (`barrier-arm`) | 1,80 × 0,08 × 0,08 | 124 | `door` (charnière horizontale) | Lisse rayée rouge et blanc, moyeu à −x, catadioptre en bout | ⏳ |
+| Fût de barrière levante (`barrier-post`) | 0,30 × 0,50 × 0,30 | 82 | `lamp` | Fût jaune, moyeu de la lisse à 0,37 m, trappe de service, feu en dôme allumé quand la barrière est levée | ⏳ |
+| Pont-levis (`drawbridge`) | 1,20 × 1,60 × 0,08 | 250 | `door` (charnière horizontale, en bas) | Planches sur longerons, charnière en bas, anneaux des chaînes en haut | ⏳ |
+| Trappe murale basculante (`tilt-hatch`) | 0,60 × 0,50 × 0,04 | 124 | `door` (charnière horizontale, en haut) | Charnière en haut, barre de traction en bas, flèche vers le haut | ⏳ |
+| Fusible (`fuse`) | 0,12 × 0,04 × 0,04 | 156 | `item` | Cartouche en céramique, culots en laiton, bande de calibre | ⏳ |
+| Boîte à fusibles (`fuse-box`) | 0,30 × 0,36 × 0,12 | 322 | `socket`, `lamp` | Trois porte-fusibles, celui du milieu vide, porte ouverte, étiquette éclair, voyant vert | ⏳ |
+| Volant de manœuvre (`handwheel`) | 0,36 × 0,36 × 0,12 | 290 | `crank` | Jante à douze pans, trois rayons, poignée tournante, moyeu sur platine | ⏳ |
+
+Total du lot : 1 722 triangles pour neuf modèles (après faces cachées, 1 966 construits), 191 en moyenne ; aucune face superposée visible.
+
+Prefabs ajoutés (`src/content/door-prefabs-2.ts`), mêmes travées de 2 m que le lot 23 :
+
+| Prefab | Porte (modèle) | Mouvement | Commande |
+|---|---|---|---|
+| `door-airlock` | deux `airlock-door` et une chambre de 1,60 m | montent de 2,10 m en 1,6 s | quatre boutons (appel et chambre, de chaque côté) ; verrouillage : une porte ne s’ouvre que si l’autre est fermée (`or`, `not`, `and`) |
+| `door-elevator` | deux `elevator-leaf` | s’écartent de 49 cm chacun | bouton d’appel de chaque côté, lanterne allumée pendant l’ouverture |
+| `door-portcullis` | `portcullis` | monte de 2,10 m | `handwheel` (manivelle à 4 crans) : levée au quatrième cran seulement |
+| `barrier-gate` | `barrier-arm` sur `barrier-post` | se dresse (charnière horizontale) | bouton sur le fût et de l’autre côté ; feu du fût |
+| `door-drawbridge` | `drawbridge` | se couche dans le hall (charnière en bas), R-01 roule dessus | levier à deux crans ; interrupteur de l’autre côté (`xor`) |
+| `door-photocell` | `swing-door` | battante | cellule sous capot éclairée par la lampe de R-01 ; reste ouverte (bascule) |
+| `hatch-tilt` | `tilt-hatch` | bascule vers le haut (charnière en haut), R-01 passe dessous | bouton temporisé de chaque côté |
+| `door-fuse` | `airlock-door` (porte blindée) | monte de 2,10 m | fusible posé au sol, à mettre dans la boîte |
+| `door-key` | `swing-door` | battante | clé dans une cache au sol sous une trappe (charnière horizontale) qu’ouvre un interrupteur, puis serrure |
+| `door-pattern` | `swing-door` | battante | trois boutons dans l’ordre noté au mur (3 · 1 · 2) |
+| `door-crate` | `swing-door` | battante | caisse poussée (E, 25 cm par poussée) sur une plaque de pesée |
+| `door-scanner` | `swing-door` | battante | caméra (`cctv-camera`) : R-01 la regarde à moins de 1,40 m ; reste ouverte |
+
+Scène du Lab « Galerie des portes 2 » (`galerie-portes-2`, 12 × 12 m, quatre plafonniers) : rangée nord sas, ascenseur, herse, barrière, pont-levis, cellule photoélectrique ; rangée sud (tournée) trappe basculante, fusible, clé, ordre des boutons, caisse, scanner. `tests/door-gallery-2.test.ts` joue chaque porte de bout en bout avec le monde réel, vérifie le verrouillage du sas, et insère chaque prefab seul et tourné.
+
+Limites du lot 24 :
+
+- Mêmes limites que le lot 23 pour le mouvement : la logique est instantanée, R-01 peut traverser le vantail dessiné pendant qu’il bouge.
+- Une charnière horizontale fait aussi un quart de tour exactement ; le pont-levis n’a pas de chaînes animées (les anneaux sont fixes).
+- La cellule photoélectrique voit aussi les lampes de la salle : le prefab la met sous un capot.
+- Le scanner détecte l’orientation de R-01, pas son image : pas de balayage de la caméra (option 1, à venir).
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».

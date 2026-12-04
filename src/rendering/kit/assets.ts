@@ -26,6 +26,7 @@ import { decorLot20Builders } from './assets-decor-20';
 import { decorLot21Builders } from './assets-decor-21';
 import { decorLot22Builders } from './assets-decor-22';
 import { decorLot23Builders } from './assets-decor-23';
+import { decorLot24Builders } from './assets-decor-24';
 
 export type { KitParts, KitSpec } from './parts';
 
@@ -2681,4 +2682,5 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   ...decorLot21Builders,
   ...decorLot22Builders,
   ...decorLot23Builders,
+  ...decorLot24Builders,
 };
