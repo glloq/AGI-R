@@ -185,6 +185,15 @@ const mechanisms = z.discriminatedUnion('type', [
    * own place. It prints once. Output: printed.
    */
   z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
+  /**
+   * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
+   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9
+   * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
+   */
+  z.strictObject({
+    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,12}$/)), ''),
+    seconds: z._default(num(1, 30), 4),
+  }),
   z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120) }),
   z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
   z.strictObject({ type: z.literal('tick-delay'), initial: flag(false) }),
@@ -446,6 +455,7 @@ export const ports: Record<MechanismType, Ports> = {
   'facing-sensor': { output: 'boolean' },
   'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
   printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  speaker: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
   selector: { output: 'number', interactive: true },
@@ -499,7 +509,7 @@ export function signalOrder(
   return ordered;
 }
 
-export const ROOM_SCHEMA_VERSION = 29;
+export const ROOM_SCHEMA_VERSION = 30;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -692,8 +702,16 @@ function toV29(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 29 };
 }
 
+/**
+ * v29 → v30 adds the speaker (announcement with subtitle and tune, docs/engine/30). Only a new
+ * mechanism type: an older room is unchanged but for its version.
+ */
+function toV30(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 30 };
+}
+
 /** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29] as const;
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -736,6 +754,7 @@ function upgrade(document: Record<string, unknown>) {
  * v26 → v27 adds hinged doors and the drawn duration of a door's motion (docs/engine/28).
  * v27 → v28 lets a hinged leaf turn about a horizontal hinge line (hatches, barriers, drawbridges).
  * v28 → v29 adds the surveillance camera and the printer.
+ * v29 → v30 adds the speaker (announcement with subtitle and tune).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {

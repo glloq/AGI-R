@@ -772,3 +772,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .uv-flips { display: flex; gap: 12px; }
 .uv-summary { display: grid; gap: 4px; margin: 6px 0; }
 
+
+/* Speaker subtitle (docs/engine/30): bottom centre, above the controls, never over the crosshair. */
+.announcement { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(640px, calc(100% - 32px)); padding: 10px 16px; border-radius: 8px; background: rgba(10, 14, 18, 0.86); color: #f4f1e8; text-align: center; pointer-events: none; font-size: 15px; line-height: 1.4; }
+.announcement[hidden] { display: none; }
+.announcement-speaker { display: block; font-size: 12px; opacity: 0.75; letter-spacing: 0.02em; }
+.announcement-message { margin: 2px 0 0; white-space: pre-line; }
+.announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }

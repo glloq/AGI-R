@@ -78,6 +78,7 @@ Règle de lecture : un chiffre sans mention vient du conteneur de développement
 | [27-etude-assemblages-et-animations.md](27-etude-assemblages-et-animations.md) | Étude L13 : ce que l'importateur de modèles couvre déjà, mesures, écarts, options, tranches proposées |
 | [28-portes-animees.md](28-portes-animees.md) | Portes animées (schéma v27, charnières horizontales v28) : mouvement dessiné sur le temps de la simulation, vantaux battants (gonds verticaux ou charnière horizontale) en deux boîtes de collision, mesures, limites |
 | [29-surveillance-impression.md](29-surveillance-impression.md) | Caméra de surveillance (cône, ligne de vue, balayage, suivi, cône dessiné) et imprimante qui sort un marquage (schéma v29) : règles, convention des modèles, mesures, limites |
+| [30-haut-parleurs.md](30-haut-parleurs.md) | Haut-parleur et interphone : annonce sous-titrée, mélodie de chiffres, carnet, carillon (schéma v30) : règles, prefabs, mesures, limites |
 | [data/](data/) | Graphe d'imports, bancs de simulation et de rendu, allers-retours de salles, recensement du préchauffage (JSON) |
 
 Les audits 01 à 10 décrivent le code à la révision `1a1eee9`, avant les lots ; ce qui a changé depuis est dans le tableau ci-dessus. Les numéros 05 et 09 ne sont pas utilisés : l'architecture est dans 01 § 9–10, l'éclairage dans docs/38 et 04 § 6.

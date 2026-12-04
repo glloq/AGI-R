@@ -82,7 +82,7 @@ Règles communes : échelle humaine (R‑01 = 38 cm), budget de triangles du kit
 | Baie serveur, unité centrale, écran | ✅ | décor | P3 | Écrans allumés avec contenu (🟡) |
 | Imprimante (sort un document) | ✅ | `printer` (v29) | P2 | Lot 25 : imprimante de bureau du kit (`printer`, fente déclarée), feuille = marquage caché jusqu’à l’impression (docs/engine/29) |
 | Caméra de surveillance (rouge) | ✅ | `security-camera` (v29) | P2 | Lot 25 : tête orientable sur support, cône dessiné, balayage et suivi ; le robot l’évite ou la coupe (docs/engine/29) |
-| Haut-parleur | ⬜ | audio à créer | P3 | |
+| Haut-parleur | ✅ | `speaker` (v30) | P3 | Lot 26 : pavillon, enceinte murale, haut-parleur de plafond, interphone ; annonce sous-titrée, mélodie écrite, carnet (docs/engine/30) |
 
 ## 6. Documents, affichage et indices
 

@@ -141,7 +141,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'barn-door': '#8a5a3a', 'door-rail': '#3a4148', 'door-opener': '#2f6fd0',
   portcullis: '#3d4247', 'elevator-leaf': '#a9b3b9', 'barrier-arm': '#c0392b', 'barrier-post': '#e0b030', drawbridge: '#8a5a3a',
   'tilt-hatch': '#7d8790', fuse: '#e9e1cf', 'fuse-box': '#8d979e', handwheel: '#c0392b',
-  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e',
+  'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
  
 };
 
@@ -477,7 +477,7 @@ export const kitAssets = {
   'airlock-frame': { label: 'Encadrement de sas', size: [2, 2.8, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'airlock-panel': { label: 'Pupitre de cycle de sas', size: [0.3, 0.4, 0.08], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   'badge-reader': { label: 'Lecteur de badge', size: [0.08, 0.14, 0.04], category: 'mécanisme', mechanisms: ['lamp', 'socket'], decor: true },
-  intercom: { label: 'Interphone de porte', size: [0.12, 0.25, 0.04], category: 'décor', mechanisms: [], decor: true },
+  intercom: { label: 'Interphone de porte', size: [0.12, 0.25, 0.04], category: 'mécanisme', mechanisms: ['speaker'], decor: true },
   'door-threshold': { label: 'Seuil de porte en rampe', size: [1, 0.04, 0.3], category: 'structure', mechanisms: [], decor: true },
   'door-wedge': { label: 'Cale de porte', size: [0.06, 0.04, 0.14], category: 'décor', mechanisms: ['item'], decor: true },
   'bricked-doorway': { label: 'Porte murée', size: [1.2, 2.3, 0.25], category: 'structure', mechanisms: [], decor: true },
@@ -685,6 +685,10 @@ export const kitAssets = {
   // Lot 25 : caméra de surveillance (docs/38, docs/engine/29) ; l’imprimante du kit sort la feuille.
   'security-camera': { label: 'Caméra de surveillance orientable', size: [0.14, 0.12, 0.3], category: 'mécanisme', mechanisms: ['security-camera', 'facing-sensor'], decor: true },
   'camera-bracket': { label: 'Support mural de caméra', size: [0.1, 0.2, 0.26], category: 'mécanisme', mechanisms: [], decor: true },
+  // Lot 26 : haut-parleurs d’annonce (docs/38, docs/engine/30) ; l’interphone du lot 11 parle aussi.
+  'pa-horn': { label: 'Pavillon de sonorisation', size: [0.24, 0.26, 0.34], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
+  'wall-speaker': { label: 'Enceinte murale', size: [0.2, 0.3, 0.14], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
+  'ceiling-speaker': { label: 'Haut-parleur de plafond', size: [0.3, 0.06, 0.3], category: 'mécanisme', mechanisms: ['speaker', 'lamp'], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -884,7 +888,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'swing-door': 'paint', 'porthole-door': 'paint', 'low-gate': 'paint', 'barn-door': 'matte', 'door-rail': 'metal', 'door-opener': 'gloss',
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
-  'security-camera': 'gloss', 'camera-bracket': 'paint',
+  'security-camera': 'gloss', 'camera-bracket': 'paint', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
  
 };
 

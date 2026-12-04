@@ -99,6 +99,8 @@ const pieces = {
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
   'security-camera': { label: 'Caméra de surveillance', solid: false, size: [0.14, 0.12, 0.3], y: 1.6, model: 'security-camera',
     mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: true } },
+  speaker: { label: 'Haut-parleur (annonce)', solid: false, size: [0.2, 0.3, 0.14], y: 1.6, model: 'wall-speaker',
+    mechanism: { type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 } },
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
   terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
@@ -182,7 +184,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
-    'receiver', 'facing-sensor', 'security-camera', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
+    'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',

@@ -31,6 +31,7 @@
 | `facing-sensor` | | Actif si le robot vise la balise dans un cône de demi-angle `halfAngle` (radians), à moins de `range` mètres et sans obstacle. Échantillonné au tick |
 | `security-camera` | `in` booléen (alimentée, facultatif) | Actif si R-01 (centre ou œil) est dans son cône (`range`, `halfAngle`), sans obstacle ; la tête balaie ±`sweep` autour de `yaw` en `period` s, inclinée de `pitch`, et suit R-01 avec `track` (v29, docs/engine/29). Échantillonné au tick |
 | `printer` | `in` booléen | Au front montant, imprime en `seconds` le marquage `sheet`, caché jusque-là, une seule fois ; actif une fois la feuille sortie (v29, docs/engine/29) |
+| `speaker` | `in` booléen (facultatif) ; E | Au front montant ou à l’appui, annonce `message` (sous-titre, carnet) et joue `tones` (chiffres 0–9, écrits aussi) pendant `seconds` au moins ; actif pendant l’annonce (v30, docs/engine/30) |
 | `push-block` | | Bloc solide poussé avec E par pas de 25 cm. Le trajet est vérifié contre les obstacles. `weight` définit sa masse logique |
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |

@@ -1,5 +1,24 @@
 # État du prototype AGI-R
 
+## Lot 26 : haut-parleurs et interphone, annonces sous-titrées (2026-12-04)
+
+Base `bb6c93a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (collection `verdicts-decor-26`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; en attente des verdicts du lot 26. Rien n’est qualifié sur matériel.**
+
+- **Moteur (schéma v30).** `speaker` : au front montant de son entrée ou sur E, annonce `message` et joue `tones` (chiffres 0–9, gamme majeure) pendant `seconds` au moins ; sortie active pendant l’annonce ; état (dernière entrée, temps écoulé, annonces faites) dans l’instantané. Session : carillon et notes en Web Audio, sous-titre en bas de l’écran (qui parle, message, notes écrites, rôle `status`), note « Annonce » dans le carnet. Le son ne porte jamais seul l’indice.
+  - Fichiers : `src/runtime/announcements.ts`, `src/apps/announcement-hud.ts`, `world.ts`, `world-snapshot.ts`, `session.ts`, `sound-player.ts`, `cues.ts`, `notebook.ts`, `room.ts`, champs d’éditeur, palette (pièce « Haut-parleur »).
+- **Trois modèles** (`assets-decor-26.ts`) : pavillon de sonorisation, enceinte murale, haut-parleur de plafond, chacun avec un voyant ambre allumé pendant l’annonce. 358 triangles, 330 après faces cachées, aucune face superposée. L’interphone de porte (lot 11) porte aussi `speaker`, inchangé.
+- **Trois prefabs** (`speaker-prefabs.ts`) : code donné à l’interphone, mélodie du pavillon à taper au clavier, ordre de trois boutons annoncé par l’enceinte.
+- **Scène du Lab « Haut-parleurs et interphone »** (`haut-parleurs`), objectifs du bac à sable.
+- **Tests** : `tests/speaker.test.ts` (7 : front montant et durée, E à portée, mélodie qui allonge l’annonce, sauvegarde, validation, carnet et carillon, migration v30) ; `tests/speaker-lab.test.ts` (6 : modèles adaptés, accueil, interphone, pavillon et clavier, enceinte et ordre, chaque prefab seul et tourné) ; `tests/e2e/speaker.spec.ts` (sous-titre d’accueil puis du pavillon, mélodie écrite, carnet).
+- **Vérifié dans le navigateur** (Lab, profil logiciel) : sous-titre d’accueil, puis du pavillon avec « ♪ 3 · 1 · 4 · 2 », carnet avec les deux annonces.
+- **Mesure.** Quatre haut-parleurs : 1,1 µs par tick de simulation (4,75 µs avec, 3,68 µs sans ; médiane de 7 séries de 20 000 ticks, Node 22, sans rendu). Aucun rendu supplémentaire.
+- **e2e du lot 25** (commit `0db9933`) : 162 réussis, 1 échec dans `studio.spec.ts` (version du schéma attendue 29, servie 30) parce que le site avait été reconstruit en v30 pendant la passe ; relancé seul sur le code actuel : réussi.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 137 fichiers, 2385 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` lancé, résultat dans le commit suivant.
+- **Limites** : pas de voix (message lu) ; toute la salle entend, sans distance ; un seul sous-titre à la fois ; l’interphone n’a pas de voyant.
+- **Suite** : verdicts du lot 26 ; fusion dans `main` sur accord du concepteur.
+
 ## Lot 25 validé ; l’imprimante passe sur le modèle du kit (2026-12-04)
 
 Base `0db9933`. Verdicts de [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) ([compte rendu](reviews/2026-12-04-lot-25-nouveaux-modeles.json)) : caméra, support, fusible, boîte à fusibles et volant « OK » ; l’imprimante basse `laser-printer` retirée (jamais livrée sur `main`, aucune migration).

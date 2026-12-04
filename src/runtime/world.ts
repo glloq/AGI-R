@@ -9,6 +9,7 @@ import { robotDimensions } from './robot';
 import { TICK_SECONDS } from '../core/clock';
 import { AnimationEngine, type AnimationHost } from './animation/engine';
 import { Conveyors } from './animation/conveyors';
+import { Speakers } from './announcements';
 import { Cameras, Printers } from './surveillance';
 import type { DetectorReason } from './explain';
 import { Sequence } from './sequence';
@@ -95,6 +96,8 @@ export class World {
   /** Surveillance cameras and printers (docs/engine/29). */
   private readonly cameras: Cameras;
   private readonly printers: Printers;
+  /** Speakers and intercoms (docs/engine/30). */
+  private readonly speakers: Speakers;
   /** Bodies of each solid an animation moves, and the objects a belt may carry. */
   private readonly animatedBodies = new Map<string, Entity[]>();
   private readonly grippables: Entity[];
@@ -217,6 +220,7 @@ export class World {
     this.conveyors = new Conveyors(this.room.entities);
     this.cameras = new Cameras(this.room.entities);
     this.printers = new Printers(this.room.entities);
+    this.speakers = new Speakers(this.room.entities);
     this.grippables = this.room.entities.filter(entity => entity.grippable === true);
     const usesAnimation = this.room.animations !== undefined && (this.room.animations.clips.length > 0 || this.room.animations.cameras.length > 0);
     this.animation = usesAnimation ? new AnimationEngine(this.room.animations, this.room.entities, this.animationHost()) : undefined;
@@ -428,6 +432,7 @@ export class World {
       ...(this.conveyors.count ? { conveyors: this.conveyors.state } : {}),
       ...(this.cameras.count ? { cameras: this.cameras.state } : {}),
       ...(this.printers.count ? { printers: this.printers.state } : {}),
+      ...(this.speakers.count ? { speakers: this.speakers.state } : {}),
     };
   }
 
@@ -492,6 +497,7 @@ export class World {
     if (!this.conveyors.restore(state.conveyors)) return false;
     if (!this.cameras.restore(state.cameras)) return false;
     if (!this.printers.restore(state.printers)) return false;
+    if (!this.speakers.restore(state.speakers)) return false;
     if (state.animations && !this.animation) return false;
     if (this.animation && !this.animation.restore(state.animations)) return false;
     if (!this.body.restore(state.body)) return false;
@@ -1344,6 +1350,11 @@ export class World {
     return this.printers.printerOf(sheet);
   }
 
+  /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
+  announcements() {
+    return this.speakers.current;
+  }
+
   /** Distance run by a conveyor belt, in metres (the view scrolls its texture by it). */
   beltTravel(id: string) {
     return this.conveyors.travel(id);
@@ -1598,6 +1609,7 @@ export class World {
       this.commitOutputs(outputs);
       if (moved) this.changes++;
     }
+    if (this.speakers.count) this.commitOutputs(this.speakers.advance(seconds, (id, port) => this.inputValue(id, port)));
     // A floppy put down or inserted takes its photo with it: nothing left to project, off.
     if (this.projector.settle()) this.changes++;
     if (this.matrices.length) this.commitOutputs(this.matrices.map(entity => [entity.id, this.matrixMatches(entity)]));
@@ -1872,6 +1884,8 @@ export class World {
     'step-button': ({ id }, { count }, prior) => typeof prior === 'number' && this.commitOutput(id, (Math.round(prior) % count) + 1),
     // A keypad is typed on in its panel (`enter-number`); E alone does nothing.
     keypad: () => false,
+    // v30: E on a speaker or an intercom makes its announcement again (docs/engine/30).
+    speaker: ({ id }) => this.speakers.start(id) && this.commitOutput(id, true),
   };
 
   private activate(id: string): boolean {

@@ -1014,6 +1014,34 @@ Limites du lot 25 :
 - Le cône dessiné n’est coupé que par la profondeur (murs, sol), pas par les objets non solides.
 - Une imprimante imprime une seule feuille, une seule fois.
 
+## Lot 26 : haut-parleurs et interphone — en revue
+
+Demandé dans la liste du concepteur (« interphone ou haut-parleur mural, audio à créer »), fait le 2026-12-04 (« suite »). Un mécanisme nouveau ([docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md), schéma v30) : le haut-parleur annonce un message en sous-titre, noté dans le carnet, précédé d’un carillon et suivi d’une mélodie de chiffres écrite. L’interphone de porte du lot 11 (`intercom`, validé) le porte aussi, inchangé. Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (verdicts dans la collection `verdicts-decor-26`, captures de la scène en tête de page).
+
+| Asset (id) | Taille (m) | Triangles | Mécanique | Ce qu’il montre | État |
+|---|---|---|---|---|---|
+| Pavillon de sonorisation (`pa-horn`) | 0,24 × 0,26 × 0,34 | 142 | `speaker`, `lamp` | Platine murale, étrier, moteur, pavillon évasé à bouche sombre vers +z, voyant ambre sous lui | ⏳ |
+| Enceinte murale (`wall-speaker`) | 0,20 × 0,30 × 0,14 | 72 | `speaker`, `lamp` | Caisson sur patte murale, façade, boomer (suspension claire, cône, cache-noyau), tweeter, voyant ambre | ⏳ |
+| Haut-parleur de plafond (`ceiling-speaker`) | 0,30 × 0,06 × 0,30 | 144 | `speaker`, `lamp` | Collerette ronde, grille vers le bas et son centre, voyant ambre sur la collerette | ⏳ |
+
+Total : 358 triangles pour trois modèles, 330 après faces cachées ; aucune face superposée visible.
+
+Prefabs ajoutés (`src/content/speaker-prefabs.ts`), mêmes travées de 2 m que les portes :
+
+| Prefab | Qui parle | Ce qui ouvre la porte |
+|---|---|---|
+| `intercom-code` | l’interphone, quand R-01 sonne (E) | le code annoncé, au digicode |
+| `pa-tune` | le pavillon, quand R-01 approche de la porte | la mélodie annoncée (3 1 4 2), tapée au clavier |
+| `speaker-order` | l’enceinte, au bouton d’appel | les trois boutons dans l’ordre annoncé (2, 3, 1) |
+
+Scène du Lab « Haut-parleurs et interphone » (`haut-parleurs`, 10 × 8 m) : les trois travées au nord du hall, un haut-parleur de plafond qui accueille R-01 quand il quitte le départ. `tests/speaker-lab.test.ts` joue chaque porte de bout en bout.
+
+Limites du lot 26 :
+
+- Pas de voix : le message est lu.
+- Toute la salle entend ; un seul sous-titre à la fois (le plus récent), les autres dans le carnet.
+- L’interphone n’a pas de voyant.
+
 ## Pistes pour les lots suivants
 
 Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles qui ne demandent aucune mécanique nouvelle sont marquées « décor ».
@@ -1036,7 +1064,7 @@ Liste du concepteur (2026-12-03). Les assets déjà dans le kit sont indiqués p
 | Asset | Mécanique | Notes | État |
 |---|---|---|---|
 | Caméra de surveillance qui suit le joueur | `security-camera` (v29) | Tête orientable, voyant rouge, cône dessiné ; docs/engine/29 | ✅ lot 25 |
-| Interphone ou haut-parleur mural | audio à créer | | ⬜ |
+| Interphone ou haut-parleur mural | `speaker` (v30) | Annonce sous-titrée, mélodie écrite ; docs/engine/30 | ✅ lot 26 |
 | Armoire à bandes magnétiques, lecteur à bobines | décor | Bobines visibles | ✅ lot 5 |
 | Antenne relais, parabole | décor | Extérieur ou toit | 🔁 lot 20 |
 | Paillasse, tabouret de labo, hotte aspirante, armoire à produits | décor | La table optique et l’établi existent | ⬜ |
