@@ -1,4 +1,6 @@
+import { conditionRemarks } from '../../content/animation/advice';
 import type { AnimationClip } from '../../content/animation/schema';
+import { robotActionLabels } from '../../content/animation/words';
 import { clipUsage } from '../../content/animation/usage';
 import { signalKind, type Entity, type Room } from '../../content/room';
 import type { startSession } from '../session';
@@ -151,8 +153,13 @@ export function mountTestTools(root: HTMLElement, host: TestToolsHost) {
     if (mechanism?.type === 'animation') {
       const state = clipState(mechanism.clip);
       if (!state) return 'animation introuvable';
-      const waiting = state.waiting ? `, attend : ${state.waiting}` : '';
-      return `${state.ambient ? 'en boucle' : STATUS[state.status]}${state.status === 'playing' || state.status === 'paused' ? ` à ${state.time.toFixed(1).replace('.', ',')} s` : ''}${waiting}`;
+      // The same words as the diagnostic of « Animer »: what it waits for by name, what blocks it.
+      const remarks = conditionRemarks(state, {
+        entity: id => entity(id)?.label ?? id,
+        clip: id => clip(id)?.label ?? id,
+        robot: action => (robotActionLabels as Readonly<Record<string, string>>)[action]?.toLowerCase() ?? action,
+      }).map(remark => `, ${remark}`).join('');
+      return `${state.ambient ? 'en boucle' : STATUS[state.status]}${state.status === 'playing' || state.status === 'paused' ? ` à ${state.time.toFixed(1).replace('.', ',')} s` : ''}${remarks}`;
     }
     const value = world().signalValue(item.id);
     return `${value === undefined ? 'sans signal' : signalText(item, value)}${world().forcedSignals.has(item.id) ? ' ⚑ forcé' : ''}`;

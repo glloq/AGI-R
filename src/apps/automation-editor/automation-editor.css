@@ -63,6 +63,8 @@
 .auto-menu button em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
 .auto-menu button[data-how="free"] em { color: var(--muted); }
 .auto-menu button span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }
+.auto-menu .auto-menu-foot { margin-top: 4px; padding-top: 6px; border-top: 1px solid #2a3d4c; }
+.auto-menu .auto-menu-foot button { display: flex; width: fit-content; margin-top: 4px; padding: 3px 9px; border: 1px solid #3a5163; background: #1b2c39; }
 .auto-menu-entry { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 8px; }
 .auto-menu-entry > em { color: #7fd6c8; font-style: normal; font-size: .72rem; white-space: nowrap; }
 .auto-menu-entry > span { grid-column: 1 / -1; color: var(--muted); font-size: .76rem; line-height: 1.25; }

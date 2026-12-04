@@ -38,6 +38,10 @@ export interface GesturesHost {
   invert(edge: WiringEdge): void;
   /** Shows a node in the 3D view. */
   locate(id: string): void;
+  /** The name of the animation a node commands or reads; undefined for any other node. */
+  clipOf(id: string): string | undefined;
+  /** Leaves for « Animer », on the animation of that node. */
+  animate(id: string): void;
   find(): void;
   /** While the level plays. */
   why(id: string): void;
@@ -161,6 +165,10 @@ export function mountGraphGestures(host: GesturesHost, signal: AbortSignal) {
     }
     const item = node(target.node);
     if (item && editing) {
+      // What an animation does in time is written in « Animer » (docs/44, F4): one line leads there.
+      // Not while the level plays: opening an atelier goes back to the editor, and would end the try.
+      const clip = host.clipOf(item.id);
+      const animate: MenuItem[] = clip !== undefined ? [{ id: 'animate', text: `Ouvrir « ${clip} » dans « Animer »`, run: () => host.animate(item.id) }] : [];
       const several = host.selected().length > 1 && host.selected().includes(item.id);
       return { title: several ? `${host.selected().length} nœuds sélectionnés` : `« ${item.label} »`, items: [
         { id: 'rename', text: 'Renommer', key: 'F2', run: () => rename(item.id) },
@@ -168,6 +176,7 @@ export function mountGraphGestures(host: GesturesHost, signal: AbortSignal) {
         { id: 'append', text: 'Brancher un bloc à sa sortie…', ...(item.output ? {} : { disabled: 'Ce nœud n’émet pas de signal.' }), run: () => host.blocks({ node: item.id }) },
         { id: 'copy', text: several ? 'Dupliquer avec leurs fils' : 'Dupliquer avec ses fils', key: 'Ctrl+D', run: () => host.duplicate() },
         { id: 'locate', text: 'Montrer dans la salle', run: () => host.locate(item.id) },
+        ...(several ? [] : animate),
         { id: 'remove', text: several ? 'Retirer les blocs logiques' : 'Retirer le bloc', key: 'Suppr', ...(host.selected().some(id => host.isBlock(id)) ? {} : { disabled: 'Un objet de la salle se supprime depuis « Construire ».' }), run: () => host.remove() },
       ] };
     }

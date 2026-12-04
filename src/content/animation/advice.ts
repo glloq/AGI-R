@@ -14,6 +14,8 @@ export interface AnimationAdvice {
   readonly clip: string;
   /** The track to open, when the remark is about one. */
   readonly track?: string;
+  /** The block of the wiring the remark is about (the controller left without a start). */
+  readonly entity?: string;
   /** What happens, as the author would say it. */
   readonly text: string;
   /** The gesture that settles it. */
@@ -81,7 +83,7 @@ export function animationAdvice(room: RoomLike): AnimationAdvice[] {
         });
       } else if (!wired) {
         advice.push({
-          kind: 'no-start-wire', clip: clip.id,
+          kind: 'no-start-wire', clip: clip.id, entity: controllers[0]!.id,
           text: `${name} a un contrôleur (${quoted(controllers.map(entity => entity.label))}), mais aucun signal n’arrive sur « Démarrer » : elle ne jouera jamais.`,
           fix: 'Reliez « Démarrer » à un bouton ou à un capteur, ou cochez « Démarre avec le niveau ».',
         });

@@ -105,34 +105,52 @@ export function mountLabEditing(lab: LabEditingHost) {
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   let animationLoading: Promise<AnimationEditor> | undefined;
-  host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => {
-    // One atelier at a time: opening this one closes « Automatiser ».
+  /** « Animer », loaded; one atelier at a time: asking for this one closes « Automatiser ». */
+  async function animationMode() {
     if (automation?.on) await automation.setOn(false);
     animationLoading ??= import('./animation-editor').then(({ mountAnimationEditor }) => mountAnimationEditor({
       host, editor, session: lab.session,
       restart: () => lab.rebuild(lab.session().world.room, false),
       editLight: editView,
+      // From an animation to its wiring: « Automatiser », on the block that commands it.
+      automate: select => void (async () => {
+        const mode = await automationMode();
+        if (!mode) return;
+        await mode.setOn(true);
+        if (select !== undefined) editor.select(select);
+      })(),
     }));
     animation = await animationLoading;
     if (disposed) {
       animation.dispose();
-      return;
+      return undefined;
     }
-    await animation.toggle();
-  };
+    return animation;
+  }
+  host.querySelector<HTMLButtonElement>('[data-animate-mode]')!.onclick = async () => { await (await animationMode())?.toggle(); };
   // Atelier « Automatiser » (docs/41 § 5): the wiring as a graph, loaded on first use.
   let automation: AutomationEditor | undefined;
   let automationLoading: Promise<AutomationEditor> | undefined;
-  host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => {
+  async function automationMode() {
     if (animation?.on) await animation.setOn(false);
-    automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({ host, editor, session: lab.session }));
+    automationLoading ??= import('./automation-editor').then(({ mountAutomationEditor }) => mountAutomationEditor({
+      host, editor, session: lab.session,
+      // From the wiring to what is written in time: « Animer », on the animation a block commands.
+      animate: clip => void (async () => {
+        const mode = await animationMode();
+        if (!mode) return;
+        await mode.setOn(true);
+        if (clip !== undefined) mode.open(clip);
+      })(),
+    }));
     automation = await automationLoading;
     if (disposed) {
       automation.dispose();
-      return;
+      return undefined;
     }
-    await automation.toggle();
-  };
+    return automation;
+  }
+  host.querySelector<HTMLButtonElement>('[data-automate-mode]')!.onclick = async () => { await (await automationMode())?.toggle(); };
   // Right panel: settings of the selection adapted to its type, or a summary of the room.
   const settings = mountObjectPanel(host.querySelector<HTMLElement>('[data-object-settings]')!, editor, {
     openLevel: () => void openLevel(), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,

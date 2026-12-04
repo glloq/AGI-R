@@ -1,4 +1,5 @@
 import { replaceItem, updateTrack } from '../../content/animation/edit';
+import { robotActionLabels } from '../../content/animation/words';
 import { animationMoods, type AnimationTrack, type RobotAction } from '../../content/animation/schema';
 import { ports } from '../../content/room';
 import { el } from '../dom';
@@ -9,10 +10,7 @@ import type { Workbench } from './workbench';
  * Actions of R-01 in an animation: their names, a sensible first value for each, and their
  * fields. Shared by the inspector (the selected action) and the pane « Robot » (all of them).
  */
-export const ROBOT_LABELS: Record<RobotAction['do'], string> = {
-  goto: 'Aller à un point', turn: 'S’orienter', look: 'Tourner la tête', head: 'Monter ou baisser la tête', jump: 'Sauter', lamp: 'Lampe', interact: 'Actionner un objet',
-  grip: 'Pince (saisir ou poser)', react: 'Réaction',
-};
+export const ROBOT_LABELS: Record<RobotAction['do'], string> = robotActionLabels;
 export const ROBOT_HINTS: Record<RobotAction['do'], string> = {
   goto: 'Le robot roule jusqu’à un point du sol, comme en jeu (il contourne ce qu’il peut, s’arrête devant ce qui le bloque).',
   turn: 'Le robot pivote sur place jusqu’au cap demandé.',

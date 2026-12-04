@@ -40,11 +40,13 @@ export interface AnimationEditorHost {
   restart(): void;
   /** How the edit view is lit (the same setting as « Réglages niveau » › « Ambiance »). */
   readonly editLight: { get(): EditLight; set(mode: EditLight): void };
+  /** Leaves for the atelier « Automatiser », with this entity selected there (the controller of an animation). */
+  automate(select?: string): void;
 }
 
 const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements prêts à l’emploi pour les objets sélectionnés.'], ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
-  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
+  ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie au graphe de signaux : ses règles en phrases, comme dans « Automatiser », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
 type Tab = typeof tabs[number][0];
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
@@ -906,6 +908,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    automate: select => lab.automate(select),
     forced: () => (editor.editing ? forced : lab.session().world.forcedSignals),
     force(key, value) {
       if (!editor.editing) {

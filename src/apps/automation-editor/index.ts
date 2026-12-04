@@ -26,6 +26,8 @@ export interface AutomationEditorHost {
   readonly host: HTMLElement;
   readonly editor: Editor;
   session(): Session;
+  /** Leaves for the mode « Animer », on this animation when one is named. */
+  animate(clip?: string): void;
 }
 export type AutomationEditor = ReturnType<typeof mountAutomationEditor>;
 
@@ -136,6 +138,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
   const room = () => (editor.editing ? editor.document : lab.session().world.room);
   const entity = (id: string) => room()?.entities.find(item => item.id === id);
   const label = (id: string) => entity(id)?.label ?? id;
+  /** The animation a block commands or reads. */
+  const clipId = (id: string) => {
+    const mechanism = entity(id)?.mechanism;
+    return mechanism?.type === 'animation' || mechanism?.type === 'animation-state' || mechanism?.type === 'animation-value' ? mechanism.clip : undefined;
+  };
   /** The nodes of the graph that are selected, the active one first (docs/44, B13). */
   const picked = () => (editor.editing ? editor.selectedIds.filter(id => full.nodes.some(node => node.id === id)) : []);
   const blocksAmong = (ids: readonly string[]) => ids.filter(id => { const item = entity(id); return item !== undefined && isLogicBlock(item); });
@@ -456,6 +463,23 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
         }
       }
     }
+    // A sequence — do, wait, do — is not a block (docs/44, F4): it is written in « Animer », and started from here.
+    if (families.some(family => family.id === 'time')) {
+      const foot = document.createElement('p');
+      foot.className = 'auto-menu-foot';
+      foot.textContent = 'Un enchaînement — faire, attendre, faire — s’écrit dans « Animer » ; une règle « Quand … alors lancer … » le déclenche d’ici. ';
+      const go = document.createElement('button');
+      go.type = 'button';
+      go.setAttribute('role', 'menuitem');
+      go.dataset.autoToAnimate = '';
+      // With a block of an animation selected, the way leads to that animation.
+      const clip = where.node === undefined ? undefined : clipId(where.node);
+      const name = clip === undefined ? undefined : current.animations?.clips.find(item => item.id === clip)?.label;
+      go.textContent = name === undefined ? 'Ouvrir « Animer »' : `Ouvrir « ${name} » dans « Animer »`;
+      go.onclick = () => { closeMenu(); lab.animate(clip); };
+      foot.append(go);
+      menu.append(foot);
+    }
     const bar = dock.getBoundingClientRect();
     // Asked from a menu of the graph while « + Bloc » is folded away: the menu hangs under the palette.
     const box = (button.offsetParent ? button : paletteBar).getBoundingClientRect();
@@ -661,6 +685,11 @@ export function mountAutomationEditor(lab: AutomationEditorHost) {
       if (at) lab.session().edit.focus([at[0], at[1], at[2]]);
       report(`« ${label(id)} » est au centre de la vue 3D.`);
     },
+    clipOf(id) {
+      const clip = clipId(id);
+      return clip === undefined ? undefined : room()?.animations?.clips.find(item => item.id === clip)?.label ?? clip;
+    },
+    animate: id => lab.animate(clipId(id)),
     find() { findInput.focus(); findInput.select(); },
     why: id => void why(id),
     forced: id => live.forced(id),

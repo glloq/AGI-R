@@ -81,6 +81,8 @@ export interface Workbench {
   /** Looks through a virtual camera of the room (undefined: back to the editor's camera). */
   lookThrough(camera: string | undefined): void;
   looking(): string | undefined;
+  /** Leaves for the atelier « Automatiser », with this entity selected in its graph. */
+  automate(select?: string): void;
   /** Signals forced by the test tools (`entity` or `entity:port`). */
   forced(): ReadonlyMap<string, boolean | number>;
   force(key: string, value: boolean | number | undefined): void;

@@ -289,6 +289,20 @@ test.describe('atelier d’animation', () => {
     await page.locator('[data-anim-library]').getByRole('button', { name: 'Caméra depuis la vue' }).click();
     await expect(page.locator('[data-anim-camera-row]')).toHaveCount(2);
     await expect(page.locator('[data-anim-camera-outside]')).toBeVisible();
+    // The camera is made where the view is going, not where the last image left it (the view
+    // eases to its new framing): both gestures in one task, no image drawn between them.
+    const viewThenCamera = (view: string) => page.evaluate(value => {
+      const select = document.querySelector<HTMLSelectElement>('[data-anim-view]')!;
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector<HTMLButtonElement>('[data-anim-add-camera]')!.click();
+    }, view);
+    await viewThenCamera('subject');
+    await expect(page.locator('[data-anim-camera-row]')).toHaveCount(3);
+    await expect(page.locator('[data-anim-camera-outside]')).toHaveCount(0);
+    await viewThenCamera('top');
+    await expect(page.locator('[data-anim-camera-row]')).toHaveCount(4);
+    await expect(page.locator('[data-anim-camera-outside]')).toBeVisible();
     expect(errors).toEqual([]);
   });
 

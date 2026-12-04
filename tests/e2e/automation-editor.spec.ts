@@ -520,7 +520,9 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   await expect(page.locator('[data-auto-palette] button:visible')).toHaveCount(1);
   await page.getByRole('button', { name: 'Ajouter un bloc' }).click();
   await expect(menu.locator('.auto-menu-family')).toHaveText(['Conditions', 'Mémoire', 'Temps', 'Nombres', 'Jeu']);
-  await expect(menu.getByRole('menuitem')).toHaveCount(20);
+  await expect(menu.locator('[data-auto-block]')).toHaveCount(20);
+  // After the blocks, the way to « Animer »: a sequence is not a block (AT-20).
+  await expect(menu.getByRole('menuitem').last()).toHaveText('Ouvrir « Animer »');
   expect((await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(72);
   expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
   await page.keyboard.press('ArrowDown');
@@ -1581,4 +1583,101 @@ test('atelier « Automatiser » : le graphe au clavier, un fil tiré sans souris
   await context.locator('[data-auto-do="why"]').click();
   await expect(page.locator('[data-auto-why-box]')).toBeVisible();
   await expect(page.locator('[data-auto-why-box] h4')).toHaveText('Pourquoi « Plaque à bascule » ?');
+});
+
+test('pont entre « Automatiser » et « Animer » : d’un contrôleur à son animation, ses règles en phrases dans « Logique », retour au graphe, remarque partagée', async ({ page }, testInfo) => {
+  await openAtelier(page, 'anim-eclairage');
+  const shell = page.locator('.studio-shell');
+  const { graph, ports, press } = graphOf(page);
+  const context = page.locator('[data-auto-context]');
+  const clip = page.locator('[data-anim-clip]');
+  const summary = page.locator('[data-anim-logic-summary]');
+  const badge = page.locator('[data-auto-warnings]');
+  const head = async (id: string) => {
+    await press(id);
+    const node = (await ports())[id]!;
+    const box = (await graph.boundingBox())!;
+    return [box.x + node.out![0] - 60, box.y + node.out![1]] as const;
+  };
+  await expect(badge).toBeHidden();
+
+  // 1. The menu of a controller leads to its animation; an object of the room has no such line.
+  await page.mouse.click(...(await head('power-switch')), { button: 'right' });
+  await expect(context.locator('[data-auto-do="locate"]')).toBeVisible();
+  await expect(context.locator('[data-auto-do="animate"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...(await head('power')), { button: 'right' });
+  await expect(context.locator('[data-auto-do="animate"]')).toHaveText('Ouvrir « Séquence d’allumage » dans « Animer »');
+  await context.locator('[data-auto-do="animate"]').click();
+  await expect(shell).toHaveAttribute('data-animate', 'edit', { timeout: 20_000 });
+  await expect(shell).not.toHaveAttribute('data-automate', /./);
+  await expect(clip).toHaveValue('allumage');
+
+  // 2. « Logique » reads the wiring of the animation as « Automatiser » does: what commands it, then what reads it.
+  await page.locator('[data-anim-tab="logic"]').click();
+  await expect(summary).toHaveAttribute('data-anim-logic-summary', '3');
+  await expect(summary.locator('li[data-anim-rule="command"]')).toHaveText([
+    'Quand « Mise sous tension » est actif : Lancer « Séquence d’allumage » (séquence)', 'Quand « Mise sous tension » est actif : Autoriser « Séquence d’allumage » (séquence)',
+  ]);
+  await expect(summary.locator('li[data-anim-rule="read"]')).toHaveText(['Quand « Éclairage prêt » est actif : Allumer « Voyant « Éclairage prêt » »']);
+  await shot(page, testInfo, '24-animer-logique-en-phrases');
+  // The cards below still edit the wiring from here: nothing was taken away.
+  await expect(page.locator('[data-anim-controller="power"] [data-anim-input="start"]')).toHaveValue('power-switch');
+
+  // 3. A sentence is a way back: « Automatiser », on the block the rule commands.
+  await summary.locator('li[data-anim-rule="read"] button').click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit');
+  await expect(shell).not.toHaveAttribute('data-animate', /./);
+  const lamp = (await graph.getAttribute('data-chosen'))!;
+  expect(lamp).not.toBe('power');
+  await page.mouse.click(...(await head('power')), { button: 'left' });
+  await expect(graph).toHaveAttribute('data-chosen', 'power');
+
+  // 4. A sequence is not a block: the palette says where it is written, and leads to the animation selected.
+  await page.locator('[data-auto-family="time"]').click();
+  const foot = page.locator('[data-auto-menu] .auto-menu-foot');
+  await expect(foot).toContainText('Un enchaînement — faire, attendre, faire — s’écrit dans « Animer »');
+  await expect(foot.locator('[data-auto-to-animate]')).toHaveText('Ouvrir « Séquence d’allumage » dans « Animer »');
+  await shot(page, testInfo, '25-palette-vers-animer');
+  await foot.locator('[data-auto-to-animate]').click();
+  await expect(shell).toHaveAttribute('data-animate', 'edit');
+  await expect(clip).toHaveValue('allumage');
+
+  // 5. The start wire taken away in « Logique »: both ateliers say it, in the same words.
+  await page.locator('[data-anim-tab="logic"]').click();
+  await page.locator('[data-anim-controller="power"] [data-anim-input="start"]').selectOption('');
+  await expect(summary).toHaveAttribute('data-anim-logic-summary', '2');
+  await expect(page.locator('[data-anim-tab="diagnostic"]')).toHaveAttribute('data-count', '1');
+  await page.locator('[data-anim-tab="diagnostic"]').click();
+  const remark = (await page.locator('[data-advice="no-start-wire"] > span').textContent())!;
+  expect(remark).toContain('aucun signal n’arrive sur « Démarrer »');
+  await page.locator('[data-anim-tab="logic"]').click();
+  await page.locator('[data-anim-to-automate]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit');
+  await expect(graph).toHaveAttribute('data-chosen', 'power');
+  await expect(badge).toHaveText('1');
+  await page.locator('[data-auto-read]').click();
+  await expect(page.locator('[data-auto-rules] [data-auto-warn]')).toHaveText([`${remark} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».`]);
+  await page.locator('[data-edit-undo]').click();
+  await expect(badge).toBeHidden();
+  await page.locator('[data-auto-read]').click();
+
+  // 6. An animation nothing is wired to: « Logique » says which sentence does it all at once.
+  await page.getByRole('group', { name: 'Ateliers' }).getByRole('button', { name: 'Animer' }).click();
+  await expect(shell).toHaveAttribute('data-animate', 'edit');
+  await clip.selectOption('chenillard');
+  await page.locator('[data-anim-tab="logic"]').click();
+  await expect(summary).toHaveAttribute('data-anim-logic-summary', '0');
+  await expect(summary).toContainText('Dans « Automatiser », la phrase « Quand … alors lancer « Chenillard » » pose le contrôleur et son fil en une fois.');
+  await page.locator('[data-anim-to-automate]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'edit');
+
+  // 7. While the level plays the way is not offered (an atelier opens the editor, which would end the try);
+  // the state of the controller is said in the words of the diagnostic of « Animer ».
+  await page.locator('[data-edit-mode]').click();
+  await expect(shell).toHaveAttribute('data-automate', 'test');
+  await page.mouse.click(...(await head('power')), { button: 'right' });
+  expect(await context.locator('button').evaluateAll(items => items.map(item => (item as HTMLElement).dataset.autoDo))).toEqual(['why', 'force']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-auto-node-value]')).toHaveText('en attente');
 });

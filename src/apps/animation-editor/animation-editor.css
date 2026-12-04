@@ -188,6 +188,10 @@
 .anim-robot-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 14px; align-items: center; min-width: 0; }
 .anim-robot-tools { display: flex; gap: 3px; }
 .anim-logic, .anim-diag { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+.anim-logic-summary { display: grid; gap: 4px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #2f4656; border-left: 3px solid #8fb8d6; border-radius: 5px; background: #1c2224; justify-items: start; }
+.anim-logic-summary ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; justify-items: start; }
+.anim-logic-summary li button { text-align: left; white-space: normal; }
+.anim-logic-summary li[data-anim-rule="read"] button { border-style: dashed; }
 .anim-logic-column, .anim-diag-column { display: grid; gap: 5px; align-content: start; min-width: 0; }
 .anim-card { border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: grid; gap: 5px; }
 .anim-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 6px; align-items: center; }

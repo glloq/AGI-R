@@ -178,7 +178,9 @@ Pour essayer sans jouer : le bouton à côté de chaque entrée **force** le sig
 
 Le contrôleur a une sortie (vrai tant que l'animation joue) : reliez-la à une lampe témoin si vous voulez.
 
-Pour voir **tout** le câblage de la salle d'un coup, pour combiner plusieurs déclencheurs (ET, OU) ou pour enchaîner (« quand cette animation est terminée, lancer celle-là »), passez par l'atelier **Automatiser** ([guide](42-guide-automatiser.md)). Sa phrase « Quand… alors Lancer « mon animation » » crée le même contrôleur que le bouton ci-dessus ; dans le graphe, c'est un nœud avec ses entrées « démarrer » et « arrêter ».
+**En phrases.** L'onglet commence par un encadré, « En phrases, comme dans « Automatiser » » : les règles de l'animation ouverte, telles que l'atelier « Automatiser » les écrit. D'abord celles qui la **commandent** (« Quand « Mise sous tension » est actif : Lancer « Séquence d'allumage » »), puis, en pointillé, celles qui la **lisent** (« Quand « Séquence d'allumage » est terminée : … »), y compris à travers des portes. C'est une relecture : les cartes en dessous restent l'endroit où l'on relie d'ici.
+
+Pour voir **tout** le câblage de la salle d'un coup, pour combiner plusieurs déclencheurs (ET, OU) ou pour enchaîner (« quand cette animation est terminée, lancer celle-là »), passez par l'atelier **Automatiser** ([guide](42-guide-automatiser.md)) : cliquez une phrase de l'encadré (le graphe s'ouvre sur le bloc que la règle commande) ou **Voir dans « Automatiser »** (sur le contrôleur de l'animation). Sa phrase « Quand… alors Lancer « mon animation » » crée le même contrôleur que le bouton ci-dessus ; dans le graphe, c'est un nœud avec ses entrées « démarrer » et « arrêter », et son menu (clic droit) ramène ici par **Ouvrir « … » dans « Animer »**.
 
 ### Blocs logiques : en scène ou en coulisses
 

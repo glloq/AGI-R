@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { levelNeeds } from '../content/level-needs';
 import { adaptiveResolutionAllowed } from '../content/engine-settings';
 import { ResolutionGovernor } from '../core/resolution-governor';
@@ -19,7 +19,7 @@ import { signalText } from './signal-text';
 import { capabilityRefusal, type CapabilityId } from '../content/level-settings';
 import { EngineClock, type RenderRate } from '../core/clock';
 import { controlKey } from './controls';
-import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, type Orbit } from '../runtime/orbit-camera';
+import { adjustOrbit, defaultOrbit, EDITOR_LIMITS, interiorReach, orbitDirection, placeOrbit, type Orbit } from '../runtime/orbit-camera';
 import { robotDimensions } from '../runtime/robot';
 import { World } from '../runtime/world';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
@@ -509,6 +509,8 @@ export function startSession(
   const cinematicPose: CameraPose = { position: [0, 0, 0], target: [0, 0, 0], fov: 55, roll: 0 };
   /** Edit mode: a virtual camera the Studio looks through, instead of the orbit. */
   let studioCamera: CameraPose | undefined;
+  /** Never drawn through: only the arithmetic of a pose (`edit.cameraPose`). */
+  const poseCamera = new PerspectiveCamera();
   /**
    * Edit mode: the Studio's animation preview advances on this same loop, by whole simulation
    * steps (no timer of its own). The world of the edit view is not stepped.
@@ -1149,6 +1151,20 @@ export function startSession(
       },
       /** Where the editor's camera stands and what it looks at (to make a virtual camera of it). */
       get cameraPose(): CameraPose {
+        // The orbit camera eases towards the view asked for, one image at a time: a tool reads
+        // where it is going. Read from the last image, a camera made right after a change of
+        // view stood somewhere on the way (or where the view was, with no image drawn yet).
+        if (editorCamera() && focus && !studioCamera) {
+          const placed = placeOrbit(focus, seen(orbit), undefined, () => 1);
+          const eye = poseCamera;
+          eye.position.set(...placed.position);
+          eye.up.set(0, 1, 0);
+          eye.lookAt(...focus);
+          if (orbit.tilt) eye.rotateX(orbit.tilt);
+          const reach = eye.position.distanceTo(new Vector3(...focus));
+          const aim = eye.position.clone().addScaledVector(eye.getWorldDirection(new Vector3()), reach);
+          return { position: eye.position.toArray(), target: aim.toArray(), fov: view.camera.fov, roll: 0 };
+        }
         const direction = view.camera.getWorldDirection(new Vector3());
         const reach = focus ? view.camera.position.distanceTo(new Vector3(...focus)) : 3;
         const target = view.camera.position.clone().addScaledVector(direction, reach);

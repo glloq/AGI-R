@@ -4,6 +4,7 @@ import { animationPresets, presetCostLabels, presetRefusal, type AnimationPreset
 import { ANIMATION_LIMITS, type AnimationClip } from '../../content/animation/schema';
 import { createPiece } from '../../content/pieces';
 import { ports, signalKind, type Entity, type Room } from '../../content/room';
+import { clipSentences } from '../../content/wiring-reading';
 import { button, el, hint } from '../dom';
 import { checkField, keepFocus, selectField, selectInput, spoken } from './fields';
 import { paramField, type BehaviourTrack } from './params';
@@ -306,6 +307,35 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
     return box;
   }
 
+  /**
+   * The wiring of the clip read as « Automatiser » reads it (docs/41, AT-20): one sentence per
+   * rule, each a way to that atelier. The cards below stay the place where it is edited from here.
+   */
+  function summary(room: Room, clip: AnimationClip, users: readonly Entity[]) {
+    const { commands, reads } = clipSentences(room, clip.id);
+    const box = el('div', { className: 'anim-logic-summary' }, heading('En phrases, comme dans « Automatiser »'));
+    box.dataset.animLogicSummary = String(commands.length + reads.length);
+    const list = el('ul', {});
+    const line = (kind: 'command' | 'read', sentence: (typeof commands)[number]) => {
+      const go = button(sentence.text, () => bench.automate(sentence.edge.to), 'Voir cette règle dans « Automatiser »');
+      const item = el('li', {}, go);
+      item.dataset.animRule = kind;
+      list.append(item);
+    };
+    for (const sentence of commands) line('command', sentence);
+    for (const sentence of reads) line('read', sentence);
+    if (list.childElementCount) box.append(list);
+    else box.append(hint(users.length
+      ? 'Aucune règle pour l’instant : ses blocs ne sont reliés à rien. Reliez-les ci-dessous, ou écrivez la règle dans « Automatiser ».'
+      : `Aucune règle pour l’instant. Dans « Automatiser », la phrase « Quand … alors lancer « ${clip.label} » » pose le contrôleur et son fil en une fois.`));
+    const first = users.find(entity => entity.mechanism?.type === 'animation') ?? users[0];
+    const open = button('Voir dans « Automatiser »', () => bench.automate(first?.id),
+      first ? `Ouvre l’atelier « Automatiser » sur « ${first.label} » : le graphe entier, les règles en phrases, l’essai avec « Pourquoi ? ».` : 'Ouvre l’atelier « Automatiser » : les règles s’y écrivent en phrases.');
+    open.dataset.animToAutomate = '';
+    box.append(open);
+    return box;
+  }
+
   return {
     render() {
       keepFocus(root, () => {
@@ -344,7 +374,7 @@ export function mountLogic(root: HTMLElement, bench: Workbench): Panel {
           for (const id of waits) list.append(el('span', {}, bench.entityLabel(id)), forceSelect(id, 'Aperçu : force ce signal sans toucher à la salle.'));
           right.append(heading('Signaux attendus par l’animation (aperçu)'), list);
         }
-        root.append(el('div', { className: 'anim-logic' }, left, right));
+        root.append(summary(room, clip, users), el('div', { className: 'anim-logic' }, left, right));
       });
     },
   };

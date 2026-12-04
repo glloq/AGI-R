@@ -196,6 +196,8 @@ Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné
 
 Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »).
 
+Sous les blocs de **Temps** (et tout en bas de **+ Bloc**), une ligne rappelle qu'un **enchaînement** — faire, attendre, faire — n'est pas un bloc : il s'écrit dans « Animer », et une règle « Quand … alors lancer … » le déclenche d'ici. Son bouton y mène ([Passer à « Animer » et en revenir](#passer-à-animer-et-en-revenir)).
+
 ### Les blocs de temps, de mémoire et de nombres, en détail
 
 ![La scène « Temps, mémoire et nombres » dans l'atelier](assets/automatiser/06-blocs.jpg)
@@ -314,6 +316,7 @@ Ce que « À vérifier » signale :
 | « X » : son entrée n'est pas reliée, il ne se déclenchera jamais | Un bloc « Temps » (après, pendant) sans source |
 | « X » ne commande rien : son résultat ne sert à aucune règle | Un bloc dont la sortie n'est lue ni par un fil ni par un objectif |
 | « X » demande N entrées actives et n'en a que M de reliées : il ne sera jamais actif | Une porte « Au moins 3 » qui n'a que deux fils |
+| « X » a un contrôleur (« … »), mais aucun signal n'arrive sur « Démarrer » : elle ne jouera jamais | Une animation qui ne démarre pas avec le niveau et dont le contrôleur n'a qu'« arrêter » ou « autoriser » de relié. La même remarque est dans le diagnostic d'« Animer » |
 
 Ce sont des **remarques**, pas des erreurs : la salle se joue quand même. Un bloc « Temps » réglé « toutes les N s » sans entrée n'est pas signalé (il tourne dès le début du niveau, c'est voulu), ni le contrôleur d'une animation dont personne ne lit la sortie.
 
@@ -414,6 +417,18 @@ Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la ma
 
 **Le budget de la salle** est écrit à droite de la barre d'état : « 12 nœuds · 9 fils · salle 31/150 objets, 9/150 fils » (dans un panneau étroit, seule la fin reste : « 31/150 objets, 9/150 fils »). Une salle contient au plus 150 objets et 150 fils, **blocs en coulisses compris** : chaque morceau d'une phrase (« depuis », « pendant », une condition de plus) en coûte un. Le compte change de couleur (rouge clair) à partir de 90 %.
 
+## Passer à « Animer » et en revenir
+
+Les deux ateliers parlent de la même chose par deux bouts : « Animer » écrit **ce que fait** une animation, « Automatiser » dit **quand** elle part et ce qui se passe **quand elle finit**.
+
+- **D'ici vers l'animation.** Clic droit (ou touche Menu) sur un contrôleur ou un bloc de lecture d'animation → **Ouvrir « … » dans « Animer »**. L'atelier « Animer » s'ouvre sur cette animation. Le bouton sous les blocs de « Temps » fait de même ; sans bloc d'animation sélectionné, il ouvre « Animer » là où vous l'aviez laissé.
+- **De l'animation vers ici.** Dans « Animer », l'onglet **Logique** commence par les règles de l'animation **en phrases**, les mêmes que dans « Règles » : d'abord celles qui la commandent, puis (en pointillé) celles qui la lisent, même à travers des portes. Cliquez une phrase : « Automatiser » s'ouvre sur le bloc que la règle commande. **Voir dans « Automatiser »** l'ouvre sur le contrôleur de l'animation.
+- **Les mêmes remarques.** Un contrôleur dont « Démarrer » n'a pas de fil est signalé dans « À vérifier », avec la phrase du diagnostic d'« Animer ». Pendant l'essai, l'état d'un contrôleur sélectionné dit ce qu'il attend par son nom (« attend « Bouton vert » »).
+
+![L'onglet « Logique » d'« Animer » : les règles de l'animation en phrases](assets/automatiser/24-animer-logique-en-phrases.jpg)
+
+Le passage se fait **en édition**. Pendant l'essai, le menu d'un nœud ne le propose pas : ouvrir un atelier ramène à l'édition, et arrêterait la partie.
+
 ## Ce que l'atelier ne fait pas (encore)
 
 - Déplacer un nœud à la main : la disposition est calculée.
@@ -426,7 +441,8 @@ Le zoom est mémorisé. **Ajuster** suit la largeur du panneau ; zoomer à la ma
 - Dupliquer un montage **avec son animation** : le contrôleur et les pistes ne se copient pas d'ici ; dupliquez l'animation dans « Animer », puis reliez-la.
 - Coller un montage dans **une autre salle** : le presse-papiers ne quitte pas la salle ouverte.
 - Suivre un signal ou glisser un bloc au doigt : le survol et le glisser demandent une souris ou un stylet. Le clic sur un bloc de la palette, lui, marche partout.
-- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase.
+- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase ; le menu d'un contrôleur et la palette y mènent.
+- Passer à « Animer » **pendant l'essai** sans arrêter le niveau : ouvrir un atelier ramène à l'édition.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
 - **Changer la structure d'une règle depuis sa phrase** : ses durées, ses seuils, ses valeurs et ce qu'elle commande [se modifient dans « Règles »](#modifier-une-règle-depuis-sa-phrase) ; sa source, ses mots (« est inactif », « et », « ou ») et le nombre de ses conditions, non. Le Studio ne retient pas qu'une phrase a posé tel bloc : il relit le câblage tel qu'il est.
 - **Donner à une seule règle un réglage que deux règles partagent** : la case modifie le bloc, donc les deux. Supprimez l'une et récrivez-la.

@@ -1,4 +1,5 @@
 import { logicMechanisms } from './asset-kit';
+import { animationAdvice } from './animation/advice';
 import type { AnimationClip, Animations } from './animation/schema';
 import { clipUsage, type ClipUsage } from './animation/usage';
 import { plainNumber } from './mechanism-summary';
@@ -317,6 +318,48 @@ export function ruleSentences(room: ReadRoom): SentenceGroup[] {
   return graph.groups.flatMap(group => (byGroup.has(group.id) ? [{ id: group.id, label: group.label, sentences: byGroup.get(group.id)! }] : []));
 }
 
+/**
+ * The rules an animation takes part in (docs/41, AT-20), in the words of « Automatiser »: those
+ * that command it — the wires into its controllers — and those that read it — every other rule
+ * whose condition goes back to one of its blocks (a reading block, or the signal of a controller).
+ */
+export function clipSentences(room: ReadRoom, clip: string): { readonly commands: readonly Sentence[]; readonly reads: readonly Sentence[] } {
+  const controllers = new Set<string>();
+  const blocks = new Set<string>();
+  for (const entity of room.entities) {
+    const mechanism = entity.mechanism;
+    if ((mechanism?.type !== 'animation' && mechanism?.type !== 'animation-state' && mechanism?.type !== 'animation-value') || mechanism.clip !== clip) continue;
+    blocks.add(entity.id);
+    if (mechanism.type === 'animation') controllers.add(entity.id);
+  }
+  const commands: Sentence[] = [];
+  const reads: Sentence[] = [];
+  if (!blocks.size) return { commands, reads };
+  const feeds = new Map<string, string[]>();
+  for (const link of room.links) {
+    const list = feeds.get(link.to);
+    if (list) list.push(link.from); else feeds.set(link.to, [link.from]);
+  }
+  const reaches = (from: string) => {
+    const seen = new Set<string>();
+    const todo = [from];
+    for (let id = todo.pop(); id !== undefined; id = todo.pop()) {
+      if (blocks.has(id)) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      todo.push(...(feeds.get(id) ?? []));
+    }
+    return false;
+  };
+  for (const group of ruleSentences(room)) {
+    for (const sentence of group.sentences) {
+      if (controllers.has(sentence.edge.to)) commands.push(sentence);
+      else if (reaches(sentence.edge.from)) reads.push(sentence);
+    }
+  }
+  return { commands, reads };
+}
+
 export interface WiringWarning { readonly id: string; readonly text: string }
 
 /** Inputs a block cannot do without: with none of them driven it never changes. */
@@ -356,6 +399,11 @@ export function wiringWarnings(room: ReadRoom): WiringWarning[] {
     const read = room.links.some(link => link.from === entity.id) || ('objectives' in room && (room as Pick<Room, 'objectives'>).objectives?.steps.some(step => step.signal === entity.id));
     // The controller of an animation commands its clip, whatever reads its output.
     if (ports[mechanism.type].output && !read && mechanism.type !== 'animation') out.push({ id: entity.id, text: `${name} ne commande rien : son résultat ne sert à aucune règle.` });
+  }
+  // The same remark as the diagnostic of « Animer » (docs/39 § 10.5), on the block it is about:
+  // an animation with a controller no signal starts, and that does not start with the level.
+  for (const remark of animationAdvice(room)) {
+    if (remark.kind === 'no-start-wire' && remark.entity !== undefined) out.push({ id: remark.entity, text: `${remark.text} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».` });
   }
   return out;
 }

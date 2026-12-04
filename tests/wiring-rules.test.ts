@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 import type { AnimationClip, AnimationTrack } from '../src/content/animation/schema';
+import { animationAdvice } from '../src/content/animation/advice';
 import { roomSchema } from '../src/content/room';
+import { clipSentences, ruleSentences, wiringWarnings } from '../src/content/wiring-reading';
 import { applyRule, actionText, ruleActions, ruleSources, ruleText, writeRule, type RuleAction, type RuleSource } from '../src/content/wiring-rules';
 import { connect, WIRING, wiringGraph } from '../src/content/wiring-graph';
 import { World } from '../src/runtime/world';
@@ -385,4 +387,42 @@ test('comparer un nombre à un autre : le second entre dans le comparateur par �
   expect(refused({ mode: 'at-least', value: 0, with: 'cran' })).toEqual({ refusal: 'Un nombre ne se compare pas à lui-même.' });
   expect(refused({ mode: 'at-least', value: 0, with: 'a' })).toEqual({ refusal: 'Choisissez le nombre auquel comparer : un objet qui émet un nombre.' });
   expect(refused({ mode: 'between', value: 1, max: 2, with: 'seuil' })).toEqual({ refusal: '« Entre » compare à deux valeurs écrites, pas à un autre nombre.' });
+});
+
+test('pont avec « Animer » (AT-20) : les règles d’une animation, celles qui la commandent et celles qui la lisent ; un contrôleur que rien ne lance est signalé', () => {
+  const blocks = [
+    { ...logic('controle-glisse', { type: 'animation', clip: 'glisse', mode: 'trigger' }), label: 'Contrôle · Glissière' },
+    { ...logic('fin-glisse', { type: 'animation-state', clip: 'glisse', read: 'done' }), label: 'État · Glissière' },
+    { ...logic('controle-arrivee', { type: 'animation', clip: 'arrivee', mode: 'trigger' }), label: 'Contrôle · Arrivée' },
+    { ...logic('les-deux', { type: 'and' }), label: 'Les deux' },
+  ];
+  const wired = (links: unknown[]) => {
+    const base = room();
+    return roomSchema.parse({ ...base, entities: [...base.entities, ...blocks], links });
+  };
+  const current = wired([
+    { from: 'a', to: 'controle-glisse', input: 'start' }, { from: 'b', to: 'controle-glisse', input: 'stop' },
+    // The end of « Glissière » read through a gate, then by a lamp; and by the controller of another animation.
+    { from: 'fin-glisse', to: 'les-deux', input: 'a' }, { from: 'b', to: 'les-deux', input: 'b' }, { from: 'les-deux', to: 'lampe', input: 'in' },
+    { from: 'fin-glisse', to: 'controle-arrivee', input: 'start' },
+  ]);
+  const read = (clip: string) => { const found = clipSentences(current, clip); return [found.commands.map(item => item.text), found.reads.map(item => item.text)]; };
+  expect(read('glisse')).toEqual([
+    ['Quand « Interrupteur » est actif : Lancer « Glissière » (animation)', 'Quand « Second interrupteur » est actif : Arrêter « Glissière » (animation)'],
+    ['Quand « Glissière » (animation) est terminée et « Second interrupteur » est actif : Allumer « Lampe »', 'Quand « Glissière » (animation) est terminée : Lancer « Arrivée » (cinématique)'],
+  ]);
+  // The same rule seen from the other animation: there it is a command.
+  expect(read('arrivee')).toEqual([['Quand « Glissière » (animation) est terminée : Lancer « Arrivée » (cinématique)'], []]);
+  expect(read('ronde')).toEqual([[], []]);
+  // Every sentence is one of « Règles »: the same words, nothing rewritten for « Animer ».
+  const all = ruleSentences(current).flatMap(group => group.sentences);
+  for (const sentence of [...clipSentences(current, 'glisse').commands, ...clipSentences(current, 'glisse').reads]) expect(all).toContainEqual(sentence);
+
+  // A controller with « Arrêter » alone: « Automatiser » says so on the block, in the words of « Animer ».
+  const stopOnly = wired([{ from: 'b', to: 'controle-glisse', input: 'stop' }]);
+  expect(wiringWarnings(stopOnly).filter(item => item.id === 'controle-glisse').map(item => item.text)).toEqual([
+    `${animationAdvice(stopOnly).find(item => item.kind === 'no-start-wire')!.text} Écrivez « Quand … alors lancer … », ou cochez « Démarre avec le niveau » dans « Animer ».`,
+  ]);
+  expect(animationAdvice(stopOnly).find(item => item.kind === 'no-start-wire')!.entity).toBe('controle-glisse');
+  expect(wiringWarnings(current).some(item => item.id === 'controle-glisse')).toBe(false);
 });

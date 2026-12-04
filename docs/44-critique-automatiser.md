@@ -466,3 +466,22 @@ Demande : « on va chercher à finaliser les évolutions de la partie automatise
 **Ce que cela change.** Relier une plaque à une porte sans souris : flèches jusqu'à la plaque, L, flèches jusqu'à l'entrée, Entrée. Inverser un fil : clic droit, « Inverser » — deux gestes, contre quatre (sélectionner le fil, ouvrir « Conditions », choisir « Inverser », viser la bonne ligne). Comptes de gestes, non chronométrés ; aucun auteur ne l'a essayé.
 
 Non commencés après ce lot : A10, A13, B5, B8 à B10, C3 à C7, C9, D3 à D6, E1, E2, E4, F1, F3, F4.
+
+## 19. Ce qui a été fait ensuite : AT-20, le pont avec « Animer » (F4, reste d'AT-4)
+
+Troisième et dernier lot de la finalisation annoncée au § 18. Les deux ateliers se partagent un sujet — une animation et ce qui la déclenche — mais on ne passait de l'un à l'autre que par la barre du haut, en retrouvant soi-même l'animation ou le bloc de l'autre côté. Mode d'emploi : [guide](42-guide-automatiser.md#passer-à-animer-et-en-revenir). Essais et mesures : [STATUS](STATUS.md). Pas d'ADR : aucun format, aucune interface du moteur ne change, et rien n'est retiré.
+
+| Action | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|
+| F4 — dire où s'écrit le reste | **Fait** | Sous les blocs de « Temps » (et sous « + Bloc ») : « Un enchaînement — faire, attendre, faire — s'écrit dans « Animer » », avec le bouton qui y mène ; il ouvre l'animation du contrôleur sélectionné, s'il y en a un |
+| D'un nœud à son animation | **Fait** | Menu du contrôleur ou du bloc de lecture (clic droit, touche Menu) : « Ouvrir « … » dans « Animer » ». En édition seulement |
+| D'une animation à son câblage (reste d'AT-4) | **Fait, sans rien retirer** | L'onglet « Logique » ouvre sur les règles de l'animation en phrases — celles qui la commandent, puis celles qui la lisent, même à travers des portes — et sur « Voir dans « Automatiser » ». Une phrase cliquée y mène, sur le bloc que la règle commande. Les cartes d'édition restent dessous |
+| Les mêmes mots des deux côtés | **Fait** | Un contrôleur sans fil sur « Démarrer » est signalé dans « À vérifier » avec la phrase du diagnostic d'« Animer ». Pendant l'essai, l'état d'un contrôleur se lit comme dans ce diagnostic (« attend « Bouton vert » (actionnez-le, ou forcez ce signal) » au lieu de « attend : signal go ») |
+
+**Pourquoi l'onglet « Logique » garde son édition.** L'étude (docs/41 § 5.1) prévoyait qu'il devienne un résumé, « à décider après essai ». Aucun auteur n'a encore essayé les deux ateliers : retirer une façon de faire qui marche, sur une hypothèse, aurait été une régression sans preuve. Le résumé est ajouté au-dessus ; si l'essai montre que les cartes font doublon, les retirer est un lot d'une heure, sans donnée à migrer.
+
+**Pas pendant l'essai.** Ouvrir un atelier ramène à l'édition (c'est le cas depuis AT-3) : proposé pendant que le niveau joue, le lien aurait arrêté la partie qu'on est en train d'observer. Le menu du nœud ne le propose donc qu'en édition ; pendant l'essai, c'est l'état du contrôleur qui est dit avec les mots d'« Animer ».
+
+**Ce que cela change.** Trouver pourquoi une séquence ne part pas : depuis le diagnostic d'« Animer », « Relier « Démarrer » » puis « Voir dans « Automatiser » » — le graphe s'ouvre sur son contrôleur. Avant : changer d'atelier, puis chercher le bloc par son nom. Comptes de gestes, non chronométrés ; aucun auteur ne l'a essayé.
+
+Non commencés après ce lot : A10, A13, B5, B8 à B10, C3 à C7, C9, D3 à D6, E1, E2, E4, F1, F3.

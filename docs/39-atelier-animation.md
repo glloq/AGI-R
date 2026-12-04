@@ -408,7 +408,7 @@ Ce qui disparaît dans le mode : l'onglet « Catalogue » du volet de gauche et 
 | Comportements | Les 21 préréglages par famille, colorés selon leur classe de coût (§ 6), grisés avec la raison quand l'objet sélectionné ne les accepte pas ; un choix « nouvelle animation » ou « animation ouverte » ; à côté, les **réglages** du comportement qui vient d'être appliqué, la boucle et « Démarre avec le niveau » |
 | Timeline | Canvas 2D : pistes, clés, repères ; marque de conflit sur les pistes qui écrivent la même propriété ; sélection multiple, déplacement, copier-coller, duplication, inversion, étirement ; muet, solo, verrou, groupes. À l'ouverture d'une animation, l'échelle se cale sur sa durée |
 | Robot | Les actions de R-01 dans l'animation ouverte (§ 10.3) |
-| Logique | « Démarre avec le niveau », création et liaison des contrôleurs et des blocs de lecture (Démarrer, Arrêter, Remettre au début ; les autres entrées sous « Autres commandes ») ; signaux forcés |
+| Logique | Les règles de l'animation en phrases, celles de l'atelier « Automatiser », avec le lien qui y mène (lot AT-20, [docs/44 § 19](44-critique-automatiser.md)) ; « Démarre avec le niveau », création et liaison des contrôleurs et des blocs de lecture (Démarrer, Arrêter, Remettre au début ; les autres entrées sous « Autres commandes ») ; signaux forcés |
 | Diagnostic | État des clips, remarques, conflits, compteurs (pas simulés et au repos, évaluations, visuels écrits ou inchangés), signaux forcés, journal borné et filtrable |
 | Ligne d'état | Sous le panneau, sur toute sa largeur : ce que le dernier geste a fait et ce qu'il reste à faire ; à droite, le **budget du niveau** (images par seconde que ses animations demandent une fois lancé) |
 
