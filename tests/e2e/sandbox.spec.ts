@@ -549,6 +549,8 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   await expect(panel.getByLabel('Profondeur')).toHaveValue('0.9');
   // Adding is the catalogue's job (left): a click adds the element at the centre of the view.
   const search = page.getByLabel('Rechercher', { exact: true });
+  // Sections are folded (docs/engine/31): the search opens the one holding the block.
+  await search.fill('Bloc');
   await page.locator('[data-catalog-item="block"]').click();
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
   await editCanvas.focus();

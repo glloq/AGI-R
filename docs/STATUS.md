@@ -36,6 +36,12 @@ Fiche : [docs/engine/31](engine/31-catalogue.md). Décision : [ADR 0069](adr/006
 - **Tests** :
   - `tests/catalog-sections.test.ts` (6) : couverture exacte de la palette, identifiants, mécanismes par défaut valides et adaptés au modèle, fonctions, ajout fonctionnel dans une salle valide, choix du modèle ;
   - e2e `agir-studio.spec.ts` : parcours du panneau (section repliée, compteur, « +N », filtre « Au mur ») et nouveau test « catalogue compact » (porte battante fonctionnelle, modèle changé en porte bois, pavillon qui est un haut-parleur).
+- **Première passe e2e complète** (commit `fa37e4e`, déjà fusionné dans `main` à la demande du concepteur) : 162 réussis, 3 échecs, corrigés au commit suivant :
+  - **Défaut réel.** Sur la page atelier, le choix « Modèle » de l’inspecteur remettait l’ancien modèle après « Modèle low poly ». Il ne s’applique plus que s’il a lui-même changé.
+  - **Test à adapter.** Le test d’édition du bac à sable cliquait « Bloc » dans une section désormais repliée. Il passe par la recherche.
+  - **Compteur trop large.** Le test « lampe sans ombre » comptait aussi les shaders des vignettes du catalogue, qui ont leur propre canvas hors de la page. Le nouvel ordre rend l’optique plus tôt. Mesure isolée : la vue du jeu compile 0 programme en allumant la lampe, les vignettes en compilent 2 pendant ce temps. Le test ne compte plus que la vue du jeu.
+
+  Par ailleurs, les vignettes des modèles fonctionnels sont dessinées sans leur mécanisme : même image, mêmes programmes que le décor.
 - **Mesure.** Rendu complet du panneau, 584 vignettes : 10,4 ms en médiane, 13,7 ms au pire. Mesuré sur 20 frappes de recherche, Chromium SwiftShader, 4 cœurs. Ce rendu n’a lieu qu’à une action de l’auteur, aucun par image.
 - **Verdicts du lot 26** : trois « OK » ([compte rendu](reviews/2026-12-04-lot-26-nouveaux-modeles.json)).
 - **Limites** :

@@ -345,7 +345,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
         };
         appearance.append(groupOf('Variantes', choices.family));
         if (choices.others.length) appearance.append(groupOf('Autres modèles compatibles', choices.others));
-        appearance.value = next!.model!;
+        appearance.value = appearance.dataset.loaded = next!.model!;
       }
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
@@ -413,7 +413,8 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           next.surface = { ...next.surface, faces: Object.keys(facesNow).length ? facesNow : undefined };
         }
       }
-      if (!appearanceLabel.hidden && next.model && appearance.value && appearance.value !== next.model) {
+      // Only a model chosen here: another field (« Modèle low poly ») may have set one already.
+      if (!appearanceLabel.hidden && next.model && appearance.value && appearance.value !== appearance.dataset.loaded) {
         // The box, mechanism and links stay; the colour follows the model unless the author chose one.
         const from = next.model;
         const to = appearance.value as KitAssetId;

@@ -1056,7 +1056,8 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
     counter.agiLinks = 0;
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (program) {
-      counter.agiLinks++;
+      // The game's view only: catalogue pictures use their own canvas, never in the page.
+      if ((this.canvas as HTMLCanvasElement).isConnected) counter.agiLinks++;
       return link.call(this, program);
     };
   });
