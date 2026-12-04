@@ -1,5 +1,17 @@
 # État du prototype AGI-R
 
+## Fusion de `main` dans la branche des ateliers, puis `main` avancée : lots AT-19, AN-17, AT-20 et ombres de contact (ADR 0076) (2026-12-04)
+
+Base `5730b0a` (branche `claude/focused-turing-67w9dv`) et `6b718dc` (`main`).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Aucun code écrit pour la fusion. Rien n'est qualifié sur matériel.**
+
+- **Demande du concepteur.** « Synchroniser et merger sur main ». `main` avait avancé de trois commits depuis `fdb3940` (ombres de contact à l'empreinte de l'objet, ombre portée des objets posés, ADR 0076) ; la branche, de cinq (AT-19, AN-17, AT-20 et deux commits de documentation).
+- **Conflit.** Un seul, dans `docs/STATUS.md` (deux séries d'entrées ajoutées en tête) : les deux sont gardées, celles de la branche au-dessus. Aucun conflit de code : `main` touche le rendu (`src/rendering/`), la branche les ateliers et une lecture de pose dans `src/apps/session.ts`.
+- **Tests (commandes et résultats exacts, sur l'arbre fusionné).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **149 fichiers, 2 473 tests passés, 2 ignorés**. `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **183 passés** (10,7 min). La CI est à la ligne suivante.
+- **Limites.** Les mesures des lots fusionnés n'ont pas été refaites sur l'arbre fusionné : celles des entrées ci-dessous valent pour chaque branche avant fusion.
+- **Prochaines tâches** : voir l'entrée AT-20 ci-dessous ; le prochain numéro d'ADR libre est 0077.
+
 ## Studio : pont entre « Animer » et « Automatiser » — liens croisés, règles en phrases dans « Logique », mêmes mots des deux côtés (lot AT-20) (2026-12-04)
 
 Base `2920dee`, branche `claude/focused-turing-67w9dv` (`main` est toujours à `fdb3940` ; ce lot n'y est pas poussé).
@@ -71,6 +83,22 @@ Base `fdb3940`, branche `claude/focused-turing-67w9dv` (`main` est au même comm
 - **Documentation.** [Guide](42-guide-automatiser.md#le-graphe-au-clavier-le-clic-droit-renommer-sur-place) (nouvelle section, « Lire le graphe », limites), [docs/44 § 18](44-critique-automatiser.md) (ce qui est fait, suivre le signal ou le dessin, le défaut du clavier, la barre), [docs/41](41-etude-ateliers-du-studio.md) (ligne AT-19 ; la ligne AT-5 ne cite plus un numéro de schéma, devenu faux), captures de `docs/assets/automatiser/` régénérées, deux nouvelles (21, 22).
 - **Limites.** Pas de menu au doigt (pas d'appui long). Au clavier, on ajoute à la sélection mais on n'en retire pas un nœud. Le fil au clavier passe les entrées une à une : long dans une grande salle, où la phrase reste plus rapide. La bulle d'aide est celle du navigateur (délai et aspect du système). Rien n'est vérifié avec un lecteur d'écran : le canevas a un texte d'aide et la barre d'état est une zone « status », mais les nœuds ne sont pas des éléments de la page. Non faits dans cette liste : replier une bande (B8), bulle de réglages près du nœud (B10), palette en colonne (B5), recherche et pipette dans la phrase (A10), exemples sur un graphe vide (F3).
 - **Prochaines tâches** : AN-17 (finitions d'« Animer »), puis AT-20 (pont entre les deux ateliers) ; ensuite, sur décision : A13, C4, C5, E1 à E4, B9.
+
+## Ombres de contact à l'empreinte de l'objet (ADR 0076) (2026-12-04)
+
+Base `fdb3940`, branche `ccr-24172cf6-tfrdl7`.
+
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Non qualifié matériel. Schéma des salles inchangé (v32).**
+
+- **Demande du concepteur.** « Passe de perfectionnement de la gestion des ombres dans les pièces, il y a des zones qui restent éclairées à la base de certains assets », avec l'hypothèse que l'ombre simplifiée ne s'adapte pas aux objets.
+- **Constat.** Hypothèse confirmée en image (`kit`, `demo`) : la tache de contact était un dégradé radial étiré sur la boîte, presque nul au bord et nul aux coins ; aucun objet non solide n'en avait ; en jeu, ni les mécanismes fixes ni les décors tournés d'un angle libre. Les cartes d'ombre (soleil, lampe ponctuelle) ont été contrôlées dans `kit` et `lampe` : pas de fuite, biais inchangés.
+- **Fait** ([ADR 0076](adr/0076-ombres-de-contact-a-l-empreinte.md)). Ombre calculée par pixel sur l'empreinte (rectangle arrondi, pénombre de largeur constante), sans texture, toujours un appel (`src/rendering/contact-shadows.ts`). Empreinte lue dans le modèle du kit : pieds, joues, base ronde (`src/rendering/kit/footprint.ts`). L'ombre tourne avec l'objet (quart de tour, angle libre). Tout objet posé en a une, solide ou non ; en jeu, tout ce qui reste en place (`staysPut`).
+- **Scène reproductible.** `kit` (« Galerie du kit low poly ») : boîte, tuyau long, table et chaise sur pieds, fût rond, cône non solide, mécanismes au sol, porte mobile, et une « Caisse tournée » de 30° ajoutée pour l'angle libre.
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **147 fichiers, 2 458 tests passés, 2 ignorés** (`tests/contact-shadows.test.ts` : 10 tests, dont 5 nouveaux : pieds, base ronde, non solide, angle, quart de tour, pied hors appui, règle « reste en place », empreinte des 507 modèles, géométrie tournée). `npm run build` : réussi. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test sandbox.spec.ts warmup.spec.ts engine-settings.spec.ts player.spec.ts --trace off` : **41 passés, 1 échec**. L'échec (`engine-settings.spec.ts:41`, « règle le filtrage des ombres sans compiler de shader », 32 programmes au lieu de 31) **échoue à l'identique sur `fdb3940` sans ce lot** dans cet environnement (2 passes sur 2) ; le programme des ombres de contact est lié au chargement de la vue, pas pendant le réglage (trace des liaisons). Cause non cherchée ici. La suite navigateur complète n'a pas été lancée.
+- **Mesures (Chromium SwiftShader, 1280 × 720, coût des ombres de contact par image, avant → après).** `kit` 3,5 → 2,3 ms (21 → 82 ombres), `demo` 2,7 → 1,8 ms (37 → 49), `showcase` 2,9 → 0,4 ms (24 → 34). Empreintes : 183 ms pour les 507 modèles sous Node, une fois par modèle et par taille.
+- **Suite du même jour : ombre portée des objets non solides posés.** Retour du concepteur : « encore quelques problèmes d'ombre projetée à la base de l'asset sur le sol ». Relevé en image dans `kit` (profil Normal, soleil) : les ombres portées des solides tiennent bien au pied des objets, mais un terminal, un bouton ou un cône non solides n'en projetaient aucune. Ils en projettent une désormais s'ils sont posés sur le sol ou sur un meuble (`src/rendering/casts-shadow.ts`, `standingDecor` ; ADR 0076 § 8) ; lampes, marquages et décors muraux non solides restent sans ombre. Mesure : image courante inchangée ; redessin de la carte d'ombre quand un objet bouge, `kit` 2,7 → 4,9 ms (pire cas), `showcase` inchangé. Test ajouté (`tests/contact-shadows.test.ts`, 11 tests) ; `npm test` : **147 fichiers, 2 459 tests passés, 2 ignorés** ; typecheck, lint, build sans erreur. `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test sandbox.spec.ts warmup.spec.ts player.spec.ts optics.spec.ts studio.spec.ts --trace off` : **109 passés, 0 échec** (12,3 min) ; suite navigateur complète non lancée. Ombre visuelle seulement : la logique de lumière ne compte que les solides.
+- **Limites.** Modèle importé : empreinte de sa boîte. Bord des ombres portées en dents de scie vu de près (une lecture par pixel, ADR 0046), non traité. Noirceurs réglées sur captures en rendu logiciel, pas sur écran réel ni sur Intel HD.
+- **Prochaines tâches.** Avis du concepteur sur l'intensité à l'écran ; empreinte des modèles importés ; comprendre l'échec préexistant de `engine-settings.spec.ts:41`.
 
 ## Fusion de `main` dans la branche de l'atelier « Automatiser » : schéma v31 et v32, ADR 0070 à 0075 (2026-12-04)
 

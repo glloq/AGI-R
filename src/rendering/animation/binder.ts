@@ -6,6 +6,7 @@ import type { AnimationValue } from '../../content/animation/properties';
 import { hexColor } from '../../content/animation/easing';
 import { followsParent } from '../../content/animation/validate';
 import type { ModelRig } from '../imported-model';
+import { castsShadow } from '../casts-shadow';
 import type { RoomLights } from '../room-lights';
 
 /**
@@ -204,7 +205,7 @@ export class AnimationBinder {
       const moved = this.transform(bound, engine);
       if (moved) {
         changed = true;
-        shadows ||= bound.entity.castShadow ?? bound.entity.solid;
+        shadows ||= castsShadow(bound.entity);
       }
       if (bound.visible) {
         const value = engine.evaluate(bound.visible, this.out);
@@ -212,7 +213,7 @@ export class AnimationBinder {
           bound.last.set(bound.visible, value);
           bound.item.shown = value !== false;
           changed = true;
-          shadows ||= bound.entity.castShadow ?? bound.entity.solid;
+          shadows ||= castsShadow(bound.entity);
           this.written++;
         }
       }
@@ -231,7 +232,7 @@ export class AnimationBinder {
           bound.last.set(group, value);
           bound.item.rig.pose(group.part ?? '', typeof value === 'number' ? value : 0);
           changed = true;
-          shadows ||= bound.entity.castShadow ?? bound.entity.solid;
+          shadows ||= castsShadow(bound.entity);
           this.written++;
         }
         bound.item.posed = posed;
