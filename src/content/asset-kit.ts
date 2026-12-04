@@ -121,8 +121,8 @@ export const kitColors: Readonly<Record<string, string>> = {
   'relay-antenna': '#a9b3b8', 'satellite-dish': '#e8eef0', 'lightning-rod': '#a9b3b8', 'weather-station': '#a9b3b8',
   'solar-panel': '#c4ccd1', 'solar-inverter': '#d6dade', 'rooftop-ac-unit': '#c9cdc4', 'mushroom-vent': '#a9b3b8',
   'skylight-dome': '#8f989f', 'water-tower': '#5d7f98', 'roof-walkway': '#a9b3b8', 'brick-chimney': '#9c4a32',
-  'smoke-vent': '#8f989f', lifeline: '#a9b3b8', 'cooling-tower': '#8fa3ad', 'rooftop-sign': '#2c343a', downpipe: '#6c7a83',
-  pigeons: '#7d8590', 'outdoor-cabinet': '#9aa86e', windsock: '#e8eef0',
+  'smoke-vent': '#8f989f', lifeline: '#a9b3b8', 'cooling-tower': '#8fa3ad', downpipe: '#6c7a83',
+  'outdoor-cabinet': '#9aa86e',
 };
 
 const logic: MechanismType[] = [
@@ -618,11 +618,8 @@ export const kitAssets = {
   'smoke-vent': { label: 'Exutoire de désenfumage', size: [1, 0.8, 1], category: 'décor', mechanisms: [], decor: true },
   lifeline: { label: 'Ligne de vie', size: [2.4, 0.6, 0.25], category: 'décor', mechanisms: [], decor: true },
   'cooling-tower': { label: 'Tour aéroréfrigérante', size: [1.3, 2, 1.3], category: 'décor', mechanisms: [], decor: true },
-  'rooftop-sign': { label: 'Enseigne lumineuse de toit', size: [2.6, 1.3, 0.5], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
   downpipe: { label: 'Gouttière et descente d’eau', size: [0.35, 2.4, 0.3], category: 'décor', mechanisms: [], decor: true },
-  pigeons: { label: 'Pigeons', size: [0.9, 0.3, 0.5], category: 'décor', mechanisms: [], decor: true },
   'outdoor-cabinet': { label: 'Armoire technique extérieure', size: [0.8, 1.5, 0.45], category: 'mécanisme', mechanisms: ['lamp'], decor: true },
-  windsock: { label: 'Manche à air', size: [1.4, 2.2, 0.5], category: 'décor', mechanisms: [], decor: true },
 } as const satisfies Record<string, KitAssetInfo>;
 
 export type KitAssetId = keyof typeof kitAssets;
@@ -812,7 +809,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   'relay-antenna': 'metal', 'satellite-dish': 'paint', 'lightning-rod': 'metal', 'weather-station': 'metal', 'solar-panel': 'gloss',
   'solar-inverter': 'paint', 'rooftop-ac-unit': 'paint', 'mushroom-vent': 'metal', 'skylight-dome': 'paint', 'water-tower': 'paint',
   'roof-walkway': 'metal', 'brick-chimney': 'matte', 'smoke-vent': 'paint', lifeline: 'metal', 'cooling-tower': 'paint',
-  'rooftop-sign': 'paint', downpipe: 'paint', pigeons: 'matte', 'outdoor-cabinet': 'paint', windsock: 'matte',
+  downpipe: 'paint', 'outdoor-cabinet': 'paint',
 };
 
 export function kitFinish(asset: KitAssetId): KitFinish {

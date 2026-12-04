@@ -1,5 +1,15 @@
 # État du prototype AGI-R
 
+## Lot 20 validé  trois modèles retirés (2026-12-04)
+
+Base `c7277f5`  branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 20](reviews/2026-12-04-lot-20-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 20 validé. Rien n’est qualifié sur matériel.**
+
+- Dix-sept « OK » ; enseigne lumineuse  pigeons et manche à air « à retirer »  sans commentaire : retirés du builder  du kit  des couleurs et des finitions. Kit à 468 modèles ; lot 20 : 4 270 triangles pour dix-sept modèles.
+- Le concepteur garde les modèles validés mais rappelle que le moteur joue en pièce fermée sans fenêtre : prochain thème proposé, l’électromécanique (intérieur).
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (2 204 réussis, 2 ignorés) et `npm run build` passent.
+
 ## Lot 19 validé, fauteuil retiré ; lot 20 : toit et extérieur technique (2026-12-03)
 
 Base `a620068`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 19](reviews/2026-12-03-lot-19-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (collection `verdicts-decor-20`).

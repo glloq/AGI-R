@@ -9,7 +9,7 @@ import {
  * Lot 20 of the decor kit (docs/38): roof and technical exterior. Displays, status lights, the
  * obstacle light and the sign letters are `lamp` faces. Same rules as the rest of the kit
  * (ADR 0045): front is +z, the entity box is centred on the origin, flat details sit `skin` proud
- * of their support, nothing floats. Nothing turns: anemometer cups, fans and the windsock are still.
+ * of their support, nothing floats. Nothing turns: anemometer cups and fans are still.
  */
 
 const concrete = rgb('#9a9890');
@@ -29,10 +29,6 @@ const membrane = rgb('#3b3d40');
 const ink = rgb('#3a3f44');
 const pale = rgb('#d6dade');
 const orange = rgb('#e8642a');
-const pigeonGrey = rgb('#7d8590');
-const pigeonDark = rgb('#4d545e');
-const neckGreen = rgb('#4f7f6a');
-const pink = rgb('#c9707a');
 
 const unit = (v: Vec3): Vec3 => {
   const n = Math.hypot(...v);
@@ -653,45 +649,6 @@ const coolingTower: Builder = ({ body }, { size, color }) => {
   }
 };
 
-/** Rooftop sign: steel frame on ballast, dark board with lit letters spelling AGI-R. */
-const rooftopSign: Builder = ({ body, light: lamp }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const bh = Math.min(0.12, 0.08 * h);
-  const half = Math.min(0.03, 0.04 * d, 0.02 * w);
-  const yb = y0 + 0.4 * h;
-  const bd = Math.min(0.1, 0.25 * d);
-  for (const x of [-0.38, 0.38]) {
-    body.box([x * w, y0 + bh / 2, 0], [Math.min(0.3, 0.14 * w), bh, 0.9 * d], concrete);
-    rod(body, [x * w, y0 + bh, 0.1 * d], [x * w, yb, 0.1 * d], half, c.dark);
-    rod(body, [x * w, y0 + bh, -0.4 * d], [x * w, yb + 0.3 * h, 0.1 * d - bd / 2], half, c.dark);
-  }
-  rod(body, [-0.38 * w, y0 + 0.25 * h, 0.1 * d], [0.38 * w, y0 + 0.25 * h, 0.1 * d], 0.7 * half, c.dark);
-  const zb = 0.1 * d;
-  body.box([0, (yb + h / 2) / 2, zb], [w, h / 2 - yb, bd], black);
-  // Letters: strokes in unit cells, lit.
-  const letters: [number, number, number, number][][] = [
-    [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.25, 0.45, 0.75, 0.45]],
-    [[0, 1, 1, 1], [0, 0, 0, 1], [0, 0, 1, 0], [1, 0, 1, 0.45], [0.5, 0.45, 1, 0.45]],
-    [[0.5, 0, 0.5, 1]],
-    [[0.15, 0.5, 0.85, 0.5]],
-    [[0, 0, 0, 1], [0, 1, 0.9, 1], [0.9, 1, 0.9, 0.5], [0.9, 0.5, 0, 0.5], [0.4, 0.5, 1, 0]],
-  ];
-  const cell = Math.min(0.15 * w, 0.6 * (h / 2 - yb));
-  const ch = 0.62 * (h / 2 - yb);
-  const gap = (0.9 * w - letters.length * cell) / (letters.length - 1);
-  const line = Math.min(0.04, 0.18 * cell, 0.15 * ch);
-  const z = zb + bd / 2 + skin;
-  const yc = (yb + h / 2) / 2;
-  letters.forEach((strokes, k) => {
-    const x0 = -0.45 * w + k * (cell + gap);
-    strokes.forEach(([ax, ay, bx, by], j) => {
-      stroke(lamp, [x0 + ax * cell, yc - ch / 2 + ay * ch], [x0 + bx * cell, yc - ch / 2 + by * ch], line, z + j * skin, rgb('#ff5a3c'));
-    });
-  });
-};
-
 /** Rain gutter and downpipe on the wall: gutter along the top, swan neck, pipe with three clips, shoe and splash block. */
 const downpipe: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -719,36 +676,6 @@ const downpipe: Builder = ({ body }, { size, color }) => {
   body.tube([0, y0 + 0.12 * h, zp], [0, y0 + 0.04 * h + r, zp + 0.2 * d], r, 8, c.base);
   const sb = Math.min(0.05, 0.03 * h);
   body.box([0, y0 + sb / 2, 0.2 * d], [0.8 * w, sb, 0.55 * d], concrete);
-};
-
-/** Pigeons on the roof: two standing, one hunched down, and droppings. */
-const pigeons: Builder = ({ body }, { size }) => {
-  const [w, h, d] = size;
-  const y0 = -h / 2;
-  const s = Math.min(1, w / 0.9, h / 0.3, d / 0.5, Math.min(w, d) / 0.4);
-  const L = 0.26 * s;
-  const r = 0.62 * L;
-  const bird = (fx: number, fz: number, yaw: number, low: boolean) => {
-    const cx = fx * (w / 2 - r);
-    const cz = fz * (d / 2 - r);
-    const f: Vec3 = [Math.cos(yaw), 0, Math.sin(yaw)];
-    const side: Vec3 = [-Math.sin(yaw), 0, Math.cos(yaw)];
-    const lift = low ? -0.15 : 0;
-    const at = (x: number, y: number, z = 0): Vec3 => [cx + (f[0] * x + side[0] * z) * L, y0 + (y + lift) * L, cz + (f[2] * x + side[2] * z) * L];
-    if (!low) for (const z of [-0.05, 0.05]) rod(body, at(0, 0.2, z), at(0.02, 0.012, z), 0.012 * L, pink);
-    body.sphere(at(0.08, 0.33), 0.16 * L, 6, 4, () => pigeonGrey);
-    body.tube(at(0.08, 0.35), at(-0.4, 0.4), 0.15 * L, 6, pigeonGrey, 0.05 * L);
-    for (const z of [-1, 1]) body.orientedBox(at(-0.14, 0.41, z * 0.12), [f, [0, 1, 0], side], [0.2 * L, 0.05 * L, 0.025 * L], pigeonDark);
-    body.orientedBox(at(-0.48, 0.39), [f, [0, 1, 0], side], [0.1 * L, 0.015 * L, 0.06 * L], pigeonDark);
-    const head = at(0.24, low ? 0.56 : 0.64);
-    body.tube(at(0.12, 0.42), head, 0.08 * L, 6, neckGreen, 0.06 * L);
-    body.sphere(head, 0.08 * L, 6, 3, () => pigeonGrey);
-    body.tube(add(head, f, 0.06 * L), add(head, f, 0.13 * L), 0.02 * L, 4, rgb('#3a3a3a'), 0);
-  };
-  bird(-0.7, -0.3, 0.3, false);
-  bird(0.6, -0.4, 2.6, false);
-  bird(0.05, 0.7, -1.2, true);
-  for (const [x, z] of [[-0.2, 0.3], [0.3, 0.1], [0.6, 0.6]] as const) body.disc([x * (w / 2 - r), y0 + skin, z * (d / 2 - r)], 1, 0.05 * L, 6, white, 1);
 };
 
 /** Outdoor equipment cabinet: plinth, two doors with handles and louvres, rain hood, status LEDs, ID plate, conduit. */
@@ -784,37 +711,10 @@ const outdoorCabinet: Builder = ({ body, light: lamp }, { size, color }) => {
   body.prism([0.3 * w, 0, -0.44 * d + cr], 1, y0 + 0.01 * h, y0 + 0.12 * h, cr, 6, galvanised);
 };
 
-/** Windsock: mast on a base plate, swivel arm and a striped orange-white sock drooping slightly downwind (+x). */
-const windsock: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const y0 = -h / 2;
-  const bt = Math.min(0.02, 0.02 * h);
-  const xm = -0.42 * w;
-  body.box([xm, y0 + bt / 2, 0], [0.14 * w, bt, Math.min(0.9 * d, 0.3)], darkSteel);
-  const mr = Math.min(0.03, 0.04 * w, 0.1 * d);
-  const R = Math.min(0.15, 0.08 * h, 0.4 * d, 0.1 * w);
-  const yTop = h / 2 - 0.02 * h - R;
-  body.prism([xm, 0, 0], 1, y0 + bt, yTop + 0.02 * h, mr, 8, c.base, 0.7 * mr);
-  body.prism([xm, 0, 0], 1, yTop - 0.02 * h, yTop + 0.01 * h, 1.4 * mr, 8, darkSteel);
-  const x0 = xm + 0.08 * w;
-  rod(body, [xm, yTop, 0], [x0, yTop, 0], Math.min(0.01, 0.5 * mr), darkSteel);
-  const segs = 5;
-  const len = 0.48 * w - x0;
-  for (let k = 0; k < segs; k++) {
-    const a: Vec3 = [x0 + k * len / segs, yTop - 0.15 * R * k * k / segs, 0];
-    const b: Vec3 = [x0 + (k + 1) * len / segs, yTop - 0.15 * R * (k + 1) * (k + 1) / segs, 0];
-    const ra = R * (1 - 0.5 * k / segs);
-    const rb = R * (1 - 0.5 * (k + 1) / segs);
-    body.tube(a, b, ra, 8, k % 2 ? white : orange, rb);
-  }
-  body.tube([x0 - Math.min(0.02, 0.02 * w), yTop, 0], [x0, yTop, 0], 1.04 * R, 8, darkSteel);
-};
-
 export const decorLot20Builders = {
   'relay-antenna': relayAntenna, 'satellite-dish': satelliteDish, 'lightning-rod': lightningRod, 'weather-station': weatherStation,
   'solar-panel': solarPanel, 'solar-inverter': solarInverter, 'rooftop-ac-unit': rooftopAcUnit, 'mushroom-vent': mushroomVent,
   'skylight-dome': skylightDome, 'water-tower': waterTower, 'roof-walkway': roofWalkway, 'brick-chimney': brickChimney,
-  'smoke-vent': smokeVent, lifeline, 'cooling-tower': coolingTower, 'rooftop-sign': rooftopSign, downpipe, pigeons,
-  'outdoor-cabinet': outdoorCabinet, windsock,
+  'smoke-vent': smokeVent, lifeline, 'cooling-tower': coolingTower, downpipe,
+  'outdoor-cabinet': outdoorCabinet,
 } satisfies Partial<Record<KitAssetId, Builder>>;

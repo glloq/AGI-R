@@ -766,44 +766,44 @@ Limites du lot 19 :
 - Les caméras ne tournent pas ; la lisse de la barrière ne se lève pas.
 - Fenêtres de la guérite en cadres seuls, sans vitre.
 
-## Lot 20 : toit et extérieur technique, en revue
+## Lot 20 : toit et extérieur technique, validé (trois modèles retirés)
 
-Lancé le 2026-12-03 (« ok, lots suivant ? »), deuxième des pistes proposées ; reprend l’antenne relais et la parabole de la liste du concepteur. Sans doublon du climatiseur mural, de l’extracteur d’air, de la citerne, du récupérateur d’eau de pluie, du garde-corps, de l’échelle à crinoline ni du caillebotis. Aucune mécanique nouvelle : rien ne tourne (anémomètre, ventilateurs, manche à air). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (verdicts dans la collection `verdicts-decor-20`).
+Lancé le 2026-12-03 (« ok, lots suivant ? »), deuxième des pistes proposées ; reprend l’antenne relais et la parabole de la liste du concepteur. Sans doublon du climatiseur mural, de l’extracteur d’air, de la citerne, du récupérateur d’eau de pluie, du garde-corps, de l’échelle à crinoline ni du caillebotis. Aucune mécanique nouvelle : rien ne tourne (anémomètre, ventilateurs, manche à air). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (verdicts dans la collection `verdicts-decor-20`). Verdicts du 2026-12-04 : dix-sept « OK » ; l’enseigne lumineuse, les pigeons et la manche à air « à retirer » ([compte rendu](reviews/2026-12-04-lot-20-nouveaux-modeles.json)). Le concepteur garde ces modèles validés, mais note que le moteur actuel joue en pièce fermée sans fenêtre : les lots suivants reviennent à l’intérieur.
 
 | Asset (id) | Taille (m) | Triangles | Mécanique | Usage en énigme | État |
 |---|---|---|---|---|---|
-| Antenne relais (`relay-antenna`) | 0,90 × 3,20 × 0,90 | 456 | voyant (`lamp`) | Pylône en treillis sur plots béton, trois panneaux d’antenne, faisceau hertzien, feu d’obstacle rouge qui s’allume | ⬜ |
-| Parabole sur châssis lesté (`satellite-dish`) | 1,20 × 1,50 × 1,10 | 256 | décor | Châssis à quatre lests, mât et jambes de force, réflecteur incliné, bras et tête de réception, câble coaxial | ⬜ |
-| Paratonnerre (`lightning-rod`) | 0,30 × 2,20 × 0,30 | 114 | décor | Plot béton, mât effilé, tête à amorçage, pointe en cuivre, feuillard de descente jusqu’au toit | ⬜ |
-| Station météo (`weather-station`) | 0,70 × 2,00 × 0,70 | 464 | voyant (`lamp`) | Trépied, anémomètre à coupelles, girouette, abri à coupelles, pluviomètre, petit panneau solaire, enregistreur à afficheur « 12 » | ⬜ |
-| Panneau solaire sur châssis (`solar-panel`) | 1,70 × 1,00 × 1,10 | 142 | décor | Module incliné à cellules quadrillées, cadres en A sur bacs lestés, boîte de jonction et câble | ⬜ |
-| Onduleur solaire mural (`solar-inverter`) | 0,45 × 0,55 × 0,20 | 248 | voyant (`lamp`) | Boîtier à ailettes, afficheur « 3.2 » et trois voyants qui s’allument, sectionneur rouge sur fond jaune, presse-étoupes et gaines | ⬜ |
-| Groupe de climatisation de toiture (`rooftop-ac-unit`) | 1,60 × 1,10 × 0,90 | 358 | décor | Caisson sur longrines, batteries à ailettes, deux ventilateurs grillagés sur le dessus, coffret électrique étiqueté, liaisons frigorifiques | ⬜ |
-| Ventilation champignon (`mushroom-vent`) | 0,50 × 0,70 × 0,50 | 222 | décor | Bavette en plomb, conduit, grillage, quatre entretoises, chapeau conique | ⬜ |
-| Lanterneau (`skylight-dome`) | 1,10 × 0,55 × 1,10 | 66 | décor | Relevé d’étanchéité, costière, dôme opale à deux pans, vérin d’ouverture, étiquette | ⬜ |
-| Réservoir d’eau sur pylône (`water-tower`) | 1,30 × 2,60 × 1,30 | 430 | décor | Quatre pieds contreventés, plancher, cuve cerclée à toit conique, échelle, jauge graduée à flotteur orange, descente | ⬜ |
-| Passerelle de franchissement (`roof-walkway`) | 2,00 × 1,20 × 0,80 | 388 | décor | Deux volées de trois marches, palier au-dessus de deux tuyaux, limons, garde-corps jaunes des deux côtés | ⬜ |
-| Souche de cheminée en briques (`brick-chimney`) | 0,70 × 1,40 × 0,70 | 208 | décor | Bavette en plomb, briques à joints décalés, chapeau béton, deux mitrons en terre cuite noircis | ⬜ |
-| Exutoire de désenfumage (`smoke-vent`) | 1,00 × 0,80 × 1,00 | 100 | décor | Costière à bandeau rouge, capot ouvert sur sa charnière arrière, deux vérins à gaz, intérieur noir | ⬜ |
-| Ligne de vie (`lifeline`) | 2,40 × 0,60 × 0,25 | 218 | décor | Trois potelets sur platines, câble acier, absorbeur jaune, coulisseau et longe orange, plaque de point d’ancrage | ⬜ |
-| Tour aéroréfrigérante (`cooling-tower`) | 1,30 × 2,00 × 1,30 | 264 | décor | Socle, persiennes d’entrée d’air sur quatre côtés, porte de visite, virole de ventilateur grillagée, tuyaux d’eau | ⬜ |
-| Enseigne lumineuse de toit (`rooftop-sign`) | 2,60 × 1,30 × 0,50 | 114 | voyant (`lamp`) | Charpente sur lests, caisson noir, lettres « AGI-R » qui s’allument | ⬜ |
-| Gouttière et descente d’eau (`downpipe`) | 0,35 × 2,40 × 0,30 | 210 | décor | Bandeau, gouttière, col de cygne, descente à trois colliers, dauphin et dalle de rejet | ⬜ |
-| Pigeons (`pigeons`) | 0,90 × 0,30 × 0,50 | 455 | décor | Deux pigeons debout et un tassé, cou irisé, fientes | ⬜ |
-| Armoire technique extérieure (`outdoor-cabinet`) | 0,80 × 1,50 × 0,45 | 126 | voyant (`lamp`) | Socle béton, deux portes à ouïes et poignées, auvent, plaque « 12 », pictogramme électrique, trois voyants qui s’allument, gaine | ⬜ |
-| Manche à air (`windsock`) | 1,40 × 2,20 × 0,50 | 240 | décor | Platine, mât, potence et manche à bandes orange et blanches qui retombe légèrement | ⬜ |
+| Antenne relais (`relay-antenna`) | 0,90 × 3,20 × 0,90 | 456 | voyant (`lamp`) | Pylône en treillis sur plots béton, trois panneaux d’antenne, faisceau hertzien, feu d’obstacle rouge qui s’allume | ✅ |
+| Parabole sur châssis lesté (`satellite-dish`) | 1,20 × 1,50 × 1,10 | 256 | décor | Châssis à quatre lests, mât et jambes de force, réflecteur incliné, bras et tête de réception, câble coaxial | ✅ |
+| Paratonnerre (`lightning-rod`) | 0,30 × 2,20 × 0,30 | 114 | décor | Plot béton, mât effilé, tête à amorçage, pointe en cuivre, feuillard de descente jusqu’au toit | ✅ |
+| Station météo (`weather-station`) | 0,70 × 2,00 × 0,70 | 464 | voyant (`lamp`) | Trépied, anémomètre à coupelles, girouette, abri à coupelles, pluviomètre, petit panneau solaire, enregistreur à afficheur « 12 » | ✅ |
+| Panneau solaire sur châssis (`solar-panel`) | 1,70 × 1,00 × 1,10 | 142 | décor | Module incliné à cellules quadrillées, cadres en A sur bacs lestés, boîte de jonction et câble | ✅ |
+| Onduleur solaire mural (`solar-inverter`) | 0,45 × 0,55 × 0,20 | 248 | voyant (`lamp`) | Boîtier à ailettes, afficheur « 3.2 » et trois voyants qui s’allument, sectionneur rouge sur fond jaune, presse-étoupes et gaines | ✅ |
+| Groupe de climatisation de toiture (`rooftop-ac-unit`) | 1,60 × 1,10 × 0,90 | 358 | décor | Caisson sur longrines, batteries à ailettes, deux ventilateurs grillagés sur le dessus, coffret électrique étiqueté, liaisons frigorifiques | ✅ |
+| Ventilation champignon (`mushroom-vent`) | 0,50 × 0,70 × 0,50 | 222 | décor | Bavette en plomb, conduit, grillage, quatre entretoises, chapeau conique | ✅ |
+| Lanterneau (`skylight-dome`) | 1,10 × 0,55 × 1,10 | 66 | décor | Relevé d’étanchéité, costière, dôme opale à deux pans, vérin d’ouverture, étiquette | ✅ |
+| Réservoir d’eau sur pylône (`water-tower`) | 1,30 × 2,60 × 1,30 | 430 | décor | Quatre pieds contreventés, plancher, cuve cerclée à toit conique, échelle, jauge graduée à flotteur orange, descente | ✅ |
+| Passerelle de franchissement (`roof-walkway`) | 2,00 × 1,20 × 0,80 | 388 | décor | Deux volées de trois marches, palier au-dessus de deux tuyaux, limons, garde-corps jaunes des deux côtés | ✅ |
+| Souche de cheminée en briques (`brick-chimney`) | 0,70 × 1,40 × 0,70 | 208 | décor | Bavette en plomb, briques à joints décalés, chapeau béton, deux mitrons en terre cuite noircis | ✅ |
+| Exutoire de désenfumage (`smoke-vent`) | 1,00 × 0,80 × 1,00 | 100 | décor | Costière à bandeau rouge, capot ouvert sur sa charnière arrière, deux vérins à gaz, intérieur noir | ✅ |
+| Ligne de vie (`lifeline`) | 2,40 × 0,60 × 0,25 | 218 | décor | Trois potelets sur platines, câble acier, absorbeur jaune, coulisseau et longe orange, plaque de point d’ancrage | ✅ |
+| Tour aéroréfrigérante (`cooling-tower`) | 1,30 × 2,00 × 1,30 | 264 | décor | Socle, persiennes d’entrée d’air sur quatre côtés, porte de visite, virole de ventilateur grillagée, tuyaux d’eau | ✅ |
+| Enseigne lumineuse de toit (`rooftop-sign`) | 2,60 × 1,30 × 0,50 | 114 | voyant (`lamp`) | Charpente sur lests, caisson noir, lettres « AGI-R » qui s’allument | ❌ retiré |
+| Gouttière et descente d’eau (`downpipe`) | 0,35 × 2,40 × 0,30 | 210 | décor | Bandeau, gouttière, col de cygne, descente à trois colliers, dauphin et dalle de rejet | ✅ |
+| Pigeons (`pigeons`) | 0,90 × 0,30 × 0,50 | 455 | décor | Deux pigeons debout et un tassé, cou irisé, fientes | ❌ retiré |
+| Armoire technique extérieure (`outdoor-cabinet`) | 0,80 × 1,50 × 0,45 | 126 | voyant (`lamp`) | Socle béton, deux portes à ouïes et poignées, auvent, plaque « 12 », pictogramme électrique, trois voyants qui s’allument, gaine | ✅ |
+| Manche à air (`windsock`) | 1,40 × 2,20 × 0,50 | 240 | décor | Platine, mât, potence et manche à bandes orange et blanches qui retombe légèrement | ❌ retiré |
 
-Total du lot : 5 079 triangles pour vingt modèles, 254 en moyenne ; le plus lourd est la station météo (464, sous le budget de 600).
+Total du lot : 5 079 triangles pour vingt modèles, 254 en moyenne ; le plus lourd est la station météo (464  sous le budget de 600). Après revue : dix-sept modèles  4 270 triangles.
 
 Placement dans le Studio :
 
 - Au mur : onduleur solaire, gouttière et descente d’eau.
 
-Supports d’indices : afficheurs de la station météo (12) et de l’onduleur (3.2), plaque « 12 » de l’armoire, niveau de la jauge du réservoir, sens de la manche à air et de la girouette, lettres de l’enseigne, voyants de l’armoire et de l’onduleur.
+Supports d’indices : afficheurs de la station météo (12) et de l’onduleur (3.2), plaque « 12 » de l’armoire, niveau de la jauge du réservoir, sens de la girouette, voyants de l’armoire et de l’onduleur.
 
 Limites du lot 20 :
 
-- Rien ne tourne ni ne bat au vent ; le capot de l’exutoire est figé ouvert.
+- Rien ne tourne ; le capot de l’exutoire est figé ouvert.
 - Dôme du lanterneau opaque, sans vitre ; pas de ciel ni de sol de toiture fournis.
 
 ## Pistes pour les lots suivants
@@ -818,7 +818,7 @@ Proposées au concepteur le 2026-12-03, en plus de sa liste ci-dessous. Celles q
 | Échelle du robot | Seuil de porte et rampe, cale de porte, gaine de ventilation praticable, rideau à lanières (retiré au lot 11) | rampe et passage à créer |
 | Structure | Cloison vitrée à store, garde-corps, passerelle en caillebotis, porte coupe-feu à hublot, fenêtre murée | décor ; transparence à vérifier |
 | Abandon | Lierre, toiles d’araignée, éclats de verre, étagère renversée, feuilles mortes, écran fissuré, flaque | décor ; jamais devant un indice |
-| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (lot 20) | décor, voyant pour la lampe |
+| Autres pièces | Infirmerie (lit, pied à perfusion, civière, trousse murale : ✅ lot 6), sanitaires (lavabo, banc), serre (semis, lampe horticole, arrosoir, enrouleur : ✅ lot 16 ; hydroponie : ✅ lot 17), dortoir et buanderie (✅ lot 18), salle de contrôle et poste de sécurité (✅ lot 19), toit et extérieur technique (✅ lot 20) | décor, voyant pour la lampe |
 | Plus tard | Aquarium | réfraction (docs/27) |
 
 ## Lots suivants : à créer
