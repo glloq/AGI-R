@@ -469,7 +469,7 @@ Non commencés après ce lot : A10, A13, B5, B8 à B10, C3 à C7, C9, D3 à D6, 
 
 ## 19. Ce qui a été fait ensuite : AT-20, le pont avec « Animer » (F4, reste d'AT-4)
 
-Troisième et dernier lot de la finalisation annoncée au § 18. Les deux ateliers se partagent un sujet — une animation et ce qui la déclenche — mais on ne passait de l'un à l'autre que par la barre du haut, en retrouvant soi-même l'animation ou le bloc de l'autre côté. Mode d'emploi : [guide](42-guide-automatiser.md#passer-à-animer-et-en-revenir). Essais et mesures : [STATUS](STATUS.md). Pas d'ADR : aucun format, aucune interface du moteur ne change, et rien n'est retiré.
+Troisième et dernier lot de la finalisation annoncée au § 18. Les deux ateliers se partagent un sujet — une animation et ce qui la déclenche — mais on ne passait de l'un à l'autre que par la barre du haut, en retrouvant soi-même l'animation ou le bloc de l'autre côté. Mode d'emploi : [guide](42-guide-automatiser.md#passer-à--animer--et-en-revenir). Essais et mesures : [STATUS](STATUS.md). Pas d'ADR : aucun format, aucune interface du moteur ne change, et rien n'est retiré.
 
 | Action | État | Ce qui est fait, ce qui ne l'est pas |
 |---|---|---|

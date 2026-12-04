@@ -196,7 +196,7 @@ Le bloc naît **en coulisses** (calculé, jamais dessiné en jeu), sélectionné
 
 Les blocs d'une animation (contrôleur, lecteur d'état) ne sont pas dans la palette : la phrase les pose (« Lancer… », « est terminée »).
 
-Sous les blocs de **Temps** (et tout en bas de **+ Bloc**), une ligne rappelle qu'un **enchaînement** — faire, attendre, faire — n'est pas un bloc : il s'écrit dans « Animer », et une règle « Quand … alors lancer … » le déclenche d'ici. Son bouton y mène ([Passer à « Animer » et en revenir](#passer-à-animer-et-en-revenir)).
+Sous les blocs de **Temps** (et tout en bas de **+ Bloc**), une ligne rappelle qu'un **enchaînement** — faire, attendre, faire — n'est pas un bloc : il s'écrit dans « Animer », et une règle « Quand … alors lancer … » le déclenche d'ici. Son bouton y mène ([Passer à « Animer » et en revenir](#passer-à--animer--et-en-revenir)).
 
 ### Les blocs de temps, de mémoire et de nombres, en détail
 
