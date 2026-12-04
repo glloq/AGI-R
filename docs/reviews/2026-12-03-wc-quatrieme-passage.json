@@ -1,0 +1,18 @@
+{
+  "batch": "decor-10-13d",
+  "round": 4,
+  "date": "2026-12-03",
+  "commit": "ba7f678",
+  "source": "https://claude.ai/artifact/9y4qVwKSY9CgizQbQwyps2 (collection verdicts-decor-10-13d)",
+  "models": {
+    "kit-toilet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-spare-track": {
+      "status": "ok",
+      "note": "",
+      "answer": "Aucun verdict saisi sur la page ; validée par le message du concepteur « tout ok » (2026-12-03)."
+    }
+  }
+}

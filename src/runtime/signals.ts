@@ -48,7 +48,7 @@ const operators: OperatorTable = {
   compare: (comparison, read, wired) => {
     const value = read('in');
     if (typeof value !== 'number') return false;
-    // A second number linked: it takes the place of the value written in the block (v28).
+    // A second number linked: it takes the place of the value written in the block (v32).
     if (wired('with') && comparesWith(comparison.mode)) {
       const other = read('with');
       return typeof other === 'number' && compareNumber({ ...comparison, value: other } as Comparison, value);

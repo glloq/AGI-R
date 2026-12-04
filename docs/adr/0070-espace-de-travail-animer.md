@@ -1,4 +1,4 @@
-# ADR 0064 — Mode « Animer » : un espace de travail dans le Lab, des usages déduits
+# ADR 0070 — Mode « Animer » : un espace de travail dans le Lab, des usages déduits
 
 Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel) ; non qualifié matériel ; aucun auteur humain ne l'a encore essayé.
 

@@ -1,6 +1,6 @@
 # 39 — Atelier d'animation, de séquences et de cinématiques (lots AN-00 à AN-16)
 
-Date : 2026-12-03 ; fenêtre du mode réorganisée le 2026-12-04 (§ 10 à 10.4, [ADR 0064](adr/0064-espace-de-travail-animer.md)). Contrats en vigueur que ce document précise sans les remplacer : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [14 Chargement adaptatif](14-adaptive-loading.md), [15 Objectifs du bac à sable](15-sandbox-objectives.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [37 Modèles importés](37-modeles-importes.md). Décision : [ADR 0062](adr/0062-atelier-animation.md). Guide d'auteur : [40 Guide des animations](40-guide-animations.md).
+Date : 2026-12-03 ; fenêtre du mode réorganisée le 2026-12-04 (§ 10 à 10.4, [ADR 0070](adr/0070-espace-de-travail-animer.md)). Contrats en vigueur que ce document précise sans les remplacer : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [14 Chargement adaptatif](14-adaptive-loading.md), [15 Objectifs du bac à sable](15-sandbox-objectives.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [37 Modèles importés](37-modeles-importes.md). Décision : [ADR 0062](adr/0062-atelier-animation.md). Guide d'auteur : [40 Guide des animations](40-guide-animations.md).
 
 État : **implémenté et testé** (unitaire, intégration, navigateur en rendu logiciel). **Rien n'est qualifié sur matériel** : ce conteneur n'a ni carte graphique ni ancien PC. Les mesures du § 12 disent pour chacune d'où elle vient.
 
@@ -455,7 +455,7 @@ Limites inchangées : une piste « Robot » par animation, 32 actions au plus ; 
 
 ### 10.4 Une page à part pour les animations : les voies possibles
 
-Demande du concepteur : comment disposer d'une page propre à la gestion des animations. Cinq voies, de la moins à la plus coûteuse ; le détail et le choix sont dans l'[ADR 0064](adr/0064-espace-de-travail-animer.md).
+Demande du concepteur : comment disposer d'une page propre à la gestion des animations. Cinq voies, de la moins à la plus coûteuse ; le détail et le choix sont dans l'[ADR 0070](adr/0070-espace-de-travail-animer.md).
 
 | Voie | Ce que c'est | État |
 |---|---|---|

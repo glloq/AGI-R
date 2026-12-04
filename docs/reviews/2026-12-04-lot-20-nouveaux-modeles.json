@@ -1,0 +1,89 @@
+{
+  "batch": "decor-20",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "c7277f5",
+  "source": "https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi (collection verdicts-decor-20)",
+  "models": {
+    "kit-brick-chimney": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-cooling-tower": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-downpipe": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lifeline": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lightning-rod": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-mushroom-vent": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-outdoor-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pigeons": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-relay-antenna": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-roof-walkway": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rooftop-ac-unit": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rooftop-sign": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    },
+    "kit-satellite-dish": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-skylight-dome": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-smoke-vent": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-solar-inverter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-solar-panel": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-water-tower": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-weather-station": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-windsock": {
+      "status": "remove",
+      "note": "« À retirer » sans commentaire ; retiré du kit."
+    }
+  }
+}

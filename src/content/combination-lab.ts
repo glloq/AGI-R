@@ -3,7 +3,7 @@ import { roomSchema, type Room } from './room';
 
 /**
  * Gates of more than two inputs and the comparison of two numbers (docs/43, lot AT-12, schema
- * v28). West: three switches feed three gates at once — two of the three light a lamp (« au
+ * v32). West: three switches feed three gates at once — two of the three light a lamp (« au
  * moins 2 »), exactly one lights another (« une seule »), all three open the door (« toutes »).
  * East: a step button against a threshold that a switch moves from 2 to 3 — the lamp lights
  * when the button gives at least as much as the threshold (a comparator fed two numbers).

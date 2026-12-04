@@ -1,0 +1,266 @@
+import { kitAssetFits, kitAssets, type KitAssetId } from './asset-kit';
+import type { Mechanism } from './room';
+
+type MechanismType = Mechanism['type'];
+
+/*
+ * The catalogue of AGI-R Studio as data (docs/engine/31): every element the author can add, in
+ * families (chips), sections (folding headings) and variant groups (one picture, the variants
+ * behind a « +N » badge). Decor is sorted by room; a function filter cuts across rooms. The order
+ * of the lists is the order on screen. `tests/catalog-sections.test.ts` checks that every palette
+ * entry appears exactly once (or is listed as hidden, a duplicate of another entry).
+ */
+
+/** An entry is a palette value (`switch`, `kit:table`, …) or a group of variants, the first shown. */
+export type CatalogItem = string | readonly [string, ...string[]];
+
+export interface CatalogSection {
+  readonly id: string;
+  readonly label: string;
+  readonly items: readonly CatalogItem[];
+}
+
+export interface CatalogFamily {
+  readonly id: string;
+  readonly label: string;
+  readonly sections: readonly CatalogSection[];
+}
+
+const kit = (...ids: KitAssetId[]) => ids.map(id => `kit:${id}`);
+const group = (...values: [string, ...string[]]) => values as readonly [string, ...string[]];
+const prefab = (...keys: string[]) => keys.map(key => `prefab:${key}`);
+const kits = (...ids: [KitAssetId, ...KitAssetId[]]) => group(...(kit(...ids) as [string, ...string[]]));
+
+export const catalogFamilies: readonly CatalogFamily[] = [
+  {
+    id: 'construction', label: 'Construction', sections: [
+      { id: 'volumes', label: 'Volumes et sols', items: ['block', 'surfaced-block', 'partition', group('ramp', 'kit:ramp'), group('stairs', 'kit:stairs'), 'bank', 'bump', 'jump-step', kits('platform-block', 'platform-plate')] },
+      { id: 'structure', label: 'Structure', items: [kits('pillar', 'steel-column'), kits('girder', 'truss-beam'), ...kit('guard-rail', 'safety-fence'), kits('ladder', 'cage-ladder'), ...kit('floor-grating', 'roof-walkway', 'industrial-window', 'skylight-dome')] },
+      { id: 'reseaux', label: 'Tuyaux, gaines et câbles', items: [kits('pipe-vertical', 'pipe-horizontal', 'pipe-elbow', 'pipe-tee', 'pipe-flange'), kits('duct-straight', 'duct-elbow'), ...kit('cable-tray', 'hanging-cables', 'cable-protector', 'vent', 'extractor-fan', 'dry-riser', 'downpipe')] },
+    ],
+  },
+  {
+    id: 'doors', label: 'Portes', sections: [
+      { id: 'battantes', label: 'Portes battantes', items: [kits('swing-door', 'porthole-door', 'wooden-door', 'low-gate'), kits('bulkhead-door', 'cold-room-door', 'vault-door')] },
+      { id: 'coulissantes', label: 'Portes coulissantes', items: [kits('glass-door', 'fire-door', 'barn-door', 'cell-bars'), kits('elevator-leaf', 'elevator-doors'), 'kit:safe-door', 'slider'] },
+      { id: 'levantes', label: 'Portes qui montent', items: [group('door', 'kit:airlock-door', 'kit:rollup-door', 'kit:portcullis'), kits('robot-flap', 'vent-cover')] },
+      { id: 'basculantes', label: 'Trappes, barrières et pont-levis', items: [kits('tilt-hatch', 'floor-hatch'), 'kit:drawbridge', kits('barrier-arm', 'barrier-post'), 'kit:boom-barrier', 'kit:turnstile'] },
+      { id: 'passages', label: 'Encadrements et passages', items: ['exit', kits('door-frame', 'airlock-frame'), ...kit('door-rail', 'airlock-panel', 'door-threshold', 'door-wedge', 'bricked-doorway', 'pass-through-hatch', 'elevator-landing', 'wall-hatch', 'safe-body')] },
+    ],
+  },
+  {
+    id: 'controls', label: 'Commandes', sections: [
+      { id: 'boutons', label: 'Boutons et interrupteurs', items: [group('switch', 'kit:wall-switch', 'kit:emergency-stop'), group('timed-button', 'kit:wall-button', 'kit:door-opener'), 'counter', 'step-button', 'selector'] },
+      { id: 'leviers', label: 'Leviers et manivelles', items: ['lever', group('crank', 'kit:padlock-dial'), 'gear', 'kit:padlock-body'] },
+      { id: 'claviers', label: 'Claviers, terminaux et consoles', items: [group('terminal', 'kit:digicode'), group('keypad', 'kit:keypad'), 'ai-console'] },
+      { id: 'sol', label: 'Plaques, zones et blocs', items: ['plate', 'weight-plate', 'zone', 'push-block', 'lift', 'conveyor'] },
+      { id: 'capteurs', label: 'Caméras et capteurs', items: ['security-camera', 'kit:camera-bracket', 'facing-sensor', 'kit:badge-reader'] },
+      { id: 'annonces', label: 'Haut-parleurs', items: [group('speaker', 'kit:pa-horn', 'kit:ceiling-speaker', 'kit:intercom')] },
+      { id: 'objets', label: 'Objets à prendre et socles', items: ['module', 'portable', group('floppy', 'photo-floppy'), ...kit('fuse', 'fuse-box', 'screw-socket', 'access-card')] },
+    ],
+  },
+  {
+    id: 'logic', label: 'Logique', sections: [
+      { id: 'portes-logiques', label: 'Portes logiques', items: ['and', 'or', 'xor', 'not', 'boolean-select'] },
+      { id: 'memoire', label: 'Mémoire et temps', items: ['latch', 'signal-timer', 'tick-delay', 'sequence', 'count'] },
+      { id: 'nombres', label: 'Nombres', items: ['compare', 'sum', 'number-select', 'to-number'] },
+      { id: 'jeu', label: 'État du jeu', items: ['game-state'] },
+      { id: 'voyants', label: 'Voyants', items: ['lamp'] },
+    ],
+  },
+  {
+    id: 'light', label: 'Lumière, optique', sections: [
+      { id: 'eclairage', label: 'Éclairage', items: ['ceiling-light', 'spot-light', 'kit:uv-lamp', 'light-sensor'] },
+      { id: 'miroirs', label: 'Miroirs', items: [group('mirror', 'mirror-concave', 'mirror-convex'), 'gimbal-mirror', 'portable-mirror'] },
+      { id: 'lentilles', label: 'Lentilles, filtres et prismes', items: [group('lens-convex', 'lens-concave', 'lens-cylinder'), 'portable-lens', 'optical-filter', 'diaphragm', 'beam-splitter', 'prism'] },
+      { id: 'banc', label: 'Banc optique', items: ['optical-carriage', ...kit('optical-rail', 'optical-table', 'lens-mount')] },
+      { id: 'rayons', label: 'Rayons, projecteurs et détecteurs', items: [group('laser', 'projector'), 'photo-projector', 'receiver', 'photo-matrix'] },
+    ],
+  },
+  {
+    id: 'displays', label: 'Indices', sections: [
+      { id: 'indices', label: 'Indices', items: ['decal', 'document', 'photo', 'plan', group('poster', 'painting'), ...kit('instant-photo', 'sticky-note', 'researcher-notebook', 'investigation-board')] },
+      { id: 'signaletique', label: 'Signalétique', items: [...kit('sign', 'exit-sign', 'danger-sign', 'evacuation-plan', 'room-plate', 'restroom-sign', 'directory-totem'), kits('floor-arrow', 'floor-tape')] },
+      { id: 'tableaux', label: 'Tableaux et calendriers', items: [kits('whiteboard', 'corkboard'), kits('wall-calendar', 'planning-board'), 'kit:periodic-table', 'kit:eye-chart', 'kit:menu-board', 'kit:flipchart'] },
+    ],
+  },
+  {
+    id: 'decor', label: 'Décor', sections: [
+      { id: 'partout', label: 'Partout', items: [
+        kits('cargo-crate', 'smashed-crate'), kits('cardboard-box', 'stacked-boxes'), kits('barrel', 'leaking-barrel'), 'kit:pallet', kits('plant', 'plant-snake', 'plant-cactus'),
+        'kit:trash-bin', kits('clock', 'alarm-clock'), 'kit:traffic-cone', kits('chain-posts', 'site-barrier'), 'kit:fire-extinguisher', 'kit:rotating-beacon', 'kit:floor-nightlight',
+        ...kit('umbrella', 'backpack', 'suitcases', 'mop-bucket', 'cleaning-cart', 'cast-iron-radiator', 'wall-ac', 'pedestal-fan', 'fan', 'manhole-cover', 'drain-grate', 'entrance-mat', 'rug'),
+      ] },
+      { id: 'bureau', label: 'Bureau', items: [
+        kits('desk', 'table', 'drafting-table'), kits('office-chair', 'chair'), kits('desk-lamp', 'architect-lamp'), kits('monitor', 'computer-tower'), 'kit:printer', 'kit:photocopier', 'kit:fax-machine', 'kit:shredder',
+        kits('filing-cabinet', 'tambour-cabinet'), kits('bookcase', 'binder-shelf'), 'kit:shelf', 'kit:locker', 'kit:office-safe', 'kit:coat-rack', 'kit:letter-tray', 'kit:typewriter', 'kit:rubber-stamp',
+        kits('file-stack', 'book-stack'), 'kit:desk-phone', 'kit:desk-globe', 'kit:mug', kits('dictaphone', 'cassette-recorder'), 'kit:shortwave-radio', 'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet',
+      ] },
+      { id: 'archives', label: 'Archives et courrier', items: ['kit:mobile-shelving', 'kit:archive-boxes', 'kit:card-catalog', 'kit:pigeonhole-rack', 'kit:microfiche-reader', 'kit:archive-cart', 'kit:pneumatic-station', 'kit:staff-mailboxes'] },
+      { id: 'accueil', label: 'Accueil et réunion', items: [
+        'kit:reception-counter', 'kit:visitor-register', 'kit:ticket-dispenser', 'kit:queue-display', 'kit:switchboard', kits('waiting-bench', 'sofa', 'armchair'), 'kit:coffee-table',
+        'kit:brochure-rack', 'kit:umbrella-stand', 'kit:logo-wall', 'kit:site-model', 'kit:trophy-cabinet', kits('conference-table', 'meeting-chair'), 'kit:lectern', 'kit:carafe-tray',
+        kits('video-conference-screen', 'tv-stand'), kits('ceiling-projector', 'overhead-projector'), 'kit:room-booking-panel',
+      ] },
+      { id: 'pause', label: 'Cuisine, cantine et pause', items: [
+        'kit:kitchen-counter', 'kit:fridge', 'kit:microwave', 'kit:coffee-machine', 'kit:vending-machine', 'kit:water-cooler', 'kit:drink-dispenser', kits('canteen-table', 'stacked-chairs'),
+        'kit:serving-counter', kits('tray-stack', 'meal-tray'), 'kit:tray-return', 'kit:cutlery-station', 'kit:industrial-stove', 'kit:range-hood', 'kit:stockpot', 'kit:dishwasher-hood', 'kit:prep-table',
+        'kit:dry-store-shelf', 'kit:bread-crates', 'kit:pan-rack', 'kit:gastronorm-trolley', 'kit:waste-sorting', 'kit:thermos', kits('chessboard', 'playing-cards'), 'kit:dartboard', 'kit:boombox',
+      ] },
+      { id: 'labo', label: 'Laboratoire', items: [
+        'kit:lab-bench', 'kit:lab-stool', 'kit:fume-hood', 'kit:glovebox', 'kit:centrifuge', 'kit:incubator', 'kit:autoclave', 'kit:microscope', 'kit:precision-balance', 'kit:stirrer-hotplate',
+        'kit:distillation-setup', 'kit:bunsen-burner', kits('beaker-rack', 'test-tube-rack', 'pipette-stand'), kits('specimen-jars', 'petri-dishes'), 'kit:nitrogen-dewar', 'kit:chemical-cabinet',
+        'kit:safety-shower', 'kit:lab-coat', 'kit:photo-enlarger', 'kit:developing-trays', 'kit:drying-line', 'kit:safelight',
+      ] },
+      { id: 'infirmerie', label: 'Infirmerie', items: [
+        'kit:hospital-bed', 'kit:stretcher', 'kit:wheelchair', 'kit:iv-stand', 'kit:patient-monitor', 'kit:defibrillator', 'kit:exam-lamp', 'kit:treatment-cart', kits('first-aid-cabinet', 'medicine-cabinet'),
+        'kit:folding-screen', 'kit:medical-scale', 'kit:xray-viewer', 'kit:hand-basin', 'kit:medical-waste-bin', 'kit:oxygen-cylinder', kits('stethoscope', 'pill-bottles'), 'kit:crutches',
+      ] },
+      { id: 'sanitaires', label: 'Sanitaires', items: [kits('toilet', 'toilet-cubicle'), 'kit:urinal', 'kit:sink-counter', 'kit:shower-stall', 'kit:changing-bench', 'kit:hand-dryer', kits('towel-dispenser', 'soap-dispenser')] },
+      { id: 'dortoir', label: 'Dortoir et buanderie', items: [
+        kits('bunk-bed', 'camp-bed'), 'kit:wardrobe', 'kit:nightstand', 'kit:dresser', 'kit:footlocker', 'kit:shoe-rack', kits('washing-machine', 'tumble-dryer'), 'kit:laundry-sink', 'kit:ironing-board',
+        kits('laundry-hamper', 'laundry-cart'), 'kit:drying-rack', 'kit:clothes-rail', 'kit:folded-linen', 'kit:detergent-shelf', 'kit:vacuum-cleaner', 'kit:laundry-chute', 'kit:lost-and-found',
+      ] },
+      { id: 'atelier', label: 'Atelier et outillage', items: [
+        'kit:workbench', 'kit:bench-vise', 'kit:tool-pegboard', 'kit:toolbox', kits('hammer', 'adjustable-wrench', 'screwdriver'), 'kit:drill-press', 'kit:welding-cart', 'kit:hand-truck', 'kit:stepladder',
+        'kit:storage-rack', 'kit:cable-reel', kits('jerrycan', 'gas-bottle'), 'kit:soldering-station', 'kit:magnifier-lamp', kits('multimeter', 'oscilloscope'), kits('card-rack', 'circuit-card'), 'kit:power-strip', 'kit:cable-coil',
+      ] },
+      { id: 'technique', label: 'Électricité et machines', items: [
+        'kit:generator', 'kit:transformer', 'kit:battery-rack', 'kit:ups-unit', kits('breaker-panel', 'junction-box'), 'kit:electric-meter', 'kit:disconnect-switch', 'kit:industrial-socket', 'kit:patch-panel',
+        kits('server-rack', 'tape-drive'), 'kit:tank', 'kit:compressor', 'kit:pump', 'kit:boiler', 'kit:valve', 'kit:pressure-gauge', 'kit:belt-drive', 'kit:electric-winch', 'kit:chain-hoist',
+        'kit:motorized-valve', 'kit:centrifugal-fan', 'kit:cam-timer', 'kit:mechanical-counter',
+      ] },
+      { id: 'robotique', label: 'Robotique', items: [
+        kits('old-robot', 'robot-head'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers', 'kit:robot-arm', kits('agv', 'robot-vacuum'), kits('drone', 'quadruped'),
+        kits('servo-motor', 'battery-pack'), kits('lidar-scanner', 'vision-camera'), 'kit:teach-pendant', 'kit:robot-controller', 'kit:ai-compute-rack', 'kit:printer-3d', 'kit:calibration-target',
+        kits('parts-bin', 'robot-parts-bin'), kits('spare-track', 'eye-tray'), 'kit:robot-crate', kits('test-track', 'track-marks'),
+      ] },
+      { id: 'serre', label: 'Serre et hydroponie', items: [
+        'kit:grow-shelf', 'kit:grow-lamp', 'kit:hydroponic-rack', 'kit:nft-table', 'kit:dwc-raft-bed', 'kit:aeroponic-tower', 'kit:ebb-flow-table', 'kit:germination-cabinet', kits('seedling-tray', 'microgreens-trays'),
+        'kit:tray-seeder', 'kit:rockwool-pallet', kits('tomato-plant', 'strawberry-gutter'), 'kit:mushroom-rack', kits('terracotta-pots', 'soil-bags'), 'kit:raised-bed', 'kit:potting-bench', 'kit:watering-can',
+        'kit:hose-reel', 'kit:garden-tools-rack', 'kit:wheelbarrow', 'kit:compost-bin', 'kit:rain-barrel', 'kit:seed-cabinet', kits('nutrient-tank', 'ibc-tank'), 'kit:water-chiller', 'kit:uv-filter-skid',
+        'kit:ph-meter', 'kit:climate-controller', 'kit:greenhouse-fan', 'kit:irrigation-manifold', kits('harvest-cart', 'plant-trolley'), 'kit:harvest-crates',
+      ] },
+      { id: 'securite', label: 'Sécurité et contrôle', items: [
+        'kit:monitor-wall', 'kit:supervision-desk', 'kit:control-console', 'kit:mimic-board', 'kit:radio-rack', kits('radio-charger', 'headset'), kits('cctv-camera', 'dome-camera'), 'kit:strobe-siren',
+        'kit:fire-alarm-panel', 'kit:hotline-phone', 'kit:patrol-clipboard', 'kit:metal-detector', 'kit:xray-scanner', 'kit:guard-booth', 'kit:site-map-table',
+      ] },
+      { id: 'exterieur', label: 'Toit et extérieur', items: [
+        kits('relay-antenna', 'satellite-dish'), 'kit:lightning-rod', 'kit:weather-station', kits('solar-panel', 'solar-inverter'), 'kit:rooftop-ac-unit', kits('mushroom-vent', 'smoke-vent'),
+        'kit:water-tower', 'kit:brick-chimney', 'kit:lifeline', 'kit:cooling-tower', 'kit:outdoor-cabinet',
+      ] },
+      { id: 'abandon', label: 'Abandon', items: [kits('rubble-pile', 'fallen-ceiling-tile'), kits('broken-glass', 'puddle'), 'kit:scattered-papers', kits('ivy-wall', 'weeds-tuft'), 'kit:cobweb', 'kit:hanging-neon'] },
+    ],
+  },
+  {
+    id: 'assemblies', label: 'Assemblages', sections: [
+      { id: 'portes', label: 'Portes prêtes', items: [...prefab('door-office', 'door-double', 'door-auto-glass', 'door-barn', 'door-cell', 'door-vault', 'door-bulkhead', 'door-rollup', 'door-fire', 'door-gate', 'door-cold-room', 'door-airlock', 'door-elevator', 'door-portcullis', 'barrier-gate', 'door-drawbridge', 'hatch-tilt', 'gate', 'robot-flap', 'vent-passage', 'low-passage')] },
+      { id: 'enigmes', label: 'Énigmes de porte', items: [...prefab('door-key', 'key-lock', 'code-safe', 'model-safe', 'combination-padlock', 'door-fuse', 'door-pattern', 'door-crate', 'weighted-gate', 'transmission', 'door-photocell', 'door-scanner', 'camera-corridor', 'camera-breaker', 'printer-code', 'intercom-code', 'pa-tune', 'speaker-order', 'console')] },
+      { id: 'optique', label: 'Optique et indices visuels', items: [...prefab('filter', 'photo-lock', 'moire', 'cipher', 'uv-clue')] },
+      { id: 'divers', label: 'Ateliers et parcours', items: [...prefab('robot-arm-cell', 'bench', 'ramp')] },
+    ],
+  },
+];
+
+/** Palette entries that duplicate another one (the piece already shows that model, working). */
+export const hiddenEntries: readonly string[] = ['kit:wall-speaker', 'kit:security-camera', 'kit:conveyor'];
+
+/** Decor functions: a filter across rooms. Wall, ceiling and floor covers come from the placement. */
+export const decorFunctions = [
+  { id: 'meuble', label: 'Meubles' },
+  { id: 'rangement', label: 'Rangement' },
+  { id: 'appareil', label: 'Appareils' },
+  { id: 'objet', label: 'Petits objets' },
+  { id: 'plante', label: 'Plantes' },
+  { id: 'mur', label: 'Au mur' },
+  { id: 'plafond', label: 'Au plafond' },
+  { id: 'sol', label: 'Au sol (plat)' },
+] as const;
+
+export type DecorFunction = (typeof decorFunctions)[number]['id'];
+
+/**
+ * Functions given explicitly (furniture, storage, appliances, small objects, plants); every other
+ * decor entry counts as an appliance. Placement adds wall, ceiling and flat floor covers.
+ */
+const functionOf: Readonly<Record<'meuble' | 'rangement' | 'objet' | 'plante', readonly KitAssetId[]>> = {
+  meuble: [
+    'table', 'chair', 'desk', 'office-chair', 'sofa', 'armchair', 'coffee-table', 'tv-stand', 'drafting-table', 'workbench', 'reception-counter', 'waiting-bench', 'conference-table',
+    'meeting-chair', 'lectern', 'canteen-table', 'stacked-chairs', 'serving-counter', 'prep-table', 'kitchen-counter', 'lab-bench', 'lab-stool', 'hospital-bed', 'stretcher', 'wheelchair',
+    'folding-screen', 'changing-bench', 'bunk-bed', 'camp-bed', 'nightstand', 'dresser', 'ironing-board', 'potting-bench', 'raised-bed', 'supervision-desk', 'site-map-table', 'guard-booth',
+    'coat-rack', 'umbrella-stand', 'clothes-rail', 'drying-rack', 'sink-counter', 'toilet', 'toilet-cubicle', 'urinal', 'shower-stall', 'hand-basin', 'laundry-sink', 'rug', 'entrance-mat',
+  ],
+  rangement: [
+    'shelf', 'locker', 'filing-cabinet', 'tambour-cabinet', 'bookcase', 'binder-shelf', 'storage-rack', 'office-safe', 'key-cabinet', 'timecard-rack', 'letter-tray', 'mobile-shelving',
+    'archive-boxes', 'card-catalog', 'pigeonhole-rack', 'archive-cart', 'staff-mailboxes', 'brochure-rack', 'trophy-cabinet', 'dry-store-shelf', 'bread-crates', 'pan-rack', 'gastronorm-trolley',
+    'tray-stack', 'chemical-cabinet', 'first-aid-cabinet', 'medicine-cabinet', 'treatment-cart', 'wardrobe', 'footlocker', 'shoe-rack', 'laundry-hamper', 'laundry-cart', 'detergent-shelf',
+    'lost-and-found', 'tool-pegboard', 'toolbox', 'parts-bin', 'robot-parts-bin', 'robot-lockers', 'robot-crate', 'seed-cabinet', 'garden-tools-rack', 'harvest-crates', 'harvest-cart',
+    'plant-trolley', 'cargo-crate', 'smashed-crate', 'cardboard-box', 'stacked-boxes', 'pallet', 'cleaning-cart', 'suitcases', 'card-rack', 'grow-shelf', 'mushroom-rack', 'radio-charger',
+  ],
+  objet: [
+    'mug', 'thermos', 'typewriter', 'rubber-stamp', 'file-stack', 'book-stack', 'desk-phone', 'desk-globe', 'dictaphone', 'cassette-recorder', 'shortwave-radio', 'alarm-clock', 'boombox',
+    'playing-cards', 'chessboard', 'umbrella', 'backpack', 'carafe-tray', 'meal-tray', 'stockpot', 'specimen-jars', 'petri-dishes', 'beaker-rack', 'test-tube-rack', 'pipette-stand',
+    'bunsen-burner', 'stethoscope', 'pill-bottles', 'crutches', 'folded-linen', 'hammer', 'adjustable-wrench', 'screwdriver', 'jerrycan', 'gas-bottle', 'multimeter', 'circuit-card',
+    'power-strip', 'cable-coil', 'cable-reel', 'servo-motor', 'battery-pack', 'teach-pendant', 'spare-track', 'eye-tray', 'headset', 'patrol-clipboard', 'watering-can', 'ph-meter',
+    'terracotta-pots', 'soil-bags', 'seedling-tray', 'microgreens-trays', 'fire-extinguisher', 'mop-bucket', 'traffic-cone', 'trash-bin', 'lab-coat', 'scattered-papers', 'broken-glass',
+  ],
+  plante: ['plant', 'plant-snake', 'plant-cactus', 'tomato-plant', 'strawberry-gutter', 'ivy-wall', 'weeds-tuft', 'compost-bin'],
+};
+
+/** The decor function of a kit asset (furniture, storage, small object, plant, else appliance). */
+export function decorFunction(asset: KitAssetId): Exclude<DecorFunction, 'mur' | 'plafond' | 'sol'> | 'appareil' {
+  for (const [name, ids] of Object.entries(functionOf) as [keyof typeof functionOf, readonly KitAssetId[]][]) if (ids.includes(asset)) return name;
+  return 'appareil';
+}
+
+/**
+ * Kit models that work as soon as they are added (« fonctionnels à l'ajout »): doors, controls,
+ * keyboards, speakers, the UV lamp. Their default mechanism, from the prefabs that use them;
+ * door travels follow the model's reference size. Decor that may become a push block, an item or
+ * an indicator stays decor: the author gives it that role in the inspector.
+ */
+type Default = (size: readonly [number, number, number]) => Mechanism;
+const swing = (hinge: string, toward: string): Default => () => ({ type: 'door', travel: [0, 0, 0], swing: { hinge, toward } } as unknown as Mechanism);
+const slide = (sign: 1 | -1): Default => size => ({ type: 'door', travel: [sign * size[0], 0, 0] } as unknown as Mechanism);
+const rise: Default = size => ({ type: 'door', travel: [0, size[1], 0] } as unknown as Mechanism);
+const fixed = (mechanism: Record<string, unknown>): Default => () => structuredClone(mechanism) as unknown as Mechanism;
+const announcement = fixed({ type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 });
+
+export const functionalKit: Readonly<Partial<Record<KitAssetId, Default>>> = {
+  'swing-door': swing('-x', '-z'), 'porthole-door': swing('-x', '-z'), 'wooden-door': swing('-x', '-z'), 'low-gate': swing('-x', '-z'),
+  'bulkhead-door': swing('+x', '+z'), 'cold-room-door': swing('+x', '+z'), 'vault-door': swing('-x', '+z'),
+  'glass-door': slide(-1), 'fire-door': slide(-1), 'barn-door': slide(-1), 'cell-bars': slide(-1), 'elevator-leaf': slide(-1), 'elevator-doors': slide(-1), 'safe-door': slide(1),
+  'airlock-door': rise, 'rollup-door': rise, portcullis: rise, 'robot-flap': rise, 'vent-cover': rise,
+  'tilt-hatch': swing('+y', '-z'), 'floor-hatch': swing('-z', '+y'), drawbridge: swing('-y', '+z'), 'barrier-arm': swing('-x', '+y'),
+  'wall-switch': fixed({ type: 'switch', initial: false }), 'emergency-stop': fixed({ type: 'switch', initial: false }),
+  'wall-button': fixed({ type: 'timed-button', seconds: 3 }), 'door-opener': fixed({ type: 'timed-button', seconds: 6 }),
+  handwheel: fixed({ type: 'crank', axis: 'z', stops: 4 }), 'padlock-dial': fixed({ type: 'crank', axis: 'x', stops: 10 }),
+  digicode: fixed({ type: 'terminal', prompt: 'Code ?', answers: ['1234'] }), keypad: fixed({ type: 'keypad', digits: 3 }),
+  intercom: announcement, 'pa-horn': announcement, 'wall-speaker': announcement, 'ceiling-speaker': announcement,
+  'uv-lamp': fixed({ type: 'light', kind: 'point', style: 'wall', intensity: 2, range: 1.6, angle: 0.6, yaw: 0, pitch: -Math.PI / 2, on: false, shadows: false }),
+};
+
+/** Default mechanism of a kit model that works as soon as it is added, or undefined (decor). */
+export function functionalDefault(asset: KitAssetId): Mechanism | undefined {
+  return functionalKit[asset]?.(kitAssets[asset].size);
+}
+
+/** Every palette value of a catalogue item, the shown one first. */
+export const itemValues = (item: CatalogItem): readonly string[] => (typeof item === 'string' ? [item] : item);
+
+const itemOf = new Map<string, CatalogItem>(catalogFamilies.flatMap(family => family.sections.flatMap(section => section.items.flatMap(item => itemValues(item).map(value => [value, item] as const)))));
+
+/**
+ * Models the inspector offers for an entity drawn with kit model `model` (« Apparence »): its
+ * catalogue variants first, then, for a working object, every other model that fits its
+ * mechanism. Decor only swaps within its variants (any decor fits a prop: the list would be 400 long).
+ */
+export function appearanceChoices(model: KitAssetId, mechanism?: MechanismType): { readonly family: readonly KitAssetId[]; readonly others: readonly KitAssetId[] } {
+  const item = itemOf.get(`kit:${model}`);
+  const siblings = (item ? itemValues(item) : []).filter(value => value.startsWith('kit:')).map(value => value.slice(4) as KitAssetId);
+  const family = [...new Set([model, ...siblings])].filter(asset => asset === model || kitAssetFits(asset, mechanism));
+  const others = mechanism === undefined ? [] : (Object.keys(kitAssets) as KitAssetId[])
+    .filter(asset => !family.includes(asset) && kitAssetFits(asset, mechanism))
+    .sort((a, b) => kitAssets[a].label.localeCompare(kitAssets[b].label, 'fr'));
+  return { family, others };
+}

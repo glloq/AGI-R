@@ -12,6 +12,19 @@ const cache = new Map<string, string>();
 
 const empty: Room = roomSchema.parse({ schemaVersion: ROOM_SCHEMA_VERSION, id: 'thumbnail', title: 'Vignette', spawn: [0, 0, 0], entities: [], links: [] });
 
+/**
+ * A kit model's picture is drawn without the mechanism it gets once added (docs/engine/31): the
+ * same look, and the same few programs as the decor, so the pictures never compile a shader of a
+ * working object while the room is played.
+ */
+function stillPiece(value: string) {
+  const piece = createPiece(empty, value, 0, 0);
+  if (!value.startsWith('kit:') || !piece.mechanism) return piece;
+  const { mechanism: _mechanism, ...still } = piece;
+  void _mechanism;
+  return still as typeof piece;
+}
+
 /** The objects a catalogue entry would add, built with the same kit as the game. */
 function build(value: string, kit: KitLibrary): Object3D | undefined {
   const group = new Group();
@@ -21,7 +34,7 @@ function build(value: string, kit: KitLibrary): Object3D | undefined {
       .filter(entity => !['ceiling', 'south', 'east'].includes(entity.id) && entity.mechanism?.type !== 'light')
     : value.startsWith('prefab:')
     ? insertPrefab(empty, value.slice(7), [0, 0, 0]).entities
-    : [createPiece(empty, value, 0, 0)];
+    : [stillPiece(value)];
   for (const entity of entities) {
     const { object } = kit.instantiate(entity);
     object.position.set(...entity.position);

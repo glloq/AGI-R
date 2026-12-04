@@ -16,6 +16,19 @@ import { decorLot10Builders } from './assets-decor-10';
 import { decorLot11Builders } from './assets-decor-11';
 import { decorLot12Builders } from './assets-decor-12';
 import { decorLot13Builders } from './assets-decor-13';
+import { decorLot14Builders } from './assets-decor-14';
+import { decorLot15Builders } from './assets-decor-15';
+import { decorLot16Builders } from './assets-decor-16';
+import { decorLot17Builders } from './assets-decor-17';
+import { decorLot18Builders } from './assets-decor-18';
+import { decorLot19Builders } from './assets-decor-19';
+import { decorLot20Builders } from './assets-decor-20';
+import { decorLot21Builders } from './assets-decor-21';
+import { decorLot22Builders } from './assets-decor-22';
+import { decorLot23Builders } from './assets-decor-23';
+import { decorLot24Builders } from './assets-decor-24';
+import { decorLot25Builders } from './assets-decor-25';
+import { decorLot26Builders } from './assets-decor-26';
 
 export type { KitParts, KitSpec } from './parts';
 
@@ -2661,4 +2674,17 @@ export const kitBuilders: Record<KitAssetId, Builder> = {
   ...decorLot11Builders,
   ...decorLot12Builders,
   ...decorLot13Builders,
+  ...decorLot14Builders,
+  ...decorLot15Builders,
+  ...decorLot16Builders,
+  ...decorLot17Builders,
+  ...decorLot18Builders,
+  ...decorLot19Builders,
+  ...decorLot20Builders,
+  ...decorLot21Builders,
+  ...decorLot22Builders,
+  ...decorLot23Builders,
+  ...decorLot24Builders,
+  ...decorLot25Builders,
+  ...decorLot26Builders,
 };

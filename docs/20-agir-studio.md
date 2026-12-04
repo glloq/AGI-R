@@ -28,7 +28,7 @@ L’inspiration vient des éditeurs Hammer, UnrealEd ou Radiant : une interface 
 | **Ateliers** (sélecteur à trois segments, en édition seulement) | « Construire » est l’éditeur décrit ici ; « Animer » ouvre l’atelier d’animation ; « Automatiser » ouvre le câblage en graphe. Un seul atelier ouvert à la fois. Sous 1 100 px de large, seul l’atelier ouvert garde son nom. L’atelier à venir (mettre en scène) est étudié dans [docs/41](41-etude-ateliers-du-studio.md) |
 | · Construire | Revient à l’éditeur depuis « Animer » ou « Automatiser » |
 | · Animer | Ouvre l’atelier d’animation sur la même salle, et réorganise la fenêtre pour lui : animations par usage à gauche, aperçu réduit et réglages de l’animation en haut, lecture, timeline et volet « Robot » en bas ; le catalogue et l’inspecteur d’objet sont retirés tant que le mode est ouvert ([docs/39](39-atelier-animation.md), [guide](40-guide-animations.md)) |
-| · Automatiser | Ouvre, sur la même salle, le câblage en graphe : ce qui émet à gauche, ce qui réagit à droite, une bande par énigme. Relier par une phrase (« Quand [quoi] [est actif, est terminée…] alors [ouvrir, allumer, lancer une animation…] ») ou en tirant un fil, poser un bloc depuis la palette (conditions, mémoire, temps, nombres, jeu) — il s’insère sur le fil sélectionné —, couper un fil. La phrase prend jusqu’à quatre conditions (« et », « ou », « ou — 2 au moins ») réunies dans une seule porte, un seuil (« vaut au moins 3 ») ou un autre nombre (« vaut au moins autant que… »), « N fois », une durée (« depuis 3 s », « pendant 5 s »), une mémoire (« et le garder », « en l’inversant à chaque fois »), une valeur (« à 0,8, sinon 0,2 »), plusieurs actions et un « sinon » ; le Studio pose en coulisses les blocs qu’il lui faut. Chaque nœud dit son réglage (« ≥ 3 », « pendant 4 s »). « Règles » relit toute la salle en phrases, avec ce qui semble inachevé en tête ; « Graphe en grand » réduit la vue 3D à une vignette ; le graphe se zoome (Ctrl + molette, touches + − 0), fait ressortir l’amont et l’aval du nœud survolé, et se cherche (Ctrl+F) ; un bloc se glisse de la palette sur un fil ou sur un nœud ; un bloc sélectionné se retire en recousant son fil. Dans « Règles », le crayon d’une phrase l’ouvre pour changer ses durées, ses seuils, ses valeurs et ce qu’elle commande, ou pour la supprimer avec les blocs qui ne servaient qu’à elle. Plusieurs nœuds se sélectionnent (Maj+clic, Maj+glisser pour un cadre) et se dupliquent avec leurs fils (« Dupliquer », Ctrl+D, ou Ctrl+C puis Ctrl+V sur le graphe). En test : fils allumés, pause, pas à pas, vitesse, animation lancée à la main, signal tenu sur le nœud choisi, « Pourquoi ce nœud ? » expliqué à côté du graphe. Le catalogue et le plan sont retirés tant que l’atelier est ouvert ; l’arborescence et l’inspecteur restent. Écrit les mêmes liaisons que l’inspecteur ([guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md), [ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md), [ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md)) |
+| · Automatiser | Ouvre, sur la même salle, le câblage en graphe : ce qui émet à gauche, ce qui réagit à droite, une bande par énigme. Relier par une phrase (« Quand [quoi] [est actif, est terminée…] alors [ouvrir, allumer, lancer une animation…] ») ou en tirant un fil, poser un bloc depuis la palette (conditions, mémoire, temps, nombres, jeu) — il s’insère sur le fil sélectionné —, couper un fil. La phrase prend jusqu’à quatre conditions (« et », « ou », « ou — 2 au moins ») réunies dans une seule porte, un seuil (« vaut au moins 3 ») ou un autre nombre (« vaut au moins autant que… »), « N fois », une durée (« depuis 3 s », « pendant 5 s »), une mémoire (« et le garder », « en l’inversant à chaque fois »), une valeur (« à 0,8, sinon 0,2 »), plusieurs actions et un « sinon » ; le Studio pose en coulisses les blocs qu’il lui faut. Chaque nœud dit son réglage (« ≥ 3 », « pendant 4 s »). « Règles » relit toute la salle en phrases, avec ce qui semble inachevé en tête ; « Graphe en grand » réduit la vue 3D à une vignette ; le graphe se zoome (Ctrl + molette, touches + − 0), fait ressortir l’amont et l’aval du nœud survolé, et se cherche (Ctrl+F) ; un bloc se glisse de la palette sur un fil ou sur un nœud ; un bloc sélectionné se retire en recousant son fil. Dans « Règles », le crayon d’une phrase l’ouvre pour changer ses durées, ses seuils, ses valeurs et ce qu’elle commande, ou pour la supprimer avec les blocs qui ne servaient qu’à elle. Plusieurs nœuds se sélectionnent (Maj+clic, Maj+glisser pour un cadre) et se dupliquent avec leurs fils (« Dupliquer », Ctrl+D, ou Ctrl+C puis Ctrl+V sur le graphe). En test : fils allumés, pause, pas à pas, vitesse, animation lancée à la main, signal tenu sur le nœud choisi, « Pourquoi ce nœud ? » expliqué à côté du graphe. Le catalogue et le plan sont retirés tant que l’atelier est ouvert ; l’arborescence et l’inspecteur restent. Écrit les mêmes liaisons que l’inspecteur ([guide](42-guide-automatiser.md), [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md)) |
 | Plan (icône) | En édition, atelier « Construire » seulement. Fenêtre du plan d’étage : modifie celui de la salle en cours, ou en crée un nouveau. Suite prévue : [docs/23](23-plan-etage-et-niveaux.md) |
 | Réglages niveau (icône curseurs) | En édition seulement. Modal à onglets des réglages du niveau (voir « Réglages niveau » plus bas). Le panneau flottant des lumières s'ouvre depuis son onglet Ambiance ; le bouton « Éclairage » a été retiré (2026-12-02) |
 | ? | Aide (commandes, objectif) |
@@ -156,20 +156,28 @@ Salle vide, Laboratoire technique, Atelier industriel, Laboratoire optique, Bure
 
 ## Catalogue et placement
 
-Le catalogue est rangé en **huit familles**, choisies par des pastilles au-dessus des vignettes. Chaque famille montre ses catégories en petits titres :
+Le catalogue est **compact** ([docs/engine/31](engine/31-catalogue.md), [ADR 0069](adr/0069-catalogue-compact.md)). Son rangement est une donnée (`content/catalog-sections.ts`) : des **familles** en pastilles, des **sections repliées** avec leur compteur, une vignette par **groupe de variantes**.
 
-| Famille | Catégories |
+| Famille | Sections |
 |---|---|
-| Construction | blocs, rampes, escaliers, cloisons, plateformes, poutres, tuyaux |
-| Mobilier et objets | mobilier, cuisine et pause, objets, décor |
-| Équipement | laboratoire, atelier, informatique |
-| Mécanismes et signaux | mécanismes, électricité et signaux, gameplay |
-| Lumière et optique | éclairage, optique |
-| Affichage et indices | affiches, tableaux, photos, plans, documents, marquages |
-| Assemblages | prefabs câblés |
-| Mes modèles | modèles importés de Blender, avec la vignette de l’importateur ([docs/37](37-modeles-importes.md)) |
+| Construction | volumes et sols, structure, tuyaux, gaines et câbles |
+| Portes | battantes, coulissantes, qui montent, trappes et barrières, encadrements et passages |
+| Commandes | boutons, leviers et manivelles, claviers et terminaux, plaques et zones, caméras et capteurs, haut-parleurs, objets à prendre et socles |
+| Logique | portes logiques, mémoire et temps, nombres, voyants |
+| Lumière, optique | éclairage, miroirs, lentilles et filtres, banc optique, rayons et détecteurs |
+| Indices | indices, signalétique, tableaux et calendriers |
+| Décor | par pièce : partout, bureau, archives, accueil, cuisine et pause, laboratoire, infirmerie, sanitaires, dortoir, atelier, électricité et machines, robotique, serre, sécurité, extérieur, abandon |
+| Assemblages | portes prêtes, énigmes de porte, optique, ateliers et parcours |
+| Mes modèles | modèles importés de Blender, avec la vignette de l’importateur ([docs/37](37-modeles-importes.md)) ; pastille absente sans modèle |
 
-La recherche porte sur toutes les familles à la fois. Chaque élément a une vignette rendue avec le kit du jeu. Il n’y a ni titre ni texte d’aide : l’info-bulle d’un élément rappelle qu’on le glisse ou qu’on le clique. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
+Fonctionnement du panneau :
+
+- **Décor** : une seconde rangée de pastilles filtre par fonction (meubles, rangement, appareils, petits objets, plantes, au mur, au plafond, au sol). Les sections qui ont des résultats s’ouvrent seules.
+- **Vignettes** : 48 px, nom court dessous, nom complet en info-bulle.
+- **Variantes** : un badge « +N » déplie les variantes d’une vignette.
+- **Recherche** : elle porte sur toutes les familles et montre chaque variante qui correspond.
+
+Les portes, commandes, claviers et haut-parleurs du kit **fonctionnent dès l’ajout**. Leur apparence se change ensuite dans l’inspecteur (« Modèle » : variantes, puis modèles compatibles), et une porte y règle ses gonds ou sa course. Les matériaux ne sont pas des éléments à ajouter : ils se règlent dans l’inspecteur.
 
 Le placement (`runtime/placement.ts`) détecte la face visée et sa normale, en utilisant les boîtes de collision : le dessus d’une table compte comme une surface. Chaque élément suit une règle de pose :
 

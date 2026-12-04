@@ -101,6 +101,8 @@ export function mountModels(host: HTMLElement, context: {
   async function refresh() {
     const models = await (await store()).listModels();
     if (disposed) return;
+    // « Mes modèles » lists the author's own; the models shipped with the game (ADR 0065) come
+    // with their prefabs (`robot-arm-cell`) and load through `modelCache` like these.
     setKnownModels(models.map(model => ({ id: model.id, label: model.label, manifest: model.manifest, ...(model.picture ? { picture: model.picture } : {}) })));
     list.replaceChildren(...models.map(row));
     context.listed();

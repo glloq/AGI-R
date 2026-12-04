@@ -1,6 +1,6 @@
 # 43. Étude : de quels blocs l'automatisme a-t-il besoin, et comment les présenter
 
-Date : 2026-12-04. Statut : **étude validée par le concepteur le 2026-12-04** (points 1 à 5 du § 8). Faits : les lots AT-8, AT-9, AT-10 et AT-11 (§ 10, schéma v27), puis AT-12 (§ 11, schéma v28), lancé par le concepteur après les lots AT-13 à AT-15. Les § 1 à 9 gardent le texte de l'étude ; les écarts de l'implémentation sont au § 10. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0065](adr/0065-atelier-automatiser.md) (atelier « Automatiser »).
+Date : 2026-12-04. Statut : **étude validée par le concepteur le 2026-12-04** (points 1 à 5 du § 8). Faits : les lots AT-8, AT-9, AT-10 et AT-11 (§ 10, schéma v31), puis AT-12 (§ 11, schéma v32), lancé par le concepteur après les lots AT-13 à AT-15. Les § 1 à 9 gardent le texte de l'étude ; les écarts de l'implémentation sont au § 10. Suite de [docs/41](41-etude-ateliers-du-studio.md) (ateliers du Studio) et de l'[ADR 0071](adr/0071-atelier-automatiser.md) (atelier « Automatiser »).
 
 ## 1. La demande
 
@@ -129,7 +129,7 @@ Restent à plus d'un bloc : « au moins 2 parmi 3 » (6 blocs) et le code à tro
 
 Chaque type ou réglage nouveau se paie à sept endroits : schéma et migration, table des ports, évaluation, état sauvé dans les instantanés et les points de reprise, explication (« Pourquoi ? »), champs de l'inspecteur, guide de l'auteur — plus les tests. D'où le choix de **quatre extensions et deux types** plutôt que huit blocs nouveaux.
 
-- Les quatre extensions ont une valeur par défaut égale au comportement actuel : une salle existante se relit à l'identique. Le schéma passe de v26 à v27 avec une migration qui n'ajoute rien, comme v20 → v21.
+- Les quatre extensions ont une valeur par défaut égale au comportement actuel : une salle existante se relit à l'identique. Le schéma passe de v26 à v31 avec une migration qui n'ajoute rien, comme v20 → v21.
 - « Temps » en mode « pendant » ou « toutes les » et « Compter » gardent un état (temps écoulé, total) : il entre dans l'instantané du monde, à côté de celui des minuteries.
 - Coût à l'exécution : une comparaison et une addition par bloc et par pas de simulation. Pas de mesure nécessaire avant implémentation ; la scène de qualification du lot la donnera.
 
@@ -189,10 +189,10 @@ Conséquence pour la palette : **du côté des réactions, aucun bloc n'est à a
 | Lot | Contenu | Données | Taille |
 |---|---|---|---|
 | **AT-8** | Palette par familles avec les blocs **existants** ; « insérer sur le fil », « brancher à la sortie ». **Fait** (voir [STATUS](STATUS.md), [guide](42-guide-automatiser.md)) : quatre familles, la famille « Jeu » n'ayant encore aucun bloc. **Non fait** : « Combiner » et « Choisir » en une entrée chacun (les 13 blocs restent listés un par un), préréglage « N fois » de « Ordre » (seule l'aide du bloc le dit) — **faits depuis**, avec AT-9 à AT-11 (§ 10) | Aucune (v26) | Petite |
-| **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase. **Fait** (§ 10) | v27, compatible | Moyenne |
-| **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] ». **Fait** (§ 10) | v27 | Moyenne |
-| **AT-11** | **État du jeu** : début, objectif atteint. **Fait** (§ 10) | v27 ; recoupe AT-5 | Petite |
-| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N », comparer deux nombres. **Fait** (§ 11) | v28, compatible | Moyenne |
+| **AT-9** | **Temps** : modes « pendant » et « toutes les » ; **Retenir** : entrée « inverser » ; compléments « depuis » et « pendant » de la phrase. **Fait** (§ 10) | v31, compatible | Moyenne |
+| **AT-10** | **Valeur**, **Calculer**, **Compter** ; la phrase propose « Régler … à [valeur] ». **Fait** (§ 10) | v31 | Moyenne |
+| **AT-11** | **État du jeu** : début, objectif atteint. **Fait** (§ 10) | v31 ; recoupe AT-5 | Petite |
+| AT-12 (option) | « Combiner » à quatre entrées, mode « au moins N », comparer deux nombres. **Fait** (§ 11) | v32, compatible | Moyenne |
 
 Chaque lot avec moteur livre sa scène de qualification (une salle par bloc nouveau, dans le catalogue du Lab), ses tests et sa page du guide.
 
@@ -216,7 +216,7 @@ Les cinq points ont été validés par le concepteur le 2026-12-04, chacun selon
 
 ## 10. Ce qui a été fait (AT-9, AT-10, AT-11 et les restes d'AT-8)
 
-Fait le 2026-12-04, schéma **v27**. Détail des essais et des mesures : [STATUS](STATUS.md). Mode d'emploi : [guide](42-guide-automatiser.md). Décision : [ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). Scène de qualification : « Temps, mémoire et nombres » (`?scene=automates`).
+Fait le 2026-12-04, schéma **v31**. Détail des essais et des mesures : [STATUS](STATUS.md). Mode d'emploi : [guide](42-guide-automatiser.md). Décision : [ADR 0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md). Scène de qualification : « Temps, mémoire et nombres » (`?scene=automates`).
 
 ### 10.1 Le jeu de blocs, tel que livré
 
@@ -254,11 +254,11 @@ Les lignes 11, 12, 13, 16, 17, 18, 19 et 20 se font en un bloc, joué dans le mo
 
 ## 11. AT-12 : portes de deux à quatre entrées, « au moins N », comparer deux nombres
 
-Fait le 2026-12-04, schéma **v28**, à la demande du concepteur (« continuer les améliorations et capacités des nœuds »), sans le retour d'usage que la décision 4 du § 8 attendait : aucun auteur n'a encore essayé l'atelier. Décision : [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md). Scène de qualification : « Combiner et comparer » (`?scene=combinaisons`). Essais et mesures : [STATUS](STATUS.md).
+Fait le 2026-12-04, schéma **v32**, à la demande du concepteur (« continuer les améliorations et capacités des nœuds »), sans le retour d'usage que la décision 4 du § 8 attendait : aucun auteur n'a encore essayé l'atelier. Décision : [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md). Scène de qualification : « Combiner et comparer » (`?scene=combinaisons`). Essais et mesures : [STATUS](STATUS.md).
 
 | Ce qui change | Données | Ce qui ne change pas |
 |---|---|---|
-| « Combiner » prend les entrées `a` à `d` | `and`, `or`, `xor` : ports `c` et `d`, comptés une fois reliés | `a` et `b` comptent toujours : une salle v27 se joue à l'identique |
+| « Combiner » prend les entrées `a` à `d` | `and`, `or`, `xor` : ports `c` et `d`, comptés une fois reliés | `a` et `b` comptent toujours : une salle v31 se joue à l'identique |
 | « Au moins N » | `or.atLeast`, entier de 1 à 4, facultatif | Absent : 1, soit le « ou » d'avant |
 | « Une seule » sur trois ou quatre entrées | `xor` : exactement une entrée active | À deux entrées : le « ou exclusif » d'avant |
 | Comparer deux nombres | `compare` : port `with`, facultatif | Sans fil sur `with` : la valeur écrite. « Entre » et « l'un de » l'ignorent |

@@ -35,6 +35,7 @@ export const lightingPanelMarkup = `
  * `collidersMarkup` (docs/34).
  */
 export const entityFieldsMarkup = `
+  <label class="entity-model" data-model-choice-label hidden title="Le même objet, dessiné par un autre modèle du kit : ses réglages, sa taille et ses connexions sont gardés">Modèle <select data-model-choice></select></label>
   <fieldset class="entity-surface" data-surface-fields>
     <legend>Matériau</legend>
     <label>Faces <select data-surface-face></select></label>

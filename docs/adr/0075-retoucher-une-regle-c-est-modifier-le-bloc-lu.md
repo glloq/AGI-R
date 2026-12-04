@@ -1,10 +1,10 @@
-# ADR 0069 — Retoucher une règle depuis sa phrase, c'est modifier le bloc qu'elle lit
+# ADR 0075 — Retoucher une règle depuis sa phrase, c'est modifier le bloc qu'elle lit
 
 Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel) ; non qualifié matériel ; aucun auteur humain ne l'a encore essayé.
 
 ## Contexte
 
-L'[ADR 0067](0067-la-phrase-ecrit-des-blocs.md) a fait de la phrase « Quand… alors… » un compilateur, et de la vue « Règles » une relecture du câblage : **rien ne retient qu'une phrase a posé tel bloc**. Sa contrepartie était la limite la plus visible de l'atelier (A8 de [docs/44](../44-critique-automatiser.md)) : pour passer une durée de 4 à 6 s, il fallait trouver le bloc dans le graphe et le régler dans l'inspecteur, ou couper le fil et récrire la règle — en laissant derrière soi les blocs de l'ancienne.
+L'[ADR 0073](0073-la-phrase-ecrit-des-blocs.md) a fait de la phrase « Quand… alors… » un compilateur, et de la vue « Règles » une relecture du câblage : **rien ne retient qu'une phrase a posé tel bloc**. Sa contrepartie était la limite la plus visible de l'atelier (A8 de [docs/44](../44-critique-automatiser.md)) : pour passer une durée de 4 à 6 s, il fallait trouver le bloc dans le graphe et le régler dans l'inspecteur, ou couper le fil et récrire la règle — en laissant derrière soi les blocs de l'ancienne.
 
 Deux voies permettaient de « modifier une règle depuis sa phrase » :
 
@@ -19,12 +19,12 @@ Deux voies permettaient de « modifier une règle depuis sa phrase » :
    - `retarget` déplace le bout du fil vers une autre entrée **libre** d'un objet ou d'une animation, par `writeRule` (le contrôleur d'une animation est créé au besoin) ;
    - `deleteRule` coupe le fil et retire, en remontant, les blocs **en coulisses** dont plus rien ne lit le résultat.
 3. **Un réglage partagé change pour toutes les règles qui le lisent.** Un bloc lu par deux phrases (le même seuil posé au même nombre, une règle à deux actions) n'est pas copié : il n'existe aucun moyen de distinguer « une règle à deux actions » de « deux règles qui partagent un comparateur » — c'est le même câblage. L'atelier le **dit** : la case est soulignée et le formulaire prévient avant, la barre d'état le confirme après.
-4. **Le format ne change pas** (schéma v28) et le moteur de jeu n'est pas touché. Aucune règle n'est stockée.
+4. **Le format ne change pas** (schéma v32) et le moteur de jeu n'est pas touché. Aucune règle n'est stockée.
 5. **Dans l'atelier**, la vue « Règles » ouvre une phrase en formulaire (le crayon, en édition seulement) ; Entrée sur un fil sélectionné du graphe y mène. Pendant le test, la vue reste en lecture.
 
 ## Conséquences
 
-- La limite « une règle ne se modifie pas depuis sa phrase » de l'ADR 0067 est levée pour les réglages, la cible et la suppression.
+- La limite « une règle ne se modifie pas depuis sa phrase » de l'ADR 0073 est levée pour les réglages, la cible et la suppression.
 - « Supprimer la règle » ne laisse plus de blocs orphelins, là où « Couper le fil » en laissait (signalés par « À vérifier »). Elle peut emporter un bloc à état (compteur, mémoire) s'il ne servait qu'à cette règle : la barre d'état le nomme, Ctrl+Z le rend.
 - Le module `automation-editor` grossit (voir [STATUS](../STATUS.md)), chargé seulement à l'ouverture de l'atelier.
 

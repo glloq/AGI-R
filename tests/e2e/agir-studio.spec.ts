@@ -1056,7 +1056,8 @@ test('lampe sans ombre : éclairée au sommet en Éco et Normal, allumée sans c
     counter.agiLinks = 0;
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (program) {
-      counter.agiLinks++;
+      // The game's view only: catalogue pictures use their own canvas, never in the page.
+      if ((this.canvas as HTMLCanvasElement).isConnected) counter.agiLinks++;
       return link.call(this, program);
     };
   });
@@ -1258,9 +1259,22 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(left.getByRole('heading', { name: 'Catalogue' })).toHaveCount(0);
   await expect(left.getByRole('button', { name: 'Secret visuel…' })).toHaveCount(0);
   await expect(left.locator('[data-catalog-family="construction"]')).toHaveAttribute('aria-pressed', 'true');
-  await left.locator('[data-catalog-family="furniture"]').click();
-  await expect(left.locator('[data-catalog-item="kit:table"]')).toBeVisible();
+  // Compact catalogue (docs/engine/31): decor by room, folded sections with their count, a
+  // function filter, variant groups behind « +N ».
+  await left.locator('[data-catalog-family="decor"]').click();
   await expect(left.locator('[data-catalog-item="block"]')).toBeHidden();
+  const office = left.locator('[data-catalog-section="decor/bureau"]');
+  await expect(office).not.toHaveAttribute('open', '');
+  await expect(office.locator('.catalog-count')).toHaveText(/^\d+$/);
+  await office.locator('summary').click();
+  await expect(left.locator('[data-catalog-item="kit:desk"]')).toBeVisible();
+  await expect(left.locator('[data-catalog-item="kit:table"]')).toBeHidden();
+  await left.locator('[data-catalog-more="kit:desk"]').click();
+  await expect(left.locator('[data-catalog-item="kit:table"]')).toBeVisible();
+  await left.locator('[data-catalog-function="mur"]').click();
+  await expect(left.locator('[data-catalog-item="kit:desk"]')).toBeHidden();
+  await expect(left.locator('[data-catalog-item="kit:clock"]')).toBeVisible();
+  await left.locator('[data-catalog-function=""]').click();
   await expect(right.getByRole('button', { name: 'Ajouter au centre de la vue' })).toHaveCount(0);
   await expect(left.getByText(/^Matériaux \(/)).toHaveCount(0);
   const material = right.locator('[data-surface-fields]');
@@ -1785,4 +1799,36 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   expect(room.schemaVersion).toBe(ROOM_SCHEMA_VERSION);
   expect(lens.positions.table[1]).toBe(10);
   expect(lens.positions.table[0]).toBeCloseTo(-90, 2);
+});
+
+test('catalogue compact : une porte du kit fonctionne dès l’ajout, son modèle se change dans l’inspecteur (docs/engine/31)', async ({ page }) => {
+  await page.goto('./?page=studio');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await page.getByRole('button', { name: 'Nouvelle scène' }).click();
+  await page.getByLabel(/^Modèle de salle/).selectOption('empty');
+  await page.getByRole('button', { name: 'Créer et éditer' }).click();
+  const right = page.locator('[data-panel="right"]');
+  await page.getByLabel('Rechercher', { exact: true }).fill('porte battante');
+  await page.locator('[data-catalog-item="kit:swing-door"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'swing-door-1');
+  // A working door: hinged, with its wiring offered.
+  await expect(right.locator('[data-field="door-motion"]')).toHaveValue('swing');
+  await expect(right.locator('[data-signal-fields]')).toBeVisible();
+  // Another look, same door: variants first, then every door model.
+  const model = right.locator('[data-model-choice]');
+  await expect(model).toBeVisible();
+  await expect(model.locator('optgroup[label="Variantes"] option')).toHaveCount(4);
+  await model.selectOption('wooden-door');
+  await expect(async () => {
+    const door = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'swing-door-1');
+    expect(door.model).toBe('wooden-door');
+    expect(door.mechanism).toMatchObject({ type: 'door', swing: { hinge: '-x', toward: '-z' } });
+  }).toPass();
+  // A speaker added from the decor of announcements is a speaker too.
+  await page.getByLabel('Rechercher', { exact: true }).fill('pavillon');
+  await page.locator('[data-catalog-item="kit:pa-horn"]').click();
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'pa-horn-1');
+  const horn = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'pa-horn-1');
+  expect(horn.mechanism.type).toBe('speaker');
 });

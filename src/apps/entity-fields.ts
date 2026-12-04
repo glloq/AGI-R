@@ -3,7 +3,8 @@ import { artworkIds, artworkNames, faces, finishDefaults, markingSymbols, surfac
 import { faceFrame, faceSurface, largestFace } from '../rendering/surfaces/geometry';
 import { type UvPlacement } from '../content/uv';
 import { openUvDialog } from './uv-dialog';
-import { kitColliders } from '../content/asset-kit';
+import { kitAssets, kitColliders, kitColors, type KitAssetId } from '../content/asset-kit';
+import { appearanceChoices } from '../content/catalog-sections';
 import { paintArtwork } from '../rendering/surfaces/artworks';
 import { paintMarking } from '../rendering/surfaces/marking';
 import { paintSurface } from '../rendering/surfaces/procedural';
@@ -97,6 +98,9 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const docTitle = q<HTMLInputElement>('[data-decal-title]');
   const docLines = q<HTMLTextAreaElement>('[data-decal-lines]');
   for (const id of artworkIds) artwork.add(new Option(artworkNames[id], id));
+  // Another model for the same object (docs/engine/31): variants first, then other fitting models.
+  const appearance = q<HTMLSelectElement>('[data-model-choice]');
+  const appearanceLabel = q<HTMLLabelElement>('[data-model-choice-label]');
   const colliders = q<HTMLInputElement>('[data-colliders]');
   const collidersLabel = q<HTMLLabelElement>('[data-colliders-label]');
   face.add(new Option('Toutes les faces', ''));
@@ -304,6 +308,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   decalFields.addEventListener('change', instant);
   decalBehaviour.addEventListener('change', instant);
   colliders.addEventListener('change', instant);
+  appearance.addEventListener('change', instant);
   material.onchange = () => {
     if (material.value && Object.hasOwn(surfaceMaterials, material.value)) {
       scale.placeholder = String(surfaceMaterials[material.value as keyof typeof surfaceMaterials].tile);
@@ -328,6 +333,20 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
       const mechanism = next?.mechanism;
       const isDecal = mechanism?.type === 'decal';
       decalFields.hidden = decalBehaviour.hidden = !isDecal;
+      const choices = next?.model ? appearanceChoices(next.model, mechanism?.type) : undefined;
+      appearanceLabel.hidden = !choices || choices.family.length + choices.others.length < 2;
+      appearance.replaceChildren();
+      if (choices && !appearanceLabel.hidden) {
+        const groupOf = (label: string, ids: readonly KitAssetId[]) => {
+          const group = document.createElement('optgroup');
+          group.label = label;
+          group.append(...ids.map(id => new Option(kitAssets[id].label, id)));
+          return group;
+        };
+        appearance.append(groupOf('Variantes', choices.family));
+        if (choices.others.length) appearance.append(groupOf('Autres modèles compatibles', choices.others));
+        appearance.value = appearance.dataset.loaded = next!.model!;
+      }
       const preset = next?.model && next.solid && !next.mechanism ? kitColliders(next.model, next.size) : undefined;
       collidersLabel.hidden = !preset;
       colliders.checked = Boolean(next?.colliders);
@@ -392,6 +411,19 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
           if (!material.value) delete facesNow[faceName];
           else facesNow[faceName] = { material: material.value, tint: chosenTint, scale: chosenScale, ...finish };
           next.surface = { ...next.surface, faces: Object.keys(facesNow).length ? facesNow : undefined };
+        }
+      }
+      // Only a model chosen here: another field (« Modèle low poly ») may have set one already.
+      if (!appearanceLabel.hidden && next.model && appearance.value && appearance.value !== appearance.dataset.loaded) {
+        // The box, mechanism and links stay; the colour follows the model unless the author chose one.
+        const from = next.model;
+        const to = appearance.value as KitAssetId;
+        if (next.color.toLowerCase() === (kitColors[from] ?? '').toLowerCase()) next.color = kitColors[to] ?? next.color;
+        next.model = to;
+        if (next.colliders) {
+          const preset = kitColliders(to, next.size);
+          if (preset) next.colliders = preset;
+          else delete next.colliders;
         }
       }
       if (!collidersLabel.hidden && next.model) {

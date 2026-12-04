@@ -1,6 +1,6 @@
 # 42. Guide de l'auteur : câbler une salle dans l'atelier « Automatiser »
 
-Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0065](adr/0065-atelier-automatiser.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
+Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0071](adr/0071-atelier-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 

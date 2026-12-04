@@ -12,7 +12,7 @@ export const noteSchema = z.strictObject({
   /** Stable key (room/entity/kind): seeing the same thing again updates the note, never duplicates it. */
   id: z.string().check(z.minLength(1), z.maxLength(160)),
   room: z.string().check(z.minLength(1), z.maxLength(64)),
-  kind: z.enum(['question', 'hint', 'answer', 'disk', 'photo', 'reading']),
+  kind: z.enum(['question', 'hint', 'answer', 'disk', 'photo', 'reading', 'heard']),
   title: z.string().check(z.minLength(1), z.maxLength(80)),
   text: z.string().check(z.maxLength(900)),
 });
@@ -74,6 +74,14 @@ export function terminalNotes(room: string, entity: Entity, seen: { hint?: boole
   if (seen.hint && terminal.hint) notes.push({ id: `${room}/${entity.id}/hint`, room, kind: 'hint', title: `${entity.label} · indice`, text: terminal.hint });
   if (seen.answer) notes.push({ id: `${room}/${entity.id}/answer`, room, kind: 'answer', title: `${entity.label} · validé`, text: `Réponse acceptée : ${seen.answer.trim().slice(0, 80)}` });
   return notes;
+}
+
+/** Note of an announcement heard from a speaker (docs/engine/30): its message and its tune. */
+export function announcementNote(room: string, entity: Entity): Note | undefined {
+  const speaker = entity.mechanism;
+  if (speaker?.type !== 'speaker') return undefined;
+  const text = speaker.tones ? `${speaker.message}\nNotes : ${[...speaker.tones].join(' ')}` : speaker.message;
+  return { id: `${room}/${entity.id}/heard`, room, kind: 'heard', title: entity.label, text };
 }
 
 /** Note of a floppy read at a console (its label and text). */

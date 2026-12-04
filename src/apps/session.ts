@@ -9,7 +9,8 @@ import { firstPhotoSurface, photoFrame, robotSight } from '../runtime/photo-sigh
 import { jumpPower } from '../runtime/terrain';
 import { AIM, clampAim, REST_AIM } from '../runtime/robot-body';
 import { RobotPhoto, type DiskRecord } from '../rendering/robot-photo';
-import { diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
+import { announcementNote, diskNote, Notebook, photoNote, readingNote, terminalNotes } from '../runtime/notebook';
+import { mountAnnouncementHud } from './announcement-hud';
 import { mountNotebookDialog } from './notebook-dialog';
 import { mountInteractionFocus } from './interaction-focus';
 import { rayBox } from '../runtime/editor-pick';
@@ -153,6 +154,7 @@ export function startSession(
   };
   // Robot view controls and the two photo slots (last photo, photo memory).
   const pictures = { last: '', memory: '', lastRevision: -1, memoryCanvas: undefined as HTMLCanvasElement | undefined };
+  const announcementHud = mountAnnouncementHud(host);
   const robotHud = mountRobotViewHud(host, {
     shoot: () => { if (firstPerson && readyToSimulate() && !paused && allowed('camera')) capturePending = true; },
     zoom: fov => { if (allowed('zoom')) viewZoom = clamp(fov, LENS.min, LENS.max); },
@@ -267,6 +269,11 @@ export function startSession(
     if (sounds.play(cueForSignal(entityById.get(entity), value))) expose('soundCues', `${sounds.played}:${sounds.lastCue}`);
     const changed = entityById.get(entity);
     const type = changed?.mechanism?.type;
+    if (changed?.mechanism?.type === 'speaker' && value === true) {
+      // An announcement: its tune after the chime, and its message in the notebook (docs/engine/30).
+      sounds.tune(changed.mechanism.tones);
+      note(announcementNote(world.room.id, changed));
+    }
     if (type === 'exit' && (value === true || (typeof value === 'number' && value !== 0))) react('victory');
     else if (changed && type && STARTLING.has(type)) {
       // A door, a light or a lift moving near the robot startles it; its head turns to look.
@@ -783,6 +790,7 @@ export function startSession(
       exposeNumbers('robotHeading', () => world.heading.toFixed(3), world.heading);
       exposeNumbers('robotPosition', () => fixed(3, world.player), ...world.player);
       expose('photos', String(photo.revision));
+      expose('announcement', announcementHud.update(world.announcements()));
       // The pixels shown follow what World projects: the slot and the floppy it reads.
       const activeDisk = projector.activeDisk;
       const diskKey = activeDisk ? world.photoDiskKey(activeDisk) : undefined;
@@ -1205,6 +1213,7 @@ export function startSession(
     dispose() {
       photo.dropPending();
       robotHud.dispose();
+      announcementHud.dispose();
       chargeGauge.remove();
       interactButton.remove();
       focusPanel.dispose();

@@ -165,3 +165,11 @@ test('P3d : remplace le modèle, résout une référence cassée, garde les obje
   await page.getByRole('button', { name: 'Revenir à la version précédente de coffre' }).click();
   await expect(page.locator('[data-model-list]')).toContainText('2 pièce(s) · 1 clip(s)');
 });
+
+test('modèle fourni avec le jeu : la cellule robotisée du Lab télécharge et dessine le bras', async ({ page }) => {
+  await page.goto('./#/lab?scene=bras-robotique');
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  // The arm is the room's only imported model: fetched from the game's files (ADR 0065), not from this browser.
+  await expect(canvas).toHaveAttribute('data-imported-models', '1');
+});

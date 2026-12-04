@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15), AT-17 (§ 16) et AT-18 (§ 17)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour (§ 13), puis AT-12 (§ 14), AT-16 (§ 15), AT-17 (§ 16) et AT-18 (§ 17)**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0071](adr/0071-atelier-automatiser.md) et [0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v31).
 
 ## 1. La demande
 
@@ -107,7 +107,7 @@ Lecture : **la phrase ne sert que cinq cas sur quatorze.** Les neuf autres deman
 | **Pas de message nommé** | Un signal qui sert à quatre énigmes tire quatre longs fils et fond les quatre bandes en une seule |
 | **Pas de suite d'actions** dans l'atelier | « Puis », « attendre », « répéter N fois » s'écrivent dans « Animer » |
 | Un seul nombre mémorisé par compteur, **pas de texte** | Suffisant pour les énigmes relevées ; pas de score composé, pas de mot de passe calculé |
-| **Pas de hasard** | Voulu (ADR 0066) : les essais se rejouent à l'identique |
+| **Pas de hasard** | Voulu (ADR 0072) : les essais se rejouent à l'identique |
 
 Jugement : le système tient les automates d'énigmes de petite et moyenne taille. Il ne passe pas à l'échelle par **réutilisation** ni par **lisibilité**, bien avant de buter sur le moteur.
 
@@ -144,7 +144,7 @@ Jugement : le système tient les automates d'énigmes de petite et moyenne taill
 | **Commentaires**, groupes nommés | Bandes nommées automatiquement ; pas de commentaire |
 | Zoom, vue d'ensemble, **recherche** | « Ajuster » à la largeur seulement |
 | Copier, coller, importer un flux | Non |
-| L'auteur **place** ses nœuds | Non : disposition calculée (choix de l'ADR 0065, à garder : rien à ranger, rien à stocker) |
+| L'auteur **place** ses nœuds | Non : disposition calculée (choix de l'ADR 0071, à garder : rien à ranger, rien à stocker) |
 | Nœud « fonction » (code) | Interdit par les règles du dépôt, et à ne pas ajouter |
 
 ## 8. Ce que l'auteur a aujourd'hui pour construire
@@ -207,7 +207,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 | B16 | **Menu du clic droit** sur un nœud ou un fil : insérer, inverser, couper, forcer | Moins de trajets vers la barre | P–M | Non |
 | B17 | **Clavier** : passer d'un nœud à l'autre aux flèches, tirer un fil au clavier | Accessibilité | M | Non |
 | B18 | **Menu de palette qui ne couvre pas le fil visé** | § 4.2 point 9 | P | Non |
-| B19 | Placer les nœuds à la main | — | **Non recommandé** : positions à stocker et à entretenir, contre l'ADR 0065 | Oui |
+| B19 | Placer les nœuds à la main | — | **Non recommandé** : positions à stocker et à entretenir, contre l'ADR 0071 | Oui |
 
 ### C. Les blocs — monter en complexité
 
@@ -222,7 +222,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 | C7 | Compteur : pas réglable, sortie « plein » | — | P | **Oui** |
 | C8 | **Budget affiché** : « 112 objets sur 150, 96 fils sur 150 » | Voir venir le plafond | P | Non |
 | C9 | Compter les blocs en coulisses **hors du plafond** des 150 objets | Lève le plafond de la logique | M, à mesurer | **Oui** |
-| C10 | Hasard, expressions libres | — | **Non recommandé** (ADR 0066, règles du dépôt) | — |
+| C10 | Hasard, expressions libres | — | **Non recommandé** (ADR 0072, règles du dépôt) | — |
 
 ### D. Essayer et comprendre
 
@@ -261,7 +261,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 | **AT-14** — la phrase qui couvre le quotidien | A1, A2, A6, A12, puis A3, A4, A5 | Fait passer la phrase de 5 à 10 des 14 cas du § 5 ; sans données |
 | **AT-15** — relire et comprendre | A7, D1, D2 | La vue « Règles » est la réponse « Scratch » à la lisibilité ; D1 et D2 évitent des essais |
 | **AT-16** — le geste Node-RED | B3, B4, B13, B14, B15 | Confort ; utile surtout aux grandes salles |
-| **AT-12** — données (v28) | C1, C2 | Lève les deux cas encore chers ; à faire en une seule migration |
+| **AT-12** — données (v32) | C1, C2 | Lève les deux cas encore chers ; à faire en une seule migration |
 | Études | A13 (pile d'actions), C4 (montages réutilisables), C5 (messages), E1–E4 | Chacune engage le format ou relie deux ateliers |
 
 **Recommandation.** AT-13 puis AT-14 : c'est là que se joue « facile à créer ». AT-15 ensuite. Le glisser-déposer (AT-16) ressemble à Node-RED mais change moins la facilité que la phrase et le réglage écrit sur le nœud.
@@ -271,7 +271,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 1. **Scratch comme façon d'écrire, pas comme moteur** (§ 7.1) : la phrase s'allonge et se compile en blocs. *Recommandé.*
 2. **La disposition reste calculée** (B19 écarté). *Recommandé.*
 3. **Ordre des lots** du § 10. *Recommandé : AT-13, AT-14, AT-15.*
-4. **AT-12** (v28) : avant ou après AT-14 ? *Recommandé : après, la phrase à plusieurs conditions (A3) dira ce qu'il faut.*
+4. **AT-12** (v32) : avant ou après AT-14 ? *Recommandé : après, la phrase à plusieurs conditions (A3) dira ce qu'il faut.*
 5. **Pile d'actions (A13)** : lancer l'étude ? Elle décide si « Automatiser » et « Animer » gardent chacun leur écriture.
 
 ## 12. Limites de cette critique
@@ -284,7 +284,7 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 
 ## 13. Suite donnée : lots AT-13 à AT-15 (2026-12-04)
 
-Le concepteur a répondu « go » aux décisions du § 11 : les recommandations 1 à 4 sont prises ; la question 5 (étude de la pile d'actions, A13) n'a pas reçu de réponse propre et **n'est pas lancée**. Décision écrite : [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md) (D46). Mode d'emploi : [guide](42-guide-automatiser.md). Essais et mesures : [STATUS](STATUS.md). Le format des salles n'a pas changé (schéma v27).
+Le concepteur a répondu « go » aux décisions du § 11 : les recommandations 1 à 4 sont prises ; la question 5 (étude de la pile d'actions, A13) n'a pas reçu de réponse propre et **n'est pas lancée**. Décision écrite : [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md) (D46). Mode d'emploi : [guide](42-guide-automatiser.md). Essais et mesures : [STATUS](STATUS.md). Le format des salles n'a pas changé (schéma v31).
 
 ### 13.1 Action par action
 
@@ -336,14 +336,14 @@ Même règle de compte qu'au § 5. « + … » compte pour un geste (un choix da
 
 ### 13.3 Ce que ces lots coûtent
 
-- **En jeu : rien de nouveau.** Aucun type de bloc, aucun évaluateur ; une règle coûte ses blocs ([ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md)).
+- **En jeu : rien de nouveau.** Aucun type de bloc, aucun évaluateur ; une règle coûte ses blocs ([ADR 0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md)).
 - **Dans le plafond de la salle** : une phrase « Quand A est actif et B est actif depuis 3 s : ouvrir pendant 5 s, sinon allumer » pose quatre blocs (une porte, deux minuteries, un inverseur) et sept fils. Le budget affiché (C8) le rend visible ; le plafond lui-même n'a pas bougé (C9 non fait).
 - **Dans le Studio** : le module de l'atelier passe de 55,7 à 80,5 ko (20,0 à 28,3 ko gzip), chargé à l'ouverture de l'atelier seulement. Le dessin du graphe reste à la demande ; mesures dans STATUS.
 - **En hauteur d'écran** : chaque ligne de phrase prend sur le graphe. À 1024 × 600, la phrase la plus longue (quatre conditions, deux actions, un « sinon ») laisse 69 px au graphe, hors « Graphe en grand ».
 
 ### 13.4 Ce qui reste, dans l'ordre du § 10
 
-1. **AT-12** (schéma v28) : « Combiner » à quatre entrées et « au moins N », comparer deux nombres. **Fait depuis : § 14.**
+1. **AT-12** (schéma v32) : « Combiner » à quatre entrées et « au moins N », comparer deux nombres. **Fait depuis : § 14.**
 2. **AT-16** : zoom, glisser un bloc, sélection multiple, amont/aval, recherche.
 3. **A8** (modifier une règle depuis sa phrase) : c'est la limite la plus visible de la vue « Règles ». Elle demande de reconnaître dans le câblage ce qu'une phrase aurait posé — faisable pour une durée ou un seuil, à étudier pour le reste.
 4. **Études** : A13 (pile d'actions), C4, C5, E1 à E4. Aucune n'est lancée.
@@ -351,7 +351,7 @@ Même règle de compte qu'au § 5. « + … » compte pour un geste (un choix da
 
 ## 14. Ce qui a été fait ensuite : AT-12 (2026-12-04)
 
-Lancé par le concepteur (« continuer les améliorations et capacités des nœuds »). Le format des salles passe en **v28**, sans changement de contenu pour une salle existante. Décision : [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md) (D47). Détail des données : [docs/43 § 11](43-etude-blocs-et-palette.md). Essais et mesures : [STATUS](STATUS.md).
+Lancé par le concepteur (« continuer les améliorations et capacités des nœuds »). Le format des salles passe en **v32**, sans changement de contenu pour une salle existante. Décision : [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md) (D47). Détail des données : [docs/43 § 11](43-etude-blocs-et-palette.md). Essais et mesures : [STATUS](STATUS.md).
 
 | # | Action | État | Ce qui est fait, ce qui ne l'est pas |
 |---|---|---|---|
@@ -394,7 +394,7 @@ Non commencés après ce lot : A8, A10, A13, B5, B6, B8 à B11, B13, B16 à B18,
 
 ## 16. Ce qui a été fait ensuite : AT-17, retoucher une règle depuis sa phrase (2026-12-04)
 
-Demande : « continuer », après le compte rendu des lots AT-12 et AT-16 qui plaçait A8 en tête de ce qui restait. Décision écrite : [ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md). Mode d'emploi : [guide](42-guide-automatiser.md#modifier-une-règle-depuis-sa-phrase). Essais et mesures : [STATUS](STATUS.md).
+Demande : « continuer », après le compte rendu des lots AT-12 et AT-16 qui plaçait A8 en tête de ce qui restait. Décision écrite : [ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md). Mode d'emploi : [guide](42-guide-automatiser.md#modifier-une-règle-depuis-sa-phrase). Essais et mesures : [STATUS](STATUS.md).
 
 Le § 12 notait qu'A8 « demande de reconnaître dans le câblage ce qu'une phrase aurait posé ». Ce n'est pas la voie prise : la relecture sait déjà **de quel bloc** vient chaque nombre qu'elle dit. La phrase est maintenant rendue en pièces, et une retouche est une retouche de ce bloc. Rien n'est stocké, rien n'est « reconnu ».
 
@@ -407,7 +407,7 @@ Le § 12 notait qu'A8 « demande de reconnaître dans le câblage ce qu'une phra
 | Supprimer la règle | **Fait** (non demandé par A8, découle du même besoin) | Le fil et les blocs en coulisses qui ne servaient qu'à lui, en remontant ; « Couper le fil » ne retirait que le fil |
 | Source, « est inactif », « et » / « ou », une condition de plus ou de moins, « et le garder » | **Non fait** | Chacune ajoute ou retire des blocs : c'est récrire la règle |
 
-**Le point délicat : un réglage partagé.** « Quand le levier vaut au moins 2 : allumer la lampe » et « …: allumer le spot », écrites l'une après l'autre, partagent un comparateur (la même question posée au même nombre reprend le même bloc, ADR 0067). C'est exactement le câblage d'**une** règle à deux actions : rien ne les distingue. La retouche change donc le bloc, et les deux phrases ; l'atelier le dit avant (case soulignée, note dans le formulaire) et après (barre d'état). Une copie du bloc « pour cette règle seulement » n'est pas proposée.
+**Le point délicat : un réglage partagé.** « Quand le levier vaut au moins 2 : allumer la lampe » et « …: allumer le spot », écrites l'une après l'autre, partagent un comparateur (la même question posée au même nombre reprend le même bloc, ADR 0073). C'est exactement le câblage d'**une** règle à deux actions : rien ne les distingue. La retouche change donc le bloc, et les deux phrases ; l'atelier le dit avant (case soulignée, note dans le formulaire) et après (barre d'état). Une copie du bloc « pour cette règle seulement » n'est pas proposée.
 
 **Ce que cela change pour une retouche.** Passer « ouvrir pendant 4 s » à 6 s : par l'inspecteur, quatre gestes, à condition de savoir **quel bloc** porte la durée et de le trouver dans le graphe ; en coupant et en récrivant, six gestes et un bloc orphelin en reste. Depuis la phrase : quatre gestes aussi (« Règles », le crayon, la valeur, Entrée), trois si la vue est ouverte — le gain n'est pas dans le nombre de gestes, il est de ne pas avoir à chercher le bloc, et de lire le résultat dans la phrase elle-même. Compte fait par qui a construit l'outil, pas une mesure sur un auteur.
 

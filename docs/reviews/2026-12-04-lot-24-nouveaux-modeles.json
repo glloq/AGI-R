@@ -1,0 +1,45 @@
+{
+  "batch": "decor-24",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "266f98a",
+  "source": "https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5 (collection verdicts-decor-24)",
+  "models": {
+    "kit-barrier-arm": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-barrier-post": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drawbridge": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-elevator-leaf": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-fuse": {
+      "status": "rework",
+      "note": "c'est un petit composant, pasbesoin d'autant de polygones"
+    },
+    "kit-fuse-box": {
+      "status": "rework",
+      "note": "reduir ele nombre de polygones = > un seul emplamcement pour le fusible ?"
+    },
+    "kit-handwheel": {
+      "status": "rework",
+      "note": "utiliser un tore a la place pour la manivelle ? la partie ronde a des problemes de mesh "
+    },
+    "kit-portcullis": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tilt-hatch": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

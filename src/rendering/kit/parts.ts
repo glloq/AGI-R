@@ -66,6 +66,23 @@ export function rod(m: Mesher, p: Vec3, q: Vec3, half: number, color: RGB) {
   m.orientedBox([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2], [u, v, t], [length / 2, half, half], color);
 }
 
+/**
+ * Faceted torus in the plane normal to z (a wheel rim, a ring): `segments` convex lofts around the
+ * ring, each a `sides`-gon section joined to the next on the shared meridian plane, so the
+ * sections meet edge to edge with no overlap. The caps between two sections are hidden faces.
+ */
+export function torus(m: Mesher, center: Vec3, radius: number, tube: number, segments: number, sides: number, color: RGB) {
+  const section = (k: number) => {
+    const theta = 2 * Math.PI * k / segments;
+    return Array.from({ length: sides }, (_, i): Vec3 => {
+      const phi = Math.PI / sides + 2 * Math.PI * i / sides;
+      const r = radius + tube * Math.cos(phi);
+      return [center[0] + r * Math.cos(theta), center[1] + r * Math.sin(theta), center[2] + tube * Math.sin(phi)];
+    });
+  };
+  for (let k = 0; k < segments; k++) m.loft(section(k), section(k + 1), color);
+}
+
 /** A flat quad turned by `angle` about the vertical, at height `y` (cards, patterns on the floor). */
 export function flatQuad(m: Mesher, cx: number, cz: number, y: number, hw: number, hd: number, angle: number, color: RGB, diamond = false) {
   const c = Math.cos(angle);
@@ -117,10 +134,11 @@ export function starBase(m: Mesher, [w, h, d]: Vec3, color: RGB) {
   return y + 3 * half;
 }
 
-/** Seven-segment strokes of the digit `digit` in a cell centred on (x, y), facing +z at depth `z`. */
-const segments: Record<string, string> = {
+/** Seven-segment strokes of each digit: a top, b and c right, d bottom, e and f left, g middle. */
+export const digitSegments: Record<string, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
 };
+/** The digit `value` in seven-segment strokes, in a cell centred on (x, y), facing +z at depth `z`. */
 export function digit(m: Mesher, value: string, x: number, y: number, width: number, height: number, line: number, z: number, color: RGB) {
   const l = x - width / 2;
   const r = x + width / 2;
@@ -130,7 +148,7 @@ export function digit(m: Mesher, value: string, x: number, y: number, width: num
     a: [[l, t], [r, t]], b: [[r, t], [r, y]], c: [[r, y], [r, b]], d: [[l, b], [r, b]],
     e: [[l, y], [l, b]], f: [[l, t], [l, y]], g: [[l, y], [r, y]],
   };
-  for (const segment of segments[value] ?? '') {
+  for (const segment of digitSegments[value] ?? '') {
     const [p, q] = ends[segment]!;
     // Trimmed by half a line so that the bars meet without overlapping (no coplanar overlap).
     const horizontal = p[1] === q[1];

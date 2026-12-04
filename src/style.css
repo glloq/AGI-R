@@ -276,7 +276,6 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 .catalog-families { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
 .catalog-families button { padding: 3px 8px; font-size: .74rem; border-radius: 999px; }
 .catalog-families button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
-.catalog-groups h3 { margin: 8px 0 4px; font-size: .78rem; color: var(--accent); font-weight: 600; }
 .catalog-groups [hidden] { display: none !important; }
 .catalog-groups ul { list-style: none; margin: 4px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 4px; }
 .catalog-groups button { width: 100%; text-align: left; font-size: .82rem; padding: 5px 7px; cursor: grab; }
@@ -296,10 +295,28 @@ main.is-studio { max-width: none; padding: 12px 16px; }
 @media (max-width: 900px) {
   .studio-body > * { grid-column: 1 !important; grid-row: auto !important; }
 }
-.catalog-groups ul { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); }
-.catalog-groups button { display: grid; justify-items: center; gap: 2px; text-align: center; padding: 4px; font-size: .72rem; line-height: 1.15; }
-.catalog-groups button img { width: 64px; height: 64px; border-radius: 4px; background: #1d2c35; object-fit: contain; }
-.catalog-groups button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Compact catalogue (docs/engine/31): folding sections with their count, four small tiles a row,
+   variant groups behind a « +N » badge, a function filter for the decor. */
+.catalog-functions { display: flex; flex-wrap: wrap; gap: 3px; margin: -2px 0 8px; }
+.catalog-functions[hidden] { display: none; }
+.catalog-functions button { padding: 2px 7px; font-size: .68rem; border-radius: 999px; }
+.catalog-functions button[aria-pressed="true"] { background: #75aea9; border-color: #75aea9; color: #132129; font-weight: 700; }
+.catalog-groups details { border-top: 1px solid var(--line); }
+.catalog-groups summary { display: flex; align-items: center; gap: 6px; padding: 5px 2px; font-size: .78rem; color: var(--accent); font-weight: 600; cursor: pointer; }
+.catalog-groups summary { list-style: none; }
+.catalog-groups summary::-webkit-details-marker { display: none; }
+.catalog-groups summary::before { content: '▸'; width: .8em; color: var(--muted); transition: transform .15s; }
+.catalog-groups details[open] > summary::before { transform: rotate(90deg); }
+.catalog-groups summary span:first-child { flex: 1; }
+.catalog-count { min-width: 1.6em; padding: 0 5px; border-radius: 999px; background: #22343e; color: var(--muted); font-size: .68rem; font-weight: 500; text-align: center; }
+.catalog-groups ul { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 3px; margin: 2px 0 8px; }
+.catalog-groups li { position: relative; min-width: 0; }
+.catalog-groups li.catalog-variant button[data-catalog-item] { background: #1a2a33; border-style: dashed; }
+.catalog-groups button[data-catalog-item] { display: grid; justify-items: center; gap: 1px; text-align: center; padding: 3px 2px; font-size: .64rem; line-height: 1.1; }
+.catalog-groups button img { width: 48px; height: 48px; border-radius: 4px; background: #1d2c35; object-fit: contain; }
+.catalog-groups button[data-catalog-item] span { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; min-height: 2.2em; }
+.catalog-groups .catalog-more { position: absolute; top: 2px; right: 2px; width: auto; padding: 0 4px; font-size: .62rem; line-height: 1.4; border-radius: 999px; background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; cursor: pointer; }
+.catalog-groups .catalog-more[aria-expanded="true"] { background: #75aea9; border-color: #75aea9; }
 .object-settings { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 .object-settings h2 { margin: 4px 0; font-size: 1.05rem; }
 .object-settings h3 { margin: 0.6rem 0 0.3rem; font-size: 1rem; color: var(--accent); }
@@ -788,3 +805,10 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .uv-flips { display: flex; gap: 12px; }
 .uv-summary { display: grid; gap: 4px; margin: 6px 0; }
 
+
+/* Speaker subtitle (docs/engine/30): bottom centre, above the controls, never over the crosshair. */
+.announcement { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 6; width: max-content; max-width: min(640px, calc(100% - 32px)); padding: 10px 16px; border-radius: 8px; background: rgba(10, 14, 18, 0.86); color: #f4f1e8; text-align: center; pointer-events: none; font-size: 15px; line-height: 1.4; }
+.announcement[hidden] { display: none; }
+.announcement-speaker { display: block; font-size: 12px; opacity: 0.75; letter-spacing: 0.02em; }
+.announcement-message { margin: 2px 0 0; white-space: pre-line; }
+.announcement-tune { margin: 4px 0 0; font-family: ui-monospace, monospace; font-size: 17px; font-weight: 700; color: #ffd166; }

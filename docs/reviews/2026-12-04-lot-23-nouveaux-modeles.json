@@ -1,0 +1,33 @@
+{
+  "batch": "decor-23",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "f218d95",
+  "source": "https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu (collection verdicts-decor-23)",
+  "models": {
+    "kit-barn-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-door-opener": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-door-rail": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-low-gate": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-porthole-door": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-swing-door": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

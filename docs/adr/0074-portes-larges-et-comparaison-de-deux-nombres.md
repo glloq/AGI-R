@@ -1,4 +1,4 @@
-# ADR 0068 — Des portes de deux à quatre entrées, « au moins N », et un comparateur à deux nombres (schéma v28)
+# ADR 0074 — Des portes de deux à quatre entrées, « au moins N », et un comparateur à deux nombres (schéma v32)
 
 Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel) ; non qualifié matériel ; aucun auteur humain ne l'a encore essayé.
 
@@ -21,12 +21,12 @@ Trois formes étaient possibles pour « au moins N » :
 
 ## Décision
 
-1. **Aucun type nouveau : les portes existantes s'élargissent.** `and`, `or` et `xor` ont les ports `a`, `b`, `c`, `d`. Le plafond de quatre est celui de la phrase (quatre conditions, ADR 0067) ; au-delà, on enchaîne deux portes.
-2. **`a` et `b` comptent toujours ; `c` et `d` comptent une fois reliées.** Une porte ET dont `b` n'a pas de fil reste inactive, comme avant : une salle v27 se joue à l'identique, et un bloc à moitié câblé ne s'ouvre pas tout seul. Une entrée `c` ou `d` sans fil n'existe pas pour le calcul.
+1. **Aucun type nouveau : les portes existantes s'élargissent.** `and`, `or` et `xor` ont les ports `a`, `b`, `c`, `d`. Le plafond de quatre est celui de la phrase (quatre conditions, ADR 0073) ; au-delà, on enchaîne deux portes.
+2. **`a` et `b` comptent toujours ; `c` et `d` comptent une fois reliées.** Une porte ET dont `b` n'a pas de fil reste inactive, comme avant : une salle v31 se joue à l'identique, et un bloc à moitié câblé ne s'ouvre pas tout seul. Une entrée `c` ou `d` sans fil n'existe pas pour le calcul.
 3. **Une règle par porte, sur les entrées qui comptent** : `and` — toutes ; `or` — au moins `atLeast` d'entre elles ; `xor` — exactement une.
 4. **« Au moins N » est un réglage de `or`** : `atLeast`, entier de 1 à 4, facultatif ; absent, il vaut 1 — le « ou » d'avant. Un `or` qui demande plus d'entrées qu'il n'en a de reliées n'est jamais actif ; le Studio le signale dans « À vérifier », la validation ne le refuse pas (on règle souvent le bloc avant de le câbler).
 5. **Le comparateur reçoit une entrée facultative `with`**, un nombre. Reliée, elle remplace `value` pour les modes `equal` (avec la tolérance du bloc), `at-least` et `at-most`. `between` et `one-of` l'ignorent : ils comparent à plusieurs valeurs. Si rien n'arrive par `with` alors qu'elle est reliée, le comparateur est inactif.
-6. **Schéma v28, migration sans contenu** : `toV28` ne change que le numéro. Tous les ajouts ont pour défaut le comportement d'avant.
+6. **Schéma v32, migration sans contenu** : `toV28` ne change que le numéro. Tous les ajouts ont pour défaut le comportement d'avant.
 7. **Le diagnostic « Pourquoi ? » suit la même règle** (`src/runtime/explain.ts`) : il nomme les entrées qui comptent, dit combien suffisent (« 2 des entrées signalées suffisent »), et pour un comparateur à deux nombres signale les deux.
 8. **Dans l'atelier, les entrées facultatives libres sont repliées.** Un nœud montre `a`, `b` et ce qui est relié ; l'entrée suivante (`spare`) s'ouvre quand un fil est lâché sur le corps du nœud, et « Toutes les entrées » les déplie. Le même repli vaut pour les entrées d'un bloc « Ordre » que ses pas ne nomment pas. Sans cela, chaque porte des salles existantes aurait gagné deux lignes vides.
 9. **La phrase pose une seule porte.** `writeRule` écrit pour deux à quatre conditions un `and`, un `or`, ou un `or` réglé sur `atLeast` (« ou — N au moins », proposé à partir de trois conditions, N de 2 à une de moins que leur nombre). « vaut (au moins, au plus) autant que… » pose un comparateur dont `with` reçoit l'autre nombre. La relecture (`wiring-reading.ts`) dit « au moins N de ces M conditions sont vraies : … », « une seule de ces M conditions est vraie : … », « vaut au moins autant que « X » ».
@@ -50,9 +50,9 @@ Trois formes étaient possibles pour « au moins N » :
 - Le **nombre** d'entrées actives n'est pas une sortie : « au moins N » répond par oui ou non. Un total se fait toujours en additionnant des « Valeur ».
 - « Entre » et « l'un de » ne se comparent pas à un autre nombre.
 - Une entrée `c` ou `d` reliée à une source qui n'émet jamais compte quand même : la porte ET ne s'ouvrira pas. C'est voulu (point 2), et lisible dans « Pourquoi ? ».
-- Un seul mot de liaison par phrase : « A et (B ou C) » s'écrit toujours en deux temps (ADR 0067).
+- Un seul mot de liaison par phrase : « A et (B ou C) » s'écrit toujours en deux temps (ADR 0073).
 - Lot fait sans le retour d'usage que docs/43 (§ 8, point 4) attendait.
 
 ## Vérification
 
-`tests/logic-blocks.test.ts` (portes à deux, trois, quatre entrées ; `atLeast` ; « une seule » ; comparateur à deux nombres ; schéma v28, bornes ; scène « combinaisons » jouée de bout en bout), `tests/explain.test.ts` (« N suffisent »), `tests/wiring-rules.test.ts` (une seule porte, « au moins N », « autant que », refus), `tests/wiring-reading.test.ts` (relecture, point à vérifier), `tests/wiring-graph.test.ts` (entrées repliées, `spare`), `tests/e2e/automation-editor.spec.ts` (huit parcours, dont la scène « Combiner et comparer » : fil lâché sur une porte pleine, liste « Combiner », phrase « ou — 2 au moins », « vaut au plus autant que… », jeu). Résultats et mesures datés : [STATUS](../STATUS.md).
+`tests/logic-blocks.test.ts` (portes à deux, trois, quatre entrées ; `atLeast` ; « une seule » ; comparateur à deux nombres ; schéma v32, bornes ; scène « combinaisons » jouée de bout en bout), `tests/explain.test.ts` (« N suffisent »), `tests/wiring-rules.test.ts` (une seule porte, « au moins N », « autant que », refus), `tests/wiring-reading.test.ts` (relecture, point à vérifier), `tests/wiring-graph.test.ts` (entrées repliées, `spare`), `tests/e2e/automation-editor.spec.ts` (huit parcours, dont la scène « Combiner et comparer » : fil lâché sur une porte pleine, liste « Combiner », phrase « ou — 2 au moins », « vaut au plus autant que… », jeu). Résultats et mesures datés : [STATUS](../STATUS.md).

@@ -24,6 +24,7 @@ installSpecularReflections();
 import { contactMovers, ContactShadows, contactPatches } from './contact-shadows';
 import { AnimationBinder } from './animation/binder';
 import { BeltVisual } from './animation/belt';
+import { ViewCone } from './animation/view-cone';
 import { animatedEntities } from '../content/animation/validate';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
@@ -47,6 +48,8 @@ import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
 const clampAngle = (value: number, max: number) => Math.max(-max, Math.min(max, value));
+/** World x, y and z: the axes a hinged leaf turns about (docs/engine/28). */
+const WORLD_AXES = [new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), new T.Vector3(0, 0, 1)] as const;
 
 export type EditLight = 'work' | 'lit' | 'start';
 import { SurfaceLibrary, type TextureSource } from './surfaces/library';
@@ -57,6 +60,9 @@ import { localSize } from '../content/room-edit';
 import { consoleScreen, insertedDisk, screenKey } from '../runtime/console-screen';
 import { ConsoleScreen } from './console/screen';
 import { RoomLightMask } from './room-mask';
+import { DoorMotion, doorPose, doorSeconds } from './door-motion';
+import { kitAssets, type KitAssetInfo } from '../content/asset-kit';
+import { sheetPosition } from './print-motion';
 
 export interface RobotLook extends PhotoAim {
   firstPerson: boolean;
@@ -109,6 +115,10 @@ export class View {
     posed?: boolean | undefined;
     /** Scrolling surface of a functional conveyor (animation/belt.ts). */
     belt?: BeltVisual;
+    /** Drawn motion of a door, and its rotation about y when closed (door-motion.ts). */
+    door?: { motion: DoorMotion; rest: T.Quaternion; turn: number };
+    /** Field of view of a surveillance camera (animation/view-cone.ts). */
+    cone?: ViewCone;
   }[] = [];
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
   private readonly animated: ReadonlySet<string>;
@@ -531,11 +541,47 @@ export class View {
         y += dragged[1] - entity.position[1];
         z += dragged[2] - entity.position[2];
       }
+      const mechanism = entity.mechanism;
+      if (!this.editable && !item.place && mechanism?.type === 'door') {
+        // The world opens a door at once; its leaf is drawn sliding or turning there (docs/engine/28).
+        const open = world.active(entity.id);
+        item.door ??= { motion: new DoorMotion(open, world.seconds), rest: object.quaternion.clone(), turn: 0 };
+        const { progress, moving } = item.door.motion.update(open, world.seconds, doorSeconds(entity));
+        const closed: [number, number, number] = open && !mechanism.swing
+          ? [x - mechanism.travel[0], y - mechanism.travel[1], z - mechanism.travel[2]] : [x, y, z];
+        const pose = doorPose(entity, closed, progress);
+        [x, y, z] = pose.position;
+        if (item.door.turn !== pose.turn) {
+          // About the world axis of its hinge line, after its own orientation (yaw of the model).
+          item.door.turn = pose.turn;
+          object.quaternion.setFromAxisAngle(WORLD_AXES[pose.axis], pose.turn).multiply(item.door.rest);
+          this.shadowsDirty ||= castsShadow(entity);
+        }
+        if (moving) this.changes++;
+      }
+      if (!this.editable && !item.place && mechanism?.type === 'decal') {
+        // A printed sheet is drawn coming out of its printer while the page prints (docs/engine/29).
+        const printer = world.printerOf(entity.id);
+        const progress = printer ? world.printProgress(printer.id) : 0;
+        if (printer && progress > 0 && progress < 1) {
+          object.visible = item.shown !== false;
+          const slot = printer.model ? (kitAssets[printer.model] as KitAssetInfo).slot : undefined;
+          [x, y, z] = sheetPosition(printer, world.position(printer), entity, [x, y, z], progress, slot);
+          this.changes++;
+        }
+      }
+      if (!this.editable && !item.place && mechanism?.type === 'security-camera') {
+        // The head turns about its centre: yaw of the sweep, then pitch down (docs/engine/29).
+        const pose = world.cameraPose(entity.id);
+        if (pose && (object.rotation.order !== 'YXZ' || object.rotation.y !== pose.yaw || object.rotation.x !== pose.pitch)) {
+          object.rotation.set(pose.pitch, pose.yaw, 0, 'YXZ');
+          this.changes++;
+        }
+      }
       if (object.position.x !== x || object.position.y !== y || object.position.z !== z) {
         object.position.set(x, y, z);
         this.shadowsDirty ||= castsShadow(entity);
       }
-      const mechanism = entity.mechanism;
       if (mechanism && 'axis' in mechanism && mechanismTraits[mechanism.type].rotates) {
         const angle = world.angle(entity.id);
         if (object.rotation[mechanism.axis] !== angle) {
@@ -554,6 +600,7 @@ export class View {
       }
       // The belt's surface scrolls by what the simulation ran (still in the editor).
       item.belt?.update(object.position, this.editable ? 0 : world.beltTravel(entity.id), object.visible);
+      if (item.cone?.update(object, object.visible && !this.editable && world.inputValue(entity.id, 'in') !== false, !this.editable && world.active(entity.id))) this.changes++;
       if (item.rig && !item.posed) {
         // Parts and clips follow the inputs over simulation time (deterministic, visual only).
         const value = world.inputValue(entity.id, 'value');
@@ -1139,7 +1186,12 @@ export class View {
       belt = new BeltVisual(entity.mechanism.axis, entity.size);
       this.scene.add(belt.mesh);
     }
-    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}) });
+    let cone: ViewCone | undefined;
+    if (entity.mechanism?.type === 'security-camera' && entity.mechanism.cone) {
+      cone = new ViewCone(entity.mechanism.range, entity.mechanism.halfAngle);
+      this.scene.add(cone.mesh);
+    }
+    this.dynamic.push({ entity, object, indicator: clue ? indicator : undefined, imported: glb !== undefined, ...(own ? { own: true } : {}), ...(own?.rig ? { rig: own.rig } : {}), ...(belt ? { belt } : {}), ...(cone ? { cone } : {}) });
     this.scene.add(object);
     this.reflectionsDirty = true;
     return true;
@@ -1164,6 +1216,7 @@ export class View {
     item!.object.removeFromParent();
     item!.rig?.dispose();
     item!.belt?.dispose();
+    item!.cone?.dispose();
     this.kit.releaseInstance(item!.object);
     this.screens.get(id)?.screen.dispose();
     this.screens.delete(id);
@@ -1533,6 +1586,7 @@ export class View {
     for (const item of this.dynamic) {
       item.rig?.dispose();
       item.belt?.dispose();
+      item.cone?.dispose();
     }
     this.binder.dispose();
     this.roomLights.dispose();

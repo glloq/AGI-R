@@ -2,7 +2,7 @@ import { createClosedRoom } from './room-builder';
 import { roomSchema, type Room } from './room';
 
 /**
- * Blocks of time, memory, numbers and level state (docs/43, schema v27): four cells from west to
+ * Blocks of time, memory, numbers and level state (docs/43, schema v31): four cells from west to
  * east, and three lamps on the north wall that the level drives by itself. Every logic block is
  * backstage: the atelier « Automatiser » is where the wiring is read.
  * West: a plate opens its door for four seconds, even if the robot stays on it (pulse timer).

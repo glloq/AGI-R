@@ -597,8 +597,10 @@ test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combi
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
   await expect.poll(async () => (await values())['running-lamp']).toBe('actif');
   // (At normal speed: the graph reads the values four times a second, the beacon changes twice.)
+  // Read every 130 ms: the default pace of a poll settles at one reading a second, the very
+  // cycle of the beacon, and could then see the same half of it every time.
   const seen = new Set<string>();
-  await expect.poll(async () => { seen.add((await values()).beacon!); return seen.size; }, { timeout: 8_000 }).toBe(2);
+  await expect.poll(async () => { seen.add((await values()).beacon!); return seen.size; }, { timeout: 8_000, intervals: [130] }).toBe(2);
   await page.locator('[data-auto-speed]').selectOption('2');
   // The door opens for four seconds of the game, although the plate stays held.
   await press('pulse-plate');
@@ -1348,7 +1350,7 @@ test('atelier « Automatiser » : plusieurs nœuds sélectionnés, un montage du
   await also('pulse-door');
   await graph.focus();
   await page.keyboard.press('Delete');
-  await expect(status).toHaveText('« Porte temporisée » est encore référencé (signal, socle ou marquage) : retirez d’abord la référence.');
+  await expect(status).toHaveText('« Porte temporisée » est encore référencé (signal, socle, marquage ou imprimante) : retirez d’abord la référence.');
   await expect(graph).toHaveAttribute('data-nodes', '23');
 
   // 7. While the level plays a click commands a node: no multiple selection, no duplication.

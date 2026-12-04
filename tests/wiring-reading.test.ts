@@ -106,7 +106,7 @@ test('ce qui semble inachevé est signalé avant l’essai, sans être une erreu
   expect(wiringWarnings(room([], [{ from: 'a', to: 'lampe' }]))).toEqual([]);
 });
 
-test('portes larges et comparaison de deux nombres (v28) : trois conditions, « au moins N », « une seule », « autant que »', () => {
+test('portes larges et comparaison de deux nombres (v32) : trois conditions, « au moins N », « une seule », « autant que »', () => {
   const wire = (to: string, inputs: string) => [...inputs].map(input => ({ from: input, to, input }));
   const current = room([
     block('tous', 'Tous', { type: 'and' }), block('deux', 'Deux', { type: 'or', atLeast: 2 }), block('seul', 'Seul', { type: 'xor' }), block('plein', 'Plein', { type: 'or', atLeast: 3 }),

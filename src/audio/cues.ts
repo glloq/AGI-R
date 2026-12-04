@@ -4,9 +4,9 @@ import type { Entity } from '../content/room';
  * Sound cues of the engine, chosen by mechanism type (never by room): what the robot touches
  * answers with a short synthesized sound. Pure: the session decides when, the player how.
  */
-export type Cue = 'click' | 'door-open' | 'door-close' | 'unlock' | 'success' | 'error' | 'thud' | 'insert' | 'lift' | 'detect' | 'shutter' | 'lamp' | 'hop';
+export type Cue = 'click' | 'door-open' | 'door-close' | 'unlock' | 'success' | 'error' | 'thud' | 'insert' | 'lift' | 'detect' | 'shutter' | 'lamp' | 'hop' | 'chime';
 
-export const CUES: readonly Cue[] = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop'];
+export const CUES: readonly Cue[] = ['click', 'door-open', 'door-close', 'unlock', 'success', 'error', 'thud', 'insert', 'lift', 'detect', 'shutter', 'lamp', 'hop', 'chime'];
 
 type Signal = boolean | number;
 
@@ -35,10 +35,14 @@ export function cueForSignal(entity: Entity | undefined, value: Signal): Cue | u
       return on ? 'insert' : undefined;
     case 'elevator':
       return 'lift';
-    case 'receiver': case 'light-sensor': case 'facing-sensor': case 'photo-reader':
+    case 'receiver': case 'light-sensor': case 'facing-sensor': case 'photo-reader': case 'security-camera':
       return on ? 'detect' : undefined;
     case 'light':
       return on ? 'lamp' : undefined;
+    case 'printer':
+      return on ? 'shutter' : undefined;
+    case 'speaker':
+      return on ? 'chime' : undefined;
     default:
       return undefined;
   }

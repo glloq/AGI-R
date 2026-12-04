@@ -1,4 +1,4 @@
-# ADR 0066 — Blocs de temps, de mémoire et de nombres : étendre quatre types, en ajouter deux (schéma v27)
+# ADR 0072 — Blocs de temps, de mémoire et de nombres : étendre quatre types, en ajouter deux (schéma v31)
 
 Date : 2026-12-04. Statut : accepté, implémenté et testé (unitaire, navigateur en rendu logiciel) ; non qualifié matériel ; aucun auteur humain ne l'a encore essayé.
 
@@ -21,8 +21,8 @@ Chaque type ou réglage nouveau se paie à sept endroits (schéma, ports, évalu
 3. **Pas de hasard, pas de variable libre, pas de code.** Un bloc aléatoire casserait la répétabilité des essais et des enregistrements ; un bloc à expression libre est interdit par les règles du dépôt. Le compteur borné suffit aux besoins relevés.
 4. **Les blocs à état sont évalués comme les minuteries** : échantillonnés une fois par pas de simulation, sur les signaux du pas précédent (`delayed: true` dans la table des ports). Ils peuvent donc fermer une boucle, et l'ordre d'évaluation du graphe ne change pas. Conséquence assumée : leur sortie suit leur entrée avec un pas de retard (1/30 s), et `game-state` lit les objectifs un pas plus tard.
 5. **Les fronts montants sont un état du monde.** `pulse`, `toggle` et `count` réagissent au passage d'inactif à actif. Le monde garde, par bloc, les entrées vues au pas précédent (un octet de bits) ; cet état entre dans l'instantané (`edges`, facultatif) pour qu'une reprise ne recompte pas un signal resté actif. Les fronts sont amorcés sur l'état initial : un signal actif dès le premier pas n'est pas un déclenchement.
-6. **Schéma v27, migration qui n'ajoute rien.** Les valeurs par défaut font qu'une salle v26 se relit à l'identique ; la migration ne change que le numéro de version, comme v20 → v21. Aucun type n'est retiré.
-7. **La palette reste une présentation** ([ADR 0065](0065-atelier-automatiser.md), point 14). Onze entrées en cinq familles ; une entrée peut porter des variantes, qui sont soit des types voisins (« Combiner » : `and`, `or`, `xor`), soit des préréglages d'un même type (« Temps » : les trois modes ; « Ordre » : « Trois fois » = pas `a, a, a`). Un « Combiner » posé change de type sur place, fils conservés : ses trois types ont les mêmes ports.
+6. **Schéma v31, migration qui n'ajoute rien.** Les valeurs par défaut font qu'une salle v26 se relit à l'identique ; la migration ne change que le numéro de version, comme v20 → v21. Aucun type n'est retiré.
+7. **La palette reste une présentation** ([ADR 0071](0071-atelier-automatiser.md), point 14). Onze entrées en cinq familles ; une entrée peut porter des variantes, qui sont soit des types voisins (« Combiner » : `and`, `or`, `xor`), soit des préréglages d'un même type (« Temps » : les trois modes ; « Ordre » : « Trois fois » = pas `a, a, a`). Un « Combiner » posé change de type sur place, fils conservés : ses trois types ont les mêmes ports.
 8. **La phrase absorbe le temps et la valeur.** « depuis N s » et « pendant N s » posent un bloc `signal-timer` en coulisses ; une source oui/non vers une entrée nombre pose un bloc `to-number` avec les deux valeurs écrites dans la phrase. La règle se relit à travers ces blocs, comme à travers l'inverseur d'« est inactif ». Un bloc par règle : ils ne sont pas partagés, car deux règles n'ont pas forcément la même durée.
 
 ## Conséquences
@@ -41,4 +41,4 @@ Chaque type ou réglage nouveau se paie à sept endroits (schéma, ports, évalu
 
 ## Vérification
 
-`tests/logic-blocks.test.ts` (chaque bloc joué dans le moteur, instantané, migration v26 → v27, scène de qualification jouée), `tests/wiring-palette.test.ts`, `tests/wiring-rules.test.ts`, `tests/e2e/automation-editor.spec.ts` (durée et valeur dans la phrase, changement de « Combiner », blocs de temps et de comptage en jeu).
+`tests/logic-blocks.test.ts` (chaque bloc joué dans le moteur, instantané, migration v26 → v31, scène de qualification jouée), `tests/wiring-palette.test.ts`, `tests/wiring-rules.test.ts`, `tests/e2e/automation-editor.spec.ts` (durée et valeur dans la phrase, changement de « Combiner », blocs de temps et de comptage en jeu).

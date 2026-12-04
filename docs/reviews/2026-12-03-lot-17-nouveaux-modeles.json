@@ -1,0 +1,89 @@
+{
+  "batch": "decor-17",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "f6f20ca",
+  "source": "https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2 (collection verdicts-decor-17)",
+  "models": {
+    "kit-aeroponic-tower": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-aquaponic-tank": {
+      "status": "remove",
+      "note": ""
+    },
+    "kit-beehive": {
+      "status": "remove",
+      "note": ""
+    },
+    "kit-climate-sensor-pole": {
+      "status": "remove",
+      "note": ""
+    },
+    "kit-dwc-raft-bed": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ebb-flow-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-germination-cabinet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-harvest-cart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-harvest-crates": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ibc-tank": {
+      "status": "rework",
+      "note": "niveau eau autour"
+    },
+    "kit-irrigation-manifold": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-microgreens-trays": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-mushroom-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-nft-table": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ph-meter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-rockwool-pallet": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-strawberry-gutter": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-tray-seeder": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-uv-filter-skid": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-water-chiller": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

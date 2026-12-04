@@ -1,3 +1,4 @@
+import { DIGIT_HZ, TONE_SECONDS, TUNE_DELAY } from '../runtime/announcements';
 import type { Cue } from './cues';
 
 interface Tone {
@@ -24,6 +25,8 @@ const TONES: Record<Exclude<Cue, 'shutter' | 'thud'>, readonly Tone[]> = {
   detect: [{ from: 1320, to: 1320, seconds: 0.15, wave: 'sine', gain: 0.12 }],
   lamp: [{ from: 2400, to: 2000, seconds: 0.05, wave: 'sine', gain: 0.06 }],
   hop: [{ from: 300, to: 620, seconds: 0.12, wave: 'triangle', gain: 0.12 }],
+  // Announcement: ding-dong, before the message and its tune (docs/engine/30).
+  chime: [{ from: 784, to: 784, seconds: 0.35, wave: 'sine', gain: 0.16 }, { from: 622, to: 622, seconds: 0.45, wave: 'sine', gain: 0.16, delay: 0.32 }],
 };
 
 /** Cues closer than this are merged (a door and its lamp change on the same tick). */
@@ -72,6 +75,22 @@ export class SoundPlayer {
     const start = context.currentTime + 0.005;
     if (cue === 'thud' || cue === 'shutter') this.noise(context, start, cue === 'thud' ? 0.18 : 0.07, cue === 'thud' ? 220 : 4000, cue === 'thud' ? 0.35 : 0.15);
     else for (const tone of TONES[cue]) this.tone(context, start + (tone.delay ?? 0), tone);
+    return true;
+  }
+
+  /**
+   * A speaker's tune (digits 0–9, one note each), after its chime. The subtitle writes the same
+   * digits: silent browsers and players without sound lose nothing.
+   */
+  tune(tones: string) {
+    if (!tones || !this.enabled()) return false;
+    const context = this.ensure();
+    if (!context || !this.master) return true;
+    const start = context.currentTime + TUNE_DELAY;
+    [...tones].forEach((digit, k) => {
+      const hz = DIGIT_HZ[Number(digit)] ?? DIGIT_HZ[0]!;
+      this.tone(context, start + k * TONE_SECONDS, { from: hz, to: hz, seconds: TONE_SECONDS * 0.85, wave: 'triangle', gain: 0.18 });
+    });
     return true;
   }
 

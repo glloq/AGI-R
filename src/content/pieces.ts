@@ -1,4 +1,5 @@
 import { kitAssets, kitColliders, kitColors, type KitAssetId } from './asset-kit';
+import { functionalDefault } from './catalog-sections';
 import type { Entity, Room } from './room';
 import { createModelPiece, knownModel } from './model-pieces';
 
@@ -101,6 +102,10 @@ const pieces = {
   'photo-projector': { label: 'Projecteur à disquette', solid: true, size: [0.3, 0.24, 0.34], y: 0.34, mechanism: { type: 'photo-projector', radians: 0, throwRatio: 1.5, controlled: false } },
   receiver: { label: 'Détecteur optique', solid: false, size: [0.17, 0.21, 0.18], y: 0.4, mechanism: { type: 'receiver' } },
   'optical-filter': { label: 'Filtre coloré', solid: false, size: [0.22, 0.22, 0.04], y: 0.4, mechanism: { type: 'optical-filter', spectrum: 'red', controlled: false } },
+  'security-camera': { label: 'Caméra de surveillance', solid: false, size: [0.14, 0.12, 0.3], y: 1.6, model: 'security-camera',
+    mechanism: { type: 'security-camera', range: 4, halfAngle: 0.35, yaw: 0, pitch: 0.5, sweep: 0.8, period: 8, track: true, cone: true } },
+  speaker: { label: 'Haut-parleur (annonce)', solid: false, size: [0.2, 0.3, 0.14], y: 1.6, model: 'wall-speaker',
+    mechanism: { type: 'speaker', message: 'Annonce : à écrire.', tones: '', seconds: 4 } },
   'facing-sensor': { label: 'Capteur d’orientation', solid: false, size: [0.25, 0.2, 0.12], y: 0.3, mechanism: { type: 'facing-sensor', range: 3, halfAngle: 0.3 } },
   terminal: { label: 'Terminal à questions', solid: false, size: [0.4, 0.38, 0.22], y: 0.19,
     mechanism: { type: 'terminal', prompt: 'Quel est le code ?', answers: ['42'], hint: 'Cherchez un document.' } },
@@ -115,7 +120,8 @@ export const pieceKinds = Object.keys(pieces) as PieceKind[];
 
 /** Raised decor sits at a fixed height instead of on the floor. */
 const raised: Partial<Record<KitAssetId, number>> = {
-  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2,
+  vent: 1.4, girder: 2.1, 'wall-ac': 2, 'hanging-cables': 2, 'truss-beam': 2.3, 'duct-straight': 2.2, 'duct-elbow': 2.2, 'hanging-neon': 2, 'ceiling-projector': 2.2, 'grow-lamp': 2.1, 'dome-camera': 2.34,
+  'chain-hoist': 1.8,
 };
 /** Flat floor covers: the robot drives over them. */
 const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drain-grate', 'fallen-ceiling-tile', 'playing-cards',
@@ -123,7 +129,7 @@ const flat: readonly KitAssetId[] = ['rug', 'floor-tape', 'manhole-cover', 'drai
   'cable-coil', 'circuit-card', 'multimeter', 'power-strip',
   'stethoscope', 'pill-bottles', 'petri-dishes', 'servo-motor', 'teach-pendant', 'floor-grating',
   'door-threshold', 'door-wedge', 'broken-glass', 'puddle', 'scattered-papers', 'weeds-tuft',
-  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray'];
+  'test-track', 'track-marks', 'researcher-notebook', 'spare-track', 'eye-tray', 'meal-tray', 'entrance-mat'];
 
 function freeId(room: Pick<Room, 'entities'>, prefix: string) {
   let serial = 1;
@@ -146,6 +152,15 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
     const asset = choice.slice(4) as KitAssetId;
     const info = kitAssets[asset];
     if (!info) throw new Error(`Élément inconnu : ${choice}`);
+    // Doors, controls and speakers work as soon as they are added (docs/engine/31); the inspector
+    // then tunes the mechanism and may swap the model for another one that fits it.
+    const mechanism = functionalDefault(asset);
+    if (mechanism) {
+      return {
+        id: freeId(room, asset), label: info.label, position: [x, raised[asset] ?? info.size[1] / 2, z], size: [...info.size],
+        color: kitColors[asset] ?? '#7d8f99', solid: mechanism.type === 'door', model: asset, mechanism,
+      } as Entity;
+    }
     // Raised decor (vents, girders) and flat floor covers (rugs) never block the robot.
     const solid = raised[asset] === undefined && !flat.includes(asset);
     const colliders = solid ? kitColliders(asset, info.size) : undefined;
@@ -170,6 +185,9 @@ export function createPiece(room: Pick<Room, 'entities'>, choice: string, x = 0.
   }) as unknown as Entity;
 }
 
+/** Whether a kit decor asset is a flat floor cover R-01 drives over (catalogue filter). */
+export const isFlatDecor = (asset: KitAssetId) => flat.includes(asset);
+
 /** Palette entries for a select: built-in pieces, then low-poly decor (`kit:<asset>`). */
 export function pieceOptions(): [value: string, label: string][] {
   const options: [string, string][] = pieceKinds.map(kind => [kind, pieces[kind].label]);
@@ -183,7 +201,7 @@ export function pieceOptions(): [value: string, label: string][] {
 export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any' {
   if (choice === 'ceiling-light') return 'ceiling';
   if (['switch', 'lamp', 'decal', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
-    'receiver', 'facing-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
+    'receiver', 'facing-sensor', 'security-camera', 'speaker', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan'].includes(choice)) return 'wall';
   if (['kit:vent', 'kit:keypad', 'kit:sign', 'kit:fan', 'kit:ladder', 'kit:valve', 'kit:whiteboard', 'kit:clock', 'kit:corkboard',
     'kit:time-clock', 'kit:timecard-rack', 'kit:key-cabinet', 'kit:pressure-gauge', 'kit:wall-ac', 'kit:emergency-stop',
@@ -195,7 +213,14 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:periodic-table', 'kit:lab-coat', 'kit:queue-display', 'kit:pneumatic-station',
     'kit:urinal', 'kit:hand-dryer', 'kit:towel-dispenser', 'kit:soap-dispenser', 'kit:restroom-sign', 'kit:dry-riser',
     'kit:industrial-window', 'kit:airlock-panel', 'kit:badge-reader', 'kit:intercom', 'kit:pass-through-hatch',
-    'kit:cobweb'].includes(choice)) return 'wall';
-  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon'].includes(choice)) return 'ceiling';
+    'kit:cobweb', 'kit:menu-board', 'kit:pan-rack', 'kit:range-hood',
+    'kit:video-conference-screen', 'kit:room-booking-panel', 'kit:logo-wall', 'kit:staff-mailboxes',
+    'kit:climate-controller', 'kit:garden-tools-rack', 'kit:greenhouse-fan', 'kit:irrigation-manifold', 'kit:laundry-chute',
+    'kit:mimic-board', 'kit:patrol-clipboard', 'kit:cctv-camera', 'kit:hotline-phone', 'kit:fire-alarm-panel', 'kit:strobe-siren',
+    'kit:solar-inverter', 'kit:downpipe',
+    'kit:mechanical-counter', 'kit:uv-lamp', 'kit:wall-switch', 'kit:wall-button', 'kit:digicode', 'kit:screw-socket',
+    'kit:vent-cover'].includes(choice)) return 'wall';
+  if (['kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera',
+    'kit:chain-hoist'].includes(choice)) return 'ceiling';
   return 'floor';
 }

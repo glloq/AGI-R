@@ -235,7 +235,7 @@ test('un oui/non règle un nombre : la phrase demande deux valeurs et pose un bl
   expect(world.signalValue('somme')).toBeCloseTo(0.2);
   world.force('a', true); ticks(world, 1);
   expect(world.signalValue('somme')).toBeCloseTo(0.8);
-  // Verbs of the blocks of v27.
+  // Verbs of the blocks of v31.
   expect(actionText(current, { label: 'Total', mechanism: { type: 'count', min: 0, max: 9, wrap: false } }, 'up')).toBe('Compter +1 dans « Total »');
   expect(actionText(current, { label: 'Mémoire', mechanism: { type: 'latch', initial: false } }, 'toggle')).toBe('Inverser « Mémoire »');
 });

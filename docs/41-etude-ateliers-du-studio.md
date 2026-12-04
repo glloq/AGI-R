@@ -1,6 +1,6 @@
 # 41 — Étude : découper le Studio en ateliers (construire, animer, automatiser, mettre en scène)
 
-Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0065](adr/0065-atelier-automatiser.md)), AT-7 (actions du jeu dans « Automatiser », § 5.2), AT-8 à AT-11 (palette et blocs de temps, de mémoire, de nombres, état du jeu : [docs/43](43-etude-blocs-et-palette.md), [ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md)), AT-13 à AT-15 (clarté, phrase à plusieurs conditions, vue « Règles » : [docs/44](44-critique-automatiser.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md)). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0064](adr/0064-espace-de-travail-animer.md).
+Date : 2026-12-04. Statut : **étude, en cours de réalisation**. Faits : AT-1 (barre du haut), AT-3 et l'essentiel d'AT-4 (atelier « Automatiser », [guide](42-guide-automatiser.md), [ADR 0071](adr/0071-atelier-automatiser.md)), AT-7 (actions du jeu dans « Automatiser », § 5.2), AT-8 à AT-11 (palette et blocs de temps, de mémoire, de nombres, état du jeu : [docs/43](43-etude-blocs-et-palette.md), [ADR 0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md)), AT-13 à AT-15 (clarté, phrase à plusieurs conditions, vue « Règles » : [docs/44](44-critique-automatiser.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md)). Le concepteur a demandé de continuer sans répondre point par point au § 8 : les recommandations y sont prises comme hypothèses de travail, et restent réversibles. Contrats que cette étude respecte sans les modifier : [03 Performance](03-performance.md), [10 Mécanismes](10-mecanismes.md), [20 AGI-R Studio](20-agir-studio.md), [35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md), [39 Atelier d'animation](39-atelier-animation.md), ADR [0062](adr/0062-atelier-animation.md), [0063](adr/0063-blocs-logiques-en-coulisses.md), [0070](adr/0070-espace-de-travail-animer.md).
 
 Nature de la comparaison du § 2 : elle vient de la connaissance de ces logiciels, pas d'essais refaits pour cette étude ni d'une recherche en ligne datée. Elle décrit des principes d'organisation stables, pas des versions.
 
@@ -41,7 +41,7 @@ Constantes de ces outils :
 ## 3. Principes pour AGI-R
 
 1. **Un atelier répond à une question.** Construire : *qu'y a-t-il dans la salle ?* Animer : *comment ça bouge ?* Automatiser : *quand et pourquoi ça se déclenche ?* Mettre en scène : *que voit et que comprend le joueur ?*
-2. **Un atelier est une disposition de la même fenêtre** (ADR 0064) : même salle, même moteur, même annuler/rétablir, même sélection, une seule vue 3D. Ni modal — il cacherait la vue dont on a besoin pour viser une caméra ou repérer l'objet qu'on câble — ni page à part.
+2. **Un atelier est une disposition de la même fenêtre** (ADR 0070) : même salle, même moteur, même annuler/rétablir, même sélection, une seule vue 3D. Ni modal — il cacherait la vue dont on a besoin pour viser une caméra ou repérer l'objet qu'on câble — ni page à part.
 3. **Chaque donnée a un atelier qui l'écrit** (§ 4.3). Les autres la montrent en lecture, avec un lien « ouvrir dans… ».
 4. **La sélection suit l'auteur.** Sélectionner une porte dans « Construire », passer à « Automatiser » : le graphe est centré sur la porte.
 5. **Le cas simple en un geste, le cas complexe possible.** Un préréglage avant une timeline ; un lien direct avant un graphe ; une liste de plans avant des courbes.
@@ -118,7 +118,7 @@ Frontières tranchées par cette table :
 1. *Règle en phrase*, pour le cas courant : « **Quand** [Plaque A] **et** [Interrupteur B] **alors** [Porte nord] ». Le Studio pose le lien direct, ou le bloc « ET » en coulisses s'il y a plusieurs sources. C'est une façon d'écrire dans le graphe, pas un second système : la règle se relit depuis les liens.
 2. *Graphe*, pour le reste : tirer un fil d'une sortie à une entrée ; les entrées incompatibles (booléen, crans, nombre) se grisent pendant le geste ; un cycle est refusé avec le message de la validation existante.
 
-**Disposition.** Calculée (colonnes par rang dans l'ordre d'évaluation des signaux, déjà connu du moteur), donc **aucun changement de schéma** pour la première version. Mémoriser des positions choisies à la main demanderait un champ d'éditeur dans la salle (schéma v27) : à décider après usage.
+**Disposition.** Calculée (colonnes par rang dans l'ordre d'évaluation des signaux, déjà connu du moteur), donc **aucun changement de schéma** pour la première version. Mémoriser des positions choisies à la main demanderait un champ d'éditeur dans la salle (schéma v31) : à décider après usage.
 
 **En test.** Les fils portent leur valeur (éteint, allumé, cran, nombre), les nœuds qui viennent de changer sont marqués, « Pourquoi ? » s'ouvre sur un nœud. Rafraîchi au rythme du rendu, jamais plus.
 
@@ -128,7 +128,7 @@ Frontières tranchées par cette table :
 
 ### 5.1 Ce qui est réalisé (lots AT-3 et AT-4)
 
-Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0065](adr/0065-atelier-automatiser.md). Suite : [docs/43](43-etude-blocs-et-palette.md), étude du jeu de blocs et de la palette (lots AT-8 à AT-12). Critique de l'atelier et suite proposée (lots AT-13 à AT-16) : [docs/44](44-critique-automatiser.md).
+Mode d'emploi : [docs/42](42-guide-automatiser.md). Décision : [ADR 0071](adr/0071-atelier-automatiser.md). Suite : [docs/43](43-etude-blocs-et-palette.md), étude du jeu de blocs et de la palette (lots AT-8 à AT-12). Critique de l'atelier et suite proposée (lots AT-13 à AT-16) : [docs/44](44-critique-automatiser.md).
 
 | Prévu ci-dessus | État |
 |---|---|
@@ -174,7 +174,7 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 
 **La vue.** Par défaut, celle de la caméra du plan sous la tête de lecture, avec un cadre au format de l'image du jeu. Une bascule « vue libre » pour placer les caméras, dessinées comme des objets.
 
-**L'histoire.** Aujourd'hui une séquence sait jouer un son, faire réagir le robot, attendre. Elle ne sait pas **afficher un texte**. Une mini-scène de présentation en a besoin : nouveau type d'événement (texte, durée, emplacement), donc schéma v27, migration sans effet, rendu par l'interface du jeu (HTML, aucun coût 3D). À cadrer avec les messages existants du niveau (consigne, carnet) pour ne pas créer un troisième système de texte.
+**L'histoire.** Aujourd'hui une séquence sait jouer un son, faire réagir le robot, attendre. Elle ne sait pas **afficher un texte**. Une mini-scène de présentation en a besoin : nouveau type d'événement (texte, durée, emplacement), donc schéma v31, migration sans effet, rendu par l'interface du jeu (HTML, aucun coût 3D). À cadrer avec les messages existants du niveau (consigne, carnet) pour ne pas créer un troisième système de texte.
 
 **Quand la scène joue.** Trois déclencheurs suffisent à la plupart des cas, proposés en clair : *au début du niveau*, *quand un signal passe à vrai*, *quand l'objectif est atteint*. Les deux premiers existent ; le troisième est un lien depuis la sortie des objectifs, à vérifier.
 
@@ -186,19 +186,19 @@ Non fait dans ce lot : les déclencheurs « au début du niveau » et « quand l
 | AT-2 | « Mettre en scène » : disposition, bibliothèque des scènes et des caméras, bande des plans, vue par la caméra | AT-1 | Moyenne | À valider |
 | AT-3 | « Automatiser », lecture : graphe disposé automatiquement, sélection liée à la vue, valeurs en direct en test | AT-1 | Moyenne | **Fait** (§ 5.1, STATUS) |
 | AT-4 | « Automatiser », écriture : tirer et couper un fil, poser un bloc, règles en phrases ; l'onglet « Logique » d'« Animer » devient un résumé | AT-3 | Grande | **Fait, sauf** l'onglet « Logique », inchangé (§ 5.1) |
-| AT-5 | Textes d'histoire (schéma v27) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
-| AT-6 | Une adresse par atelier (voie B de l'ADR 0064) | AT-1 | Petite | À valider |
+| AT-5 | Textes d'histoire (schéma v31) et déclencheur « objectif atteint » | AT-2 | Moyenne | À valider |
+| AT-6 | Une adresse par atelier (voie B de l'ADR 0070) | AT-1 | Petite | À valider |
 | AT-7 | « Automatiser », actions du jeu : actions nommées, animations en action et en condition, « est inactif », commandes du jeu pendant le test (§ 5.2) | AT-4 | Moyenne | **Fait** (STATUS) |
 | AT-8 | « Automatiser », palette des blocs par familles ; un bloc s'insère sur le fil sélectionné ou se branche à la sortie du nœud ([docs/43](43-etude-blocs-et-palette.md)) | AT-4 | Petite | **Fait** (STATUS) |
-| AT-9 | « Temps » : pendant N s, toutes les N s ; « Retenir » : inverser à chaque déclenchement ; « depuis » et « pendant » dans la phrase ; schéma v27 ([docs/43 § 10](43-etude-blocs-et-palette.md)) | AT-8 | Moyenne | **Fait** (STATUS) |
+| AT-9 | « Temps » : pendant N s, toutes les N s ; « Retenir » : inverser à chaque déclenchement ; « depuis » et « pendant » dans la phrase ; schéma v31 ([docs/43 § 10](43-etude-blocs-et-palette.md)) | AT-8 | Moyenne | **Fait** (STATUS) |
 | AT-10 | « Valeur », « Calculer », « Compter » ; « à X (sinon Y) » dans la phrase | AT-9 | Moyenne | **Fait** (STATUS) |
 | AT-11 | « État du jeu » : début du niveau, objectifs atteints | AT-9 | Petite | **Fait** (STATUS) |
-| AT-12 | « Combiner » de deux à quatre entrées, « au moins N », comparer deux nombres ; la phrase à plusieurs conditions pose une seule porte ; schéma v28 ([ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md)) | AT-14 | Moyenne | **Fait** (STATUS) |
+| AT-12 | « Combiner » de deux à quatre entrées, « au moins N », comparer deux nombres ; la phrase à plusieurs conditions pose une seule porte ; schéma v32 ([ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md)) | AT-14 | Moyenne | **Fait** (STATUS) |
 | AT-13 | « Automatiser », clarté : réglage écrit sur le nœud, graphe en grand, mêmes noms dans la palette et sur les blocs, retirer un bloc en recousant le fil, verbes propres, unité et plage d'une valeur, liste des étapes d'objectifs, budget de la salle affiché ([docs/44 § 9](44-critique-automatiser.md)) | AT-11 | Petite | **Fait** (STATUS) ; les entrées libres des portes, du comparateur et du bloc « Ordre » sont repliées depuis AT-12 |
-| AT-14 | « Automatiser », la phrase : seuil (« vaut », « au moins »…), « N fois », « et le garder », « en l'inversant », jusqu'à quatre conditions, plusieurs actions, « sinon » ([ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md)) | AT-13 | Moyenne | **Fait** (STATUS) |
+| AT-14 | « Automatiser », la phrase : seuil (« vaut », « au moins »…), « N fois », « et le garder », « en l'inversant », jusqu'à quatre conditions, plusieurs actions, « sinon » ([ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md)) | AT-13 | Moyenne | **Fait** (STATUS) |
 | AT-15 | « Automatiser », relire et comprendre : vue « Règles » en phrases, points « À vérifier », « Pourquoi ce nœud ? » pendant le test | AT-14 | Moyenne | **Fait** (STATUS) |
 | AT-16 | « Automatiser », gestes du graphe : zoom, glisser un bloc de la palette, amont/aval surlignés, recherche ([docs/44 § 15](44-critique-automatiser.md)) | AT-13 | Moyenne | **Fait** (STATUS) ; sélection multiple et copie : AT-18 |
-| AT-17 | « Automatiser », retoucher une règle depuis sa phrase (A8) : durées, seuils, valeurs et cible modifiés dans « Règles », règle supprimée avec ses blocs ([ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [docs/44 § 16](44-critique-automatiser.md)) | AT-15 | Moyenne | **Fait** (STATUS) ; la structure d'une règle (source, « et »/« ou », conditions) ne se retouche pas |
+| AT-17 | « Automatiser », retoucher une règle depuis sa phrase (A8) : durées, seuils, valeurs et cible modifiés dans « Règles », règle supprimée avec ses blocs ([ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [docs/44 § 16](44-critique-automatiser.md)) | AT-15 | Moyenne | **Fait** (STATUS) ; la structure d'une règle (source, « et »/« ou », conditions) ne se retouche pas |
 | AT-18 | « Automatiser », plusieurs nœuds à la fois (B13) : Maj+clic et cadre, montage dupliqué avec ses fils (Ctrl+D, copier-coller), blocs retirés ensemble ; la barre garde sa hauteur ([docs/44 § 17](44-critique-automatiser.md)) | AT-16 | Moyenne | **Fait** (STATUS) ; pas de sélection multiple au clavier seul, un contrôleur d'animation ne se duplique pas d'ici |
 
 Ordre suivi : AT-3 et AT-4 avant AT-2. La vue d'ensemble du câblage est ce qui manque le plus aujourd'hui (elle sert même sans écriture : comprendre et déboguer une salle existante), alors que les cinématiques se font déjà dans « Animer ».
@@ -211,8 +211,8 @@ Le concepteur a demandé de continuer (« un système plus découpé, simple, in
 2. **Noms des ateliers** : des verbes (« Construire, Animer, Automatiser, Mettre en scène », alignés sur le bouton « Animer » existant) ou des noms (« Construction, Animation, Automatisme, Cinématique », ceux de la demande). AT-1 garde « Animer » et ajoute « Construire » ; changer est une ligne.
 3. **Le robot qui agit seul** : avec la mise en scène (proposé) ou avec l'animation (actuel).
 4. **Automatiser** : graphe *et* règles en phrases (proposé), ou graphe seul.
-5. **Positions du graphe** : calculées (proposé pour commencer) ou mémorisées dans la salle (schéma v27).
-6. **Textes d'histoire** : nouveau type d'événement (schéma v27), et où ils s'affichent en jeu.
+5. **Positions du graphe** : calculées (proposé pour commencer) ou mémorisées dans la salle (schéma v31).
+6. **Textes d'histoire** : nouveau type d'événement (schéma v31), et où ils s'affichent en jeu.
 7. **Ordre des lots** (§ 7).
 
 ## 9. Limites de cette étude

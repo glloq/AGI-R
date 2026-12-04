@@ -362,7 +362,7 @@ export function writeRule<T extends RoomLike>(room: T, rule: Rule): RuleResult<T
     if (!rule.conditions.length || !rule.steps.length) return { refusal: 'Choisissez la source (« Quand »), puis l’action (« alors »).' };
     const signals = rule.conditions.map(signalOf);
     if (signals.length > 1 && signals.some(signal => signal.type !== 'boolean')) refuse('Plusieurs conditions : chacune doit être un oui/non (donnez une valeur à atteindre aux nombres).');
-    // Several conditions: one gate that takes them all (v28) — « toutes », « au moins une », « au moins N ».
+    // Several conditions: one gate that takes them all (v32) — « toutes », « au moins une », « au moins N ».
     let from = signals[0]!.id;
     const type = signals[0]!.type;
     let subject = signals[0]!.subject;

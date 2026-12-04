@@ -1,0 +1,22 @@
+{
+  "batch": "decor-26",
+  "round": 1,
+  "date": "2026-12-04",
+  "commit": "e558772",
+  "source": "https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto (collection verdicts-decor-26)",
+  "models": {
+    "kit-ceiling-speaker": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-pa-horn": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wall-speaker": {
+      "status": "ok",
+      "note": ""
+    }
+  },
+  "summary": "Trois « OK » : pavillon de sonorisation, enceinte murale, haut-parleur de plafond. Fin des lots d’assets à la demande du concepteur ; suite : structurer le catalogue."
+}

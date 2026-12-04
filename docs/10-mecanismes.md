@@ -21,16 +21,19 @@
 
 | Type | Entrées | Sortie ou effet |
 |---|---|---|
-| `signal-timer` | `in` booléen | Selon `mode` (v27). `hold` (défaut) : actif après `seconds` continues, une interruption remet le délai à zéro. `pulse` : actif pendant `seconds` à chaque front montant de l’entrée, même si elle retombe ; un nouveau front relance la durée. `repeat` : s’allume et s’éteint, un cycle par `seconds` (allumé la première moitié) ; sans fil sur l’entrée il tourne toujours, avec un fil il ne tourne que tant qu’elle est active et repart du début |
-| `latch` | `set`, `reset`, `toggle` booléens | Mémorise l’activation. `toggle` (v27) inverse l’état à chaque front montant : « à chaque appui ». Priorité : remise à zéro, puis `set`, puis `toggle` |
-| `count` | `up`, `down`, `reset` booléens | v27. « Compteur de signaux » : nombre qui gagne 1 à chaque front montant de `up`, perd 1 à chaque front de `down`, vaut `min` tant que `reset` est actif. Borné entre `min` et `max` (défaut 0 et 9) ; avec `wrap: true`, il reboucle d’une borne à l’autre. À lire avec un comparateur |
-| `game-state` | | v27. « État du jeu » : actif selon `read`. `started` : dès le premier pas du niveau. `complete` : quand les objectifs du niveau sont atteints. `objective` : quand l’étape `step` des objectifs est prouvée. Lu un pas plus tard |
+| `signal-timer` | `in` booléen | Selon `mode` (v31). `hold` (défaut) : actif après `seconds` continues, une interruption remet le délai à zéro. `pulse` : actif pendant `seconds` à chaque front montant de l’entrée, même si elle retombe ; un nouveau front relance la durée. `repeat` : s’allume et s’éteint, un cycle par `seconds` (allumé la première moitié) ; sans fil sur l’entrée il tourne toujours, avec un fil il ne tourne que tant qu’elle est active et repart du début |
+| `latch` | `set`, `reset`, `toggle` booléens | Mémorise l’activation. `toggle` (v31) inverse l’état à chaque front montant : « à chaque appui ». Priorité : remise à zéro, puis `set`, puis `toggle` |
+| `count` | `up`, `down`, `reset` booléens | v31. « Compteur de signaux » : nombre qui gagne 1 à chaque front montant de `up`, perd 1 à chaque front de `down`, vaut `min` tant que `reset` est actif. Borné entre `min` et `max` (défaut 0 et 9) ; avec `wrap: true`, il reboucle d’une borne à l’autre. À lire avec un comparateur |
+| `game-state` | | v31. « État du jeu » : actif selon `read`. `started` : dès le premier pas du niveau. `complete` : quand les objectifs du niveau sont atteints. `objective` : quand l’étape `step` des objectifs est prouvée. Lu un pas plus tard |
 | `tick-delay` | `in` booléen | Échantillonne son entrée au tick suivant. `initial` vaut faux par défaut |
 | `sequence` | `a`, `b`, `c`, `reset` | Mémorise l’ordre des fronts montants défini dans `steps`. Sortie maintenue jusqu’au reset |
 | `switch` | | Booléen alterné avec E |
 | `timed-button` | | Booléen actif pendant `seconds` de simulation. Une nouvelle pression relance le délai |
 | `counter` | | Actif après `presses` interactions. L’interaction suivante remet le compteur à zéro |
 | `facing-sensor` | | Actif si le robot vise la balise dans un cône de demi-angle `halfAngle` (radians), à moins de `range` mètres et sans obstacle. Échantillonné au tick |
+| `security-camera` | `in` booléen (alimentée, facultatif) | Actif si R-01 (centre ou œil) est dans son cône (`range`, `halfAngle`), sans obstacle ; la tête balaie ±`sweep` autour de `yaw` en `period` s, inclinée de `pitch`, et suit R-01 avec `track` (v29, docs/engine/29). Échantillonné au tick |
+| `printer` | `in` booléen | Au front montant, imprime en `seconds` le marquage `sheet`, caché jusque-là, une seule fois ; actif une fois la feuille sortie (v29, docs/engine/29) |
+| `speaker` | `in` booléen (facultatif) ; E | Au front montant ou à l’appui, annonce `message` (sous-titre, carnet) et joue `tones` (chiffres 0–9, écrits aussi) pendant `seconds` au moins ; actif pendant l’annonce (v30, docs/engine/30) |
 | `push-block` | | Bloc solide poussé avec E par pas de 25 cm. Le trajet est vérifié contre les obstacles. `weight` définit sa masse logique |
 | `weight-plate` | | Additionne la masse des blocs dont le centre repose sur la plaque. Sortie vraie à partir de `threshold`. Déclarer `solid: false` |
 | `plate` | | Actif tant que le centre du robot se trouve au-dessus de son rectangle. Déclarer `solid: false` |
@@ -41,10 +44,10 @@
 | `step-button` | | v18. Bouton à crans : nombre, 1 à `count` ; chaque appui (E) passe au cran suivant puis revient à 1. `labels` facultatif (un nom par cran) |
 | `keypad` | | v18. Clavier à chiffres : nombre tapé puis validé dans son panneau (0 au départ), `digits` chiffres au plus (1 à 6). Avec un comparateur « égal à », un code |
 | `crank` | | Nombre : sa position, 1 à `stops`, qui revient à 1 après un tour. E ouvre son cadran : le joueur va directement à un cran, en avant comme en arrière |
-| `not`, `and`, `or`, `xor` | `in` pour NON ; `a`, `b`, `c`, `d` pour les autres (v28) | Booléen. `a` et `b` comptent toujours (sans fil : inactives) ; `c` et `d` comptent une fois reliées. `and` : toutes celles qui comptent. `or` : au moins `atLeast` d’entre elles (entier de 1 à 4, absent : 1). `xor` : exactement une |
-| `sum` | `a`, `b` nombres | « Calcul » : selon `operation` (v27, défaut `add`), A + B, A − B (`subtract`), A × B (`multiply`), le plus petit (`min`) ou le plus grand (`max`) |
-| `compare` | `in` nombre ; `with` nombre, facultative (v28) | Comparateur : actif si le nombre est égal à `value`, au moins (`at-least`), au plus (`at-most`), entre `value` et `max` (`between`), ou l’un de `values` (`one-of`). « Égal à » accepte une marge facultative `tolerance` (absente : égalité exacte). Un nombre relié à `with` prend la place de `value` pour `equal`, `at-least` et `at-most` ; `between` et `one-of` l’ignorent. Remplace le seuil et la fenêtre d’angle |
-| `to-number` | `in` booléen | « Valeur » : `high` si l’entrée est active, sinon `low` (v27, défaut 1 et 0 : additionner des interrupteurs). Sans fil sur l’entrée, un nombre fixe : `low` |
+| `not`, `and`, `or`, `xor` | `in` pour NON ; `a`, `b`, `c`, `d` pour les autres (v32) | Booléen. `a` et `b` comptent toujours (sans fil : inactives) ; `c` et `d` comptent une fois reliées. `and` : toutes celles qui comptent. `or` : au moins `atLeast` d’entre elles (entier de 1 à 4, absent : 1). `xor` : exactement une |
+| `sum` | `a`, `b` nombres | « Calcul » : selon `operation` (v31, défaut `add`), A + B, A − B (`subtract`), A × B (`multiply`), le plus petit (`min`) ou le plus grand (`max`) |
+| `compare` | `in` nombre ; `with` nombre, facultative (v32) | Comparateur : actif si le nombre est égal à `value`, au moins (`at-least`), au plus (`at-most`), entre `value` et `max` (`between`), ou l’un de `values` (`one-of`). « Égal à » accepte une marge facultative `tolerance` (absente : égalité exacte). Un nombre relié à `with` prend la place de `value` pour `equal`, `at-least` et `at-most` ; `between` et `one-of` l’ignorent. Remplace le seuil et la fenêtre d’angle |
+| `to-number` | `in` booléen | « Valeur » : `high` si l’entrée est active, sinon `low` (v31, défaut 1 et 0 : additionner des interrupteurs). Sans fil sur l’entrée, un nombre fixe : `low` |
 | `projector`, `mirror`, `receiver` | `in` nombre pour le miroir (et `tilt` pour un miroir à cardan, avec `tiltPositions`) | Le projecteur trace un rayon 3D avec un azimut `radians` et une élévation facultative `elevation`, en radians. Un miroir plan réfléchit selon son axe de rotation X, Y ou Z. Avec `controlled: true`, son entrée `in` booléenne commande l’émission. Ensuite, le miroir le réfléchit et le détecteur produit un booléen |
 | `optical-filter` | `in` booléen si commandé | Transmet les canaux RGB définis par `spectrum`. Un filtre commandé hors tension laisse passer le rayon |
 | `photo-clue` | | Surface solide photographiable avec un identifiant `code` |
@@ -54,7 +57,7 @@
 | `terminal` | | Booléen maintenu après validation d’une réponse locale. `prompt`, `answers`, `hint` facultatif |
 | `slider` | `in` nombre | Translation linéaire de zéro à `travel`, selon ses `positions` en pourcentage de la course (bornées à 0–100 %). Une coulisse solide avec `blocksLight: true` occulte le rayon |
 | `boolean-select`, `number-select` | `a`, `b`, `select` booléen | Sélection de A si le signal est faux ou absent, B sinon |
-| `door`, `lamp` | `in` booléen | Translation `travel` ou indicateur visuel |
+| `door`, `lamp` | `in` booléen | Translation `travel` (ou quart de tour sur gonds, `swing`, v27 ; charnière horizontale ±y, v28) dessinée sur `seconds`, ou indicateur visuel |
 
 Une entrée booléenne absente vaut faux pour les opérateurs binaires. NON reste inactif sans entrée. Une entrée numérique absente vaut zéro pour la somme et le sélecteur. Le comparateur reste inactif sans nombre. Si la fin d’une temporisation ou la sortie d’une plaque ferait refermer une porte sur le robot, le moteur conserve l’état courant et réessaie au prochain tick.
 

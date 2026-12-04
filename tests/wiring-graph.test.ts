@@ -103,7 +103,7 @@ test('relier, couper, combiner : des changements ordinaires de `links`, validés
   expect(combine(base, 'd', 'lampe3', 'in', gate).entities).toHaveLength(base.entities.length);
 });
 
-test('entrées repliées (v28) : une porte montre ce qui est relié, un « Ordre » ce que ses pas nomment ; « toutes les entrées » les déplie', () => {
+test('entrées repliées (v32) : une porte montre ce qui est relié, un « Ordre » ce que ses pas nomment ; « toutes les entrées » les déplie', () => {
   const room = roomSchema.parse(animatedRoom({
     entities: [toggle('a'), toggle('b', [3, 0.5, 2]), toggle('c', [3, 0.5, 1]), logic('porte', { type: 'and' }), logic('fois', { type: 'sequence', steps: ['a', 'a'] }), logic('seuil', { type: 'compare', mode: 'equal', value: 1 })],
     links: [{ from: 'a', to: 'porte', input: 'a' }, { from: 'b', to: 'porte', input: 'b' }, { from: 'a', to: 'fois', input: 'a' }],

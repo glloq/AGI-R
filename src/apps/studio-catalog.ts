@@ -1,61 +1,73 @@
-import { pieceOptions } from '../content/pieces';
+import { isFlatDecor, pieceMount, pieceOptions } from '../content/pieces';
 import { prefabLibrary } from '../content/prefabs';
 import { knownModels } from '../content/model-pieces';
+import type { KitAssetId } from '../content/asset-kit';
+import { catalogFamilies as families, decorFunction, decorFunctions, itemValues, type CatalogItem, type DecorFunction } from '../content/catalog-sections';
 export { catalogMarkup } from './studio-markup';
 
-/**
- * Universal catalogue of AGI-R Studio: what can be added to the room, nothing else. Every element
- * uses the same drag-and-drop placement; its category only decides where it may land (see
- * pieceMount). Materials and textures are settings of the selection: they are chosen in the
- * inspector (docs/20-agir-studio.md, « Responsabilités des panneaux »). Only elements the engine
- * really supports are listed: missing families are tracked in docs/20, not faked here.
+/*
+ * Universal catalogue of AGI-R Studio: what can be added to the room, nothing else (docs/20 and
+ * docs/engine/31). Its order is data (content/catalog-sections): families as chips, sections that
+ * fold with their count, one tile per variant group with its variants behind « +N ». Decor is
+ * sorted by room and filtered by function. Every element uses the same drag-and-drop placement;
+ * materials and textures are settings of the selection, in the inspector.
  */
-const categories: readonly { id: string; label: string; match: (value: string) => boolean }[] = [
-  { id: 'construction', label: 'Construction', match: value => ['block', 'surfaced-block', 'partition', 'ramp', 'stairs', 'bank', 'bump', 'jump-step', 'kit:pillar', 'kit:platform-plate', 'kit:platform-block', 'kit:girder', 'kit:pipe-vertical', 'kit:pipe-horizontal'].includes(value) },
-  { id: 'furniture', label: 'Mobilier', match: value => ['kit:table', 'kit:chair', 'kit:shelf', 'kit:workbench', 'kit:locker', 'kit:server-rack', 'kit:monitor', 'kit:desk-lamp', 'kit:sofa', 'kit:bookcase', 'kit:filing-cabinet', 'kit:whiteboard', 'kit:desk', 'kit:office-chair', 'kit:armchair', 'kit:coffee-table', 'kit:rug', 'kit:tv-stand', 'kit:coat-rack', 'kit:corkboard', 'kit:storage-rack'].includes(value) },
-  { id: 'kitchen', label: 'Cuisine et pause', match: value => ['kit:fridge', 'kit:kitchen-counter', 'kit:coffee-machine', 'kit:microwave', 'kit:vending-machine', 'kit:water-cooler'].includes(value) },
-  { id: 'equipment', label: 'Équipement', match: value => ['kit:microscope', 'kit:beaker-rack', 'kit:computer-tower', 'kit:printer', 'kit:drill-press', 'kit:conveyor', 'kit:optical-table', 'kit:lens-mount', 'kit:generator', 'kit:tank'].includes(value) },
-  { id: 'objects', label: 'Objets', match: value => ['portable', 'floppy', 'photo-floppy', 'kit:cargo-crate', 'kit:toolbox', 'kit:barrel', 'kit:cable-reel', 'kit:pallet', 'kit:traffic-cone', 'kit:plant', 'kit:trash-bin', 'kit:clock', 'kit:cardboard-box', 'kit:stacked-boxes'].includes(value) },
-  { id: 'mechanisms', label: 'Mécanismes', match: value => ['switch', 'door', 'lift', 'lever', 'crank', 'selector', 'step-button', 'keypad', 'gear', 'slider', 'timed-button', 'counter', 'push-block', 'plate', 'weight-plate'].includes(value) },
-  { id: 'signals', label: 'Électricité et signaux', match: value => ['lamp', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(value) },
-  { id: 'optics', label: 'Optique', match: value => ['portable-mirror', 'mirror', 'mirror-concave', 'mirror-convex', 'lens-convex', 'lens-concave', 'lens-cylinder', 'diaphragm', 'photo-matrix', 'photo-projector', 'beam-splitter', 'prism', 'optical-carriage', 'gimbal-mirror', 'portable-lens', 'light-sensor', 'laser', 'projector', 'receiver', 'optical-filter', 'facing-sensor'].includes(value) },
-  { id: 'lighting', label: 'Éclairage', match: value => ['ceiling-light', 'spot-light'].includes(value) },
-  { id: 'displays', label: 'Affichage', match: value => ['poster', 'painting', 'photo', 'plan', 'document'].includes(value) },
-  { id: 'puzzles', label: 'Énigmes', match: value => ['decal', 'kit:sign', 'kit:keypad'].includes(value) },
-  { id: 'gameplay', label: 'Gameplay', match: value => ['ai-console', 'terminal', 'module', 'exit', 'zone'].includes(value) },
-  { id: 'decor', label: 'Décor', match: value => value.startsWith('kit:') },
+
+/** Families as chips: the data's, then the author's imported models (« Mes modèles », docs/37). */
+export const catalogFamilies: readonly { id: string; label: string }[] = [
+  ...families.map(({ id, label }) => ({ id, label })),
+  { id: 'models', label: 'Mes modèles' },
 ];
 
-/**
- * Families shown as chips above the catalogue, each made of a few categories (shown as small
- * headings): seven choices instead of fifteen folded lists. The search looks in every family.
- */
-export const catalogFamilies: readonly { id: string; label: string; categories: readonly string[] }[] = [
-  { id: 'construction', label: 'Construction', categories: ['Construction'] },
-  { id: 'furniture', label: 'Mobilier et objets', categories: ['Mobilier', 'Cuisine et pause', 'Objets', 'Décor'] },
-  { id: 'equipment', label: 'Équipement', categories: ['Équipement'] },
-  { id: 'mechanisms', label: 'Mécanismes et signaux', categories: ['Mécanismes', 'Électricité et signaux', 'Gameplay'] },
-  { id: 'light', label: 'Lumière et optique', categories: ['Éclairage', 'Optique'] },
-  { id: 'displays', label: 'Affichage et indices', categories: ['Affichage', 'Énigmes'] },
-  { id: 'prefabs', label: 'Assemblages', categories: ['Prefabs'] },
-  // Models imported from Blender (docs/37), stored in this browser.
-  { id: 'models', label: 'Mes modèles', categories: ['Modèles importés'] },
-];
-
-export interface CatalogEntry { readonly value: string; readonly label: string; readonly category: string }
-
-/** Every catalogue entry: palette pieces, kit decor and prefabs. */
-export function catalogEntries(): CatalogEntry[] {
-  const entries: CatalogEntry[] = [];
-  for (const [value, label] of pieceOptions()) {
-    const category = categories.find(item => item.match(value));
-    if (category) entries.push({ value, label: label.replace(/^Décor · /, ''), category: category.label });
-  }
-  for (const [key, prefab] of Object.entries(prefabLibrary)) entries.push({ value: `prefab:${key}`, label: prefab.label, category: 'Prefabs' });
-  for (const model of knownModels()) entries.push({ value: `model:${model.id}`, label: model.label, category: 'Modèles importés' });
-  return entries;
+export interface CatalogEntry {
+  readonly value: string;
+  readonly label: string;
+  readonly family: string;
+  /** Section key `family/section`. */
+  readonly section: string;
+  /** Section heading. */
+  readonly category: string;
 }
 
+interface Section {
+  readonly key: string;
+  readonly family: string;
+  readonly label: string;
+  readonly items: readonly CatalogItem[];
+}
+
+function labels() {
+  const names = new Map<string, string>(pieceOptions().map(([value, label]) => [value, label.replace(/^Décor · /, '')]));
+  for (const [key, prefab] of Object.entries(prefabLibrary)) names.set(`prefab:${key}`, prefab.label);
+  for (const model of knownModels()) names.set(`model:${model.id}`, model.label);
+  return names;
+}
+
+function sections(): Section[] {
+  const list: Section[] = families.flatMap(family => family.sections.map(section => ({ key: `${family.id}/${section.id}`, family: family.id, label: section.label, items: section.items })));
+  const models = knownModels().map(model => `model:${model.id}`);
+  if (models.length) list.push({ key: 'models/imported', family: 'models', label: 'Modèles importés', items: models });
+  return list;
+}
+
+/** Every catalogue entry, variants included, in screen order. */
+export function catalogEntries(): CatalogEntry[] {
+  const names = labels();
+  return sections().flatMap(section => section.items.flatMap(itemValues).map(value => ({
+    value, label: names.get(value) ?? value, family: section.family, section: section.key, category: section.label,
+  })));
+}
+
+/** Functions of a decor entry for the filter: what it is, then where it goes. */
+function functionsOf(value: string): DecorFunction[] {
+  if (!value.startsWith('kit:')) return [];
+  const asset = value.slice(4) as KitAssetId;
+  const mount = pieceMount(value);
+  return [decorFunction(asset), ...(mount === 'wall' ? ['mur' as const] : mount === 'ceiling' ? ['plafond' as const] : []), ...(isFlatDecor(asset) ? ['sol' as const] : [])];
+}
+
+/** The short name on a tile: a prefab's details in brackets stay in the tooltip. */
+const shortName = (label: string) => label.replace(/\s*\(.*\)\s*$/, '');
 
 /**
  * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click adds
@@ -75,7 +87,7 @@ export function mountCatalog(root: HTMLElement, actions: {
 
   /**
    * Pictures are rendered once, progressively, after the catalogue is first shown: never while
-   * it is hidden, so a start in play mode does not render ~140 pictures in a second WebGL context
+   * it is hidden, so a start in play mode does not render ~600 pictures in a second WebGL context
    * (docs/32 § 6, C4). The entries on screen come first.
    */
   let shownOnce = typeof IntersectionObserver === 'undefined';
@@ -105,6 +117,12 @@ export function mountCatalog(root: HTMLElement, actions: {
 
   /** The family shown when the search is empty (Construction first: walls and blocks). */
   let family = catalogFamilies[0]!.id;
+  /** Decor function filter ('' = all). */
+  let filter: DecorFunction | '' = '';
+  /** Sections the author unfolded, and variant groups shown open (by their first value). */
+  const opened = new Set<string>();
+  const expanded = new Set<string>();
+
   const chips = root.querySelector<HTMLElement>('[data-catalog-families]')!;
   for (const item of catalogFamilies) {
     const chip = document.createElement('button');
@@ -118,63 +136,131 @@ export function mountCatalog(root: HTMLElement, actions: {
     };
     chips.append(chip);
   }
+  // Function filter of the decor: a second row of chips, shown with the decor family.
+  const filters = document.createElement('div');
+  filters.className = 'catalog-functions';
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', 'Filtrer le décor par fonction');
+  filters.dataset.catalogFunctions = '';
+  for (const [id, label] of [['', 'Tout'], ...decorFunctions.map(item => [item.id, item.label])] as [DecorFunction | '', string][]) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.dataset.catalogFunction = id;
+    chip.textContent = label;
+    chip.onclick = () => {
+      filter = id;
+      render();
+    };
+    filters.append(chip);
+  }
+  chips.after(filters);
+
+  function tile(value: string, label: string, variants: number, groupKey: string | undefined) {
+    const row = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.draggable = true;
+    button.dataset.catalogItem = value;
+    button.title = `${label}${variants ? ` (+${variants} variante${variants > 1 ? 's' : ''})` : ''} : glisser dans la vue, ou cliquer pour ajouter au centre`;
+    // The picture is the main cue; the short caption keeps the element findable and accessible.
+    const image = document.createElement('img');
+    image.alt = '';
+    image.width = image.height = 48;
+    image.draggable = false;
+    const known = pictures.get(value) ?? (value.startsWith('model:') ? knownModels().find(model => `model:${model.id}` === value)?.picture : undefined);
+    if (known) image.src = known;
+    const caption = document.createElement('span');
+    caption.textContent = shortName(label);
+    button.append(image, caption);
+    button.ondragstart = event => {
+      event.dataTransfer?.setData('application/x-agir', value);
+      event.dataTransfer?.setData('text/plain', label);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'copy';
+        if (image.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, 24, 24);
+      }
+      actions.dragStart(value);
+    };
+    button.ondragend = () => actions.dragEnd();
+    button.onclick = () => actions.add(value);
+    row.append(button);
+    if (variants && groupKey) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'catalog-more';
+      more.dataset.catalogMore = groupKey;
+      more.textContent = `+${variants}`;
+      const open = expanded.has(groupKey);
+      more.setAttribute('aria-expanded', String(open));
+      more.title = open ? 'Masquer les variantes' : `Voir les ${variants + 1} variantes`;
+      more.onclick = () => {
+        if (expanded.has(groupKey)) expanded.delete(groupKey);
+        else expanded.add(groupKey);
+        render();
+      };
+      row.append(more);
+    }
+    return row;
+  }
 
   function render() {
-    const entries = catalogEntries();
+    const names = labels();
+    const all = sections();
     const query = normalise(search.value.trim());
     for (const chip of chips.querySelectorAll<HTMLButtonElement>('[data-catalog-family]')) {
       chip.setAttribute('aria-pressed', String(!query && chip.dataset.catalogFamily === family));
+      chip.hidden = chip.dataset.catalogFamily === 'models' && !all.some(section => section.family === 'models');
     }
+    const filtering = !query && family === 'decor';
+    filters.hidden = !filtering;
+    for (const chip of filters.querySelectorAll<HTMLButtonElement>('[data-catalog-function]')) chip.setAttribute('aria-pressed', String(chip.dataset.catalogFunction === filter));
+    const active = filtering && filter !== '';
+    const matches = (value: string, section: Section) => normalise(`${names.get(value) ?? value} ${section.label}`).includes(query);
+
     // Every element is in the page (pictures load once); only the chosen family, or the search
-    // results across all families, are shown.
-    groups.replaceChildren(...catalogFamilies.flatMap(item => item.categories.flatMap(category => {
-      const all = entries.filter(entry => entry.category === category);
-      if (!all.length) return [];
-      const shown = all.filter(entry => query ? normalise(`${entry.label} ${category} ${item.label}`).includes(query) : item.id === family);
-      const section = document.createElement('section');
-      section.dataset.catalogCategory = category;
-      section.hidden = !shown.length;
-      const heading = document.createElement('h3');
-      heading.textContent = `${category} (${shown.length})`;
+    // results across all families, are shown. A search lists every matching variant on its own.
+    groups.replaceChildren(...all.map(section => {
+      const inFamily = section.family === family;
+      const element = document.createElement('details');
+      element.dataset.catalogSection = section.key;
       const list = document.createElement('ul');
-      for (const entry of all) {
-        const row = document.createElement('li');
-        row.hidden = !shown.includes(entry);
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.draggable = true;
-        button.dataset.catalogItem = entry.value;
-        button.title = `${entry.label} : glisser dans la vue, ou cliquer pour ajouter au centre`;
-        // The picture is the main cue; the caption keeps the element findable and accessible.
-        const image = document.createElement('img');
-        image.alt = '';
-        image.width = image.height = 64;
-        image.draggable = false;
-        const known = pictures.get(entry.value) ?? (entry.value.startsWith('model:') ? knownModels().find(model => `model:${model.id}` === entry.value)?.picture : undefined);
-        if (known) image.src = known;
-        const caption = document.createElement('span');
-        caption.textContent = entry.label;
-        button.append(image, caption);
-        button.ondragstart = event => {
-          event.dataTransfer?.setData('application/x-agir', entry.value);
-          event.dataTransfer?.setData('text/plain', entry.label);
-          if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'copy';
-            if (image.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, 32, 32);
-          }
-          actions.dragStart(entry.value);
-        };
-        button.ondragend = () => actions.dragEnd();
-        button.onclick = () => actions.add(entry.value);
-        row.append(button);
-        list.append(row);
+      let count = 0;
+      for (const item of section.items) {
+        const values = itemValues(item);
+        const groupKey = values.length > 1 ? values[0] : undefined;
+        const kept = query ? values.filter(value => matches(value, section))
+          : !inFamily ? [] : active ? values.filter(value => functionsOf(value).includes(filter as DecorFunction)) : values;
+        const open = query || active || (groupKey !== undefined && expanded.has(groupKey));
+        values.forEach((value, index) => {
+          const visible = kept.includes(value) && (open || index === 0);
+          const row = tile(value, names.get(value) ?? value, index === 0 && !query && !active ? values.length - 1 : 0, index === 0 ? groupKey : undefined);
+          if (index > 0) row.classList.add('catalog-variant');
+          row.hidden = !visible;
+          list.append(row);
+        });
+        count += kept.length;
       }
-      section.append(heading, list);
-      return [section];
-    })));
+      element.hidden = !count;
+      const single = all.filter(other => other.family === section.family).length === 1;
+      element.open = Boolean(query) || active || single || opened.has(section.key);
+      element.ontoggle = () => {
+        if (query || active || single) return;
+        if (element.open) opened.add(section.key);
+        else opened.delete(section.key);
+      };
+      const heading = document.createElement('summary');
+      const title = document.createElement('span');
+      title.textContent = section.label;
+      const badge = document.createElement('span');
+      badge.className = 'catalog-count';
+      badge.textContent = String(count);
+      heading.append(title, badge);
+      element.append(heading, list);
+      return element;
+    }));
     // The family or search results on screen first, then the rest of the catalogue.
-    const visible = new Set([...groups.querySelectorAll<HTMLElement>('li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!));
-    void loadPictures([...visible, ...entries.map(entry => entry.value).filter(value => !visible.has(value))]);
+    const visible = new Set([...groups.querySelectorAll<HTMLElement>('details[open] li:not([hidden]) [data-catalog-item]')].map(button => button.dataset.catalogItem!));
+    void loadPictures([...visible, ...all.flatMap(section => section.items.flatMap(itemValues)).filter(value => !visible.has(value))]);
   }
   search.oninput = () => render();
   render();

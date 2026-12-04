@@ -244,7 +244,7 @@ export function toNumberSignals(document: Raw): Raw {
   return { ...document, entities, links, schemaVersion: 16 };
 }
 
-/** The comparisons a second number can take part in (v28): the others read values written in the block. */
+/** The comparisons a second number can take part in (v32): the others read values written in the block. */
 export const comparesWith = (mode: string) => mode === 'equal' || mode === 'at-least' || mode === 'at-most';
 
 /** How a comparator reads a number (v16). */

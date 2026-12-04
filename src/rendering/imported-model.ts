@@ -100,6 +100,17 @@ export interface AnalysedModel {
 }
 
 /**
+ * GLTFLoader turns a mesh with several materials into a group named after its node, holding one
+ * mesh per primitive named `<node>_<n>`: such a child is geometry of its parent's part, never a
+ * part of its own (`PIVOT_Bras` with three materials is one part, not four).
+ */
+function primitiveOfSplitMesh(node: Object3D) {
+  const parent = node.parent;
+  return parent !== null && (node as { isMesh?: boolean }).isMesh === true && !(parent as { isMesh?: boolean }).isMesh &&
+    new RegExp(`^${parent.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}_\\d+$`).test(node.name);
+}
+
+/**
  * Parses a GLB and checks it against the budgets (docs/37 § 2): embedded data only, triangles,
  * meshes, textures, bones, clips, size. `COL_` nodes become collision boxes and leave the
  * visual; `INT_`, `SOCKET_`, `ANCHOR_` and `LOD1_`… nodes are reported and left out.
@@ -118,7 +129,7 @@ export async function analyseModel(bytes: ArrayBuffer, fileName: string, base?: 
     const colliders: Object3D[] = [];
     const ignored: Object3D[] = [];
     const visit = (node: Object3D, depth: number) => {
-      const role = nodeRole(node.name, node.userData);
+      const role = primitiveOfSplitMesh(node) ? 'mesh' : nodeRole(node.name, node.userData);
       const partId = typeof node.userData.agirPart === 'string' ? node.userData.agirPart : undefined;
       nodes.push({ name: node.name || '(sans nom)', depth, role, triangles: triangles(node), ...(partId ? { partId } : {}) });
       if (role === 'collider') colliders.push(node);
@@ -178,7 +189,7 @@ export async function analyseModel(bytes: ArrayBuffer, fileName: string, base?: 
     const suggestedParts: ModelPart[] = [];
     scene.traverse(node => {
       const role = nodeRole(node.name, node.userData);
-      if (role !== 'pivot' && role !== 'slide') return;
+      if ((role !== 'pivot' && role !== 'slide') || primitiveOfSplitMesh(node)) return;
       const id = typeof node.userData.agirPart === 'string' ? node.userData.agirPart : partIdOf(node.name, taken);
       taken.add(id);
       const axis = ['x', 'y', 'z'].includes(node.userData.agirAxis) ? node.userData.agirAxis as 'x' | 'y' | 'z' : role === 'pivot' ? 'x' : 'y';

@@ -9,7 +9,7 @@ import { ruleActions, ruleSources, writeRule, type RuleAction } from './wiring-r
 
 /**
  * A rule retouched from its sentence (docs/44, A8). Nothing remembers that a sentence wrote a
- * block (ADR 0067), so nothing is « rewritten »: a setting said in the sentence is changed in the
+ * block (ADR 0073), so nothing is « rewritten »: a setting said in the sentence is changed in the
  * block it is read from, the end of the wire is moved to another input, or the wire is cut with
  * the backstage blocks that only served it. Each function gives back an ordinary room, to commit
  * as one undo step.

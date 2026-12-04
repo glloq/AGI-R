@@ -1,6 +1,6 @@
 import type { Note, Notebook } from '../runtime/notebook';
 
-const KIND_LABELS: Record<Note['kind'], string> = { question: 'Question', hint: 'Indice', answer: 'Validé', disk: 'Disquette', photo: 'Photo', reading: 'Lecture' };
+const KIND_LABELS: Record<Note['kind'], string> = { question: 'Question', hint: 'Indice', answer: 'Validé', disk: 'Disquette', photo: 'Photo', reading: 'Lecture', heard: 'Annonce' };
 
 /**
  * The robot's notebook (N): notes grouped by room, newest room first. A modal dialog: the game

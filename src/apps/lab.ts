@@ -285,9 +285,10 @@ export function mount(host: HTMLElement) {
     if (!active) return;
     const room = editing?.editor.document ?? session.world.room;
     try {
-      const [{ packRoomBundle, textureIdsOf, modelIdsOf }, { readTexture }, { readModel }] = await Promise.all([
-        import('../content/room-bundle'), import('../loading/texture-store'), import('../loading/model-store'),
+      const [{ packRoomBundle, textureIdsOf, modelIdsOf }, { readTexture }, { readModel: readStored }, { readBundledModel }] = await Promise.all([
+        import('../content/room-bundle'), import('../loading/texture-store'), import('../loading/model-store'), import('../loading/bundled-models'),
       ]);
+      const readModel = async (id: string) => await readBundledModel(id) ?? await readStored(id);
       const images = [];
       for (const id of textureIdsOf(room)) {
         const stored = await readTexture(id);

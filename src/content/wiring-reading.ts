@@ -108,7 +108,7 @@ const asMuch = (words: string) => `${words} autant que`;
 function comparisonPieces(block: string, mechanism: Extract<Mechanism, { type: 'compare' }>, negate: boolean, other?: string): Piece[] {
   const margin = mechanism.tolerance ? ` (à ${plainNumber(mechanism.tolerance)} près)` : '';
   const mode = (text: string): SentenceField => ({ block, kind: 'mode', value: mechanism.mode, text });
-  // Two numbers compared with each other (v28): « vaut au moins autant que « Total » ».
+  // Two numbers compared with each other (v32): « vaut au moins autant que « Total » ».
   if (other !== undefined && comparesWith(mechanism.mode)) {
     if (!negate) return cat(mode(asMuch(comparisonModes[mechanism.mode])), ` ${other}`, mechanism.mode === 'equal' ? margin : '');
     return [mechanism.mode === 'equal' ? `ne vaut pas autant que ${other}${margin}` : mechanism.mode === 'at-least' ? `vaut moins que ${other}` : `vaut plus que ${other}`];
@@ -162,7 +162,7 @@ function readCondition(room: ReadRoom, entity: Pick<Entity, 'id' | 'label' | 'me
     return origin && emits(origin) === 'boolean' ? readCondition(room, origin, !negate, deeper) : plain;
   }
   if (mechanism.type === 'and' || mechanism.type === 'or' || mechanism.type === 'xor') {
-    // `a` and `b` always count; `c` and `d` once linked (v28).
+    // `a` and `b` always count; `c` and `d` once linked (v32).
     const sources = gatePorts(port => through(port) !== undefined).map(through);
     if (sources.some(item => !item) || (negate && mechanism.type === 'xor')) return plain;
     const items = sources as Entity[];

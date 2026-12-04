@@ -1,0 +1,93 @@
+{
+  "batch": "decor-18",
+  "round": 1,
+  "date": "2026-12-03",
+  "commit": "bab59e4",
+  "source": "https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8 (collection verdicts-decor-18)",
+  "models": {
+    "kit-bunk-bed": {
+      "status": "rework",
+      "note": "« À reprendre » sans commentaire ; reprise proposée au lot 19 (garde-corps complets, échelle fixée au longeron du haut, sommiers ; précisé ensuite : « une barre pas connectée en haut »)."
+    },
+    "kit-clothes-rail": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-detergent-shelf": {
+      "status": "ok",
+      "note": "Pas de verdict sur la page ; validé par message (« Ok »)."
+    },
+    "kit-dresser": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-drying-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-folded-linen": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-footlocker": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ibc-tank": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-ironing-board": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-laundry-cart": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-laundry-chute": {
+      "status": "ok",
+      "note": "Pas de verdict sur la page ; validé par message (« Ok »)."
+    },
+    "kit-laundry-hamper": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-laundry-sink": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-lost-and-found": {
+      "status": "ok",
+      "note": "Pas de verdict sur la page ; validé par message (« Ok »)."
+    },
+    "kit-nightstand": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-shoe-rack": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-suitcases": {
+      "status": "ok",
+      "note": "Pas de verdict sur la page ; validé par message (« Ok »)."
+    },
+    "kit-tumble-dryer": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-vacuum-cleaner": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-wardrobe": {
+      "status": "ok",
+      "note": ""
+    },
+    "kit-washing-machine": {
+      "status": "ok",
+      "note": ""
+    }
+  }
+}

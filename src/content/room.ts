@@ -21,9 +21,9 @@ const flag = (value: boolean) => z._default(z.boolean(), value);
 const list = <T extends z.core.SomeType>(item: T, min: number, max: number) => z.array(item).check(z.minLength(min), z.maxLength(max));
 
 const id = z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/));
-/** What a « Calculer » block does with its two numbers (v27). */
+/** What a « Calculer » block does with its two numbers (v31). */
 export const calculations = ['add', 'subtract', 'multiply', 'min', 'max'] as const;
-/** How a timer answers its input (v27). */
+/** How a timer answers its input (v31). */
 export const timerModes = ['hold', 'pulse', 'repeat'] as const;
 const color = z.string().check(z.regex(/^#[0-9a-f]{6}$/i));
 /** Bundled images must exist in the library; imported textures are checked when loaded. */
@@ -51,7 +51,18 @@ const positionsSchema = z.union([
 const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('switch'), initial: z.boolean() }),
   z.strictObject({ type: z.literal('exit'), locked: flag(false) }),
-  z.strictObject({ type: z.literal('door'), travel: position }),
+  z.strictObject({
+    type: z.literal('door'), travel: position,
+    /**
+     * v27 (docs/engine/28): a hinged leaf instead of a sliding one. `hinge` is the end of the leaf
+     * that holds the hinges (along its long side), `toward` the side it opens to; open, the leaf
+     * stands at 90° and collides there. `travel` is then ignored. v28: ±y too, a hinge line that
+     * lies horizontal (hatch, barrier, drawbridge, top-hung flap).
+     */
+    swing: z.optional(z.strictObject({ hinge: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']), toward: z.enum(['+x', '-x', '+y', '-y', '+z', '-z']) })),
+    /** v27: duration of the opening and closing motion as drawn (s; 0.8 when absent, 0 jumps). Visual only. */
+    seconds: z.optional(num(0, 10)),
+  }),
   /** v16: the number received picks a position (percent of `travel`); before, an angle over `radians`. */
   z.strictObject({ type: z.literal('slider'), travel: position, positions: z.optional(positionsSchema), blocksLight: flag(false) }),
   z.strictObject({
@@ -73,7 +84,7 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('number-select') }),
   /** v16: on → 1, off → 0 (to add switches up, or compare them). */
   /**
-   * v27 (docs/43): the number given when the input is off and when it is on (0 and 1 before).
+   * v31 (docs/43): the number given when the input is off and when it is on (0 and 1 before).
    * Without a link it gives `low`: a constant.
    */
   z.strictObject({ type: z.literal('to-number'), low: z._default(num(-9999, 9999), 0), high: z._default(num(-9999, 9999), 1) }),
@@ -139,19 +150,19 @@ const mechanisms = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('socket'), item: id }),
   z.strictObject({ type: z.literal('not') }),
   /**
-   * Gates. v28 (docs/43, lot AT-12): up to four inputs, `a` to `d`. `a` and `b` always count
+   * Gates. v32 (docs/43, lot AT-12): up to four inputs, `a` to `d`. `a` and `b` always count
    * (not linked: off, as before); `c` and `d` count once something is linked to them.
    * `and`: all of them. `or`: at least `atLeast` of them (1 when absent). `xor`: exactly one.
    */
   z.strictObject({ type: z.literal('and') }),
   z.strictObject({ type: z.literal('or'), atLeast: z.optional(int(1, 4)) }),
   z.strictObject({ type: z.literal('xor') }),
-  /** v16: `a` + `b` (numbers; `angle-sum` before). v27: or their difference, product, smaller or larger one. */
+  /** v16: `a` + `b` (numbers; `angle-sum` before). v31: or their difference, product, smaller or larger one. */
   z.strictObject({ type: z.literal('sum'), operation: z._default(z.enum(calculations), 'add') }),
   /**
    * v16: compares the number received (« Comparateur »), replacing the angle window and threshold:
    * equal to, at least, at most, between `value` and `max`, or one of `values`.
-   * v28 (lot AT-12): a number linked to its input `with` takes the place of `value` for « equal »,
+   * v32 (lot AT-12): a number linked to its input `with` takes the place of `value` for « equal »,
    * « at least » and « at most » — two numbers compared with each other.
    */
   z.strictObject({
@@ -172,20 +183,47 @@ const mechanisms = z.discriminatedUnion('type', [
     halfAngle: pos(Math.PI / 2),
   }),
   /**
-   * `hold`: on once the input has stayed on for `seconds`. v27 (docs/43) — `pulse`: on for
+   * Surveillance camera (v29, docs/engine/29): sees R-01 inside its view cone (`range`, half-angle
+   * `halfAngle`) when nothing solid stands between them. Its head looks along the entity's front
+   * turned by `yaw` (radians, towards +x for yaw > 0 when the front is +z), pitched down by `pitch`, and sweeps ±`sweep` radians about it, there and back in `period`
+   * seconds; with `track` it follows R-01 while it sees it, within the same sweep. `cone` draws the
+   * field of view on the scene. Input `in` (optional): powered. Output: R-01 seen.
+   */
+  z.strictObject({
+    type: z.literal('security-camera'), range: z._default(num(0.5, 20), 4), halfAngle: z._default(num(0.05, 1.2), 0.35),
+    yaw: z._default(num(-1.6, 1.6), 0), pitch: z._default(num(0, 1.4), 0.5), sweep: z._default(num(0, 3), 0.8), period: z._default(num(1, 120), 8),
+    track: flag(true), cone: flag(true),
+  }),
+  /**
+   * Printer (v29, docs/engine/29): when its input turns on, it prints `sheet`, a marking of the room
+   * that stays hidden until then, in `seconds`; the sheet is drawn sliding out of the printer to its
+   * own place. It prints once. Output: printed.
+   */
+  z.strictObject({ type: z.literal('printer'), sheet: id, seconds: z._default(num(0.5, 30), 3) }),
+  /**
+   * Speaker or intercom (v30, docs/engine/30): when its input turns on, or when R-01 presses E on it,
+   * it speaks `message` (a subtitle, kept in the notebook) and plays `tones`, a tune of digits 0–9
+   * (one note each, also written in the subtitle), for `seconds` at least. Output: speaking.
+   */
+  z.strictObject({
+    type: z.literal('speaker'), message: text(1, 240), tones: z._default(z.string().check(z.regex(/^[0-9]{0,12}$/)), ''),
+    seconds: z._default(num(1, 30), 4),
+  }),
+  /**
+   * `hold`: on once the input has stayed on for `seconds`. v31 (docs/43) — `pulse`: on for
    * `seconds` from each time the input turns on; `repeat`: on then off, `seconds` per cycle,
    * while the input is on (always, without a link).
    */
   z.strictObject({ type: z.literal('signal-timer'), seconds: num(0.1, 120), mode: z._default(z.enum(timerModes), 'hold') }),
-  /** `set` and `reset` are levels; `toggle` (v27) flips the memory each time it turns on. */
+  /** `set` and `reset` are levels; `toggle` (v31) flips the memory each time it turns on. */
   z.strictObject({ type: z.literal('latch'), initial: flag(false) }),
   /**
-   * v27 (docs/43): a number that remembers. +1 each time `up` turns on, −1 for `down`, back to
+   * v31 (docs/43): a number that remembers. +1 each time `up` turns on, −1 for `down`, back to
    * `min` while `reset` is on. Kept between `min` and `max`: it stops there, or goes round (`wrap`).
    */
   z.strictObject({ type: z.literal('count'), min: z._default(int(-999, 999), 0), max: z._default(int(-999, 999), 9), wrap: flag(false) }),
   /**
-   * v27 (docs/43): what the level itself says. `started`: on from the first step of the level;
+   * v31 (docs/43): what the level itself says. `started`: on from the first step of the level;
    * `complete`: every objective is proven; `objective`: the step `step` of the objectives is.
    */
   z.strictObject({ type: z.literal('game-state'), read: z.enum(['started', 'complete', 'objective']), step: z.optional(id) }),
@@ -397,15 +435,15 @@ type MechanismType = Mechanism['type'];
 export type SignalType = 'boolean' | 'number';
 type Ports = { inputs?: Readonly<Record<string, SignalType>>; output?: SignalType; interactive?: boolean; delayed?: boolean };
 const booleanPair = { a: 'boolean', b: 'boolean' } as const;
-/** The inputs of a gate (v28): `c` and `d` count once linked. */
+/** The inputs of a gate (v32): `c` and `d` count once linked. */
 const gateInputs = { ...booleanPair, c: 'boolean', d: 'boolean' } as const;
 /**
- * Inputs a block works without (v28): a gate counts its `c` and `d` once they are linked, a
+ * Inputs a block works without (v32): a gate counts its `c` and `d` once they are linked, a
  * comparator reads `with` in place of its value. An author is never asked to wire them.
  */
 export const optionalInputs: Readonly<Partial<Record<Mechanism['type'], readonly string[]>>> = { and: ['c', 'd'], or: ['c', 'd'], xor: ['c', 'd'], compare: ['with'] };
 export const isOptionalInput = (type: Mechanism['type'], input: string) => optionalInputs[type]?.includes(input) === true;
-/** The inputs of a gate that count (v28): `a` and `b` always, `c` and `d` once linked. */
+/** The inputs of a gate that count (v32): `a` and `b` always, `c` and `d` once linked. */
 export const gatePorts = (wired: (port: string) => boolean) => (['a', 'b', 'c', 'd'] as const).filter(port => port === 'a' || port === 'b' || wired(port));
 export const ports: Record<MechanismType, Ports> = {
   switch: { output: 'boolean', interactive: true },
@@ -458,6 +496,9 @@ export const ports: Record<MechanismType, Ports> = {
   'push-block': { interactive: true },
   'weight-plate': { output: 'boolean' },
   'facing-sensor': { output: 'boolean' },
+  'security-camera': { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  printer: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true },
+  speaker: { inputs: { in: 'boolean' }, output: 'boolean', delayed: true, interactive: true },
   counter: { output: 'boolean', interactive: true },
   'timed-button': { output: 'boolean', interactive: true },
   selector: { output: 'number', interactive: true },
@@ -513,7 +554,7 @@ export function signalOrder(
 
 /** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
 export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
-export const ROOM_SCHEMA_VERSION = 28;
+export const ROOM_SCHEMA_VERSION = 32;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
 /** Environment reflections of rooms that leave `lighting.reflections` unset (« Qualité » profile, `fluid`, only). */
@@ -680,26 +721,65 @@ function toV26(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 26 };
 }
 
-/** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
 /**
- * v26 → v27 (docs/43): timers get a mode, memories a `toggle` input, sums an operation, yes/no to
- * number its two values; counters and the state of the level are new blocks. Every addition has
- * the old behaviour as its default: an older room is unchanged but for its version.
+ * v26 → v27: doors gain an optional hinged leaf (`swing`) and the duration of their motion as
+ * drawn (`seconds`, docs/engine/28). Only optional fields: an older room is unchanged but for its
+ * version, its doors slide as before (now drawn moving instead of jumping).
  */
 function toV27(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 27 };
 }
 
 /**
- * v27 → v28 (docs/43, lot AT-12): gates take up to four inputs and « at least N », a comparator
- * may compare two numbers. Only inputs and an optional field are added: an older room is unchanged
+ * v27 → v28: a hinged leaf may turn about a horizontal hinge line (`swing.hinge` or `toward` on
+ * ±y: hatch, barrier, drawbridge, docs/engine/28). Only new values: an older room is unchanged
  * but for its version.
  */
 function toV28(document: Record<string, unknown>) {
   return { ...document, schemaVersion: 28 };
 }
 
-const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28] as const;
+/**
+ * v28 → v29 adds the surveillance camera and the printer (docs/engine/29). Only new mechanism
+ * types: an older room is unchanged but for its version.
+ */
+function toV29(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 29 };
+}
+
+/**
+ * v29 → v30 adds the speaker (announcement with subtitle and tune, docs/engine/30). Only a new
+ * mechanism type: an older room is unchanged but for its version.
+ */
+function toV30(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 30 };
+}
+
+/**
+ * The two steps below were written as v27 and v28 on a branch, while the main line gave those
+ * numbers to doors. Rooms saved by that branch at « v27 » or « v28 » still load: no step between
+ * v26 and v32 changes anything but the version, and every field they add is optional.
+ */
+/**
+ * v30 → v31 (docs/43): timers get a mode, memories a `toggle` input, sums an operation, yes/no to
+ * number its two values; counters and the state of the level are new blocks. Every addition has
+ * the old behaviour as its default: an older room is unchanged but for its version.
+ */
+function toV31(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 31 };
+}
+
+/**
+ * v31 → v32 (docs/43, lot AT-12): gates take up to four inputs and « at least N », a comparator
+ * may compare two numbers. Only inputs and an optional field are added: an older room is unchanged
+ * but for its version.
+ */
+function toV32(document: Record<string, unknown>) {
+  return { ...document, schemaVersion: 32 };
+}
+
+/** `UPGRADES[n - 5]` takes a document of version n to version n + 1 (from v5 on). */
+const UPGRADES = [toV6, toV7, toV8, toV9, toV10, toV11, toV12, toV13, toV14, toV15, toV16, toV17, toV18, toV19, toV20, toV21, toV22, toV23, toV24, toV25, toV26, toV27, toV28, toV29, toV30, toV31, toV32] as const;
 
 /** Applies every step from the document's version (5 or more) to the current one, in order. */
 function upgrade(document: Record<string, unknown>) {
@@ -739,8 +819,12 @@ function upgrade(document: Record<string, unknown>) {
  * v23 → v24 replaces the assets removed from the kit (`shadow-glyph` becomes `gear`).
  * v24 → v25 adds animations: clips, virtual cameras, animation blocks and the conveyor (docs/39).
  * v25 → v26 adds backstage logic blocks (`entity.backstage`).
- * v26 → v27 adds timer modes, the toggle of memories, calculations, counters and the level state (docs/43).
- * v27 → v28 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
+ * v26 → v27 adds hinged doors and the drawn duration of a door's motion (docs/engine/28).
+ * v27 → v28 lets a hinged leaf turn about a horizontal hinge line (hatches, barriers, drawbridges).
+ * v28 → v29 adds the surveillance camera and the printer.
+ * v29 → v30 adds the speaker (announcement with subtitle and tune).
+ * v30 → v31 adds timer modes, the toggle of memories, calculations, counters and the level state (docs/43).
+ * v31 → v32 adds gates of up to four inputs, « at least N » and the comparison of two numbers (docs/43, AT-12).
  * Each step is one function; `upgrade` chains them from the document's version.
  */
 export function migrateRoom(input: unknown): unknown {
@@ -1098,7 +1182,7 @@ export const roomDocumentSchema = z.strictObject({
       }
     }));
   }
-  // Blocks of v27: a counter needs room to count, the state of an objective names one that exists.
+  // Blocks of v31: a counter needs room to count, the state of an objective names one that exists.
   room.entities.forEach((entity, index) => {
     const mechanism = entity.mechanism;
     if (mechanism?.type === 'count' && mechanism.max <= mechanism.min) {
@@ -1169,6 +1253,7 @@ export const roomDocumentSchema = z.strictObject({
   }
   const assigned = new Set<string>();
   const carryKeys = new Set<string>();
+  const printed = new Set<string>();
   room.entities.forEach(({ mechanism, solid, grippable, size, model, shape, slope, colliders, mount }, index) => {
     if (colliders && (!solid || mechanism || grippable || shape === 'ramp' || shape === 'stairs')) {
       context.addIssue({ code: 'custom', path: ['entities', index, 'colliders'], message: 'Seul un décor solide et fixe peut avoir des boîtes de collision.' });
@@ -1213,6 +1298,14 @@ export const roomDocumentSchema = z.strictObject({
         if (disk?.type !== 'item' || !disk.disk) {
           context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'accepts'], message: `« ${accepted} » n’est pas une disquette de la salle.` });
         }
+      }
+    }
+    if (mechanism?.type === 'door' && mechanism.swing) {
+      const axisOf = (side: string) => 'xyz'.indexOf(side[1]!);
+      const hinge = axisOf(mechanism.swing.hinge);
+      const toward = axisOf(mechanism.swing.toward);
+      if (hinge === toward || size[hinge]! < size[toward]!) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'swing'], message: 'Porte battante : les gonds sont au bout du grand côté du vantail, et il s’ouvre vers l’un de ses deux côtés.' });
       }
     }
     if (mechanism?.type === 'decal') {
@@ -1298,6 +1391,13 @@ export const roomDocumentSchema = z.strictObject({
         context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'carry'], message: `Deux objets de la salle portent la même clé de transport « ${mechanism.carry.key} ».` });
       }
       carryKeys.add(mechanism.carry.key);
+    }
+    if (mechanism?.type === 'printer') {
+      const sheet = entities.get(mechanism.sheet)?.mechanism;
+      if (sheet?.type !== 'decal' || sheet.reveal !== 'always' || printed.has(mechanism.sheet)) {
+        context.addIssue({ code: 'custom', path: ['entities', index, 'mechanism', 'sheet'], message: 'Imprimante : la feuille doit être un marquage toujours visible de la salle, imprimé par une seule imprimante.' });
+      }
+      printed.add(mechanism.sheet);
     }
     if (mechanism?.type !== 'socket') return;
     if (entities.get(mechanism.item)?.mechanism?.type !== 'item' || assigned.has(mechanism.item)) {

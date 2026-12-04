@@ -1,10 +1,28 @@
 # État du prototype AGI-R
 
+## Fusion de `main` dans la branche de l'atelier « Automatiser » : schéma v31 et v32, ADR 0070 à 0075 (2026-12-04)
+
+Base `e626e79` (branche `claude/focused-turing-67w9dv`, 23 commits depuis `6d03300`) et `6941117` (`main`, 31 commits depuis `6d03300`).
+
+**État : fusionné et testé (unitaire, navigateur en rendu logiciel). Rien de nouveau n'est ajouté par la fusion elle-même : les lots AT-3 à AT-18 de cette branche et les lots 14 à 26 de `main` (portes animées, modèles fournis, caméra et imprimante, haut-parleur, catalogue compact) vivent maintenant dans le même arbre. Deux numérotations se chevauchaient et ont été reprises du côté de cette branche (voir ci-dessous). Aucun auteur humain n'a essayé l'atelier « Automatiser » ; rien n'est qualifié sur matériel.**
+
+- **Demande du concepteur.** « on va chercher a synchroniser avec le main puis on va merger tout le travail sur le main pour tests ui ». Fait en deux temps : `main` fusionnée dans la branche et vérifiée ici, puis la branche poussée sur `main` en avance rapide. Pas de pull request (non demandée).
+- **Versions du schéma : celles de cette branche deviennent v31 et v32.** Les deux lignes avaient pris les mêmes numéros après la v26. `main` garde les siens, déjà publiés : v27 (portes battantes), v28 (charnières horizontales), v29 (caméra de surveillance, imprimante), v30 (haut-parleur). Les deux versions de cette branche passent derrière : **v27 → v31** (modes de la minuterie, bascule « inverser », calcul, valeurs du oui/non, compteur, état du jeu) et **v28 → v32** (portes de deux à quatre entrées, « au moins N », comparer deux nombres). `ROOM_SCHEMA_VERSION = 32`. Aucune des étapes v26 → v32 ne transforme les données (chacune ne change que le numéro, et tout ce qui est ajouté est facultatif) : une salle enregistrée par cette branche sous « v27 » ou « v28 » se relit donc telle quelle, et un test le garde (`tests/logic-blocks.test.ts`, « une salle enregistrée « v27 » ou « v28 » avant la renumérotation se relit en v32 »).
+- **ADR : celles de cette branche deviennent 0070 à 0075.** `main` avait pris 0064 à 0069 (portes animées, modèles fournis, charnières horizontales, caméra et imprimante, haut-parleur, catalogue compact). Renommées ici, dans l'ordre : 0064 → [0070](adr/0070-espace-de-travail-animer.md) (espace de travail « Animer »), 0065 → [0071](adr/0071-atelier-automatiser.md) (atelier « Automatiser »), 0066 → [0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md), 0067 → [0073](adr/0073-la-phrase-ecrit-des-blocs.md), 0068 → [0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md), 0069 → [0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md).
+- **Ce qui a été réécrit pour suivre.** Les renvois de cette branche (documents 10, 20, 35, 39, 41 à 44, `docs/engine/17`, les six ADR, les entrées de ce journal des lots AT, les commentaires du code et les titres de tests) portent les nouveaux numéros ; les lignes de `main` ne sont pas touchées. **Les messages de commit de cette branche gardent les anciens numéros** (« schéma v27 », « ADR 0066 »…) : l'historique n'est pas réécrit. Table de lecture : v27 → v31, v28 → v32, ADR 0064–0069 → 0070–0075, pour les commits des lots AT seulement.
+- **Conflits (huit fichiers), résolus en gardant les deux côtés.** `src/content/room.ts` (mécanismes `security-camera`, `printer`, `speaker` de `main` et minuterie à modes de la branche ; chaîne de migration `toV27` à `toV30` de `main`, puis `toV31`, `toV32`), `src/content/pieces.ts`, `mechanism-fields.ts`, `inspector-profile.ts` (les pièces et les champs des deux côtés), `src/apps/studio-catalog.ts` (version de `main` : le rangement du catalogue est maintenant une donnée), `tests/animation-schema.test.ts`, `tests/backstage.test.ts`, ce journal.
+- **Catalogue compact.** Le rangement de `main` (`src/content/catalog-sections.ts`) exige que chaque pièce de la palette soit rangée une fois. Les blocs de cette branche y sont inscrits : « Compteur de signaux » dans « Mémoire et temps » et une section « État du jeu » (ils étaient déjà au catalogue de la branche). **Seul changement visible né de la fusion** : « Sélecteur de signal » et « Délai d'un pas », que la branche ne proposait que dans la palette de l'atelier, sont rangés eux aussi (portes logiques ; « Mémoire et temps ») et se posent donc maintenant depuis le catalogue de « Construire », comme les autres blocs logiques. Le rangement n'a pas de liste « masqué » pour ce cas : celle qui existe sert aux doublons d'un modèle.
+- **Tests corrigés, et pourquoi.** (1) `tests/logic-blocks.test.ts` attendait la version 28 : c'est 32. (2) `tests/speaker.test.ts` (de `main`) attendait exactement 30 : « au moins 30 ». (3) Parcours navigateur de la sélection multiple : le refus de l'éditeur que l'atelier répète a changé de texte dans `main` (« signal, socle, marquage ou imprimante ») ; l'attendu suit. (4) Parcours du clignoteur : échec à la première passe complète, réussi trois fois de suite isolé. Cause dans le test, pas dans le moteur : la lecture par défaut d'un `expect.poll` se cale à une lecture par seconde, exactement le cycle de la balise (1 s), et peut voir la même moitié du cycle à chaque fois ; la lecture se fait maintenant toutes les 130 ms.
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **147 fichiers, 2 453 tests passés, 2 ignorés**. `npm run build` : réussi (module `automation-editor` 111,08 ko, 38,71 gzip, inchangé). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : première passe **178 réussis, 2 échecs** (points 3 et 4 ci-dessus) ; après correction, 180 réussis sur 180** (9,9 min, seconde passe complète).
+- **Performance.** Rien n'est mesuré de nouveau : la fusion n'ajoute ni rendu ni calcul. Les mesures des lots de chaque côté restent celles de leurs entrées ; elles n'ont pas été refaites sur l'arbre fusionné.
+- **Limites.** Les captures du guide « Automatiser » ne sont pas régénérées (l'atelier n'a pas changé). Le catalogue compact et l'atelier « Automatiser » n'ont été essayés ensemble que par les parcours automatiques. Un brouillon du Studio gardé par le navigateur depuis une version de `main` ou de cette branche se relit (migration ci-dessus), mais aucun essai manuel ne l'a vérifié.
+- **Prochaines tâches.** Essais d'interface par le concepteur sur `main`. Étude A13 (pile d'actions) toujours **non lancée**, en attente de décision.
+
 ## Studio : plusieurs nœuds sélectionnés, un montage dupliqué avec ses fils (lot AT-18, action B13) (2026-12-04)
 
 Base `4574e22`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v28) : une duplication est un changement ordinaire de la salle, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Pas de sélection multiple au clavier seul dans le graphe ; un contrôleur d'animation ne se duplique pas d'ici ; pas de collage d'une salle à l'autre. L'étude de la pile d'actions (A13) n'est pas commencée. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v32) : une duplication est un changement ordinaire de la salle, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Pas de sélection multiple au clavier seul dans le graphe ; un contrôleur d'animation ne se duplique pas d'ici ; pas de collage d'une salle à l'autre. L'étude de la pile d'actions (A13) n'est pas commencée. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** La même que pour le lot AT-17 : « continuer », lu comme « A8, puis B13 si le lot reste cohérent ». A8 livré (entrée suivante, CI réussie) ; ce lot fait B13. A13 **non lancée**. Pas d'ADR : aucun format, aucune interface du moteur ne change ; les choix sont écrits dans [docs/44 § 17](44-critique-automatiser.md).
 - **Sélectionner plusieurs nœuds** (`src/apps/automation-editor/graph-view.ts`). Maj+clic (ou Ctrl+clic) ajoute un nœud ou le retire ; Maj+glisser sur le fond trace un cadre, les nœuds touchés s'ajoutent ; sans Maj, glisser déplace toujours la vue. C'est la sélection de l'éditeur : la vue 3D et l'arborescence la partagent. Les nœuds pris sont entourés, le nœud actif (ses réglages sont à droite) plus épais ; la barre d'état dit combien sont pris et ce qu'on peut en faire. Pendant le test, un clic commande toujours un nœud : pas de sélection multiple.
@@ -24,6 +42,7 @@ Base `4574e22`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
   | `?scene=showcase`, 1024 × 600 | — | 4 nœuds : médiane 12,7 ; max 18,7 | 4 nœuds, 2 fils : médiane 21,4 ; max 25,9 | 0,5 ; max 0,6 | médiane 8,4 ; max 9,7 |
 
   Un cadre coûte à peu près un Maj+clic, quel que soit le nombre de nœuds : un seul rafraîchissement de l'éditeur. La première version en faisait un par nœud ; elle n'a pas été mesurée avec la même méthode, le chiffre « avant » manque donc. Rien ne tourne en continu : le graphe est redessiné quand la sélection change, pas à chaque image. **Hauteur de la barre** : 71 px à 1024, 1280, 1366, 1440, 1600, 1920 et 2560 px de large, rien de sélectionné, un objet, un bloc, une porte « Combiner » (`?scene=anim-convoyeur`), plusieurs nœuds.
+- **CI.** Commit `e626e79` : [run 47383645026](https://github.com/glloq/AGI-R/actions/runs/47383645026) **réussi**, les huit tâches (« checks », « e2e campagne » 1/2 et 2/2, « e2e reste » 1/5 à 5/5).
 - **Taille.** Module `automation-editor` : **111,08 ko (38,71 gzip)**, contre 104,00 (36,31) ; CSS 11,94 ko (2,85), contre 11,70 (2,82). Chargé seulement à l'ouverture de l'atelier.
 - **Scène reproductible.** Pas de nouvelle scène : `?scene=automates` (parcours navigateur : compteur dupliqué avec ses deux boutons gardés, porte temporisée copiée-collée deux fois, blocs retirés ensemble) ; `?scene=combinaisons` et `?scene=anim-convoyeur` pour la hauteur de la barre.
 - **Documentation.** [Guide](42-guide-automatiser.md#sélectionner-plusieurs-nœuds-dupliquer-un-montage) (« Sélectionner plusieurs nœuds, dupliquer un montage », « Couper un fil, retirer un bloc », « Changer un « Combiner » sur place », limites), [docs/44 § 17](44-critique-automatiser.md) (ce qui est fait, quels fils suivent la copie et pourquoi, le nom des copies, le défaut de la barre), [docs/41](41-etude-ateliers-du-studio.md), [docs/20](20-agir-studio.md), README. Captures du guide régénérées (le bouton « Dupliquer » y figure), deux nouvelles (19, 20).
@@ -34,10 +53,10 @@ Base `4574e22`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 
 Base `72845b3`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v28) : aucune règle n'est stockée, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. La structure d'une règle (source, « est inactif », « et » / « ou », nombre de conditions) ne se retouche pas depuis la phrase. La sélection multiple (B13) et l'étude de la pile d'actions (A13) ne sont pas commencées. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v32) : aucune règle n'est stockée, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. La structure d'une règle (source, « est inactif », « et » / « ou », nombre de conditions) ne se retouche pas depuis la phrase. La sélection multiple (B13) et l'étude de la pile d'actions (A13) ne sont pas commencées. Pas fusionné dans `main`.**
 
-- **Demande du concepteur.** « continuer », après le compte rendu des lots AT-12 et AT-16 qui listait ce qui restait, A8 en tête. Lu comme : faire A8. B13 et A13 **non lancés**. Décision écrite : [ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md).
-- **Le principe.** Le Studio ne retient pas quelle phrase a posé quel bloc (ADR 0067). Plutôt que de stocker les règles, la relecture rend maintenant chaque phrase **en pièces** : des mots, et des réglages qui nomment le bloc lu (`SentenceField`, `src/content/wiring-reading.ts`). Retoucher la phrase, c'est modifier ce bloc. Le texte des phrases est la mise bout à bout des pièces : inchangé, vérifié par les tests de relecture existants.
+- **Demande du concepteur.** « continuer », après le compte rendu des lots AT-12 et AT-16 qui listait ce qui restait, A8 en tête. Lu comme : faire A8. B13 et A13 **non lancés**. Décision écrite : [ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md).
+- **Le principe.** Le Studio ne retient pas quelle phrase a posé quel bloc (ADR 0073). Plutôt que de stocker les règles, la relecture rend maintenant chaque phrase **en pièces** : des mots, et des réglages qui nomment le bloc lu (`SentenceField`, `src/content/wiring-reading.ts`). Retoucher la phrase, c'est modifier ce bloc. Le texte des phrases est la mise bout à bout des pièces : inchangé, vérifié par les tests de relecture existants.
 - **Ce qui se modifie** (`src/content/wiring-edit.ts`, fonctions pures, une étape d'annulation chacune). `editField` : durée (« depuis », « pendant », « toutes les »), comparaison et valeur d'un seuil, les deux valeurs d'« entre », « N fois », « au moins N de… », « à X (sinon Y) » ; bornes du schéma dites avant l'essai ; un nom donné par la règle suit le réglage (« Manette ≥ 2 » → « Manette ≥ 3 »), un nom choisi par l'auteur est gardé. `retarget` : la règle commande une autre entrée **libre** d'un objet ou d'une animation (le contrôleur est créé au besoin). `deleteRule` : le fil, et en remontant les blocs **en coulisses** que plus rien ne lit ; un bloc lu par une autre règle ou un objectif, ou posé dans la salle, est gardé.
 - **Dans l'atelier.** Vue « Règles », en édition : un crayon par phrase l'ouvre en formulaire, avec les mêmes mots et une case là où la phrase dit un réglage ; liste de ce qu'elle peut commander ; « Montrer », « Supprimer la règle », « Terminé » (ou Échap). Chaque changement est appliqué tout de suite, la barre d'état relit la règle. Dans le graphe, Entrée sur un fil sélectionné qui commande un objet ouvre sa règle. Pendant le test, la vue reste en lecture.
 - **Un réglage partagé change pour toutes les règles qui le lisent**, et l'atelier le dit : case soulignée et note dans le formulaire avant, « Règle modifiée, et une autre avec elle (même bloc « … ») » après. Deux règles qui partagent un comparateur et une règle à deux actions sont le même câblage : rien ne permet de les distinguer, donc pas de réglage « pour cette règle seulement ».
@@ -56,7 +75,7 @@ Base `72845b3`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 - **CI.** Commit `58b82f1` : [run 47373629358](https://github.com/glloq/AGI-R/actions/runs/47373629358) **réussi**, les huit tâches (« checks », « e2e campagne » 1/2 et 2/2, « e2e reste » 1/5 à 5/5).
 - **Taille.** Module `automation-editor` : **104,00 ko (36,31 gzip)**, contre 92,90 (32,41) ; CSS 11,70 ko (2,82), contre 10,52 (2,59). Chargé seulement à l'ouverture de l'atelier.
 - **Scène reproductible.** Pas de nouvelle scène : `?scene=automates`, jouée par le parcours navigateur (durée changée, valeur refusée, comparaison et seuil, règle supprimée avec deux blocs, règle déplacée vers la lampe libérée, réglage partagé, Entrée depuis le graphe, lecture seule en test) ; captures [17](assets/automatiser/17-modifier.jpg) et [18](assets/automatiser/18-partage.jpg).
-- **Documentation.** [Guide](42-guide-automatiser.md#modifier-une-règle-depuis-sa-phrase) (« Modifier une règle depuis sa phrase », limites), [ADR 0069](adr/0069-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md) (limite levée), [docs/44 § 16](44-critique-automatiser.md), [docs/41](41-etude-ateliers-du-studio.md), [docs/20](20-agir-studio.md), décision D48 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md), README.
+- **Documentation.** [Guide](42-guide-automatiser.md#modifier-une-règle-depuis-sa-phrase) (« Modifier une règle depuis sa phrase », limites), [ADR 0075](adr/0075-retoucher-une-regle-c-est-modifier-le-bloc-lu.md), [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md) (limite levée), [docs/44 § 16](44-critique-automatiser.md), [docs/41](41-etude-ateliers-du-studio.md), [docs/20](20-agir-studio.md), décision D48 de [docs/engine/17](engine/17-decisions-limites-feuille-de-route.md), README.
 - **Limites.** La structure d'une règle ne se retouche pas (récrire la règle, ou retoucher le graphe). Pas de réglage « pour cette règle seulement » quand un bloc est partagé. La cible ne va que vers une entrée libre : dans une salle où tout est commandé, la liste est grisée. « Supprimer la règle » peut emporter un bloc à état (un compteur) qui ne servait qu'à elle : la barre d'état le nomme, Ctrl+Z le rend. « Au moins N » réglé à 1 ou au nombre de conditions se relit « ou » / « et » : la case disparaît du formulaire. La tolérance d'un « vaut » et la liste d'un « l'un de » restent dans l'inspecteur. Temps mesurés en rendu logiciel sur une machine : pas une qualification sur ancien PC.
 - **Prochaines tâches** : B13 (sélection multiple, copie) ; décider de l'étude A13 (pile d'actions) ; un essai par un auteur sur une vraie énigme.
 
@@ -64,7 +83,7 @@ Base `72845b3`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 
 Base `421abfe`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v28) : rien de ce lot n'est écrit dans la salle, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. La sélection multiple et la copie (B13 de docs/44) ne sont pas faites. A8 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v32) : rien de ce lot n'est écrit dans la salle, le moteur de jeu n'est pas modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. La sélection multiple et la copie (B13 de docs/44) ne sont pas faites. A8 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** La même que pour AT-12 : « ok continuer les améliorations et capacités node / scratch », lue comme AT-12 puis AT-16. Ce lot est le second. A8 et A13 n'ont pas été demandés : **non lancés**.
 - **Zoom (B3).** Ctrl + molette autour du pointeur, boutons « − », pourcentage, « + » dans la ligne d'état, touches + − 0 quand le graphe a le focus. De 40 à 160 %, par pas de × 1,2, accroché à 100 %. Un zoom à la main quitte « Ajuster » et repart de l'échelle ajustée (95 % → 114 %, pas 120 %). L'échelle est mémorisée avec les autres préférences de l'atelier (`localStorage`), pas dans la salle.
@@ -89,18 +108,18 @@ Base `421abfe`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 - **Limites.** Pas de sélection multiple ni de copie (B13). « Ajuster » règle la largeur, pas la hauteur. Le survol et le glisser demandent une souris ou un stylet : au doigt, il reste le clic et les boutons. La recherche porte sur le graphe affiché : l'énigme choisie, ou toute la salle si c'est elle qui est affichée. Les temps de dessin sont ceux d'un rendu logiciel sur une machine, une série : pas une qualification sur ancien PC.
 - **Prochaines tâches** : A8 (modifier une règle depuis sa phrase) ; décider de l'étude A13 ; B13 ; un essai par un auteur sur une vraie énigme.
 
-## Studio : portes de deux à quatre entrées, « au moins N », comparer deux nombres (lot AT-12, schéma v28) (2026-12-04)
+## Studio : portes de deux à quatre entrées, « au moins N », comparer deux nombres (lot AT-12, schéma v32) (2026-12-04)
 
 Base `0696910`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v28, migration sans changement de contenu ; aucun type de bloc ajouté. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Fait sans le retour d'usage que docs/43 attendait. AT-16, A8 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles v32, migration sans changement de contenu ; aucun type de bloc ajouté. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Fait sans le retour d'usage que docs/43 attendait. AT-16, A8 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
 
-- **Demande du concepteur.** « ok continuer les améliorations et capacités node / scratch », après le compte rendu des lots AT-13 à AT-15 qui listait ce qui restait. Lu comme : poursuivre dans l'ordre déjà convenu, AT-12 puis AT-16. A8 (modifier une règle depuis sa phrase) et l'étude A13 n'ont pas été demandés : **non lancés**. Décision écrite : [ADR 0068](adr/0068-portes-larges-et-comparaison-de-deux-nombres.md) (D47).
-- **Moteur (v28).** Les portes `and`, `or`, `xor` ont les entrées `a` à `d` : `a` et `b` comptent toujours (sans fil : inactives, comme avant), `c` et `d` comptent une fois reliées. `and` : toutes ; `or` : au moins `atLeast` (entier de 1 à 4, absent : 1) ; `xor` : exactement une. Le comparateur reçoit une entrée facultative `with` : un nombre relié y remplace la valeur écrite pour « égal » (tolérance du bloc gardée), « au moins », « au plus » ; « entre » et « l'un de » l'ignorent. `toV28` ne change que le numéro de version. « Pourquoi ? » suit la même règle (« 2 des entrées signalées suffisent »).
+- **Demande du concepteur.** « ok continuer les améliorations et capacités node / scratch », après le compte rendu des lots AT-13 à AT-15 qui listait ce qui restait. Lu comme : poursuivre dans l'ordre déjà convenu, AT-12 puis AT-16. A8 (modifier une règle depuis sa phrase) et l'étude A13 n'ont pas été demandés : **non lancés**. Décision écrite : [ADR 0074](adr/0074-portes-larges-et-comparaison-de-deux-nombres.md) (D47).
+- **Moteur (v32).** Les portes `and`, `or`, `xor` ont les entrées `a` à `d` : `a` et `b` comptent toujours (sans fil : inactives, comme avant), `c` et `d` comptent une fois reliées. `and` : toutes ; `or` : au moins `atLeast` (entier de 1 à 4, absent : 1) ; `xor` : exactement une. Le comparateur reçoit une entrée facultative `with` : un nombre relié y remplace la valeur écrite pour « égal » (tolérance du bloc gardée), « au moins », « au plus » ; « entre » et « l'un de » l'ignorent. `toV28` ne change que le numéro de version. « Pourquoi ? » suit la même règle (« 2 des entrées signalées suffisent »).
 - **Atelier « Automatiser ».** Une phrase à deux, trois ou quatre conditions pose **une seule porte** (une chaîne de portes à deux entrées avant). À partir de trois conditions, le mot de liaison propose **« ou — 2 au moins »** (et « 3 au moins » à quatre). Un nombre se compare à un autre : **« vaut autant que… », « vaut au moins autant que… », « vaut au plus autant que… »**, avec la liste des autres nombres. Palette : variante **« Au moins 2 »** sous « Combiner » (vingt choix) ; la liste « Combiner » de la barre offre « Au moins 2 » et « Au moins 3 » ; l'inspecteur règle « Entrées actives qu'il faut ». Sur le graphe, **les entrées facultatives libres sont repliées** (entrées `c` et `d` d'une porte, « comparé à » d'un comparateur, entrées d'un « Ordre » que ses pas ne nomment pas) : un fil lâché sur le corps du nœud ouvre la suivante, « Toutes les entrées » les déplie. Le comparateur à deux nombres écrit le nom de l'autre (« ≥ Seuil »). Relecture : « au moins 2 de ces 3 conditions sont vraies : … », « une seule de ces 3 conditions est vraie : … », « vaut au moins autant que « X » ». « À vérifier » signale une porte qui demande plus d'entrées qu'elle n'en a de reliées. Refus nouveaux : plus de quatre conditions, la même condition deux fois, « au moins N » hors bornes, nombre à comparer manquant ou identique, « entre » contre un autre nombre.
 - **Les deux cas chers de [docs/44 § 5](44-critique-automatiser.md), recomptés ([§ 14](44-critique-automatiser.md)).** « Au moins 2 parmi 3 » : de 20 gestes et 6 blocs à **8 gestes et 1 bloc**, par la phrase. Code à trois molettes : 13 gestes, **4 blocs** au lieu de 5. La phrase sert **dix** cas sur quatorze (neuf avant). Compte de gestes fait par qui a construit l'outil, pas une mesure sur un auteur.
 - **Défaut trouvé par le parcours navigateur, corrigé avant validation.** Un fil tiré vers le corps d'une porte dont les entrées montrées étaient prises annonçait « Relâchez pour relier à « Au moins 2 » (d) », puis refusait au lâcher (« Cet objet n'a pas cette entrée ») : l'atelier cherchait l'entrée parmi celles dessinées seulement. Il la cherche maintenant aussi parmi les repliées (`src/apps/automation-editor/index.ts`, `wire`). Le parcours le garde.
-- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **135 fichiers, 1 864 tests passés, 2 ignorés** (étendus : `logic-blocks` — portes, `atLeast`, « une seule », comparateur à deux nombres, v28, scène jouée —, `explain`, `wiring-rules`, `wiring-reading`, `wiring-graph` ; numéro de version dans `animation-schema`, `backstage`, `world`). `npm run build` : réussi. `AGI_R_AUTO_SHOTS=docs/assets/automatiser AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **174 passés** (10,5 min), dont les huit parcours de `tests/e2e/automation-editor.spec.ts` (un nouveau ; trois attentes mises à jour : la palette a vingt choix, la liste des états d'un nombre en a huit).
+- **Tests (commandes et résultats exacts).** `npm run typecheck` : sans erreur. `npm run lint` : sans erreur. `npm test` : **135 fichiers, 1 864 tests passés, 2 ignorés** (étendus : `logic-blocks` — portes, `atLeast`, « une seule », comparateur à deux nombres, v32, scène jouée —, `explain`, `wiring-rules`, `wiring-reading`, `wiring-graph` ; numéro de version dans `animation-schema`, `backstage`, `world`). `npm run build` : réussi. `AGI_R_AUTO_SHOTS=docs/assets/automatiser AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **174 passés** (10,5 min), dont les huit parcours de `tests/e2e/automation-editor.spec.ts` (un nouveau ; trois attentes mises à jour : la palette a vingt choix, la liste des états d'un nombre en a huit).
 - **Mesures (cette machine, Chromium en rendu logiciel, scène `?scene=combinaisons`, script jetable non conservé, une série).** Hauteurs en pixels, barre / graphe / vue 3D, action déjà commandée (le menu « ET / OU / à la place » est affiché).
 
   | Fenêtre | Édition, phrase vide | 3 conditions, « ou — 2 au moins » | 4 conditions, « ou — 3 au moins » | « vaut au moins autant que… » |
@@ -120,9 +139,9 @@ Base `0696910`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 
 Base `733f33a`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v27), aucun type de bloc ajouté, moteur de jeu non modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. AT-12 (v28), AT-16 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles inchangé (v31), aucun type de bloc ajouté, moteur de jeu non modifié. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. AT-12 (v32), AT-16 et l'étude de la pile d'actions (A13) ne sont pas commencés. Pas fusionné dans `main`.**
 
-- **Demande du concepteur.** « go » en réponse aux cinq décisions de [docs/44 § 11](44-critique-automatiser.md). Lu comme l'accord sur les recommandations 1 à 4 : Scratch comme façon d'écrire et non comme moteur, disposition calculée, ordre AT-13 → AT-14 → AT-15, AT-12 après. La question 5 (lancer l'étude A13) n'avait pas de recommandation : **elle n'est pas lancée**. Décision écrite : [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), D46.
+- **Demande du concepteur.** « go » en réponse aux cinq décisions de [docs/44 § 11](44-critique-automatiser.md). Lu comme l'accord sur les recommandations 1 à 4 : Scratch comme façon d'écrire et non comme moteur, disposition calculée, ordre AT-13 → AT-14 → AT-15, AT-12 après. La question 5 (lancer l'étude A13) n'avait pas de recommandation : **elle n'est pas lancée**. Décision écrite : [ADR 0073](adr/0073-la-phrase-ecrit-des-blocs.md), D46.
 - **AT-13, clarté.** Chaque nœud écrit **son réglage** sous son nom (« ≥ 3 », « pendant 4 s », « 3 fois », « A × B », « toutes », « 0 … 5 » ; vingt types, `mechanismSummary`). **Graphe en grand** : la vue 3D devient une vignette de 110 px, le graphe garde la hauteur pendant le test, choix mémorisé. Mêmes noms dans la palette et sur le bloc posé. **Retirer le bloc** (bouton, Suppr) : le fil qu'il coupait est recousu quand le bloc n'avait qu'une entrée reliée et que sa source convient (`removeBlock`). Verbes : « Régler « X » (vitesse) », « Activer « X » (entrée) ». Sous « à X sinon Y », l'unité et la plage de l'entrée. Le réglage « étape » d'« État du jeu » propose les étapes des objectifs. **Budget** en barre d'état : « 23 nœuds · 16 fils · salle 29/150 objets, 16/150 fils », alerte à 90 %. *Non fait : replier les entrées des blocs internes (seconde moitié d'A9).*
 - **AT-14, la phrase.** États d'une source oui/non : est actif, est inactif, **est actif depuis…**, est inactif depuis…, **a été déclenché N fois** (2 à 16). D'un nombre : par sa valeur, **vaut**, **vaut au moins**, **vaut au plus**, **est entre**. Menu **« + … »** : une condition de plus (« et » ou « ou », jusqu'à quatre, un seul mot par phrase), **pendant…**, **et le garder**, **en l'inversant à chaque fois**, une autre action (jusqu'à quatre), **sinon** (une action). `writeRule` pose en coulisses comparateur, bloc « Ordre », minuteries, portes en chaîne, mémoire, inverseur, et les fils, en **une** étape d'annulation. Le bouton « Durée » d'AT-9 disparaît : « depuis » est un état, « pendant » est dans « + … ». *A12 (« tant que » / « au moment où ») est rendu par le choix « tant que c'est vrai / pendant… / et le garder / en l'inversant », pas par un état « devient actif ».*
 - **AT-15, relire et comprendre.** **Règles** remplace le graphe par toute la salle en phrases, énigme par énigme, relues à travers portes (lois de De Morgan, parenthèses), durées, seuils et mémoires ; un clic sélectionne le fil de la phrase ; pendant le test, les phrases vraies sont marquées. En tête, **À vérifier** (pastille sur le bouton) : entrée jamais reliée, ordre impossible, minuterie sans source, bloc dont le résultat ne sert à rien. **Pourquoi ce nœud ?**, pendant le test : tant que le bouton est enfoncé, un clic explique le nœud dans un panneau à côté du graphe et ne force rien (l'explication du Studio, `whyBlock`, chargée à la demande).
@@ -142,7 +161,7 @@ Base `733f33a`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 - **Taille.** Module `automation-editor` : **80,46 ko (28,30 gzip)**, contre 55,74 (20,02) ; CSS 9,40 ko (2,35), contre 6,08 (1,69). Chargé à l'ouverture de l'atelier seulement ; « Pourquoi ce nœud ? » charge son module au premier usage.
 - **Scène reproductible.** `?scene=automates` (Studio › scène « automates ») : c'est elle que jouent le parcours navigateur et les captures [08 à 11](assets/automatiser/) du [guide](42-guide-automatiser.md), régénérées avec `AGI_R_AUTO_SHOTS=docs/assets/automatiser`.
 - **Limites.** Une règle **ne se modifie pas depuis sa phrase** (A8) : on coupe, on règle le bloc ou on récrit. Un seul mot de liaison par phrase ; quatre conditions posent trois portes à deux entrées (AT-12 non fait). Une seule action après « sinon » ; « + … pendant / garder / inverser » règle la dernière action. « N fois » et « et le garder » laissent libre l'entrée de remise à zéro. Minuteries, comptes et mémoires non partagés entre règles : chaque morceau de phrase coûte un objet du plafond de 150. Une phrase longue prend sur le graphe (69 px restants à 1024 × 600 pour la plus longue, hors « Graphe en grand »). La largeur des listes suit leur contenu par `field-sizing: content`, absent de certains navigateurs : la phrase y passe plus tôt à la ligne (non essayé hors Chromium). « À vérifier » ne regarde que les blocs logiques. « Pourquoi ce nœud ? » se met à jour au clic, pas en continu ; son icône ressemble à celle de l'aide.
-- **Prochaines tâches** : AT-12 (v28 : « Combiner » à quatre entrées, « au moins N », comparer deux nombres) ; AT-16 (zoom, glisser un bloc, sélection multiple, recherche) ; A8 ; décider de l'étude A13 ; un essai par un auteur sur une vraie énigme.
+- **Prochaines tâches** : AT-12 (v32 : « Combiner » à quatre entrées, « au moins N », comparer deux nombres) ; AT-16 (zoom, glisser un bloc, sélection multiple, recherche) ; A8 ; décider de l'étude A13 ; un essai par un auteur sur une vraie énigme.
 
 ## Studio : critique de l'atelier « Automatiser » et pistes « Scratch + Node-RED » (2026-12-04)
 
@@ -162,7 +181,7 @@ Base `df63a93`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 
 Base `829e4d6`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d03300`).
 
-**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles en v27. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Le lot AT-12 (« au moins N parmi M », portes à quatre entrées) n'est pas fait, à la demande. Pas fusionné dans `main`.**
+**État : implémenté et testé (unitaire, navigateur en rendu logiciel). Schéma des salles en v31. Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Le lot AT-12 (« au moins N parmi M », portes à quatre entrées) n'est pas fait, à la demande. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** Accord sur les cinq points de l'étude [docs/43 § 8](43-etude-blocs-et-palette.md) et « implémentation complète » : le jeu de blocs du § 4.2, le temps dans la phrase, les lots AT-9, AT-10, AT-11 dans cet ordre ; AT-12 après un retour d'usage.
 - **AT-9, le temps et « à chaque appui ».** La minuterie (`signal-timer`) reçoit un réglage `mode` : « après la durée » (inchangé), « **pendant** la durée » (active N s à chaque déclenchement, même si l'entrée retombe ou reste), « **toutes les** N s » (clignote, moitié allumé ; tourne seul sans fil sur son entrée). La bascule (`latch`) reçoit une entrée « **inverser** ». La phrase prend deux compléments, derrière un bouton « Durée » : « depuis N s » et « pendant N s », qui posent la minuterie en coulisses.
@@ -170,10 +189,10 @@ Base `829e4d6`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 - **AT-11, le niveau.** Type nouveau « **État du jeu** » (`game-state`) : le niveau a commencé, tous les objectifs sont atteints, ou une étape précise (par son identifiant, dans l'inspecteur).
 - **Restes d'AT-8, faits.** La palette a cinq familles (Conditions, Mémoire, Temps, Nombres, Jeu), 11 entrées et une à part (« Délai d'un pas », avancé). Une entrée peut avoir des variantes en boutons : « Combiner » (toutes, au moins une, une seule), « Ordre » (dans l'ordre, trois fois), « Temps » (après, pendant, toutes les), « Choisir » (deux nombres, deux oui/non), « État du jeu » (début, objectifs atteints). Un « Combiner » posé change de règle sur place, fils conservés (liste dans la barre).
 - **Correction d'un défaut livré avec AT-8.** « Délai d'un pas » et « Sélecteur de signal » n'avaient pas de pièce de catalogue. L'ancien menu « + Bloc logique… » les passait sans le dire : il offrait 11 blocs, non 13 comme l'écrivent l'étude et l'entrée AT-8 ci-dessous. La palette d'AT-8 les listait, et un clic sur l'un d'eux aurait échoué (« Élément inconnu »). Aucun test ne le voyait. Les deux pièces existent maintenant, et un test pose chaque bloc de la palette et valide la salle obtenue.
-- **Données et moteur ([ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md), décision D45).** Schéma v26 → **v27**, migration qui ne change que la version : les réglages nouveaux ont pour défaut le comportement d'avant. Les blocs à état sont échantillonnés une fois par pas, sur les signaux du pas précédent ; les fronts montants (déclenchements) sont un état du monde, sauvé dans l'instantané (`edges`, facultatif). Validation en mots : compteur dont le maximum ne dépasse pas le minimum, étape d'objectif inconnue. Aucune dépendance, aucun rendu supplémentaire, aucune boucle.
+- **Données et moteur ([ADR 0072](adr/0072-blocs-de-temps-de-memoire-et-de-nombres.md), décision D45).** Schéma v26 → **v31**, migration qui ne change que la version : les réglages nouveaux ont pour défaut le comportement d'avant. Les blocs à état sont échantillonnés une fois par pas, sur les signaux du pas précédent ; les fronts montants (déclenchements) sont un état du monde, sauvé dans l'instantané (`edges`, facultatif). Validation en mots : compteur dont le maximum ne dépasse pas le minimum, étape d'objectif inconnue. Aucune dépendance, aucun rendu supplémentaire, aucune boucle.
 - **Scène de qualification** : « Temps, mémoire et nombres » (`?scene=automates`), avec objectifs : porte ouverte 4 s par une plaque, voyant inversé à chaque passage, trois appuis comptés, produit d'une valeur et d'un cran, balise clignotante, voyants « niveau en cours » et « objectifs atteints ». Dix blocs logiques en coulisses, 23 nœuds, 16 fils.
 - **Mesures.** *Moteur* (Node, cette machine, test jetable non conservé, médiane de 7 séries de 30 000 pas) : un pas de la scène coûte 2,4 µs avec ses dix blocs, 0,9 à 1,4 µs sans eux, soit environ 0,1 µs par bloc et par pas. *Atelier* (Chromium, rendu logiciel, une mesure chacune) : dessin du graphe 0,60 ms à 1024 × 600 et 0,50 ms à 1440 × 900 ; barres 71 px, graphe 718 × 197 et 1134 × 371 ; aucun défilement de page. **Avec « Durée » ouverte à 1024 × 600, la phrase prend une troisième ligne : barres 103 px, graphe 718 × 165.** *Poids* : module de l'atelier 49,28 → 55,74 ko (17,96 → 20,02 compressés), son style 5,26 → 6,08 ko (1,55 → 1,69) ; moteur de jeu (`session`) 267,31 → 268,85 ko ; tout le JavaScript 2 290,9 → 2 306,4 ko (+0,7 %) ; feuille principale inchangée (40,73 ko).
-- **Tests.** `npm run typecheck`, `npm run lint` réussis ; `npm test` : 133 fichiers, 1843 réussis, 2 ignorés ; `npm run build` réussi. Nouveau : `tests/logic-blocks.test.ts` (8 tests : chaque bloc joué dans le moteur, compteur repris d'un instantané, migration et refus du schéma v27, scène « automates » résolue) ; `tests/wiring-rules.test.ts` (+2 : durée, valeur) ; `tests/wiring-palette.test.ts` (palette, variantes, changement de « Combiner »). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **172 réussis, 0 échec** (10,5 min), lancé deux fois, la seconde sur le code final. Nouveau test navigateur (scène « automates ») : valeur et durée écrites par la phrase, « Combiner » changé de ET en « une seule », puis en jeu : balise qui clignote, porte qui se referme plaque tenue, voyant inversé, compte jusqu'à trois.
+- **Tests.** `npm run typecheck`, `npm run lint` réussis ; `npm test` : 133 fichiers, 1843 réussis, 2 ignorés ; `npm run build` réussi. Nouveau : `tests/logic-blocks.test.ts` (8 tests : chaque bloc joué dans le moteur, compteur repris d'un instantané, migration et refus du schéma v31, scène « automates » résolue) ; `tests/wiring-rules.test.ts` (+2 : durée, valeur) ; `tests/wiring-palette.test.ts` (palette, variantes, changement de « Combiner »). `AGI_R_CHROMIUM=/opt/pw-browsers/chromium npx playwright test --trace off --workers 3` : **172 réussis, 0 échec** (10,5 min), lancé deux fois, la seconde sur le code final. Nouveau test navigateur (scène « automates ») : valeur et durée écrites par la phrase, « Combiner » changé de ET en « une seule », puis en jeu : balise qui clignote, porte qui se referme plaque tenue, voyant inversé, compte jusqu'à trois.
 - **CI** sur `3e6a297` (branche, passage 47318049868) : `checks` et les sept travaux `e2e` réussis.
 - **Limites.** « Pendant N s » repart à chaque nouveau déclenchement et ne s'allonge pas tant que l'entrée reste active. « Toutes les N s » est moitié allumé, sans réglage. La sortie d'un bloc à état suit son entrée un pas plus tard (1/30 s) ; « État du jeu » lit les objectifs avec ce retard. La phrase pose un bloc de temps ou de valeur par règle, sans réutiliser celui d'une règle voisine. « À X » ne dit pas l'unité : c'est le nombre brut de l'entrée. L'étape d'un objectif se donne par identifiant, sans liste. Compteur borné à ±999, par pas de 1. Les noms (« Combiner », « Retenir », « Valeur », « État du jeu ») n'ont été lus par aucun auteur. Les salles existantes gardent leurs noms de blocs (« Somme », « Oui/non en nombre ») ; seuls les blocs nouvellement posés s'appellent « Calcul » et « Valeur ». Pas de glisser-déposer depuis la palette. Rien n'est mesuré sur un ancien PC ni dans un navigateur pour le coût des blocs.
 - **Prochaines tâches** : essai par un auteur, qui décidera d'AT-12 ; proposer la liste des étapes d'objectifs dans « État du jeu » ; puis les lots restants de [docs/41](41-etude-ateliers-du-studio.md) (AT-2 « Mettre en scène », AT-5 textes d'histoire, AT-6 adresse par atelier).
@@ -186,8 +205,8 @@ Base `eac18b0`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 
 - **Demande du concepteur.** Étudier le besoin en nœuds : le bon nombre pour construire un maximum de réactions (« action → réaction », avec états logiques et mathématiques, répétition, animations entre les deux) sans surcharger la palette ; savoir ce qui est nécessaire et comment brancher la logique au jeu, pour ajouter une barre d'outils de nœuds.
 - **Étude : [docs/43](43-etude-blocs-et-palette.md).** Inventaire des 56 types de mécanismes par rôle (19 actions, 18 réactions, 16 blocs logiques, 3 sans port). Usage mesuré sur les 33 scènes du catalogue : 272 fils, dont 120 (44 %) directs d'une action à une réaction ; 75 blocs logiques ; trois types jamais utilisés (OU exclusif, sélecteur oui/non, oui/non en nombre). Vingt réactions types confrontées au moteur : 10 coûtent 0 ou 1 bloc, 5 sont possibles mais chères (« inverser à chaque déclenchement » depuis un capteur : 8 blocs, 12 fils ; « au moins 2 parmi 3 » : 6 blocs ; « pendant N s » et « toutes les N s » : 2 blocs en boucle), 5 sont impossibles (donner une valeur, compter, calculer autre chose qu'une somme, début du niveau, objectif atteint).
-- **Proposition de l'étude.** 11 entrées de palette en 5 familles (Conditions, Mémoire, Temps, Nombres, Jeu) au lieu de 13 en liste ; deux types nouveaux (`count`, `game-state`) et quatre types étendus par un réglage (`signal-timer`, `latch`, `sum`, `to-number`) ; 18 besoins sur 20 à 0 ou 1 bloc. Le temps entre dans la phrase (« depuis 3 s », « pendant 5 s »). Du côté des réactions, aucun bloc à ajouter : « Lancer une animation » est la réaction universelle. Lots AT-8 à AT-12 ; AT-9 à AT-11 passent le schéma en v27 (compatible).
-- **Lot AT-8, fait ([ADR 0065](adr/0065-atelier-automatiser.md) points 14 et 15, décision D44, [guide](42-guide-automatiser.md)).** Le menu « + Bloc logique… » est remplacé par une palette : un bouton par famille (Conditions, Mémoire, Temps, Nombres), chaque bloc nommé en mots d'auteur avec une ligne d'explication. Le bloc se place d'après la sélection, et le menu le dit avant le choix : sur un fil, il s'y **insère** (source → bloc → cible) s'il convient ; sur un nœud qui émet, il est **branché à sa sortie** ; sinon il attend dans « Non reliés ». Une étape d'annulation. Sous 820 px de large pour le panneau, les familles tiennent dans un seul bouton « + Bloc ». Schéma v26 inchangé.
+- **Proposition de l'étude.** 11 entrées de palette en 5 familles (Conditions, Mémoire, Temps, Nombres, Jeu) au lieu de 13 en liste ; deux types nouveaux (`count`, `game-state`) et quatre types étendus par un réglage (`signal-timer`, `latch`, `sum`, `to-number`) ; 18 besoins sur 20 à 0 ou 1 bloc. Le temps entre dans la phrase (« depuis 3 s », « pendant 5 s »). Du côté des réactions, aucun bloc à ajouter : « Lancer une animation » est la réaction universelle. Lots AT-8 à AT-12 ; AT-9 à AT-11 passent le schéma en v31 (compatible).
+- **Lot AT-8, fait ([ADR 0071](adr/0071-atelier-automatiser.md) points 14 et 15, décision D44, [guide](42-guide-automatiser.md)).** Le menu « + Bloc logique… » est remplacé par une palette : un bouton par famille (Conditions, Mémoire, Temps, Nombres), chaque bloc nommé en mots d'auteur avec une ligne d'explication. Le bloc se place d'après la sélection, et le menu le dit avant le choix : sur un fil, il s'y **insère** (source → bloc → cible) s'il convient ; sur un nœud qui émet, il est **branché à sa sortie** ; sinon il attend dans « Non reliés ». Une étape d'annulation. Sous 820 px de large pour le panneau, les familles tiennent dans un seul bouton « + Bloc ». Schéma v26 inchangé.
 - **Non fait dans AT-8** (prévu par l'étude) : « Combiner » et « Choisir » en une seule entrée chacun (les 13 blocs restent listés un par un) ; préréglage « N fois » du bloc « Dans l'ordre » (seule son aide le dit). La famille « Jeu » n'est pas affichée : elle n'a encore aucun bloc.
 - **Découpage.** `content/wiring-palette.ts` : familles, noms, placement d'un bloc — pur, testé seul ; un test vérifie que chaque type de bloc logique figure une fois dans la palette. L'atelier n'ajoute que la barre et son menu (boutons HTML, aucun dessin, aucune boucle).
 - **Mesures (Chromium, rendu logiciel, scène « lampe »).** À 1024 × 600 : barres 71 px (inchangé), graphe 718 × 197, menu 340 × 255 (défile) ; à 1440 × 900 : barres 71 px, graphe 1134 × 371, menu d'une famille 340 × 221. Aucun défilement de page. Dessin du graphe après insertion d'un bloc : 0,60 ms et 0,40 ms (une mesure chacune). Poids du module chargé à la demande : 43,36 → 49,28 ko (16,06 → 17,96 compressés), style 4,05 → 5,26 ko (1,23 → 1,55) ; feuille principale inchangée (40,73 ko).
@@ -203,7 +222,7 @@ Base `4deaf22`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** Faire évoluer l'atelier pour mieux contrôler le jeu et les actions ou animations à lancer.
-- **La règle dit ce qu'elle fait ([ADR 0065](adr/0065-atelier-automatiser.md) points 8 à 13, décision D43, [guide](42-guide-automatiser.md)).** « Quand [quoi] [état] alors [action] ». Les actions sont nommées par leur effet (« Ouvrir « Porte » », « Allumer « Lampe » », « Lancer « Arrivée » (cinématique) ») et rangées en trois groupes : objets de la salle ; animations, cinématiques, robot ; blocs logiques. Une animation se place des deux côtés : en action (lancer, arrêter, et les six autres commandes de son contrôleur) et en condition (« est terminée », « est en cours », et leurs contraires). « est inactif » existe pour tout signal oui/non.
+- **La règle dit ce qu'elle fait ([ADR 0071](adr/0071-atelier-automatiser.md) points 8 à 13, décision D43, [guide](42-guide-automatiser.md)).** « Quand [quoi] [état] alors [action] ». Les actions sont nommées par leur effet (« Ouvrir « Porte » », « Allumer « Lampe » », « Lancer « Arrivée » (cinématique) ») et rangées en trois groupes : objets de la salle ; animations, cinématiques, robot ; blocs logiques. Une animation se place des deux côtés : en action (lancer, arrêter, et les six autres commandes de son contrôleur) et en condition (« est terminée », « est en cours », et leurs contraires). « est inactif » existe pour tout signal oui/non.
 - **Blocs créés à la demande, en coulisses, dans la même étape d'annulation** : contrôleur d'animation (même identifiant et même nom que celui d'« Animer »), lecteur d'état (« Fin · nom », « En cours · nom »), inverseur (un par source, réutilisé), porte ET/OU. Lancer par une règle une animation qui démarrait seule décoche « Démarre avec le niveau », et la barre d'état le dit. Une règle que la validation de la salle refuse s'affiche « Refusé — … » dans l'atelier. Schéma v26 inchangé, aucune migration.
 - **Graphe.** Un contrôleur d'animation est replié sur « démarrer », « arrêter » et ses entrées reliées (ligne « + N autres commandes ») ; « Toutes les entrées » le déplie. Un fil sélectionné se relit comme une règle.
 - **Commandes du jeu pendant le test.** Pause / Reprendre, Un pas, vitesse × 0,25 à × 2, « Lancer… » (toute animation non décorative). Clic sur un nœud : ses commandes viennent dans la barre — Actif / Inactif / Relâcher pour un oui/non (capteur comme actionneur), valeur à tenir pour un nombre, Lancer / Arrêter / Pause / Début pour un contrôleur d'animation. Lancer à la main une animation retenue par son contrôleur tient actif le signal qui la déclenche (et le dit) au lieu de la faire partir dans son dos ; « Arrêter » le relâche. Rien n'est écrit dans la salle ; tout est relâché au retour à l'éditeur.
@@ -221,7 +240,7 @@ Base `79c8c31`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 **État : implémenté et testé (unitaire, navigateur en rendu logiciel). Aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Reste du lot AT-4 non fait : l'onglet « Logique » d'« Animer » n'est pas réduit à un résumé. L'atelier « Mettre en scène » n'est pas commencé. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** Continuer vers un système plus découpé par responsabilités, le plus simple et intuitif possible, et léger. Les sept décisions du § 8 de [docs/41](41-etude-ateliers-du-studio.md) n'ont pas reçu de réponse une par une : les recommandations de l'étude sont prises comme hypothèses de travail (aucune n'engage de donnée).
-- **Atelier « Automatiser » ([ADR 0065](adr/0065-atelier-automatiser.md), décision D42, [guide de l'auteur](42-guide-automatiser.md)).** Troisième segment du sélecteur d'ateliers. Le câblage de la salle en un dessin : ce qui émet à gauche, ce qui calcule au milieu, ce qui réagit à droite ; une bande par énigme (groupe d'objets reliés entre eux), une bande « Non reliés ». Le graphe est une **vue** des `links` existants : aucune donnée de graphe, schéma v26 inchangé, aucune migration ; une salle déjà câblée s'y ouvre telle quelle.
+- **Atelier « Automatiser » ([ADR 0071](adr/0071-atelier-automatiser.md), décision D42, [guide de l'auteur](42-guide-automatiser.md)).** Troisième segment du sélecteur d'ateliers. Le câblage de la salle en un dessin : ce qui émet à gauche, ce qui calcule au milieu, ce qui réagit à droite ; une bande par énigme (groupe d'objets reliés entre eux), une bande « Non reliés ». Le graphe est une **vue** des `links` existants : aucune donnée de graphe, schéma v26 inchangé, aucune migration ; une salle déjà câblée s'y ouvre telle quelle.
 - **Écrire.** Règle en phrase « Quand [source] alors [cible] » ; si l'entrée oui/non est déjà commandée : ET, OU (porte créée en coulisses et reliée, une seule étape d'annulation) ou « à la place ». Fil tiré à la souris d'une sortie vers une entrée ; les entrées qui ne conviennent pas s'estompent et la raison du refus s'écrit dans la barre d'état (type incompatible, boucle sans mémoire ni délai, objet qui se commande lui-même). « + Bloc logique… » pose un bloc en coulisses. Couper un fil : bouton ou Suppr.
 - **Lire et essayer.** Clic sur un nœud : l'objet est sélectionné dans la vue et l'arborescence, ses réglages s'ouvrent à droite ; l'inverse amène le graphe sur le nœud. « Tester » depuis l'atelier : jeu sur toute la largeur, graphe dessous, fils allumés, valeur par nœud, capteur oui/non forcé d'un clic et relâché d'un second (rien n'est écrit dans la salle).
 - **Découpage.** `content/wiring-graph.ts` : modèle pur (disposition, refus, relier, couper, combiner), sans DOM ni Three.js, testé seul. `apps/automation-editor/graph-view.ts` : dessin et gestes. `apps/automation-editor/index.ts` : atelier (barre, règle, historique, test). Chargé à la première ouverture. Le Studio n'en connaît que le bouton et le conteneur.
@@ -239,7 +258,7 @@ Base `ac369a4`, branche `claude/focused-turing-67w9dv` (`main` est resté à `6d
 **État : étude rédigée, à valider par le concepteur. Lot AT-1 implémenté et testé (navigateur, rendu logiciel) ; aucun auteur humain ne l'a essayé ; rien n'est qualifié sur matériel. Les ateliers « Automatiser » et « Mettre en scène » ne sont pas commencés. Pas fusionné dans `main`.**
 
 - **Demande du concepteur** (des propositions, à discuter) : un onglet ou un modal pour les cinématiques caméra, un autre pour la logique des mécanismes (style Node-RED) ; barre du haut à réorganiser, boutons plus petits, icônes plutôt que texte, « Tester » avec les fichiers ; quatre entrées de création (construction, animation, automatisme, cinématique). Et deux questions : comment font les meilleurs logiciels, comment découper les responsabilités.
-- **Étude : [docs/41](41-etude-ateliers-du-studio.md).** Comparaison de onze logiciels ou familles (issue de la connaissance de ces outils, non revérifiée en ligne), neuf principes, proposition en quatre ateliers (construire, animer, automatiser, mettre en scène) avec la table « qui écrit quoi », détail de l'automatisme (le graphe est une *vue* des liens existants, pas un second câblage ; règles en phrases pour le cas simple ; disposition calculée, donc sans changement de schéma au départ) et de la mise en scène (bande des plans, vue par la caméra, textes d'histoire qui demandent un schéma v27), six lots AT-1 à AT-6, sept décisions à valider.
+- **Étude : [docs/41](41-etude-ateliers-du-studio.md).** Comparaison de onze logiciels ou familles (issue de la connaissance de ces outils, non revérifiée en ligne), neuf principes, proposition en quatre ateliers (construire, animer, automatiser, mettre en scène) avec la table « qui écrit quoi », détail de l'automatisme (le graphe est une *vue* des liens existants, pas un second câblage ; règles en phrases pour le cas simple ; disposition calculée, donc sans changement de schéma au départ) et de la mise en scène (bande des plans, vue par la caméra, textes d'histoire qui demandent un schéma v31), six lots AT-1 à AT-6, sept décisions à valider.
 - **Lot AT-1, fait.** Barre du haut : Charger, Exporter, Nouvelle scène, Plan et Réglages niveau en icônes (nom gardé en info-bulle et pour les lecteurs d'écran) ; « Éditer / Tester » dans le bloc fichier, seul à garder son mot ; sélecteur d'ateliers « Construire | Animer », en édition seulement ; « Plan » réservé à « Construire ». Aucun atelier vide n'est affiché : « Automatiser » et « Mettre en scène » apparaîtront quand ils existeront.
 - **Défaut trouvé et corrigé.** Annuler et Rétablir restaient affichés (grisés) pendant le jeu, contrairement à docs/20 : la règle qui cache les boutons d'édition perdait contre celle des boutons-icônes. Elle gagne maintenant, pour tous les boutons-icônes réservés à l'édition ou au jeu.
 - **Mesures (Chromium, rendu logiciel).** Hauteur de la barre : 51 px sur une ligne à 1024, 1366 et 1440 px de large, en jeu, en édition et dans « Animer » (avant : deux lignes à 1 366 px et moins). Sous 1 100 px, le nom « AGI-R Lab » est retiré et le nom de la scène raccourci pour tenir. Poids : feuille de style principale 39,85 → 40,41 ko (8,96 → 9,07 compressés) ; scripts inchangés à l'arrondi.
@@ -255,11 +274,11 @@ Base `6d03300` (`main` et la branche au même commit), branche `claude/focused-t
 **État : implémenté et testé (unitaire, navigateur). Vérifié par l'agent dans un Chromium réel piloté comme un auteur (rendu logiciel) ; aucun auteur humain n'a encore essayé. Rien n'est qualifié sur matériel. Pas fusionné dans `main`.**
 
 - **Demande du concepteur.** Bouton « Animer » en édition seulement ; pas de catalogue ni de volet de droite du Lab dans le mode ; timeline plus grande, vue 3D plus petite avec un mode d'affichage adapté ; fenêtre réorganisée ; animations découpées par usage ; accès facile aux animations du robot ; lister les façons d'avoir une page propre aux animations.
-- **Fenêtre (ADR 0064, décision D41, docs/39 § 10).** Le mode redistribue la grille du Studio, sans dupliquer d'élément : bibliothèque à gauche sur toute la hauteur, aperçu réduit et réglages d'animation en haut, panneau (lecture, onglets, timeline) en bas sur 60 % de la hauteur disponible (30 à 78 % par la poignée, mémorisé). L'onglet « Catalogue » et l'inspecteur d'objet du Lab sont retirés tant que le mode est ouvert. Le bouton « Animer » porte `data-edit-only` : absent pendant que le niveau joue, où la barre ne garde qu'« Éditer ». Tester depuis le mode : vue sur toute la largeur, diagnostic dessous (34 % au plus).
+- **Fenêtre (ADR 0070, décision D41, docs/39 § 10).** Le mode redistribue la grille du Studio, sans dupliquer d'élément : bibliothèque à gauche sur toute la hauteur, aperçu réduit et réglages d'animation en haut, panneau (lecture, onglets, timeline) en bas sur 60 % de la hauteur disponible (30 à 78 % par la poignée, mémorisé). L'onglet « Catalogue » et l'inspecteur d'objet du Lab sont retirés tant que le mode est ouvert. Le bouton « Animer » porte `data-edit-only` : absent pendant que le niveau joue, où la barre ne garde qu'« Éditer ». Tester depuis le mode : vue sur toute la largeur, diagnostic dessous (34 % au plus).
 - **Vues de l'aperçu (§ 10.2).** Cadrer l'animation (par défaut), dessus, libre, caméra de l'animation ou d'une caméra de la salle, robot. Toutes passent par la caméra de l'éditeur : aucun second rendu, aucun second contexte WebGL ; le cadrage est posé une fois par changement de vue, d'animation ou de contenu, jamais par image. La vue d'édition retrouve sa place en quittant le mode.
 - **Animations par usage (§ 10.1).** Ambiance, mécanismes, séquences, cinématiques, robot. L'usage est déduit par une fonction pure (`content/animation/usage.ts`) : rien n'est ajouté au schéma (v26 inchangé), aucune migration. Chaque groupe a un « + » qui crée une animation prête pour lui ; un comportement appliqué pendant qu'une animation vide est ouverte va dedans.
 - **Volet « Robot » (§ 10.3).** Cinquième onglet du panneau : palette des neuf actions (un clic place l'action à la tête de lecture, la piste est créée au besoin), liste des actions avec leurs réglages, destination prise au centre de la vue ou sur l'objet sélectionné, verrou des commandes du joueur. Il édite la piste « Robot » existante.
-- **Page à part : voies listées (§ 10.4, ADR 0064).** A, espace de travail dans le Lab : fait. B, adresse directe vers l'atelier : non fait, recommandée ensuite. C, fenêtre détachée pour la timeline : non fait, sur demande après essai. D, page autonome avec son moteur : écartée (second contexte WebGL, seconde copie de la salle). E, page de bibliothèque hors salle pour les fichiers `agi-r-animations` : non fait, complément possible.
+- **Page à part : voies listées (§ 10.4, ADR 0070).** A, espace de travail dans le Lab : fait. B, adresse directe vers l'atelier : non fait, recommandée ensuite. C, fenêtre détachée pour la timeline : non fait, sur demande après essai. D, page autonome avec son moteur : écartée (second contexte WebGL, seconde copie de la salle). E, page de bibliothèque hors salle pour les fichiers `agi-r-animations` : non fait, complément possible.
 - **Défauts trouvés en vérifiant, et corrigés.**
   - Le verrou des commandes posé depuis le volet « Robot » était refusé par la validation (une animation qui fait agir le robot ne peut pas être passable, et le volet la créait passable) : il ne la rend plus passable. Trouvé par le test de navigateur.
   - Une animation du robot qui verrouille les commandes passait dans « Cinématiques » : elle reste dans « Robot ».
@@ -280,6 +299,441 @@ Base `6d03300` (`main` et la branche au même commit), branche `claude/focused-t
 - **CI** sur `936952a` (branche, passage 47244038002) : `checks` et les sept travaux `e2e` réussis.
 - **Limites.** L'usage est déduit, pas choisi : pas de rangement manuel ni de groupes libres (le champ « dossier » reste dans les données, visible en info-bulle). Poser ou régler un objet demande de quitter le mode. Les vues cadrent une boîte englobante : une animation sans rien de situé (sons, signaux) laisse la vue en place ; la vue « Robot » suit la doublure de l'aperçu, pas le vrai robot. Sous 900 px de large, les zones s'empilent : disposition de secours non testée. Le coût d'image de l'aperçu réduit n'a pas été mesuré (moins de pixels à dessiner, gain attendu mais non chiffré). Le 404 au chargement de la page, déjà présent, n'est toujours pas expliqué.
 - **Prochaines tâches** : essai par un auteur humain ; voie B (adresse directe) si le concepteur la retient ; points 6 à 14 de la liste précédente (non commencés) ; qualification matérielle inchangée.
+## Catalogue compact : rangement par pièce, modèles fonctionnels, choix du modèle (2026-12-04)
+
+Branche `claude/eloquent-volta-838q3s`. Demande du concepteur après le lot 26 : arrêter les ajouts, structurer tous les assets et rendre le catalogue compact. Il a choisi :
+
+- un rangement par pièce, avec un filtre par fonction ;
+- des modèles fonctionnels dès l’ajout ;
+- des vignettes plus petites, des groupes repliables et des variantes regroupées.
+
+Fiche : [docs/engine/31](engine/31-catalogue.md). Décision : [ADR 0069](adr/0069-catalogue-compact.md).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader). Rien n’est qualifié sur matériel. Le schéma ne change pas (v30).**
+
+- **Données.** `src/content/catalog-sections.ts` range les 586 entrées en 9 familles :
+  - Construction, Portes, Commandes, Logique, Lumière/optique, Indices, Décor, Assemblages, Mes modèles ;
+  - 47 sections, dont 16 pièces pour le décor ;
+  - 88 groupes de variantes, cinq fonctions et la pose pour le filtre ;
+  - trois doublons masqués.
+
+  Les listes écrites à la main de `studio-catalog.ts` sont supprimées.
+- **Fonctionnels à l’ajout.** 36 modèles du kit reçoivent leur mécanisme par défaut, repris des prefabs :
+  - portes battantes, coulissantes, levantes, trappes, pont-levis, lisse ;
+  - interrupteurs, boutons, volant, cadran, digicode, clavier ;
+  - quatre haut-parleurs, lampe UV.
+
+  Chacun passe la validation de la salle. Le décor reste décor.
+- **Inspecteur.** Le choix « Modèle » propose les variantes, puis les modèles compatibles avec le mécanisme : la boîte, les réglages et les connexions sont gardés, la couleur suit le modèle. La section « Porte » règle désormais les gonds (`swing`) aussi bien que la course. Ce manque existait déjà pour les portes battantes des assemblages.
+- **Panneau** :
+  - pastilles courtes ;
+  - sections `<details>` repliées par défaut, avec leur compteur ;
+  - vignettes de 48 px, trois par ligne dans le panneau de 260 px ;
+  - badge « +N » qui déplie les variantes ;
+  - filtre par fonction pour le décor ;
+  - recherche qui ouvre les sections et montre chaque variante trouvée.
+- **Tests** :
+  - `tests/catalog-sections.test.ts` (6) : couverture exacte de la palette, identifiants, mécanismes par défaut valides et adaptés au modèle, fonctions, ajout fonctionnel dans une salle valide, choix du modèle ;
+  - e2e `agir-studio.spec.ts` : parcours du panneau (section repliée, compteur, « +N », filtre « Au mur ») et nouveau test « catalogue compact » (porte battante fonctionnelle, modèle changé en porte bois, pavillon qui est un haut-parleur).
+- **Première passe e2e complète** (commit `fa37e4e`, déjà fusionné dans `main` à la demande du concepteur) : 162 réussis, 3 échecs, corrigés au commit suivant :
+  - **Défaut réel.** Sur la page atelier, le choix « Modèle » de l’inspecteur remettait l’ancien modèle après « Modèle low poly ». Il ne s’applique plus que s’il a lui-même changé.
+  - **Test à adapter.** Le test d’édition du bac à sable cliquait « Bloc » dans une section désormais repliée. Il passe par la recherche.
+  - **Compteur trop large.** Le test « lampe sans ombre » comptait aussi les shaders des vignettes du catalogue, qui ont leur propre canvas hors de la page. Le nouvel ordre rend l’optique plus tôt. Mesure isolée : la vue du jeu compile 0 programme en allumant la lampe, les vignettes en compilent 2 pendant ce temps. Le test ne compte plus que la vue du jeu.
+
+  Par ailleurs, les vignettes des modèles fonctionnels sont dessinées sans leur mécanisme : même image, mêmes programmes que le décor.
+- **Mesure.** Rendu complet du panneau, 584 vignettes : 10,4 ms en médiane, 13,7 ms au pire. Mesuré sur 20 frappes de recherche, Chromium SwiftShader, 4 cœurs. Ce rendu n’a lieu qu’à une action de l’auteur, aucun par image.
+- **Verdicts du lot 26** : trois « OK » ([compte rendu](reviews/2026-12-04-lot-26-nouveaux-modeles.json)).
+- **Limites** :
+  - une porte du kit posée seule n’a ni mur ni commande ;
+  - le filtre « Au sol (plat) » compte aussi les petits objets plats ;
+  - chaque élément n’est rangé que dans une pièce.
+
+## Lot 26 : haut-parleurs et interphone, annonces sous-titrées (2026-12-04)
+
+Base `bb6c93a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/30](engine/30-haut-parleurs.md), [ADR 0068](adr/0068-haut-parleur.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 26](https://claude.ai/artifact/21J5sxjDh7BVCRMGVYyEto) (collection `verdicts-decor-26`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; trois « OK » au lot 26. Rien n’est qualifié sur matériel.**
+
+- **Moteur (schéma v30).** `speaker` : au front montant de son entrée ou sur E, annonce `message` et joue `tones` (chiffres 0–9, gamme majeure) pendant `seconds` au moins ; sortie active pendant l’annonce ; état (dernière entrée, temps écoulé, annonces faites) dans l’instantané. Session : carillon et notes en Web Audio, sous-titre en bas de l’écran (qui parle, message, notes écrites, rôle `status`), note « Annonce » dans le carnet. Le son ne porte jamais seul l’indice.
+  - Fichiers : `src/runtime/announcements.ts`, `src/apps/announcement-hud.ts`, `world.ts`, `world-snapshot.ts`, `session.ts`, `sound-player.ts`, `cues.ts`, `notebook.ts`, `room.ts`, champs d’éditeur, palette (pièce « Haut-parleur »).
+- **Trois modèles** (`assets-decor-26.ts`) : pavillon de sonorisation, enceinte murale, haut-parleur de plafond, chacun avec un voyant ambre allumé pendant l’annonce. 358 triangles, 330 après faces cachées, aucune face superposée. L’interphone de porte (lot 11) porte aussi `speaker`, inchangé.
+- **Trois prefabs** (`speaker-prefabs.ts`) : code donné à l’interphone, mélodie du pavillon à taper au clavier, ordre de trois boutons annoncé par l’enceinte.
+- **Scène du Lab « Haut-parleurs et interphone »** (`haut-parleurs`), objectifs du bac à sable.
+- **Tests** : `tests/speaker.test.ts` (7 : front montant et durée, E à portée, mélodie qui allonge l’annonce, sauvegarde, validation, carnet et carillon, migration v30) ; `tests/speaker-lab.test.ts` (6 : modèles adaptés, accueil, interphone, pavillon et clavier, enceinte et ordre, chaque prefab seul et tourné) ; `tests/e2e/speaker.spec.ts` (sous-titre d’accueil puis du pavillon, mélodie écrite, carnet).
+- **Vérifié dans le navigateur** (Lab, profil logiciel) : sous-titre d’accueil, puis du pavillon avec « ♪ 3 · 1 · 4 · 2 », carnet avec les deux annonces.
+- **Mesure.** Quatre haut-parleurs : 1,1 µs par tick de simulation (4,75 µs avec, 3,68 µs sans ; médiane de 7 séries de 20 000 ticks, Node 22, sans rendu). Aucun rendu supplémentaire.
+- **e2e du lot 25** (commit `0db9933`) : 162 réussis, 1 échec dans `studio.spec.ts` (version du schéma attendue 29, servie 30) parce que le site avait été reconstruit en v30 pendant la passe ; relancé seul sur le code actuel : réussi.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 137 fichiers, 2385 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` 164 réussis (24,0 min, commit `e558772`).
+- **Limites** : pas de voix (message lu) ; toute la salle entend, sans distance ; un seul sous-titre à la fois ; l’interphone n’a pas de voyant.
+- **Suite** : verdicts du lot 26 ; fusion dans `main` sur accord du concepteur.
+
+## Lot 25 validé ; l’imprimante passe sur le modèle du kit (2026-12-04)
+
+Base `0db9933`. Verdicts de [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) ([compte rendu](reviews/2026-12-04-lot-25-nouveaux-modeles.json)) : caméra, support, fusible, boîte à fusibles et volant « OK » ; l’imprimante basse `laser-printer` retirée (jamais livrée sur `main`, aucune migration).
+
+- Le mécanisme `printer` est posé sur l’imprimante de bureau déjà validée (`printer`, 0,50 × 0,35 × 0,45). Le kit déclare sa fente (`slot` : 30 % de la hauteur, face à 0,26 de la profondeur) ; `sheetPosition` fait sortir la feuille là, au-dessus du bac (centre de la face avant sans `slot`). Prefab `printer-code`, scène et tests suivent.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 135 fichiers, 2363 réussis, 2 ignorés (trois tests du modèle retiré en moins) ; `npm run build` OK.
+
+## Lot 25 : caméra de surveillance et imprimante ; second passage du lot 24 (2026-12-04)
+
+Base `266f98a`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/29](engine/29-surveillance-impression.md), [ADR 0067](adr/0067-camera-imprimante.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 25](https://claude.ai/artifact/PN9DkoWfRe1WAwtyUwnBKc) (collection `verdicts-decor-25`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; lot 24 validé sauf trois modèles repris, en attente des verdicts du lot 25. Rien n’est qualifié sur matériel.**
+
+- **Verdicts du lot 24** ([compte rendu](reviews/2026-12-04-lot-24-nouveaux-modeles.json)) : six « OK » (herse, ascenseur, lisse et fût de barrière, pont-levis, trappe basculante). Repris : fusible à six pans (156 → 72 triangles), boîte à fusibles à un seul emplacement (322 → 112), volant à jante en tore sans recouvrement (outil `torus` du kit, 258).
+- **Moteur (schéma v29).**
+  - `security-camera` : cône (portée, demi-angle), ligne de vue sur le centre et l’œil de R-01, tête qui balaie autour de `yaw` à vitesse constante, suit R-01 (`track`), entrée d’alimentation ; état (lacet, tangage, sens) dans l’instantané. La vue tourne la tête et pose un cône rouge translucide qui fonce quand R-01 est vu.
+  - `printer` : au front montant, imprime en `seconds` un marquage de la salle caché jusque-là, une fois ; la vue le dessine qui sort de la fente puis se pose. Validation : un marquage toujours visible, une imprimante par feuille ; prefabs et suppression suivent la référence.
+  - Fichiers : `src/runtime/surveillance.ts`, `src/rendering/animation/view-cone.ts`, `src/rendering/print-motion.ts`, `world.ts`, `view.ts`, `room.ts`, champs d’éditeur, palette (pièce « Caméra de surveillance »), sons.
+- **Trois modèles** (`assets-decor-25.ts`) : tête de caméra orientable, support mural, imprimante basse. 250 triangles après faces cachées, aucune face superposée visible.
+- **Trois prefabs** (`surveillance-prefabs.ts`) : couloir sous caméra qui balaie, caméra fixe coupée au disjoncteur, code imprimé d’un digicode. Alarme : sirène et porte fermée au moins 5 s et tant que R-01 est vu.
+- **Scène du Lab « Surveillance et impression »** (`surveillance`), objectifs du bac à sable.
+- **Tests** : `tests/surveillance.test.ts` (9 : cône, caisse qui cache, portée, alimentation, balayage, suivi, sauvegarde, impression unique et feuille cachée, validation, trajet de la feuille, migration v29) ; `tests/surveillance-lab.test.ts` (6 : modèles adaptés, vu en approchant, passage jamais vu, disjoncteur hors de vue, code imprimé, chaque prefab seul et tourné).
+- **Vérifié dans le navigateur** (Lab, profil logiciel ; impression allongée à 30 s pour la capture, patch retiré) : cône qui balaie, tête sur son support, sirènes, feuille qui sort de la fente puis se pose au sol, lecture « CODE 2718 » avec E et carnet, R-01 dans le cône qui fonce.
+- **Mesure.** Deux caméras, ligne de vue comprise : 3,4 µs par tick de simulation (médiane de 7 séries de 20 000 ticks, Node 22, sans rendu). Coût de rendu du cône non mesuré sur matériel.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 135 fichiers, 2366 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` lancé, résultat dans le commit suivant.
+- **Limites** : la caméra voit deux points de R-01 ; le cône n’est coupé que par la profondeur ; la tête qui tourne ne remet pas les ombres à jour ; une imprimante imprime une seule feuille, une fois.
+- **Suite** : verdicts du lot 25 ; fusion dans `main` sur accord du concepteur.
+
+## Lot 24 : portes et commandes (deuxième série), charnières horizontales (2026-12-04)
+
+Base `a838f18`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0066](adr/0066-charnieres-horizontales.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 24](https://claude.ai/artifact/WCrXM66FU9Q7CEpNnYhVJ5) (collection `verdicts-decor-24`).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; en attente des verdicts du concepteur. Rien n’est qualifié sur matériel. Aucune mesure FPS nouvelle.**
+
+- **Moteur (schéma v28).**
+  - `swing` accepte aussi `+y`/`-y` : un vantail tourne autour d’une charnière horizontale (barrière qui se dresse, pont-levis qui se couche, trappe qui bascule, couvercle de trappe de sol). Axe de rotation = le troisième axe ; sens par la règle de la main droite ; la boîte ouverte échange les tailles le long de la charnière et de l’ouverture.
+  - Validation : charnière et ouverture sur deux axes différents, vantail au moins aussi long le long de la charnière que dans le sens de l’ouverture. Migration v27 → v28 sans changement de contenu.
+  - `turnedPrefab` garde les côtés ±y. La vue tourne l’objet autour de l’axe du monde voulu (`doorPose` renvoie l’axe).
+  - Fichiers : `src/content/door-swing.ts`, `src/content/room.ts`, `src/rendering/door-motion.ts`, `src/rendering/view.ts`, `src/content/door-prefabs.ts`.
+- **Neuf modèles** (`assets-decor-24.ts`) : herse, vantail d’ascenseur, lisse et fût de barrière, pont-levis, trappe basculante, fusible, boîte à fusibles, volant de manœuvre. 1 722 triangles après faces cachées (1 966 construits), aucune face superposée visible. La caméra `cctv-camera` sert aussi de `facing-sensor`.
+- **Douze prefabs** (`door-prefabs-2.ts`) : sas à verrouillage, ascenseur, herse au volant, barrière levante, pont-levis, cellule photoélectrique, trappe basculante, fusible, clé sous trappe de sol, ordre de boutons, caisse sur plaque de pesée, scanner frontal.
+- **Scène du Lab « Galerie des portes 2 »** (`galerie-portes-2`) : douze portes sur deux rangées, objectifs du bac à sable.
+- **Tests** : `tests/door-swing.test.ts` (7 : les 24 couples charnière/ouverture, dessin à mi-course, barrière, pont-levis franchi, trappe haute, validation v28) ; `tests/door-gallery-2.test.ts` (5 : modèles adaptés, verrouillage du sas, rangées nord et sud jouées de bout en bout, chaque prefab seul et tourné).
+- **Vérifié dans le navigateur** (Lab, profil logiciel, portes forcées ouvertes pour la capture puis patch retiré) : lisse dressée sur le moyeu du fût, herse relevée, pont-levis couché dans le hall, couvercle de trappe de sol dressé, vantaux d’ascenseur rentrés. La trappe basculante n’est pas visible sur les captures (cachée par R-01 et le mur) ; sa géométrie est couverte par les tests.
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 133 fichiers, 2 342 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` (Chromium 1243 du conteneur via `AGI_R_CHROMIUM`, rendu logiciel) : 163 réussis (26,1 min).
+- **Limites** : la logique reste instantanée (R-01 peut traverser un vantail en mouvement) ; quart de tour exactement ; pas de chaînes animées sur le pont-levis ; la cellule photoélectrique voit les lampes de la salle (d’où le capot) ; le scanner lit l’orientation de R-01, sans balayage.
+- **Suite** : verdicts du lot 24 ; caméra de surveillance qui balaie et détecte R-01, imprimante qui sort un document (option 1).
+
+## Bras robotique intégré, modèles fournis avec le jeu (2026-12-04)
+
+Branche `claude/eloquent-volta-838q3s`, après fusion de `main` (schéma v26 « blocs en coulisses ») et de la branche du bras. Décision : [ADR 0065](adr/0065-modeles-fournis.md). Asset : [docs/asset-bras-robotique.md](asset-bras-robotique.md). Modèles importés : [docs/37](37-modeles-importes.md).
+
+**État : implémenté et testé (rendu logiciel, Chromium SwiftShader) ; non qualifié matériel. Aucune mesure FPS nouvelle.**
+
+- **Compatibilité d’animation vérifiée.** La hiérarchie de pivots du GLB est celle qu’attend `ModelRig` (pièce `turn` autour de l’axe local du nœud, après sa rotation de repos). L’animation du prototype (boucle `requestAnimationFrame` de la page de démo, sans clip glTF) n’est pas reprise : quatre poses choisies par un nombre, sur le temps de la simulation.
+- **Modèles fournis** : registre `src/content/bundled-models.ts` (identifiant = empreinte SHA-256 du GLB, manifeste écrit dans le code), lecture `src/loading/bundled-models.ts`, branchés dans `modelCache` (Player, Lab, essai du Studio) ; dans le catalogue, le bras se pose avec son prefab (« Mes modèles » reste réservé aux modèles de l’auteur).
+- **Importeur corrigé** : les primitives `<nœud>_<n>` d’un maillage à plusieurs matériaux ne sont plus proposées comme pièces.
+- **Prefab `robot-arm-cell`** (bras ×0,45, grille, bouton au mur, sélecteur Repos/Inspection/Bouton/Haut, comparateur en coulisses) et **scène du Lab « Cellule robotisée »** (`bras-robotique`) : la porte du réduit ne s’ouvre que si le bras appuie.
+- **Tests** : e2e « modèle fourni avec le jeu » (`imported-models.spec.ts`) ; `tests/robot-arm.test.ts` (4) — empreinte, analyse, primitives, pince sur le bouton, bras dans sa grille dans toutes les poses, parcours de la scène.
+- **Vérifié dans le navigateur** : le bras se charge dans le Lab et tourne vers le bouton quand le sélecteur passe sur « Bouton ».
+- **Commandes** : `npx tsc --noEmit -p .` OK ; `npm run lint` OK ; `npm test` 132 fichiers, 2308 réussis, 2 ignorés ; `npm run build` OK ; `npm run test:e2e` (Chromium 1243 du conteneur via `AGI_R_CHROMIUM`, rendu logiciel) : 160 réussis sur 162 au premier passage ; les deux échecs (`imported-models.spec.ts`, P3a et P3d) venaient du bras listé dans « Mes modèles », corrigé ; le fichier relancé passe en entier (4/4, dont le nouveau test « modèle fourni » du Lab).
+- **Limites** : collision du bras = boîte au repos ; pas de saisie d’objet ; pas de mesure sur ancien PC.
+- **Suite** : propositions d’assets (portes et commandes, lot 2 ; pivot à axe horizontal ; caméra de surveillance et imprimante).
+
+## Lot 23 : portes animées (2026-12-04)
+
+Base `f218d95`, branche `claude/eloquent-volta-838q3s`. Moteur : [docs/engine/28](engine/28-portes-animees.md), [ADR 0064](adr/0064-portes-animees.md). Modèles et prefabs : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 23](https://claude.ai/artifact/6qPMTngbiHiDETrm4h94fu) (collection `verdicts-decor-23`).
+
+**État : implémenté et testé ; les six modèles sont validés par le concepteur (six « OK », [compte rendu](reviews/2026-12-04-lot-23-nouveaux-modeles.json)). Rien n’est qualifié sur matériel.**
+
+- **Moteur (schéma v27).**
+  - Toutes les portes sont dessinées en mouvement (`seconds`, 0,8 s par défaut, 0 pour le saut), sur le temps de la simulation, adouci et réversible en cours de route. La logique reste instantanée.
+  - Vantail battant (`swing` : gonds et côté d’ouverture) : quart de tour dessiné, deux boîtes de collision du même identifiant (fermée, ouverte). Migration v26 → v27 sans changement de contenu.
+  - Fichiers : `src/content/door-swing.ts`, `src/rendering/door-motion.ts`, `world.ts` (corps de collision), `view.ts` (pose dessinée).
+- **Six modèles** (`assets-decor-23.ts`) : porte battante de bureau, vantail à hublot, portillon, porte de grange, rail, bouton d’ouverture. 714 triangles après faces cachées, aucune face superposée visible. Kit à 493 modèles.
+- **Onze prefabs de portes** (`door-prefabs.ts`) qui assemblent huisseries, vantaux et commandes : bureau, double va-et-vient, vitrée automatique, grange, cellule à carte, coffre à digicode, étanche, rideau, coupe-feu sur alarme, portillon, chambre froide ; `turnedPrefab` pour l’autre face d’un mur.
+- **Scène du Lab « Galerie des portes »** (`galerie-portes`) : douze portes sur deux rangées, chacune jouée de bout en bout dans `tests/door-gallery.test.ts`. Captures réelles en tête de la page de revue (fermées, en mouvement, ouvertes).
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` : 128 fichiers, 2 295 tests passés, 2 ignorés (dont `tests/door-swing.test.ts` et `tests/door-gallery.test.ts`, 10 tests).
+- **Mesure.** Mouvement dessiné des 13 portes de la galerie : 1,95 µs par image (médiane de 7 séries de 20 000 images, Node 22, sans rendu). Coût de rendu non mesuré sur matériel.
+- **Limites.** Pendant le mouvement, R-01 peut traverser le vantail dessiné ; un quart de tour exactement ; les portes ne coupent pas la lumière.
+- **Suite.**
+  1. Caméra de surveillance qui détecte R-01 (cône de vue, balayage).
+  2. Imprimante qui sort un document.
+  3. Autres portes et commandes (pistes proposées au concepteur).
+
+## Lot 22 validé, anse du cadenas retirée (2026-12-04)
+
+Base `6bacf1a`, branche `claude/eloquent-volta-838q3s`. Verdicts : [docs/reviews/2026-12-04-lot-22-nouveaux-modeles.json](reviews/2026-12-04-lot-22-nouveaux-modeles.json), détail dans [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 22 validé par le concepteur, sauf l’anse du cadenas. Rien n’est qualifié sur matériel.**
+
+- **Verdicts.** Douze modèles validés ; `padlock-shackle` retiré du kit (« À retirer », sans commentaire), avec son entité et son lien dans le prefab `combination-padlock` : le bon code ouvre la grille de la cage.
+- **Kit à 487 modèles.**
+- **Vérification.** `npm run typecheck`, `npm run lint` et `npm run build` passent ; `npm test` : 126 fichiers, 2 267 tests passés, 2 ignorés (trois tests par modèle du kit en moins avec l’anse, et ses contrôles dans `tests/puzzle-basics.test.ts`).
+- **Suite.**
+  1. Mécanique conteneur (tiroir, armoire) et ses modèles.
+  2. Pousser les lots 14 à 22 sur `main` quand le concepteur le demande.
+
+## Lot 22 : objets d’énigme de base (2026-12-04)
+
+Base `225ef3e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 22](https://claude.ai/artifact/5bxp1du6BgDiz7jvyBibUr) (collection `verdicts-decor-22`).
+
+**État : lot 22 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Treize modèles procéduraux, chacun pour une mécanique existante.**
+  - Lampe UV (`light`), interrupteur bas (`switch`), bouton mural (`counter`, `timed-button`, `step-button`).
+  - Cadenas à molettes en trois pièces : corps, molette chiffrée (`crank` à dix crans, axe x) et anse (`door`).
+  - Digicode à écran (`terminal`, `keypad`), caisson et porte de coffre, carte d’accès (`item`).
+  - Chatière pour robot et grille d’aération basse (`door`), vis de blocage (`socket`).
+  - Kit à 488 modèles ; 1 438 triangles pour les treize (après faces cachées), de 38 (interrupteur) à 252 (digicode).
+  - Le lecteur de badge du lot 11 accepte aussi `socket`. `digitSegments` est exporté de `parts.ts` pour dessiner des chiffres sur n’importe quel plan (molettes, carte).
+  - Fichier `src/rendering/kit/assets-decor-22.ts`.
+- **Prefabs et scène jouable.**
+  - Cinq prefabs : `uv-clue`, `combination-padlock`, `model-safe`, `robot-flap`, `vent-passage` (`code-safe` inchangé).
+  - Scène du Lab « Objets d’énigme de base » (`objets-base`) avec ses objectifs, dans `src/content/puzzle-basics-lab.ts`.
+  - `tests/puzzle-basics.test.ts` (6 tests) : modèle prévu pour chaque mécanique, lampe UV et marquage, code du cadenas et tournevis, digicode et carte, chatière franchie par R-01, prefabs seuls.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 126 fichiers, 2 270 tests passés, 2 ignorés.
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai et à leur taille par défaut (le test de rotation a rattrapé la vis de blocage à 3 cm de profondeur).
+  - Capture réelle de la scène dans le Lab (Chromium, rendu logiciel) : les modèles s’affichent et se lisent sous les deux plafonniers. e2e non relancé.
+- **Suite.**
+  1. Appliquer les verdicts du lot 22.
+  2. Mécanique conteneur (tiroir, armoire) : premier objet du groupe B.
+  3. Pousser les lots 14 à 22 sur `main` quand le concepteur le demande.
+
+## Lot 21 revu : six gardés, treize retirés (2026-12-04)
+
+Base `e8a42d1`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 21](reviews/2026-12-04-lot-21-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 21 revu. Rien n’est qualifié sur matériel.**
+
+- Six « OK » : treuil, palan à chaîne, vanne motorisée, ventilateur centrifuge, programmateur à cames, compteur mécanique. Treize « à retirer », sans commentaire : moteur, réducteur, volant d’inertie, groupe hydraulique, vérin, armoire électrique, sectionneur, baie de relais, sélecteur pas à pas, fin de course, électro-aimant, groupe convertisseur, bobineuse ; retirés du builder, du kit, des couleurs, des finitions et des listes de placement. La transmission par courroie n’a pas de verdict : gardée en attendant.
+- Kit à 475 modèles.
+- Le concepteur demande s’il reste des assets plus basiques et nécessaires : comparaison avec les priorités P1 de [docs/21](21-assets-a-prevoir.md) proposée en réponse.
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (2 225 réussis, 2 ignorés) et `npm run build` passent.
+
+## Lot 21 : électromécanique (2026-12-04)
+
+Base `fb5155e`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 21](https://claude.ai/artifact/WixcqJX723nxxXzc8BR9Ed) (collection `verdicts-decor-21`).
+
+**État : lot 21 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 21 : vingt modèles procéduraux** d’électromécanique, pour une pièce fermée.
+  - Machines et transmission : moteur, réducteur ouvert, transmission par courroie, volant d’inertie, treuil, palan à chaîne, groupe hydraulique, vérin, vanne motorisée, ventilateur centrifuge.
+  - Commande et automatisme : armoire électrique ouverte, sectionneur à couteaux, baie de relais, programmateur à cames, sélecteur pas à pas, compteur mécanique, fin de course, électro-aimant de levage, groupe convertisseur, bobineuse.
+  - Kit à 488 modèles ; 7 104 triangles pour les vingt (après faces cachées), de 120 (compteur) à 478 (palan).
+  - Cinq voyants `lamp` (vanne, armoire, baie de relais, groupe convertisseur, bobineuse). Aucune mécanique nouvelle ni branchement sur le levier, la manivelle, le sélecteur ou le compteur existants.
+  - Fichier `src/rendering/kit/assets-decor-21.ts` ; aides locales `gearWheel` (roue dentée), `rim` (jante en segments), `chain` (maillons alternés), `number`.
+- **Studio.** Palan et électro-aimant au plafond (1,80 m) ; sectionneur et compteur au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 264 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai (le test du kit a rattrapé la poignée du sectionneur et le câble de la fin de course aux petites tailles).
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 21.
+  2. Pousser les lots 14 à 21 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 390 modèles dans « Décor »).
+
+## Lot 20 validé, trois modèles retirés (2026-12-04)
+
+Base `c7277f5`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 20](reviews/2026-12-04-lot-20-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md).
+
+**État : lot 20 validé. Rien n’est qualifié sur matériel.**
+
+- Dix-sept « OK » ; enseigne lumineuse, pigeons et manche à air « à retirer », sans commentaire : retirés du builder, du kit, des couleurs et des finitions. Kit à 468 modèles ; lot 20 : 4 270 triangles pour dix-sept modèles.
+- Le concepteur garde les modèles validés mais rappelle que le moteur joue en pièce fermée sans fenêtre : prochain thème proposé, l’électromécanique (intérieur).
+- Vérification : `npm run typecheck`, `npm run lint`, `npm test` (2 204 réussis, 2 ignorés) et `npm run build` passent.
+
+## Lot 19 validé, fauteuil retiré ; lot 20 : toit et extérieur technique (2026-12-03)
+
+Base `a620068`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 19](reviews/2026-12-03-lot-19-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 20](https://claude.ai/artifact/31AJ5EX7DUFHZbLTuuQFYi) (collection `verdicts-decor-20`).
+
+**État : lots 18 et 19 validés ; lot 20 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 19.** Dix-neuf « OK » ; le fauteuil d’opérateur « à retirer », sans commentaire : retiré du builder, du kit, des couleurs et des finitions. Lit superposé du lot 18 repris une seconde fois (échelle fixée au longeron du lit du haut) et validé.
+- **Lot 20 : vingt modèles procéduraux** pour le toit et l’extérieur technique.
+  - Réception et mesure : antenne relais, parabole, paratonnerre, station météo, manche à air.
+  - Énergie et air : panneau solaire, onduleur solaire, groupe de climatisation, tour aéroréfrigérante, ventilation champignon, lanterneau, exutoire de désenfumage, souche de cheminée.
+  - Ouvrages : réservoir d’eau sur pylône, passerelle de franchissement, ligne de vie, gouttière et descente, armoire technique, enseigne lumineuse, pigeons.
+  - Kit à 471 modèles ; 5 079 triangles pour les vingt (après faces cachées), de 66 (lanterneau) à 464 (station météo).
+  - Cinq voyants `lamp` (feu d’obstacle, afficheurs, voyants, lettres de l’enseigne). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-20.ts`.
+  - Avant publication, les pigeons ont été refaits (corps arrondi, emprise agrandie à 0,90 × 0,50 m) et la virgule de l’onduleur placée entre les chiffres.
+- **Studio.** Onduleur solaire et gouttière au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 213 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 20.
+  2. Pousser les lots 14 à 20 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 370 modèles dans « Décor »).
+
+## Lot 18 validé, lit superposé repris ; lot 19 : salle de contrôle et poste de sécurité (2026-12-03)
+
+Base `bab59e4`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 18](reviews/2026-12-03-lot-18-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 19](https://claude.ai/artifact/Kk7SdEVoSQcn69x5StKyyX) (collection `verdicts-decor-19`).
+
+**État : lot 18 validé sauf le lit superposé (repris, en revue) ; cuve IBC du lot 17 validée ; lot 19 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 18.** Seize « OK » sur la page, dont la cuve IBC reprise. Quatre modèles sans verdict (vide-linge, bac des objets trouvés, valises, étagère à produits) comptés validés par le « Ok » du concepteur.
+  - Lit superposé « à reprendre », sans commentaire. Reprise proposée : sommiers en contreplaqué sous les matelas, garde-corps à deux lisses sur toute la longueur au fond et aux extrémités et jusqu’à l’échelle à l’avant, échelle fixée au longeron du lit du haut avec quatre barreaux réguliers (le concepteur a signalé une barre non raccordée en haut : les montants de l’échelle montaient au-dessus du garde-corps sans rien rejoindre). 266 → 314 triangles.
+- **Lot 19 : vingt modèles procéduraux** pour une salle de contrôle et un poste de sécurité.
+  - Salle de contrôle : mur de neuf écrans numérotés, pupitre de supervision à trois écrans, tableau synoptique, fauteuil d’opérateur, pupitre de commande, baie radio, casque-micro, registre de ronde, table à plans, onduleur.
+  - Poste de sécurité : caméra murale, caméra dôme, téléphone d’urgence, centrale d’alarme incendie, sirène à flash, barrière levante, portique de détection, scanner à bagages, guérite, chargeur de talkies-walkies.
+  - Kit à 452 modèles ; 3 816 triangles pour les vingt (après faces cachées), de 64 (caméra murale) à 316 (baie radio).
+  - Quinze voyants `lamp` (écrans, voyants, afficheurs, feux) ; un objet `item` (casque-micro). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-19.ts` ; aides locales `cameraView` (vue de caméra dessinée sur un écran lumineux), `yawAxes` et `yawQuad` (écrans orientés), `slope` (pupitre incliné).
+- **Studio.** Caméra dôme au plafond (2,34 m) ; synoptique, registre, caméra murale, téléphone, centrale et sirène au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 156 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai (le test du kit a rattrapé un afficheur du portique qui dépassait de 0,6 mm à la plus petite hauteur).
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 19 et du lit superposé.
+  2. Pousser les lots 14 à 19 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 350 modèles dans « Décor »).
+
+## Lot 17 validé, cuve IBC reprise ; lot 18 : dortoir et buanderie (2026-12-03)
+
+Base `f6f20ca`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 17](reviews/2026-12-03-lot-17-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 18](https://claude.ai/artifact/LPiaD4CqsUNZu12wjtPvq8) (collection `verdicts-decor-18`).
+
+**État : lot 17 validé (seize « OK », trois retraits, une reprise en revue) ; lot 18 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 17.**
+  - Retirés du kit : ruche, perche de sonde climatique, bassin d’aquaponie (constructeurs, tailles, couleurs et finitions).
+  - Cuve IBC « à reprendre » (« niveau eau autour ») : le niveau d’eau est maintenant visible sur les quatre faces de la cuve. 316 → 322 triangles. En revue avec le lot 18.
+- **Lot 18 : vingt modèles procéduraux** pour les quartiers du personnel.
+  - Dortoir : lit superposé, armoire penderie, table de chevet, commode (tiroir tiré), cantine, meuble à chaussures, panier à linge, valises.
+  - Buanderie : lave-linge, sèche-linge, planche à repasser, chariot à linge, étendoir, piles de linge plié, étagère à produits de lessive, bac à laver, portant à vêtements, aspirateur, vide-linge mural, bac des objets trouvés.
+  - Kit à 432 modèles ; 4 380 triangles pour les vingt (après faces cachées), de 56 (vide-linge) à 474 (portant à vêtements).
+  - Deux voyants `lamp` (afficheurs du lave-linge et du sèche-linge) ; un bloc poussable (chariot à linge). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-18.ts` ; aides locales `appliance` (machines à hublot), `shoe`, `jug` et `textLines` (lignes d’écriture sur une étiquette).
+- **Studio.** Vide-linge au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 096 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 18 et de la cuve IBC.
+  2. Pousser les lots 14 à 18 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (plus de 330 modèles dans « Décor »).
+
+## Lot 16 validé ; lot 17 : agriculture hydroponique (2026-12-03)
+
+Base `a497996`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 16](reviews/2026-12-03-lot-16-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 17](https://claude.ai/artifact/Ai3UEdFBKc168Mb7rv8qW2) (collection `verdicts-decor-17`).
+
+**État : lot 16 et écran de visio refait validés ; lot 17 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 16.** Dix-neuf « OK » sur la page (dont l’écran de visioconférence refait) ; régulateur climatique et meuble à graines validés par message (« ok »).
+- **Lot 17 : vingt modèles procéduraux** d’agriculture hydroponique et sous environnement contrôlé.
+  - Systèmes de culture : table NFT, bassin à radeaux, tour aéroponique, table à marée, gouttière de fraisiers, bassin d’aquaponie, étagère à champignons, armoire de germination.
+  - Technique : cuve IBC, refroidisseur, station de filtration UV, collecteur d’irrigation, perche de sonde climatique, testeur de pH, semoir de plaques, palette de laine de roche.
+  - Récolte : chariot, caisses, plateaux de micro-pousses ; ruche de pollinisation.
+  - Kit à 415 modèles ; 5 250 triangles pour les vingt (après faces cachées), de 76 (testeur de pH) à 432 (étagère à champignons).
+  - Trois voyants `lamp` (armoire de germination, filtration UV, sonde climatique) ; un objet `item` (testeur de pH) ; un bloc poussable (chariot de récolte). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-17.ts` ; aides locales `lettuce` et `crate`. Le lot 16 exporte désormais sa palette et ses aides `pot` et `mound` pour éviter les doublons.
+- **Studio.** Collecteur d’irrigation au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 2 045 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible ; tous les modèles restent dans leur boîte aux cinq tailles d’essai.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 17.
+  2. Pousser les lots 14 à 17 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (plus de 300 modèles dans « Décor »).
+
+## Lot 15 validé, écran de visio refait ; lot 16 : serre et jardin intérieur (2026-12-03)
+
+Base `ad8bdc6`, branche `claude/eloquent-volta-838q3s`. Compte rendu : [lot 15](reviews/2026-12-03-lot-15-nouveaux-modeles.json). Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 16](https://claude.ai/artifact/MGebeTPxDK7JEJ73td7Hg5) (collection `verdicts-decor-16`).
+
+**État : lot 15 validé sauf l’écran de visio (refait, en revue) ; lot 16 implémenté et testé, en attente des verdicts du concepteur. Rien n’est qualifié sur matériel.**
+
+- **Lot 15.** Dix-neuf « OK ». Écran de visioconférence « à refaire » : « retirer les images de têtes de l’écran et utiliser le plan de l’écran pour des images ».
+  - Refait : un seul plan d’écran lumineux (`lamp`), sans vignettes ni visages, affleurant au cadre. L’image vient d’un marquage (`decal`, image ou œuvre) posé sur ce plan, comme pour une affiche. 92 → 54 triangles.
+  - Pas de nouvelle mécanique ni de texture dans le modèle : le moteur garde une seule façon de poser une image.
+- **Lot 16 : vingt modèles procéduraux** pour une serre et un jardin intérieur.
+  - Culture : étagère de culture à LED, plaque de semis, tour hydroponique, lampe horticole, station de solution nutritive, régulateur climatique, ventilateur.
+  - Jardinage : arrosoir, dévidoir, établi de rempotage, sacs de terreau, pots en terre cuite, bac potager, pied de tomates, composteur, récupérateur d’eau, meuble à graines, râtelier d’outils, brouette, chariot à plantes.
+  - Kit à 395 modèles ; 5 546 triangles pour les vingt (après faces cachées), de 72 (sacs) à 504 (tour hydroponique).
+  - Quatre voyants `lamp` (étagère, lampe horticole, régulateur, station nutritive) ; un objet `item` (arrosoir) ; deux blocs poussables (brouette, chariot). Aucune mécanique nouvelle.
+  - Fichier `src/rendering/kit/assets-decor-16.ts` ; aides locales `pot`, `mound` (feuillage facetté) et `leafPlate` (feuille orientée).
+- **Studio.** Lampe horticole au plafond (2,1 m) ; régulateur, râtelier et ventilateur au mur. Aucun changement de schéma.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 985 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Suite.**
+  1. Appliquer les verdicts du lot 16 et de l’écran refait.
+  2. Pousser les lots 14 à 16 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème (près de 300 modèles dans « Décor »).
+
+## Nouveaux modèles du kit, lot 15 : salle de réunion et accueil (2026-12-03)
+
+Base `fd44ad2`, branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 15](https://claude.ai/artifact/9VPnXYBxUaEhZHWhN9JFXv) (collection `verdicts-decor-15`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pour la salle de réunion et l’accueil, sans doublon du mobilier de bureau existant.
+  - Réunion : table de conférence, chaise, vidéoprojecteur au plafond, paperboard, écran de visioconférence, pupitre, écran de réservation, plateau carafe et verres.
+  - Accueil : présentoir à brochures, banquette d’attente, tourniquet, registre des visiteurs, logo AGI-R, maquette du site, totem d’orientation, casiers à courrier, porte-parapluies, téléphone, vitrine à trophées, tapis d’entrée.
+  - Kit à 375 modèles ; 3 009 triangles pour les vingt (après faces cachées), de 56 (tapis) à 386 (vitrine).
+  - Cinq voyants `lamp` (vidéoprojecteur, écran de visioconférence, écran de réservation, tourniquet, maquette). Aucune mécanique nouvelle.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-15.ts`.
+  - Deux aides locales : bande posée à plat (`strokeUp`) et tracé des lettres « AGI-R » (`logoStrokes`), partagé par le logo mural et le tapis.
+- **Studio.** Aucun changement de schéma.
+  - Un modèle au plafond (vidéoprojecteur, 2,2 m).
+  - Quatre modèles muraux.
+  - Un modèle plat non solide (tapis).
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 925 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Verres et poches opaques ; vitrine et maquette en cadres seuls.
+  - Le tripode du tourniquet ne tourne pas.
+- **Suite.**
+  1. Appliquer les verdicts du lot 15.
+  2. Pousser les lots 14 et 15 sur `main` quand le concepteur le demande.
+  3. Ranger le catalogue par thème.
+
+## Lot 14, WC et chenille validés (2026-12-03)
+
+Base `3907698`, branche `claude/eloquent-volta-838q3s`. Comptes rendus : [lot 14](reviews/2026-12-03-lot-14-nouveaux-modeles.json), [WC, quatrième passage](reviews/2026-12-03-wc-quatrieme-passage.json).
+
+**État : lots 1 à 14 entièrement validés par le concepteur ; rien n’est qualifié sur matériel.**
+
+- Lot 14 : vingt « OK ».
+- WC allégé : « OK ».
+- Chenille de rechange : aucun verdict saisi sur la page ; validée par le message du concepteur « tout ok ».
+- Aucun changement de code. Le lot 14 n’est pas encore sur `main`.
+
+## Nouveaux modèles du kit, lot 14 : cantine et cuisine collective (2026-12-03)
+
+Base `1b570d7` (= `main`), branche `claude/eloquent-volta-838q3s`. Liste et avancement : [docs/38](38-nouveaux-assets-decor.md). Page de revue : [Nouveaux modèles, lot 14](https://claude.ai/artifact/FZNEPSqJiSvgoJSxtBKZ2k) (collection `verdicts-decor-14`).
+
+**État : implémenté et testé, en attente des verdicts du concepteur ; rien n’est qualifié sur matériel.**
+
+- **Vingt modèles procéduraux** pour la cantine et la cuisine collective, sans doublon des modèles de pause existants.
+  - Salle : table à bancs, chaises empilées, comptoir de self, plateaux, chariot de débarrassage, desserte à couverts, plateau-repas, ardoise du menu, poubelles de tri, fontaine à jus.
+  - Cuisine : fourneau, hotte, marmite, lave-vaisselle à capot, table de préparation, porte de chambre froide, étagère de réserve, caisses de pain, barre à casseroles, échelle à bacs.
+  - Kit à 355 modèles ; 4 986 triangles pour les vingt (après faces cachées), de 58 (hotte) à 458 (chariot de débarrassage).
+  - Trois voyants `lamp` (comptoir, fourneau, hotte) ; une porte `door`/`slider` (chambre froide) ; un bloc poussable (chariot de débarrassage). Aucune mécanique nouvelle.
+- **Fichier du lot.** `src/rendering/kit/assets-decor-14.ts`.
+  - Deux aides locales : récipient ouvert (`vessel`) et glissière en deux faces (`runner`).
+- **Studio.** Aucun changement de schéma.
+  - Trois modèles muraux.
+  - Un modèle plat non solide.
+- **Vérification.**
+  - `npm run typecheck`, `npm run lint` et `npm run build` passent.
+  - `npm test` : 1 865 réussis, 2 ignorés (125 fichiers).
+  - Audit : aucune face superposée visible.
+  - e2e non relancé (modèles et listes de placement seulement).
+- **Limites.**
+  - Pare-haleine et cuves opaques.
+  - Rien ne bout ni ne fume.
+- **Catalogue.** Ces vingt modèles tombent encore dans la catégorie « Décor » générale, comme les 237 précédents ; le rangement par thème reste à faire.
+- **Suite.**
+  1. Appliquer les verdicts du lot 14, du WC (quatrième passage) et de la chenille de rechange.
+  2. Ranger le catalogue par thème.
 
 ## Mode « Animer » : cinq compléments, et blocs logiques en coulisses (2026-12-03)
 
