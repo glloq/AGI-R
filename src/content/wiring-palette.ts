@@ -1,3 +1,4 @@
+import { logicMechanisms } from './asset-kit';
 import { createPiece } from './pieces';
 import { ports, type Entity, type Room, type SignalType } from './room';
 import { connect, refusal } from './wiring-graph';
@@ -28,32 +29,33 @@ export interface PaletteEntry {
 }
 export interface PaletteFamily { readonly id: string; readonly label: string; readonly hint: string; readonly entries: readonly PaletteEntry[] }
 
-const one = (kind: Kind, name: string, hint: string, advanced = false): PaletteEntry => ({ name, hint, blocks: [{ id: kind, kind, name }], ...(advanced ? { advanced } : {}) });
+const one = (kind: Kind, name: string, hint: string, advanced = false): PaletteEntry => ({ name, hint, blocks: [{ id: kind, kind, name, label: name }], ...(advanced ? { advanced } : {}) });
 
 /**
  * The blocks an author puts between an action and a reaction (docs/43), by what they are for:
  * eleven entries in five families, and one apart. Every logic mechanism stands here once, except
  * those of an animation: the rule sentence makes them from the animation itself. Presentation
- * only: the data keeps one type per block.
+ * only: the data keeps one type per block. A block is born with the name the palette gives it:
+ * one word for one thing, in the menu and on the node (the graph writes its setting under it).
  */
 export const palette: readonly PaletteFamily[] = [
   { id: 'conditions', label: 'Conditions', hint: 'Combiner des signaux oui/non', entries: [
     { name: 'Combiner', hint: 'Actif quand ses deux entrées le sont, quand l’une au moins l’est, ou quand une seule l’est. Se change ensuite d’un clic.', blocks: [
-      { id: 'and', kind: 'and', name: 'Toutes (ET)' }, { id: 'or', kind: 'or', name: 'Au moins une (OU)' }, { id: 'xor', kind: 'xor', name: 'Une seule' },
+      { id: 'and', kind: 'and', name: 'Toutes (ET)', label: 'Toutes (ET)' }, { id: 'or', kind: 'or', name: 'Au moins une (OU)', label: 'Au moins une (OU)' }, { id: 'xor', kind: 'xor', name: 'Une seule', label: 'Une seule' },
     ] },
     one('not', 'Inverser (NON)', 'Actif quand son entrée ne l’est pas.'),
   ] },
   { id: 'memory', label: 'Mémoire', hint: 'Retenir, suivre un ordre, compter', entries: [
     one('latch', 'Retenir', 'Reste actif une fois déclenché, jusqu’à « remettre à zéro ». Son entrée « inverser » le bascule à chaque déclenchement.'),
     { name: 'Ordre', hint: 'Actif quand ses entrées ont été déclenchées dans l’ordre réglé, ou la même plusieurs fois.', blocks: [
-      { id: 'sequence', kind: 'sequence', name: 'Dans l’ordre' },
+      { id: 'sequence', kind: 'sequence', name: 'Dans l’ordre', label: 'Dans l’ordre' },
       { id: 'times', kind: 'sequence', name: 'Trois fois', preset: { steps: ['a', 'a', 'a'] }, label: 'Trois fois' },
     ] },
     one('count', 'Compter', 'Un nombre qui monte de 1 à chaque déclenchement, redescend, se remet à zéro. À lire avec « Comparer ».'),
   ] },
   { id: 'time', label: 'Temps', hint: 'Attendre, maintenir, répéter', entries: [
     { name: 'Temps', hint: 'Après : l’entrée doit rester active la durée. Pendant : actif la durée à chaque déclenchement. Toutes les : s’allume et s’éteint, un cycle par durée.', blocks: [
-      { id: 'hold', kind: 'signal-timer', name: 'Après N s', preset: { mode: 'hold' } },
+      { id: 'hold', kind: 'signal-timer', name: 'Après N s', preset: { mode: 'hold' }, label: 'Attente' },
       { id: 'pulse', kind: 'signal-timer', name: 'Pendant N s', preset: { mode: 'pulse' }, label: 'Impulsion' },
       { id: 'repeat', kind: 'signal-timer', name: 'Toutes les N s', preset: { mode: 'repeat' }, label: 'Clignoteur' },
     ] },
@@ -64,7 +66,7 @@ export const palette: readonly PaletteFamily[] = [
     one('sum', 'Calculer', 'A + B, A − B, A × B, le plus petit ou le plus grand de ses deux nombres.'),
     one('to-number', 'Valeur', 'Un nombre fixe ; ou une valeur quand son entrée est active, une autre sinon.'),
     { name: 'Choisir', hint: 'L’une ou l’autre de ses deux entrées, selon un oui/non.', blocks: [
-      { id: 'number-select', kind: 'number-select', name: 'Entre deux nombres' }, { id: 'boolean-select', kind: 'boolean-select', name: 'Entre deux oui/non' },
+      { id: 'number-select', kind: 'number-select', name: 'Entre deux nombres', label: 'Choisir un nombre' }, { id: 'boolean-select', kind: 'boolean-select', name: 'Entre deux oui/non', label: 'Choisir un oui/non' },
     ] },
   ] },
   { id: 'game', label: 'Jeu', hint: 'Ce que fait le niveau', entries: [
@@ -147,19 +149,53 @@ export function placeBlock<T extends RoomLike>(room: T, choice: Kind | PaletteBl
 }
 
 const gateWords = { and: 'ET', or: 'OU', xor: 'OU exclusif' } as const;
+/** The name the palette gives each « Combiner » block. */
+const gateNames = { and: 'Toutes (ET)', or: 'Au moins une (OU)', xor: 'Une seule' } as const;
 export type GateKind = keyof typeof gateWords;
 export const isGate = (type: string | undefined): type is GateKind => type !== undefined && type in gateWords;
 
 /**
  * A « Combiner » block becomes another one: all, at least one, only one. Same inputs, same
- * wires; a name that said the old rule (« Porte ET », « A ET B ») says the new one.
+ * wires; a name that said the old rule (« Toutes (ET) », « Porte ET », « A ET B ») says the new one.
  */
 export function switchGate<T extends RoomLike>(room: T, id: string, kind: GateKind): T {
   return { ...room, entities: room.entities.map(entity => {
     const old = entity.mechanism?.type;
     if (entity.id !== id || !isGate(old) || old === kind) return entity;
-    const label = entity.label.startsWith(`Porte ${gateWords[old]}`) ? `Porte ${gateWords[kind]}${entity.label.slice(`Porte ${gateWords[old]}`.length)}`
-      : entity.label.replace(` ${gateWords[old]} `, ` ${gateWords[kind]} `);
+    const label = entity.label === gateNames[old] ? gateNames[kind]
+      : entity.label.startsWith(`Porte ${gateWords[old]}`) ? `Porte ${gateWords[kind]}${entity.label.slice(`Porte ${gateWords[old]}`.length)}`
+        : entity.label.replace(` ${gateWords[old]} `, ` ${gateWords[kind]} `);
     return { ...entity, label, mechanism: { type: kind } } as Entity;
   }) };
+}
+
+export const isLogicBlock = (entity: Pick<Entity, 'mechanism'> | undefined) =>
+  entity?.mechanism !== undefined && (logicMechanisms as readonly string[]).includes(entity.mechanism.type);
+
+/**
+ * A logic block taken out of the wiring, the reverse of « insérer sur le fil »: when exactly one
+ * of its inputs is driven and that source suits what the block commanded, the source drives it
+ * again directly — the wire is sewn back. Otherwise its wires go with it.
+ */
+export function removeBlock<T extends RoomLike>(room: T, id: string): { readonly room: T; readonly healed: number; readonly text: string } | { readonly refusal: string } {
+  const block = room.entities.find(entity => entity.id === id);
+  if (!block || !isLogicBlock(block)) return { refusal: 'Seul un bloc logique se retire ici ; un objet de la salle se supprime depuis « Construire ».' };
+  const name = (other: string) => room.entities.find(entity => entity.id === other)?.label ?? other;
+  const into = room.links.filter(link => link.to === id);
+  const out = room.links.filter(link => link.from === id);
+  let next: T = { ...room, entities: room.entities.filter(entity => entity.id !== id), links: room.links.filter(link => link.from !== id && link.to !== id) };
+  const healed: string[] = [];
+  const source = into.length === 1 ? into[0]!.from : undefined;
+  if (source !== undefined) {
+    for (const link of out) {
+      if (refusal(next, source, link.to, link.input)) continue;
+      next = connect(next, source, link.to, link.input);
+      healed.push(name(link.to));
+    }
+  }
+  const cut = into.length + out.length - healed.length * 2;
+  const text = healed.length
+    ? `« ${block.label} » retiré : « ${name(source!)} » commande de nouveau ${healed.map(item => `« ${item} »`).join(', ')} directement.`
+    : `« ${block.label} » retiré${cut > 0 ? `, avec ${into.length + out.length} fil${into.length + out.length > 1 ? 's' : ''}` : ''}.`;
+  return { room: next, healed: healed.length, text };
 }

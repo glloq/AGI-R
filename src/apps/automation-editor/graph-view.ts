@@ -22,7 +22,7 @@ export interface LiveValues {
 const COLORS = {
   back: '#0f1921', band: '#8fa3ad', bandLine: '#22323d', node: '#1a2833', line: '#3d535e', text: '#dfe8ee', muted: '#8fa3ad',
   sensor: '#2c6b62', logic: '#454b78', actuator: '#84572a', chosen: '#f0c27a',
-  boolean: '#58c7b5', number: '#d7a464', idle: '#3d535e', live: '#a8f5e6', refused: '#c96a5c',
+  boolean: '#58c7b5', number: '#d7a464', idle: '#3d535e', live: '#a8f5e6', refused: '#c96a5c', detail: '#c8d3b0',
 } as const;
 const PORT = 5;
 const GRAB = 11;
@@ -64,6 +64,8 @@ export class GraphView {
         ports[node.id] = { ...(node.output ? { out: this.toScreen(outputPoint(node)) } : {}), in: Object.fromEntries(node.inputs.map((input, index) => [input.name, this.toScreen(inputPoint(node, index))])) };
       }
       canvas.dataset.ports = JSON.stringify(ports);
+      // What each node writes under its name: the setting of the block.
+      canvas.dataset.details = JSON.stringify(Object.fromEntries(this.graph.nodes.flatMap(node => (node.detail ? [[node.id, node.detail]] : []))));
       if (this.live) canvas.dataset.values = JSON.stringify(Object.fromEntries(this.graph.nodes.map(node => [node.id, this.live!.text(node.id) ?? ''])));
       else delete canvas.dataset.values;
     }, { signal });
@@ -320,7 +322,7 @@ export class GraphView {
       ctx.font = '11px system-ui, sans-serif';
       if (!node.inputs.length) {
         ctx.fillStyle = COLORS.muted;
-        ctx.fillText(this.cut(mechanismNames[node.type], node.w - 16), node.x + 8, node.y + WIRING.head + WIRING.row / 2);
+        ctx.fillText(this.cut(node.detail ? `${mechanismNames[node.type]} · ${node.detail}` : mechanismNames[node.type], node.w - 16), node.x + 8, node.y + WIRING.head + WIRING.row / 2);
       }
       node.inputs.forEach((input, index) => {
         const [x, y] = inputPoint(node, index);
@@ -329,7 +331,19 @@ export class GraphView {
         const open = !pull || (pull.from !== node.id && !this.hooks.refusal(pull.from, node.id, input.name));
         ctx.globalAlpha = open ? 1 : 0.3;
         ctx.fillStyle = COLORS.muted;
-        ctx.fillText(this.cut(index === 0 && node.inputs.length === 1 && input.name === 'in' ? mechanismNames[node.type] : inputName(input.name), node.w - 20), x + 10, y);
+        // One input: the row says what the block does (« pendant 4 s »), its type when it has no setting.
+        const alone = index === 0 && node.inputs.length === 1 && input.name === 'in';
+        const name = alone ? node.detail ?? mechanismNames[node.type] : inputName(input.name);
+        if (alone && node.detail) ctx.fillStyle = COLORS.detail;
+        ctx.fillText(this.cut(name, node.w - 20), x + 10, y);
+        if (index === 0 && !alone && node.detail) {
+          // Several inputs: the setting stands right of the first one.
+          const taken = ctx.measureText(name).width + 22;
+          ctx.textAlign = 'right';
+          ctx.fillStyle = COLORS.detail;
+          ctx.fillText(this.cut(node.detail, Math.max(20, node.w - taken - 8)), node.x + node.w - 8, y);
+          ctx.textAlign = 'left';
+        }
         ctx.fillStyle = aimed ? (pull!.target!.refusal ? COLORS.refused : COLORS.chosen) : input.from ? COLORS[input.type] : COLORS.node;
         ctx.strokeStyle = COLORS[input.type];
         ctx.lineWidth = 1.5;

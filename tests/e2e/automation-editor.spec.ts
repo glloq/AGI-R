@@ -55,7 +55,8 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await expect(graph).toHaveAttribute('data-edges', '1');
   await expect(graph).toHaveAttribute('data-groups', '2');
   await expect(page.locator('[data-auto-group] option')).toHaveText(['Tout (1 énigme)', '1 · Lampe centrale (2)', 'Non reliés (2)']);
-  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil');
+  // The count, and the budget of the format (150 objects, 150 wires, backstage blocks included).
+  await expect(page.locator('[data-auto-count]')).toHaveText('4 nœuds · 1 fil · salle 23/150 objets, 1/150 fils');
   const dock = (await page.locator('[data-auto-dock]').boundingBox())!;
   const stage = (await page.locator('.stage').boundingBox())!;
   expect(dock.width).toBeGreaterThan(1440 / 2);
@@ -103,7 +104,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await page.locator('[data-auto-link]').click();
   await expect(graph).toHaveAttribute('data-edges', '2');
   await expect(graph).toHaveAttribute('data-groups', '2');
-  await expect(status).toContainText('Quand « Interrupteur de la lampe » est actif : Envoyer à « ');
+  await expect(status).toContainText('Quand « Interrupteur de la lampe » est actif : Faire inverser par « ');
   // The lamp is already commanded: the rule offers both sources (AND), either (OR), or the new one alone.
   await page.locator('[data-auto-from]').selectOption(inverter);
   await page.locator('[data-auto-to]').selectOption('centre-lamp/in');
@@ -111,7 +112,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   await page.locator('[data-auto-gate]').selectOption('or');
   await page.locator('[data-auto-link]').click();
   // The rule is read back in words: the inverter says its source is inactive.
-  await expect(status).toContainText('Quand « Interrupteur de la lampe » est inactif ou « Interrupteur de la lampe » est actif : Allumer « Lampe centrale ». Une porte OU a été ajoutée en coulisses');
+  await expect(status).toContainText('Quand « Interrupteur de la lampe » est actif ou « Interrupteur de la lampe » est inactif : Allumer « Lampe centrale ». Une porte OU a été ajoutée en coulisses');
   await expect(graph).toHaveAttribute('data-nodes', '6');
   await expect(graph).toHaveAttribute('data-edges', '4');
   await shot(page, testInfo, '01-graphe');
@@ -161,7 +162,7 @@ test('atelier « Automatiser » : graphe du câblage, règle en phrase, bloc, fi
   const made = room.entities.filter(entity => entity.backstage);
   expect(made.map(entity => entity.mechanism!.type).sort()).toEqual(['and', 'not', 'or']);
   const or = made.find(entity => entity.mechanism!.type === 'or')!;
-  expect(or.label).toBe('Interrupteur de la lampe OU Inverseur');
+  expect(or.label).toBe('Interrupteur de la lampe OU Inverser (NON)');
   expect(room.links).toEqual(expect.arrayContaining([
     { from: 'lamp-switch', to: inverter, input: 'in' },
     { from: 'lamp-switch', to: or.id, input: 'a' }, { from: inverter, to: or.id, input: 'b' }, { from: or.id, to: 'centre-lamp', input: 'in' },
@@ -289,7 +290,7 @@ test('atelier « Automatiser » : actions nommées, animations lancées par une 
 
   // 1. After « alors »: actions said by what they do, objects first, then the animations.
   await from.selectOption('alarm-switch');
-  await expect(when.locator('option')).toHaveText(['est actif', 'est inactif']);
+  await expect(when.locator('option')).toHaveText(['est actif', 'est inactif', 'est actif depuis…', 'est inactif depuis…', 'a été déclenché…']);
   expect(await to.locator('optgroup').evaluateAll(groups => groups.map(group => (group as HTMLOptGroupElement).label))).toEqual(['Objets de la salle', 'Animations, cinématiques, robot']);
   await expect(to.locator('option[value="neon-a/in"]')).toHaveText('Allumer « Néon A (lumière réelle) »');
   await expect(to.locator('option[value="power/start"]')).toHaveText('Lancer « Séquence d’allumage » (séquence) — déjà : Mise sous tension');
@@ -479,16 +480,19 @@ test('atelier « Automatiser » : un bloc de la palette s’insère sur le fil s
   await expect(graph).toHaveAttribute('data-nodes', '5');
   await expect(graph).toHaveAttribute('data-edges', '2');
   const timer = (await graph.getAttribute('data-chosen'))!;
-  await expect(status).toHaveText(`« Minuterie » inséré entre « Interrupteur de la lampe » et « Lampe centrale », en coulisses. Ses réglages sont à droite.`);
-  await expect(page.locator('[data-auto-cut]')).toBeDisabled();
+  // The block is named as its button in the palette.
+  await expect(status).toHaveText(`« Attente » inséré entre « Interrupteur de la lampe » et « Lampe centrale », en coulisses. Ses réglages sont à droite.`);
+  // No wire is picked any more; the block is: the same button removes it.
+  await expect(page.locator('[data-auto-cut]')).toHaveText('Retirer le bloc');
+  await expect(page.locator('[data-auto-cut]')).toBeEnabled();
 
   // 3. The timer is selected: the next block is fed by its output, and asks for its other input.
   await page.locator('[data-auto-family="conditions"]').click();
-  await expect(menu.locator('[data-auto-where]')).toHaveText('« Minuterie » sélectionné : le bloc se branche à sa sortie s’il convient.');
+  await expect(menu.locator('[data-auto-where]')).toHaveText('« Attente » sélectionné : le bloc se branche à sa sortie s’il convient.');
   await menu.locator('[data-auto-block="and"]').click();
   await expect(graph).toHaveAttribute('data-edges', '3');
   const gate = (await graph.getAttribute('data-chosen'))!;
-  await expect(status).toContainText('branché à la sortie de « Minuterie », en coulisses. Reliez son autre entrée (b). Tirez ensuite un fil de sa sortie.');
+  await expect(status).toContainText('branché à la sortie de « Attente », en coulisses. Reliez son autre entrée (b). Tirez ensuite un fil de sa sortie.');
 
   // 4. The document: two backstage blocks and three ordinary links.
   let room = await exportRoom(page);
@@ -544,21 +548,24 @@ test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combi
   await page.locator('[data-auto-high]').fill('4');
   await page.locator('[data-auto-low]').fill('2');
   await page.locator('[data-auto-link]').click();
-  await expect(status).toContainText('Quand « Interrupteur « rapide » » est actif : Envoyer à « Valeur × cran » (b) à 4 (sinon 2), à la place de « Bouton à trois crans »');
+  await expect(status).toContainText('Quand « Interrupteur « rapide » » est actif : Régler « Valeur × cran » (b) à 4 (sinon 2), à la place de « Bouton à trois crans »');
   await expect(graph).toHaveAttribute('data-nodes', '24');
   await undo.click();
   await expect(graph).toHaveAttribute('data-nodes', '23');
 
-  // 2. « pendant 2 s »: the durations show on demand; a pulse timer is made with the OR gate, in one step.
+  // 2. « pendant 2 s »: the duration shows when asked; a pulse timer is made with the OR gate, in one step.
   await page.locator('[data-auto-from]').selectOption('count-button');
-  await expect(page.locator('[data-auto-during]')).toBeHidden();
-  await page.locator('[data-auto-time]').click();
-  await page.locator('[data-auto-during]').fill('2');
   await page.locator('[data-auto-to]').selectOption('flip-lamp/in');
+  // How long the action holds is asked from « + … »: the choice then stands after the action.
+  await expect(page.locator('[data-auto-during]')).toBeHidden();
+  await expect(page.locator('[data-auto-hold]')).toBeHidden();
+  await page.locator('[data-auto-add]').selectOption('during');
+  await expect(page.locator('[data-auto-hold]')).toHaveValue('during');
+  await page.locator('[data-auto-during]').fill('2');
   await page.locator('[data-auto-gate]').selectOption('or');
   await shot(page, testInfo, '07-duree');
   await page.locator('[data-auto-link]').click();
-  await expect(status).toContainText('Quand « Bouton « +1 » » est actif ou « Allumée, éteinte » est actif : Allumer « Voyant à bascule » pendant 2 s. Une porte OU a été ajoutée en coulisses (bloc ajouté en coulisses : « Pendant 2 s · Bouton « +1 » »)');
+  await expect(status).toContainText('Quand « Allumée, éteinte » est actif ou « Bouton « +1 » » est actif (pendant 2 s) : Allumer « Voyant à bascule ». Une porte OU a été ajoutée en coulisses (bloc ajouté en coulisses : « Pendant 2 s · Bouton « +1 » »)');
   await expect(graph).toHaveAttribute('data-nodes', '25');
   await undo.click();
   await expect(graph).toHaveAttribute('data-nodes', '23');
@@ -572,9 +579,9 @@ test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combi
   await expect(combine).toBeVisible();
   await expect(combine).toHaveValue('and');
   await combine.selectOption('xor');
-  await expect(status).toContainText('« Porte OU exclusif » est maintenant actif quand une seule de ses entrées l’est.');
+  await expect(status).toContainText('« Une seule » est maintenant actif quand une seule de ses entrées l’est.');
   let room = await exportRoom(page);
-  expect(room.entities.filter(entity => entity.mechanism?.type === 'xor').map(entity => entity.label)).toEqual(['Porte OU exclusif']);
+  expect(room.entities.filter(entity => entity.mechanism?.type === 'xor').map(entity => entity.label)).toEqual(['Une seule']);
   await undo.click();
   await undo.click();
   await expect(graph).toHaveAttribute('data-nodes', '23');
@@ -606,4 +613,164 @@ test('atelier « Automatiser » : durée et valeur dans la phrase, bloc « Combi
     await press('count-button');
   }
   await expect.poll(async () => (await values())['three-lamp']).toBe('actif');
+});
+
+test('atelier « Automatiser » : phrase à plusieurs conditions, seuil, « N fois », « sinon » ; règles relues, points à vérifier, bloc retiré, graphe en grand, « Pourquoi ce nœud ? »', async ({ page }, testInfo) => {
+  await openAtelier(page, 'automates');
+  const { graph, values, press } = graphOf(page);
+  const status = page.locator('[data-auto-message]');
+  const undo = page.locator('[data-edit-undo]');
+  const rules = page.locator('[data-auto-rules]');
+  const read = page.locator('[data-auto-read]');
+  const cut = page.locator('[data-auto-cut]');
+  const details = async () => {
+    await graph.dispatchEvent('diagnostic');
+    return JSON.parse((await graph.getAttribute('data-details'))!) as Record<string, string>;
+  };
+  await expect(graph).toHaveAttribute('data-nodes', '23');
+  await expect(page.locator('[data-auto-count]')).toHaveText('23 nœuds · 16 fils · salle 29/150 objets, 16/150 fils');
+  // 0. Each block writes its setting on its node, not the name of its type.
+  expect(await details()).toMatchObject({ pulse: 'pendant 4 s', three: '= 3', six: '≥ 6', blinker: 'toutes les 1 s', product: 'A × B', started: 'le niveau a commencé', 'all-done': 'objectifs atteints' });
+
+  // 1. One sentence: « N fois », a number read by a value to reach, « ou », « et le garder », « sinon ».
+  const first = page.locator('[data-auto-term="when"]').first();
+  const step = page.locator('[data-auto-term="do"]').first();
+  await first.locator('[data-auto-from]').selectOption('count-button');
+  await expect(first.locator('[data-auto-times]')).toBeHidden();
+  await first.locator('[data-auto-when]').selectOption('times');
+  await first.locator('[data-auto-times]').fill('2');
+  await page.locator('[data-auto-add]').selectOption('or');
+  const second = page.locator('[data-auto-term="when"][data-index="1"]');
+  await second.locator('[data-auto-from]').selectOption('total');
+  // A number: it commands by its value, or becomes a yes/no by a value to reach.
+  await expect(second.locator('[data-auto-when] option')).toHaveText(['par sa valeur', 'vaut', 'vaut au moins', 'vaut au plus', 'est entre']);
+  await expect(second.locator('[data-auto-compared]')).toBeHidden();
+  await second.locator('[data-auto-when]').selectOption('at-least');
+  await second.locator('[data-auto-value]').fill('5');
+  await step.locator('[data-auto-to]').selectOption('beacon/in');
+  await page.locator('[data-auto-add]').selectOption('keep');
+  await expect(step.locator('[data-auto-hold]')).toHaveValue('keep');
+  await step.locator('[data-auto-gate]').selectOption('replace');
+  await page.locator('[data-auto-add]').selectOption('else');
+  const other = page.locator('[data-auto-term="else"]');
+  await other.locator('[data-auto-to]').selectOption('product-lamp/in');
+  await other.locator('[data-auto-gate]').selectOption('or');
+  // The sentence grew by one line of the bar, no more.
+  expect((await page.locator('.auto-bar').boundingBox())!.height).toBeLessThanOrEqual(104);
+  await shot(page, testInfo, '08-phrase');
+  await page.locator('[data-auto-link]').click();
+  await expect(status).toHaveText('Quand « Bouton « +1 » » a été déclenché 2 fois ou « Total des appuis » vaut au moins 5 : Allumer « Balise clignotante » et le garder, à la place de « Clignoteur 1 s ». Sinon : Allumer « Voyant « 6 ou plus » ». Une porte OU a été ajoutée en coulisses (5 blocs ajoutés en coulisses). Ctrl+Z pour revenir.');
+  // A counter of times, a comparator, a gate, a memory, an inverter, and the gate of « sinon »: one step of history.
+  await expect(graph).toHaveAttribute('data-nodes', '29');
+  await expect(page.locator('[data-auto-count]')).toContainText('salle 35/150 objets');
+  // The bar is back to one condition and one action.
+  await expect(page.locator('.auto-term')).toHaveCount(2);
+  let room = await exportRoom(page);
+  expect(room.entities.filter(entity => entity.backstage && !['pulse', 'flip', 'total', 'three', 'speed', 'product', 'six', 'blinker', 'started', 'all-done'].includes(entity.id)).map(entity => entity.mechanism?.type).sort())
+    .toEqual(['compare', 'latch', 'not', 'or', 'or', 'sequence']);
+  const keep = room.entities.find(entity => entity.label === 'Garde · Balise clignotante')!.id;
+  const either = room.links.find(link => link.to === keep)!.from;
+  expect(room.links).toEqual(expect.arrayContaining([{ from: either, to: keep, input: 'set' }, { from: keep, to: 'beacon', input: 'in' }]));
+
+  // 2. The rules read back, puzzle by puzzle; a sentence shows its wire in the graph.
+  await expect(rules).toBeHidden();
+  await read.click();
+  await expect(rules).toBeVisible();
+  await expect(rules.locator('[data-auto-sentence]')).toHaveCount(7);
+  await expect(rules.locator('[data-auto-sentence="pulse-door/in"]')).toHaveText('Quand « Plaque de la porte » est actif : Ouvrir « Porte temporisée » pendant 4 s');
+  await expect(rules.locator('[data-auto-sentence="flip-lamp/in"]')).toHaveText('Quand « Plaque à bascule » est actif : Allumer « Voyant à bascule » en l’inversant à chaque fois');
+  await expect(rules.locator('[data-auto-sentence="beacon/in"]')).toHaveText('Quand « Bouton « +1 » » a été déclenché 2 fois ou « Total des appuis » vaut au moins 5 : Allumer « Balise clignotante » et le garder');
+  await expect(rules.locator('[data-auto-sentence="product-lamp/in"]')).toHaveText('Quand « Valeur × cran » vaut au moins 6 ou (« Bouton « +1 » » n’a pas été déclenché 2 fois et « Total des appuis » vaut moins de 5) : Allumer « Voyant « 6 ou plus » »');
+  await shot(page, testInfo, '09-regles');
+  await rules.locator('[data-auto-sentence="beacon/in"]').click();
+  await expect(rules).toBeHidden();
+  await expect(read).toHaveAttribute('aria-pressed', 'false');
+  await expect(status).toContainText('Règle — Quand « Bouton « +1 » » a été déclenché 2 fois');
+  await expect(cut).toHaveText('Couper le fil');
+  await expect(cut).toBeEnabled();
+
+  // 3. A block is removed from the graph: the wire it stood on is sewn back. « Suppr » does the same.
+  await selectEntity(page, keep);
+  await expect(graph).toHaveAttribute('data-chosen', keep);
+  await expect(cut).toHaveText('Retirer le bloc');
+  await cut.click();
+  await expect(status).toContainText('« Garde · Balise clignotante » retiré : « 2 fois · Bouton « +1 » OU Total des appuis ≥ 5 » commande de nouveau « Balise clignotante » directement.');
+  await expect(graph).toHaveAttribute('data-nodes', '28');
+  room = await exportRoom(page);
+  expect(room.links).toEqual(expect.arrayContaining([{ from: either, to: 'beacon', input: 'in' }]));
+  await undo.click();
+  await expect(graph).toHaveAttribute('data-nodes', '29');
+
+  // 4. What looks unfinished is counted on « Règles » and listed on top; a line shows its block.
+  // The beacon was taken from its blinker: the blinker now commands nothing, and that is said.
+  const badge = page.locator('[data-auto-warnings]');
+  await expect(badge).toHaveText('1');
+  await graph.click({ position: { x: 5, y: 5 } });
+  await page.locator('[data-auto-family="conditions"]').click();
+  await page.locator('[data-auto-menu] [data-auto-block="not"]').click();
+  const loose = (await graph.getAttribute('data-chosen'))!;
+  await expect(badge).toHaveText('3');
+  await read.click();
+  await expect(rules.locator('.auto-warnings h4')).toHaveText('À vérifier (3)');
+  await expect(rules.locator('[data-auto-warn]')).toHaveText([
+    '« Clignoteur 1 s » ne commande rien : son résultat ne sert à aucune règle.',
+    '« Inverser (NON) » : son entrée « entrée » n’est pas reliée.', '« Inverser (NON) » ne commande rien : son résultat ne sert à aucune règle.',
+  ]);
+  await rules.locator('[data-auto-warn]').nth(1).click();
+  await expect(rules).toBeHidden();
+  await expect(graph).toHaveAttribute('data-chosen', loose);
+  await cut.click();
+  await expect(status).toContainText('« Inverser (NON) » retiré.');
+  await expect(badge).toHaveText('1');
+  await expect(graph).toHaveAttribute('data-nodes', '29');
+
+  // 5. « Graphe en grand »: the 3D view becomes a thumbnail, the graph takes its height.
+  const height = async (selector: string) => (await page.locator(selector).boundingBox())!.height;
+  const before = await height('[data-auto-graph]');
+  await page.locator('[data-auto-big]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-auto-large', '');
+  await expect.poll(() => height('.stage')).toBeLessThanOrEqual(112);
+  expect(await height('[data-auto-graph]')).toBeGreaterThan(before + 150);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+  await shot(page, testInfo, '11-grand');
+
+  // 6. The level plays, the graph still large: two presses light the beacon, and it stays.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'test');
+  expect(await height('[data-auto-graph]')).toBeGreaterThan(300);
+  // « Pourquoi ce nœud ? »: while it is on, a click explains and forces nothing.
+  const why = page.locator('[data-auto-why]');
+  const box = page.locator('[data-auto-why-box]');
+  await expect(box).toBeHidden();
+  await why.click();
+  await expect(why).toHaveAttribute('aria-pressed', 'true');
+  await expect(box).toContainText('Cliquez un nœud du graphe');
+  // The explanation stands beside the graph, which keeps every column in sight once fitted.
+  await page.locator('[data-auto-fit]').click();
+  await press('beacon');
+  await expect(box.locator('h4')).toHaveText('Pourquoi « Balise clignotante » ?');
+  await expect(box.locator('[data-why-summary]')).toHaveAttribute('data-why-summary', 'blocking');
+  await expect(box).toContainText('Garde · Balise clignotante');
+  expect((await values()).beacon).toBe('inactif');
+  await shot(page, testInfo, '10-pourquoi');
+  await page.locator('[data-auto-why-close]').click();
+  await expect(box).toBeHidden();
+  await expect(why).toHaveAttribute('aria-pressed', 'false');
+  for (let index = 0; index < 2; index++) {
+    await press('count-button');
+    await expect.poll(async () => (await values()).total).toContain(String(index + 1));
+    await press('count-button');
+  }
+  await expect.poll(async () => (await values()).beacon).toBe('actif');
+  // The rules while the level plays: those whose condition holds are marked.
+  await read.click();
+  await expect(rules.locator('[data-auto-sentence="beacon/in"]')).toHaveAttribute('data-active', 'true');
+  await expect(rules.locator('[data-auto-sentence="pulse-door/in"]')).not.toHaveAttribute('data-active', 'true');
+  await read.click();
+  // Back to the editor: the explanation and the marks go with the test.
+  await page.locator('[data-edit-mode]').click();
+  await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit');
+  await expect(why).toBeHidden();
+  await page.locator('[data-auto-big]').click();
+  await expect(page.locator('.studio-shell')).not.toHaveAttribute('data-auto-large', '');
 });

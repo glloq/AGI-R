@@ -1,6 +1,6 @@
 # 42. Guide de l'auteur : câbler une salle dans l'atelier « Automatiser »
 
-Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0065](adr/0065-atelier-automatiser.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
+Date : 2026-12-04. Pour qui : la personne qui construit une salle dans le Studio. Référence technique : [ADR 0065](adr/0065-atelier-automatiser.md), [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md), [docs/41 § 5](41-etude-ateliers-du-studio.md), [docs/10 Mécanismes](10-mecanismes.md), [docs/35 Signaux en crans et nombres](35-signaux-crans-et-nombres.md).
 
 L'atelier montre **ce qui déclenche quoi** dans la salle, en un seul dessin, et permet de le changer. Il n'ajoute rien à la salle que vous ne pouviez déjà écrire dans l'inspecteur : ce sont les mêmes liaisons, vues d'ensemble.
 
@@ -13,7 +13,7 @@ En édition, dans la barre du haut : **Automatiser** (à côté de « Construire
 ## Lire le graphe
 
 - **De gauche à droite** : ce qui émet un signal (en vert : bouton, plaque, capteur), ce qui calcule (en violet : portes logiques, mémoires, délais, comparateurs), ce qui réagit (en orange : porte, lampe, convoyeur).
-- **Un nœud** = un objet de la salle. Son nom en titre ; dessous, son type, ou la liste de ses entrées s'il en a plusieurs. Un contour en pointillé : le bloc est **en coulisses** (il calcule, le joueur ne le voit pas).
+- **Un nœud** = un objet de la salle. Son nom en titre ; dessous, **son réglage** quand il en a un (« ≥ 3 », « pendant 4 s », « 3 fois », « A × B », « toutes », « 0 … 5 »), sinon son type ; puis la liste de ses entrées s'il en a plusieurs. Un contour en pointillé : le bloc est **en coulisses** (il calcule, le joueur ne le voit pas).
 - **Un fil** part du point à droite d'un nœud (sa sortie) et arrive sur le point à gauche d'un autre (une entrée). Turquoise : signal oui/non. Ambre : nombre ou cran. En pointillé : un fil qui **revient en arrière**, vers une mémoire ou un délai.
 - **Une bande** = une **énigme** : un groupe d'objets reliés entre eux, nommé d'après ce qu'il commande. La bande « Non reliés » range les objets qui ont un port mais aucun fil. Le menu **Énigme** n'affiche qu'une bande.
 - **Un contrôleur d'animation** ne montre que « démarrer » et « arrêter », plus ce qui est relié ; la ligne « + 6 autres commandes » rappelle le reste (remettre à zéro, pause, autoriser, inverser, vitesse, avancement). Le bouton **Toutes les entrées**, à droite de la barre, les déplie pour y tirer un fil ; la phrase « Quand… alors… » les propose toujours.
@@ -23,47 +23,98 @@ Vous ne placez pas les nœuds : la disposition est calculée, et se refait quand
 
 ## Relier : la phrase
 
-Pour le cas courant, la barre au-dessus du graphe se lit comme une phrase :
+La barre au-dessus du graphe se lit comme une phrase :
 
-> **Quand** [quoi] [dans quel état] **alors** [faire quoi] — **Relier**
+> **Quand** [quoi] [dans quel état] **alors** [faire quoi] **+ …** — **Relier**
 
 ![Une règle vers une animation, écrite en phrase](assets/automatiser/03-regles.jpg)
 
 1. **Quand** : choisissez ce qui déclenche. La liste est rangée en trois groupes : les *objets de la salle* (bouton, plaque, capteur…), les *animations, cinématiques, robot* (chaque animation de la salle), les *blocs logiques*.
-2. **L'état** : pour un objet, « est actif » ou « est inactif » ; pour une animation, « est terminée », « n'est pas terminée », « est en cours », « n'est pas en cours ». Un objet qui émet un nombre (levier, sélecteur) n'a pas d'état : il commande par sa valeur.
-3. **alors** : choisissez l'action. Elle est dite par ce qu'elle fait : « Ouvrir « Porte nord » », « Allumer « Lampe » », « Faire tourner « Convoyeur » », « Lancer « Arrivée » (cinématique) », « Arrêter « Chenillard » (animation) ». La liste ne propose que ce que cette source peut commander ; une action déjà commandée le dit (« déjà : … »).
+2. **L'état** : ce que vous demandez à cette source. La liste dépend de ce qu'elle émet (tableau ci-dessous).
+3. **alors** : choisissez l'action. Elle est dite par ce qu'elle fait : « Ouvrir « Porte nord » », « Allumer « Lampe » », « Faire tourner « Convoyeur » », « Lancer « Arrivée » (cinématique) », « Arrêter « Chenillard » (animation) ». La liste ne propose que ce que cette condition peut commander ; une action déjà commandée le dit (« déjà : … »).
 4. Si l'action oui/non est déjà commandée, un menu de plus apparaît :
    - **ET ce qui la commande déjà** : il faudra les deux ;
    - **OU ce qui la commande déjà** : l'un des deux suffit ;
    - **à la place** : l'ancienne source est remplacée.
 5. **Relier**.
 
-Deux compléments, facultatifs :
+### Ce qu'on peut demander à la source
 
-- **Durée** (bouton à droite de la phrase) ajoute deux cases. **depuis … s**, après l'état : la source doit le rester ce temps-là (« quand la plaque est active depuis 3 s »). **pendant … s**, après l'action : elle dure ce temps-là à chaque déclenchement, même si la source retombe (« ouvrir la porte pendant 5 s »). Une case vide ne compte pas. Les deux ne valent que pour un signal oui/non.
-- **Régler un nombre par un oui/non.** Une source oui/non propose aussi les entrées nombre (la vitesse d'un convoyeur, une entrée d'un calcul), marquées « à… ». Deux cases apparaissent : la valeur **quand la source est active**, et la valeur **sinon** (« régler la vitesse à 0,8, sinon 0,2 »).
+| La source émet | États proposés | Ce qu'il faut saisir |
+|---|---|---|
+| Un **oui/non** (bouton, plaque, capteur, porte logique) | **est actif** · **est inactif** | — |
+| | **est actif depuis…** · **est inactif depuis…** | la durée, en secondes : la source doit rester ainsi tout ce temps (« quand la plaque est active depuis 3 s ») |
+| | **a été déclenché…** | le nombre de fois, de 2 à 16 (« quand le bouton a été déclenché 3 fois ») |
+| Un **nombre** (levier, sélecteur, compteur, calcul) | **par sa valeur** | — : le nombre commande une entrée nombre telle quelle |
+| | **vaut** · **vaut au moins** · **vaut au plus** | la valeur à atteindre (« quand le levier vaut 3 ») |
+| | **est entre** | les deux valeurs |
+| Une **animation** | **est terminée** · **n'est pas terminée** · **est en cours** · **n'est pas en cours** | — |
+
+Un nombre comparé à une valeur devient un oui/non : il peut alors ouvrir une porte, allumer une lampe, entrer dans une phrase à plusieurs conditions.
+
+### Allonger la phrase : le menu « + … »
+
+À droite de l'action, **+ …** ajoute un morceau à la phrase. Ce qui ne convient pas à la phrase en cours est grisé.
+
+![Une phrase à deux conditions, avec « sinon »](assets/automatiser/08-phrase.jpg)
+
+| Dans « + … » | Ce que cela ajoute | Limites |
+|---|---|---|
+| **et une condition** · **ou une condition** | une source de plus, avec son état. Le mot (« et », « ou ») vaut pour toute la phrase : le changer sur une condition le change sur toutes | quatre conditions ; chacune doit être un oui/non (donnez une valeur à atteindre aux nombres) |
+| **pendant… (une durée)** | l'action dure ce temps à chaque déclenchement, même si la condition retombe (« ouvrir la porte pendant 5 s ») | action oui/non |
+| **et le garder (pour de bon)** | une fois déclenchée, l'action reste (« allumer et le garder ») | action oui/non |
+| **en l'inversant à chaque fois** | chaque déclenchement change l'état : allumé au premier passage, éteint au second | action oui/non |
+| **et une autre action** | la même condition commande une chose de plus | quatre actions |
+| **sinon, une action** | ce qui se fait quand la condition est fausse | une seule ; condition oui/non |
+
+Les trois choix de durée (« pendant », « le garder », « en l'inversant ») s'appliquent à **la dernière action** avant « sinon » ; une fois demandés, le menu **tant que c'est vrai / pendant… / et le garder / en l'inversant à chaque fois** reste à côté de chaque action et se change sur place. Sans rien demander, l'action suit la condition : elle tient **tant que c'est vrai**.
+
+Le **×** à droite d'une condition ou d'une action ajoutée la retire. Après **Relier**, la barre revient à une condition et une action.
+
+**Régler un nombre par un oui/non.** Une condition oui/non propose aussi les entrées nombre (la vitesse d'un convoyeur, une entrée d'un calcul), dites « Régler « Convoyeur » (vitesse) ». Deux cases apparaissent : la valeur **quand la condition est vraie** (« à »), et la valeur **sinon**. Sous les cases, ce que l'entrée attend : « en m/s, de −3 à 3 », « un cran, de 1 à 4 », « de 0 à 1 ».
 
 ![La phrase avec une durée](assets/automatiser/07-duree.jpg)
 
-Le Studio pose en coulisses les blocs que la phrase demande, et tire les fils du même geste :
+### Ce que le Studio pose en coulisses
+
+La phrase n'est pas un second langage : elle écrit des **blocs** et des **fils**, les mêmes que ceux de la palette, en un geste. Vous les voyez aussitôt dans le graphe, vous pouvez les régler, les couper, en tirer d'autres fils.
 
 | Vous écrivez | Le Studio ajoute |
 |---|---|
 | … alors **Lancer** (ou **Arrêter**) une animation que rien ne commandait | son **contrôleur** (« Contrôle · nom ») |
 | Quand une animation **est terminée** | un **lecteur d'état** (« Fin · nom ») ; « est en cours » se lit sur le contrôleur s'il existe |
 | Quand … **est inactif**, **n'est pas** … | un **inverseur** (« Inverse · nom »), une fois par source |
-| … **ET** / **OU** ce qui la commande déjà | une porte **ET** ou **OU** |
+| Quand … **vaut**, **vaut au moins**, **vaut au plus**, **est entre** | un **comparateur**, nommé par ce qu'il demande (« Levier = 3 », « Total ≥ 3 ») ; la même question posée au même nombre reprend le même bloc |
+| Quand … **a été déclenché N fois** | un bloc **Ordre** réglé sur N fois le même pas (« 3 fois · nom ») |
 | … **depuis** N s | un bloc **Temps** réglé « après la durée » (« Depuis 3 s · nom ») |
+| A **et** B, A **ou** B (plusieurs conditions) | une porte par condition ajoutée (« A ET B », « A OU B ») |
 | … **pendant** N s | un bloc **Temps** réglé « pendant la durée » (« Pendant 5 s · nom ») |
-| … **à** X (sinon Y) | un bloc **Valeur** (« Valeur · nom ») |
+| … **et le garder** | un bloc **Retenir**, la condition sur son entrée « mémoriser » (« Garde · cible ») |
+| … **en l'inversant à chaque fois** | un bloc **Retenir**, la condition sur son entrée « inverser » (« Bascule · cible ») |
+| … **à** X (sinon Y) | un bloc **Valeur** (« Valeur · cible ») |
+| … **sinon** … | un **inverseur** de la condition, qui commande l'action « sinon » |
+| … **ET** / **OU** ce qui la commande déjà | une porte **ET** ou **OU** |
 
-La barre d'état, sous le graphe, redit la règle écrite : « Quand « Alarme » est actif : Arrêter « Chenillard » (animation) (bloc ajouté en coulisses : « Contrôle · Chenillard ») ». **Ctrl+Z** défait la règle entière en une fois.
+Un bloc **Retenir** posé par « et le garder », un bloc **Ordre** posé par « N fois », n'ont rien sur leur entrée « remettre à zéro » : tirez-y un fil si l'état doit pouvoir s'effacer.
+
+La barre d'état, sous le graphe, redit la règle écrite et ce qu'elle a posé : « Quand « Alarme » est actif : Arrêter « Chenillard » (animation) (bloc ajouté en coulisses : « Contrôle · Chenillard »). Ctrl+Z pour revenir. » **Ctrl+Z** défait la règle entière en une fois, quel que soit le nombre de blocs.
 
 Trois choses à savoir sur les animations :
 
 - **Lancer** une animation qui démarrait avec le niveau la fait attendre votre signal : « Démarre avec le niveau » est décoché du même geste, et la barre d'état le dit. **Arrêter** n'y touche pas.
 - Une **cinématique**, une **action du robot**, une **séquence** se lancent comme une animation : ce sont des animations (leur nature est rappelée entre parenthèses).
 - Une règle que la salle refuse le dit ici (« Refusé — … ») et ne change rien. Exemple : allumer par un signal une lumière qu'une animation allume déjà.
+
+### Ce que la phrase refuse
+
+| Message | Quoi faire |
+|---|---|
+| Cette action attend un oui/non, la source émet un nombre : donnez-lui une valeur à atteindre | Choisissez « vaut », « vaut au moins »… au lieu de « par sa valeur » |
+| Plusieurs conditions : chacune doit être un oui/non | Donnez une valeur à atteindre à la condition qui émet un nombre |
+| « Sinon » ne vaut que pour une condition oui/non | Même remède |
+| « pendant », « et le garder » et « en inversant » ne valent que pour une action oui/non | Une entrée nombre se règle par « à X sinon Y » |
+| « N fois » : de 2 à 16 fois | — |
+| Cette règle existe déjà | Rien à faire : le fil est déjà là |
 
 ## Relier : le fil
 
@@ -74,7 +125,7 @@ Ce qui est refusé, et quoi faire :
 | Message | Cause | Solution |
 |---|---|---|
 | Un objet ne se commande pas lui-même | Sortie et entrée du même nœud | Passez par une mémoire ou un délai si c'est voulu |
-| … passez par un comparateur | Un nombre vers une entrée oui/non | Posez un bloc « Comparateur » entre les deux |
+| … passez par un comparateur | Un nombre vers une entrée oui/non | Écrivez la règle par la phrase (« vaut », « vaut au moins »…), ou posez un bloc « Comparer » entre les deux |
 | … passez par un bloc « Valeur » | Un oui/non vers une entrée nombre | Posez ce bloc entre les deux, ou écrivez la règle par la phrase (« à… ») |
 | Ce fil fermerait une boucle sans mémoire ni délai | Le signal dépendrait de lui-même dans le même pas | Mettez une mémoire ou un délai dans la boucle |
 
@@ -132,9 +183,38 @@ La scène **« Temps, mémoire et nombres »** du Lab (`?scene=automates`, ou St
 
 Ces blocs comptent des **déclenchements** : le passage d'inactif à actif. Une plaque sur laquelle le robot reste ne compte qu'une fois.
 
-## Couper un fil
+## Couper un fil, retirer un bloc
 
-Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle (« Quand « Plaque » est actif : Ouvrir « Porte » »). Puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés » ; supprimez-le comme n'importe quel objet si vous n'en voulez plus.
+Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle (« Quand « Plaque » est actif : Ouvrir « Porte » »). Puis **Couper le fil** ou la touche **Suppr**. Le bloc logique qui reste sans fil n'est pas supprimé : il retourne dans « Non reliés ».
+
+Sélectionnez un **bloc logique** : le même bouton devient **Retirer le bloc** (la touche **Suppr** aussi, quand le graphe a le clavier). Le bloc est supprimé avec ses fils, et **le fil qu'il coupait est recousu** quand c'est possible : retirer un bloc « Temps » posé entre une plaque et une porte relie de nouveau la plaque à la porte, et la barre d'état le dit (« « Plaque » commande de nouveau « Porte » directement »). Rien n'est recousu quand le bloc avait plusieurs entrées reliées (une porte ET), ni quand sa source ne convient pas à ce qu'il commandait (un comparateur entre un nombre et un oui/non) : il est alors retiré avec ses fils, et la barre d'état en donne le nombre. **Ctrl+Z** rend le bloc et ses fils.
+
+Les objets de la salle (bouton, porte, lampe) ne se retirent pas d'ici : supprimez-les dans « Construire ».
+
+## Relire la salle en phrases : « Règles »
+
+Le bouton **Règles**, à droite de la barre, remplace le graphe par la liste de tout ce que la salle fait, **en phrases entières**, énigme par énigme. Chaque phrase traverse les blocs : portes, durées, seuils et mémoires sont redits en mots.
+
+![La vue « Règles »](assets/automatiser/09-regles.jpg)
+
+> Quand (« Plaque » est actif et « Levier » est inactif) depuis 2 s : Allumer « Lampe » pendant 5 s
+
+- **Cliquez une phrase** : le graphe revient, son fil est sélectionné — prêt à être coupé, ou à recevoir un bloc.
+- **À vérifier**, en tête, liste ce qui semble inachevé ; le nombre est rappelé en pastille sur le bouton. Cliquez une ligne : le bloc est montré dans le graphe.
+- **Pendant le test**, les phrases dont la condition est vraie sont marquées d'un trait turquoise.
+
+Ce que « À vérifier » signale :
+
+| Message | Ce que cela veut dire |
+|---|---|
+| « X » : son entrée « … » n'est pas reliée | Un bloc attend un signal qu'il ne recevra jamais (une porte à une seule entrée reliée, un comparateur sans nombre) |
+| « X » attend l'entrée « … », que rien ne commande : l'ordre ne peut pas être fait | Un bloc « Ordre » dont un pas n'a pas de fil |
+| « X » : son entrée n'est pas reliée, il ne se déclenchera jamais | Un bloc « Temps » (après, pendant) sans source |
+| « X » ne commande rien : son résultat ne sert à aucune règle | Un bloc dont la sortie n'est lue ni par un fil ni par un objectif |
+
+Ce sont des **remarques**, pas des erreurs : la salle se joue quand même. Un bloc « Temps » réglé « toutes les N s » sans entrée n'est pas signalé (il tourne dès le début du niveau, c'est voulu), ni le contrôleur d'une animation dont personne ne lit la sortie.
+
+La liste n'est pas modifiable sur place : pour changer une règle, cliquez-la, coupez son fil ou réglez son bloc, ou récrivez-la par la phrase.
 
 ## Essayer et commander le jeu
 
@@ -144,6 +224,7 @@ Cliquez sur le fil (il s'épaissit) : la barre d'état le relit comme une règle
 
 - Un fil **allumé** porte un signal ; un fil sombre n'en porte pas. La valeur de chaque nœud est écrite à droite de son nom (actif, inactif, cran, nombre).
 - On ne modifie pas le câblage pendant le test : **Éditer** ramène à l'atelier.
+- **Règles** reste disponible : les phrases dont la condition est vraie y sont marquées.
 
 La barre de la règle laisse la place aux **commandes du jeu** :
 
@@ -164,21 +245,40 @@ La barre de la règle laisse la place aux **commandes du jeu** :
 
 **Lancer à la main, c'est faire arriver le déclencheur.** Si un contrôleur retient l'animation — elle attend « démarrer », ou « autoriser » est faux —, le Studio tient *actif* ce qui la commande (drapeau ⚑ sur ce nœud), au lieu de la faire partir dans son dos : le contrôleur l'arrêterait aussitôt. Conséquence voulue : tout ce que ce même signal commande réagit aussi, comme en jeu. **Arrêter** relâche ces signaux. Une animation que rien ne retient part directement.
 
+### « Pourquoi ce nœud ? »
+
+Pendant le test, le bouton **?** (« Pourquoi ce nœud ? ») change ce que fait un clic : tant qu'il est enfoncé, **cliquer un nœud l'explique et ne force rien**. Un panneau s'ouvre à côté du graphe : une phrase résume l'état du nœud, puis l'arbre de ce qui le commande, avec la valeur de chaque signal et, pour ce qui bloque, ce qui manque. Les objets cités se cliquent, pour remonter d'un cran vers la cause. Le **×** du panneau, ou un second clic sur le bouton, rend au clic son effet habituel.
+
+![« Pourquoi ce nœud ? » pendant le test](assets/automatiser/10-pourquoi.jpg)
+
+C'est la même explication que celle du Studio hors de l'atelier (« Pourquoi ? » sur un objet), lue dans le jeu tel qu'il est à cet instant ; elle se met à jour quand vous cliquez un autre nœud, pas en continu.
+
 Rien de tout cela n'est écrit dans la salle ; revenir à l'éditeur, ou quitter l'atelier, relâche tout et remet la vitesse normale.
 
 ## Régler la place
 
 La poignée au-dessus du graphe change sa hauteur (mémorisée). Le bouton **Ajuster** fait tenir toute la largeur du graphe dans le panneau ; le chevron replie le panneau. La molette fait défiler ; glisser le fond déplace la vue.
 
+**Graphe en grand** (le bouton à côté d'« Ajuster ») réduit la vue 3D à une vignette et donne la hauteur au graphe, en édition comme pendant le test ; le choix est mémorisé. Sur un écran de 1024 × 600, c'est ce qui rend lisible une énigme de plus de deux rangées, et ce qui garde le graphe utilisable quand la phrase prend plusieurs lignes.
+
+![Le graphe en grand](assets/automatiser/11-grand.jpg)
+
+**Le budget de la salle** est écrit à droite de la barre d'état : « 12 nœuds · 9 fils · salle 31/150 objets, 9/150 fils ». Une salle contient au plus 150 objets et 150 fils, **blocs en coulisses compris** : chaque morceau d'une phrase (« depuis », « pendant », une condition de plus) en coûte un. Le compte change de couleur (rouge clair) à partir de 90 %.
+
 ## Ce que l'atelier ne fait pas (encore)
 
 - Déplacer un nœud à la main : la disposition est calculée.
 - Montrer ce que vous n'avez pas câblé vous-même : un laser qui atteint un capteur, une zone qui ouvre une porte automatique posée par le plan apparaissent seulement s'ils passent par une liaison.
-- Zoomer : « Ajuster » est le seul changement d'échelle.
-- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**.
+- Zoomer : « Ajuster » et « Graphe en grand » sont les seuls changements d'échelle.
+- Créer ou modifier une animation : cela reste dans « Animer ». Ici on dit seulement **quand** elle part et ce qui se passe **quand elle finit**. Un enchaînement « faire A, attendre 2 s, faire B » s'écrit dans « Animer » (une séquence), pas dans la phrase.
 - Choisir le mode d'un contrôleur depuis la phrase : elle crée un contrôleur « déclenché par des impulsions ». « Suit le signal » (porte, barrière) se règle dans l'inspecteur, à droite, ou dans l'onglet « Logique » d'« Animer ».
-- Dire « au moins 2 parmi 3 » ou combiner plus de deux signaux en un bloc : il faut enchaîner des « Combiner », ou additionner des « Valeur » et comparer. Étudié dans [docs/43](43-etude-blocs-et-palette.md) (lot AT-12, non fait).
-- Réutiliser un bloc de temps : chaque règle écrite avec « depuis » ou « pendant » pose le sien.
+- **Modifier une règle depuis sa phrase** : la vue « Règles » se lit, elle ne s'édite pas. Le Studio ne retient pas qu'une phrase a posé tel bloc ; il relit le câblage tel qu'il est.
+- **Mélanger « et » et « ou » dans une même phrase** (« A et (B ou C) ») : écrivez d'abord « B ou C » vers un bloc, ou posez la porte par la palette, puis reprenez-la comme source. La vue « Règles » sait relire ces montages, avec des parenthèses.
+- Dire « au moins 2 parmi 3 » : il faut additionner des « Valeur » et comparer. Étudié dans [docs/43](43-etude-blocs-et-palette.md) (lot AT-12, non fait). Une phrase à quatre conditions pose trois portes à deux entrées, pas une porte à quatre entrées.
+- Plus d'une action après « sinon », ou une durée différente par action demandée d'un seul geste : « + … » règle la dernière action ; les autres se changent ensuite, chacune par son menu.
+- Remettre à zéro un « N fois » depuis la phrase : le bloc « Ordre » qu'elle pose a une entrée « remettre à zéro », mais c'est à vous d'y tirer un fil. Pour un total qui se lit comme un nombre, ou qui redescend, posez un bloc « Compter ».
+- Réutiliser un bloc de temps, un compte ou une mémoire : chaque règle pose les siens. Sont partagés : l'inverseur d'une source, le comparateur qui pose la même question au même nombre, le contrôleur et le lecteur d'état d'une animation.
 - Régler le rapport allumé/éteint de « toutes les N s » : c'est moitié-moitié.
 - Tirer un bloc de la palette vers le graphe : il se place d'après la sélection.
+- Garder le graphe haut avec une longue phrase sur un petit écran : chaque ligne de la phrase prend sur le graphe (à 1024 × 600, une phrase à quatre conditions, deux actions et un « sinon » ne laisse au graphe qu'environ 70 px de haut ; passez en « Graphe en grand »).
 - Rejouer un test : les commandes du jeu (forcer, lancer, pause) ne sont ni enregistrées ni rejouées.

@@ -13,6 +13,8 @@
 /* A low view: the editor's tools lie in a row under its top bar instead of a column down its side. */
 .studio-shell[data-automate] .editor-tools { flex-direction: row; top: 40px; }
 .studio-shell[data-automate] .editor-tools .editor-keep { margin: 0 0 0 1px; height: 30px; }
+/* « Graphe en grand »: the view is a thumbnail, its tools would cover it. */
+.studio-shell[data-automate="edit"][data-auto-large] .editor-tools { display: none; }
 /* While the level plays, the graph keeps the whole width under the game. */
 .studio-shell[data-automate="test"] .studio-body > .auto-dock { grid-column: 1 / -1; margin-left: 0; }
 @media (max-width: 900px) {
@@ -31,7 +33,18 @@
 .auto-bar select[data-auto-group] { max-width: 190px; }
 .auto-field { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; min-width: 0; }
 .auto-rule { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 2px 6px; border: 1px solid #33485a; border-radius: 6px; background: #101c25; min-width: 0; }
+/* One condition or one action of the sentence, with what it asks the author to type. */
+.auto-term { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.auto-terms { display: contents; }
+.auto-term + .auto-terms > .auto-term, .auto-terms > .auto-term + .auto-term { padding-left: 6px; border-left: 1px solid #33485a; }
+.auto-dock .auto-drop { padding: 0 6px; height: 22px; border: 0; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+.auto-dock .auto-drop:hover, .auto-dock .auto-drop:focus-visible { color: #ffb4a8; }
+.auto-amount small { color: var(--muted); font-size: .74rem; white-space: nowrap; }
+.auto-amount small:not(:empty)::before { content: "("; }
+.auto-amount small:not(:empty)::after { content: ")"; }
 .auto-spring { flex: 1 1 0; }
+.auto-bar [data-auto-read] b { display: inline-block; min-width: 1.2em; margin-left: 5px; padding: 0 4px; border-radius: 9px; background: #d7a464; color: #132129; font-size: .72rem; line-height: 1.45; text-align: center; }
+.auto-bar [data-auto-read][aria-pressed="true"] b { background: #132129; color: #d7a464; }
 /* The palette: one button per family of blocks; in a narrow bar, a single « + Bloc » lists them all. */
 .auto-palette { display: inline-flex; align-items: center; gap: 4px; }
 .auto-palette [data-auto-family=""] { display: none; }
@@ -60,13 +73,28 @@
 .auto-node-value { min-width: 4.5em; color: #e8c58a; white-space: nowrap; }
 .auto-node input { width: 5.5em; height: 26px; padding: 2px 4px; box-sizing: border-box; font-size: .8rem; }
 .auto-bar [aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
-.auto-body { position: relative; flex: 1 1 0; min-height: 0; }
-.auto-graph { display: block; width: 100%; height: 100%; outline: none; touch-action: none; cursor: default; }
+.auto-body { position: relative; flex: 1 1 0; min-height: 0; display: flex; }
+.auto-graph { display: block; flex: 1 1 0; min-width: 0; height: 100%; outline: none; touch-action: none; cursor: default; }
 .auto-graph:focus-visible { box-shadow: inset 0 0 0 2px #58c7b5; }
 .auto-empty { position: absolute; inset: 0; margin: auto; height: max-content; max-width: 34rem; padding: 0 20px; text-align: center; color: var(--muted); pointer-events: none; }
+/* The rules read back in sentences, over the graph; what explains a node, beside it. */
+.auto-rules { position: absolute; inset: 0; overflow-y: auto; padding: 6px 12px 10px; background: #141f29; }
+.auto-rules section { margin: 0 0 8px; }
+.auto-rules h4, .auto-why h4 { margin: 4px 0 2px; color: #e8c58a; font-size: .74rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.auto-rules ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.auto-rules li button { display: block; width: 100%; padding: 3px 8px; border: 0; border-left: 3px solid transparent; border-radius: 0 5px 5px 0; background: none; text-align: left; white-space: normal; line-height: 1.35; font-size: .82rem; }
+.auto-rules li button:hover, .auto-rules li button:focus-visible { background: #1d3040; outline: none; }
+.auto-rules li button b { color: #bcd0de; font-weight: 600; }
+.auto-rules li button[data-active="true"] { border-left-color: #7fd6c8; background: #17303a; }
+.auto-rules .auto-warnings li button { border-left-color: #d7a464; color: #f0d6ab; }
+.auto-rules-empty { margin: 18px auto; max-width: 34rem; text-align: center; color: var(--muted); }
+/* Beside the graph, never over it: the node asked about stays in sight and can be clicked. */
+.auto-why { flex: none; width: min(360px, 45%); overflow-y: auto; padding: 4px 10px 8px; box-sizing: border-box; border-left: 1px solid var(--line); background: #15232e; }
+.auto-why .auto-drop { float: right; }
 .auto-status { flex: none; display: flex; align-items: center; gap: 12px; height: 22px; margin: 0; padding: 0 10px; border-top: 1px solid var(--line); background: #111c24; }
 .auto-status [data-auto-message] { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e8c58a; }
 .auto-count { flex: none; color: var(--muted); }
+.auto-count[data-near] { color: #ffb4a8; }
 .auto-dock[data-collapsed="true"] .auto-body, .auto-dock[data-collapsed="true"] .auto-status { display: none; }
 .auto-dock[data-collapsed="true"] .auto-bar { border-bottom: 0; }
 /* A narrow dock: the rule keeps its two choices, the labels of the buttons go. */
@@ -75,7 +103,7 @@
 @container (max-width: 1320px) {
   .auto-rule { order: 9; flex: 1 1 100%; }
   .auto-rule select { max-width: 320px; }
-  .auto-rule[data-timed] select { max-width: 230px; }
+  .auto-rule[data-long] select { max-width: 220px; }
 }
 @container (max-width: 1000px) {
   .auto-bar [data-auto-pause] span, .auto-bar [data-auto-step] span { display: none; }
@@ -84,8 +112,15 @@
   .auto-rule select { max-width: 200px; }
 }
 @container (max-width: 820px) {
+  .auto-rule[data-long] select { max-width: 150px; }
   .auto-bar [data-auto-cut] span { display: none; }
   .auto-palette [data-auto-family] { display: none; }
   .auto-palette [data-auto-family=""] { display: inline-flex; }
   .auto-bar select { max-width: 150px; }
+  /* « ET ce qui la commande déjà » is the same three choices every time: it gives its width to the sentence. */
+  .auto-rule select[data-auto-gate] { max-width: 104px; }
 }
+/* The choices of the sentence take the width of what is chosen, where the browser can (the list still shows every option). */
+.auto-rule select { field-sizing: content; }
+.auto-rule select[data-auto-add] { max-width: 4.6em; color: var(--muted); }
+.auto-rule select[data-auto-join] { max-width: 4.6em; }

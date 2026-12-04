@@ -27,7 +27,7 @@ export type Field =
     readonly fallback?: number; readonly optional?: boolean;
   }
   | Base & { readonly kind: 'choice'; readonly options: readonly (readonly [string, string])[]; readonly none?: string; readonly fallback?: string }
-  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' | 'clips' }
+  | Base & { readonly kind: 'text'; readonly maxLength: number; readonly identifier?: boolean; readonly suggest?: 'photo-clue-codes' | 'clips' | 'objective-steps' }
   | Base & { readonly kind: 'sequence'; readonly options: readonly (readonly [string, string])[]; readonly min: number; readonly max: number }
   /** A travel vector, as a direction and a distance (doors, sliders). */
   | Base & { readonly kind: 'travel' }
@@ -105,7 +105,7 @@ export const mechanismFields: MechanismFields = {
   },
   'game-state': {
     read: { kind: 'choice', label: 'Actif quand', options: [['started', 'Le niveau a commencé'], ['complete', 'Tous les objectifs sont atteints'], ['objective', 'Une étape des objectifs est atteinte']] },
-    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages niveau › Objectifs).' },
+    step: { kind: 'text', label: 'Identifiant de l’étape', maxLength: 64, identifier: true, suggest: 'objective-steps', when: mechanism => mechanism.type === 'game-state' && mechanism.read === 'objective', help: 'L’identifiant d’une étape des objectifs (Réglages niveau › Objectifs) : la liste propose celles de la salle.' },
   },
   latch: { initial: startsOn('Active au départ') },
   'tick-delay': { initial: startsOn('Active au départ') },

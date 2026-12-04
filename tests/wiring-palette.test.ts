@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { logicMechanisms } from '../src/content/asset-kit';
 import { roomSchema } from '../src/content/room';
-import { palette, paletteBlocks, placeBlock, placement, switchGate } from '../src/content/wiring-palette';
+import { isLogicBlock, palette, paletteBlocks, placeBlock, placement, removeBlock, switchGate } from '../src/content/wiring-palette';
 import { World } from '../src/runtime/world';
 import { animatedRoom, light, logic, ticks, toggle } from './animation-helpers';
 
@@ -107,4 +107,38 @@ test('sur un nœud qui émet, le bloc est branché à sa sortie ; sinon il atten
   expect(free.how).toBe('free');
   expect(free.text).toBe(`« ${free.block.label} » ajouté en coulisses, dans « Non reliés ». Tirez un fil vers ses entrées, puis de sa sortie.`);
   expect(roomSchema.safeParse(free.room).success).toBe(true);
+});
+
+test('retirer un bloc recoud le fil quand une seule source le commandait ; un objet de la salle ne se retire pas ici', () => {
+  const current = room();
+  // Inserted on the wire, then removed: the room is back as it was.
+  const placed = placeBlock(current, paletteBlocks.get('not')!, { edge: wire });
+  expect(links(placed.room)).toEqual([`a>${placed.block.id}/in`, `${placed.block.id}>lampe/in`]);
+  const back = removeBlock(placed.room, placed.block.id);
+  if ('refusal' in back) throw new Error(back.refusal);
+  expect(links(back.room)).toEqual(['a>lampe/in']);
+  expect(back.room.entities.map(entity => entity.id)).toEqual(current.entities.map(entity => entity.id));
+  expect(back.healed).toBe(1);
+  expect(back.text).toBe(`« ${placed.block.label} » retiré : « Interrupteur » commande de nouveau « Lampe » directement.`);
+  roomSchema.parse(back.room);
+
+  // A gate with two sources: nothing says which one should command the lamp, the wires go with it.
+  const gate = placeBlock(current, paletteBlocks.get('and')!, { edge: wire });
+  const both = roomSchema.parse({ ...gate.room, links: [...gate.room.links, { from: 'b', to: gate.block.id, input: 'b' }] });
+  const gone = removeBlock(both, gate.block.id);
+  if ('refusal' in gone) throw new Error(gone.refusal);
+  expect(gone.room.links).toEqual([]);
+  expect(gone.healed).toBe(0);
+  expect(gone.text).toBe(`« ${gate.block.label} » retiré, avec 3 fils.`);
+
+  // A number does not command a lamp: the wire is not sewn back across signal types.
+  const typed = roomSchema.parse({ ...current, entities: [...current.entities, { ...logic('seuil', { type: 'compare', mode: 'at-least', value: 1 }), label: 'Seuil' }], links: [{ from: 'somme', to: 'seuil', input: 'in' }, { from: 'seuil', to: 'lampe', input: 'in' }] });
+  const cut = removeBlock(typed, 'seuil');
+  if ('refusal' in cut) throw new Error(cut.refusal);
+  expect([cut.room.links, cut.healed]).toEqual([[], 0]);
+
+  expect(removeBlock(current, 'lampe')).toEqual({ refusal: 'Seul un bloc logique se retire ici ; un objet de la salle se supprime depuis « Construire ».' });
+  expect(removeBlock(current, 'rien')).toHaveProperty('refusal');
+  expect(isLogicBlock(current.entities.find(entity => entity.id === 'somme')!)).toBe(true);
+  expect(isLogicBlock(current.entities.find(entity => entity.id === 'a')!)).toBe(false);
 });

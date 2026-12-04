@@ -1,17 +1,21 @@
-import { logicMechanisms } from './asset-kit';
 import { freshId } from './animation/edit';
-import type { AnimationClip, Animations } from './animation/schema';
-import { clipUsage, type ClipUsage } from './animation/usage';
+import type { AnimationClip } from './animation/schema';
+import { comparisonSummary, plainSeconds } from './mechanism-summary';
 import { createPiece } from './pieces';
-import { ports, signalOrder, type Entity, type Room, type SignalType } from './room';
-import { combine, connect, inputName, refusal } from './wiring-graph';
+import { ports, signalOrder, type Entity, type Mechanism, type Room, type SignalType } from './room';
+import { combine, connect, refusal } from './wiring-graph';
+import { actionText, clipName, clipOf, clips, clipVerbs, isLogic, quoted, readNames, sentenceOf, type ClipRead, type ReadRoom } from './wiring-reading';
+
+export { actionText, ruleText } from './wiring-reading';
 
 /**
- * Rules of the atelier « Automatiser » as an author says them (docs/41 § 5.2): « Quand [source]
- * est actif, alors [action] ». A rule is a way to *write* links, never a second wiring: sources
- * and actions are read from the entities, the links and the animations of the room, and applying
- * a rule gives back an ordinary room — the links, and the backstage blocks the sentence needs
- * (an inverter, an AND or OR gate, the controller or the state reader of an animation).
+ * Rules of the atelier « Automatiser » as an author says them (docs/41 § 5.2, docs/44 § 9 A):
+ * « Quand [conditions] alors [actions], sinon [actions] ». A rule is a way to *write* links,
+ * never a second wiring: sources and actions are read from the entities, the links and the
+ * animations of the room, and writing a rule gives back an ordinary room — the links, and the
+ * backstage blocks the sentence needs (inverter, comparator, gates, timers, memory, value, the
+ * controller or the state reader of an animation). What was written is read back by
+ * `wiring-reading.ts`, block by block: nothing remembers that a sentence made it.
  */
 export type RuleGroup = 'object' | 'animation' | 'logic';
 export const ruleGroupLabels: Readonly<Record<RuleGroup, readonly [sources: string, actions: string]>> = {
@@ -48,19 +52,57 @@ export interface RuleAction {
   readonly clip?: string;
   /** What drives this input today. */
   readonly taken?: string;
-  /** A number commanded by a yes/no: the rule needs the two values to give (`RuleOptions.value`). */
+  /** A number commanded by a yes/no: the rule needs the two values to give (`RuleStep.value`). */
   readonly convert?: boolean;
 }
 export type RuleMode = 'replace' | 'and' | 'or';
+/** A number read as a yes/no: « vaut 3 », « vaut au moins 3 », « est entre 2 et 4 ». */
+export interface Comparison { readonly mode: 'equal' | 'at-least' | 'at-most' | 'between'; readonly value: number; readonly max?: number }
+/** One condition of a rule: a source, and what is asked of it. */
+export interface RuleCondition {
+  readonly source: RuleSource;
+  /** « est inactif », « n’est pas… ». */
+  readonly negate?: boolean;
+  /** For a source that emits a number: the comparison that makes it a yes/no. */
+  readonly compare?: Comparison;
+  /** « a été déclenché N fois » (2 to 16): true from the Nth time on. */
+  readonly times?: number;
+  /** « depuis N s »: the condition must have held that long (seconds). */
+  readonly since?: number;
+}
+/** How long the action holds once the condition came true. */
+export type RuleHold = 'while' | 'keep' | 'toggle';
+/** One action of a rule. */
+export interface RuleStep {
+  readonly action: RuleAction;
+  /** « pendant N s »: the action lasts that long from each time the condition comes true. */
+  readonly during?: number;
+  /** `keep`: once and for all (a memory); `toggle`: flipped each time the condition comes true. */
+  readonly hold?: RuleHold;
+  /** For a number commanded by a yes/no: its value while the condition holds, and otherwise. */
+  readonly value?: { readonly high: number; readonly low: number };
+  /** What to do when the yes/no input is driven already: both, either, or this rule alone (the default). */
+  readonly mode?: RuleMode;
+}
+export interface Rule {
+  /** One to four conditions. Several: yes/no only, joined by `join`. */
+  readonly conditions: readonly RuleCondition[];
+  readonly join?: 'and' | 'or';
+  readonly steps: readonly RuleStep[];
+  /** « sinon »: what is done while the conditions do not hold. */
+  readonly otherwise?: readonly RuleStep[];
+}
+/** The one-condition, one-action rule of the first version of the sentence. */
 export interface RuleOptions {
   readonly negate?: boolean;
   readonly mode?: RuleMode;
-  /** « depuis N s »: the condition must have held that long (seconds). */
   readonly since?: number;
-  /** « pendant N s »: the action lasts that long from each time the condition comes true. */
   readonly during?: number;
-  /** For a number commanded by a yes/no: its value while the condition holds, and otherwise. */
   readonly value?: { readonly high: number; readonly low: number };
+  /** `ruleActions` only: the condition will be a yes/no whatever the source emits (a comparison, several conditions). */
+  readonly yesNo?: boolean;
+  /** `ruleActions` only: blocks will stand between the source and the action, so nothing is « already commanded » by it. */
+  readonly indirect?: boolean;
 }
 export interface RuleResult<T> {
   readonly room: T;
@@ -71,89 +113,14 @@ export interface RuleResult<T> {
   readonly text: string;
 }
 
-type ClipRead = 'done' | 'running';
-type RoomLike = Pick<Room, 'entities' | 'links' | 'spawn'> & { readonly animations?: Animations | undefined };
-type MechanismType = NonNullable<Entity['mechanism']>['type'];
+type RoomLike = ReadRoom & Pick<Room, 'spawn'>;
+type Kind = Mechanism['type'];
 
-const isLogic = (type: string) => (logicMechanisms as readonly string[]).includes(type);
-const quoted = (text: string) => `« ${text} »`;
-const number = (value: number) => String(Number(value.toFixed(3))).replace('.', ',');
-const seconds = (value: number) => `${number(value)} s`;
-const usageNames: Readonly<Record<ClipUsage, string>> = { ambience: 'animation', mechanism: 'animation', sequence: 'séquence', cinematic: 'cinématique', robot: 'action du robot' };
-const readNames: Readonly<Record<ClipRead, string>> = { done: 'terminée', running: 'en cours' };
-
-/** What a yes on an input does, by type of object. `%` stands for the quoted name. */
-const verbs: Partial<Record<MechanismType, Readonly<Record<string, string>>>> = {
-  door: { in: 'Ouvrir %' },
-  exit: { in: 'Déverrouiller %' },
-  lamp: { in: 'Allumer %' },
-  light: { in: 'Allumer %' },
-  projector: { in: 'Allumer %' },
-  'photo-projector': { in: 'Allumer %' },
-  'optical-filter': { in: 'Activer %' },
-  elevator: { in: 'Actionner %' },
-  articulated: { in: 'Actionner %', value: 'Régler %' },
-  conveyor: { in: 'Faire tourner %', reverse: 'Inverser le sens de %', speed: 'Régler la vitesse de %' },
-  latch: { set: 'Mémoriser dans %', reset: 'Effacer %', toggle: 'Inverser %' },
-  count: { up: 'Compter +1 dans %', down: 'Compter −1 dans %', reset: 'Remettre % à son minimum' },
-};
-const clipVerbs: Readonly<Record<string, string>> = {
-  start: 'Lancer %', stop: 'Arrêter %', reset: 'Remettre au début %', pause: 'Mettre en pause %', enable: 'Autoriser %',
-  reverse: 'Jouer à l’envers %', speed: 'Régler la vitesse de %', progress: 'Régler l’avancement de %',
-};
-
-const clips = (room: RoomLike) => room.animations?.clips ?? [];
-const clipOf = (room: RoomLike, id: string | undefined) => clips(room).find(clip => clip.id === id);
-const clipName = (room: RoomLike, clip: AnimationClip) => `${quoted(clip.label)} (${usageNames[clipUsage(room, clip)]})`;
 const controllers = (room: RoomLike, clip: string) => room.entities.filter(entity => entity.mechanism?.type === 'animation' && entity.mechanism.clip === clip);
 /** What already says that state of the clip: a state reader, or its controller (whose output is « en cours »). */
 const reader = (room: RoomLike, clip: string, read: ClipRead) =>
   room.entities.find(entity => entity.mechanism?.type === 'animation-state' && entity.mechanism.clip === clip && entity.mechanism.read === read)
   ?? (read === 'running' ? controllers(room, clip)[0] : undefined);
-
-/** What an input does, in words: « Ouvrir « Porte nord » », « Lancer « Arrivée » (cinématique) ». */
-export function actionText(room: RoomLike, entity: Pick<Entity, 'label' | 'mechanism'>, input: string): string {
-  const mechanism = entity.mechanism;
-  if (!mechanism) return quoted(entity.label);
-  if (mechanism.type === 'animation') {
-    const clip = clipOf(room, mechanism.clip);
-    const name = clip ? clipName(room, clip) : quoted(entity.label);
-    // « Suit le signal »: the clip plays forward while the signal is true and comes back otherwise.
-    if (input === 'start' && mechanism.mode === 'follow') return `Jouer ${name} tant que le signal dure`;
-    return (clipVerbs[input] ?? `${inputName(input)} de %`).replace('%', name);
-  }
-  const verb = verbs[mechanism.type]?.[input];
-  if (verb) return verb.replace('%', quoted(entity.label));
-  const kind = ports[mechanism.type].inputs?.[input];
-  const port = input === 'in' ? '' : ` (${inputName(input)})`;
-  if (isLogic(mechanism.type)) return `Envoyer à ${quoted(entity.label)}${port}`;
-  return `${kind === 'number' ? 'Régler' : 'Activer'} ${quoted(entity.label)}${port}`;
-}
-
-/**
- * What a yes/no source says, as the condition of a rule: « « Plaque » est actif », « « Arrivée »
- * (cinématique) est terminée ». An inverter is read through: it says its source is inactive.
- */
-function conditionText(room: RoomLike, entity: Pick<Entity, 'id' | 'label' | 'mechanism'>, negate = false): string {
-  const mechanism = entity.mechanism;
-  if (mechanism?.type === 'not') {
-    const origin = room.entities.find(item => item.id === room.links.find(link => link.to === entity.id && link.input === 'in')?.from);
-    if (origin && origin.mechanism?.type !== 'not') return conditionText(room, origin, !negate);
-  }
-  if (mechanism?.type === 'signal-timer' && mechanism.mode !== 'repeat') {
-    // A timer of a rule is read through: « depuis 3 s » for one that waits, « pendant 5 s » for one that lasts.
-    const origin = room.entities.find(item => item.id === room.links.find(link => link.to === entity.id && link.input === 'in')?.from);
-    if (origin && ports[origin.mechanism?.type ?? 'lamp'].output === 'boolean' && !negate) {
-      return `${conditionText(room, origin)}${mechanism.mode === 'hold' ? ` depuis ${seconds(mechanism.seconds)}` : ` (pendant ${seconds(mechanism.seconds)})`}`;
-    }
-  }
-  const read = mechanism?.type === 'animation' ? 'running' : mechanism?.type === 'animation-state' && (mechanism.read === 'done' || mechanism.read === 'running') ? mechanism.read : undefined;
-  if (read && (mechanism?.type === 'animation' || mechanism?.type === 'animation-state')) {
-    const clip = clipOf(room, mechanism.clip);
-    if (clip) return `${clipName(room, clip)} ${negate ? 'n’est pas' : 'est'} ${readNames[read]}`;
-  }
-  return `${quoted(entity.label)} est ${negate ? 'inactif' : 'actif'}`;
-}
 
 /** Everything that can stand after « Quand »: what emits a signal, and the states of the animations. */
 export function ruleSources(room: RoomLike): RuleSource[] {
@@ -179,11 +146,16 @@ export function ruleSources(room: RoomLike): RuleSource[] {
   return [...out.filter(source => source.group === 'object'), ...states, ...out.filter(source => source.group === 'logic')];
 }
 
+/** The block of `type` that already reads `from` on its input `in` and suits `same`, if the room has one. */
+function readerOf(room: RoomLike, from: string, type: Kind, same: (mechanism: Mechanism) => boolean = () => true) {
+  return room.links.find(link => {
+    if (link.from !== from || link.input !== 'in') return false;
+    const mechanism = room.entities.find(entity => entity.id === link.to)?.mechanism;
+    return mechanism?.type === type && same(mechanism);
+  })?.to;
+}
 /** The inverter that already reads `from`, if the room has one. */
-const inverterOf = (room: RoomLike, from: string) => {
-  const link = room.links.find(item => item.from === from && item.input === 'in' && room.entities.find(entity => entity.id === item.to)?.mechanism?.type === 'not');
-  return link?.to;
-};
+const inverterOf = (room: RoomLike, from: string) => readerOf(room, from, 'not');
 
 /**
  * Everything `source` can command, in the order an author looks for it: objects, animations,
@@ -191,34 +163,35 @@ const inverterOf = (room: RoomLike, from: string) => {
  * already, and what would close a loop without memory.
  */
 export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOptions = {}): RuleAction[] {
-  const negate = options.negate === true && source.type === 'boolean';
-  // The entity whose output the wire will leave: known only when it exists already.
-  const from = negate ? (source.entity ? inverterOf(room, source.entity) : undefined) : source.entity;
+  const kind: SignalType = options.yesNo ? 'boolean' : source.type;
+  const negate = options.negate === true && kind === 'boolean';
+  // The entity whose output the wire will leave: known only when it exists already and nothing stands between.
+  const from = options.indirect || kind !== source.type ? undefined : negate ? (source.entity ? inverterOf(room, source.entity) : undefined) : source.entity;
   const out: RuleAction[] = [];
   for (const entity of room.entities) {
     if (!entity.mechanism || entity.id === source.entity) continue;
     for (const [input, type] of Object.entries(ports[entity.mechanism.type].inputs ?? {})) {
       // A yes/no also sets a number, through a « Valeur » block the rule makes: one value on, one off.
-      const convert = type === 'number' && source.type === 'boolean';
-      if (type !== source.type && !convert) continue;
+      const convert = type === 'number' && kind === 'boolean';
+      if (type !== kind && !convert) continue;
       const taken = room.links.find(link => link.to === entity.id && link.input === input)?.from;
+      const group: RuleGroup = entity.mechanism.type === 'animation' ? 'animation' : isLogic(entity.mechanism.type) ? 'logic' : 'object';
+      // Not yet in the room: only the source can make a loop with what it feeds.
+      const loops = () => source.entity !== undefined && !signalOrder(room.entities, [...room.links.filter(link => link.to !== entity.id || link.input !== input), { from: source.entity, to: entity.id }]);
       if (convert) {
-        if (source.entity !== undefined && !signalOrder(room.entities, [...room.links, { from: source.entity, to: entity.id }])) continue;
-        out.push({ key: `${entity.id}/${input}`, label: `${actionText(room, entity, input)} à…`, type, entity: entity.id, input, convert: true,
-          group: entity.mechanism.type === 'animation' ? 'animation' : isLogic(entity.mechanism.type) ? 'logic' : 'object', ...(taken ? { taken } : {}) });
+        // A comparator reads a number that varies: a yes/no turned into two values has nothing to compare.
+        if (entity.mechanism.type === 'compare' || loops()) continue;
+        out.push({ key: `${entity.id}/${input}`, label: `${actionText(room, entity, input)} à…`, type, entity: entity.id, input, convert: true, group, ...(taken ? { taken } : {}) });
         continue;
       }
-      if (from !== undefined && (taken === from || refusal(room, from, entity.id, input))) continue;
-      // Not yet in the room: only the source can make a loop with what it feeds.
-      if (from === undefined && source.entity !== undefined && refusal(room, source.entity, entity.id, input)) continue;
+      if (from !== undefined ? taken === from || refusal(room, from, entity.id, input) !== undefined : loops()) continue;
       out.push({
-        key: `${entity.id}/${input}`, label: actionText(room, entity, input), type, entity: entity.id, input,
-        group: entity.mechanism.type === 'animation' ? 'animation' : isLogic(entity.mechanism.type) ? 'logic' : 'object',
+        key: `${entity.id}/${input}`, label: actionText(room, entity, input), type, entity: entity.id, input, group,
         ...(entity.mechanism.type === 'animation' ? { clip: entity.mechanism.clip } : {}), ...(taken ? { taken } : {}),
       });
     }
   }
-  if (source.type === 'boolean') {
+  if (kind === 'boolean') {
     for (const clip of clips(room)) {
       // An animation nothing commands yet: the rule makes its controller.
       if (controllers(room, clip.id).length || clip.id === source.clip) continue;
@@ -231,7 +204,7 @@ export function ruleActions(room: RoomLike, source: RuleSource, options: RuleOpt
 
 const round = (value: number) => Number(value.toFixed(2));
 /** A backstage logic block next to `near`: it only exists for the signal graph. */
-function block(room: RoomLike, kind: 'not' | 'and' | 'or' | 'signal-timer' | 'to-number', near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
+function block(room: RoomLike, kind: Kind, near: readonly number[], label: string, more: Partial<Entity> = {}): Entity {
   const piece = createPiece(room, kind, round((near[0] ?? 0) + 0.3), round((near[2] ?? 0) + 0.3));
   return { ...piece, label: label.slice(0, 80), ...more, backstage: true } as Entity;
 }
@@ -243,102 +216,169 @@ function clipAnchor(room: RoomLike, clip: AnimationClip): readonly number[] {
 const clipBlock = (room: RoomLike, clip: AnimationClip, name: string, label: string, mechanism: Entity['mechanism']) =>
   block(room, 'or', clipAnchor(room, clip), label, { id: freshId(`${name}-${clip.id}`.slice(0, 50), room.entities.map(entity => entity.id)), mechanism } as Partial<Entity>);
 
+class Refused extends Error {}
+/** One action once wired, as it reads back. */
+interface Written { readonly to: string; readonly when: string; readonly does: string }
+/** Actions that share their condition say it once: « Quand A : X ; Y ». */
+function said(written: readonly Written[]): string {
+  let text = '';
+  written.forEach((item, i) => { text += i === 0 ? `${item.when} : ${item.does}` : item.when === written[i - 1]!.when ? ` ; ${item.does}` : ` ; ${item.when} : ${item.does}`; });
+  return text;
+}
+const refuse = (why: string): never => { throw new Refused(why); };
+
 /**
- * The room once the rule « Quand `source` (est actif | est inactif), alors `action` » is written:
- * one change, to commit as one undo step. `mode` says what to do when a yes/no input is driven
- * already: both (`and`), either (`or`), or the new source alone (`replace`, the default).
+ * The room once the rule is written: one change, to commit as one undo step. Every condition
+ * becomes one yes/no signal (through a comparator, an inverter, a counter of times, a timer, as
+ * asked), several are joined by gates, and each action is wired to the result — through a memory,
+ * a timer or a value block when the action asks for one.
  */
-export function applyRule<T extends RoomLike>(room: T, source: RuleSource, action: RuleAction, options: RuleOptions = {}): RuleResult<T> | { readonly refusal: string } {
-  const convert = source.type === 'boolean' && action.type === 'number' && options.value !== undefined;
-  if (source.type !== action.type && !convert) return { refusal: action.type === 'boolean' ? 'Cette action attend un oui/non, la source émet un nombre : passez par un comparateur.' : 'Cette action attend un nombre, la source émet un oui/non : passez par un bloc « Valeur ».' };
+export function writeRule<T extends RoomLike>(room: T, rule: Rule): RuleResult<T> | { readonly refusal: string } {
   let next: T = room;
   const made: Entity[] = [];
+  /** Gates that join this rule to what commanded an input already: told apart, as one short note. */
+  const joined: ('ET' | 'OU')[] = [];
+  const silent = new Set<Entity>();
   const notes: string[] = [];
   const add = (entity: Entity) => { next = { ...next, entities: [...next.entities, entity] }; made.push(entity); return entity.id; };
+  const entityOf = (id: string) => next.entities.find(entity => entity.id === id)!;
   const name = (id: string) => next.entities.find(entity => entity.id === id)?.label ?? id;
-
-  // 1. The source: an entity, or the state of an animation read by a block made on demand.
-  let from = source.entity;
-  if (from === undefined) {
-    const clip = clipOf(next, source.clip);
-    if (!clip || !source.read) return { refusal: 'Cette animation n’existe plus.' };
-    from = reader(next, clip.id, source.read)?.id ?? add(clipBlock(next, clip, source.read === 'done' ? 'fin' : 'en-cours', `${source.read === 'done' ? 'Fin' : 'En cours'} · ${clip.label}`, { type: 'animation-state', clip: clip.id, read: source.read }));
-  }
-  const origin = next.entities.find(entity => entity.id === from)!;
-  // 2. « est inactif »: through the inverter of that source, made once.
-  const negate = options.negate === true;
-  if (negate) {
-    if (source.type !== 'boolean') return { refusal: '« est inactif » ne vaut que pour un signal oui/non.' };
-    const existing = inverterOf(next, origin.id);
-    if (existing) from = existing;
-    else {
-      from = add(block(next, 'not', origin.position, `Inverse · ${origin.label}`));
-      next = connect(next, origin.id, from, 'in');
-    }
-  }
-
-  // 2b. Time, for a yes/no: « depuis N s » waits, « pendant N s » lasts; each is a timer made for this rule.
-  const { since, during } = options;
-  if ((since || during) && source.type !== 'boolean') return { refusal: '« depuis » et « pendant » ne valent que pour un signal oui/non.' };
-  const through = (kind: 'signal-timer' | 'to-number', label: string, mechanism: Entity['mechanism']) => {
-    const id = add(block(next, kind, origin.position, label, { mechanism } as Partial<Entity>));
-    next = connect(next, from!, id, 'in');
-    from = id;
+  /** A new block fed by `from` on `input`; gives its id. */
+  const through = (from: string, kind: Kind, label: string, mechanism: Entity['mechanism'], input = 'in') => {
+    const id = add(block(next, kind, entityOf(from).position, label, { mechanism } as Partial<Entity>));
+    next = connect(next, from, id, input);
+    return id;
   };
-  if (since) through('signal-timer', `Depuis ${seconds(since)} · ${origin.label}`, { type: 'signal-timer', seconds: since, mode: 'hold' });
-  if (during) through('signal-timer', `Pendant ${seconds(during)} · ${origin.label}`, { type: 'signal-timer', seconds: during, mode: 'pulse' });
 
-  // 3. The action: an input of an entity, or of the controller of an animation made on demand.
-  let to = action.entity;
-  if (to === undefined) {
-    const clip = clipOf(next, action.clip);
-    if (!clip) return { refusal: 'Cette animation n’existe plus.' };
-    to = controllers(next, clip.id)[0]?.id ?? add(clipBlock(next, clip, 'controle', `Contrôle · ${clip.label}`, { type: 'animation', clip: clip.id, mode: 'trigger' }));
-  }
-  const target = next.entities.find(entity => entity.id === to);
-  if (!target?.mechanism) return { refusal: 'Cet objet n’existe plus.' };
-  // 3b. A number commanded by a yes/no: a « Valeur » block gives one number on, another off.
-  if (convert && options.value) through('to-number', `Valeur · ${target.label}`, { type: 'to-number', low: options.value.low, high: options.value.high });
-  const why = refusal(next, from, to, action.input);
-  if (why) return { refusal: why };
-  const before = next.links.find(link => link.to === to && link.input === action.input);
-  if (before?.from === from) return { refusal: 'Cette règle existe déjà.' };
-
-  // An animation started by a rule no longer starts by itself.
-  if (target.mechanism.type === 'animation' && action.input === 'start' && next.animations) {
-    const clip = clipOf(next, target.mechanism.clip);
-    if (clip?.autoplay) {
-      next = { ...next, animations: { ...next.animations, clips: next.animations.clips.map(item => (item.id === clip.id ? { ...item, autoplay: false } : item)) } };
-      notes.push(`${quoted(clip.label)} ne démarre plus avec le niveau`);
+  /** The entity whose output says the condition; `number` when it is a number that commands by its value. */
+  const signalOf = (condition: RuleCondition): { readonly id: string; readonly type: SignalType; readonly subject: string } => {
+    const { source } = condition;
+    // The source: an entity, or the state of an animation read by a block made on demand.
+    let from = source.entity;
+    if (from === undefined) {
+      const clip = clipOf(next, source.clip);
+      if (!clip || !source.read) return refuse('Cette animation n’existe plus.');
+      from = reader(next, clip.id, source.read)?.id ?? add(clipBlock(next, clip, source.read === 'done' ? 'fin' : 'en-cours', `${source.read === 'done' ? 'Fin' : 'En cours'} · ${clip.label}`, { type: 'animation-state', clip: clip.id, read: source.read }));
     }
-  }
+    const origin = entityOf(from);
+    let type = source.type;
+    if (condition.compare) {
+      if (type !== 'number') refuse('« vaut », « au moins », « au plus » et « entre » ne valent que pour un nombre.');
+      const { mode, value, max } = condition.compare;
+      if (mode === 'between' && !(max !== undefined && max >= value)) refuse('« Entre » : la seconde valeur doit être au moins égale à la première.');
+      const mechanism = { type: 'compare', mode, value, ...(mode === 'between' ? { max } : {}) } as Extract<Mechanism, { type: 'compare' }>;
+      // The same question asked of the same number is one block.
+      const same = (other: Mechanism) => other.type === 'compare' && other.mode === mode && other.value === value && (mode !== 'between' || other.max === max) && !other.tolerance;
+      from = readerOf(next, from, 'compare', same) ?? through(from, 'compare', `${origin.label} ${comparisonSummary(mechanism)}`, mechanism);
+      type = 'boolean';
+    }
+    const asked = condition.negate === true || condition.times !== undefined || Boolean(condition.since);
+    if (asked && type !== 'boolean') refuse('« est inactif », « depuis » et « N fois » ne valent que pour un signal oui/non.');
+    // « est inactif »: through the inverter of that signal, made once.
+    if (condition.negate) from = inverterOf(next, from) ?? through(from, 'not', `Inverse · ${name(from)}`, { type: 'not' });
+    if (condition.times !== undefined) {
+      const times = Math.round(condition.times);
+      if (!(times >= 2 && times <= 16)) refuse('« N fois » : de 2 à 16 fois.');
+      from = through(from, 'sequence', `${times} fois · ${origin.label}`, { type: 'sequence', steps: Array.from({ length: times }, () => 'a' as const) }, 'a');
+    }
+    // « depuis N s »: a timer that waits, made for this rule.
+    if (condition.since) from = through(from, 'signal-timer', `Depuis ${plainSeconds(condition.since)} · ${origin.label}`, { type: 'signal-timer', seconds: condition.since, mode: 'hold' });
+    return { id: from, type, subject: origin.label };
+  };
 
-  const mode = options.mode ?? 'replace';
-  const condition = source.type === 'number' ? quoted(origin.label) : `Quand ${conditionText(next, origin, negate)}${since ? ` depuis ${seconds(since)}` : ''}`;
-  const does = `${actionText(next, target, action.input)}${convert && options.value ? ` à ${number(options.value.high)} (sinon ${number(options.value.low)})` : ''}${during ? ` pendant ${seconds(during)}` : ''}`;
-  let text: string;
-  if (before && mode !== 'replace' && action.type === 'boolean') {
-    const word = mode === 'and' ? 'ET' : 'OU';
-    const gate = block(next, mode, target.position, `${name(before.from)} ${word} ${name(from)}`);
-    made.push(gate);
-    next = combine(next, from, to, action.input, gate);
-    const other = next.entities.find(entity => entity.id === before.from)!;
-    text = `${condition} ${mode === 'and' ? 'et' : 'ou'} ${conditionText(next, other)} : ${does}. Une porte ${word} a été ajoutée en coulisses`;
-  } else {
-    next = connect(next, from, to, action.input);
-    text = `${condition} : ${does}`;
-    if (before) text += `, à la place de ${quoted(name(before.from))}`;
+  /** Wires one action to the signal `start` (said `subject` in the names of blocks); gives what it commands and the sentence written. */
+  const act = (start: string, type: SignalType, subject: string, step: RuleStep): Written => {
+    const { action } = step;
+    let from = start;
+    const convert = type === 'boolean' && action.type === 'number' && step.value !== undefined;
+    if (type !== action.type && !convert) refuse(action.type === 'boolean' ? 'Cette action attend un oui/non, la source émet un nombre : donnez-lui une valeur à atteindre (« vaut », « au moins »…).' : 'Cette action attend un nombre, la source émet un oui/non : donnez les deux valeurs (« à… sinon… »).');
+    if ((step.during || (step.hold && step.hold !== 'while')) && (type !== 'boolean' || convert)) refuse('« pendant », « et le garder » et « en inversant » ne valent que pour une action oui/non.');
+    // The action: an input of an entity, or of the controller of an animation made on demand.
+    let to = action.entity;
+    if (to === undefined) {
+      const clip = clipOf(next, action.clip);
+      if (!clip) return refuse('Cette animation n’existe plus.');
+      to = controllers(next, clip.id)[0]?.id ?? add(clipBlock(next, clip, 'controle', `Contrôle · ${clip.label}`, { type: 'animation', clip: clip.id, mode: 'trigger' }));
+    }
+    const target = next.entities.find(entity => entity.id === to);
+    if (!target?.mechanism) return refuse('Cet objet n’existe plus.');
+    // « pendant N s »: a timer that lasts; a memory keeps the action, or flips it each time.
+    if (step.during) from = through(from, 'signal-timer', `Pendant ${plainSeconds(step.during)} · ${subject}`, { type: 'signal-timer', seconds: step.during, mode: 'pulse' });
+    if (step.hold === 'keep') from = through(from, 'latch', `Garde · ${target.label}`, { type: 'latch', initial: false }, 'set');
+    if (step.hold === 'toggle') from = through(from, 'latch', `Bascule · ${target.label}`, { type: 'latch', initial: false }, 'toggle');
+    // A number commanded by a yes/no: a « Valeur » block gives one number on, another off.
+    if (convert && step.value) from = through(from, 'to-number', `Valeur · ${target.label}`, { type: 'to-number', low: step.value.low, high: step.value.high });
+    const why = refusal(next, from, to, action.input);
+    if (why) refuse(why);
+    const before = next.links.find(link => link.to === to && link.input === action.input);
+    if (before?.from === from) refuse('Cette règle existe déjà.');
+    // An animation started by a rule no longer starts by itself.
+    if (target.mechanism.type === 'animation' && action.input === 'start' && next.animations) {
+      const clip = clipOf(next, target.mechanism.clip);
+      if (clip?.autoplay) {
+        next = { ...next, animations: { ...next.animations, clips: next.animations.clips.map(item => (item.id === clip.id ? { ...item, autoplay: false } : item)) } };
+        notes.push(`${quoted(clip.label)} ne démarre plus avec le niveau`);
+      }
+    }
+    const mode = step.mode ?? 'replace';
+    const gated = before !== undefined && mode !== 'replace' && action.type === 'boolean' && !convert;
+    if (gated) {
+      const word = mode === 'and' ? 'ET' : 'OU';
+      const gate = block(next, mode, target.position, `${name(before.from)} ${word} ${name(from)}`);
+      made.push(gate);
+      silent.add(gate);
+      joined.push(word);
+      next = combine(next, from, to, action.input, gate);
+    } else next = connect(next, from, to, action.input);
+    const edge = next.links.find(link => link.to === to && link.input === action.input)!;
+    const read = sentenceOf(next, edge);
+    return { to, when: read?.when ?? '', does: `${read?.does ?? ''}${before && !gated ? `, à la place de ${quoted(name(before.from))}` : ''}` };
+  };
+
+  try {
+    if (!rule.conditions.length || !rule.steps.length) return { refusal: 'Choisissez la source (« Quand »), puis l’action (« alors »).' };
+    const signals = rule.conditions.map(signalOf);
+    if (signals.length > 1 && signals.some(signal => signal.type !== 'boolean')) refuse('Plusieurs conditions : chacune doit être un oui/non (donnez une valeur à atteindre aux nombres).');
+    // Several conditions: a chain of gates, « toutes » or « au moins une ».
+    const word = rule.join === 'or' ? 'OU' : 'ET';
+    let from = signals[0]!.id;
+    const type = signals[0]!.type;
+    let subject = signals[0]!.subject;
+    for (const other of signals.slice(1)) {
+      const gate = add(block(next, rule.join === 'or' ? 'or' : 'and', entityOf(other.id).position, `${name(from)} ${word} ${name(other.id)}`));
+      next = connect(connect(next, from, gate, 'a'), other.id, gate, 'b');
+      from = gate;
+      subject = name(gate);
+    }
+    const written = rule.steps.map(step => act(from, type, subject, step));
+    let otherwise: Written[] = [];
+    if (rule.otherwise?.length) {
+      if (type !== 'boolean') refuse('« Sinon » ne vaut que pour une condition oui/non.');
+      const inverse = inverterOf(next, from) ?? through(from, 'not', `Inverse · ${name(from)}`, { type: 'not' });
+      otherwise = rule.otherwise.map(step => act(inverse, 'boolean', name(inverse), step));
+    }
+    let text = said(written);
+    // « Sinon » is the same condition, the other way round: only what is done is said.
+    if (otherwise.length) text += `. Sinon : ${otherwise.map(item => item.does).join(' ; ')}`;
+    if (joined.length) text += `. ${joined.length > 1 ? 'Des portes ont été ajoutées' : `Une porte ${joined[0]} a été ajoutée`} en coulisses`;
+    const listed = made.filter(entity => !silent.has(entity));
+    if (listed.length > 3) notes.push(`${listed.length} blocs ajoutés en coulisses`);
+    else if (listed.length) notes.push(`${listed.length > 1 ? 'blocs ajoutés' : 'bloc ajouté'} en coulisses : ${listed.map(entity => quoted(entity.label)).join(', ')}`);
+    return { room: next, made, focus: written[0]!.to, text: `${text}${notes.length ? ` (${notes.join(' ; ')})` : ''}. Ctrl+Z pour revenir.` };
+  } catch (error) {
+    if (error instanceof Refused) return { refusal: error.message };
+    throw error;
   }
-  const others = made.filter(entity => entity.mechanism?.type !== 'and' && entity.mechanism?.type !== 'or');
-  if (others.length) notes.push(`${others.length > 1 ? 'blocs ajoutés' : 'bloc ajouté'} en coulisses : ${others.map(entity => quoted(entity.label)).join(', ')}`);
-  return { room: next, made, focus: to, text: `${text}${notes.length ? ` (${notes.join(' ; ')})` : ''}. Ctrl+Z pour revenir.` };
 }
 
-/** A wire read as the rule it states: « Quand « Plaque » est actif : Ouvrir « Porte » ». */
-export function ruleText(room: RoomLike, edge: { readonly from: string; readonly to: string; readonly input: string }): string {
-  const source = room.entities.find(entity => entity.id === edge.from);
-  const target = room.entities.find(entity => entity.id === edge.to);
-  if (!source?.mechanism || !target) return '';
-  const does = actionText(room, target, edge.input);
-  return ports[source.mechanism.type].output === 'number' ? `${quoted(source.label)} : ${does}` : `Quand ${conditionText(room, source)} : ${does}`;
+/**
+ * The room once the rule « Quand `source` (est actif | est inactif), alors `action` » is written:
+ * the one-condition, one-action form of `writeRule`. `mode` says what to do when a yes/no input
+ * is driven already: both (`and`), either (`or`), or the new source alone (`replace`, the default).
+ */
+export function applyRule<T extends RoomLike>(room: T, source: RuleSource, action: RuleAction, options: RuleOptions = {}): RuleResult<T> | { readonly refusal: string } {
+  return writeRule(room, {
+    conditions: [{ source, ...(options.negate ? { negate: true } : {}), ...(options.since ? { since: options.since } : {}) }],
+    steps: [{ action, ...(options.during ? { during: options.during } : {}), ...(options.value ? { value: options.value } : {}), ...(options.mode ? { mode: options.mode } : {}) }],
+  });
 }

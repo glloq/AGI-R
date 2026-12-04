@@ -494,6 +494,8 @@ export function signalOrder(
   return ordered;
 }
 
+/** What one room may hold: backstage logic blocks count as entities, and every wire as a link. */
+export const ROOM_LIMITS = { entities: 150, links: 150 } as const;
 export const ROOM_SCHEMA_VERSION = 27;
 /** Fixed photo projectors a room may hold: with the robot's, one direct picture each within the cap of 3. */
 export const MAX_PHOTO_PROJECTORS = 2;
@@ -999,11 +1001,11 @@ export const roomDocumentSchema = z.strictObject({
      */
     backstage: z.optional(z.boolean()),
     mechanism: z.optional(mechanisms),
-  })).check(z.maxLength(150)),
+  })).check(z.maxLength(ROOM_LIMITS.entities)),
   floorPlan: z.optional(floorPlanSchema),
   links: z.array(z.strictObject({
     from: id, to: id, input: z._default(id, 'in'),
-  })).check(z.maxLength(150)),
+  })).check(z.maxLength(ROOM_LIMITS.links)),
   /**
    * Objectives of the level (v21, docs/engine/19): what a solved room must have shown, as outputs
    * of the signal graph. A step names the output of an existing entity and the value expected of

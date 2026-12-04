@@ -712,6 +712,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
           input.setAttribute('list', list.id);
           queueMicrotask(() => input.after(list));
         }
+        if (spec.suggest === 'objective-steps') {
+          // The steps of the level's objectives, by the name of what each one waits for.
+          const list = el('datalist', { id: `steps-${entity.id}-${key}` });
+          const room = editor.document;
+          for (const step of room?.objectives?.steps ?? []) list.append(new Option(step.label ?? room?.entities.find(item => item.id === step.signal)?.label ?? step.id, step.id));
+          input.setAttribute('list', list.id);
+          queueMicrotask(() => input.after(list));
+        }
         input.onchange = () => {
           const text = input.value.trim();
           if (spec.identifier && !/^[a-z][a-z0-9-]{0,63}$/.test(text)) {

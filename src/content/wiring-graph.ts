@@ -1,4 +1,5 @@
 import { logicMechanisms } from './asset-kit';
+import { mechanismSummary } from './mechanism-summary';
 import { ports, signalOrder, type Entity, type Room, type SignalType } from './room';
 
 /**
@@ -15,6 +16,8 @@ export interface WiringNode {
   readonly type: NonNullable<Entity['mechanism']>['type'];
   readonly role: WiringRole;
   readonly backstage: boolean;
+  /** Its setting in a few characters (« ≥ 3 », « pendant 4 s »), when the type has one to say. */
+  readonly detail?: string;
   readonly inputs: readonly WiringInput[];
   /** Inputs left out of the drawing: secondary commands nothing drives (shown by `all`). */
   readonly folded: number;
@@ -56,7 +59,7 @@ export const WIRING = { node: 172, head: 24, row: 17, foot: 5, columnGap: 76, ro
 
 /** Names of the input ports, as an author reads them. */
 const inputNames: Readonly<Record<string, string>> = {
-  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mettre à un', reset: 'remettre à zéro', toggle: 'inverser', up: 'compter +1', down: 'compter −1', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
+  in: 'entrée', a: 'a', b: 'b', c: 'c', select: 'choix', set: 'mémoriser', reset: 'remettre à zéro', toggle: 'inverser', up: 'compter +1', down: 'compter −1', tilt: 'inclinaison', angle: 'angle', value: 'valeur',
   start: 'démarrer', stop: 'arrêter', pause: 'pause', enable: 'autoriser', reverse: 'inverser', speed: 'vitesse', progress: 'avancement',
 };
 export const inputName = (name: string) => inputNames[name] ?? name;
@@ -164,8 +167,9 @@ export function wiringGraph(room: RoomLike, only?: string, all = false): WiringG
       for (const node of list) {
         const member = byId.get(node)!;
         const h = nodeHeight(member.inputs.length + (member.folded ? 1 : 0));
+        const detail = mechanismSummary(member.entity.mechanism);
         nodes.push({
-          id: node, label: member.entity.label, type: member.entity.mechanism!.type, role: member.role, backstage: member.entity.backstage === true,
+          id: node, label: member.entity.label, type: member.entity.mechanism!.type, role: member.role, backstage: member.entity.backstage === true, ...(detail ? { detail } : {}),
           inputs: member.inputs, folded: member.folded, ...(member.output ? { output: member.output } : {}), group: index, column: at,
           x: WIRING.margin + at * (WIRING.node + WIRING.columnGap), y, w: WIRING.node, h,
         });

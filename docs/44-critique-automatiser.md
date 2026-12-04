@@ -1,6 +1,6 @@
 # 44. Critique de l'atelier « Automatiser », et ce qu'il reste à faire pour une logique « à la Scratch » dans un dessin « à la Node-RED »
 
-Date : 2026-12-04. Statut : **critique et propositions, à valider par le concepteur**. Rien de ce document n'est implémenté. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
+Date : 2026-12-04. Statut : **critique validée par le concepteur (« go ») ; lots AT-13 à AT-15 faits le même jour, voir le § 13**. Les § 2 à 8 décrivent l'atelier **avant** ces lots et sont laissés tels quels, comme état de référence. Suite de [docs/41](41-etude-ateliers-du-studio.md), [docs/43](43-etude-blocs-et-palette.md), ADR [0065](adr/0065-atelier-automatiser.md) et [0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md). État critiqué : la branche après les lots AT-3 à AT-11 (schéma v27).
 
 ## 1. La demande
 
@@ -281,3 +281,70 @@ Taille : **P** (petite, un jour ou deux), **M** (moyenne), **G** (grande, étude
 - La liste du § 5 vient de l'étude [docs/43](43-etude-blocs-et-palette.md), pas d'un cahier d'énigmes du projet.
 - Les tailles du § 9 sont des estimations, non des engagements.
 - Scratch et Node-RED sont décrits de mémoire, dans leurs grandes lignes.
+
+## 13. Suite donnée : lots AT-13 à AT-15 (2026-12-04)
+
+Le concepteur a répondu « go » aux décisions du § 11 : les recommandations 1 à 4 sont prises ; la question 5 (étude de la pile d'actions, A13) n'a pas reçu de réponse propre et **n'est pas lancée**. Décision écrite : [ADR 0067](adr/0067-la-phrase-ecrit-des-blocs.md) (D46). Mode d'emploi : [guide](42-guide-automatiser.md). Essais et mesures : [STATUS](STATUS.md). Le format des salles n'a pas changé (schéma v27).
+
+### 13.1 Action par action
+
+| # | Action | État | Ce qui est fait, ce qui ne l'est pas |
+|---|---|---|---|
+| B1 | Réglage écrit sur le nœud | **Fait** | « ≥ 3 », « pendant 4 s », « 3 fois », « A × B », « toutes », « 0 … 5 » sous le nom du nœud, pour vingt types de mécanisme |
+| B2 | Graphe en grand | **Fait** | Vue 3D en vignette, hauteur gardée pendant le test, choix mémorisé |
+| B7 | Même nom dans la palette et sur le bloc | **Fait** | « Toutes (ET) », « Au moins une (OU) », « Une seule », « Inverser (NON) », « Attente » |
+| B12 | Supprimer un bloc depuis le graphe | **Fait** | Fil recousu quand le bloc n'avait qu'une entrée reliée et que sa source convient ; sinon retiré avec ses fils |
+| A9 | Verbes propres ; entrées internes repliées | **À moitié** | Verbes : « Régler « X » (vitesse) », « Activer « X » (entrée) », entrée « mémoriser ». Les entrées des blocs internes ne sont **pas** repliées |
+| A11 | Unité et plage dans « à X » | **Fait** | « en m/s, de −3 à 3 », « un cran, de 1 à 4 », « de 0 à 1 » ; « un nombre » quand le moteur n'a pas de plage |
+| E3 | Liste des étapes d'objectifs | **Fait** | Proposée dans le réglage « étape » du bloc « État du jeu » (saisie libre conservée) |
+| C8 | Budget affiché | **Fait** | « salle 31/150 objets, 9/150 fils », couleur d'alerte à 90 % |
+| A1 | Seuil dans la phrase | **Fait** | « vaut », « vaut au moins », « vaut au plus », « est entre » ; le comparateur identique est repris |
+| A2 | « À chaque fois », « pour de bon » | **Fait** | « et le garder », « en l'inversant à chaque fois », depuis « + … » |
+| A6 | « N fois » | **Fait** | De 2 à 16 ; la remise à zéro est un fil à tirer sur le bloc posé |
+| A12 | « Tant que » ou « au moment où » | **Autrement** | Rendu par le choix « tant que c'est vrai / pendant… / et le garder / en l'inversant » après l'action, pas par un état « devient actif » |
+| A3 | Plusieurs conditions | **Fait** | Jusqu'à quatre, un seul mot (« et » ou « ou ») par phrase |
+| A4 | Plusieurs actions | **Fait** | Jusqu'à quatre |
+| A5 | « Sinon » | **Fait** | Une action |
+| A7 | Vue « Règles » | **Fait** | Phrases entières par énigme, à travers portes, durées, seuils, mémoires ; clic = fil sélectionné ; phrases vraies marquées pendant le test. Lecture seule |
+| D1 | « Pourquoi ? » sur un nœud | **Fait** | Pendant le test, panneau à côté du graphe ; mis à jour au clic, pas en continu |
+| D2 | Vérifications | **En partie** | Entrée jamais reliée, ordre impossible, minuterie sans source, bloc dont le résultat ne sert à rien. La règle en double est refusée à l'écriture, pas listée. Aucune vérification des objets hors blocs logiques |
+
+Non commencés : A8, A10, A13, B3 à B6, B8 à B11, B13 à B18, C1 à C7, C9, D3 à D6, E1, E2, E4, F1 à F4.
+
+### 13.2 Les quatorze cas du § 5, recomptés
+
+Même règle de compte qu'au § 5. « + … » compte pour un geste (un choix dans une liste).
+
+| # | L'auteur veut | Avant | Après | Par où, après |
+|---|---|---|---|---|
+| 1 | Le bouton ouvre la porte | 3 | 3 | Phrase |
+| 2 | … quand il n'est pas actif | 4 | 4 | Phrase |
+| 3 | A et B ouvrent la porte | 6, deux phrases | **5**, une phrase | « + … et une condition » |
+| 4 | Ouvrir pendant 5 s | 5 | 5 | « + … pendant… » |
+| 5 | Rester 3 s sur la plaque | 5 | 5 | État « est actif depuis… » |
+| 6 | Clignoter toutes les 2 s | 4 | 4 | Palette (inchangé) |
+| 7 | Trois appuis | 4, palette | **4**, phrase | État « a été déclenché… » (3 par défaut) |
+| 8 | À chaque passage, inverser le voyant | 4 à 8 | **4** | « + … en l'inversant à chaque fois » |
+| 9 | Le levier au cran 3 ouvre la porte | 6, palette et inspecteur | **5** | État « vaut », valeur |
+| 10 | Compter jusqu'à 3, avec remise à zéro | 9 environ | **5** si le total n'a pas à être lu ; sinon 9 | Cas 7, puis un fil sur « remettre à zéro » du bloc posé. Un total affiché ou comparé ailleurs reste un bloc « Compter » (palette, inchangé) |
+| 11 | Au début du niveau, lancer la cinématique | 5 | 5 | Palette puis phrase (inchangé) |
+| 12 | Code à trois molettes | 15 environ, 5 blocs à connaître | **13**, une phrase | Trois fois (source, « vaut », valeur), deux « + … et », action, Relier |
+| 13 | Au moins 2 parmi 3 | 20 et plus | 20 et plus | AT-12, non fait |
+| 14 | Faire A, attendre 2 s, faire B | — | — | Dans « Animer » |
+
+**La phrase sert neuf cas sur quatorze** (1 à 5, 7, 8, 9, 12), contre cinq, et la moitié d'un dixième. Le § 10 annonçait dix : le cas 10 (compter avec remise à zéro) demande encore un fil tiré à la main, et la palette dès que le total doit être lu. Le gain en gestes est modeste (cas 3, 9, 12) ; le gain réel est qu'aucun de ces neuf cas ne demande plus de connaître un bloc, de le chercher dans la palette ni d'ouvrir l'inspecteur. Cela reste un compte de gestes fait par qui a construit l'outil, pas une mesure sur un auteur.
+
+### 13.3 Ce que ces lots coûtent
+
+- **En jeu : rien de nouveau.** Aucun type de bloc, aucun évaluateur ; une règle coûte ses blocs ([ADR 0066](adr/0066-blocs-de-temps-de-memoire-et-de-nombres.md)).
+- **Dans le plafond de la salle** : une phrase « Quand A est actif et B est actif depuis 3 s : ouvrir pendant 5 s, sinon allumer » pose quatre blocs (une porte, deux minuteries, un inverseur) et sept fils. Le budget affiché (C8) le rend visible ; le plafond lui-même n'a pas bougé (C9 non fait).
+- **Dans le Studio** : le module de l'atelier passe de 55,7 à 80,5 ko (20,0 à 28,3 ko gzip), chargé à l'ouverture de l'atelier seulement. Le dessin du graphe reste à la demande ; mesures dans STATUS.
+- **En hauteur d'écran** : chaque ligne de phrase prend sur le graphe. À 1024 × 600, la phrase la plus longue (quatre conditions, deux actions, un « sinon ») laisse 69 px au graphe, hors « Graphe en grand ».
+
+### 13.4 Ce qui reste, dans l'ordre du § 10
+
+1. **AT-12** (schéma v28) : « Combiner » à quatre entrées et « au moins N », comparer deux nombres. La phrase à plusieurs conditions pose aujourd'hui une chaîne de portes à deux entrées ; AT-12 la ramènerait à un bloc.
+2. **AT-16** : zoom, glisser un bloc, sélection multiple, amont/aval, recherche.
+3. **A8** (modifier une règle depuis sa phrase) : c'est la limite la plus visible de la vue « Règles ». Elle demande de reconnaître dans le câblage ce qu'une phrase aurait posé — faisable pour une durée ou un seuil, à étudier pour le reste.
+4. **Études** : A13 (pile d'actions), C4, C5, E1 à E4. Aucune n'est lancée.
+5. **Un essai par un auteur**, sur une vraie énigme : aucune des conclusions de ce document n'en a.
